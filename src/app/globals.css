@@ -456,6 +456,15 @@ a { color: inherit; }
 .opposition-report-threats > button strong { overflow: hidden; color: #e7eee8; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .opposition-report-threats > button small { color: #91a49a; font-size: 8px; }
 .opposition-report-threats > button > b { flex: 0 0 auto; color: #d8e69a; font: 700 9px var(--mono); }
+.opposition-scout-report .opposition-report-lineup { grid-column: 1 / -1; }
+.opposition-report-lineup > small { margin-top: -2px; }
+.opposition-report-lineup > div { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 5px; }
+.opposition-report-lineup > div > button { display: grid; align-content: start; gap: 3px; min-width: 0; padding: 7px; border: 1px solid #344842; border-radius: 5px; color: #e7eee8; background: #182422; text-align: left; cursor: pointer; }
+.opposition-report-lineup > div > button:hover, .opposition-report-lineup > div > button:focus-visible { border-color: #93c1a2; background: #20312b; }
+.opposition-report-lineup > div > button strong { overflow: hidden; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.opposition-report-lineup > div > button small, .opposition-report-lineup > div > button em { color: #91a49a; font-size: 7px; font-style: normal; line-height: 1.25; }
+.opposition-report-lineup > div > button em { color: #e5c987; }
+.opposition-report-lineup > p { margin: 0; color: #91a49a; font-size: 9px; }
 .opposition-report-counter { border-color: #536743 !important; background: linear-gradient(145deg,#2d3826,#202922) !important; }
 .opposition-report-counter strong { color: #d9ef9d; font-size: 10px; }
 .opposition-report-counter > span { color: #bdcf83 !important; }
@@ -465,7 +474,7 @@ a { color: inherit; }
 .opposition-scout-locked p { max-width: 440px; margin: 0 0 3px; color: #98a8a0; font-size: 10px; line-height: 1.5; }
 .opposition-scout-locked small { color: #c5ad78; font-size: 9px; line-height: 1.4; }
 .opposition-scout-locked > svg { flex: 0 0 auto; color: #cadd88; }
-@media (max-width: 650px) { .opposition-scout-report { grid-template-columns: minmax(0,1fr); } }
+@media (max-width: 650px) { .opposition-scout-report { grid-template-columns: minmax(0,1fr); } .opposition-report-lineup > div { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 .formation-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-top: 13px; }
 .formation-card { display: grid; justify-items: center; gap: 6px; padding: 9px 4px 8px; background: #20282c; border: 1px solid #313c41; border-radius: 7px; }
 .formation-card:hover { border-color: #52716a; }

@@ -951,6 +951,12 @@ export type OppositionScoutingReport = {
   opponentWeakness: string;
   recommendedPlan: MatchPreparationPlan;
   opponentKeyPlayers?: { playerId: string; playerName: string; position?: Position; goals: number; assists: number }[];
+  opponentObservedPlayers?: { playerId: string; playerName: string; position: Position; starts: number; currentClubId: string | null }[];
+  opponentLineupSampleSize?: number;
+  opponentStatsSampleSize?: number;
+  opponentAveragePossession?: number;
+  opponentAverageShots?: number;
+  opponentAverageShotsOnTarget?: number;
 };
 export type MatchdaySubstitution = { minute: 45 | 60 | 75; playerOffId: string; playerOnId: string };
 export type AIManagedMatchSubstitution = MatchdaySubstitution & { clubId: string; reason: "Chasing the game" | "Protecting the lead" | "Fresh legs" };
@@ -1046,6 +1052,9 @@ export type Fixture = {
   /** Player identities who took part for each side; retained for cup-season records. */
   homePlayerIds?: string[];
   awayPlayerIds?: string[];
+  /** Starting XIs at kickoff, kept to give later opposition reports dated personnel evidence. */
+  homeStartingPlayerIds?: string[];
+  awayStartingPlayerIds?: string[];
 };
 
 export type DomesticCupPlayerStat = {
@@ -3759,6 +3768,21 @@ export function normalizeCareer(career: Career): Career {
           goals: Math.max(0, Math.floor(Number.isFinite(player.goals) ? player.goals : 0)),
           assists: Math.max(0, Math.floor(Number.isFinite(player.assists) ? player.assists : 0)),
         })) : [],
+      opponentLineupSampleSize: Math.max(0, Math.min(5, Math.floor(Number.isFinite(report.opponentLineupSampleSize) ? report.opponentLineupSampleSize! : 0))),
+      opponentStatsSampleSize: Math.max(0, Math.min(5, Math.floor(Number.isFinite(report.opponentStatsSampleSize) ? report.opponentStatsSampleSize! : 0))),
+      opponentAveragePossession: Math.max(0, Math.min(100, Number.isFinite(report.opponentAveragePossession) ? report.opponentAveragePossession! : 0)),
+      opponentAverageShots: Math.max(0, Math.min(40, Number.isFinite(report.opponentAverageShots) ? report.opponentAverageShots! : 0)),
+      opponentAverageShotsOnTarget: Math.max(0, Math.min(20, Number.isFinite(report.opponentAverageShotsOnTarget) ? report.opponentAverageShotsOnTarget! : 0)),
+      opponentObservedPlayers: Array.isArray(report.opponentObservedPlayers) ? report.opponentObservedPlayers
+        .filter((player) => player && typeof player.playerId === "string" && typeof player.playerName === "string"
+          && ["GK", "DEF", "MID", "FWD"].includes(player.position))
+        .map((player) => ({
+          playerId: player.playerId,
+          playerName: player.playerName.slice(0, 80),
+          position: player.position,
+          starts: Math.max(0, Math.min(5, Math.floor(Number.isFinite(player.starts) ? player.starts : 0))),
+          currentClubId: typeof player.currentClubId === "string" ? player.currentClubId : null,
+        })).slice(0, 11) : [],
     })).slice(-100);
   next.playerTrials = (next.playerTrials ?? []).filter((trial) => trial && typeof trial.id === "string" && typeof trial.playerId === "string"
     && typeof trial.playerName === "string" && next.clubs.some((club) => club.id === trial.clubId)
@@ -5272,6 +5296,7 @@ function cloneCareerForCalendarUpdate(career: Career): Career {
       ...report,
       opponentForm: [...report.opponentForm],
       opponentKeyPlayers: report.opponentKeyPlayers?.map((player) => ({ ...player })),
+      opponentObservedPlayers: report.opponentObservedPlayers?.map((player) => ({ ...player })),
     })),
     playerTrials: career.playerTrials?.map((trial) => ({ ...trial })),
     areaScoutingAssignments: career.areaScoutingAssignments?.map((assignment) => ({ ...assignment })),
@@ -5623,6 +5648,7 @@ function buildOppositionScoutingSnapshot(career: Career, fixture: Fixture, oppon
     .filter((item) => item.played && item.id !== fixture.id && item.date < fixture.date && (item.homeClubId === opponentClubId || item.awayClubId === opponentClubId) && item.homeGoals !== null && item.awayGoals !== null)
     .sort((first, second) => second.date.localeCompare(first.date))
     .slice(0, 5);
+  const playersById = new Map(career.players.map((player) => [player.id, player]));
   const opponentForm = recentOpponentFixtures.map((item) => {
     const opponentIsHome = item.homeClubId === opponentClubId;
     const goalsFor = opponentIsHome ? item.homeGoals ?? 0 : item.awayGoals ?? 0;
@@ -5635,7 +5661,7 @@ function buildOppositionScoutingSnapshot(career: Career, fixture: Fixture, oppon
     const player = playerContributions.get(playerId) ?? {
       playerId,
       playerName,
-      position: career.players.find((candidate) => candidate.id === playerId)?.position,
+      position: playersById.get(playerId)?.position,
       goals: 0,
       assists: 0,
     };
@@ -5653,14 +5679,59 @@ function buildOppositionScoutingSnapshot(career: Career, fixture: Fixture, oppon
     .sort((first, second) => second.goals + second.assists - (first.goals + first.assists)
       || second.goals - first.goals || first.playerName.localeCompare(second.playerName))
     .slice(0, 4);
+  const observedPlayers = new Map<string, { playerId: string; playerName: string; position: Position; starts: number; currentClubId: string | null }>();
+  let opponentLineupSampleSize = 0;
+  for (const recentFixture of recentOpponentFixtures) {
+    const opponentIsHome = recentFixture.homeClubId === opponentClubId;
+    const startingPlayerIds = opponentIsHome ? recentFixture.homeStartingPlayerIds : recentFixture.awayStartingPlayerIds;
+    if (!startingPlayerIds?.length) continue;
+    opponentLineupSampleSize += 1;
+    for (const playerId of [...new Set(startingPlayerIds)].slice(0, 11)) {
+      const player = playersById.get(playerId);
+      if (!player) continue;
+      const observed = observedPlayers.get(player.id) ?? {
+        playerId: player.id,
+        playerName: player.name,
+        position: player.position,
+        starts: 0,
+        currentClubId: player.clubId,
+      };
+      observed.starts += 1;
+      observedPlayers.set(player.id, observed);
+    }
+  }
+  const opponentObservedPlayers = [...observedPlayers.values()]
+    .sort((first, second) => second.starts - first.starts
+      || first.position.localeCompare(second.position)
+      || first.playerName.localeCompare(second.playerName))
+    .slice(0, 11);
+  const observedStats = recentOpponentFixtures.flatMap((recentFixture) => {
+    if (!recentFixture.stats) return [];
+    return [recentFixture.homeClubId === opponentClubId ? recentFixture.stats.home : recentFixture.stats.away];
+  });
+  const opponentStatsSampleSize = observedStats.length;
+  const averageStat = (select: (stats: MatchTeamStats) => number) => opponentStatsSampleSize
+    ? Math.round(observedStats.reduce((total, stats) => total + select(stats), 0) / opponentStatsSampleSize)
+    : 0;
+  const opponentAveragePossession = averageStat((stats) => stats.possession);
+  const opponentAverageShots = averageStat((stats) => stats.shots);
+  const opponentAverageShotsOnTarget = averageStat((stats) => stats.shotsOnTarget);
   const oppositionScoutAbility = responsibilityAbility(career, "scouting");
   const oppositionAnalysisAbility = responsibilityAbility(career, "matchPreparation");
-  const opponentConfidence = Math.max(28, Math.min(92, Math.round(24 + oppositionScoutAbility * 0.34 + oppositionAnalysisAbility * 0.23 + recentOpponentFixtures.length * 3.1)));
-  const opponentPattern = opponentStyle === "Possession"
+  const opponentConfidence = Math.max(28, Math.min(92, Math.round(24 + oppositionScoutAbility * 0.34 + oppositionAnalysisAbility * 0.23
+    + recentOpponentFixtures.length * 2.4 + opponentLineupSampleSize * 1.1 + opponentStatsSampleSize * 1.1)));
+  const stylePattern = opponentStyle === "Possession"
     ? "Patient build-up through midfield, using short passing to keep the ball."
     : opponentStyle === "High press"
       ? "Aggressive pressure high up the pitch, especially just after losing possession."
       : "A compact shape, then quick forward runs when possession changes.";
+  const matchEvidence = opponentStatsSampleSize
+    ? `Across ${opponentStatsSampleSize} recent match${opponentStatsSampleSize === 1 ? "" : "es"} with saved statistics, they averaged ${opponentAveragePossession}% possession, ${opponentAverageShots} shots and ${opponentAverageShotsOnTarget} on target.`
+    : "No saved shot or possession breakdown was available in the reviewed reports.";
+  const lineupEvidence = opponentLineupSampleSize
+    ? `${opponentLineupSampleSize} report${opponentLineupSampleSize === 1 ? " included" : "s included"} a saved starting XI; ${opponentObservedPlayers.filter((player) => player.starts >= Math.max(1, Math.ceil(opponentLineupSampleSize * 0.6))).length} players started in at least 60% of observed matches.`
+    : "No starting-XI records were available in the reviewed match reports.";
+  const opponentPattern = `${stylePattern} ${matchEvidence} ${lineupEvidence}`;
   const opponentStrength = opponentStyle === "Possession"
     ? "They can control the tempo and make opponents defend for long spells."
     : opponentStyle === "High press"
@@ -5676,7 +5747,25 @@ function buildOppositionScoutingSnapshot(career: Career, fixture: Fixture, oppon
     : opponentStyle === "High press"
       ? "Break the press"
       : "Protect against counters";
-  return { opponentStyle, opponentFormation, opponentMentality, opponentForm, opponentConfidence, opponentSampleSize: recentOpponentFixtures.length, opponentPattern, opponentStrength, opponentWeakness, recommendedPlan, opponentKeyPlayers };
+  return {
+    opponentStyle,
+    opponentFormation,
+    opponentMentality,
+    opponentForm,
+    opponentConfidence,
+    opponentSampleSize: recentOpponentFixtures.length,
+    opponentPattern,
+    opponentStrength,
+    opponentWeakness,
+    recommendedPlan,
+    opponentKeyPlayers,
+    opponentObservedPlayers,
+    opponentLineupSampleSize,
+    opponentStatsSampleSize,
+    opponentAveragePossession,
+    opponentAverageShots,
+    opponentAverageShotsOnTarget,
+  };
 }
 
 export function getMatchPreparation(career: Career) {
@@ -8049,6 +8138,8 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
     }
     fixture.events = [...details.events, ...injuryEvents, ...tacticalEvents].sort((first, second) => first.minute - second.minute);
     fixture.stats = details.stats;
+    fixture.homeStartingPlayerIds = [...new Set(homeStartingPlayerIds)].slice(0, 11);
+    fixture.awayStartingPlayerIds = [...new Set(awayStartingPlayerIds)].slice(0, 11);
     if (fixture.competition === "national-cup" || fixture.competition === "continental-cup") {
       const participantsFor = (clubId: string, starters: string[]) => [...new Set([
         ...starters,

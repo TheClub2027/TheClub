@@ -1008,6 +1008,9 @@ test("the tactical laboratory reads the opponent, rehearses a counter and uses i
   const played = playMatchday(prepared, 4319);
   assert.ok(played.lastReport?.notes.some((note) => note.includes("Rehearsal matches")));
   assert.equal(played.matchPreparation, undefined, "the selected rehearsal is consumed by its targeted fixture");
+  const playedFixture = played.fixtures.find((item) => item.id === initialPreview.fixture.id)!;
+  assert.equal(playedFixture.homeStartingPlayerIds?.length, 11, "played league fixtures preserve the kickoff home XI");
+  assert.equal(playedFixture.awayStartingPlayerIds?.length, 11, "played league fixtures preserve the kickoff away XI");
 });
 
 test("TC-005 opposition reports take time, reveal evidence after delivery and persist for the club", () => {
@@ -1047,6 +1050,11 @@ test("TC-005 opposition reports take time, reveal evidence after delivery and pe
   const historicOutcomes = ["W", "D", "L", "W", "W"] as const;
   const striker = career.players.find((player) => player.clubId === opponentId && player.position === "FWD")!;
   const creator = career.players.find((player) => player.clubId === opponentId && player.position === "MID")!;
+  const opponentSquad = career.players.filter((player) => player.clubId === opponentId && player.age >= 16);
+  const consistentStarters = opponentSquad.slice(0, 11);
+  const rotatingStarter = opponentSquad[11];
+  assert.equal(consistentStarters.length, 11);
+  assert.ok(rotatingStarter);
   recent.forEach((item, index) => {
     item.date = addCalendarDays(firstRead.fixture.date, index - 5);
     const opponentIsHome = item.homeClubId === opponentId;
@@ -1056,6 +1064,12 @@ test("TC-005 opposition reports take time, reveal evidence after delivery and pe
     item.played = true;
     item.homeGoals = opponentIsHome ? goalsFor : goalsAgainst;
     item.awayGoals = opponentIsHome ? goalsAgainst : goalsFor;
+    const observedStarters = index === 4 ? [...consistentStarters.slice(0, 10), rotatingStarter] : consistentStarters;
+    if (opponentIsHome) item.homeStartingPlayerIds = observedStarters.map((player) => player.id);
+    else item.awayStartingPlayerIds = observedStarters.map((player) => player.id);
+    const opponentStats = { shots: 6 + index, shotsOnTarget: 2 + index, possession: 50 + index, corners: 3, expectedGoals: 0.8 };
+    const otherStats = { shots: 5, shotsOnTarget: 2, possession: 50, corners: 2, expectedGoals: 0.6 };
+    item.stats = opponentIsHome ? { home: opponentStats, away: otherStats } : { home: otherStats, away: opponentStats };
     item.events = Array.from({ length: goalsFor }, (_, goalIndex) => ({
       id: `${item.id}-scout-goal-${goalIndex}`,
       minute: 15 + goalIndex * 20,
@@ -1081,6 +1095,13 @@ test("TC-005 opposition reports take time, reveal evidence after delivery and pe
     [striker.id, 7, 0],
     [creator.id, 0, 4],
   ], "the threat list is counted from actual goals and assists in those five match reports");
+  assert.equal(report.report?.opponentLineupSampleSize, 5, "the dossier counts only reports with an observed starting XI");
+  assert.equal(report.report?.opponentStatsSampleSize, 5, "the dossier counts reports with actual match statistics");
+  assert.equal(report.report?.opponentAveragePossession, 52);
+  assert.equal(report.report?.opponentAverageShots, 8);
+  assert.equal(report.report?.opponentAverageShotsOnTarget, 4);
+  assert.equal(report.report?.opponentObservedPlayers?.find((player) => player.playerId === consistentStarters[0].id)?.starts, 5, "regular starters are identified from saved lineups");
+  assert.equal(report.report?.opponentObservedPlayers?.find((player) => player.playerId === consistentStarters[10].id)?.starts, 4, "the report distinguishes regulars from a player rotated for one of five matches");
   assert.ok(report.opponentConfidence >= 28 && report.opponentConfidence <= 92, "confidence is calibrated from staff and evidence");
   const noHistory = advanceToNextCalendarEvent(commissionOppositionScouting(career, firstRead.fixture.id)).career;
   assert.ok(report.opponentConfidence > getMatchPreparation(noHistory)!.opponentConfidence, "more reviewed results increase confidence in the report");
@@ -1094,6 +1115,8 @@ test("TC-005 opposition reports take time, reveal evidence after delivery and pe
   const legacyReport = structuredClone(completed);
   delete legacyReport.oppositionScoutingReports?.[0].opponentKeyPlayers;
   assert.deepEqual(getMatchPreparation(normalizeCareer(legacyReport))?.report?.opponentKeyPlayers, [], "older opposition reports migrate with an empty evidence list");
+  delete legacyReport.oppositionScoutingReports?.[0].opponentObservedPlayers;
+  assert.deepEqual(getMatchPreparation(normalizeCareer(legacyReport))?.report?.opponentObservedPlayers, [], "older opposition reports migrate without invented lineup evidence");
 });
 
 test("manager briefing turns live injuries, board pressure and opponent scouting into actionable advice", () => {
