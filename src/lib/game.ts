@@ -1648,7 +1648,9 @@ function playerRatingBase(reputation: number, tier: number) {
   if (tier === 3) return 58 + (reputation - 50) * 0.3;
   if (tier === 4) return 54 + (reputation - 45) * 0.25;
   if (tier === 5) return 50 + (reputation - 40) * 0.22;
-  if (tier === 6) return 47 + (reputation - 35) * 0.2;
+  // At this level, historic standing should drive income and expectations,
+  // not turn a fallen giant's full current squad into a tier-5 side.
+  if (tier === 6) return 47 + (reputation - 35) * 0.06;
   return 44 + (reputation - 32) * 0.18;
 }
 

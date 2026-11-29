@@ -497,6 +497,26 @@ test("new careers include a working league, editable squad and believable funds"
   assert.ok(career.clubs.every((club) => club.dna?.styleAdaptation[club.dna.tacticalIdentity] === 100));
 });
 
+test("National South reputation keeps a fallen giant distinctive without overrating the full squad", () => {
+  const career = createCareer("National South balance check", "SBU");
+  const league = career.clubs.filter((club) => club.leagueId === "national-south");
+  const topElevenAverage = (clubId: string) => {
+    const starters = career.players
+      .filter((player) => player.clubId === clubId && player.age >= 18 && !player.retired)
+      .sort((first, second) => second.overall - first.overall)
+      .slice(0, 11);
+    return starters.reduce((total, player) => total + player.overall / starters.length, 0);
+  };
+  const docklands = career.clubs.find((club) => club.id === "SBU")!;
+  const orderedStrengths = league.map((club) => topElevenAverage(club.id)).sort((first, second) => first - second);
+  const leagueMedian = (orderedStrengths[11] + orderedStrengths[12]) / 2;
+  const docklandsStrength = topElevenAverage(docklands.id);
+
+  assert.ok(docklands.reputation >= 50, "London Docklands retains its fallen-giant reputation identity");
+  assert.ok(docklandsStrength > leagueMedian + 1, "the bigger club still starts with a stronger XI than a typical divisional rival");
+  assert.ok(docklandsStrength <= leagueMedian + 3, `its whole XI should stay within three points of the divisional median (${docklandsStrength.toFixed(2)} vs ${leagueMedian.toFixed(2)})`);
+});
+
 test("new careers assign eligible leaders to all six operating responsibilities", () => {
   const career = createCareer("Jamie Taylor", "WPR");
   const assignments = getClubResponsibilities(career);
