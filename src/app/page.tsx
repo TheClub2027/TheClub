@@ -1483,6 +1483,7 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
   const [feedMode, setFeedMode] = useState<"Commentary" | "Highlights" | "Off">("Commentary");
   const [matchInfoPanel, setMatchInfoPanel] = useState<"tactics" | "table" | "players" | "commentary" | "touchline">("tactics");
   const [matchInfoOpen, setMatchInfoOpen] = useState(false);
+  const [scorePage, setScorePage] = useState(0);
   const [replay, setReplay] = useState<{ minute: number; actions: LiveMatchAction[] } | null>(null);
   const [tacticDraft, setTacticDraft] = useState<LiveMatchTacticalChanges>(() => ({
     attackingFocus: live.plan.attackingFocus ?? "Middle",
@@ -1577,6 +1578,9 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
     const status = finished ? "FULL TIME" : live.minute === 45 ? "HALF TIME" : live.minute >= 90 ? "STOPPAGE TIME" : hasStarted && live.minute > 0 ? `LIVE · ${formatMatchMinute(live.minute)}` : "KICK-OFF";
     return { id: roundFixture.id, home: roundHome, away: roundAway, homeGoals, awayGoals, hasScore, status, isCurrent };
   });
+  const scorePageSize = 12;
+  const scorePageCount = Math.max(1, Math.ceil(matchdayScoreRows.length / scorePageSize));
+  const visibleScoreRows = matchdayScoreRows.slice(scorePage * scorePageSize, (scorePage + 1) * scorePageSize);
   const liveFixtures = fixture && !isCupMatch ? career.fixtures.map((item) => {
     if (item.id === fixture.id) return { ...item, played: live.minute > 0, homeGoals: live.homeGoals, awayGoals: live.awayGoals };
     const result = live.otherFixtureResults?.find((entry) => entry.fixtureId === item.id);
@@ -1641,9 +1645,9 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
         return <li className={`livewire-row livewire-${entry.event.type}`} key={`${entry.fixtureId}:${entry.event.id}`}><time>{formatMatchMinute(entry.event.minute)}</time><span className={`livewire-status livewire-status-${entry.event.type}`}>{typeLabel}</span><div><strong>{eventHome.shortName} <b>{entry.homeGoals}–{entry.awayGoals}</b> {eventAway.shortName}</strong><small>{entry.event.playerName ? `${entry.event.playerName} · ` : ""}{entry.event.description}</small></div></li>;
       }) : <li className="matchday-livewire-empty"><time>{live.minute === 0 ? "KICK-OFF" : formatMatchMinute(live.minute)}</time><strong>{home.shortName} {live.homeGoals}–{live.awayGoals} {away.shortName}</strong><span>No goals, dismissals or break-time updates yet.</span></li>}</ol>
     </section><section className="live-match-below-scores" aria-label="Live scores for every game in this game week" aria-live="polite">
-          <div className="matchday-score-strip-heading"><strong>THE CLUB · LIVE SCORES</strong><span>{isCupMatch ? fixture.competitionName : `GAME WEEK ${fixture.round}`} · {matchdayScoreRows.length} GAMES</span></div>
+          <div className="matchday-score-strip-heading"><strong>THE CLUB · LIVE SCORES</strong><span>{isCupMatch ? fixture.competitionName : `GAME WEEK ${fixture.round}`} · {matchdayScoreRows.length} GAMES</span>{scorePageCount > 1 && <div className="live-match-score-pages" aria-label="Score pages"><button type="button" aria-label="Previous score page" disabled={scorePage === 0} onClick={() => setScorePage((page) => Math.max(0, page - 1))}>‹</button><small>{scorePage + 1}/{scorePageCount}</small><button type="button" aria-label="Next score page" disabled={scorePage >= scorePageCount - 1} onClick={() => setScorePage((page) => Math.min(scorePageCount - 1, page + 1))}>›</button></div>}</div>
           <div className="matchday-score-strip">
-            {matchdayScoreRows.map((row) => <div className={`matchday-score-card ${row.isCurrent ? "is-current" : ""}`} key={row.id} aria-label={`${row.status}: ${row.home.shortName} ${row.hasScore ? `${row.homeGoals} to ${row.awayGoals}` : "versus"} ${row.away.shortName}`}>
+            {visibleScoreRows.map((row) => <div className={`matchday-score-card ${row.isCurrent ? "is-current" : ""}`} key={row.id} aria-label={`${row.status}: ${row.home.shortName} ${row.hasScore ? `${row.homeGoals} to ${row.awayGoals}` : "versus"} ${row.away.shortName}`}>
               <small>{row.status}</small>
               <div><span className="matchday-score-team"><ClubCrest club={row.home} size="small" />{row.home.shortName}</span><strong>{row.hasScore ? `${row.homeGoals}–${row.awayGoals}` : "v"}</strong><span className="matchday-score-team"><ClubCrest club={row.away} size="small" />{row.away.shortName}</span></div>
             </div>)}
@@ -3089,3 +3093,4 @@ function handleCareerNavigation(setView: (view: View) => void) {
     return () => document.removeEventListener("the-club-view", listener);
   }, [setView]);
 }
+
