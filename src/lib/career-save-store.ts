@@ -10,6 +10,8 @@ const INDEX_STORE = "career-index";
 
 export type CareerSaveSummary = {
   id: string;
+  name?: string;
+  lineage?: string | null;
   manager: string;
   club: string;
   country: string;
@@ -25,6 +27,8 @@ export function summarizeCareerSave(career: Career, updatedAt = new Date().toISO
   const club = career.clubs.find((item) => item.id === career.clubId);
   return {
     id: career.id,
+    name: career.saveName?.trim() || `${career.manager} · ${club?.name ?? "Unknown club"}`,
+    lineage: career.timelineOrigin ? `Alternate timeline · from ${career.timelineOrigin.saveName}` : null,
     manager: career.manager,
     club: club?.name ?? "Unknown club",
     country: club?.country ?? "Unknown country",

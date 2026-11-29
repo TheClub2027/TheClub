@@ -60,13 +60,19 @@ export default function StaffManagement({ career, setCareer }: Props) {
     : project?.kind === "academy" ? `Level ${project.current} / ${project.target}`
       : project?.kind === "stadium" ? `${project.current.toLocaleString("en-GB")} / ${project.target.toLocaleString("en-GB")} seats`
         : project ? `${formatMoney(project.current, true)} / ${formatMoney(project.target, true)}` : "";
-  const list = (people: typeof clubStaff, isBoard = false) => <div className="people-card-grid">{people.map((person) => <article className="people-person-card" key={person.id}>
+  const list = (people: typeof clubStaff, isBoard = false) => <div className="people-card-grid">{people.map((person) => {
+    const mentor = clubStaff.find((candidate) => candidate.id === person.mentorStaffId);
+    const mentees = clubStaff.filter((candidate) => candidate.mentorStaffId === person.id);
+    return <article className="people-person-card" key={person.id}>
     <div className="people-person-avatar">{isBoard ? <Crown size={17} /> : <BriefcaseBusiness size={17} />}</div>
-    <div className="people-person-main"><div><strong>{person.name}</strong><span>{person.role}</span></div><small>{person.nationality} · {person.experience} yrs experience · {person.focus}</small></div>
+    <div className="people-person-main"><div><strong>{person.name}</strong><span>{person.role}{person.formerPlayerId ? " · Former player" : ""}</span></div><small>{person.nationality} · {person.experience} yrs experience · {person.focus}</small>
+      {mentor && <small className="people-mentorship">Learning from {mentor.name} · {person.mentorshipIdea ?? mentor.focus} · {person.mentorshipProgress ?? 0}%</small>}
+      {!!mentees.length && <small className="people-mentorship">Mentoring {mentees.map((mentee) => mentee.name).join(", ")}</small>}
+    </div>
     <div className="people-person-rating"><strong>{person.ability}</strong><span>ABILITY</span></div>
     <div className="people-person-wage"><strong>{formatMoney(person.wage, true)}</strong><span>PER WEEK</span></div>
     <button className="button button-secondary button-small" onClick={() => release(person.id, person.name)} aria-label={"Release " + person.name}>Release</button>
-  </article>)}{!people.length && <p className="people-empty">No appointments in this group.</p>}</div>;
+  </article>})}{!people.length && <p className="people-empty">No appointments in this group.</p>}</div>;
   return <>
     <div className="section-heading"><div><p className="eyebrow">PEOPLE & FOOTBALL OPERATIONS</p><h1>Staff & board</h1><p className="muted section-detail">Recruit football expertise and shape the leadership around {club.name}.</p></div><span className="people-club-tag"><Shield size={15} /> {club.name}</span></div>
     <div className="people-metrics"><article><Users size={17} /><span><strong>{worldCounts.total.toLocaleString("en-GB")}</strong><small>FICTIONAL STAFF DATABASE</small></span></article><article><BriefcaseBusiness size={17} /><span><strong>{worldCounts.atClub.toLocaleString("en-GB")}</strong><small>EMPLOYED WORLDWIDE</small></span></article><article><Search size={17} /><span><strong>{worldCounts.available.toLocaleString("en-GB")}</strong><small>AVAILABLE TO APPROACH</small></span></article><article><Crown size={17} /><span><strong>{club.boardTrust}%</strong><small>BOARD TRUST</small></span></article></div>

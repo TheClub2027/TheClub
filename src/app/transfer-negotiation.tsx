@@ -20,14 +20,19 @@ export default function TransferNegotiation({ career, playerId, initialFee, setC
   const [years, setYears] = useState(() => String(demand?.years ?? 3));
   const [squadRole, setSquadRole] = useState<ContractSquadRole>(demand?.squadRole ?? "Rotation");
   const [signingBonus, setSigningBonus] = useState(() => String(demand?.signingBonus ?? 0));
+  const [upfrontPercent, setUpfrontPercent] = useState("100");
+  const [installments, setInstallments] = useState("0");
   const [feedback, setFeedback] = useState("");
   const [rejected, setRejected] = useState(false);
   const feeValue = Number(fee);
   const bonusValue = Number(signingBonus);
+  const upfrontValue = Math.round(feeValue * Number(upfrontPercent) / 100);
+  const deferredValue = Math.max(0, feeValue - upfrontValue);
   const playerWages = career.players.filter((item) => item.clubId === club.id).reduce((sum, item) => sum + item.wage, 0);
   const proposedWages = playerWages + (Number(weeklyWage) || 0);
-  const fundsAvailableForBonus = Math.max(0, club.balance - Math.max(0, feeValue));
-  const canSubmit = Boolean(demand && player && feeValue <= club.transferBudget && feeValue + bonusValue <= club.balance);
+  const fundsAvailableForBonus = Math.max(0, club.balance - Math.max(0, upfrontValue));
+  const canSubmit = Boolean(demand && player && feeValue <= club.transferBudget && upfrontValue + bonusValue <= club.balance
+    && (deferredValue === 0 ? Number(installments) === 0 : (Number(installments) >= 1 && Math.floor(deferredValue / Number(installments)) >= 1)));
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -67,6 +72,8 @@ export default function TransferNegotiation({ career, playerId, initialFee, setC
       years: Number(years),
       squadRole,
       signingBonus: Number(signingBonus),
+      upfrontPercent: Number(upfrontPercent),
+      installments: Number(installments),
     };
     const result = negotiateTransferOffer(career, playerId, offer);
     if (result.status === "accepted") {
@@ -90,7 +97,7 @@ export default function TransferNegotiation({ career, playerId, initialFee, setC
   return <div className="contract-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <section ref={dialogRef} className="contract-modal transfer-modal" role="dialog" aria-modal="true" aria-labelledby="transfer-modal-title" aria-describedby={demand ? "transfer-demand-copy" : undefined} tabIndex={-1}>
       <header className="contract-modal-heading">
-        <PlayerPortrait id={player.id} name={player.name} />
+        <PlayerPortrait id={player.id} name={player.name} age={player.age} />
         <div><p className="eyebrow">TRANSFER DESK · {player.clubId ? "CLUB + REPRESENTATIVE" : "FREE AGENT"}</p><h2 id="transfer-modal-title">Negotiate with {player.name}</h2><span>{player.position} · {player.age} · {player.overall} OVR · {player.potential} POT · {player.clubId ? demand?.sellerClubName : "Available without a transfer fee"}</span></div>
         <button type="button" className="contract-modal-close" onClick={onClose} aria-label="Close transfer negotiation"><X size={18} /></button>
       </header>
@@ -108,7 +115,13 @@ export default function TransferNegotiation({ career, playerId, initialFee, setC
         <label>Promised squad role<select value={squadRole} onChange={(event) => setSquadRole(event.target.value as ContractSquadRole)} aria-label="Promised squad role">{SQUAD_ROLES.map((role) => <option key={role}>{role}</option>)}</select></label>
         <label>Signing bonus <span className="contract-input-wrap"><b>{formatMoney(0).replace(/[\d.,\s]/g, "")}</b><input type="number" min="0" max={fundsAvailableForBonus} step="100" required value={signingBonus} onChange={(event) => setSigningBonus(event.target.value)} aria-label="Signing bonus" /></span></label>
         <div className={"contract-budget-note " + (proposedWages > club.wageBudget ? "over-budget" : "within-budget")}><span>Weekly squad wages after signing</span><strong>{formatMoney(proposedWages, true)} <i>/ {formatMoney(club.wageBudget, true)} budget</i></strong></div>
-        {(feeValue > club.transferBudget || feeValue + bonusValue > club.balance) && <p className="contract-budget-warning">This offer exceeds the club’s available transfer funds. Lower the fee or signing bonus to continue.</p>}
+        {player.clubId && <div className="transfer-payment-terms">
+          <label>Pay upfront<select value={upfrontPercent} onChange={(event) => { setUpfrontPercent(event.target.value); if (event.target.value === "100") setInstallments("0"); }} aria-label="Upfront transfer fee percentage"><option value="100">100% upfront</option><option value="75">75% upfront</option><option value="50">50% upfront</option><option value="25">25% upfront</option><option value="0">No upfront payment</option></select></label>
+          <label>Monthly instalments<select value={installments} disabled={deferredValue === 0} onChange={(event) => setInstallments(event.target.value)} aria-label="Monthly transfer instalments"><option value="0">No instalments</option><option value="3">3 months</option><option value="6">6 months</option><option value="9">9 months</option><option value="12">12 months</option></select></label>
+          <p>{deferredValue > 0 ? `${formatMoney(upfrontValue, true)} due now · ${formatMoney(deferredValue, true)} deferred across ${installments} monthly instalments of about ${formatMoney(Math.floor(deferredValue / Number(installments)), true)} each. The full fee uses the transfer budget.` : `${formatMoney(feeValue, true)} due on completion.`}</p>
+        </div>}
+        {deferredValue > 0 && (Number(installments) < 1 || Math.floor(deferredValue / Number(installments)) < 1) && <p className="contract-budget-warning">Choose at least one monthly instalment for the deferred fee before submitting.</p>}
+        {(feeValue > club.transferBudget || upfrontValue + bonusValue > club.balance) && <p className="contract-budget-warning">This offer exceeds the club’s available transfer funds. Lower the fee or signing bonus to continue.</p>}
         {proposedWages > club.wageBudget && <p className="contract-budget-warning">The squad would move above its current wage budget. The board will expect that overspend to be managed.</p>}
         {feedback && <div className={"contract-feedback " + (rejected ? "feedback-rejected" : "feedback-countered")}><span className="transfer-feedback-icon">{rejected ? <X size={15} /> : <TrendingUp size={15} />}</span><span>{feedback}</span></div>}
         <footer className="contract-modal-actions"><button type="button" className="button button-secondary" onClick={onClose}>Close talks</button><button type="submit" className="button button-primary" disabled={!canSubmit || !demand}>Submit offer <ArrowRightLeft size={15} /></button></footer>

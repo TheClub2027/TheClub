@@ -1,0 +1,2790 @@
+{
+  "schemaVersion": 1,
+  "sourceLabel": "User-supplied UltraRealistic NewGAN male portrait collection",
+  "generatedAt": "2026-11-28T18:35:29.244Z",
+  "sourceFileCount": 36429,
+  "duplicatePixelImageCount": 962,
+  "portraitCount": 35467,
+  "cellSize": 160,
+  "gridSize": 8,
+  "portraitsPerAtlas": 64,
+  "atlasCount": 555,
+  "catalogSha256": "3b4b31503de876dc1464f586dc293356b246fc9e6f88c438f8c3e53626877277",
+  "atlases": [
+    {
+      "file": "face-atlas-0000.webp",
+      "bytes": 445024,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0001.webp",
+      "bytes": 446066,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0002.webp",
+      "bytes": 442076,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0003.webp",
+      "bytes": 430800,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0004.webp",
+      "bytes": 411220,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0005.webp",
+      "bytes": 422330,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0006.webp",
+      "bytes": 435976,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0007.webp",
+      "bytes": 442392,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0008.webp",
+      "bytes": 492314,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0009.webp",
+      "bytes": 428312,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0010.webp",
+      "bytes": 460130,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0011.webp",
+      "bytes": 412682,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0012.webp",
+      "bytes": 423562,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0013.webp",
+      "bytes": 417244,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0014.webp",
+      "bytes": 481624,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0015.webp",
+      "bytes": 472168,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0016.webp",
+      "bytes": 450274,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0017.webp",
+      "bytes": 477820,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0018.webp",
+      "bytes": 482264,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0019.webp",
+      "bytes": 456258,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0020.webp",
+      "bytes": 478040,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0021.webp",
+      "bytes": 459014,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0022.webp",
+      "bytes": 469836,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0023.webp",
+      "bytes": 456314,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0024.webp",
+      "bytes": 458740,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0025.webp",
+      "bytes": 460352,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0026.webp",
+      "bytes": 452866,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0027.webp",
+      "bytes": 472770,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0028.webp",
+      "bytes": 439834,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0029.webp",
+      "bytes": 483480,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0030.webp",
+      "bytes": 473778,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0031.webp",
+      "bytes": 474706,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0032.webp",
+      "bytes": 473500,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0033.webp",
+      "bytes": 477898,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0034.webp",
+      "bytes": 448940,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0035.webp",
+      "bytes": 461766,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0036.webp",
+      "bytes": 466554,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0037.webp",
+      "bytes": 458644,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0038.webp",
+      "bytes": 472750,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0039.webp",
+      "bytes": 445810,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0040.webp",
+      "bytes": 426504,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0041.webp",
+      "bytes": 447896,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0042.webp",
+      "bytes": 447730,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0043.webp",
+      "bytes": 468138,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0044.webp",
+      "bytes": 459296,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0045.webp",
+      "bytes": 453780,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0046.webp",
+      "bytes": 456138,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0047.webp",
+      "bytes": 462944,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0048.webp",
+      "bytes": 438438,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0049.webp",
+      "bytes": 438270,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0050.webp",
+      "bytes": 447934,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0051.webp",
+      "bytes": 465534,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0052.webp",
+      "bytes": 452116,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0053.webp",
+      "bytes": 440156,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0054.webp",
+      "bytes": 474046,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0055.webp",
+      "bytes": 456774,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0056.webp",
+      "bytes": 447978,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0057.webp",
+      "bytes": 447228,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0058.webp",
+      "bytes": 472406,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0059.webp",
+      "bytes": 473526,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0060.webp",
+      "bytes": 449566,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0061.webp",
+      "bytes": 454172,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0062.webp",
+      "bytes": 440872,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0063.webp",
+      "bytes": 448596,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0064.webp",
+      "bytes": 445080,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0065.webp",
+      "bytes": 415822,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0066.webp",
+      "bytes": 418830,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0067.webp",
+      "bytes": 430062,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0068.webp",
+      "bytes": 431310,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0069.webp",
+      "bytes": 432234,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0070.webp",
+      "bytes": 453490,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0071.webp",
+      "bytes": 452686,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0072.webp",
+      "bytes": 448974,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0073.webp",
+      "bytes": 427840,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0074.webp",
+      "bytes": 406896,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0075.webp",
+      "bytes": 408400,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0076.webp",
+      "bytes": 413432,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0077.webp",
+      "bytes": 433346,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0078.webp",
+      "bytes": 433134,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0079.webp",
+      "bytes": 429266,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0080.webp",
+      "bytes": 433670,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0081.webp",
+      "bytes": 427096,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0082.webp",
+      "bytes": 395006,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0083.webp",
+      "bytes": 414786,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0084.webp",
+      "bytes": 450066,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0085.webp",
+      "bytes": 454676,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0086.webp",
+      "bytes": 467026,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0087.webp",
+      "bytes": 439874,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0088.webp",
+      "bytes": 416062,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0089.webp",
+      "bytes": 435356,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0090.webp",
+      "bytes": 464294,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0091.webp",
+      "bytes": 464900,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0092.webp",
+      "bytes": 456110,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0093.webp",
+      "bytes": 455528,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0094.webp",
+      "bytes": 456536,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0095.webp",
+      "bytes": 451820,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0096.webp",
+      "bytes": 448408,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0097.webp",
+      "bytes": 452372,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0098.webp",
+      "bytes": 458232,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0099.webp",
+      "bytes": 449666,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0100.webp",
+      "bytes": 446154,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0101.webp",
+      "bytes": 450770,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0102.webp",
+      "bytes": 405630,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0103.webp",
+      "bytes": 395782,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0104.webp",
+      "bytes": 397428,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0105.webp",
+      "bytes": 380336,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0106.webp",
+      "bytes": 378812,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0107.webp",
+      "bytes": 449250,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0108.webp",
+      "bytes": 450276,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0109.webp",
+      "bytes": 436188,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0110.webp",
+      "bytes": 462982,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0111.webp",
+      "bytes": 442878,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0112.webp",
+      "bytes": 435286,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0113.webp",
+      "bytes": 457510,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0114.webp",
+      "bytes": 467842,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0115.webp",
+      "bytes": 481650,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0116.webp",
+      "bytes": 477908,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0117.webp",
+      "bytes": 453896,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0118.webp",
+      "bytes": 443712,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0119.webp",
+      "bytes": 456470,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0120.webp",
+      "bytes": 445774,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0121.webp",
+      "bytes": 448908,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0122.webp",
+      "bytes": 452708,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0123.webp",
+      "bytes": 447604,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0124.webp",
+      "bytes": 452176,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0125.webp",
+      "bytes": 454154,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0126.webp",
+      "bytes": 461440,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0127.webp",
+      "bytes": 457358,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0128.webp",
+      "bytes": 449834,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0129.webp",
+      "bytes": 441160,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0130.webp",
+      "bytes": 456770,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0131.webp",
+      "bytes": 449364,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0132.webp",
+      "bytes": 417230,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0133.webp",
+      "bytes": 409714,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0134.webp",
+      "bytes": 459230,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0135.webp",
+      "bytes": 463864,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0136.webp",
+      "bytes": 441732,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0137.webp",
+      "bytes": 437280,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0138.webp",
+      "bytes": 444784,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0139.webp",
+      "bytes": 439788,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0140.webp",
+      "bytes": 410672,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0141.webp",
+      "bytes": 435066,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0142.webp",
+      "bytes": 447712,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0143.webp",
+      "bytes": 459278,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0144.webp",
+      "bytes": 476762,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0145.webp",
+      "bytes": 459736,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0146.webp",
+      "bytes": 449630,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0147.webp",
+      "bytes": 405194,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0148.webp",
+      "bytes": 454520,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0149.webp",
+      "bytes": 468958,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0150.webp",
+      "bytes": 463010,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0151.webp",
+      "bytes": 457666,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0152.webp",
+      "bytes": 475950,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0153.webp",
+      "bytes": 463190,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0154.webp",
+      "bytes": 471854,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0155.webp",
+      "bytes": 460054,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0156.webp",
+      "bytes": 446500,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0157.webp",
+      "bytes": 453846,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0158.webp",
+      "bytes": 444994,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0159.webp",
+      "bytes": 454184,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0160.webp",
+      "bytes": 456844,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0161.webp",
+      "bytes": 458248,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0162.webp",
+      "bytes": 463918,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0163.webp",
+      "bytes": 470426,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0164.webp",
+      "bytes": 458496,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0165.webp",
+      "bytes": 455192,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0166.webp",
+      "bytes": 445380,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0167.webp",
+      "bytes": 417574,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0168.webp",
+      "bytes": 406192,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0169.webp",
+      "bytes": 409078,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0170.webp",
+      "bytes": 414548,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0171.webp",
+      "bytes": 412668,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0172.webp",
+      "bytes": 412264,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0173.webp",
+      "bytes": 415944,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0174.webp",
+      "bytes": 421278,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0175.webp",
+      "bytes": 410980,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0176.webp",
+      "bytes": 416528,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0177.webp",
+      "bytes": 401402,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0178.webp",
+      "bytes": 401930,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0179.webp",
+      "bytes": 405722,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0180.webp",
+      "bytes": 442626,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0181.webp",
+      "bytes": 455394,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0182.webp",
+      "bytes": 455346,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0183.webp",
+      "bytes": 444690,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0184.webp",
+      "bytes": 455394,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0185.webp",
+      "bytes": 464108,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0186.webp",
+      "bytes": 447848,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0187.webp",
+      "bytes": 464576,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0188.webp",
+      "bytes": 461368,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0189.webp",
+      "bytes": 457676,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0190.webp",
+      "bytes": 458578,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0191.webp",
+      "bytes": 451200,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0192.webp",
+      "bytes": 462004,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0193.webp",
+      "bytes": 449198,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0194.webp",
+      "bytes": 446972,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0195.webp",
+      "bytes": 471948,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0196.webp",
+      "bytes": 475736,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0197.webp",
+      "bytes": 444458,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0198.webp",
+      "bytes": 458974,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0199.webp",
+      "bytes": 458966,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0200.webp",
+      "bytes": 441706,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0201.webp",
+      "bytes": 446376,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0202.webp",
+      "bytes": 451214,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0203.webp",
+      "bytes": 465512,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0204.webp",
+      "bytes": 465152,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0205.webp",
+      "bytes": 472666,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0206.webp",
+      "bytes": 468836,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0207.webp",
+      "bytes": 468330,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0208.webp",
+      "bytes": 432278,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0209.webp",
+      "bytes": 436398,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0210.webp",
+      "bytes": 469690,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0211.webp",
+      "bytes": 456764,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0212.webp",
+      "bytes": 449040,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0213.webp",
+      "bytes": 442802,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0214.webp",
+      "bytes": 458474,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0215.webp",
+      "bytes": 439558,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0216.webp",
+      "bytes": 422726,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0217.webp",
+      "bytes": 442622,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0218.webp",
+      "bytes": 447244,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0219.webp",
+      "bytes": 432324,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0220.webp",
+      "bytes": 428762,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0221.webp",
+      "bytes": 426778,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0222.webp",
+      "bytes": 442860,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0223.webp",
+      "bytes": 452282,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0224.webp",
+      "bytes": 434608,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0225.webp",
+      "bytes": 438768,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0226.webp",
+      "bytes": 456234,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0227.webp",
+      "bytes": 451496,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0228.webp",
+      "bytes": 454534,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0229.webp",
+      "bytes": 445520,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0230.webp",
+      "bytes": 442310,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0231.webp",
+      "bytes": 429166,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0232.webp",
+      "bytes": 433806,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0233.webp",
+      "bytes": 436774,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0234.webp",
+      "bytes": 451446,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0235.webp",
+      "bytes": 405412,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0236.webp",
+      "bytes": 370042,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0237.webp",
+      "bytes": 448574,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0238.webp",
+      "bytes": 464584,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0239.webp",
+      "bytes": 438028,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0240.webp",
+      "bytes": 438212,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0241.webp",
+      "bytes": 438162,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0242.webp",
+      "bytes": 444014,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0243.webp",
+      "bytes": 445990,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0244.webp",
+      "bytes": 449818,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0245.webp",
+      "bytes": 452348,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0246.webp",
+      "bytes": 456750,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0247.webp",
+      "bytes": 449942,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0248.webp",
+      "bytes": 444936,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0249.webp",
+      "bytes": 455538,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0250.webp",
+      "bytes": 463724,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0251.webp",
+      "bytes": 471302,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0252.webp",
+      "bytes": 478168,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0253.webp",
+      "bytes": 480174,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0254.webp",
+      "bytes": 483390,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0255.webp",
+      "bytes": 478526,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0256.webp",
+      "bytes": 465934,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0257.webp",
+      "bytes": 472280,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0258.webp",
+      "bytes": 460210,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0259.webp",
+      "bytes": 459220,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0260.webp",
+      "bytes": 470584,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0261.webp",
+      "bytes": 459336,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0262.webp",
+      "bytes": 410628,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0263.webp",
+      "bytes": 419864,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0264.webp",
+      "bytes": 446260,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0265.webp",
+      "bytes": 456470,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0266.webp",
+      "bytes": 466910,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0267.webp",
+      "bytes": 446628,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0268.webp",
+      "bytes": 443540,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0269.webp",
+      "bytes": 477070,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0270.webp",
+      "bytes": 482822,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0271.webp",
+      "bytes": 449540,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0272.webp",
+      "bytes": 456754,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0273.webp",
+      "bytes": 458080,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0274.webp",
+      "bytes": 475018,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0275.webp",
+      "bytes": 466452,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0276.webp",
+      "bytes": 481544,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0277.webp",
+      "bytes": 483312,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0278.webp",
+      "bytes": 473178,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0279.webp",
+      "bytes": 482294,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0280.webp",
+      "bytes": 469164,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0281.webp",
+      "bytes": 467300,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0282.webp",
+      "bytes": 473190,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0283.webp",
+      "bytes": 461902,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0284.webp",
+      "bytes": 470636,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0285.webp",
+      "bytes": 478156,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0286.webp",
+      "bytes": 479552,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0287.webp",
+      "bytes": 475790,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0288.webp",
+      "bytes": 464724,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0289.webp",
+      "bytes": 483072,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0290.webp",
+      "bytes": 487908,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0291.webp",
+      "bytes": 473540,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0292.webp",
+      "bytes": 470398,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0293.webp",
+      "bytes": 483220,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0294.webp",
+      "bytes": 484128,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0295.webp",
+      "bytes": 475832,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0296.webp",
+      "bytes": 478644,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0297.webp",
+      "bytes": 494416,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0298.webp",
+      "bytes": 491216,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0299.webp",
+      "bytes": 486162,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0300.webp",
+      "bytes": 443198,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0301.webp",
+      "bytes": 412140,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0302.webp",
+      "bytes": 412470,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0303.webp",
+      "bytes": 449028,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0304.webp",
+      "bytes": 460698,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0305.webp",
+      "bytes": 468080,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0306.webp",
+      "bytes": 455950,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0307.webp",
+      "bytes": 464342,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0308.webp",
+      "bytes": 462472,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0309.webp",
+      "bytes": 472534,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0310.webp",
+      "bytes": 465768,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0311.webp",
+      "bytes": 459406,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0312.webp",
+      "bytes": 448352,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0313.webp",
+      "bytes": 448730,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0314.webp",
+      "bytes": 454920,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0315.webp",
+      "bytes": 448726,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0316.webp",
+      "bytes": 443112,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0317.webp",
+      "bytes": 457116,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0318.webp",
+      "bytes": 454768,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0319.webp",
+      "bytes": 453204,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0320.webp",
+      "bytes": 452218,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0321.webp",
+      "bytes": 467608,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0322.webp",
+      "bytes": 457622,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0323.webp",
+      "bytes": 453686,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0324.webp",
+      "bytes": 450086,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0325.webp",
+      "bytes": 444092,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0326.webp",
+      "bytes": 443954,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0327.webp",
+      "bytes": 445726,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0328.webp",
+      "bytes": 436564,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0329.webp",
+      "bytes": 431006,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0330.webp",
+      "bytes": 440788,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0331.webp",
+      "bytes": 437140,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0332.webp",
+      "bytes": 464714,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0333.webp",
+      "bytes": 461674,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0334.webp",
+      "bytes": 460444,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0335.webp",
+      "bytes": 457626,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0336.webp",
+      "bytes": 447210,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0337.webp",
+      "bytes": 451332,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0338.webp",
+      "bytes": 459246,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0339.webp",
+      "bytes": 453048,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0340.webp",
+      "bytes": 453780,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0341.webp",
+      "bytes": 487590,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0342.webp",
+      "bytes": 467552,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0343.webp",
+      "bytes": 486078,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0344.webp",
+      "bytes": 478540,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0345.webp",
+      "bytes": 459002,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0346.webp",
+      "bytes": 484454,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0347.webp",
+      "bytes": 473158,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0348.webp",
+      "bytes": 469078,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0349.webp",
+      "bytes": 478000,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0350.webp",
+      "bytes": 466880,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0351.webp",
+      "bytes": 456840,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0352.webp",
+      "bytes": 436892,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0353.webp",
+      "bytes": 443180,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0354.webp",
+      "bytes": 451050,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0355.webp",
+      "bytes": 457664,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0356.webp",
+      "bytes": 435552,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0357.webp",
+      "bytes": 482162,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0358.webp",
+      "bytes": 475834,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0359.webp",
+      "bytes": 482100,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0360.webp",
+      "bytes": 496986,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0361.webp",
+      "bytes": 504626,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0362.webp",
+      "bytes": 484600,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0363.webp",
+      "bytes": 474772,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0364.webp",
+      "bytes": 476782,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0365.webp",
+      "bytes": 492770,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0366.webp",
+      "bytes": 496784,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0367.webp",
+      "bytes": 499186,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0368.webp",
+      "bytes": 488680,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0369.webp",
+      "bytes": 482132,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0370.webp",
+      "bytes": 392302,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0371.webp",
+      "bytes": 417376,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0372.webp",
+      "bytes": 460342,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0373.webp",
+      "bytes": 461592,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0374.webp",
+      "bytes": 461546,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0375.webp",
+      "bytes": 461326,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0376.webp",
+      "bytes": 468518,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0377.webp",
+      "bytes": 473506,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0378.webp",
+      "bytes": 466886,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0379.webp",
+      "bytes": 452184,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0380.webp",
+      "bytes": 464020,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0381.webp",
+      "bytes": 473556,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0382.webp",
+      "bytes": 468018,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0383.webp",
+      "bytes": 457390,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0384.webp",
+      "bytes": 462684,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0385.webp",
+      "bytes": 481588,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0386.webp",
+      "bytes": 451602,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0387.webp",
+      "bytes": 456986,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0388.webp",
+      "bytes": 452168,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0389.webp",
+      "bytes": 468472,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0390.webp",
+      "bytes": 459262,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0391.webp",
+      "bytes": 450784,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0392.webp",
+      "bytes": 446128,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0393.webp",
+      "bytes": 460904,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0394.webp",
+      "bytes": 468418,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0395.webp",
+      "bytes": 457744,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0396.webp",
+      "bytes": 450888,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0397.webp",
+      "bytes": 456326,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0398.webp",
+      "bytes": 463312,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0399.webp",
+      "bytes": 480306,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0400.webp",
+      "bytes": 487940,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0401.webp",
+      "bytes": 483176,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0402.webp",
+      "bytes": 485558,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0403.webp",
+      "bytes": 482894,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0404.webp",
+      "bytes": 481048,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0405.webp",
+      "bytes": 469862,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0406.webp",
+      "bytes": 414536,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0407.webp",
+      "bytes": 446300,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0408.webp",
+      "bytes": 427032,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0409.webp",
+      "bytes": 419022,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0410.webp",
+      "bytes": 432330,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0411.webp",
+      "bytes": 433814,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0412.webp",
+      "bytes": 428794,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0413.webp",
+      "bytes": 419094,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0414.webp",
+      "bytes": 415116,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0415.webp",
+      "bytes": 426332,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0416.webp",
+      "bytes": 454158,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0417.webp",
+      "bytes": 446940,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0418.webp",
+      "bytes": 439346,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0419.webp",
+      "bytes": 436650,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0420.webp",
+      "bytes": 426210,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0421.webp",
+      "bytes": 426264,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0422.webp",
+      "bytes": 438820,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0423.webp",
+      "bytes": 436630,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0424.webp",
+      "bytes": 427526,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0425.webp",
+      "bytes": 429052,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0426.webp",
+      "bytes": 428910,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0427.webp",
+      "bytes": 423376,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0428.webp",
+      "bytes": 423010,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0429.webp",
+      "bytes": 419536,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0430.webp",
+      "bytes": 411318,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0431.webp",
+      "bytes": 406632,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0432.webp",
+      "bytes": 411600,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0433.webp",
+      "bytes": 424576,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0434.webp",
+      "bytes": 431700,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0435.webp",
+      "bytes": 432514,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0436.webp",
+      "bytes": 444308,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0437.webp",
+      "bytes": 474950,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0438.webp",
+      "bytes": 479060,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0439.webp",
+      "bytes": 449804,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0440.webp",
+      "bytes": 436110,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0441.webp",
+      "bytes": 439154,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0442.webp",
+      "bytes": 436954,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0443.webp",
+      "bytes": 472400,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0444.webp",
+      "bytes": 455946,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0445.webp",
+      "bytes": 462162,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0446.webp",
+      "bytes": 471196,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0447.webp",
+      "bytes": 493826,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0448.webp",
+      "bytes": 468374,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0449.webp",
+      "bytes": 447120,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0450.webp",
+      "bytes": 451552,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0451.webp",
+      "bytes": 447502,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0452.webp",
+      "bytes": 474842,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0453.webp",
+      "bytes": 472466,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0454.webp",
+      "bytes": 474504,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0455.webp",
+      "bytes": 469766,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0456.webp",
+      "bytes": 472962,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0457.webp",
+      "bytes": 486506,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0458.webp",
+      "bytes": 472934,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0459.webp",
+      "bytes": 468190,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0460.webp",
+      "bytes": 476906,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0461.webp",
+      "bytes": 483044,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0462.webp",
+      "bytes": 482792,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0463.webp",
+      "bytes": 482074,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0464.webp",
+      "bytes": 476896,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0465.webp",
+      "bytes": 470332,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0466.webp",
+      "bytes": 461690,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0467.webp",
+      "bytes": 480018,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0468.webp",
+      "bytes": 482502,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0469.webp",
+      "bytes": 457544,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0470.webp",
+      "bytes": 442172,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0471.webp",
+      "bytes": 432056,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0472.webp",
+      "bytes": 439738,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0473.webp",
+      "bytes": 474070,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0474.webp",
+      "bytes": 474022,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0475.webp",
+      "bytes": 483118,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0476.webp",
+      "bytes": 471504,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0477.webp",
+      "bytes": 452232,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0478.webp",
+      "bytes": 475342,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0479.webp",
+      "bytes": 460628,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0480.webp",
+      "bytes": 448302,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0481.webp",
+      "bytes": 444010,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0482.webp",
+      "bytes": 446634,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0483.webp",
+      "bytes": 442968,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0484.webp",
+      "bytes": 426756,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0485.webp",
+      "bytes": 446078,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0486.webp",
+      "bytes": 453472,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0487.webp",
+      "bytes": 438182,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0488.webp",
+      "bytes": 463878,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0489.webp",
+      "bytes": 469520,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0490.webp",
+      "bytes": 477060,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0491.webp",
+      "bytes": 443168,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0492.webp",
+      "bytes": 423832,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0493.webp",
+      "bytes": 445458,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0494.webp",
+      "bytes": 464144,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0495.webp",
+      "bytes": 478328,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0496.webp",
+      "bytes": 458236,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0497.webp",
+      "bytes": 461162,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0498.webp",
+      "bytes": 467770,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0499.webp",
+      "bytes": 465642,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0500.webp",
+      "bytes": 472946,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0501.webp",
+      "bytes": 467090,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0502.webp",
+      "bytes": 472552,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0503.webp",
+      "bytes": 481508,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0504.webp",
+      "bytes": 474002,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0505.webp",
+      "bytes": 474328,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0506.webp",
+      "bytes": 486668,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0507.webp",
+      "bytes": 474084,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0508.webp",
+      "bytes": 468008,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0509.webp",
+      "bytes": 427520,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0510.webp",
+      "bytes": 429624,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0511.webp",
+      "bytes": 457658,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0512.webp",
+      "bytes": 468458,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0513.webp",
+      "bytes": 463186,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0514.webp",
+      "bytes": 463928,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0515.webp",
+      "bytes": 462368,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0516.webp",
+      "bytes": 468060,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0517.webp",
+      "bytes": 466132,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0518.webp",
+      "bytes": 459110,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0519.webp",
+      "bytes": 459600,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0520.webp",
+      "bytes": 462152,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0521.webp",
+      "bytes": 473790,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0522.webp",
+      "bytes": 474346,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0523.webp",
+      "bytes": 478650,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0524.webp",
+      "bytes": 459166,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0525.webp",
+      "bytes": 447640,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0526.webp",
+      "bytes": 465226,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0527.webp",
+      "bytes": 456322,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0528.webp",
+      "bytes": 462016,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0529.webp",
+      "bytes": 451050,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0530.webp",
+      "bytes": 455788,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0531.webp",
+      "bytes": 477742,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0532.webp",
+      "bytes": 469210,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0533.webp",
+      "bytes": 462700,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0534.webp",
+      "bytes": 477660,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0535.webp",
+      "bytes": 473672,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0536.webp",
+      "bytes": 474752,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0537.webp",
+      "bytes": 462906,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0538.webp",
+      "bytes": 457886,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0539.webp",
+      "bytes": 463224,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0540.webp",
+      "bytes": 463602,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0541.webp",
+      "bytes": 453238,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0542.webp",
+      "bytes": 447930,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0543.webp",
+      "bytes": 435716,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0544.webp",
+      "bytes": 446366,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0545.webp",
+      "bytes": 448660,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0546.webp",
+      "bytes": 438036,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0547.webp",
+      "bytes": 460416,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0548.webp",
+      "bytes": 447964,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0549.webp",
+      "bytes": 437976,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0550.webp",
+      "bytes": 468590,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0551.webp",
+      "bytes": 455300,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0552.webp",
+      "bytes": 427848,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0553.webp",
+      "bytes": 438090,
+      "faces": 64
+    },
+    {
+      "file": "face-atlas-0554.webp",
+      "bytes": 81660,
+      "faces": 11
+    }
+  ]
+}

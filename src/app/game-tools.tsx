@@ -1,19 +1,25 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowLeft, Database, Download, LockKeyhole, Save, Settings2, Users, Wallet } from "lucide-react";
-import type { Career, Club, Player, Position } from "@/lib/game";
-import { formatMoney, getClubFinancialForecast, getClubSackingPoint } from "@/lib/game";
+import { ArrowLeft, Database, Download, Save, Settings2, Users, Wallet } from "lucide-react";
+import type { Career, Club, Player, PlayerAttributeKey, Position } from "@/lib/game";
+import { editPlayerAttribute, formatMoney, getClubFinancialForecast, getClubSackingPoint } from "@/lib/game";
 import type { GameSettings } from "@/lib/game-settings";
 import { CURRENCIES } from "@/lib/game-settings";
 
 type EditorTab = "Clubs" | "Players" | "Finances";
+const EDITOR_PLAYER_ATTRIBUTES: { key: PlayerAttributeKey; label: string }[] = [
+  { key: "pace", label: "Pace" }, { key: "shooting", label: "Shooting" }, { key: "passing", label: "Passing" }, { key: "dribbling", label: "Dribbling" },
+  { key: "defending", label: "Defending" }, { key: "physical", label: "Physical" }, { key: "vision", label: "Vision" }, { key: "crossing", label: "Crossing" },
+  { key: "finishing", label: "Finishing" }, { key: "tackling", label: "Tackling" }, { key: "strength", label: "Strength" }, { key: "stamina", label: "Stamina" },
+  { key: "reactions", label: "Reactions" }, { key: "handling", label: "Handling" }, { key: "positioning", label: "Positioning" }, { key: "composure", label: "Composure" },
+];
 
-export function EditorLocked({ onBack, startFromEditor = false }: { onBack: () => void; startFromEditor?: boolean }) {
-  return <section className="game-tools-page editor-locked-page">
-    <header className="game-tools-heading"><span className="game-tools-icon"><LockKeyhole size={20} /></span><div><p className="eyebrow">IN-GAME EDITOR</p><h1>Locked</h1><p>Unlock the editor for £4.99 to change clubs, players and club finances.</p></div><button type="button" className="button button-secondary" onClick={onBack}><ArrowLeft size={15} /> Back</button></header>
-    <div className="editor-unlock-card"><span className="editor-unlock-mark"><LockKeyhole size={22} /></span><div><p className="eyebrow">ONE-TIME UNLOCK · £4.99</p><h2>Shape your football world</h2><p>Club identities, player records and finances stay protected until the purchase is verified.</p><strong>Checkout is not connected yet. The editor remains locked and no payment can be taken.</strong></div></div>
-    <footer className="editor-footer"><span>Payment setup is required before this feature can be purchased.</span>{startFromEditor && <button type="button" className="button button-secondary" onClick={onBack}>Continue without editor <Database size={14} /></button>}</footer>
+export function EditorStartPanel({ onBack, onNewCareer, onLoadCareer }: { onBack: () => void; onNewCareer: () => void; onLoadCareer: () => void }) {
+  return <section className="game-tools-page editor-entry-page">
+    <header className="game-tools-heading"><span className="game-tools-icon"><Database size={20} /></span><div><p className="eyebrow">CAREER DATABASE</p><h1>Editor</h1><p>Edit the world inside a career, with changes saved alongside that career.</p></div><button type="button" className="button button-secondary" onClick={onBack}><ArrowLeft size={15} /> Back</button></header>
+    <div className="editor-entry-card"><span className="editor-entry-mark"><Database size={22} /></span><div><p className="eyebrow">AVAILABLE DURING DEVELOPMENT</p><h2>Choose a career database</h2><p>The editor can change club identities, stadium details, board expectations, player records and club finances. Open or create a career first so edits stay attached to the right save.</p><div className="editor-start-actions"><button type="button" className="button button-primary" onClick={onNewCareer}>New career <Database size={14} /></button><button type="button" className="button button-secondary" onClick={onLoadCareer}>Load career <Save size={14} /></button></div></div></div>
+    <footer className="editor-footer"><span>Editor access is available during development; no payment is required.</span></footer>
   </section>;
 }
 
@@ -38,11 +44,10 @@ export function SettingsPanel({ settings, onChange, onBack, inCareer = false }: 
   </section>;
 }
 
-export function DatabaseEditor({ career, setCareer, onBack, startFromEditor }: {
+export function DatabaseEditor({ career, setCareer, onBack }: {
   career: Career;
   setCareer: (career: Career) => void;
   onBack: () => void;
-  startFromEditor?: boolean;
 }) {
   const [tab, setTab] = useState<EditorTab>("Clubs");
   const [clubId, setClubId] = useState(career.clubId);
@@ -95,14 +100,18 @@ export function DatabaseEditor({ career, setCareer, onBack, startFromEditor }: {
       <label className="editor-wide">Club history<textarea rows={3} value={club.bio ?? ""} onChange={(event) => updateClub({ bio: event.target.value })} /></label>
     </div>}
     {tab === "Players" && <div className="editor-player-layout"><div className="editor-player-list"><label className="editor-search"><Users size={15} /><input placeholder="Search players in this career" value={playerQuery} onChange={(event) => { setPlayerQuery(event.target.value); setSelectedPlayerId(""); }} /></label>{filteredPlayers.map((item) => <button key={item.id} className={item.id === player?.id ? "selected" : ""} onClick={() => setSelectedPlayerId(item.id)}><span><strong>{item.name}</strong><small>{item.position} · {item.age} · {item.clubId ?? "Free agent"}</small></span><b>{item.overall}</b></button>)}</div>{player && <div className="editor-form-grid editor-player-form">
-      <label>Player name<input value={player.name} maxLength={48} onChange={(event) => updatePlayer({ name: event.target.value })} /></label>
+      <label>Player name<input value={player.name} maxLength={48} onChange={(event) => updatePlayer({ name: event.target.value, nameLocaleVersion: 1 })} /></label>
       <label>Age<input type="number" min="5" max="50" value={player.age} onChange={(event) => updatePlayer({ age: Math.max(5, Math.min(50, Number(event.target.value))) })} /></label>
-      <label>Nationality<input value={player.nationality ?? "English"} maxLength={48} onChange={(event) => updatePlayer({ nationality: event.target.value })} /></label>
+      <label>Nationality<input value={player.nationality ?? "English"} maxLength={48} onChange={(event) => updatePlayer({ nationality: event.target.value, nameLocaleVersion: 1 })} /></label>
       <label>Position<select value={player.position} onChange={(event) => updatePlayer({ position: event.target.value as Position })}>{["GK", "DEF", "MID", "FWD"].map((position) => <option key={position}>{position}</option>)}</select></label>
       <label>Ability<input type="number" min="1" max="99" value={player.overall} onChange={(event) => updatePlayer({ overall: Math.max(1, Math.min(99, Number(event.target.value))) })} /></label>
       <label>Potential<input type="number" min={player.overall} max="99" value={Math.max(player.overall, player.potential)} onChange={(event) => updatePlayer({ potential: Math.max(player.overall, Math.min(99, Number(event.target.value))) })} /></label>
       <label>Wage / week<input type="number" min="0" value={player.wage} onChange={(event) => updatePlayer({ wage: Math.max(0, Number(event.target.value)) })} /></label>
       <label>Contract years<input type="number" min="0" max="8" value={player.contractYears} onChange={(event) => updatePlayer({ contractYears: Math.max(0, Math.min(8, Number(event.target.value))) })} /></label>
+      <details className="editor-attribute-details">
+        <summary><strong>Player attributes</strong><span>16 ratings · 0–100</span></summary>
+        <div className="editor-attribute-grid">{EDITOR_PLAYER_ATTRIBUTES.map(({ key, label }) => <label key={key}><span><strong>{label}</strong><b>{player.attributes?.[key] ?? 50}</b></span><input type="range" min="0" max="100" step="1" aria-label={`${label} attribute`} value={player.attributes?.[key] ?? 50} onChange={(event) => setCareer(editPlayerAttribute(career, player.id, key, Number(event.target.value)))} /></label>)}</div>
+      </details>
       <div className="editor-player-note">ID {player.id} · face identity stays tied to this player record.</div>
     </div>}</div>}
     {tab === "Finances" && <div className="editor-finances-workspace">
@@ -112,6 +121,6 @@ export function DatabaseEditor({ career, setCareer, onBack, startFromEditor }: {
       </div>
       <section className="editor-forecast panel"><div className="card-heading"><div><p className="eyebrow">TEN-SEASON OUTLOOK</p><h2>Projected income, expenditure & debt</h2></div><Wallet size={18} /></div><p className="editor-forecast-note">Model assumes the club stays in this division with its current squad and facilities, renews sponsor deals at current value, and makes no transfers or new loans. Income grows by 2% annually; wages by 3%.</p><div className="editor-forecast-scroll"><table className="editor-forecast-table"><thead><tr><th>SEASON</th><th>EXPECTED INCOME</th><th>EXPECTED EXPENDITURE</th><th>NET</th><th>CLOSING CASH</th><th>DEBT</th></tr></thead><tbody>{financialForecast.map((year, index) => <tr key={year.year}><th scope="row">{year.year}/{String(year.year + 1).slice(-2)}</th><td>{formatMoney(year.income)}</td><td>{formatMoney(year.expenditure)}</td><td className={year.net >= 0 ? "positive" : "negative"}>{year.net >= 0 ? "+" : "−"}{formatMoney(Math.abs(year.net))}</td><td>{formatMoney(year.closingBalance)}</td><td>{formatMoney(year.closingDebt)}</td></tr>)}</tbody></table></div></section>
     </div>}
-    <footer className="editor-footer"><span><Save size={14} /> Edits apply immediately to the open career record.</span>{startFromEditor && <button className="button button-primary" onClick={onBack}>Use database and continue <Database size={14} /></button>}</footer>
+    <footer className="editor-footer"><span><Save size={14} /> Edits apply immediately to the open career record.</span></footer>
   </section>;
 }

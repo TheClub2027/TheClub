@@ -23,6 +23,11 @@ export const STAFF_ROLES = [
 export type StaffRole = (typeof STAFF_ROLES)[number];
 export type StaffMember = {
   id: string;
+  formerPlayerId?: string;
+  mentorStaffId?: string;
+  mentorshipStartedSeason?: number;
+  mentorshipProgress?: number;
+  mentorshipIdea?: string;
   name: string;
   role: StaffRole;
   age: number;

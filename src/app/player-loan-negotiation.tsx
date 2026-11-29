@@ -79,7 +79,7 @@ export default function PlayerLoanNegotiation({ career, playerId, direction, set
   return <div className="contract-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <section ref={dialogRef} className="contract-modal transfer-modal loan-modal" role="dialog" aria-modal="true" aria-labelledby="loan-modal-title" tabIndex={-1}>
       <header className="contract-modal-heading">
-        <PlayerPortrait id={player.id} name={player.name} />
+        <PlayerPortrait id={player.id} name={player.name} age={player.age} />
         <div><p className="eyebrow">LOAN DESK · {direction === "send" ? "DEVELOPMENT MOVE" : "FIRST-TEAM REINFORCEMENT"}</p><h2 id="loan-modal-title">{direction === "send" ? "Offer out" : "Request loan"} · {player.name}</h2><span>{player.position} · {player.age} · {player.overall} OVR · {parent.name}</span></div>
         <button type="button" className="contract-modal-close" onClick={onClose} aria-label="Close loan negotiation"><X size={18} /></button>
       </header>
