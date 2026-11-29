@@ -27,6 +27,12 @@ export const ENGLISH_LEAGUES: LeagueDefinition[] = [
   { id: "national-south", name: "National League South", country: "England", tier: 6, clubs: 24, rounds: 46, region: "South", promotionPlaces: 2, relegationPlaces: 4, automaticPromotion: 1, playoffPlaces: 6, playoffLabel: "2nd–7th · play-off places" },
 ];
 
+// Regional step-three divisions complete the English pyramid below tier six.
+export const ENGLISH_REGIONAL_FEEDERS: LeagueDefinition[] = [
+  { id: "regional-north", name: "Regional North Feeder", country: "England", tier: 7, clubs: 24, rounds: 46, region: "North", promotionPlaces: 4, relegationPlaces: 0, automaticPromotion: 4, playoffPlaces: 0, playoffLabel: "Four feeder places" },
+  { id: "regional-south", name: "Regional South Feeder", country: "England", tier: 7, clubs: 24, rounds: 46, region: "South", promotionPlaces: 4, relegationPlaces: 0, automaticPromotion: 4, playoffPlaces: 0, playoffLabel: "Four feeder places" },
+];
+
 export type ClubSeed = {
   name: string;
   short: string;
@@ -59,7 +65,7 @@ const ROOTS: Record<LeagueId, string[]> = {
   championship: ["Worksop", "Ilkeston", "Bradford", "Huddersfield", "Blackburn", "Bolton", "Preston", "Wigan", "Stockport", "Doncaster", "Barnsley", "Rotherham", "Wakefield", "Hull", "Peterborough", "Ipswich", "Colchester", "Chelmsford", "Luton", "Watford", "Milton Keynes", "Maidstone", "Cheltenham", "Gloucester"],
   "league-one": ["Brierfield", "Farnworth", "Blackpool", "Burnley", "Rochdale", "Oldham", "Bury", "Chester", "Crewe", "Macclesfield", "Carlisle", "Darlington", "Hartlepool", "Middlesbrough", "Scarborough", "Harrogate", "Halifax", "Dewsbury", "Keighley", "Grimsby", "Scunthorpe", "Lincoln", "Grantham", "Mansfield"],
   "league-two": ["Colne", "Frodsham", "St Helens", "Warrington", "Runcorn", "Widnes", "Birkenhead", "Southport", "Fleetwood", "Morecambe", "Lancaster", "Kendal", "Barrow-in-Furness", "Workington", "Whitehaven", "Gateshead", "Bishop Auckland", "Stockton-on-Tees", "Redcar", "Whitby", "Bridlington", "Beverley", "Skipton", "Ripon"],
-  national: ["Eastleigh", "Folkestone", "Dover", "Canterbury", "Ashford", "Hastings", "Eastbourne", "Worthing", "Crawley", "Horsham", "Guildford", "Woking", "Farnborough", "Basingstoke", "Winchester", "Andover", "Newbury", "Swindon", "Bath", "Taunton", "Yeovil", "Bridgwater", "Exeter", "Torquay"],
+  national: ["Eastleigh", "Folkestone", "Accrington", "Dover", "Altrincham", "Canterbury", "Ashton-under-Lyne", "Ashford", "Hastings", "Bamber Bridge", "Eastbourne", "Blackrod", "Worthing", "Crawley", "Chorley", "Horsham", "Guildford", "Congleton", "Woking", "Ellesmere Port", "Basingstoke", "Winchester", "Swindon", "Exeter", "Torquay"],
   "national-north": ["Accrington", "Altrincham", "Ashton-under-Lyne", "Atherton", "Bamber Bridge", "Blackrod", "Bollington", "Chorley", "Clitheroe", "Congleton", "Ellesmere Port", "Failsworth", "Garstang", "Ilkley", "Knaresborough", "Knutsford", "Leigh", "Nelson", "Ossett", "Pontefract", "Prescot", "Rawtenstall", "Stalybridge", "Todmorden"],
   "national-south": ["Rayleigh", "Barking", "Braintree", "Bracknell", "Brentwood", "Brighton", "Bognor Regis", "Chatham", "Chichester", "Dartford", "Dunstable", "Epping", "Gillingham", "Gravesend", "Harlow", "Hertford", "Hemel Hempstead", "High Wycombe", "Maidenhead", "Marlow", "Romford", "Southend-on-Sea", "St Albans", "Stevenage"],
 };
@@ -77,25 +83,25 @@ const STABLE_ID_ROOTS: Record<LeagueId, string[]> = {
 };
 
 const SUFFIXES: Record<string, string[]> = {
-  north: ["Foundry", "Marliners", "Steelworks", "Colliery", "Railworks", "Vale Forge", "Beacon", "Tide", "Crows", "Mills", "Quays", "Crag", "Pioneers", "Mettle", "Signal", "Miners"],
+  north: ["Foundry", "Marliners", "Steelworks", "Colliery", "Railworks", "Forge", "Beacon", "Tide", "Crows", "Mills", "Quays", "Crag", "Pioneers", "Mettle", "Signal", "Miners"],
   south: ["Harbourlights", "Downs", "Chalk", "Seafarers", "Greenway", "Spitfire", "Marsh", "Tide", "Phoenix", "Compass", "Harriers", "Lancers", "Beacon", "Pilot", "Dockers", "Spires"],
-  midlands: ["Foundry", "Forges", "Engine Works", "Canal Works", "Kiln", "Mettle", "Railworks", "Mills", "Ravens", "Ironworks", "Quarry", "Copperworks", "Weavers", "Founders", "Crown Works", "Pottery"],
-  london: ["Metropolitan", "Thameside", "Docklands", "Signal", "Aviators", "Crossways", "Railworks", "Lancers", "Marshlight", "Foundry", "Pioneers", "Harbour", "Vanguard", "Canal Works", "Civic", "Comets"],
+  midlands: ["Foundry", "Forges", "Engineers", "Canalmen", "Kiln", "Mettle", "Railworks", "Mills", "Ravens", "Ironworks", "Quarry", "Copperworks", "Weavers", "Founders", "Crown", "Pottery"],
+  london: ["Metropolitan", "Thameside", "Docklands", "Signal", "Aviators", "Crossways", "Railworks", "Lancers", "Marshlight", "Foundry", "Pioneers", "Harbour", "Vanguard", "Canalmen", "Civic", "Comets"],
   east: ["Sailmakers", "Estuary", "Mariners", "Beacon", "Windmill", "Lowlands", "Harbourlight", "Mills", "Saltworks", "Shipwrights", "Tide", "Seafarers", "Fenland", "Compass", "Weavers", "Coastguard"],
   west: ["Seafarers", "Railworks", "Harbourlight", "Quarry", "Marliners", "Marsh", "Foundry", "Copperworks", "Beacon", "Shipwrights", "Tide", "Mills", "Weavers", "Forges", "Dockers", "Lighthouse"],
 };
 
 const ENGLISH_NAME_FORMS = [
   "{city} {suffix}",
-  "The {suffix} of {city}",
-  "{city} & District {suffix}",
-  "Sporting Club {city} {suffix}",
-  "{city} {suffix} Association",
-  "{suffix} of {city}",
+  "{city} {suffix}",
+  "{city} {suffix}",
+  "{city} {suffix}",
+  "{city} {suffix}",
+  "{city} {suffix}",
   "The {city} {suffix}",
-  "{city} Sporting {suffix}",
-  "Association of {city} {suffix}",
-  "{city} {suffix} Athletic Club",
+  "{city} & District {suffix}",
+  "{suffix} {city}",
+  "{city} {suffix} FC",
 ];
 
 function englishClubName(city: string, suffix: string, index: number, leagueIndex: number) {
@@ -120,7 +126,24 @@ function styleFor(region: string) {
   return "north";
 }
 
-function regionFor(leagueId: LeagueId, index: number) {
+const ENGLISH_REGIONAL_TOWNS: Record<string, readonly string[]> = {
+  "North West": ["Accrington", "Altrincham", "Ashton-under-Lyne", "Atherton", "Bamber Bridge", "Barrow-in-Furness", "Birkenhead", "Blackburn", "Blackpool", "Blackrod", "Bolton", "Bollington", "Burnley", "Chester", "Chorley", "Clitheroe", "Colne", "Congleton", "Crewe", "Ellesmere Port", "Failsworth", "Fleetwood", "Frodsham", "Garstang", "Kendal", "Lancaster", "Leigh", "Liverpool", "Macclesfield", "Manchester", "Morecambe", "Nelson", "Oldham", "Prescot", "Preston", "Rawtenstall", "Rochdale", "Runcorn", "Southport", "St Helens", "Stalybridge", "Todmorden", "Warrington", "Widnes", "Wigan", "Whitehaven", "Workington"],
+  "North East": ["Bishop Auckland", "Darlington", "Gateshead", "Hartlepool", "Middlesbrough", "Newcastle upon Tyne", "Redcar", "Stockton-on-Tees"],
+  Yorkshire: ["Barnsley", "Beverley", "Bradford", "Bridlington", "Dewsbury", "Doncaster", "Grimsby", "Halifax", "Harrogate", "Huddersfield", "Hull", "Ilkley", "Keighley", "Knaresborough", "Leeds", "Ossett", "Pontefract", "Ripon", "Rotherham", "Scarborough", "Sheffield", "Skipton", "Wakefield", "Whitby", "York"],
+  "East Midlands": ["Derby", "Grantham", "Ilkeston", "Leicester", "Lincoln", "Mansfield", "Nottingham", "Worksop"],
+  "West Midlands": ["Birmingham", "Coventry", "Evesham", "Lichfield", "Rugby", "Stoke-on-Trent"],
+  "East Anglia": ["Cambridge", "Chelmsford", "Colchester", "Ipswich", "Norwich", "Peterborough"],
+  London: ["Barking", "London", "Romford"],
+  "South East": ["Andover", "Ashford", "Basingstoke", "Braintree", "Bracknell", "Brentwood", "Canterbury", "Chatham", "Crawley", "Dartford", "Dover", "Dunstable", "Eastbourne", "Epping", "Farnborough", "Folkestone", "Gravesend", "Guildford", "Harlow", "Hastings", "Hemel Hempstead", "Horsham", "Hertford", "High Wycombe", "Maidenhead", "Maidstone", "Marlow", "Milton Keynes", "Newbury", "Rayleigh", "Stevenage", "St Albans", "Watford", "Woking", "Wickford"],
+  "South Coast": ["Bognor Regis", "Brighton", "Chichester", "Eastleigh", "Portsmouth", "Southampton", "Worthing", "Winchester"],
+  "South West": ["Bath", "Bridgwater", "Bristol", "Cheltenham", "Exeter", "Gloucester", "Plymouth", "Swindon", "Taunton", "Torquay", "Yeovil"],
+};
+
+const REGION_BY_ENGLISH_TOWN = new Map(Object.entries(ENGLISH_REGIONAL_TOWNS).flatMap(([region, towns]) => towns.map((town) => [town.toLowerCase(), region] as const)));
+
+function regionFor(leagueId: LeagueId, index: number, city?: string) {
+  const mappedRegion = city ? REGION_BY_ENGLISH_TOWN.get(city.toLowerCase()) : undefined;
+  if (mappedRegion) return mappedRegion;
   if (leagueId === "national-north") return ["North West", "Yorkshire", "North East", "North Midlands"][index % 4];
   if (leagueId === "national-south") return ["South East", "South Coast", "London", "South West"][index % 4];
   const pools: Record<Exclude<LeagueId, "national-north" | "national-south">, string[]> = {
@@ -146,9 +169,11 @@ function makeClubSeeds(): ClubSeed[] {
   for (const [leagueIndex, league] of ENGLISH_LEAGUES.entries()) {
     const roots = ROOTS[league.id];
     const tierSeeds = byLeague.get(league.id)!;
+    const originalSeedCount = tierSeeds.length;
     const styles = new Set<string>();
-    for (let index = tierSeeds.length; index < league.clubs; index += 1) {
-      const globalIndex = clubs.length + tierSeeds.length;
+    for (let index = originalSeedCount; index < league.clubs; index += 1) {
+      const generatedIndex = index - originalSeedCount;
+      const globalIndex = clubs.length + index;
       let city = "";
       for (let attempt = 0; attempt < roots.length * 3; attempt += 1) {
         const root = roots[(index + attempt) % roots.length];
@@ -157,21 +182,20 @@ function makeClubSeeds(): ClubSeed[] {
       }
       if (!city) city = `${roots[index % roots.length]} ${index + 1}`;
       usedCities.add(city.toLowerCase());
-      const region = regionFor(league.id, index - tierSeeds.length);
+      const region = regionFor(league.id, generatedIndex, city);
       const styleKey = styleFor(region);
       const suffixes = SUFFIXES[styleKey];
       let suffix = "Town";
       let name = "";
       for (let offset = 0; offset < suffixes.length; offset += 1) {
-        const candidate = suffixes[(index + offset + leagueIndex) % suffixes.length];
-        const candidateName = englishClubName(city, candidate, index, leagueIndex);
+        const candidate = suffixes[(generatedIndex + offset + leagueIndex) % suffixes.length];
+        const candidateName = englishClubName(city, candidate, generatedIndex, leagueIndex);
         if (!usedNames.has(candidateName.toLowerCase()) && !styles.has(candidateName.toLowerCase())) { suffix = candidate; name = candidateName; break; }
       }
-      if (!name) name = englishClubName(city, suffix, index, leagueIndex);
+      if (!name) name = englishClubName(city, suffix, generatedIndex, leagueIndex);
       usedNames.add(name.toLowerCase());
       styles.add(name.toLowerCase());
       const areaRep = [79, 63, 51, 41, 33, 28, 28][leagueIndex];
-      const generatedIndex = index - tierSeeds.length;
       const reputation = Math.max(20, Math.min(90, areaRep + Math.round((league.clubs - 1 - generatedIndex) * (leagueIndex === 0 ? 0.55 : 0.35)) - Math.round((index % 5) * 0.9)));
       const stableRoot = STABLE_ID_ROOTS[league.id]?.[index] ?? city;
       const base = [...stableRoot.toUpperCase().replace(/[^A-Z]/g, "")].slice(0, 3).join("");
@@ -186,7 +210,7 @@ function makeClubSeeds(): ClubSeed[] {
       tierSeeds.push({ name, short, city, reputation, colors: colorFor(globalIndex, leagueIndex), capacity, leagueId: league.id, region });
     }
     for (const [index, seed] of tierSeeds.entries()) {
-      if (!seed.region) seed.region = regionFor(league.id, index);
+      if (!seed.region) seed.region = regionFor(league.id, index, seed.city);
       clubs.push(seed);
     }
   }
@@ -196,5 +220,8 @@ function makeClubSeeds(): ClubSeed[] {
 export const ENGLISH_CLUB_SEEDS = makeClubSeeds();
 
 export function leagueDefinition(id: string | undefined) {
-  return ENGLISH_LEAGUES.find((league) => league.id === id) ?? worldLeagueById(id ?? "") ?? ENGLISH_LEAGUES[0];
+  return ENGLISH_LEAGUES.find((league) => league.id === id)
+    ?? ENGLISH_REGIONAL_FEEDERS.find((league) => league.id === id)
+    ?? worldLeagueById(id ?? "")
+    ?? ENGLISH_LEAGUES[0];
 }

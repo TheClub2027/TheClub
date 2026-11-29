@@ -25,6 +25,7 @@ import {
   Crown,
   Dumbbell,
   Flag,
+  GitFork,
   Home,
   Lightbulb,
   ListChecks,
@@ -59,28 +60,80 @@ import {
 } from "lucide-react";
 import {
   acceptSponsor,
+  answerJobInterviewQuestion,
+  appointOwnerManager,
   applyForJob,
+  branchCareerTimeline,
   beginNextSeason,
   CLUB_BADGE_EMBLEMS,
   CLUB_BADGE_FIELDS,
   CLUB_BADGE_SHAPES,
+  CLUB_TRAINING_CULTURE_OPTIONS,
   CLUB_OPTIONS,
   createCareerId,
   createCareer,
+  createOwnershipCareer,
+  declineJobInterviewOffer,
+  dismissOwnerManager,
+  acquireOwnershipClub,
+  getClubAcquisitionPrice,
+  getClubFinancialForecast,
+  getClubMarketValue,
+  getOwnershipNetWorth,
+  investOwnerCapital,
+  sellOwnershipClub,
+  setOwnershipMandate,
+  estimateMatchdayGate,
+  fundSupporterInitiative,
+  getSupporterInitiativeCost,
+  getSupporterApproval,
+  getStandardTicketPrice,
+  setHomeTicketPrice,
+  SUPPORTER_INITIATIVES,
   formatMoney,
   formatPlayerValue,
   getClub,
+  getClubDirectoryProfile,
+  getCareerFixture,
+  getClubBadgeDesign,
+  getMatchFormationPoints,
   getClubArchive,
+  getClubHistoryHighlights,
+  getContinentalCupPlayerHistory,
+  getDomesticCupPlayerHistory,
+  getLeagueSeasonHistory,
+  getAreaScoutingCost,
+  AREA_SCOUTING_AGE_BANDS,
+  getAreaScoutingCrew,
+  getAreaScoutingDuration,
+  getAreaScoutingLeadLimit,
+  getAreaScoutingRegionalExpertise,
+  getAreaScoutingDaysRemaining,
+  getAreaScoutingTravelCost,
+  getClubSeasonDocumentary,
   getClubDNAStatus,
+  getClubProfessionalStandards,
   getLeadershipDynamics,
   getAcademyPlayers,
+  fundLocalFootballPathways,
+  getLocalFootballPathwayEffects,
+  getLocalFootballProgrammeInvestmentCost,
+  getLocalFootballProgrammeLevel,
+  LOCAL_FOOTBALL_PROGRAMMES,
   getScoutingCost,
   getScoutingAssignment,
   getScoutingDaysRemaining,
   getScoutingReport,
+  getPlayerTrial,
+  getPlayerTrialDaysRemaining,
   getPlayerTrainingSummary,
   getPlayerRoleAssessment,
   getPlayerRoleOptions,
+  getPlayerIndividualInstruction,
+  getPlayerIndividualInstructionOptions,
+  getPlayerInstructionAssessment,
+  setPlayerInLineupSlot,
+  developLocalFootballProgramme,
   getYouthCandidates,
   getBoardPressureSignals,
   getActivePlayerLoans,
@@ -90,6 +143,7 @@ import {
   addCalendarDays,
   getCalendarDate,
   getFormationSlots,
+  getLineupPositionReport,
   getNextFixture,
   getInternationalCallups,
   getInternationalTables,
@@ -98,8 +152,13 @@ import {
   endManagerLeaveEarly,
   getSecondHalfDirectiveEffects,
   getMatchPreparation,
+  getOppositionScoutingCost,
+  getOppositionScoutingDaysRemaining,
+  commissionOppositionScouting,
   getManagerBriefing,
+  getManagerJobVacancies,
   getManagerInbox,
+  getJobInterviewQuestions,
   getUnreadManagerInboxCount,
   markAllManagerInboxRead,
   markManagerInboxRead,
@@ -115,27 +174,50 @@ import {
   appointViceCaptain,
   canOpenContractTalks,
   addManagedMatchSubstitution,
+  applyLiveMatchShout,
+  applyLiveMatchTactics,
   advanceManagedMatch,
   finishManagedMatch,
   getLiveMatchSubstitutionOptions,
   getManagedMatchPlayerRatings,
+  getManagedGoalReplayActions,
+  getLiveWireEntries,
+  getLiveFixtureScore,
+  isLiveFixtureComplete,
+  getMatchdayLiveWireEntries,
+  getManagedMatchDuration,
+  isManagedMatchComplete,
+  formatMatchMinute,
   getSetPieceMatchEffects,
   getSetPiecePlan,
+  getPlayerRelationshipMemory,
+  setSetPieceDutyPlayer,
   makeManagerPromise,
   playMatchday,
   requestManagerLeave,
   setManagedMatchDirective,
   setSetPieceSelection,
+  saveTacticalSystem,
+  loadTacticalSystem,
+  deleteTacticalSystem,
   startManagedMatch,
   releaseStaff,
   promoteYouth,
   launchKitCollection,
+  submitKitDesignsToBoard,
   setYouthTraining,
   setPlayerTraining,
   setPlayerRole,
+  setPlayerIndividualInstruction,
+  setClubTrainingCulture,
   scoutPlayer,
+  startPlayerTrial,
+  startAreaScouting,
+  toggleScoutingShortlist,
+  startJobInterview,
   signYouthPlayer,
   ROOF_OPTIONS,
+  CONTINENTAL_STAGE_NAMES,
   setPlayerSelection,
   setMatchPreparation,
   sponsorProposal,
@@ -143,12 +225,17 @@ import {
   TRAINING_OPTIONS,
   normalizeCareer,
   CORNER_DELIVERIES,
+  CORNER_ROUTINES,
   CORNER_DEFENCES,
   FREE_KICK_ROUTINES,
 } from "@/lib/game";
-import type { Career, Club, ClubArchiveLeader, ClubBadge, Fixture, InternationalFixture, KitPattern, ManagerBriefingRoute, ManagerCareerAppointment, ManagerInboxCategory, ManagerInboxMessage, ManagerPromise, ManagerPromiseKind, MatchEvent, MatchdayManagementPlan, NewsItem, Player, PlayerAttributes, PlayerStats, Position, PressConferenceChoice, SquadLevel, SponsorSlot } from "@/lib/game";
+import type { AreaScoutingAgeBand, AreaScoutingScope, Career, Club, ClubArchiveLeader, ClubBadge, Fixture, FootballStyle, InternationalFixture, KitDesignCollection, KitDesignDetails, KitPattern, KitVariant, LiveMatchAction, LiveMatchShout, LiveMatchTacticalChanges, ManagerBriefingRoute, ManagerCareerAppointment, ManagerInboxCategory, ManagerInboxMessage, ManagerPromise, ManagerPromiseKind, MatchEvent, MatchdayManagementPlan, NewsItem, Player, PlayerAttributes, PlayerStats, Position, PressConferenceChoice, SquadLevel, SponsorSlot, SetPieceDuty, TacticalRole } from "@/lib/game";
 import { ENGLISH_LEAGUES } from "@/lib/league-pyramid";
+import { getPreCareerPlayerSeason, HISTORICAL_REGIONAL_LEAGUES } from "@/lib/historical-football";
+import type { PreCareerPlayerSeason } from "@/lib/historical-football";
 import type { LeagueId } from "@/lib/league-pyramid";
+import { buildSocialFeedPosts } from "@/lib/social-feed";
+import type { SocialFeedTone } from "@/lib/social-feed";
 import { WORLD_COUNTRIES, WORLD_LEAGUES } from "@/lib/world-leagues";
 import { DEFAULT_GAME_SETTINGS, GAME_SETTINGS_KEY, formatGameDate, formatGameTime, readGameSettings, type GameSettings } from "@/lib/game-settings";
 import { deleteOnlineCareer, isSupabaseConfigured, listOnlineCareerSaves, loadOnlineCareer, saveOnlineCareer, supabase } from "@/lib/supabase";
@@ -161,21 +248,25 @@ import { PlayerPortrait } from "./player-portrait";
 import ContractNegotiation from "./contract-negotiation";
 import TransferNegotiation from "./transfer-negotiation";
 import PlayerLoanNegotiation from "./player-loan-negotiation";
+import SquadSuccessionPlanner from "./succession-planner";
 import MatchdayManagementModal from "./matchday-management";
 import { ClubMark, ClubWordmark } from "./brand";
-import { EditorLocked, SettingsPanel } from "./game-tools";
-import { getWorldPlayerDetails, searchWorldDatabase, worldGroupCount, WORLD_PLAYER_COUNT, WORLD_PLAYER_COUNTRIES } from "@/lib/world-database";
+import { DatabaseEditor, EditorStartPanel, SettingsPanel } from "./game-tools";
+import { getWorldPlayerDetails, listWorldPlayersForClub, searchWorldDatabase, worldGroupCount, WORLD_PLAYER_COUNT, WORLD_PLAYER_COUNTRIES } from "@/lib/world-database";
 import type { WorldPlayerFilter, WorldPlayerListing } from "@/lib/world-database";
+import { searchWorldStaff } from "@/lib/world-staff-database";
 
 const MatchStadiumScene = dynamic(() => import("./stadium-scene"), { ssr: false, loading: () => <div className="stadium-scene-loading">Preparing the matchday ground…</div> });
 
-type View = "overview" | "inbox" | "newsroom" | "archive" | "squad" | "tactics" | "fixtures" | "international" | "calendar" | "table" | "transfers" | "people" | "stadium" | "finance" | "clubhouse" | "academy" | "commercial" | "editor" | "manager-career" | "settings";
+type View = "overview" | "inbox" | "newsroom" | "archive" | "world" | "ownership" | "squad" | "tactics" | "succession" | "fixtures" | "international" | "calendar" | "table" | "transfers" | "people" | "stadium" | "finance" | "clubhouse" | "academy" | "commercial" | "editor" | "manager-career" | "settings";
 
 const NAV_ITEMS: { id: View; label: string; icon: LucideIcon; section: string }[] = [
   { id: "overview", label: "Overview", icon: Home, section: "Club" },
   { id: "inbox", label: "Inbox", icon: Mail, section: "Club" },
   { id: "newsroom", label: "Newsroom", icon: Newspaper, section: "Club" },
   { id: "archive", label: "Club archive", icon: Archive, section: "Club" },
+  { id: "world", label: "World directory", icon: Globe, section: "Club" },
+  { id: "ownership", label: "Owner's office", icon: Crown, section: "Club" },
   { id: "squad", label: "Squad", icon: Users, section: "Team" },
   { id: "tactics", label: "Tactics", icon: Activity, section: "Team" },
   { id: "fixtures", label: "Fixtures", icon: CalendarDays, section: "Competition" },
@@ -185,6 +276,7 @@ const NAV_ITEMS: { id: View; label: string; icon: LucideIcon; section: string }[
   { id: "transfers", label: "Transfers", icon: RefreshCw, section: "Recruitment" },
   { id: "people", label: "Staff & board", icon: BriefcaseBusiness, section: "Recruitment" },
   { id: "stadium", label: "Club Facilities", icon: Building2, section: "Development" },
+  { id: "succession", label: "Squad succession", icon: BarChart3, section: "Development" },
   { id: "finance", label: "Finances", icon: Wallet, section: "Development" },
   { id: "clubhouse", label: "Clubhouse", icon: Shirt, section: "Development" },
   { id: "academy", label: "Youth academy", icon: GraduationCap, section: "Development" },
@@ -194,7 +286,18 @@ const NAV_ITEMS: { id: View; label: string; icon: LucideIcon; section: string }[
   { id: "settings", label: "Settings", icon: Settings2, section: "Manager" },
 ];
 
+const OWNER_VIEW_IDS = new Set<View>(["inbox", "newsroom", "archive", "world", "ownership", "fixtures", "international", "calendar", "table", "people", "stadium", "finance", "clubhouse", "academy", "commercial", "settings"]);
+const TRANSFER_VALUE_BANDS = [
+  { label: "Any value", min: 0, max: Number.POSITIVE_INFINITY },
+  { label: "Under £250k", min: 0, max: 250_000 },
+  { label: "£250k–£1m", min: 250_000, max: 1_000_000 },
+  { label: "£1m–£5m", min: 1_000_000, max: 5_000_000 },
+  { label: "£5m–£20m", min: 5_000_000, max: 20_000_000 },
+  { label: "£20m+", min: 20_000_000, max: Number.POSITIVE_INFINITY },
+];
+
 const MONEY = (amount: number) => formatMoney(amount, true);
+const ordinalLabel = (value: number) => `${value}${value % 100 >= 11 && value % 100 <= 13 ? "th" : value % 10 === 1 ? "st" : value % 10 === 2 ? "nd" : value % 10 === 3 ? "rd" : "th"}`;
 const KIT_PATTERNS: KitPattern[] = ["Engineered Grid", "Topographic", "Pixel Fade", "Diagonal Motion", "Contour Lines", "Split Panel", "Shadow Gradient", "Micro Dot", "Clean Block"];
 const LEAGUE_SHORT_LABEL: Record<string, string> = { premier: "PREM", championship: "CHAMP", "league-one": "L1", "league-two": "L2", national: "NAT", "national-north": "NORTH", "national-south": "SOUTH" };
 
@@ -225,15 +328,15 @@ function ClubBadgeEmblemArt({ emblem, metal, ink, accent }: { emblem: ClubBadge[
   }
 }
 
-function ClubCrest({ club, size = "normal" }: { club: Pick<Club, "shortName" | "colors"> & { badge?: Club["badge"] }; size?: "small" | "normal" | "large" }) {
+function ClubCrest({ club, size = "normal" }: { club: Pick<Club, "shortName" | "colors"> & Partial<Pick<Club, "id" | "foundedYear" | "badge">>; size?: "small" | "normal" | "large" }) {
   const crestId = useId().replace(/:/g, "");
-  const badge = club.badge;
-  const primary = badge?.colors?.[0] ?? club.colors[0];
-  const secondary = badge?.colors?.[1] ?? club.colors[1];
-  const shape = badge?.shape ?? "shield";
-  const emblem = badge?.emblem ?? "star";
-  const field = badge?.field ?? "vertical";
-  const accent = badge?.accent ?? "#d5b76d";
+  const badge = club.badge ?? getClubBadgeDesign(club.id ?? club.shortName, club.colors, club.foundedYear);
+  const primary = badge.colors[0];
+  const secondary = badge.colors[1];
+  const shape = badge.shape;
+  const emblem = badge.emblem;
+  const field = badge.field ?? "vertical";
+  const accent = badge.accent ?? "#d5b76d";
   const shapePath = shape === "roundel" ? "M64 5a59 59 0 1 1 0 118a59 59 0 1 1 0-118" : shape === "diamond" ? "M64 3 119 41 105 101 64 130 23 101 9 41z" : shape === "crest" ? "M15 6h98v65q-2 37-49 58Q17 108 15 71z" : shape === "heater" ? "M14 7h100v54q0 47-50 70Q14 108 14 61z" : shape === "hexagon" ? "M64 4 113 31v65l-49 36-49-36V31z" : shape === "oval" ? "M64 4c35 0 55 24 55 62s-20 66-55 66S9 104 9 66 29 4 64 4z" : shape === "arch" ? "M15 128V57a49 49 0 0 1 98 0v71z" : shape === "banner" ? "M15 7h98v82l-11 8-13-5-12 7-13-6-13 6-13-7-12 5-11-8z" : shape === "lozenge" ? "M64 4 112 39 101 101 64 132 27 101 16 39z" : "M12 7h104v55q0 43-52 65Q12 105 12 62z";
   return <span className={`club-crest crest-${size}`} aria-label={`${club.shortName} club badge`}><svg viewBox="0 0 128 136" role="img" aria-hidden="true">
     <defs><linearGradient id={`crest-${crestId}-metal`} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#fff0b0" /><stop offset=".48" stopColor="#b69b51" /><stop offset="1" stopColor="#f3dea0" /></linearGradient><clipPath id={`crest-${crestId}-clip`}><path d={shapePath} /></clipPath><pattern id={`crest-${crestId}-weave`} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0v8" stroke={secondary} strokeOpacity=".2" strokeWidth="3" /></pattern></defs>
@@ -254,7 +357,7 @@ function ClubCrest({ club, size = "normal" }: { club: Pick<Club, "shortName" | "
       <path d="M5 88h118l-9 12H14z" fill="#111a15" stroke={accent} strokeWidth="2" />
       <text x="64" y="97" textAnchor="middle" fill="#fff4d4" fontSize="12" fontFamily="Georgia,serif" fontWeight="700" letterSpacing="2">{club.shortName}</text>
       <path d="M34 111h60" stroke={`url(#crest-${crestId}-metal)`} strokeWidth="2" />
-      <text x="64" y="122" textAnchor="middle" fill="#f4e9c2" fontSize="8" fontFamily="Georgia,serif" fontWeight="700" letterSpacing="2">{badge?.foundingYear ?? "EST. 1900"}</text>
+      <text x="64" y="122" textAnchor="middle" fill="#f4e9c2" fontSize="8" fontFamily="Georgia,serif" fontWeight="700" letterSpacing="2">{badge.foundingYear}</text>
     </g>
     <path d={shapePath} fill="none" stroke={accent} strokeWidth="4" />
     <path d={shapePath} fill="none" stroke="#fff5cf" strokeOpacity=".35" strokeWidth="1" transform="translate(3 3) scale(.953)" />
@@ -300,13 +403,13 @@ function getTopbarDate(career: Career) {
 function CalendarRibbon({ career }: { career: Career }) {
   const today = getCalendarDate(career);
   const firstTeamFixtures = career.fixtures.filter((fixture) => !fixture.played && (fixture.homeClubId === career.clubId || fixture.awayClubId === career.clubId)).sort((a, b) => a.date.localeCompare(b.date));
-  const nextFixture = firstTeamFixtures[0];
+  const nextFixture = getNextFixture(career) ?? firstTeamFixtures[0];
   const nextOpponent = nextFixture ? getClub(career, nextFixture.homeClubId === career.clubId ? nextFixture.awayClubId : nextFixture.homeClubId) : null;
   const dates = Array.from({ length: 9 }, (_, index) => addCalendarDays(today, index - 3));
   return <div className="calendar-ribbon" aria-label="Career calendar">
     <div className="calendar-ribbon-days">{dates.map((date) => {
       const day = new Date(`${date}T12:00:00`);
-      const match = firstTeamFixtures.find((fixture) => fixture.date === date);
+      const match = nextFixture?.date === date ? nextFixture : firstTeamFixtures.find((fixture) => fixture.date === date);
       const opponent = match ? getClub(career, match.homeClubId === career.clubId ? match.awayClubId : match.homeClubId) : null;
       const scoutDue = (career.scoutingAssignments ?? []).some((assignment) => assignment.availableDate === date && assignment.managerId === career.id);
       return <div key={date} className={`calendar-ribbon-day ${date === today ? "is-today" : ""} ${match ? "is-matchday" : ""}`} aria-current={date === today ? "date" : undefined}>
@@ -339,6 +442,7 @@ export default function TheClub() {
   const [career, setCareer] = useState<Career | null>(null);
   const [localSaves, setLocalSaves] = useState<CareerSaveSummary[]>([]);
   const [mode, setMode] = useState<"welcome" | "new" | "game" | "load" | "editor" | "settings">("welcome");
+  const [ownerSetup, setOwnerSetup] = useState(false);
   const [view, setView] = useState<View>("overview");
   const [managerName, setManagerName] = useState("");
   const [selectedClub, setSelectedClub] = useState("WPR");
@@ -358,6 +462,10 @@ export default function TheClub() {
   const [authEmail, setAuthEmail] = useState("");
   const [mobileNav, setMobileNav] = useState(false);
   const [navSearch, setNavSearch] = useState("");
+
+  useEffect(() => {
+    if (career?.ownershipCareer && !OWNER_VIEW_IDS.has(view)) setView("ownership");
+  }, [career?.ownershipCareer, view]);
 
   useEffect(() => {
     let cancelled = false;
@@ -523,13 +631,14 @@ export default function TheClub() {
   }, [career, ready, session?.user.id, cloudReady, cloudConflict?.id, cloudExcludedIds, settings.autosave]);
 
   const startNewCareer = () => {
-    const next = createCareer(managerName, selectedClub);
+    const next = ownerSetup ? createOwnershipCareer(managerName, selectedClub) : createCareer(managerName, selectedClub);
     setActiveCareerId(next.id);
     setCareer(next);
     void saveLocalCareer(next).then((summary) => setLocalSaves((saves) => [summary, ...saves.filter((save) => save.id !== summary.id)])).catch((error: unknown) => {
       setSyncLabel(error instanceof Error ? `Device save error · ${error.message}` : "Device save error");
     });
-    setView("overview");
+    setView(ownerSetup ? "ownership" : "overview");
+    setOwnerSetup(false);
     setMode("game");
   };
 
@@ -582,18 +691,36 @@ export default function TheClub() {
     }
   };
 
+  const hasSaveNameConflict = (name: string, exceptId: string) => {
+    const normalized = name.trim().toLocaleLowerCase();
+    const matches = (candidate: string, id: string) => id !== exceptId && candidate.trim().toLocaleLowerCase() === normalized;
+    return localSaves.some((save) => matches(save.name ?? `${save.manager} · ${save.club}`, save.id))
+      || cloudSaves.some((save) => matches(save.summary.name ?? `${save.summary.manager} · ${save.summary.club}`, save.summary.id));
+  };
+
   const saveCareerManually = async () => {
     if (!career) return;
+    let careerToSave = career;
+    if (!careerToSave.saveName) {
+      const suggested = `${careerToSave.manager} · ${getClub(careerToSave).name}`.slice(0, 48);
+      const requestedName = window.prompt("Name this saved career", suggested);
+      if (requestedName === null) return;
+      const saveName = requestedName.trim().replace(/\s+/g, " ").slice(0, 48);
+      if (!saveName) { setSyncLabel("Enter a name before saving this career."); return; }
+      if (hasSaveNameConflict(saveName, careerToSave.id)) { setSyncLabel("That save name is already in use. Choose a different name."); return; }
+      careerToSave = { ...careerToSave, saveName };
+      setCareer(careerToSave);
+    }
     try {
-      const summary = await saveLocalCareer(career);
-      setActiveCareerId(career.id);
+      const summary = await saveLocalCareer(careerToSave);
+      setActiveCareerId(careerToSave.id);
       setLocalSaves((saves) => [summary, ...saves.filter((save) => save.id !== summary.id)].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
     } catch (error) {
       setSyncLabel(error instanceof Error ? `Device save error · ${error.message}` : "Device save error");
       return;
     }
     if (session?.user.id) {
-      if (cloudConflict?.id === career.id) {
+      if (cloudConflict?.id === careerToSave.id) {
         setSyncLabel("Saved on this device · resolve the cloud conflict to sync");
         return;
       }
@@ -601,15 +728,85 @@ export default function TheClub() {
         setSyncLabel("Saved on this device · cloud sync pending");
         return;
       }
-      setCloudExcludedIds((ids) => ids.filter((id) => id !== career.id));
+      setCloudExcludedIds((ids) => ids.filter((id) => id !== careerToSave.id));
       try {
-        const onlineSave = await saveOnlineCareer(session.user.id, career);
+        const onlineSave = await saveOnlineCareer(session.user.id, careerToSave);
         setCloudSaves((saves) => [onlineSave, ...saves.filter((save) => save.summary.id !== onlineSave.summary.id)].sort((a, b) => b.summary.updatedAt.localeCompare(a.summary.updatedAt)));
         setSyncLabel("Saved to your account");
       } catch (error) {
         setSyncLabel(error instanceof Error ? `Save failed · ${error.message}` : "Cloud save failed");
       }
     } else setSyncLabel("Saved on this device");
+  };
+
+  const persistTimelineBranch = async (sourceCareer: Career, requestedName: string) => {
+    const candidateName = requestedName.trim().replace(/\s+/g, " ").slice(0, 48);
+    if (!candidateName) { setSyncLabel("Enter a name to create the alternate timeline."); return false; }
+    if (hasSaveNameConflict(candidateName, sourceCareer.id)) { setSyncLabel("That save name is already in use. Choose a different name."); return false; }
+    const branch = branchCareerTimeline(sourceCareer, candidateName);
+    if (!branch) { setSyncLabel("Enter a name to create the alternate timeline."); return false; }
+    try {
+      if (career && career.id !== sourceCareer.id) {
+        const currentSummary = await saveLocalCareer(career);
+        setLocalSaves((saves) => [currentSummary, ...saves.filter((save) => save.id !== currentSummary.id)].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
+      }
+      const summary = await saveLocalCareer(branch);
+      setActiveCareerId(branch.id);
+      setCareer(branch);
+      setMode("game");
+      setView("overview");
+      setLoadError("");
+      setLocalSaves((saves) => [summary, ...saves.filter((save) => save.id !== summary.id)].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
+      if (session?.user.id && cloudReady) {
+        try {
+          const onlineSave = await saveOnlineCareer(session.user.id, branch);
+          setCloudSaves((saves) => [onlineSave, ...saves.filter((save) => save.summary.id !== onlineSave.summary.id)].sort((a, b) => b.summary.updatedAt.localeCompare(a.summary.updatedAt)));
+          setSyncLabel("Alternate timeline saved to your account");
+        } catch (error) {
+          setSyncLabel(error instanceof Error ? `Timeline saved on this device · cloud sync failed · ${error.message}` : "Timeline saved on this device · cloud sync failed");
+        }
+      } else setSyncLabel(session ? "Alternate timeline saved on this device · cloud sync pending" : "Alternate timeline saved on this device");
+      return true;
+    } catch (error) {
+      setSyncLabel(error instanceof Error ? `Could not create timeline · ${error.message}` : "Could not create timeline");
+      return false;
+    }
+  };
+
+  const saveCareerAsTimeline = async () => {
+    if (!career) return;
+    const suggestedName = `Alt · ${getClub(career).name} · S${career.season} R${career.round}`.slice(0, 48);
+    const requestedName = window.prompt("Name this alternate timeline. The current save will stay untouched.", suggestedName);
+    if (requestedName === null) return;
+    await persistTimelineBranch(career, requestedName);
+  };
+
+  const branchLocalSave = async (save: CareerSaveSummary) => {
+    try {
+      const source = await loadLocalCareer(save.id);
+      if (!source) throw new Error("That career save is no longer available.");
+      const suggestedName = `Alt · ${source.clubs.find((club) => club.id === source.clubId)?.name ?? save.club} · S${source.season} R${source.round}`.slice(0, 48);
+      const requestedName = window.prompt("Create a new timeline from this save. The source save will stay untouched.", suggestedName);
+      if (requestedName !== null) await persistTimelineBranch(normalizeCareer(source), requestedName);
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "Could not open this career save.");
+    }
+  };
+
+  const branchCloudSave = async (save: OnlineCareerSave) => {
+    if (!session?.user.id) return;
+    setCloudBusy(true);
+    try {
+      const source = await loadOnlineCareer(session.user.id, save.summary.id);
+      if (!source) throw new Error("That cloud career is no longer available.");
+      const suggestedName = `Alt · ${source.career.clubs.find((club) => club.id === source.career.clubId)?.name ?? save.summary.club} · S${source.career.season} R${source.career.round}`.slice(0, 48);
+      const requestedName = window.prompt("Create a new timeline from this cloud save. The source save will stay untouched.", suggestedName);
+      if (requestedName !== null) await persistTimelineBranch(normalizeCareer(source.career), requestedName);
+    } catch (error) {
+      setSyncLabel(error instanceof Error ? `Could not branch cloud save · ${error.message}` : "Could not branch cloud save");
+    } finally {
+      setCloudBusy(false);
+    }
   };
 
   const loadCloudSave = async (id: string) => {
@@ -728,7 +925,7 @@ export default function TheClub() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `${saved.manager.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "manager"}-${saved.season}-the-club.json`;
+      link.download = `${(saved.saveName || saved.manager).replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "manager"}-${saved.season}-the-club.json`;
       link.click();
       URL.revokeObjectURL(url);
     } catch (error) {
@@ -761,36 +958,49 @@ export default function TheClub() {
         <div className="start-layout">
           <div className="start-copy"><div className="live-pill"><span /> A CLUB IS BUILT EVERY DAY</div><h1>Football is a game.<br /><em>Building a club</em> is everything.</h1><p>Pick your ground. Build a squad. Put your name on a season that belongs to you.</p><div className="start-proof"><div><strong>{CLUB_OPTIONS.length.toLocaleString("en-GB")}</strong><span>clubs across the world</span></div><div><strong>{WORLD_PLAYER_COUNTRIES.length}</strong><span>countries · six continents</span></div><div><strong>∞</strong><span>seasons to build</span></div></div><div className="start-stadium-glow" /></div>
           {mode === "welcome" && career ? (
-            <section className="welcome-card"><p className="eyebrow">YOUR CAREER IS READY</p><h2>Welcome back, {career.manager}</h2><div className="welcome-club"><ClubCrest club={getClub(career)} size="large" /><div><strong>{getClub(career).name}</strong><span>{getCurrentLeague(career).name} · Season {career.season}</span></div></div><button className="button button-primary button-wide" onClick={() => setMode("game")}>Continue career</button><button className="button button-secondary button-wide" onClick={() => { setLoadError(""); setMode("load"); }}>Load career</button><button className="button button-secondary button-wide" onClick={() => { if (window.confirm("Start a new career? Your current save will remain available in this browser.")) setMode("new"); }}>New career</button><button className="button button-secondary button-wide" onClick={openEditor}>Editor</button><button className="button button-secondary button-wide" onClick={() => setMode("settings")}>Settings</button><div className="local-save-note"><Save size={14} /> {syncLabel}</div></section>
+            <section className="welcome-card"><p className="eyebrow">YOUR CAREER IS READY</p><h2>Welcome back, {career.ownershipCareer?.ownerName ?? career.manager}</h2><div className="welcome-club"><ClubCrest club={getClub(career)} size="large" /><div><strong>{getClub(career).name}</strong><span>{career.ownershipCareer ? "Ownership career" : getCurrentLeague(career).name} · Season {career.season}</span></div></div><button className="button button-primary button-wide" onClick={() => setMode("game")}>Continue career</button><button className="button button-secondary button-wide" onClick={() => { setLoadError(""); setMode("load"); }}>Load career</button><button className="button button-secondary button-wide" onClick={() => { if (window.confirm("Start a new career? Your current save will remain available in this browser.")) { setOwnerSetup(false); setMode("new"); } }}>New manager career</button><button className="button button-secondary button-wide" onClick={() => { setOwnerSetup(true); setManagerName(""); setMode("new"); }}>New ownership career <Crown size={15} /></button><button className="button button-secondary button-wide" onClick={openEditor}>Editor</button><button className="button button-secondary button-wide" onClick={() => setMode("settings")}>Settings</button><div className="local-save-note"><Save size={14} /> {syncLabel}</div></section>
           ) : mode === "new" ? (
-            <section className="setup-card"><div className="setup-heading"><span className="step-count">01</span><div><p className="eyebrow">NEW CAREER</p><h2>Choose your club</h2></div></div><label className="field-label" htmlFor="manager-name">Manager name</label><input id="manager-name" className="text-input" maxLength={28} placeholder="e.g. Jamie Taylor" value={managerName} onChange={(event) => setManagerName(event.target.value)} /><label className="field-label" htmlFor="career-country">Country</label><select id="career-country" className="field-select" value={selectedCountry} onChange={(event) => { const country = event.target.value; setSelectedCountry(country); const leagues = country === "England" ? ENGLISH_LEAGUES : WORLD_LEAGUES.filter((league) => league.country === country); const nextLeague = leagues[0]; if (nextLeague) { setSelectedLeague(nextLeague.id); const firstClub = CLUB_OPTIONS.find((club) => club.leagueId === nextLeague.id); if (firstClub) setSelectedClub(firstClub.id); } }}>{WORLD_PLAYER_COUNTRIES.map((country) => <option key={country}>{country}</option>)}</select><label className="field-label" htmlFor="career-league">League</label><select id="career-league" className="field-select" value={selectedLeague} onChange={(event) => { const leagueId = event.target.value as LeagueId; setSelectedLeague(leagueId); const firstClub = CLUB_OPTIONS.find((club) => club.leagueId === leagueId); if (firstClub) setSelectedClub(firstClub.id); }}>{(selectedCountry === "England" ? ENGLISH_LEAGUES : WORLD_LEAGUES.filter((league) => league.country === selectedCountry)).map((league) => <option key={league.id} value={league.id}>{league.name} · {league.clubs} clubs</option>)}</select><div className="club-picker-heading"><span>{(selectedCountry === "England" ? ENGLISH_LEAGUES : WORLD_LEAGUES.filter((league) => league.country === selectedCountry)).find((league) => league.id === selectedLeague)?.name} · {selectedCountry}</span><span>{CLUB_OPTIONS.filter((club) => club.leagueId === selectedLeague).length} clubs</span></div><div className="club-picker">{CLUB_OPTIONS.filter((club) => club.leagueId === selectedLeague).map((club) => <button key={club.id} onClick={() => setSelectedClub(club.id)} className={`club-choice ${selectedClub === club.id ? "selected" : ""}`}><ClubCrest club={{ shortName: club.id, colors: club.colors }} size="small" /><span><strong>{club.name}</strong><small>{club.city} · {club.region} · {club.capacity.toLocaleString("en-GB")}</small></span>{selectedClub === club.id && <Check size={16} className="choice-check" />}</button>)}</div><button className="button button-primary button-wide start-career" onClick={startNewCareer}>Begin your career <Sparkles size={16} /></button><button className="button button-quiet button-wide" onClick={() => setMode(career ? "welcome" : "welcome")}>Back</button></section>
+            <section className="setup-card">
+              <div className="setup-heading"><span className="step-count">01</span><div><p className="eyebrow">{ownerSetup ? "NEW OWNER CAREER" : "NEW CAREER"}</p><h2>{ownerSetup ? "Buy your first club" : "Choose your club"}</h2></div></div>
+              <p className="setup-intro">{ownerSetup ? "Acquire a controlling stake, build a club portfolio and set the ambitions your managers must deliver." : "Choose a club, set your name and take charge of the first team."}</p>
+              <label className="field-label" htmlFor={ownerSetup ? "owner-name" : "manager-name"}>{ownerSetup ? "Owner name" : "Manager name"}</label>
+              <input id={ownerSetup ? "owner-name" : "manager-name"} className="text-input" maxLength={28} placeholder={ownerSetup ? "e.g. Morgan Ellis" : "e.g. Jamie Taylor"} value={managerName} onChange={(event) => setManagerName(event.target.value)} />
+              <label className="field-label" htmlFor="career-country">Country</label>
+              <select id="career-country" className="field-select" value={selectedCountry} onChange={(event) => { const country = event.target.value; setSelectedCountry(country); const leagues = country === "England" ? ENGLISH_LEAGUES : WORLD_LEAGUES.filter((league) => league.country === country); const nextLeague = leagues[0]; if (nextLeague) { setSelectedLeague(nextLeague.id); const firstClub = CLUB_OPTIONS.find((club) => club.leagueId === nextLeague.id); if (firstClub) setSelectedClub(firstClub.id); } }}>{WORLD_PLAYER_COUNTRIES.map((country) => <option key={country}>{country}</option>)}</select>
+              <label className="field-label" htmlFor="career-league">League</label>
+              <select id="career-league" className="field-select" value={selectedLeague} onChange={(event) => { const leagueId = event.target.value as LeagueId; setSelectedLeague(leagueId); const firstClub = CLUB_OPTIONS.find((club) => club.leagueId === leagueId); if (firstClub) setSelectedClub(firstClub.id); }}>{(selectedCountry === "England" ? ENGLISH_LEAGUES : WORLD_LEAGUES.filter((league) => league.country === selectedCountry)).map((league) => <option key={league.id} value={league.id}>{league.name} · {league.clubs} clubs</option>)}</select>
+              <div className="club-picker-heading"><span>{(selectedCountry === "England" ? ENGLISH_LEAGUES : WORLD_LEAGUES.filter((league) => league.country === selectedCountry)).find((league) => league.id === selectedLeague)?.name} · {selectedCountry}</span><span>{CLUB_OPTIONS.filter((club) => club.leagueId === selectedLeague).length} clubs</span></div>
+              <div className="club-picker">{CLUB_OPTIONS.filter((club) => club.leagueId === selectedLeague).map((club) => <button key={club.id} type="button" onClick={() => setSelectedClub(club.id)} className={`club-choice ${selectedClub === club.id ? "selected" : ""}`}><ClubCrest club={{ shortName: club.id, colors: club.colors }} size="small" /><span><strong>{club.name}</strong><small>{club.city} · {club.region} · {club.capacity.toLocaleString("en-GB")}</small></span>{selectedClub === club.id && <Check size={16} className="choice-check" />}</button>)}</div>
+              <button className="button button-primary button-wide start-career" onClick={startNewCareer}>{ownerSetup ? "Acquire this club" : "Begin your career"} {ownerSetup ? <Crown size={16} /> : <Sparkles size={16} />}</button>
+              <button className="button button-quiet button-wide" onClick={() => { setOwnerSetup(false); setMode("welcome"); }}>Back</button>
+            </section>
           ) : mode === "load" ? (
-            <section className="setup-card save-library-card"><div className="setup-heading"><span className="step-count"><Save size={17} /></span><div><p className="eyebrow">CAREER LIBRARY</p><h2>Return to a save</h2></div></div><p className="setup-intro">Careers are stored separately on this device. Export a file to keep a portable backup.</p>{localSaves.length ? <div className="career-save-list" aria-label="Saved careers">{localSaves.map((save) => <article className={`career-save-row ${career?.id === save.id ? "career-save-active" : ""}`} key={save.id}><button className="career-save-open" onClick={() => { void loadLocalSave(save.id); }}><span className="career-save-crest">{save.club.slice(0, 2).toUpperCase()}</span><span className="career-save-copy"><strong>{save.club}</strong><small>{save.manager} · {save.country}</small><small>Season {save.season} · Round {save.round} · Saved {new Date(save.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</small></span><span className="career-save-load">{career?.id === save.id ? "ACTIVE" : "LOAD"}</span></button><div className="career-save-actions"><button type="button" aria-label={`Export ${save.manager}'s ${save.club} save`} title="Export backup" onClick={() => { void exportLocalSave(save.id); }}><Download size={15} /></button><button type="button" className="career-save-delete" aria-label={`Delete ${save.manager}'s ${save.club} save`} title="Delete save" onClick={() => { void removeLocalSave(save); }}><Trash2 size={15} /></button></div></article>)}</div> : <p className="career-save-empty">No local career saves yet. Start a career or import a backup file.</p>}<label className="button button-secondary button-wide import-career-button">Import career file<input type="file" accept="application/json,.json" onChange={(event) => { void importCareer(event.target.files?.[0]); }} /></label>{loadError && <p className="form-error">{loadError}</p>}<button className="button button-quiet button-wide" onClick={() => setMode("welcome")}>Back</button></section>
+            <section className="setup-card save-library-card"><div className="setup-heading"><span className="step-count"><Save size={17} /></span><div><p className="eyebrow">CAREER LIBRARY</p><h2>Return to a save</h2></div></div><p className="setup-intro">Careers are stored separately on this device. Name a save or branch a new timeline without overwriting its parent.</p>{localSaves.length ? <div className="career-save-list" aria-label="Saved careers">{localSaves.map((save) => <article className={`career-save-row ${career?.id === save.id ? "career-save-active" : ""}`} key={save.id}><button className="career-save-open" onClick={() => { void loadLocalSave(save.id); }}><span className="career-save-crest">{save.club.slice(0, 2).toUpperCase()}</span><span className="career-save-copy"><strong>{save.name ?? save.club}</strong><small>{save.manager} · {save.country}</small>{save.lineage && <small>{save.lineage}</small>}<small>Season {save.season} · Round {save.round} · Saved {new Date(save.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</small></span><span className="career-save-load">{career?.id === save.id ? "ACTIVE" : "LOAD"}</span></button><div className="career-save-actions"><button type="button" aria-label={`Export ${save.name ?? save.manager}'s ${save.club} save`} title="Export backup" onClick={() => { void exportLocalSave(save.id); }}><Download size={15} /></button><button type="button" aria-label={`Branch from ${save.name ?? save.manager}'s ${save.club} save`} title="Create alternate timeline" onClick={() => { void branchLocalSave(save); }}><GitFork size={15} /></button><button type="button" className="career-save-delete" aria-label={`Delete ${save.name ?? save.manager}'s ${save.club} save`} title="Delete save" onClick={() => { void removeLocalSave(save); }}><Trash2 size={15} /></button></div></article>)}</div> : <p className="career-save-empty">No local career saves yet. Start a career or import a backup file.</p>}<label className="button button-secondary button-wide import-career-button">Import career file<input type="file" accept="application/json,.json" onChange={(event) => { void importCareer(event.target.files?.[0]); }} /></label>{loadError && <p className="form-error">{loadError}</p>}<button className="button button-quiet button-wide" onClick={() => setMode("welcome")}>Back</button></section>
           ) : mode === "editor" ? (
-            <div className="landing-tool-panel"><EditorLocked onBack={() => setMode("welcome")} startFromEditor /></div>
+            <div className="landing-tool-panel"><EditorStartPanel onBack={() => setMode("welcome")} onNewCareer={() => { setOwnerSetup(false); setMode("new"); }} onLoadCareer={() => { setLoadError(""); setMode("load"); }} /></div>
           ) : mode === "settings" ? (
             <div className="landing-tool-panel"><SettingsPanel settings={settings} onChange={setSettings} onBack={() => setMode("welcome")} /></div>
           ) : (
-            <section className="setup-card welcome-first"><div className="setup-heading"><span className="step-count"><Flag size={17} /></span><div><p className="eyebrow">A NEW CHAPTER</p><h2>Take the chair</h2></div></div><p className="setup-intro">The board has a plan. The supporters have hope. Start with a club and give them a season to remember.</p><button className="button button-primary button-wide" onClick={() => setMode("new")}>New career <Plus size={16} /></button><button className="button button-secondary button-wide" onClick={() => { setLoadError(""); setMode("load"); }}>Load career <Save size={15} /></button><button className="button button-secondary button-wide" onClick={openEditor}>Editor <Database size={15} /></button><button className="button button-secondary button-wide" onClick={() => setMode("settings")}>Settings <Settings2 size={15} /></button><button className="button button-quiet button-wide" onClick={() => setAuthOpen(true)}><Cloud size={16} /> Set up cloud saves</button><p className="local-note">Careers save automatically in this browser.</p></section>
+            <section className="setup-card welcome-first"><div className="setup-heading"><span className="step-count"><Flag size={17} /></span><div><p className="eyebrow">A NEW CHAPTER</p><h2>Take the chair</h2></div></div><p className="setup-intro">The board has a plan. The supporters have hope. Choose to lead the team or take control of the club.</p><button className="button button-primary button-wide" onClick={() => { setOwnerSetup(false); setMode("new"); }}>New manager career <Plus size={16} /></button><button className="button button-secondary button-wide" onClick={() => { setOwnerSetup(true); setManagerName(""); setMode("new"); }}>New ownership career <Crown size={15} /></button><button className="button button-secondary button-wide" onClick={() => { setLoadError(""); setMode("load"); }}>Load career <Save size={15} /></button><button className="button button-secondary button-wide" onClick={openEditor}>Editor <Database size={15} /></button><button className="button button-secondary button-wide" onClick={() => setMode("settings")}>Settings <Settings2 size={15} /></button><button className="button button-quiet button-wide" onClick={() => setAuthOpen(true)}><Cloud size={16} /> Set up cloud saves</button><p className="local-note">Careers save automatically in this browser.</p></section>
           )}
         </div>
         <div className="start-footer"><span>EST. 2026</span><span>THE GAME BELONGS TO YOU</span><span>PLAY AT YOUR PACE</span></div>
-        {authOpen && <CloudModal session={session} email={authEmail} setEmail={setAuthEmail} message={authMessage} setMessage={setAuthMessage} syncLabel={syncLabel} saves={cloudSaves} conflict={cloudConflict} busy={cloudBusy} onLoadCareer={loadCloudSave} onDeleteCareer={removeCloudSave} onKeepDevice={keepDeviceCareer} onUseCloud={useCloudCareer} onClose={() => setAuthOpen(false)} onSubmit={handleMagicLink} onSignOut={signOut} />}
+        {authOpen && <CloudModal session={session} email={authEmail} setEmail={setAuthEmail} message={authMessage} setMessage={setAuthMessage} syncLabel={syncLabel} saves={cloudSaves} conflict={cloudConflict} busy={cloudBusy} onLoadCareer={loadCloudSave} onBranchCareer={branchCloudSave} onDeleteCareer={removeCloudSave} onKeepDevice={keepDeviceCareer} onUseCloud={useCloudCareer} onClose={() => setAuthOpen(false)} onSubmit={handleMagicLink} onSignOut={signOut} />}
       </div>
     );
   }
 
-  return <CareerLayout career={career} setCareer={setCareer} view={view} setView={setView} session={session} syncLabel={syncLabel} settings={settings} onSettingsChange={setSettings} onManualSave={saveCareerManually} onCloud={() => setAuthOpen(true)} authOpen={authOpen} setAuthOpen={setAuthOpen} authEmail={authEmail} setAuthEmail={setAuthEmail} authMessage={authMessage} setAuthMessage={setAuthMessage} onMagicLink={handleMagicLink} onSignOut={signOut} mobileNav={mobileNav} setMobileNav={setMobileNav} navSearch={navSearch} setNavSearch={setNavSearch} cloudSaves={cloudSaves} cloudConflict={cloudConflict} cloudBusy={cloudBusy} onLoadCloudCareer={loadCloudSave} onDeleteCloudCareer={removeCloudSave} onKeepDevice={keepDeviceCareer} onUseCloud={useCloudCareer} />;
+  return <CareerLayout career={career} setCareer={setCareer} view={view} setView={setView} session={session} syncLabel={syncLabel} settings={settings} onSettingsChange={setSettings} onManualSave={saveCareerManually} onSaveTimeline={saveCareerAsTimeline} onCloud={() => setAuthOpen(true)} authOpen={authOpen} setAuthOpen={setAuthOpen} authEmail={authEmail} setAuthEmail={setAuthEmail} authMessage={authMessage} setAuthMessage={setAuthMessage} onMagicLink={handleMagicLink} onSignOut={signOut} mobileNav={mobileNav} setMobileNav={setMobileNav} navSearch={navSearch} setNavSearch={setNavSearch} cloudSaves={cloudSaves} cloudConflict={cloudConflict} cloudBusy={cloudBusy} onLoadCloudCareer={loadCloudSave} onBranchCloudCareer={branchCloudSave} onDeleteCloudCareer={removeCloudSave} onKeepDevice={keepDeviceCareer} onUseCloud={useCloudCareer} />;
 }
 
-function CloudModal({ session, email, setEmail, message, setMessage, syncLabel, saves, conflict, busy, onLoadCareer, onDeleteCareer, onKeepDevice, onUseCloud, onClose, onSubmit, onSignOut }: {
-  session: Session | null; email: string; setEmail: (value: string) => void; message: string; setMessage: (value: string) => void; syncLabel: string; saves: OnlineCareerSave[]; conflict: { id: string; deviceCareer: Career; cloudSave: OnlineCareerSave } | null; busy: boolean; onLoadCareer: (id: string) => void; onDeleteCareer: (save: OnlineCareerSave) => void; onKeepDevice: () => void; onUseCloud: () => void; onClose: () => void; onSubmit: (event: FormEvent<HTMLFormElement>) => void; onSignOut: () => void;
+function CloudModal({ session, email, setEmail, message, setMessage, syncLabel, saves, conflict, busy, onLoadCareer, onBranchCareer, onDeleteCareer, onKeepDevice, onUseCloud, onClose, onSubmit, onSignOut }: {
+  session: Session | null; email: string; setEmail: (value: string) => void; message: string; setMessage: (value: string) => void; syncLabel: string; saves: OnlineCareerSave[]; conflict: { id: string; deviceCareer: Career; cloudSave: OnlineCareerSave } | null; busy: boolean; onLoadCareer: (id: string) => void; onBranchCareer: (save: OnlineCareerSave) => void; onDeleteCareer: (save: OnlineCareerSave) => void; onKeepDevice: () => void; onUseCloud: () => void; onClose: () => void; onSubmit: (event: FormEvent<HTMLFormElement>) => void; onSignOut: () => void;
 }) {
-  return <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><section className="modal-card auth-modal"><button className="modal-close" aria-label="Close" onClick={onClose}><X size={18} /></button><div className="modal-icon"><Cloud size={20} /></div><p className="eyebrow">CAREER BACKUP</p><h2>{session ? "Your cloud careers" : "Take your career anywhere"}</h2>{session ? <><p>Private to {session.user.email}. Load a career here to bring it onto this device.</p><div className={`cloud-state ${conflict ? "cloud-state-conflict" : ""}`}><BadgeCheck size={16} /> {conflict ? "Two versions of this career need your choice" : syncLabel}</div>{conflict && <div className="cloud-conflict-card"><strong>Different versions found</strong><p>Keep the device version in the cloud, or load the cloud version. Loading it preserves the device version as a separate career first.</p><div className="cloud-conflict-actions"><button className="button button-secondary" disabled={busy} onClick={onKeepDevice}>Keep device version</button><button className="button button-primary" disabled={busy} onClick={onUseCloud}>Use cloud version</button></div></div>}<div className="cloud-library-heading"><strong>Saved careers</strong><span>{saves.length}</span></div>{saves.length ? <div className="cloud-career-list">{saves.map((save) => <article className={`cloud-career-row ${conflict?.id === save.summary.id ? "cloud-career-conflict" : ""}`} key={save.summary.id}><button className="cloud-career-load" disabled={busy} onClick={() => onLoadCareer(save.summary.id)}><span className="career-save-crest">{save.summary.club.slice(0, 2).toUpperCase()}</span><span className="career-save-copy"><strong>{save.summary.club}</strong><small>{save.summary.manager} · {save.summary.country}</small><small>Season {save.summary.season} · Round {save.summary.round} · {new Date(save.summary.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</small></span><span className="career-save-load">{conflict?.id === save.summary.id ? "REVIEW" : "LOAD"}</span></button><button className="cloud-career-delete" aria-label={`Delete ${save.summary.manager}'s ${save.summary.club} cloud save`} title="Delete cloud save" disabled={busy} onClick={() => onDeleteCareer(save)}><Trash2 size={15} /></button></article>)}</div> : <p className="career-save-empty">No cloud careers yet. A career on this device will be added after it saves.</p>}<p className="cloud-sync-label">{syncLabel}</p><div className="modal-actions"><button className="button button-secondary" onClick={onSignOut}>Sign out</button><button className="button button-primary" onClick={onClose}>Done</button></div></> : isSupabaseConfigured ? <form onSubmit={onSubmit}><p>We’ll send a one-time sign-in link. Your career stays private to your account.</p><label className="field-label" htmlFor="cloud-email">Email address</label><input id="cloud-email" className="text-input" type="email" autoComplete="email" value={email} onChange={(event) => { setEmail(event.target.value); setMessage(""); }} placeholder="you@example.com" required /><button className="button button-primary button-wide modal-submit" type="submit"><Mail size={15} /> Send sign-in link</button>{message && <p className="form-message">{message}</p>}</form> : <><p>Cloud saves need a Supabase project and its public connection keys. Until that is connected, your career is saved on this browser and can be continued here.</p><div className="setup-note"><span className="note-icon"><Lightbulb size={15} /></span><span>Set <code>NEXT_PUBLIC_SUPABASE_URL</code> and <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> after the project is connected.</span></div><p className="muted">Never add a Supabase secret key to the browser app.</p><button className="button button-primary button-wide" onClick={onClose}>Got it</button></>}</section></div>;
+  return <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><section className="modal-card auth-modal"><button className="modal-close" aria-label="Close" onClick={onClose}><X size={18} /></button><div className="modal-icon"><Cloud size={20} /></div><p className="eyebrow">CAREER BACKUP</p><h2>{session ? "Your cloud careers" : "Take your career anywhere"}</h2>{session ? <><p>Private to {session.user.email}. Load a career here to bring it onto this device.</p><div className={`cloud-state ${conflict ? "cloud-state-conflict" : ""}`}><BadgeCheck size={16} /> {conflict ? "Two versions of this career need your choice" : syncLabel}</div>{conflict && <div className="cloud-conflict-card"><strong>Different versions found</strong><p>Keep the device version in the cloud, or load the cloud version. Loading it preserves the device version as a separate career first.</p><div className="cloud-conflict-actions"><button className="button button-secondary" disabled={busy} onClick={onKeepDevice}>Keep device version</button><button className="button button-primary" disabled={busy} onClick={onUseCloud}>Use cloud version</button></div></div>}<div className="cloud-library-heading"><strong>Saved careers</strong><span>{saves.length}</span></div>{saves.length ? <div className="cloud-career-list">{saves.map((save) => <article className={`cloud-career-row ${conflict?.id === save.summary.id ? "cloud-career-conflict" : ""}`} key={save.summary.id}><button className="cloud-career-load" disabled={busy} onClick={() => onLoadCareer(save.summary.id)}><span className="career-save-crest">{save.summary.club.slice(0, 2).toUpperCase()}</span><span className="career-save-copy"><strong>{save.summary.name ?? save.summary.club}</strong><small>{save.summary.manager} · {save.summary.country}</small>{save.summary.lineage && <small>{save.summary.lineage}</small>}<small>Season {save.summary.season} · Round {save.summary.round} · {new Date(save.summary.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</small></span><span className="career-save-load">{conflict?.id === save.summary.id ? "REVIEW" : "LOAD"}</span></button><button className="cloud-career-branch" aria-label={`Branch from ${save.summary.name ?? save.summary.manager}'s ${save.summary.club} cloud save`} title="Create alternate timeline" disabled={busy} onClick={() => onBranchCareer(save)}><GitFork size={15} /></button><button className="cloud-career-delete" aria-label={`Delete ${save.summary.manager}'s ${save.summary.club} cloud save`} title="Delete cloud save" disabled={busy} onClick={() => onDeleteCareer(save)}><Trash2 size={15} /></button></article>)}</div> : <p className="career-save-empty">No cloud careers yet. A career on this device will be added after it saves.</p>}<p className="cloud-sync-label">{syncLabel}</p><div className="modal-actions"><button className="button button-secondary" onClick={onSignOut}>Sign out</button><button className="button button-primary" onClick={onClose}>Done</button></div></> : isSupabaseConfigured ? <form onSubmit={onSubmit}><p>We’ll send a one-time sign-in link. Your career stays private to your account.</p><label className="field-label" htmlFor="cloud-email">Email address</label><input id="cloud-email" className="text-input" type="email" autoComplete="email" value={email} onChange={(event) => { setEmail(event.target.value); setMessage(""); }} placeholder="you@example.com" required /><button className="button button-primary button-wide modal-submit" type="submit"><Mail size={15} /> Send sign-in link</button>{message && <p className="form-message">{message}</p>}</form> : <><p>Cloud saves need a Supabase project and its public connection keys. Until that is connected, your career is saved on this browser and can be continued here.</p><div className="setup-note"><span className="note-icon"><Lightbulb size={15} /></span><span>Set <code>NEXT_PUBLIC_SUPABASE_URL</code> and <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> after the project is connected.</span></div><p className="muted">Never add a Supabase secret key to the browser app.</p><button className="button button-primary button-wide" onClick={onClose}>Got it</button></>}</section></div>;
 }
 
-function CareerLayout({ career, setCareer, view, setView, session, syncLabel, settings, onSettingsChange, onManualSave, onCloud, authOpen, setAuthOpen, authEmail, setAuthEmail, authMessage, setAuthMessage, onMagicLink, onSignOut, mobileNav, setMobileNav, navSearch, setNavSearch, cloudSaves, cloudConflict, cloudBusy, onLoadCloudCareer, onDeleteCloudCareer, onKeepDevice, onUseCloud }: {
-  career: Career; setCareer: (career: Career) => void; view: View; setView: (view: View) => void; session: Session | null; syncLabel: string; settings: GameSettings; onSettingsChange: (settings: GameSettings) => void; onManualSave: () => void; onCloud: () => void; authOpen: boolean; setAuthOpen: (open: boolean) => void; authEmail: string; setAuthEmail: (email: string) => void; authMessage: string; setAuthMessage: (message: string) => void; onMagicLink: (event: FormEvent<HTMLFormElement>) => void; onSignOut: () => void; mobileNav: boolean; setMobileNav: (open: boolean) => void; navSearch: string; setNavSearch: (search: string) => void; cloudSaves: OnlineCareerSave[]; cloudConflict: { id: string; deviceCareer: Career; cloudSave: OnlineCareerSave } | null; cloudBusy: boolean; onLoadCloudCareer: (id: string) => void; onDeleteCloudCareer: (save: OnlineCareerSave) => void; onKeepDevice: () => void; onUseCloud: () => void;
+function CareerLayout({ career, setCareer, view, setView, session, syncLabel, settings, onSettingsChange, onManualSave, onSaveTimeline, onCloud, authOpen, setAuthOpen, authEmail, setAuthEmail, authMessage, setAuthMessage, onMagicLink, onSignOut, mobileNav, setMobileNav, navSearch, setNavSearch, cloudSaves, cloudConflict, cloudBusy, onLoadCloudCareer, onBranchCloudCareer, onDeleteCloudCareer, onKeepDevice, onUseCloud }: {
+  career: Career; setCareer: (career: Career) => void; view: View; setView: (view: View) => void; session: Session | null; syncLabel: string; settings: GameSettings; onSettingsChange: (settings: GameSettings) => void; onManualSave: () => void; onSaveTimeline: () => void; onCloud: () => void; authOpen: boolean; setAuthOpen: (open: boolean) => void; authEmail: string; setAuthEmail: (email: string) => void; authMessage: string; setAuthMessage: (message: string) => void; onMagicLink: (event: FormEvent<HTMLFormElement>) => void; onSignOut: () => void; mobileNav: boolean; setMobileNav: (open: boolean) => void; navSearch: string; setNavSearch: (search: string) => void; cloudSaves: OnlineCareerSave[]; cloudConflict: { id: string; deviceCareer: Career; cloudSave: OnlineCareerSave } | null; cloudBusy: boolean; onLoadCloudCareer: (id: string) => void; onBranchCloudCareer: (save: OnlineCareerSave) => void; onDeleteCloudCareer: (save: OnlineCareerSave) => void; onKeepDevice: () => void; onUseCloud: () => void;
 }) {
   handleCareerNavigation(setView);
   useEffect(() => {
@@ -810,13 +1020,41 @@ function CareerLayout({ career, setCareer, view, setView, session, syncLabel, se
   const unreadInboxCount = getUnreadManagerInboxCount(career);
   const nextFixture = getNextFixture(career);
   const [profilePlayerId, setProfilePlayerId] = useState<string | null>(null);
+  const [profileRestricted, setProfileRestricted] = useState(false);
+  const [historicalPlayerProfile, setHistoricalPlayerProfile] = useState<PreCareerPlayerSeason | null>(null);
+  const [directoryClubId, setDirectoryClubId] = useState<string | null>(null);
+  const [archiveSelection, setArchiveSelection] = useState<{ careerId: string; managerClubId: string; clubId: string } | null>(null);
+  // A directory archive selection belongs to the manager's current appointment.
+  // If the manager changes club, fall back immediately to their new club instead
+  // of briefly showing the previously selected directory club.
+  const archiveClubId = archiveSelection?.careerId === career.id && archiveSelection.managerClubId === career.clubId
+    ? archiveSelection.clubId
+    : null;
+  const openPlayerProfile = (playerId: string, restricted = false) => {
+    const historical = getPreCareerPlayerSeason(career.preCareerHistorySeed, playerId);
+    if (historical) {
+      setProfilePlayerId(null);
+      setProfileRestricted(false);
+      setHistoricalPlayerProfile(historical);
+      return;
+    }
+    setHistoricalPlayerProfile(null);
+    setProfileRestricted(restricted);
+    setProfilePlayerId(playerId);
+  };
   const [matchdayManagerOpen, setMatchdayManagerOpen] = useState(false);
   const [postMatchReport, setPostMatchReport] = useState<{ career: Career; fixtureId: string } | null>(null);
   const [calendarAlert, setCalendarAlert] = useState<NewsItem[] | null>(null);
   const [calendarNotice, setCalendarNotice] = useState("");
+  useEffect(() => {
+    setArchiveSelection(null);
+  }, [career.id, career.clubId]);
+  useEffect(() => {
+    if (view !== "archive") setArchiveSelection(null);
+  }, [view]);
   const profilePlayer = profilePlayerId ? career.players.find((player) => player.id === profilePlayerId) ?? getWorldPlayerDetails(profilePlayerId) : null;
   const profileReport = profilePlayerId ? getScoutingReport(career, profilePlayerId) : null;
-  const filteredNav = NAV_ITEMS.filter((item) => item.label.toLowerCase().includes(navSearch.toLowerCase()));
+  const filteredNav = NAV_ITEMS.filter((item) => item.label.toLowerCase().includes(navSearch.toLowerCase()) && (item.id !== "ownership" || Boolean(career.ownershipCareer)) && (!career.ownershipCareer || OWNER_VIEW_IDS.has(item.id)));
   const activeTitle = NAV_ITEMS.find((item) => item.id === view)?.label ?? "Overview";
   const activeLeague = getCurrentLeague(career);
   const seasonEnd = isSeasonComplete(career);
@@ -840,10 +1078,17 @@ function CareerLayout({ career, setCareer, view, setView, session, syncLabel, se
                 : "Cloud ready";
   const nextAction = () => {
     if (seasonEnd) { setCareer(beginNextSeason(career)); return; }
-    const pendingBid = (career.incomingTransferOffers ?? []).some((offer) => offer.status === "Pending" && offer.expiresDate >= currentDate);
+    if (career.ownershipCareer && isMatchday && nextFixture) {
+      const result = playMatchday({ ...career, calendarDate: nextFixture.date }, undefined, undefined, undefined, nextFixture.competition === "national-cup" || nextFixture.competition === "continental-cup" ? { competition: nextFixture.competition, competitionRound: nextFixture.competitionRound ?? 1 } : undefined);
+      setCareer(result);
+      setCalendarNotice(`${getClub(career).name} played under the first-team manager. The result and board report are recorded.`);
+      if (result.lastReport) setPostMatchReport({ career: result, fixtureId: result.lastReport.fixtureId });
+      return;
+    }
+    const pendingBid = !career.unemployed && (career.incomingTransferOffers ?? []).some((offer) => offer.status === "Pending" && offer.expiresDate >= currentDate);
     if (pendingBid) { setCalendarNotice("A formal bid needs your decision. Resolve it in the inbox before advancing."); setView("inbox"); return; }
-    const onLeave = career.managerLeave?.status === "active";
-    if (isMatchday && !onLeave) { setView("tactics"); return; }
+    const onLeave = !career.unemployed && career.managerLeave?.status === "active";
+    if (isMatchday && !onLeave && !career.unemployed && !career.ownershipCareer) { setView("tactics"); return; }
     if (!onLeave) {
       const progression = advanceCareerCalendarDay(career);
       setCareer(progression.career);
@@ -865,7 +1110,7 @@ function CareerLayout({ career, setCareer, view, setView, session, syncLabel, se
     if (!isMatchday || !nextFixture) return;
     if ((career.incomingTransferOffers ?? []).some((offer) => offer.status === "Pending" && offer.expiresDate >= currentDate)) { setCalendarNotice("Resolve the urgent transfer bid in the inbox before playing this fixture."); setView("inbox"); return; }
     const beforeIds = new Set(career.news.map((item) => item.id));
-    const result = playMatchday({ ...career, calendarDate: nextFixture.date });
+    const result = playMatchday({ ...career, calendarDate: nextFixture.date }, undefined, undefined, undefined, nextFixture.competition === "national-cup" || nextFixture.competition === "continental-cup" ? { competition: nextFixture.competition, competitionRound: nextFixture.competitionRound ?? 1 } : undefined);
     setCareer(result);
     setCalendarNotice("Instant result recorded. Review the score, scorers and match report.");
     if (result.lastReport) setPostMatchReport({ career: result, fixtureId: result.lastReport.fixtureId });
@@ -884,7 +1129,7 @@ function CareerLayout({ career, setCareer, view, setView, session, syncLabel, se
     setCareer(result);
     setPostMatchReport({ career: result, fixtureId: result.lastReport.fixtureId });
   };
-  const postMatchFixture = postMatchReport ? postMatchReport.career.fixtures.find((fixture) => fixture.id === postMatchReport.fixtureId) ?? null : null;
+  const postMatchFixture = postMatchReport ? getCareerFixture(postMatchReport.career, postMatchReport.fixtureId) : null;
 
   return <div className="app-shell">
     {mobileNav && <button className="mobile-scrim" aria-label="Close menu" onClick={() => setMobileNav(false)} />}
@@ -897,38 +1142,42 @@ function CareerLayout({ career, setCareer, view, setView, session, syncLabel, se
         if (!links.length) return null;
         return <div className="nav-group" key={section}><p className="nav-label">{section}</p>{links.map(({ id, label, icon: Icon }) => <button key={id} className={`nav-link ${view === id ? "active" : ""}`} onClick={() => { setView(id); setMobileNav(false); }}><Icon size={17} strokeWidth={1.7} /><span>{label}</span>{id === "inbox" && unreadInboxCount > 0 && <span className="inbox-nav-count" aria-label={`${unreadInboxCount} unread messages`}>{unreadInboxCount > 99 ? "99+" : unreadInboxCount}</span>}{id === "stadium" && <span className="nav-badge">NEW</span>}</button>)}</div>;
       })}</nav>
-      <div className="sidebar-bottom"><div className="club-trust"><div className="trust-header"><span>Board confidence</span><strong>{club.boardTrust}%</strong></div><div className="progress-track"><span style={{ width: `${club.boardTrust}%` }} /></div><small>{club.boardTrust >= 60 ? "The board is behind you" : club.boardTrust >= 35 ? "Results are being watched" : "Your position is at risk"}</small></div><button className="user-row" onClick={onCloud}><span className="user-avatar">{career.manager.split(" ").map((word) => word[0]).slice(0, 2).join("").toUpperCase()}</span><span className="user-copy"><strong>{career.manager}</strong><small>{session ? "Cloud connected" : "Local career"}</small></span><ChevronDown size={14} /></button></div>
+      <div className="sidebar-bottom"><div className="club-trust"><div className="trust-header"><span>{career.ownershipCareer ? "Owner reputation" : "Board confidence"}</span><strong>{career.ownershipCareer ? career.ownershipCareer.reputation : club.boardTrust}%</strong></div><div className="progress-track"><span style={{ width: `${career.ownershipCareer ? career.ownershipCareer.reputation : club.boardTrust}%` }} /></div><small>{career.ownershipCareer ? `${career.ownershipCareer.ownedClubIds.length} club${career.ownershipCareer.ownedClubIds.length === 1 ? "" : "s"} under control` : club.boardTrust >= 60 ? "The board is behind you" : club.boardTrust >= 35 ? "Results are being watched" : "Your position is at risk"}</small></div><button className="user-row" onClick={onCloud}><span className="user-avatar">{(career.ownershipCareer?.ownerName ?? career.manager).split(" ").map((word) => word[0]).slice(0, 2).join("").toUpperCase()}</span><span className="user-copy"><strong>{career.ownershipCareer?.ownerName ?? career.manager}</strong><small>{career.ownershipCareer ? "Owner career" : session ? "Cloud connected" : "Local career"}</small></span><ChevronDown size={14} /></button></div>
     </aside>
     <div className="main-shell">
-      <header className="topbar"><div className="topbar-left"><button className="menu-toggle" aria-label="Open menu" onClick={() => setMobileNav(true)}><Menu size={20} /></button><div className="top-crumb"><span>MY CLUB</span><b>/</b><strong>{activeTitle}</strong></div></div><div className="topbar-right"><div className="round-indicator"><CalendarDays size={15} /><span>{seasonEnd ? "Season complete" : `${getTopbarDate(career)} · ${worldWeek ? `World week ${career.round}` : `Round ${career.round} / ${activeLeague.rounds}`}`}</span></div><div className="top-divider" /><div className={`save-indicator ${cloudConflict?.id === career.id ? "save-indicator-conflict" : ""}`} title={syncLabel}><span className={session ? "save-dot online" : "save-dot"} /><span>{syncText}</span></div><button className="button button-primary advance-button" onClick={nextAction} disabled={career.unemployed || (isMatchday && view === "tactics")}>{seasonEnd ? "Start pre-season" : career.managerLeave?.status === "active" ? "Continue holiday" : isMatchday ? "Match Day" : "Advance one day"}{isMatchday ? <Flag size={15} /> : <Clock3 size={15} />}</button></div></header>
+      <header className="topbar"><div className="topbar-left"><button className="menu-toggle" aria-label="Open menu" onClick={() => setMobileNav(true)}><Menu size={20} /></button><div className="top-crumb"><span>{career.ownershipCareer ? "OWNER'S OFFICE" : "MY CLUB"}</span><b>/</b><strong>{activeTitle}</strong></div></div><div className="topbar-right"><div className="round-indicator"><CalendarDays size={15} /><span>{seasonEnd ? "Season complete" : `${getTopbarDate(career)} · ${worldWeek ? `World week ${career.round}` : `Round ${career.round} / ${activeLeague.rounds}`}`}</span></div><div className="top-divider" /><div className={`save-indicator ${cloudConflict?.id === career.id ? "save-indicator-conflict" : ""}`} title={syncLabel}><span className={session ? "save-dot online" : "save-dot"} /><span>{syncText}</span></div><button type="button" className="button button-secondary header-save-button" onClick={() => { void onManualSave(); }} title="Save this career now"><Save size={14} /> Save game</button><button className="button button-primary advance-button" onClick={nextAction} disabled={!career.unemployed && isMatchday && view === "tactics"}>{career.unemployed ? "Advance world" : seasonEnd ? "Start pre-season" : career.managerLeave?.status === "active" ? "Continue holiday" : isMatchday ? career.ownershipCareer ? "Resolve matchday" : "Match Day" : "Advance one day"}{isMatchday && !career.unemployed ? <Flag size={15} /> : <Clock3 size={15} />}</button></div></header>
       <CalendarRibbon career={career} />
       {calendarNotice && <div className={`calendar-status-message ${isMatchday ? "calendar-status-matchday" : ""}`} role="status"><span>{calendarNotice}</span><button type="button" aria-label="Dismiss calendar update" onClick={() => setCalendarNotice("")}><X size={13} /></button></div>}
       <main className="content-area">
         {career.unemployed && view !== "manager-career" && <JobSearch career={career} setCareer={setCareer} />}
         {!career.unemployed && view === "overview" && <Overview career={career} setCareer={setCareer} onAdvance={nextAction} seasonEnd={seasonEnd} />}
         {view === "manager-career" && <ManagerCareerPage career={career} setCareer={setCareer} setView={setView} />}
-        {view === "inbox" && <ManagerInbox career={career} setCareer={setCareer} setView={setView} />}
-        {view === "newsroom" && <Newsroom career={career} setView={setView} />}
-        {view === "archive" && <ClubArchivePage career={career} onPlayerProfile={setProfilePlayerId} />}
-        {(view === "squad" || view === "tactics") && <SquadTacticsArea career={career} setCareer={setCareer} onPlayerProfile={setProfilePlayerId} view={view} setView={setView} isMatchday={isMatchday} onInstantResult={playInstantResult} onLiveMatch={() => setMatchdayManagerOpen(true)} />}
-        {view === "fixtures" && <Fixtures career={career} setCareer={setCareer} onAdvance={nextAction} seasonEnd={seasonEnd} />}
-        {view === "international" && <InternationalFootball career={career} onPlayerProfile={setProfilePlayerId} />}
+        {view === "inbox" && <ManagerInbox career={career} setCareer={setCareer} setView={setView} onPlayerProfile={(id) => openPlayerProfile(id, true)} onClubProfile={(id) => { setDirectoryClubId(id); setView("world"); }} />}
+        {view === "world" && <WorldDirectory career={career} selectedClubId={directoryClubId} onSelectClub={setDirectoryClubId} onOpenArchive={(id) => { setArchiveSelection({ careerId: career.id, managerClubId: career.clubId, clubId: id }); setView("archive"); }} onPlayerProfile={(id, restricted) => openPlayerProfile(id, restricted)} />}
+        {view === "newsroom" && <Newsroom career={career} setView={setView} onPlayerProfile={(id, restricted) => openPlayerProfile(id, restricted)} onClubProfile={(id) => { setDirectoryClubId(id); setView("world"); }} />}
+        {view === "archive" && <ClubArchivePage key={`${career.id}:${archiveClubId ?? career.clubId}`} career={career} clubId={archiveClubId ?? career.clubId} onPlayerProfile={openPlayerProfile} onClubProfile={(id) => { setDirectoryClubId(id); setView("world"); }} onBackToDirectory={archiveClubId ? () => setView("world") : undefined} />}
+        {view === "ownership" && career.ownershipCareer && <OwnershipOffice career={career} setCareer={setCareer} />}
+        {(view === "squad" || view === "tactics") && <SquadTacticsArea career={career} setCareer={setCareer} onPlayerProfile={openPlayerProfile} view={view} setView={setView} isMatchday={isMatchday} onInstantResult={playInstantResult} onLiveMatch={() => setMatchdayManagerOpen(true)} />}
+        {view === "fixtures" && <Fixtures career={career} setCareer={setCareer} onAdvance={nextAction} seasonEnd={seasonEnd} onClubProfile={(id) => { setDirectoryClubId(id); setView("world"); }} />}
+        {view === "international" && <InternationalFootball career={career} onPlayerProfile={openPlayerProfile} />}
         {view === "calendar" && <CareerCalendar career={career} setCareer={setCareer} onAdvance={nextAction} />}
         {view === "table" && <LeagueTable career={career} />}
-        {view === "transfers" && <Transfers career={career} setCareer={setCareer} onPlayerProfile={setProfilePlayerId} />}
+        {view === "transfers" && <Transfers career={career} setCareer={setCareer} onPlayerProfile={openPlayerProfile} onClubProfile={(id) => { setDirectoryClubId(id); setView("world"); }} />}
         {view === "people" && <StaffManagement career={career} setCareer={setCareer} />}
         {view === "stadium" && <StadiumArchitect career={career} setCareer={setCareer} />}
-        {view === "finance" && <Finance career={career} setCareer={setCareer} />}
+        {view === "succession" && <SquadSuccessionPlanner career={career} onPlayerProfile={openPlayerProfile} />}
+        {view === "finance" && <><Finance career={career} setCareer={setCareer} /><SupporterFinancePanel career={career} setCareer={setCareer} /></>}
         {view === "clubhouse" && <Clubhouse career={career} setCareer={setCareer} setView={setView} />}
-        {view === "academy" && <Academy career={career} setCareer={setCareer} onPlayerProfile={setProfilePlayerId} setView={setView} />}
+        {view === "academy" && <Academy career={career} setCareer={setCareer} onPlayerProfile={openPlayerProfile} setView={setView} />}
         {view === "commercial" && <Commercial career={career} setCareer={setCareer} />}
-        {view === "editor" && <EditorLocked onBack={() => setView("overview")} />}
+        {view === "editor" && <DatabaseEditor career={career} setCareer={setCareer} onBack={() => setView("overview")} />}
         {view === "settings" && <SettingsPanel settings={settings} onChange={onSettingsChange} inCareer onBack={() => setView("overview")} />}
       </main>
-      <footer className="app-footer"><span><span className="footer-mark" /> THE CLUB · SEASON {career.season}</span><div className="footer-actions"><button className="footer-save" onClick={onManualSave}><Save size={14} /> Save career</button><button className="footer-save" onClick={onCloud}><Cloud size={14} /> {session ? "Cloud account" : "Cloud saves"}</button></div></footer>
+      <footer className="app-footer"><span><span className="footer-mark" /> THE CLUB · SEASON {career.season}</span><div className="footer-actions"><button className="footer-save" onClick={onManualSave}><Save size={14} /> Save career</button><button className="footer-save" aria-label="Create a named alternate timeline from this career" title="Create a named alternate timeline" onClick={onSaveTimeline}><GitFork size={14} /> Branch save</button><button className="footer-save" onClick={onCloud}><Cloud size={14} /> {session ? "Cloud account" : "Cloud saves"}</button></div></footer>
     </div>
-    {authOpen && <CloudModal session={session} email={authEmail} setEmail={setAuthEmail} message={authMessage} setMessage={setAuthMessage} syncLabel={syncLabel} saves={cloudSaves} conflict={cloudConflict} busy={cloudBusy} onLoadCareer={onLoadCloudCareer} onDeleteCareer={onDeleteCloudCareer} onKeepDevice={onKeepDevice} onUseCloud={onUseCloud} onClose={() => setAuthOpen(false)} onSubmit={onMagicLink} onSignOut={onSignOut} />}
-    {profilePlayer && <PlayerProfile player={profilePlayer} report={profileReport} known={!profilePlayerId?.startsWith("world-") || Boolean(profileReport)} onClose={() => setProfilePlayerId(null)} />}
+    {authOpen && <CloudModal session={session} email={authEmail} setEmail={setAuthEmail} message={authMessage} setMessage={setAuthMessage} syncLabel={syncLabel} saves={cloudSaves} conflict={cloudConflict} busy={cloudBusy} onLoadCareer={onLoadCloudCareer} onBranchCareer={onBranchCloudCareer} onDeleteCareer={onDeleteCloudCareer} onKeepDevice={onKeepDevice} onUseCloud={onUseCloud} onClose={() => setAuthOpen(false)} onSubmit={onMagicLink} onSignOut={onSignOut} />}
+    {profilePlayer && <PlayerProfile career={career} player={profilePlayer} report={profileReport} known={(!profileRestricted && !profilePlayerId?.startsWith("world-")) || Boolean(profileReport)} onOpenPlayer={(id) => openPlayerProfile(id)} onClose={() => { setProfilePlayerId(null); setProfileRestricted(false); }} />}
+    {historicalPlayerProfile && <HistoricalPlayerProfile player={historicalPlayerProfile} onClose={() => setHistoricalPlayerProfile(null)} />}
     {matchdayManagerOpen && <MatchdayManagementModal career={career} onClose={() => setMatchdayManagerOpen(false)} onConfirm={confirmMatchdayPlan} />}
     {career.activeMatch && <LiveMatchCenter career={career} setCareer={setCareer} onFinish={finishLiveMatch} />}
     {postMatchFixture && postMatchReport && <MatchReportDialog career={postMatchReport.career} fixture={postMatchFixture} onClose={() => setPostMatchReport(null)} />}
@@ -987,9 +1236,9 @@ function ManagerBriefing({ career }: { career: Career }) {
   </section>;
 }
 
-const INBOX_FILTERS: (ManagerInboxCategory | "All")[] = ["All", "Club news", "Match analysis", "Press conference", "Transfer offer", "Contracts", "Scouting", "Commercial"];
+const INBOX_FILTERS: (ManagerInboxCategory | "All")[] = ["All", "Club news", "Training", "Player welfare", "Match analysis", "Press conference", "Transfer offer", "Contracts", "Scouting", "Commercial", "Boardroom"];
 
-function ManagerInbox({ career, setCareer, setView }: { career: Career; setCareer: (career: Career) => void; setView: (view: View) => void }) {
+function ManagerInbox({ career, setCareer, setView, onPlayerProfile, onClubProfile }: { career: Career; setCareer: (career: Career) => void; setView: (view: View) => void; onPlayerProfile: (id: string) => void; onClubProfile: (id: string) => void }) {
   const [filter, setFilter] = useState<ManagerInboxCategory | "All">("All");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState("");
@@ -1004,7 +1253,7 @@ function ManagerInbox({ career, setCareer, setView }: { career: Career; setCaree
   };
   const openRoute = (message: ManagerInboxMessage) => {
     if (!message.read) setCareer(markManagerInboxRead(career, [message.id]));
-    setView(message.route);
+    setView(career.ownershipCareer && !OWNER_VIEW_IDS.has(message.route) ? "ownership" : message.route);
   };
   const respond = (choice: PressConferenceChoice) => {
     const fixtureId = selected?.id.replace("press-conference:", "");
@@ -1027,7 +1276,7 @@ function ManagerInbox({ career, setCareer, setView }: { career: Career; setCaree
   const title = selected ? selected.subject : "Your office is clear";
 
   return <div className="manager-inbox-page">
-    <SectionHeading kicker="THE MANAGER’S OFFICE" title="Inbox" detail="Club news, press briefings, recruitment decisions and match intelligence in one place." action={<button type="button" className="button button-secondary" onClick={() => setView("newsroom")}><Newspaper size={15} /> Open newsroom</button>} />
+    <SectionHeading kicker="THE MANAGER’S OFFICE" title="Inbox" detail="Club news, press briefings, recruitment decisions and match intelligence in one place." action={<div className="inbox-heading-actions"><button type="button" className="button button-secondary" onClick={() => setView("world")}><Search size={15} /> Search clubs & players</button><button type="button" className="button button-secondary" onClick={() => setView("newsroom")}><Newspaper size={15} /> Open newsroom</button></div>} />
     <section className="inbox-summary-strip" aria-label="Inbox summary"><div><Mail size={17} /><span><strong>{messages.length}</strong><small>MESSAGES</small></span></div><div><span className="inbox-unread-dot" /><span><strong>{unread}</strong><small>UNREAD</small></span></div><button type="button" className="button button-secondary button-small" onClick={() => { setCareer(markAllManagerInboxRead(career)); setFeedback("All current messages marked as read."); }} disabled={unread === 0}><Check size={14} /> Mark all read</button></section>
     <div className="inbox-filter-row" role="group" aria-label="Filter inbox messages">{INBOX_FILTERS.map((item) => <button type="button" key={item} className={filter === item ? "active" : ""} aria-pressed={filter === item} onClick={() => { setFilter(item); setSelectedId(null); setFeedback(""); }}>{item}</button>)}</div>
     <section className="inbox-workspace" aria-label="Manager inbox">
@@ -1042,6 +1291,7 @@ function ManagerInbox({ career, setCareer, setView }: { career: Career; setCaree
         {selected ? <>
           <div className="inbox-reading-meta"><span className={`inbox-priority-pill inbox-pill-${selected.priority.toLowerCase().replaceAll(" ", "-")}`}>{priorityLabel(selected.priority)}</span><span>{selected.category}</span><time>{selected.date}</time></div>
           <h2>{title}</h2><p className="inbox-message-body">{selected.body}</p>
+          {selected.references && selected.references.length > 0 && <div className="inbox-reference-block"><span className="eyebrow">MENTIONED IN THIS STORY</span><div>{selected.references.map((reference) => <button type="button" key={`${reference.kind}-${reference.id}`} className="inbox-reference-link" onClick={() => reference.kind === "player" ? onPlayerProfile(reference.id) : onClubProfile(reference.id)}>{reference.kind === "player" ? <Users size={14} /> : <Globe size={14} />}<span>{reference.label}</span><ChevronRight size={13} /></button>)}</div></div>}
           {selected.category === "Press conference" && selected.choices && <div className="inbox-action-block"><div><p className="eyebrow">YOUR RESPONSE · BEFORE THE NEXT MATCH</p><strong>Set the tone with the press</strong><span>Your answer shapes pressure, player rapport and the team’s pre-match mood.</span></div><div className="inbox-choice-actions">{selected.choices.map((choice) => <button type="button" className="button button-secondary" key={choice.id} onClick={() => respond(choice.id as PressConferenceChoice)}>{choice.label}</button>)}</div></div>}
           {selected.category === "Transfer offer" && <div className="inbox-action-block inbox-bid-action"><div><p className="eyebrow">A DECISION IS REQUIRED</p><strong>Respond to the formal approach</strong><span>Accepting moves the player immediately and updates the squad, transfer record and finances.</span></div><div className="inbox-choice-actions"><button type="button" className="button button-secondary" onClick={() => decideBid("Reject")}>Reject bid</button><button type="button" className="button button-primary" onClick={() => decideBid("Accept")}>Accept bid</button></div></div>}
           {selected.category !== "Press conference" && selected.category !== "Transfer offer" && <div className="inbox-route-card"><span><span className="eyebrow">RELATED CLUB DESK</span><strong>{NAV_ITEMS.find((item) => item.id === selected.route)?.label ?? "Club overview"}</strong></span><button type="button" className="button button-secondary" onClick={() => openRoute(selected)}>Open section <ChevronRight size={15} /></button></div>}
@@ -1090,8 +1340,8 @@ function ClubDNACard({ career }: { career: Career }) {
   </section>;
 }
 
-type NewsroomCategory = "all" | "rumours" | NewsItem["type"];
-type NewsroomStory = NewsItem & { league?: string; route: View; score?: string; editorial?: "rumour" };
+type NewsroomCategory = "all" | "rumours" | "social" | NewsItem["type"];
+type NewsroomStory = NewsItem & { league?: string; route: View; score?: string; editorial?: "rumour"; social?: { author: string; handle: string; role: string; initials: string; tone: SocialFeedTone; verified: boolean; sourceId: string; sourceType: NewsroomCategory } };
 
 const NEWSROOM_OUTLETS: Record<NewsItem["type"], string[]> = {
   match: ["Matchday Wire", "The Football Ledger", "Final Whistle"],
@@ -1111,14 +1361,14 @@ function newsroomReliability(type: NewsItem["type"]) {
   return type === "award" || type === "match" || type === "transfer" || type === "stadium" ? 96 : type === "press" ? 78 : 91;
 }
 
-function Newsroom({ career, setView }: { career: Career; setView: (view: View) => void }) {
+function Newsroom({ career, setView, onPlayerProfile, onClubProfile }: { career: Career; setView: (view: View) => void; onPlayerProfile: (playerId: string, restricted?: boolean) => void; onClubProfile: (clubId: string) => void }) {
   const club = getClub(career);
   const [leagueId, setLeagueId] = useState<LeagueId>(club.leagueId as LeagueId);
   const [category, setCategory] = useState<NewsroomCategory>("all");
   const [query, setQuery] = useState("");
   const [expandedStory, setExpandedStory] = useState<string | null>(null);
   const [openedMatchId, setOpenedMatchId] = useState<string | null>(null);
-  const openedMatch = openedMatchId ? career.fixtures.find((fixture) => fixture.id === openedMatchId) ?? null : null;
+  const openedMatch = openedMatchId ? getCareerFixture(career, openedMatchId) : null;
   const availableLeagues = [...ENGLISH_LEAGUES, ...WORLD_LEAGUES.filter((league) => career.clubs.some((entry) => entry.leagueId === league.id))];
   const leagueTables = useMemo(() => availableLeagues.map((league) => ({ league, rows: getTable(career, league.id) })), [career]);
   const selectedLeague = leagueTables.find((entry) => entry.league.id === leagueId) ?? leagueTables[0];
@@ -1134,17 +1384,40 @@ function Newsroom({ career, setView }: { career: Career; setView: (view: View) =
     const home = getClub(career, fixture.homeClubId);
     const away = getClub(career, fixture.awayClubId);
     const result = `${fixture.homeGoals}–${fixture.awayGoals}`;
-    return { id: `world-${fixture.id}`, date: fixture.date, headline: `${home.name} ${result} ${away.name}`, body: `${selectedLeague.league.name} · Round ${fixture.round}. ${home.name} and ${away.name} share the latest chapter of the title race.`, type: "match", league: leagueShortLabel(leagueId), route: "fixtures", score: result, source: "Matchday Live", reliability: 100 };
+    return { id: `world-${fixture.id}`, date: fixture.date, headline: `${home.name} ${result} ${away.name}`, body: `${selectedLeague.league.name} · Round ${fixture.round}. ${home.name} and ${away.name} share the latest chapter of the title race.`, type: "match", league: leagueShortLabel(leagueId), route: "fixtures", score: result, source: "Matchday Live", reliability: 100, relatedClubIds: [home.id, away.id] };
   });
-  const personalStories: NewsroomStory[] = career.news.map((item) => ({
-    ...item,
-    source: item.source ?? newsroomOutlet(item.id, item.type),
-    reliability: item.reliability ?? newsroomReliability(item.type),
-    route: item.type === "match" ? "fixtures" : item.type === "transfer" ? "transfers" : item.type === "stadium" ? "stadium" : item.type === "press" ? "overview" : item.type === "award" ? "newsroom" : "clubhouse",
-  }));
-  const transferRumours: NewsroomStory[] = getTransferRumours(career, leagueId).map((rumour) => ({ ...rumour, league: selectedLeague.league.name, route: "transfers", editorial: "rumour" }));
+  const personalStories: NewsroomStory[] = career.news.map((item) => {
+    const transfer = career.transferHistory?.find((record) => record.id === item.id);
+    return {
+      ...item,
+      relatedPlayerIds: [...new Set([...(item.relatedPlayerIds ?? []), ...(transfer ? [transfer.playerId] : [])])],
+      relatedClubIds: [...new Set([...(item.relatedClubIds ?? []), ...(transfer ? [transfer.fromClubId, transfer.toClubId].filter((id): id is string => Boolean(id)) : [])])],
+      source: item.source ?? newsroomOutlet(item.id, item.type),
+      reliability: item.reliability ?? newsroomReliability(item.type),
+      route: item.type === "match" ? "fixtures" : item.type === "transfer" ? "transfers" : item.type === "stadium" ? "stadium" : item.type === "press" ? "overview" : item.type === "award" ? "newsroom" : "clubhouse",
+    };
+  });
+  const transferRumours: NewsroomStory[] = getTransferRumours(career, leagueId).map((rumour) => ({ ...rumour, league: selectedLeague.league.name, route: "transfers", editorial: "rumour", relatedPlayerIds: [rumour.playerId], relatedClubIds: [rumour.fromClubId, rumour.toClubId] }));
   const allStories = [...personalStories, ...scoreStories.filter((story) => !matchdayFixtures.some((fixture) => (fixture.homeClubId === career.clubId || fixture.awayClubId === career.clubId) && story.id === `world-${fixture.id}`)), ...transferRumours];
-  const filteredStories = allStories.filter((story) => (category === "all" || (category === "rumours" ? story.editorial === "rumour" : story.type === category)) && (!query.trim() || `${story.headline} ${story.body} ${story.league ?? ""} ${story.source ?? ""}`.toLowerCase().includes(query.trim().toLowerCase())));
+  const socialStories: NewsroomStory[] = buildSocialFeedPosts(allStories, club, career.players.filter((player) => player.clubId === club.id && player.age >= 18).map(({ id, name }) => ({ id, name }))).map((post) => {
+    const sourceStory = allStories.find((story) => story.id === post.sourceId);
+    const sourceType: NewsroomCategory = sourceStory?.editorial === "rumour" ? "rumours" : sourceStory?.type ?? "social";
+    return {
+      id: post.id,
+      date: post.date,
+      headline: post.text,
+      body: `On the saved story: ${post.sourceHeadline}`,
+      type: sourceStory?.type ?? "club",
+      route: sourceStory?.route ?? "newsroom",
+      source: `${post.handle} · ${post.role}`,
+      ...(post.isRumour ? { editorial: "rumour" as const } : {}),
+      relatedClubIds: post.relatedClubIds,
+      relatedPlayerIds: post.relatedPlayerIds,
+      social: { author: post.author, handle: post.handle, role: post.role, initials: post.initials, tone: post.tone, verified: post.verified, sourceId: post.sourceId, sourceType },
+    };
+  });
+  const activeStories = category === "social" ? socialStories : allStories;
+  const filteredStories = activeStories.filter((story) => (category === "all" || category === "social" || (category === "rumours" ? story.editorial === "rumour" : story.type === category)) && (!query.trim() || `${story.headline} ${story.body} ${story.league ?? ""} ${story.source ?? ""}`.toLowerCase().includes(query.trim().toLowerCase())));
   const lead: NewsroomStory = scoreStories[0] ?? personalStories[0] ?? { id: "season-start", date: "Pre-season", headline: "A new season is taking shape", body: `${club.name} begin the campaign with a full schedule ahead. Follow results, deals and the stories shaping the English pyramid.`, type: "club", route: "overview" };
   const transfers = personalStories.filter((story) => story.type === "transfer").slice(0, 3);
   const latestAwards = (career.awardHistory ?? []).filter((award) => award.leagueId === leagueId || award.leagueId === "career-world").slice(-4).reverse();
@@ -1172,7 +1445,7 @@ function Newsroom({ career, setView }: { career: Career; setView: (view: View) =
     <section className="news-match-centre"><div className="news-match-heading"><div><p className="eyebrow">SCORES & FIXTURES</p><h2>Match centre</h2></div><div><label htmlFor="news-league-select">Competition</label><select id="news-league-select" className="compact-select" value={selectedLeague.league.id} onChange={(event) => setLeagueId(event.target.value as LeagueId)}>{availableLeagues.map((league) => <option value={league.id} key={league.id}>{league.name}</option>)}</select><button className="text-button" onClick={() => setView("fixtures")}>Full fixtures</button></div></div><div className="news-match-status"><span>{matchdayCaption}</span><small>{selectedLeague.league.name} · {matchdayFixtures.length} matches</small></div><div className="news-scores">{matchdayFixtures.slice(0, 6).map((fixture) => { const home = getClub(career, fixture.homeClubId); const away = getClub(career, fixture.awayClubId); return <button type="button" className="news-score-card" key={fixture.id} onClick={() => fixture.played ? setOpenedMatchId(fixture.id) : setView("fixtures")} aria-label={fixture.played ? `Open match report for ${home.name} against ${away.name}` : `View ${home.name} against ${away.name} in fixtures`}><span className="score-club"><ClubCrest club={home} size="small" /><strong>{home.shortName}</strong></span><span className="scoreline">{fixture.played && fixture.homeGoals !== null && fixture.awayGoals !== null ? `${fixture.homeGoals}–${fixture.awayGoals}` : "v"}</span><span className="score-club"><ClubCrest club={away} size="small" /><strong>{away.shortName}</strong></span><small>{fixture.played ? "OPEN MATCH REPORT" : "UP NEXT"}</small></button>; })}{!matchdayFixtures.length && <div className="news-no-matches"><CalendarDays size={18} /><span>No fixtures are scheduled for this division this week.</span></div>}</div>{archivedMatches.length > 0 && <div className="club-match-archive"><div className="club-match-archive-heading"><div><p className="eyebrow">YOUR CLUB · PERMANENT RECORD</p><h3>Recent results</h3></div><span>{career.matchArchive?.length ?? 0} archived matches</span></div><div className="club-match-archive-list">{archivedMatches.map((fixture) => { const home = getClub(career, fixture.homeClubId); const away = getClub(career, fixture.awayClubId); return <button type="button" key={fixture.id} onClick={() => setOpenedMatchId(fixture.id)} aria-label={`Read archived match report, ${home.name} ${fixture.homeGoals} to ${fixture.awayGoals} ${away.name}`}><span>SEASON {fixture.season} · R{fixture.round}</span><strong>{home.shortName}<b>{fixture.homeGoals}–{fixture.awayGoals}</b>{away.shortName}</strong><small>{pageDate(fixture.date)} · OPEN REPORT</small></button>; })}</div></div>}</section>
 
     <div className="newsroom-lower-grid">
-      <section className="news-feed-panel"><div className="news-feed-heading"><div><p className="eyebrow">ACROSS THE PYRAMID</p><h2>Latest stories</h2></div><span>{filteredStories.length} stories</span></div><div className="news-filters" role="group" aria-label="Filter news stories">{([ ["all", "All"], ["match", "Results"], ["transfer", "Transfers"], ["rumours", "Rumours"], ["award", "Awards"], ["club", "Club"], ["press", "Pressure"], ["stadium", "Stadium"] ] as const).map(([value, label]) => <button type="button" key={value} className={category === value ? "active" : ""} onClick={() => setCategory(value)} aria-pressed={category === value}>{label}</button>)}<label className="news-search"><Search size={15} /><input aria-label="Search news" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search headlines" /></label></div><div className="news-story-list">{filteredStories.slice(0, 20).map((story) => <article className={`news-story-row ${story.editorial === "rumour" ? "is-rumour" : ""}`} key={story.id}><span className={`news-story-mark type-${story.editorial === "rumour" ? "rumour" : story.type}`}>{story.editorial === "rumour" ? <Search size={16} /> : story.type === "match" ? <Flag size={16} /> : story.type === "transfer" ? <RefreshCw size={16} /> : story.type === "stadium" ? <Building2 size={16} /> : story.type === "press" ? <Megaphone size={16} /> : story.type === "award" ? <Trophy size={16} /> : <Newspaper size={16} />}</span><div className="news-story-content"><div className="news-story-meta"><span>{story.source ?? newsroomOutlet(story.id, story.type)} · {story.league ?? story.type.toUpperCase()}</span><time>{story.date}</time></div><div className="news-story-verification"><b className={story.editorial === "rumour" ? "unconfirmed" : story.type === "award" ? "honours" : "verified"}>{story.editorial === "rumour" ? "UNCONFIRMED" : story.type === "award" ? "SEASON HONOURS" : "REPORT"}</b><span>{story.reliability ?? newsroomReliability(story.type)}% source confidence</span></div><h3>{story.headline}</h3><p>{expandedStory === story.id ? story.body : story.body.length > 116 ? `${story.body.slice(0, 116).trimEnd()}…` : story.body}</p>{expandedStory === story.id && <button className="news-story-action" onClick={() => story.type === "award" ? setCategory("award") : setView(story.route)}>{story.type === "match" ? "View fixtures" : story.type === "transfer" ? "Open recruitment" : story.type === "stadium" ? "Open stadium architect" : story.type === "club" ? "Open club profile" : story.type === "award" ? "View season honours" : "Review club overview"}</button>}</div><button className="news-read-button" type="button" aria-expanded={expandedStory === story.id} onClick={() => setExpandedStory(expandedStory === story.id ? null : story.id)}>{expandedStory === story.id ? "Close" : "Read story"}</button></article>)}{!filteredStories.length && <div className="news-empty"><Newspaper size={22} /><strong>No stories match this view</strong><span>Try another desk or clear your search.</span><button className="text-button" onClick={() => { setCategory("all"); setQuery(""); }}>Reset filters</button></div>}</div></section>
+      <section className="news-feed-panel"><div className="news-feed-heading"><div><p className="eyebrow">{category === "social" ? "THE CLUB · SOCIAL" : "ACROSS THE PYRAMID"}</p><h2>{category === "social" ? "Supporter & media feed" : "Latest stories"}</h2></div><span>{filteredStories.length} {category === "social" ? "posts" : "stories"}</span></div>{category === "social" && <p className="social-feed-note">Generated fictional accounts react to saved results and reports. Each post links back to its source story; transfer whispers remain unconfirmed.</p>}<div className="news-filters" role="group" aria-label="Filter news stories">{([ ["all", "All"], ["match", "Results"], ["transfer", "Transfers"], ["rumours", "Rumours"], ["award", "Awards"], ["club", "Club"], ["press", "Pressure"], ["stadium", "Stadium"], ["social", "The Feed"] ] as const).map(([value, label]) => <button type="button" key={value} className={category === value ? "active" : ""} onClick={() => setCategory(value)} aria-pressed={category === value}>{label}</button>)}<label className="news-search"><Search size={15} /><input aria-label="Search news" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search headlines" /></label></div><div className="news-story-list">{filteredStories.slice(0, 20).map((story) => <article className={`news-story-row ${story.editorial === "rumour" ? "is-rumour" : ""} ${story.social ? "is-social" : ""}`} key={story.id}><span className={`news-story-mark type-${story.editorial === "rumour" ? "rumour" : story.type}`}>{story.social ? <span className="social-story-avatar">{story.social.initials}</span> : story.editorial === "rumour" ? <Search size={16} /> : story.type === "match" ? <Flag size={16} /> : story.type === "transfer" ? <RefreshCw size={16} /> : story.type === "stadium" ? <Building2 size={16} /> : story.type === "press" ? <Megaphone size={16} /> : story.type === "award" ? <Trophy size={16} /> : <Newspaper size={16} />}</span><div className="news-story-content"><div className="news-story-meta"><span>{story.social ? `${story.social.handle} · ${story.social.role}` : `${story.source ?? newsroomOutlet(story.id, story.type)} · ${story.league ?? story.type.toUpperCase()}`}</span><time>{story.date}</time></div><div className="news-story-verification">{story.social ? <><b className={`social-tone tone-${story.social.tone}`}>{story.social.role.toUpperCase()}</b><span>{story.social.verified ? "OFFICIAL ACCOUNT" : story.editorial === "rumour" ? "UNCONFIRMED" : `${story.social.tone.toUpperCase()} REACTION`}</span></> : <><b className={story.editorial === "rumour" ? "unconfirmed" : story.type === "award" ? "honours" : "verified"}>{story.editorial === "rumour" ? "UNCONFIRMED" : story.type === "award" ? "SEASON HONOURS" : "REPORT"}</b><span>{story.reliability ?? newsroomReliability(story.type)}% source confidence</span></>}</div><h3>{story.headline}</h3><p>{expandedStory === story.id ? story.body : story.body.length > 116 ? `${story.body.slice(0, 116).trimEnd()}…` : story.body}</p>{expandedStory === story.id && <><button className="news-story-action" onClick={() => story.social ? (setCategory(story.social.sourceType), setExpandedStory(story.social.sourceId)) : story.type === "award" ? setCategory("award") : setView(story.route)}>{story.social ? "Open original story" : story.type === "match" ? "View fixtures" : story.type === "transfer" ? "Open recruitment" : story.type === "stadium" ? "Open stadium architect" : story.type === "club" ? "Open club profile" : story.type === "award" ? "View season honours" : "Review club overview"}</button><NewsStoryEntities story={story} career={career} onPlayerProfile={onPlayerProfile} onClubProfile={onClubProfile} /></>}</div><button className="news-read-button" type="button" aria-expanded={expandedStory === story.id} onClick={() => setExpandedStory(expandedStory === story.id ? null : story.id)}>{expandedStory === story.id ? "Close" : "Read story"}</button></article>)}{!filteredStories.length && <div className="news-empty"><Newspaper size={22} /><strong>No stories match this view</strong><span>Try another desk or clear your search.</span><button className="text-button" onClick={() => { setCategory("all"); setQuery(""); }}>Reset filters</button></div>}</div></section>
       <aside className="news-side-desk">
         <section className="news-transfer-desk"><div className="news-block-heading"><div><p className="eyebrow">THE MARKET</p><h2>Transfer desk</h2></div><RefreshCw size={17} /></div>{transfers.length ? transfers.map((story) => <article className="transfer-news-item" key={story.id}><small>{story.date} · DEAL · {story.source}</small><strong>{story.headline}</strong><p>{story.body}</p></article>) : <div className="transfer-desk-empty"><span className="transfer-desk-icon"><RefreshCw size={20} /></span><strong>The market is waiting</strong><p>Completed deals are reported here. Unconfirmed links are kept on a separate desk.</p></div>}<button className="button button-secondary button-wide" onClick={() => setView("transfers")}>Open recruitment hub</button></section>
         <section className="news-rumour-desk"><div className="news-block-heading"><div><p className="eyebrow">UNCONFIRMED · {transferRumours.length} LINKS</p><h2>Transfer whispers</h2></div><Radio size={17} /></div>{transferRumours.length ? transferRumours.map((story) => <article className="rumour-news-item" key={story.id}><div><small>{story.source} · {story.reliability}% source confidence</small><strong>{story.headline}</strong><p>{story.body}</p></div></article>) : <div className="rumour-empty"><strong>No credible links today</strong><p>Rumours appear when contracted first-team players in this division near the end of their deals.</p></div>}<button className="button button-secondary button-wide" onClick={() => { setCategory("rumours"); setQuery(""); }}>Read all rumours</button></section>
@@ -1183,70 +1456,142 @@ function Newsroom({ career, setView }: { career: Career; setView: (view: View) =
   </div>{openedMatch && <MatchReportDialog career={career} fixture={openedMatch} onClose={() => setOpenedMatchId(null)} />}</>;
 }
 
+function NewsStoryEntities({ story, career, onPlayerProfile, onClubProfile }: { story: NewsroomStory; career: Career; onPlayerProfile: (playerId: string, restricted?: boolean) => void; onClubProfile: (clubId: string) => void }) {
+  const players = [...new Set(story.relatedPlayerIds ?? [])].map((id) => {
+    const player = career.players.find((candidate) => candidate.id === id) ?? getWorldPlayerDetails(id);
+    return player ? { id, name: player.name, restricted: id.startsWith("world-") && !getScoutingReport(career, id) } : null;
+  }).filter((player): player is { id: string; name: string; restricted: boolean } => Boolean(player));
+  const clubs = [...new Set(story.relatedClubIds ?? [])].map((id) => {
+    const club = career.clubs.find((candidate) => candidate.id === id) ?? CLUB_OPTIONS.find((candidate) => candidate.id === id);
+    return club ? { id, name: club.name } : null;
+  }).filter((club): club is { id: string; name: string } => Boolean(club));
+  if (!players.length && !clubs.length) return null;
+  return <div className="news-story-entities" aria-label="People and clubs mentioned in this report">
+    {players.map((player) => <button type="button" className="news-entity-link" key={`player-${player.id}`} onClick={() => onPlayerProfile(player.id, player.restricted)}><Users size={13} /><span><small>PLAYER</small><strong>{player.name}</strong></span><ChevronRight size={13} /></button>)}
+    {clubs.map((club) => <button type="button" className="news-entity-link" key={`club-${club.id}`} onClick={() => onClubProfile(club.id)}><Building2 size={13} /><span><small>CLUB</small><strong>{club.name}</strong></span><ChevronRight size={13} /></button>)}
+  </div>;
+}
+
 function matchFormationPoints(formation: string, attacksRight: boolean) {
-  const lanes = formation.split("-").map(Number).filter((count) => Number.isFinite(count) && count > 0);
-  const points: { x: number; y: number; role: string }[] = [{ x: attacksRight ? 8 : 92, y: 32, role: "GK" }];
-  lanes.forEach((count, laneIndex) => {
-    const x = [25, 48, 72, 84][laneIndex] ?? 84;
-    for (let index = 0; index < count; index += 1) {
-      points.push({ x: attacksRight ? x : 100 - x, y: 8 + (index + 1) * (48 / (count + 1)), role: laneIndex === 0 ? "DEF" : laneIndex === lanes.length - 1 ? "FWD" : "MID" });
-    }
-  });
-  return points;
+  return getMatchFormationPoints(formation, attacksRight);
 }
 
 function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setCareer: (career: Career) => void; onFinish: () => void }) {
   const live = career.activeMatch!;
   const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState<1 | 2 | 4>(1);
+  const [speed, setSpeed] = useState<1 | 2 | 4 | 8 | 16>(1);
   const [feedMode, setFeedMode] = useState<"Commentary" | "Highlights" | "Off">("Commentary");
+  const [matchInfoPanel, setMatchInfoPanel] = useState<"tactics" | "table" | "players" | "commentary" | "touchline">("tactics");
+  const [matchInfoOpen, setMatchInfoOpen] = useState(false);
+  const [replay, setReplay] = useState<{ minute: number; actions: LiveMatchAction[] } | null>(null);
+  const [tacticDraft, setTacticDraft] = useState<LiveMatchTacticalChanges>(() => ({
+    attackingFocus: live.plan.attackingFocus ?? "Middle",
+    mentality: career.mentality as LiveMatchTacticalChanges["mentality"],
+    style: career.style as FootballStyle,
+    pressingIntensity: career.pressingIntensity ?? 55,
+    defensiveLine: career.defensiveLine ?? 50,
+    passingTempo: career.passingTempo ?? 50,
+    attackingWidth: career.attackingWidth ?? 50,
+  }));
+  const seenGoalIds = useRef(new Set(live.events.filter((event) => event.type === "goal").map((event) => event.id)));
+  const [goalQueue, setGoalQueue] = useState<MatchEvent[]>([]);
   const options = getLiveMatchSubstitutionOptions(career);
+  const [shoutTargetPlayerId, setShoutTargetPlayerId] = useState("team");
+  const shoutTarget = options.starting.some((player) => player.id === shoutTargetPlayerId) ? shoutTargetPlayerId : "team";
   const [playerOffId, setPlayerOffId] = useState(options.starting[0]?.id ?? "");
   const [playerOnId, setPlayerOnId] = useState(options.bench[0]?.id ?? "");
-  const fixture = career.fixtures.find((candidate) => candidate.id === live.fixtureId);
+  const fixture = getCareerFixture(career, live.fixtureId);
   const home = fixture ? getClub(career, fixture.homeClubId) : getClub(career);
   const away = fixture ? getClub(career, fixture.awayClubId) : getClub(career);
-  const nextSubstitutionMinute = live.minute === 45 ? 60 : live.minute === 60 ? 75 : null;
-  const selectedOff = options.starting.some((player) => player.id === playerOffId) ? playerOffId : options.starting[0]?.id ?? "";
-  const selectedOn = options.bench.some((player) => player.id === playerOnId) ? playerOnId : options.bench[0]?.id ?? "";
-  const selectedEvent = [...live.events].reverse().find((event) => event.type === "goal") ?? null;
+  const matchdayGate = estimateMatchdayGate(home);
+  const nextSubstitutionMinute = live.minute < 45 ? 45 : live.minute < 60 ? 60 : live.minute < 75 ? 75 : null;
+  const plannedSubs = live.plan.substitutions;
+  const plannedOffIds = new Set(plannedSubs.map((substitution) => substitution.playerOffId));
+  const plannedOnIds = new Set(plannedSubs.map((substitution) => substitution.playerOnId));
+  const availableStarting = options.starting.filter((player) => !plannedOffIds.has(player.id));
+  const selectedOff = availableStarting.some((player) => player.id === playerOffId) ? playerOffId : availableStarting[0]?.id ?? "";
+  const selectedPosition = availableStarting.find((player) => player.id === selectedOff)?.position;
+  const availableBench = options.bench.filter((player) => !plannedOnIds.has(player.id) && (!selectedPosition || player.position === selectedPosition));
+  const selectedOn = availableBench.some((player) => player.id === playerOnId) ? playerOnId : availableBench[0]?.id ?? "";
+  const selectedEvent = [...live.events].reverse().find((event) => ["goal", "pass", "carry", "shot", "shout", "tactical-change"].includes(event.type)) ?? null;
+  const liveWireEntries = getLiveWireEntries(live, home.id, away.id);
+  const goalAlertEntry = goalQueue[0] ? getLiveWireEntries(live, home.id, away.id, 12).find(({ event }) => event.id === goalQueue[0].id) : undefined;
   const userIsHome = fixture?.homeClubId === career.clubId;
   const homeFormation = userIsHome ? career.formation : home.aiTactics?.formation ?? "4-2-3-1";
   const awayFormation = userIsHome ? away.aiTactics?.formation ?? "4-2-3-1" : career.formation;
   const homeShape = matchFormationPoints(homeFormation, true);
   const awayShape = matchFormationPoints(awayFormation, false);
+  const managerShape = userIsHome ? homeShape : awayShape;
+  const managerFormation = userIsHome ? homeFormation : awayFormation;
   const teamName = (clubId: string | null) => clubId ? getClub(career, clubId).shortName : "THE MATCH";
-  const plannedSubs = live.plan.substitutions;
   const directiveEffect = getSecondHalfDirectiveEffects(career, live.plan.secondHalfDirective);
-  const feedEvents = [...live.events].reverse().filter((event) => feedMode === "Commentary" || (feedMode === "Highlights" && ["goal", "yellow-card", "red-card", "injury", "substitution", "full-time"].includes(event.type)));
+  const feedEvents = [...live.events].reverse().filter((event) => feedMode === "Commentary" || (feedMode === "Highlights" && ["goal", "shot", "yellow-card", "red-card", "injury", "substitution", "shout", "full-time"].includes(event.type)));
   const liveRatings = getManagedMatchPlayerRatings(career);
+  useEffect(() => {
+    const newGoals = live.events.filter((event) => event.type === "goal" && !seenGoalIds.current.has(event.id));
+    if (!newGoals.length) return;
+    newGoals.forEach((event) => seenGoalIds.current.add(event.id));
+    setGoalQueue((queue) => [...queue, ...newGoals]);
+    setPlaying(false);
+  }, [live.events]);
   const [sceneSnapshot] = useState(() => {
     if (!fixture || !liveRatings) return null;
-    const markersFor = (players: typeof liveRatings.home, shape: ReturnType<typeof matchFormationPoints>, color: string): MatchSceneMarker[] => players.slice(0, 11).map((player, index) => ({ id: player.id, number: index + 1, color, x: ((shape[index]?.x ?? 50) - 50) * 1.04, z: ((shape[index]?.y ?? 32) - 32) * 1.02 }));
     const homeSide = getClub(career, fixture.homeClubId);
-    const awaySide = getClub(career, fixture.awayClubId);
     return {
       club: homeSide,
       draft: createStadiumDraft(homeSide.stadium, homeSide.colors[0], homeSide.id),
-      markers: [...markersFor(liveRatings.home, homeShape, homeSide.colors[0]), ...markersFor(liveRatings.away, awayShape, awaySide.colors[0])],
     };
   });
-  const roundFixtures = fixture ? career.fixtures.filter((item) => item.round === fixture.round && item.leagueId === fixture.leagueId) : [];
-  const liveFixtures = fixture ? career.fixtures.map((item) => {
-    if (item.id === fixture.id) return { ...item, played: true, homeGoals: live.homeGoals, awayGoals: live.awayGoals };
+  const awaySide = fixture ? getClub(career, fixture.awayClubId) : null;
+  const sceneMarkerSignature = `${homeFormation}:${awayFormation}:${[...(liveRatings?.home ?? []), ...(liveRatings?.away ?? [])].map((player) => player.id).join(":")}`;
+  const sceneMarkers = useMemo(() => {
+    if (!fixture || !liveRatings || !awaySide) return [];
+    const markersFor = (players: NonNullable<typeof liveRatings>["home"], shape: ReturnType<typeof matchFormationPoints>, color: string, team: "home" | "away", clubId: string): MatchSceneMarker[] => players.slice(0, 11).map((player, index) => ({ id: player.id, name: player.name, clubId, number: index + 1, color, team, position: player.position, x: ((shape[index]?.x ?? 50) - 50) * 1.05, z: ((shape[index]?.y ?? 32) - 32) * 1.0625 }));
+    const hexRgb = (value: string) => value.replace("#", "").match(/.{2}/g)?.map((part) => Number.parseInt(part, 16)) ?? [0, 0, 0];
+    const homeRgb = hexRgb(home.colors[0]);
+    const distinct = (color: string) => {
+      const rgb = hexRgb(color);
+      return Math.hypot(rgb[0] - homeRgb[0], rgb[1] - homeRgb[1], rgb[2] - homeRgb[2]);
+    };
+    const awayColor = [awaySide.colors[1], "#f4f2e8", "#d4493f", "#2c73cf", "#e0b943"]
+      .filter((color): color is string => Boolean(color))
+      .sort((first, second) => distinct(second) - distinct(first))[0] ?? awaySide.colors[0];
+    return [...markersFor(liveRatings.home, homeShape, home.colors[0], "home", home.id), ...markersFor(liveRatings.away, awayShape, awayColor, "away", awaySide.id)];
+  }, [sceneMarkerSignature]);
+  const isCupMatch = fixture?.competition === "national-cup" || fixture?.competition === "continental-cup";
+  const roundFixtures = fixture ? isCupMatch
+    ? (career.domesticCupFixtures ?? []).filter((item) => item.competitionRound === fixture.competitionRound)
+    : career.fixtures.filter((item) => item.round === fixture.round && item.leagueId === fixture.leagueId) : [];
+  const matchdayLiveWireEntries = fixture ? getMatchdayLiveWireEntries(live, fixture, roundFixtures) : [];
+  const matchdayScoreRows = roundFixtures.map((roundFixture) => {
+    const roundHome = getClub(career, roundFixture.homeClubId);
+    const roundAway = getClub(career, roundFixture.awayClubId);
+    const otherResult = live.otherFixtureResults?.find((result) => result.fixtureId === roundFixture.id);
+    const isCurrent = roundFixture.id === fixture?.id;
+    const liveScore = otherResult ? getLiveFixtureScore(otherResult, roundFixture.homeClubId, roundFixture.awayClubId, live.minute) : null;
+    const homeGoals = isCurrent ? live.homeGoals : liveScore?.homeGoals ?? roundFixture.homeGoals ?? 0;
+    const awayGoals = isCurrent ? live.awayGoals : liveScore?.awayGoals ?? roundFixture.awayGoals ?? 0;
+    const hasStarted = isCurrent || Boolean(roundFixture.played) || Boolean(otherResult && live.minute > 0);
+    const hasScore = isCurrent || Boolean(roundFixture.played) || Boolean(otherResult && live.minute > 0);
+    const finished = isCurrent ? isManagedMatchComplete(live) : Boolean(roundFixture.played) || Boolean(otherResult && isLiveFixtureComplete(otherResult, live.minute));
+    const status = finished ? "FULL TIME" : live.minute === 45 ? "HALF TIME" : live.minute >= 90 ? "STOPPAGE TIME" : hasStarted && live.minute > 0 ? `LIVE · ${formatMatchMinute(live.minute)}` : "KICK-OFF";
+    return { id: roundFixture.id, home: roundHome, away: roundAway, homeGoals, awayGoals, hasScore, status, isCurrent };
+  });
+  const liveFixtures = fixture && !isCupMatch ? career.fixtures.map((item) => {
+    if (item.id === fixture.id) return { ...item, played: live.minute > 0, homeGoals: live.homeGoals, awayGoals: live.awayGoals };
     const result = live.otherFixtureResults?.find((entry) => entry.fixtureId === item.id);
-    return result ? { ...item, played: true, homeGoals: result.homeGoals, awayGoals: result.awayGoals } : item;
+    if (!result) return item;
+    const score = getLiveFixtureScore(result, item.homeClubId, item.awayClubId, live.minute);
+    return { ...item, played: live.minute > 0, homeGoals: score.homeGoals, awayGoals: score.awayGoals };
   }) : career.fixtures;
   const liveTable = getTable({ ...career, fixtures: liveFixtures }, home.leagueId);
-  const managerPosition = Math.max(0, liveTable.findIndex((row) => row.clubId === career.clubId));
-  const tableStart = Math.max(0, Math.min(liveTable.length - 5, managerPosition - 2));
-  const compactTable = liveTable.slice(tableStart, tableStart + 5);
+  const compactTable = liveTable;
   useEffect(() => {
-    if (!playing || !career.activeMatch || live.minute >= 90) return;
+    if (!playing || !career.activeMatch || isManagedMatchComplete(live)) return;
     const timer = window.setTimeout(() => {
       const next = advanceManagedMatch(career);
       setCareer(next);
-      if ((next.activeMatch?.minute ?? 90) === 45 || (next.activeMatch?.minute ?? 90) >= 90) setPlaying(false);
+      if ((next.activeMatch?.minute ?? 90) === 45 || (next.activeMatch && isManagedMatchComplete(next.activeMatch))) setPlaying(false);
     }, 4000 / speed);
     return () => window.clearTimeout(timer);
   }, [career, live.minute, playing, setCareer, speed]);
@@ -1254,20 +1599,77 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
     if (!nextSubstitutionMinute || !selectedOff || !selectedOn) return;
     setCareer(addManagedMatchSubstitution(career, nextSubstitutionMinute, selectedOff, selectedOn));
   };
+  const giveShout = (shout: LiveMatchShout) => setCareer(applyLiveMatchShout(career, shout, shoutTarget === "team" ? undefined : shoutTarget));
+  const currentTactics: LiveMatchTacticalChanges = {
+    attackingFocus: live.plan.attackingFocus ?? "Middle",
+    mentality: career.mentality as LiveMatchTacticalChanges["mentality"],
+    style: career.style as FootballStyle,
+    pressingIntensity: career.pressingIntensity ?? 55,
+    defensiveLine: career.defensiveLine ?? 50,
+    passingTempo: career.passingTempo ?? 50,
+    attackingWidth: career.attackingWidth ?? 50,
+  };
+  const tacticDraftChanged = Object.keys(currentTactics).some((key) => tacticDraft[key as keyof LiveMatchTacticalChanges] !== currentTactics[key as keyof LiveMatchTacticalChanges]);
 
   if (!fixture || !sceneSnapshot) return null;
 
   return <div className="modal-backdrop live-match-backdrop"><section className="live-match-dialog" role="dialog" aria-modal="true" aria-labelledby="live-match-title">
-    <header className="live-match-header"><div><p className="eyebrow">THE CLUB · LIVE MATCH CENTRE</p><h2 id="live-match-title">{fixture.round} · {home.shortName} v {away.shortName}</h2></div><div className="live-match-phase"><span className={live.minute === 90 ? "live-match-live-dot is-full-time" : "live-match-live-dot"} />{live.minute === 90 ? "FULL TIME" : live.minute === 45 ? "HALF TIME" : "LIVE"}</div></header>
-    <div className="live-match-score"><div><ClubCrest club={home} size="large" /><strong>{home.name}</strong><small>HOME</small></div><div className="live-score-number"><span>{live.minute === 45 ? "HT" : `${live.minute}′`}</span><strong>{live.homeGoals}<i>–</i>{live.awayGoals}</strong><small>{pageDate(fixture.date)}</small></div><div><ClubCrest club={away} size="large" /><strong>{away.name}</strong><small>AWAY</small></div></div>
-    <div className="live-match-progress" aria-label={`Match time ${live.minute} of 90 minutes`}><span style={{ width: `${live.minute / 90 * 100}%` }} /></div>
-    <div className="live-match-content"><section className="live-match-pitch-panel"><div className="live-match-pitch-caption"><div><p className="eyebrow">TACTICAL CAMERA · {home.stadium.name}</p><strong>{homeFormation} v {awayFormation} · {career.mentality}</strong></div><span>{selectedEvent ? `${selectedEvent.minute}′ ${selectedEvent.description}` : "Players are moving into their shape"}</span></div><div className="live-match-stadium"><MatchStadiumScene club={sceneSnapshot.club} draft={sceneSnapshot.draft} selectedStand={null} onSelectStand={() => undefined} placementFacility={null} onPlaceFacility={() => undefined} mode="match" matchMinute={live.minute} matchPlayers={sceneSnapshot.markers} /></div><div className="live-match-shape-heading"><strong>Match shape</strong><span>Moving players · home side attacks right</span></div><svg className="live-match-pitch" viewBox="0 0 100 64" role="img" aria-label={`Live football pitch. ${home.shortName} ${live.homeGoals}, ${away.shortName} ${live.awayGoals}.`}>
-      <defs><pattern id="live-pitch-stripes" width="20" height="64" patternUnits="userSpaceOnUse"><rect width="10" height="64" fill="#b9d79a" opacity=".22" /></pattern></defs><rect width="100" height="64" rx="2" fill="#337449" /><rect width="100" height="64" rx="2" fill="url(#live-pitch-stripes)" /><g fill="none" stroke="#edf5e8" strokeOpacity=".83" strokeWidth=".48"><rect x="1.5" y="1.5" width="97" height="61" rx="1" /><path d="M50 1.5v61" /><circle cx="50" cy="32" r="8.7" /><circle cx="50" cy="32" r=".55" fill="#edf5e8" /><rect x="1.5" y="13" width="15.7" height="38" /><rect x="1.5" y="23.4" width="5.2" height="17.2" /><rect x="82.8" y="13" width="15.7" height="38" /><rect x="93.3" y="23.4" width="5.2" height="17.2" /></g><g>{homeShape.map((point, index) => <circle key={`home-${index}`} cx={point.x} cy={point.y} r="1.05" fill="#d7ee7c" stroke="#203529" strokeWidth=".35" />)}{awayShape.map((point, index) => <circle key={`away-${index}`} cx={point.x} cy={point.y} r="1.05" fill="#e7eee7" stroke="#203529" strokeWidth=".35" />)}</g>{live.events.filter((event) => event.x !== undefined && event.y !== undefined && (event.type === "goal" || event.type === "yellow-card" || event.type === "red-card")).map((event) => <g key={event.id} transform={`translate(${event.x} ${(event.y ?? 50) * .64})`}><circle r="2.1" fill={event.type === "goal" ? "#efff9c" : event.type === "red-card" ? "#ee6558" : "#ffcf57"} stroke="#1c2920" strokeWidth=".6" /><text y=".8" textAnchor="middle" fontSize="2.3" fontWeight="bold" fill="#1c2920">{event.type === "goal" ? "G" : event.type === "red-card" ? "R" : "Y"}</text></g>)}</svg><div className="live-match-statstrip"><span><small>SHOTS</small><strong>{live.stats.home.shots} – {live.stats.away.shots}</strong></span><span><small>ON TARGET</small><strong>{live.stats.home.shotsOnTarget} – {live.stats.away.shotsOnTarget}</strong></span><span><small>POSSESSION</small><strong>{live.stats.home.possession}% – {live.stats.away.possession}%</strong></span><span><small>EXPECTED GOALS</small><strong>{live.stats.home.expectedGoals.toFixed(1)} – {live.stats.away.expectedGoals.toFixed(1)}</strong></span></div></section>
-      <aside className="live-match-sidebar"><section className="live-match-roundup"><div className="live-match-side-heading"><div><p className="eyebrow">AROUND THE LEAGUE</p><h3>Round {fixture.round}</h3></div><Activity size={15} /></div><div className="live-match-scoreticker">{roundFixtures.filter((item) => item.id !== fixture.id).slice(0, 6).map((item) => { const match = career.fixtures.find((candidate) => candidate.id === item.id)!; const result = live.otherFixtureResults?.find((entry) => entry.fixtureId === match.id); const homeClub = getClub(career, match.homeClubId); const awayClub = getClub(career, match.awayClubId); return <div className="live-match-scoreticker-row" key={match.id}><span>{homeClub.shortName}</span><b>{result ? `${result.homeGoals} – ${result.awayGoals}` : "v"}</b><span>{awayClub.shortName}</span></div>; })}</div><div className="live-match-table-head"><strong>LIVE TABLE</strong><span>POS · PTS · GD</span></div><div className="live-match-mini-table">{compactTable.map((row, index) => <div className={row.clubId === career.clubId ? "is-user" : ""} key={row.clubId}><span>{tableStart + index + 1}</span><strong>{row.club.replace(/ FC$| AFC$/i, "")}</strong><small>{row.points}</small><small>{row.goalsFor - row.goalsAgainst > 0 ? "+" : ""}{row.goalsFor - row.goalsAgainst}</small></div>)}</div><small className="live-match-table-note">Provisional standings include the live score.</small></section><section className="live-match-ratings"><div className="live-match-side-heading"><div><p className="eyebrow">PLAYER RATINGS</p><h3>On the pitch</h3></div><Star size={15} /></div><div className="live-match-rating-columns">{([{ club: home, players: liveRatings?.home ?? [] }, { club: away, players: liveRatings?.away ?? [] }] as const).map(({ club, players }) => <div key={club.id}><span>{club.shortName}</span>{[...players].sort((first, second) => second.rating - first.rating).slice(0, 4).map((player) => <div className="live-match-rating-row" key={player.id}><b>{player.rating.toFixed(1)}</b><span>{player.name}</span><small>{player.position}</small></div>)}</div>)}</div></section><section className="live-match-timeline"><div className="live-match-side-heading"><div><p className="eyebrow">MATCH EVENTS</p><h3>As it happens</h3></div><label className="live-feed-control"><span>FEED</span><select aria-label="Live match commentary display" value={feedMode} onChange={(event) => setFeedMode(event.target.value as typeof feedMode)}><option>Commentary</option><option>Highlights</option><option>Off</option></select></label></div>{feedMode !== "Off" && feedEvents.length ? <ol>{feedEvents.map((event) => <li key={event.id}><time>{event.minute}′</time><span className={`live-event-mark event-${event.type}`}>{event.type === "goal" ? "G" : event.type === "yellow-card" ? "Y" : event.type === "red-card" ? "R" : event.type === "substitution" ? "↔" : event.type === "injury" ? "!" : event.type === "half-time" ? "HT" : event.type === "full-time" ? "FT" : "T"}</span><div><strong>{event.description}</strong><small>{teamName(event.clubId)}</small></div></li>)}</ol> : <div className="live-timeline-empty">{feedMode === "Off" ? "Commentary and highlights are hidden." : feedMode === "Highlights" ? "No match highlights yet." : "The opening whistle has gone. Match events will appear here."}</div>}</section>
-        {live.minute === 45 && <section className="live-match-control-card"><p className="eyebrow">HALF-TIME TEAM TALK</p><label>Second-half approach<select value={live.plan.secondHalfDirective} onChange={(event) => setCareer(setManagedMatchDirective(career, event.target.value as MatchdayManagementPlan["secondHalfDirective"]))}><option>Balanced</option><option>Raise the press</option><option>Protect the lead</option><option>Overload the wings</option><option>Keep possession</option></select></label><small>Attacking edge {directiveEffect.attack > 0 ? "+" : ""}{directiveEffect.attack.toFixed(1)} · defensive edge {directiveEffect.defence > 0 ? "+" : ""}{directiveEffect.defence.toFixed(1)}. The instruction changes second-half chances and exposure.</small></section>}
-        {nextSubstitutionMinute && live.minute >= 45 && <section className="live-match-control-card"><p className="eyebrow">MAKE A CHANGE · {nextSubstitutionMinute}′ WINDOW</p>{options.starting.length && options.bench.length ? <><label>Take off<select value={selectedOff} onChange={(event) => setPlayerOffId(event.target.value)}>{options.starting.map((player) => <option key={player.id} value={player.id}>{player.name} · {player.position}</option>)}</select></label><label>Bring on<select value={selectedOn} onChange={(event) => setPlayerOnId(event.target.value)}>{options.bench.map((player) => <option key={player.id} value={player.id}>{player.name} · {player.position}</option>)}</select></label><button className="button button-secondary button-wide" type="button" onClick={addSubstitution}><RefreshCw size={14} /> Queue substitution</button></> : <p>No eligible like-for-like changes remain.</p>}<small>Changes: {plannedSubs.length}/5 · queued changes show in the match plan.</small></section>}
+    <header className="live-match-header"><div><p className="eyebrow">{isCupMatch ? fixture.competitionName : "THE CLUB"} · LIVE MATCH CENTRE</p><h2 id="live-match-title">{isCupMatch ? `${fixture.competition === "continental-cup" ? CONTINENTAL_STAGE_NAMES[Math.max(0, (fixture.competitionRound ?? 1) - 1)] : "Cup Round " + fixture.competitionRound}` : `Game Week ${fixture.round}`}</h2></div><div className="live-match-phase"><span className={isManagedMatchComplete(live) ? "live-match-live-dot is-full-time" : "live-match-live-dot"} />{isManagedMatchComplete(live) ? "FULL TIME" : live.minute >= 90 ? "STOPPAGE TIME" : live.minute === 45 ? "HALF TIME" : "LIVE"}</div></header>
+    <div className="live-match-score"><div><ClubCrest club={home} size="large" /><strong>{home.name}</strong><small>HOME</small></div><div className="live-score-number"><span>{live.minute === 45 ? "HT" : formatMatchMinute(live.minute)}</span><strong>{live.homeGoals}<i>–</i>{live.awayGoals}</strong><small>{pageDate(fixture.date)}</small></div><div><ClubCrest club={away} size="large" /><strong>{away.name}</strong><small>AWAY</small></div></div>
+    <div className="live-match-progress" aria-label={`Match time ${live.minute} of ${getManagedMatchDuration(live)} minutes`}><span style={{ width: `${Math.min(100, live.minute / getManagedMatchDuration(live) * 100)}%` }} /></div>
+    {goalQueue[0] && <div className="live-goal-alert" role="alert"><span className="live-goal-alert-flare"><Flag size={18} /></span><div><p className="eyebrow">GOAL · {teamName(goalQueue[0].clubId)}</p><strong>{goalQueue[0].playerName} scores</strong><span>{goalQueue[0].description}</span></div><b>{goalAlertEntry?.homeGoals ?? live.homeGoals} – {goalAlertEntry?.awayGoals ?? live.awayGoals}</b><button type="button" aria-label="Dismiss goal alert" onClick={() => setGoalQueue((queue) => queue.slice(1))}><X size={16} /></button></div>}
+
+
+
+    <div className="live-match-content"><aside className="live-match-overview">
+        <section className="live-match-venue-card">
+          <div className="live-match-side-heading"><div><p className="eyebrow">GROUND & CROWD</p><h3>Match overview</h3></div><Building2 size={15} /></div>
+          <div className="live-match-venue-details">
+            <div><small>STADIUM</small><strong>{home.stadium.name}</strong></div>
+            <div><small>ATTENDANCE · EST.</small><strong>{matchdayGate.attendance.toLocaleString("en-GB")} <span>{Math.round(matchdayGate.attendance / Math.max(1, home.stadium.capacity) * 100)}%</span></strong></div>
+            <div><small>CAPACITY</small><strong>{home.stadium.capacity.toLocaleString("en-GB")}</strong></div>
+            <div><small>COMPETITION</small><strong>{isCupMatch ? fixture.competitionName : getCurrentLeague({ ...career, clubId: home.id }).name}</strong></div>
+          </div>
+        </section>
+      <div className="live-match-statstrip"><span><small>SHOTS</small><strong>{live.stats.home.shots} – {live.stats.away.shots}</strong></span><span><small>ON TARGET</small><strong>{live.stats.home.shotsOnTarget} – {live.stats.away.shotsOnTarget}</strong></span><span><small>POSSESSION</small><strong>{live.stats.home.possession}% – {live.stats.away.possession}%</strong></span><span><small>EXPECTED GOALS</small><strong>{live.stats.home.expectedGoals.toFixed(1)} – {live.stats.away.expectedGoals.toFixed(1)}</strong></span></div></aside><section className="live-match-pitch-panel"><div className="live-match-stadium"><MatchStadiumScene club={sceneSnapshot.club} draft={sceneSnapshot.draft} selectedStand={null} onSelectStand={() => undefined} placementFacility={null} onPlaceFacility={() => undefined} mode="match" matchMinute={replay?.minute ?? live.minute} matchSpeed={replay ? 1 : speed} matchPlayers={sceneMarkers} matchActions={replay?.actions ?? live.playSequence ?? []} crowdFill={matchdayGate.attendance / Math.max(1, home.stadium.capacity)} />{replay && <div className="live-match-replay-banner"><span><i /> GOAL REPLAY · {formatMatchMinute(replay.minute)}</span><button type="button" onClick={() => setReplay(null)}>Return to live match <X size={13} /></button></div>}</div><div className="live-match-control-row">{!isManagedMatchComplete(live) ? <><div className="live-match-pace"><span>SPEED</span>{([1, 2, 4, 8, 16] as const).map((value) => <button type="button" key={value} aria-pressed={speed === value} className={speed === value ? "selected" : ""} disabled={Boolean(replay)} onClick={() => setSpeed(value)}>{value}×</button>)}</div><div className="live-match-footer-actions"><button type="button" className="button button-secondary" disabled={Boolean(replay)} onClick={() => setPlaying((current) => !current)}><Play size={14} fill="currentColor" />{playing ? "Pause" : live.minute === 45 ? "Resume second half" : "Resume"}</button><button type="button" className="button button-primary" disabled={playing || Boolean(replay)} onClick={() => { setPlaying(false); setCareer(advanceManagedMatch(career)); }}><Clock3 size={14} />{live.minute >= 90 ? `Play added time · to ${formatMatchMinute(Math.min(getManagedMatchDuration(live), live.minute + 15))}` : `Skip 15 min · to ${formatMatchMinute(Math.min(getManagedMatchDuration(live), live.minute + 15))}`}</button></div></> : <button className="button button-primary" type="button" onClick={onFinish}><Check size={16} />Finish match</button>}</div><section className="livewire-panel" aria-label="Latest live match events" aria-live="polite">
+      <div className="livewire-heading"><div><p className="eyebrow">THE CLUB LIVE</p><strong>Latest match events</strong></div><span>{isCupMatch ? fixture.competitionName : getCurrentLeague({ ...career, clubId: home.id }).name} · {matchdayScoreRows.length} FIXTURES</span></div>
+      <div className="matchday-events-strip-heading">LATEST MATCH EVENTS</div>
+      <ol className="matchday-livewire-list">{matchdayLiveWireEntries.length ? matchdayLiveWireEntries.slice(0, 3).map((entry) => {
+        const eventHome = getClub(career, entry.homeClubId);
+        const eventAway = getClub(career, entry.awayClubId);
+        const typeLabel = entry.event.type === "goal" ? "GOAL" : entry.event.type === "red-card" ? "RED CARD" : entry.event.type === "half-time" ? "HALF TIME" : "FULL TIME";
+        return <li className={`livewire-row livewire-${entry.event.type}`} key={`${entry.fixtureId}:${entry.event.id}`}><time>{formatMatchMinute(entry.event.minute)}</time><span className={`livewire-status livewire-status-${entry.event.type}`}>{typeLabel}</span><div><strong>{eventHome.shortName} <b>{entry.homeGoals}–{entry.awayGoals}</b> {eventAway.shortName}</strong><small>{entry.event.playerName ? `${entry.event.playerName} · ` : ""}{entry.event.description}</small></div></li>;
+      }) : <li className="matchday-livewire-empty"><time>{live.minute === 0 ? "KICK-OFF" : formatMatchMinute(live.minute)}</time><strong>{home.shortName} {live.homeGoals}–{live.awayGoals} {away.shortName}</strong><span>No goals, dismissals or break-time updates yet.</span></li>}</ol>
+    </section><section className="live-match-below-scores" aria-label="Live scores for every game in this game week" aria-live="polite">
+          <div className="matchday-score-strip-heading"><strong>THE CLUB · LIVE SCORES</strong><span>{isCupMatch ? fixture.competitionName : `GAME WEEK ${fixture.round}`} · {matchdayScoreRows.length} GAMES</span></div>
+          <div className="matchday-score-strip">
+            {matchdayScoreRows.map((row) => <div className={`matchday-score-card ${row.isCurrent ? "is-current" : ""}`} key={row.id} aria-label={`${row.status}: ${row.home.shortName} ${row.hasScore ? `${row.homeGoals} to ${row.awayGoals}` : "versus"} ${row.away.shortName}`}>
+              <small>{row.status}</small>
+              <div><span className="matchday-score-team"><ClubCrest club={row.home} size="small" />{row.home.shortName}</span><strong>{row.hasScore ? `${row.homeGoals}–${row.awayGoals}` : "v"}</strong><span className="matchday-score-team"><ClubCrest club={row.away} size="small" />{row.away.shortName}</span></div>
+            </div>)}
+          </div>
+        </section></section><aside className={`live-match-sidebar ${matchInfoOpen ? "is-open" : ""}`} aria-label="More match information">
+        <nav className="live-match-info-tabs" role="tablist" aria-label="Match information" onClick={() => setMatchInfoOpen(true)}>
+          {([["tactics", "Tactics"], ["table", "League"], ["players", "Players"], ["commentary", "Events"], ["touchline", "Touchline"]] as const).map(([panel, label]) => <button type="button" role="tab" key={panel} id={`live-match-tab-${panel}`} aria-selected={matchInfoPanel === panel} aria-controls={`live-match-panel-${panel}`} onClick={() => setMatchInfoPanel(panel)}>{label}</button>)}
+        </nav>
+        <button type="button" className="live-match-info-close" aria-label="Close match information" onClick={() => setMatchInfoOpen(false)}><X size={13} /></button>
+        <div className="live-match-info-body">
+          {matchInfoPanel === "tactics" && <div id="live-match-panel-tactics" role="tabpanel" aria-labelledby="live-match-tab-tactics"><section className="live-match-tactics"><div className="live-match-side-heading"><div><p className="eyebrow">TACTICS & INSTRUCTIONS</p><h3>{managerFormation} · {career.mentality}</h3></div><Activity size={15} /></div><div className="live-match-tactic-body"><div className="live-match-mini-pitch" aria-label={`${managerFormation} formation map`}>{managerShape.map((point, index) => <span key={`${point.x}-${point.y}-${index}`} style={{ left: `${point.x}%`, top: `${point.y}%`, backgroundColor: getClub(career).colors[0] }}>{index + 1}</span>)}</div><div className="live-match-tactic-summary"><span>{career.style}</span><span>Press {career.pressingIntensity ?? 50} · Line {career.defensiveLine ?? 50}</span><span>Tempo {career.passingTempo ?? 50} · Width {career.attackingWidth ?? 50}</span></div></div>
+          <div className="live-match-live-instructions"><p className="eyebrow">ADJUST IN PLAY</p><div className="live-match-focus" role="group" aria-label="Attacking focus">{(["Left", "Middle", "Right"] as const).map((focus) => <button type="button" key={focus} aria-pressed={tacticDraft.attackingFocus === focus} disabled={isManagedMatchComplete(live) || Boolean(replay)} onClick={() => setTacticDraft((draft) => ({ ...draft, attackingFocus: focus }))}>{focus}</button>)}</div>
+            <div className="live-match-choice-grid"><label><span>Playing style</span><select aria-label="Live playing style" disabled={isManagedMatchComplete(live) || Boolean(replay)} value={tacticDraft.style ?? "Possession"} onChange={(event) => setTacticDraft((draft) => ({ ...draft, style: event.target.value as FootballStyle }))}><option>Possession</option><option>High press</option><option>Counter attack</option></select></label><label><span>Mentality</span><select aria-label="Live mentality" disabled={isManagedMatchComplete(live) || Boolean(replay)} value={tacticDraft.mentality ?? "Balanced"} onChange={(event) => setTacticDraft((draft) => ({ ...draft, mentality: event.target.value as LiveMatchTacticalChanges["mentality"] }))}><option>Attacking</option><option>Balanced</option><option>Cautious</option></select></label></div>
+            <div className="live-match-live-sliders">{([ ["pressingIntensity", "Press"], ["defensiveLine", "Defensive line"], ["passingTempo", "Tempo"], ["attackingWidth", "Width"] ] as const).map(([field, label]) => <label key={field}><span>{label}<b>{tacticDraft[field] ?? 50}</b></span><input type="range" min="0" max="100" value={tacticDraft[field] ?? 50} disabled={isManagedMatchComplete(live) || Boolean(replay)} onChange={(event) => setTacticDraft((draft) => ({ ...draft, [field]: Number(event.target.value) }))} /></label>)}</div><small className="live-match-control-hint">Low line sits deeper; high line squeezes space. Left/right focus steers the next attacks into that channel.</small>
+            <button type="button" className="button primary live-match-apply-tactics" disabled={isManagedMatchComplete(live) || Boolean(replay) || !tacticDraftChanged} onClick={() => setCareer(applyLiveMatchTactics(career, tacticDraft))}>Apply touchline changes</button><small>{isManagedMatchComplete(live) ? "The match has finished." : replay ? "Live instructions pause during a goal replay." : tacticDraftChanged ? "Changes are recorded now and shape the next 15-minute passage." : "Choose an instruction to prepare your next change."}</small>
+          </div>
+          <label className="live-match-control-card live-match-directive"><span>Second-half instruction</span><select aria-label="Second-half instruction" disabled={live.minute < 45 || isManagedMatchComplete(live) || Boolean(replay)} value={live.plan.secondHalfDirective} onChange={(event) => setCareer(setManagedMatchDirective(career, event.target.value as MatchdayManagementPlan["secondHalfDirective"]))}><option>Balanced</option><option>Raise the press</option><option>Protect the lead</option><option>Overload the wings</option><option>Keep possession</option></select><small>{live.minute < 45 ? "Available at half-time. The pre-match plan remains in place." : isManagedMatchComplete(live) ? "The match has finished." : `Applied from ${formatMatchMinute(live.minute)}. Attacking edge ${directiveEffect.attack > 0 ? "+" : ""}${directiveEffect.attack.toFixed(1)} · defensive edge ${directiveEffect.defence > 0 ? "+" : ""}${directiveEffect.defence.toFixed(1)}.`}</small></label></section></div>}
+          {matchInfoPanel === "table" && <div id="live-match-panel-table" role="tabpanel" aria-labelledby="live-match-tab-table"><section className="live-match-roundup"><div className="live-match-side-heading"><div><p className="eyebrow">{isCupMatch ? "AROUND THE CUP" : "GAME WEEK TABLE"}</p><h3>{isCupMatch ? `Cup Round ${fixture.competitionRound}` : `Game Week ${fixture.round}`}</h3></div><Activity size={15} /></div><div className="live-match-table-head"><strong>LIVE TABLE</strong><span>POS · PTS · GD</span></div><div className="live-match-mini-table">{compactTable.slice(0, 10).map((row, index) => <div className={row.clubId === career.clubId ? "is-user" : ""} key={row.clubId}><span>{index + 1}</span><strong>{row.club.replace(/ FC$| AFC$/i, "")}</strong><small>{row.points}</small><small>{row.goalsFor - row.goalsAgainst > 0 ? "+" : ""}{row.goalsFor - row.goalsAgainst}</small></div>)}</div><small className="live-match-table-note">{isCupMatch ? "League standings remain unchanged during the cup tie." : "Provisional standings include the live score."}</small></section></div>}
+          {matchInfoPanel === "players" && <div id="live-match-panel-players" role="tabpanel" aria-labelledby="live-match-tab-players"><section className="live-match-ratings"><div className="live-match-side-heading"><div><p className="eyebrow">PLAYER RATINGS</p><h3>On the pitch</h3></div><Star size={15} /></div><div className="live-match-rating-columns">{([{ club: home, players: liveRatings?.home ?? [] }, { club: away, players: liveRatings?.away ?? [] }] as const).map(({ club, players }) => <div key={club.id}><span>{club.shortName}</span>{[...players].sort((first, second) => second.rating - first.rating).slice(0, 4).map((player) => <div className="live-match-rating-row" key={player.id}><b>{player.rating.toFixed(1)}</b><span>{player.name}</span><small>{player.position}</small></div>)}</div>)}</div></section></div>}
+          {matchInfoPanel === "commentary" && <div id="live-match-panel-commentary" role="tabpanel" aria-labelledby="live-match-tab-commentary"><section className="live-match-timeline"><div className="live-match-side-heading"><div><p className="eyebrow">MATCH EVENTS</p><h3>As it happens</h3></div><label className="live-feed-control"><span>FEED</span><select aria-label="Live match commentary display" value={feedMode} onChange={(event) => setFeedMode(event.target.value as typeof feedMode)}><option>Commentary</option><option>Highlights</option><option>Off</option></select></label></div>{feedMode !== "Off" && feedEvents.length ? <ol>{feedEvents.map((event) => {
+          const replayActions = getManagedGoalReplayActions(live, event);
+          return <li key={event.id}><time>{formatMatchMinute(event.minute)}</time><span className={`live-event-mark event-${event.type}`}>{event.type === "goal" ? "G" : event.type === "yellow-card" ? "Y" : event.type === "red-card" ? "R" : event.type === "substitution" ? "↔" : event.type === "injury" ? "!" : event.type === "half-time" ? "HT" : event.type === "full-time" ? "FT" : event.type === "pass" ? "P" : event.type === "carry" ? "C" : event.type === "shot" ? "S" : event.type === "shout" ? "!" : "T"}</span><div><strong>{event.description}</strong><small>{teamName(event.clubId)}</small>{replayActions.length > 0 && <button type="button" className="live-match-replay-button" onClick={() => { setPlaying(false); setReplay({ minute: event.minute, actions: replayActions }); }}><Play size={11} fill="currentColor" /> Replay goal</button>}</div></li>;
+        })}</ol> : <div className="live-timeline-empty">{feedMode === "Off" ? "Commentary and highlights are hidden." : feedMode === "Highlights" ? "No match highlights yet." : "The opening whistle has gone. Match events will appear here."}</div>}</section></div>}
+          {matchInfoPanel === "touchline" && <div role="tabpanel" aria-labelledby="live-match-tab-touchline"><div className="live-match-touchline" id="live-match-panel-touchline" role="tabpanel" aria-labelledby="live-match-tab-touchline"><div className="live-match-shouts"><span>TOUCHLINE SHOUTS</span><label className="live-match-shout-target"><span>SHOUT TO</span><select aria-label="Choose team or individual shout target" value={shoutTarget} onChange={(event) => setShoutTargetPlayerId(event.target.value)} disabled={isManagedMatchComplete(live) || Boolean(replay)}><option value="team">Whole team</option>{options.starting.map((player) => <option key={player.id} value={player.id}>{player.name} · {player.position}</option>)}</select></label>{(["Encourage", "Praise", "Demand more", "Show frustration", "Anger", "Calm down"] as LiveMatchShout[]).map((shout) => <button type="button" key={shout} onClick={() => giveShout(shout)} disabled={isManagedMatchComplete(live) || Boolean(replay)}>{shout}</button>)}</div><div className="live-match-sub-controls"><span>SUBSTITUTIONS · {plannedSubs.length}/5</span><label>OFF<select aria-label="Player to substitute off" disabled={Boolean(replay)} value={selectedOff} onChange={(event) => setPlayerOffId(event.target.value)}>{availableStarting.map((player) => <option key={player.id} value={player.id}>{player.name} · {player.position} · {player.overall} OVR</option>)}</select></label><label>ON<select aria-label="Player to bring on" disabled={Boolean(replay)} value={selectedOn} onChange={(event) => setPlayerOnId(event.target.value)}>{availableBench.map((player) => <option key={player.id} value={player.id}>{player.name} · {player.position} · {player.overall} OVR</option>)}</select></label><button type="button" className="button button-secondary button-small" onClick={addSubstitution} disabled={Boolean(replay) || !nextSubstitutionMinute || !selectedOff || !selectedOn || plannedSubs.length >= 5 || !availableBench.length}><RefreshCw size={13} />{nextSubstitutionMinute ? `Queue ${nextSubstitutionMinute}′` : "No window left"}</button></div></div></div>}
+        </div>
       </aside></div>
-    <footer className="live-match-footer"><div><span>YOUR NEXT CHANGE</span><strong>{plannedSubs.length ? plannedSubs.map((sub) => `${sub.minute}′`).join(" · ") : "No changes queued"}</strong></div>{live.minute < 90 ? <><div className="live-match-pace"><span>PACE</span>{([1, 2, 4] as const).map((value) => <button type="button" key={value} aria-pressed={speed === value} className={speed === value ? "selected" : ""} onClick={() => setSpeed(value)}>{value}×</button>)}</div><div className="live-match-footer-actions"><button type="button" className="button button-secondary" onClick={() => setPlaying((current) => !current)}><Play size={14} fill="currentColor" />{playing ? "Pause" : live.minute === 45 ? "Resume second half" : "Resume"}</button><button type="button" className="button button-primary" disabled={playing} onClick={() => { setPlaying(false); setCareer(advanceManagedMatch(career)); }}><Clock3 size={14} />{live.minute === 45 ? "Step into second half" : `Step to ${Math.min(90, live.minute + 15)}′`}</button></div></> : <button className="button button-primary" type="button" onClick={onFinish}><Check size={16} />Finish match</button>}</footer>
   </section></div>;
 }
 
@@ -1298,9 +1700,9 @@ function MatchReportDialog({ career, fixture, onClose }: { career: Career; fixtu
   const eventClub = (event: MatchEvent) => event.clubId ? getClub(career, event.clubId) : null;
 
   return <div className="modal-backdrop match-report-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><section className="modal-card match-report-dialog" role="dialog" aria-modal="true" aria-labelledby="match-report-title"><button className="modal-close" type="button" aria-label="Close match report" onClick={onClose}><X size={18} /></button>
-    <div className="match-report-kicker"><span>THE CLUB · MATCH CENTRE</span><span>{league?.name ?? "LEAGUE MATCH"} · ROUND {fixture.round}</span></div>
-    <div className="match-report-scoreboard"><div className="match-report-side"><ClubCrest club={home} size="large" /><strong>{home.name}</strong><small>HOME</small></div><div className="match-report-result"><span>FULL TIME</span><h2 id="match-report-title">{homeScore}<i>–</i>{awayScore}</h2><time>{pageDate(fixture.date)}</time></div><div className="match-report-side"><ClubCrest club={away} size="large" /><strong>{away.name}</strong><small>AWAY</small></div></div>
-    <section className="match-report-pitch-panel" aria-label="Match event pitch map"><div className="match-report-section-head"><div><p className="eyebrow">TACTICAL VIEW · {career.formation}</p><h3>{selectedEvent ? `${selectedEvent.minute}′ · ${selectedEvent.type.replace("-", " ")}` : "Match map"}</h3></div><span>{selectedEvent ? selectedEvent.description : "No event selected"}</span></div><svg className="match-report-pitch" viewBox="0 0 100 64" role="img" aria-label={`Football pitch showing ${selectedEvent?.description ?? "the formations"}`}>
+    <div className="match-report-kicker"><span>THE CLUB · MATCH CENTRE</span><span>{fixture.competition === "continental-cup" ? `${fixture.competitionName} · ${CONTINENTAL_STAGE_NAMES[Math.max(0, (fixture.competitionRound ?? 1) - 1)]}` : fixture.competition === "national-cup" ? `${fixture.competitionName} · ROUND ${fixture.competitionRound}` : `${league?.name ?? "LEAGUE MATCH"} · ROUND ${fixture.round}`}</span></div>
+    <div className="match-report-scoreboard"><div className="match-report-side"><ClubCrest club={home} size="large" /><strong>{home.name}</strong><small>HOME</small></div><div className="match-report-result"><span>{(fixture.competition === "national-cup" || fixture.competition === "continental-cup") && fixture.homePenalties !== undefined ? `FULL TIME · PENS ${fixture.homePenalties}–${fixture.awayPenalties}` : "FULL TIME"}</span><h2 id="match-report-title">{homeScore}<i>–</i>{awayScore}</h2><time>{pageDate(fixture.date)}</time></div><div className="match-report-side"><ClubCrest club={away} size="large" /><strong>{away.name}</strong><small>AWAY</small></div></div>
+    <section className="match-report-pitch-panel" aria-label="Match event pitch map"><div className="match-report-section-head"><div><p className="eyebrow">TACTICAL VIEW · {career.formation}</p><h3>{selectedEvent ? `${formatMatchMinute(selectedEvent.minute)} · ${selectedEvent.type.replace("-", " ")}` : "Match map"}</h3></div><span>{selectedEvent ? selectedEvent.description : "No event selected"}</span></div><svg className="match-report-pitch" viewBox="0 0 100 64" role="img" aria-label={`Football pitch showing ${selectedEvent?.description ?? "the formations"}`}>
       <defs><pattern id="match-pitch-stripes" width="20" height="64" patternUnits="userSpaceOnUse"><rect width="10" height="64" fill="#8cae68" opacity=".28" /></pattern><filter id="match-event-glow" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="1.3" result="blur" /><feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge></filter></defs>
       <rect x="0" y="0" width="100" height="64" rx="2" fill="#346b45" /><rect x="0" y="0" width="100" height="64" rx="2" fill="url(#match-pitch-stripes)" />
       <g className="match-pitch-lines" fill="none" stroke="#e4efdc" strokeOpacity=".83" strokeWidth=".48"><rect x="1.5" y="1.5" width="97" height="61" rx="1" /><path d="M50 1.5v61" /><circle cx="50" cy="32" r="8.7" /><circle cx="50" cy="32" r=".55" fill="#e4efdc" /><rect x="1.5" y="13" width="15.7" height="38" /><rect x="1.5" y="23.4" width="5.2" height="17.2" /><path d="M17.2 27.5a5 5 0 0 1 0 9" /><rect x="82.8" y="13" width="15.7" height="38" /><rect x="93.3" y="23.4" width="5.2" height="17.2" /><path d="M82.8 27.5a5 5 0 0 0 0 9" /><circle cx="11" cy="32" r=".55" fill="#e4efdc" /><circle cx="89" cy="32" r=".55" fill="#e4efdc" /></g>
@@ -1308,22 +1710,27 @@ function MatchReportDialog({ career, fixture, onClose }: { career: Career; fixtu
       {events.filter((event) => typeof event.x === "number" && typeof event.y === "number").map((event) => <circle key={event.id} cx={event.x} cy={(event.y ?? 50) * .64} r={event.id === selectedEvent?.id ? "1.8" : "1.05"} className={`match-pitch-event ${event.type === "goal" ? "match-pitch-event-goal" : event.type === "yellow-card" ? "match-pitch-event-card" : event.type === "red-card" ? "match-pitch-event-dismissal" : event.type === "injury" ? "match-pitch-event-injury" : "match-pitch-event-change"} ${event.id === selectedEvent?.id ? "is-selected" : ""}`} />)}
       {selectedEvent && <g className="match-pitch-active-event" filter="url(#match-event-glow)"><circle cx={selectedEvent.x ?? 50} cy={(selectedEvent.y ?? 50) * .64} r="3.1" /><text x={selectedEvent.x ?? 50} y={(selectedEvent.y ?? 50) * .64 + .8} textAnchor="middle">{selectedEvent.type === "goal" ? "G" : selectedEvent.type === "yellow-card" ? "Y" : selectedEvent.type === "red-card" ? "R" : selectedEvent.type === "substitution" ? "↔" : selectedEvent.type === "tactical-change" ? "T" : "•"}</text></g>}
     </svg><div className="match-pitch-legend"><span><i className="match-pitch-home-swatch" />{home.shortName}</span><span><i className="match-pitch-away-swatch" />{away.shortName}</span><span><i className="match-pitch-event-swatch" />Selected moment</span></div></section>
-    <div className="match-report-columns"><section className="match-report-timeline"><div className="match-report-section-head"><div><p className="eyebrow">THE STORY OF THE GAME</p><h3>Key moments</h3></div><span>{events.filter((event) => event.type === "goal").length} goals</span></div>{events.length ? <ol>{events.map((event) => { const team = eventClub(event); return <li key={event.id} className={`match-event event-${event.type}`}><button type="button" className="match-event-button" aria-pressed={selectedEvent?.id === event.id} onClick={() => setSelectedEventId(event.id)}><time>{event.minute === 45 || event.minute === 90 ? event.minute : `${event.minute}′`}</time><span className="match-event-marker">{event.type === "goal" ? "●" : event.type === "yellow-card" ? "▰" : event.type === "red-card" ? "R" : event.type === "substitution" ? "↔" : event.type === "tactical-change" ? "T" : event.type === "injury" ? "!" : event.type === "half-time" ? "Ⅱ" : "FT"}</span><span className="match-event-detail"><strong>{event.description}</strong>{team && <small><ClubCrest club={team} size="small" />{team.shortName}{event.assistPlayerName ? ` · Assist: ${event.assistPlayerName}` : ""}</small>}</span></button></li>; })}</ol> : <div className="match-report-legacy"><Newspaper size={18} /><span>Detailed match events were not stored for this older result. New results include a full timeline and match statistics.</span></div>}</section>
+    <div className="match-report-columns"><section className="match-report-timeline"><div className="match-report-section-head"><div><p className="eyebrow">THE STORY OF THE GAME</p><h3>Key moments</h3></div><span>{events.filter((event) => event.type === "goal").length} goals</span></div>{events.length ? <ol>{events.map((event) => { const team = eventClub(event); return <li key={event.id} className={`match-event event-${event.type}`}><button type="button" className="match-event-button" aria-pressed={selectedEvent?.id === event.id} onClick={() => setSelectedEventId(event.id)}><time>{formatMatchMinute(event.minute)}</time><span className="match-event-marker">{event.type === "goal" ? "●" : event.type === "yellow-card" ? "▰" : event.type === "red-card" ? "R" : event.type === "substitution" ? "↔" : event.type === "tactical-change" ? "T" : event.type === "injury" ? "!" : event.type === "half-time" ? "Ⅱ" : "FT"}</span><span className="match-event-detail"><strong>{event.description}</strong>{team && <small><ClubCrest club={team} size="small" />{team.shortName}{event.assistPlayerName ? ` · Assist: ${event.assistPlayerName}` : ""}</small>}</span></button></li>; })}</ol> : <div className="match-report-legacy"><Newspaper size={18} /><span>Detailed match events were not stored for this older result. New results include a full timeline and match statistics.</span></div>}</section>
       <section className="match-report-statistics"><div className="match-report-section-head"><div><p className="eyebrow">MATCH DATA</p><h3>By the numbers</h3></div><BarChart3 size={17} /></div>{statRows.length ? <><div className="match-stat-team-head"><span>{home.shortName}</span><span>HOME</span><span>AWAY</span><span>{away.shortName}</span></div>{statRows.map((row) => <div className="match-stat-row" key={row.label}><strong>{row.home}</strong><div><span>{row.label}</span><div className="match-stat-bars"><i style={{ width: `${row.homeWidth}%` }} /><i style={{ width: `${row.awayWidth}%` }} /></div></div><strong>{row.away}</strong></div>)}<div className="match-report-key"><span><i /> {home.shortName}</span><span><i /> {away.shortName}</span></div></> : <div className="match-report-legacy">This save predates detailed match statistics.</div>}</section></div>
     <div className="match-report-footer"><span><ClubCrest club={home} size="small" /> {home.city} <i>·</i> {away.city}</span><button className="button button-secondary" type="button" onClick={onClose}>Back to match centre</button></div>
   </section></div>;
 }
 
-function ClubArchivePage({ career, onPlayerProfile }: { career: Career; onPlayerProfile: (playerId: string) => void }) {
-  const archive = getClubArchive(career);
+function ClubArchivePage({ career, clubId, onPlayerProfile, onClubProfile, onBackToDirectory }: { career: Career; clubId: string; onPlayerProfile: (playerId: string) => void; onClubProfile: (clubId: string) => void; onBackToDirectory?: () => void }) {
+  const archive = getClubArchive(career, clubId);
   const club = archive.club;
+  const isCareerClub = career.clubs.some((item) => item.id === club.id);
+  const [selectedSeason, setSelectedSeason] = useState(archive.seasons[0]?.season ?? career.season);
+  const availableSeason = archive.seasons.some((record) => record.season === selectedSeason) ? selectedSeason : archive.seasons[0]?.season;
+  const documentary = availableSeason === undefined ? null : getClubSeasonDocumentary(career, availableSeason, club.id);
   const recordSeasonLabel = (season: number) => `${2026 + season - 1}/${String(2027 + season - 1).slice(-2)}`;
   const seasonBest = [...archive.seasons].sort((first, second) => first.position - second.position || second.season - first.season)[0];
   const recentTransfers = archive.transfers.slice(0, 8);
   return <>
-    <SectionHeading kicker="HISTORY · RECORDS · HONOURS" title={`${club.name} archive`} detail={`${club.city}, ${club.country} · founded ${club.foundedYear ?? "—"}. A living record of seasons, players, honours and transfer business in this career.`} action={<span className="clubhouse-city"><Archive size={16} /> SAVED CAREER RECORDS</span>} />
+    <SectionHeading kicker="HISTORY · RECORDS · HONOURS" title={`${club.name} archive`} detail={`${club.city}, ${club.country} · founded ${club.foundedYear ?? "—"}. ${isCareerClub ? "A living record of seasons, players, honours and transfer business in this career." : "A read-only archive of this club's generated history, honours and player records."}`} action={onBackToDirectory ? <button type="button" className="button button-secondary button-small" onClick={onBackToDirectory}><Globe size={14} /> Back to world directory</button> : <span className="clubhouse-city"><Archive size={16} /> SAVED CAREER RECORDS</span>} />
     <section className="panel club-archive-identity"><ClubCrest club={club} size="large" /><div><p className="eyebrow">THE STORY SO FAR</p><h2>{club.name} <span>{club.nickname}</span></h2><p>{club.bio}</p></div><div className="archive-identity-tag"><small>CLUB COLOURS</small><span><i style={{ background: club.colors[0] }} /><i style={{ background: club.colors[1] }} /></span></div></section>
-    <div className="archive-stat-grid"><Metric icon={CalendarDays} label="Seasons on record" value={String(archive.seasons.length)} foot="League finishes recorded in this save" /><Metric icon={Trophy} label="League titles logged" value={String(archive.leagueTitlesLogged)} foot="First-place finishes in this save" accent /><Metric icon={Users} label="Appearances on record" value={archive.trackedAppearances.toLocaleString("en-GB")} foot="Across recorded club spells" /><Metric icon={Activity} label="Goals on record" value={archive.trackedGoals.toLocaleString("en-GB")} foot={seasonBest ? `Best finish · ${getPos(seasonBest.position)} in ${recordSeasonLabel(seasonBest.season)}` : "Scoring history grows as matches are played"} /></div>
+    <div className="archive-stat-grid"><Metric icon={CalendarDays} label="Seasons on record" value={String(archive.seasons.length)} foot="Includes 30 pre-career league seasons" /><Metric icon={Trophy} label="League titles logged" value={String(archive.leagueTitlesLogged)} foot="Historical and played first-place finishes" accent /><Metric icon={Users} label="Appearances on record" value={archive.trackedAppearances.toLocaleString("en-GB")} foot="Historical career totals and this save" /><Metric icon={Activity} label="Goals on record" value={archive.trackedGoals.toLocaleString("en-GB")} foot={seasonBest ? `Best finish · ${getPos(seasonBest.position)} in ${recordSeasonLabel(seasonBest.season)}` : "Scoring history grows as matches are played"} /></div>
+    <section className="panel archive-documentary"><div className="archive-documentary-heading"><div><p className="eyebrow">THE SEASON FILM · {documentary?.yearLabel ?? "ARCHIVE"}</p><h2>{documentary?.headline ?? "Season documentary"}</h2></div>{archive.seasons.length > 0 && <label>SELECT SEASON<select aria-label="Select season documentary" className="compact-select" value={availableSeason ?? ""} onChange={(event) => setSelectedSeason(Number(event.target.value))}>{archive.seasons.map((record) => <option key={record.season} value={record.season}>{recordSeasonLabel(record.season)} · {record.leagueName ?? "League"}</option>)}</select></label>}</div>{documentary ? <><p className="archive-documentary-summary">{documentary.summary}</p><div className="archive-documentary-scoreline"><div><small>LEAGUE FINISH</small><strong>{getPos(documentary.position)}</strong><span>{documentary.points} points · {documentary.leagueName}</span></div><div><small>SEASON RECORD</small><strong>{documentary.record.wins ?? "—"}–{documentary.record.draws ?? "—"}–{documentary.record.losses ?? "—"}</strong><span>Won · drawn · lost</span></div><div><small>GOALS</small><strong>{documentary.record.goalsFor ?? "—"} <i>—</i> {documentary.record.goalsAgainst ?? "—"}</strong><span>For · against · GD {documentary.record.goalDifference === null ? "—" : documentary.record.goalDifference > 0 ? `+${documentary.record.goalDifference}` : documentary.record.goalDifference}</span></div></div><div className="archive-documentary-columns"><div><div className="archive-documentary-subhead"><p className="eyebrow">MOMENTS FROM THE RECORD</p><span>{documentary.matchesRecorded} {documentary.season <= 0 ? "results retained" : "match reports"}</span></div>{documentary.highlights.length ? <div className="archive-documentary-highlights">{documentary.highlights.map((highlight, index) => <article key={`${highlight.kind}-${highlight.headline}-${index}`}><span className={`archive-documentary-mark mark-${highlight.kind}`}>{highlight.kind === "result" ? <Flag size={14} /> : highlight.kind === "honour" ? <Trophy size={14} /> : highlight.kind === "transfer" ? <RefreshCw size={14} /> : <Star size={14} />}</span><div><strong>{highlight.headline}</strong><p>{highlight.detail}</p>{highlight.playerId && <button type="button" className="text-button" onClick={() => onPlayerProfile(highlight.playerId!)}>Open player dossier <ChevronRight size={12} /></button>}{highlight.clubId && <button type="button" className="text-button" onClick={() => onClubProfile(highlight.clubId!)}>Open club profile <ChevronRight size={12} /></button>}</div></article>)}</div> : <div className="archive-empty"><Archive size={17} /><span>No match moments or major events were retained for this season. The league finish above comes from the saved season ledger.</span></div>}</div><aside className="archive-documentary-scorers"><div className="archive-documentary-subhead"><p className="eyebrow">{documentary.season <= 0 ? "PRE-CAREER PLAYER DATA" : "GOALS IN MATCH REPORTS"}</p><span>{documentary.leadingScorers.length} players</span></div>{documentary.leadingScorers.length ? documentary.leadingScorers.map((scorer) => <button type="button" key={scorer.playerId} onClick={() => onPlayerProfile(scorer.playerId)}><PlayerPortrait id={scorer.playerId} name={scorer.playerName} age={career.players.find((player) => player.id === scorer.playerId)?.age ?? 24} size="tiny" /><span><strong>{scorer.playerName}</strong><small>{documentary.season <= 0 ? `${scorer.position ?? "PLAYER"} · ${scorer.appearances ?? 0} apps · ${scorer.assists ?? 0} assists` : "Goals in saved reports"}</small></span><b>{scorer.goals}</b></button>) : <p>{documentary.season <= 0 ? "Pre-career archives preserve final scores and tables; player statistics begin when your career starts." : "Scorer totals appear as detailed match reports are retained."}</p>}</aside></div><small className="archive-documentary-source">{documentary.season <= 0 ? "Pre-career seasons are reconstructed from the deterministic historic league archive." : "Season facts come from the saved league ledger, match reports, awards and transfer archive."}</small></> : <div className="archive-empty"><CalendarDays size={18} /><span>A season documentary will appear after the first season is recorded.</span></div>}</section>
     <div className="archive-content-grid">
       <section className="panel archive-panel"><div className="archive-panel-heading"><div><p className="eyebrow">THE RECORD BOOK</p><h2>Players who shaped the club</h2></div><span>CAREER TOTALS</span></div><div className="archive-record-grid">
         <ArchiveRecordList title="Appearances" metric="appearances" suffix="apps" leaders={archive.appearanceLeaders} onPlayerProfile={onPlayerProfile} />
@@ -1334,8 +1741,8 @@ function ClubArchivePage({ career, onPlayerProfile }: { career: Career; onPlayer
       <section className="panel archive-panel"><div className="archive-panel-heading"><div><p className="eyebrow">SEASON BY SEASON</p><h2>League ledger</h2></div><span>{archive.seasons.length} RECORDS</span></div>{archive.seasons.length ? <div className="data-table-wrap"><table className="data-table archive-season-table"><thead><tr><th>Season</th><th>Division</th><th>Pos</th><th>W–D–L</th><th>Pts</th><th>GF–GA</th></tr></thead><tbody>{archive.seasons.map((record) => <tr key={`${record.clubId ?? record.club}-${record.season}`}><td>{recordSeasonLabel(record.season)}</td><td>{record.leagueName ?? "Earlier season"}</td><td><strong className={record.position === 1 ? "archive-champion" : ""}>{getPos(record.position)}</strong></td><td>{record.wins}–{record.draws ?? "—"}–{record.losses ?? "—"}</td><td><b>{record.points}</b></td><td>{record.goalsFor ?? "—"}–{record.goalsAgainst ?? "—"}</td></tr>)}</tbody></table></div> : <div className="archive-empty"><CalendarDays size={18} /><span>League finishes will be added here when a season ends.</span></div>}</section>
     </div>
     <div className="archive-content-grid archive-content-secondary">
-      <section className="panel archive-panel"><div className="archive-panel-heading"><div><p className="eyebrow">ON THE HONOURS ROLL</p><h2>Player awards</h2></div><Trophy size={17} /></div>{archive.honours.length ? <div className="archive-award-list">{archive.honours.slice(0, 8).map((award) => <article key={award.id}><span>{recordSeasonLabel(award.season)}</span><div><strong>{award.award}</strong><small>{award.playerName} · {award.leagueName}</small></div><b>{award.goals}G · {award.assists}A</b></article>)}</div> : <div className="archive-empty"><Trophy size={18} /><span>Individual honours won by club players will be kept here.</span></div>}</section>
-      <section className="panel archive-panel"><div className="archive-panel-heading"><div><p className="eyebrow">TRANSFER LEDGER</p><h2>Record business</h2></div><RefreshCw size={16} /></div><div className="archive-record-transfer-pair"><div><small>RECORD SIGNING</small>{archive.recordSigning ? <><strong>{archive.recordSigning.playerName}</strong><span>{archive.recordSigning.fromClubName} · {recordSeasonLabel(archive.recordSigning.season)}</span><b>{MONEY(archive.recordSigning.fee)}</b></> : <span>No fee-paying signings recorded.</span>}</div><div><small>RECORD SALE</small>{archive.recordSale ? <><strong>{archive.recordSale.playerName}</strong><span>to {archive.recordSale.toClubName} · {recordSeasonLabel(archive.recordSale.season)}</span><b>{MONEY(archive.recordSale.fee)}</b></> : <span>No fee-paying sales recorded.</span>}</div></div>{recentTransfers.length > 0 && <div className="archive-transfer-list">{recentTransfers.map((transfer) => <article key={transfer.id}><span>{recordSeasonLabel(transfer.season)}</span><div><strong>{transfer.playerName}</strong><small>{transfer.fromClubName} <i>→</i> {transfer.toClubName}</small></div><b>{transfer.fee ? MONEY(transfer.fee) : "Free"}</b></article>)}</div>}</section>
+      <section className="panel archive-panel"><div className="archive-panel-heading"><div><p className="eyebrow">THE TROPHY CABINET</p><h2>National & continental honours</h2></div><Trophy size={17} /></div><p className="archive-data-note">{archive.cupTitlesLogged} competition wins · {archive.cupTitlesLogged - archive.continentalTitlesLogged} national · {archive.continentalTitlesLogged} continental · {archive.cupHonours.filter((honour) => honour.result === "Runner-up").length} finals recorded across the archive.</p>{archive.cupHonours.length ? <div className="archive-award-list">{archive.cupHonours.slice(0, 8).map((honour) => <article key={`${honour.season}-${honour.result}-${honour.competition}`}><span>{recordSeasonLabel(honour.season)}</span><div><strong>{honour.competition} · {honour.result}</strong><small>vs {honour.opponentClubId ? <button type="button" className="text-button" onClick={() => onClubProfile(honour.opponentClubId!)}>{honour.opponent}</button> : honour.opponent}{honour.penalties ? ` · pens ${honour.penalties}` : ""}</small></div><b>{honour.score}</b></article>)}</div> : <div className="archive-empty"><Trophy size={18} /><span>Domestic and continental finals will appear here as the archive grows.</span></div>}<div className="archive-panel-heading archive-awards-subheading"><div><p className="eyebrow">INDIVIDUAL HONOURS</p><h3>Player awards</h3></div></div>{archive.honours.length ? <div className="archive-award-list">{archive.honours.slice(0, 8).map((award) => <article key={award.id}><span>{recordSeasonLabel(award.season)}</span><div><strong>{award.award}</strong><small><button type="button" className="text-button" onClick={() => onPlayerProfile(award.playerId)}>{award.playerName}</button> · {award.leagueName}</small></div><b>{award.goals}G · {award.assists}A</b></article>)}</div> : <div className="archive-empty"><Trophy size={18} /><span>Individual honours won by club players will be kept here.</span></div>}</section>
+      <section className="panel archive-panel"><div className="archive-panel-heading"><div><p className="eyebrow">TRANSFER LEDGER</p><h2>Record business</h2></div><RefreshCw size={16} /></div><div className="archive-record-transfer-pair"><div><small>RECORD SIGNING</small>{archive.recordSigning ? <><strong>{archive.recordSigning.playerName}</strong><span>{archive.recordSigning.fromClubName} · {recordSeasonLabel(archive.recordSigning.season)}</span><b>{MONEY(archive.recordSigning.fee)}</b></> : <span>No fee-paying signings recorded.</span>}</div><div><small>RECORD SALE</small>{archive.recordSale ? <><strong>{archive.recordSale.playerName}</strong><span>to {archive.recordSale.toClubName} · {recordSeasonLabel(archive.recordSale.season)}</span><b>{MONEY(archive.recordSale.fee)}</b></> : <span>No fee-paying sales recorded.</span>}</div></div>{recentTransfers.length > 0 && <div className="archive-transfer-list">{recentTransfers.map((transfer) => <article key={transfer.id}><span>{recordSeasonLabel(transfer.season)}</span><div><strong>{transfer.playerName}</strong><small>{transfer.fromClubId && <button type="button" className="text-button" onClick={() => onClubProfile(transfer.fromClubId!)}>{transfer.fromClubName}</button>} <i>→</i> <button type="button" className="text-button" onClick={() => onClubProfile(transfer.toClubId)}>{transfer.toClubName}</button></small></div><b>{transfer.fee ? MONEY(transfer.fee) : "Free"}</b></article>)}</div>}</section>
     </div>
     <section className="panel archive-panel archive-milestones"><div className="archive-panel-heading"><div><p className="eyebrow">FROM THE CLUB CHRONICLE</p><h2>Milestones & turning points</h2></div><span>{archive.moments.length} ENTRIES</span></div>{archive.moments.length ? <div className="archive-timeline">{archive.moments.slice(-10).reverse().map((moment) => <article key={`${moment.year}-${moment.title}`}><strong>{moment.year}</strong><div><h3>{moment.title}</h3><p>{moment.detail}</p></div></article>)}</div> : <div className="archive-empty"><Archive size={18} /><span>Club milestones will be recorded as your story unfolds.</span></div>}</section>
   </>;
@@ -1377,7 +1784,7 @@ function SquadTacticsArea({ career, setCareer, onPlayerProfile, view, setView, i
     </div>
     {view === "squad"
       ? <div className="team-tab-panel" id="team-squad-panel" role="tabpanel" aria-labelledby="team-squad-tab"><Squad career={career} setCareer={setCareer} onPlayerProfile={onPlayerProfile} /></div>
-      : <div className="team-tab-panel" id="team-tactics-panel" role="tabpanel" aria-labelledby="team-tactics-tab"><Tactics career={career} setCareer={setCareer} isMatchday={isMatchday} /></div>}
+      : <div className="team-tab-panel" id="team-tactics-panel" role="tabpanel" aria-labelledby="team-tactics-tab"><Tactics career={career} setCareer={setCareer} isMatchday={isMatchday} onPlayerProfile={onPlayerProfile} /></div>}
   </>;
 }
 
@@ -1390,9 +1797,13 @@ function MatchdayDecisionPanel({ career, onInstantResult, onLiveMatch, onSquad }
   const healthySelected = career.lineup.map((id) => career.players.find((player) => player.id === id)).filter((player): player is Player => Boolean(player && player.clubId === career.clubId && player.age >= 16 && (player.injuryWeeksRemaining ?? 0) === 0 && (player.suspensionMatchesRemaining ?? 0) === 0));
   const ready = healthySelected.length === 11;
   return <section className="matchday-decision-panel" aria-labelledby="matchday-decision-title">
-    <div className="matchday-decision-match"><span className="matchday-decision-kicker"><Flag size={13} /> MATCHDAY · ROUND {fixture.round}</span><div className="matchday-decision-teams"><div><ClubCrest club={home} size="normal" /><strong>{home.shortName}</strong></div><b>v</b><div><ClubCrest club={away} size="normal" /><strong>{away.shortName}</strong></div></div><span className="matchday-decision-venue">{home.stadium.name} · {pageDate(fixture.date)} · {fixture.homeClubId === career.clubId ? "HOME" : "AWAY"}</span></div>
+    <div className="matchday-decision-match"><span className="matchday-decision-kicker"><Flag size={13} /> {fixture.competition === "continental-cup" ? `${fixture.competitionName} · ${CONTINENTAL_STAGE_NAMES[Math.max(0, (fixture.competitionRound ?? 1) - 1)]}` : fixture.competition === "national-cup" ? `${fixture.competitionName} · ROUND ${fixture.competitionRound}` : `MATCHDAY · ROUND ${fixture.round}`}</span><div className="matchday-decision-teams"><div><ClubCrest club={home} size="normal" /><strong>{home.shortName}</strong></div><b>v</b><div><ClubCrest club={away} size="normal" /><strong>{away.shortName}</strong></div></div><span className="matchday-decision-venue">{home.stadium.name} · {pageDate(fixture.date)} · {fixture.homeClubId === career.clubId ? "HOME" : "AWAY"}</span></div>
     <div className="matchday-decision-actions"><div><p className="eyebrow">YOUR CALL</p><h2 id="matchday-decision-title">Choose how to play</h2><p>{ready ? `Your selected XI is ready. Review the shape, roles and team talk, then choose a match experience.` : `${healthySelected.length} fit starters selected. Complete your XI before kick-off.`}</p></div><div className="matchday-decision-buttons"><button type="button" className="button button-secondary" disabled={!ready} onClick={onInstantResult}><Activity size={15} /> Instant Result</button><button type="button" className="button button-primary" disabled={!ready} onClick={onLiveMatch}><Play size={15} fill="currentColor" /> Live Match</button></div><button type="button" className="text-button matchday-return-squad" onClick={onSquad}>Review squad selection <ChevronRight size={14} /></button></div>
   </section>;
+}
+
+function isAcademyPoolPlayer(player: Player) {
+  return player.id.startsWith("academy-") || player.id.startsWith("ai-y") || player.id.startsWith("scout-") || /^y\d+-/.test(player.id);
 }
 
 function Squad({ career, setCareer, onPlayerProfile }: { career: Career; setCareer: (career: Career) => void; onPlayerProfile: (playerId: string) => void }) {
@@ -1400,12 +1811,14 @@ function Squad({ career, setCareer, onPlayerProfile }: { career: Career; setCare
   const [notice, setNotice] = useState("");
   const [contractPlayerId, setContractPlayerId] = useState<string | null>(null);
   const [loanPlayerId, setLoanPlayerId] = useState<string | null>(null);
-  const players = getUserPlayers(career).filter((player) => filter === "All players" || player.position === filter);
-  const allPlayers = getUserPlayers(career);
+  const selectionPool = getUserPlayers(career);
+  const allPlayers = selectionPool.filter((player) => !isAcademyPoolPlayer(player));
+  const players = allPlayers.filter((player) => filter === "All players" || player.position === filter);
   const contractPlayer = contractPlayerId ? allPlayers.find((player) => player.id === contractPlayerId) ?? null : null;
   const activeLoans = getActivePlayerLoans(career);
   const leadership = getLeadershipDynamics(career);
-  const selectedPlayers = career.lineup.map((id) => allPlayers.find((player) => player.id === id)).filter((player): player is Player => Boolean(player && (player.injuryWeeksRemaining ?? 0) === 0 && (player.suspensionMatchesRemaining ?? 0) === 0));
+  const standards = getClubProfessionalStandards(career);
+  const selectedPlayers = career.lineup.map((id) => selectionPool.find((player) => player.id === id)).filter((player): player is Player => Boolean(player && (player.injuryWeeksRemaining ?? 0) === 0 && (player.suspensionMatchesRemaining ?? 0) === 0));
   const starters = selectedPlayers.length;
   const autoSelectXI = () => {
     const remaining = [...allPlayers].filter((player) => (player.injuryWeeksRemaining ?? 0) === 0 && (player.suspensionMatchesRemaining ?? 0) === 0).sort((a, b) => b.overall + ((b.condition ?? 100) - 100) * 0.045 - a.overall - ((a.condition ?? 100) - 100) * 0.045);
@@ -1429,8 +1842,66 @@ function Squad({ career, setCareer, onPlayerProfile }: { career: Career; setCare
     <SquadInjurySummary players={allPlayers} />
     <div className="squad-summary"><div><span className="rating-chip">{Math.round(allPlayers.reduce((sum, player) => sum + player.overall, 0) / Math.max(1, allPlayers.length))}</span><span><strong>Squad rating</strong><small>Balanced · {allPlayers.length} senior players</small></span></div><div><span className="summary-stat">{MONEY(allPlayers.reduce((sum, player) => sum + player.wage, 0))}</span><span><strong>Weekly wages</strong><small>{MONEY(getClub(career).wageBudget)} budget</small></span></div><div><span className="summary-stat">{allPlayers.filter((player) => player.contractYears <= 1).length}</span><span><strong>Contract watch</strong><small>Players need a decision</small></span></div></div>
     <section className="dressing-room-panel" aria-labelledby="dressing-room-title"><div className="dressing-room-heading"><div><p className="eyebrow">SQUAD DYNAMICS</p><h2 id="dressing-room-title">Dressing room</h2><span>Leadership and player connections shape how this XI performs together.</span></div><div className="unity-meter"><strong>{Math.max(0, Math.min(100, 100 - leadership.tension))}</strong><span>UNITY</span><i><b style={{ width: `${Math.max(0, Math.min(100, 100 - leadership.tension))}%` }} /></i></div></div><div className="leadership-controls"><label><span><Crown size={14} /> Captain</span><select className="compact-select" aria-label="Choose team captain" value={leadership.captain?.id ?? ""} onChange={(event) => setCareer(appointClubCaptain(career, event.target.value))}>{allPlayers.map((player) => <option key={player.id} value={player.id}>{player.name} · {player.leadership ?? 50} leadership</option>)}</select><small>{leadership.captain?.personality ?? "No captain"} · {leadership.captain?.managerRapport ?? 0} rapport</small></label><label><span><Shield size={14} /> Vice-captain</span><select className="compact-select" aria-label="Choose vice-captain" value={leadership.viceCaptain?.id ?? ""} onChange={(event) => setCareer(appointViceCaptain(career, event.target.value))}>{allPlayers.filter((player) => player.id !== leadership.captain?.id).map((player) => <option key={player.id} value={player.id}>{player.name} · {player.leadership ?? 50} leadership</option>)}</select><small>{leadership.viceCaptain?.personality ?? "Leadership group"} · support the captain on matchday</small></label></div><div className="dressing-room-footer"><span><Users size={14} /> {leadership.connections.length} active XI connection{leadership.connections.length === 1 ? "" : "s"}</span><span className={leadership.tension >= 45 ? "tension-high" : ""}>Dressing-room tension · {leadership.tension}%</span><span>Match influence · {leadership.matchImpact >= 0 ? "+" : ""}{leadership.matchImpact.toFixed(1)}</span></div>{leadership.connections.length > 0 && <div className="connection-list">{leadership.connections.map((connection) => { const first = allPlayers.find((player) => player.id === connection.playerId); const second = allPlayers.find((player) => player.id === connection.linkedPlayerId); return <span key={`${connection.playerId}-${connection.linkedPlayerId}`}><b>{connection.type}</b> · {first?.name} ↔ {second?.name}</span>; })}</div>}</section>
-    <section className="matchday-selection-panel"><div className="matchday-selection-head"><div><p className="eyebrow">MATCHDAY SELECTION</p><h2>First XI · {career.formation}</h2><span>Choose a shirt on the player list to change the squad. Your formation updates on the tactics board.</span></div><div className="matchday-shape-preview"><FormationMini formation={career.formation} /><strong>{selectedPlayers.length} / 11</strong><small>XI SELECTED</small><button className="button button-secondary button-small" onClick={autoSelectXI}><Sparkles size={14} /> Auto select</button></div></div><div className="matchday-player-strip">{selectedPlayers.map((player, index) => <button className="matchday-player-chip" key={player.id} onClick={() => setCareer(setPlayerSelection(career, player.id))} aria-label={"Remove " + player.name + " from starting XI"}><span className={`player-position position-${player.position.toLowerCase()}`}>{player.position.slice(0, 1)}</span><span><strong>{String(index + 1).padStart(2, "0")} · {player.name}</strong><small>{player.position} · {player.role ?? "First-team role"}</small></span><b>{player.overall}</b><i>×</i></button>)}{!selectedPlayers.length && <p className="matchday-selection-empty">No players selected yet. Use the player list below or let the assistant choose an XI.</p>}</div><div className="matchday-selection-footer"><span><Users size={14} /> {Math.max(0, allPlayers.length - selectedPlayers.length)} squad players available</span><span>Selection is saved with this career</span></div></section>
-    <section className="panel table-panel"><div className="panel-toolbar"><div className="filter-tabs">{["All players", "GK", "DEF", "MID", "FWD"].map((tab) => <button key={tab} onClick={() => setFilter(tab)} className={filter === tab ? "selected" : ""}>{tab}</button>)}</div><span className="squad-table-caption">SELECTED {starters} / 11</span></div>{notice && <div className="inline-notice"><Check size={15} />{notice}<button onClick={() => setNotice("")}><X size={13} /></button></div>}<div className="data-table-wrap"><table className="data-table squad-table"><thead><tr><th>Player</th><th>Pos</th><th>Age</th><th>OVR</th><th>Potential</th><th>Morale</th><th>Contract</th><th>Wage / wk</th><th>Training</th><th>Role / selection</th><th /></tr></thead><tbody>{players.map((player) => { const roleOptions = getPlayerRoleOptions(player); return <tr key={player.id}><td><div className="player-cell"><PlayerPortrait id={player.id} name={player.name} /><div><button className="player-profile-link" onClick={() => onPlayerProfile(player.id)}>{player.name}</button><small>{(player.suspensionMatchesRemaining ?? 0) > 0 ? `Suspended · ${player.suspensionMatchesRemaining} match${player.suspensionMatchesRemaining === 1 ? "" : "es"}` : (player.yellowCardsThisSeason ?? 0) > 0 ? `${player.yellowCardsThisSeason}/5 bookings` : player.overall >= 75 ? "Key player" : player.age < 21 ? "Young prospect" : "First team"} · Rapport {player.managerRapport ?? 58}</small><span className={"player-condition " + ((player.condition ?? 100) < 55 ? "low" : (player.condition ?? 100) < 75 ? "tired" : "")} title="Match condition affects performance and injury risk"><span>FIT</span><i><b style={{ width: String(player.condition ?? 100) + "%" }} /></i><strong>{Math.round(player.condition ?? 100)}%</strong></span></div></div></td><td>{player.position}</td><td>{player.age}</td><td><span className={`ovr-badge ${player.overall >= 72 ? "high" : player.overall < 56 ? "low" : ""}`}>{player.overall}</span></td><td><div className="potential-cell"><span>{player.potential}</span><div className="tiny-progress"><i style={{ width: `${Math.round(player.overall / player.potential * 100)}%` }} /></div></div></td><td><span className="morale-cell"><i style={{ width: `${player.morale}%` }} /><span>{player.morale}</span></span></td><td><span className={player.contractYears <= 1 ? "contract-warning" : ""}>{player.contractYears} {player.contractYears === 1 ? "yr" : "yrs"}</span><button type="button" className="renew-link" disabled={player.age < 16 || !canOpenContractTalks(career, player.id)} title={player.age < 16 ? "Players can discuss contracts from age 16" : !canOpenContractTalks(career, player.id) ? "Contract talks reopen after three matchdays" : "Open player contract talks"} onClick={() => setContractPlayerId(player.id)}>{player.age < 16 ? "Age 16" : !canOpenContractTalks(career, player.id) ? "Wait" : player.contractYears <= 1 ? "Renew" : "Negotiate"}</button></td><td>{MONEY(player.wage)}</td><td><select className="compact-select" aria-label={`Training focus for ${player.name}`} value={player.trainingFocus} onChange={(event) => setTraining(player.id, event.target.value)}>{TRAINING_OPTIONS.map((option) => <option key={option}>{option}</option>)}</select></td><td><div className="role-selection-cell"><select className="compact-select" aria-label={`Role for ${player.name}`} value={player.role ?? roleOptions[0]} onChange={(event) => setRole(player.id, event.target.value)}>{roleOptions.map((option) => <option key={option}>{option}</option>)}</select><button className={`role-button ${career.lineup.includes(player.id) ? "in-xi" : ""}`} disabled={!career.lineup.includes(player.id) && ((player.injuryWeeksRemaining ?? 0) > 0 || (player.suspensionMatchesRemaining ?? 0) > 0)} title={(player.suspensionMatchesRemaining ?? 0) > 0 ? "Suspended until the ban is served" : (player.injuryWeeksRemaining ?? 0) > 0 ? "Unavailable while injured" : "Add player to the starting XI"} onClick={() => setCareer(setPlayerSelection(career, player.id))}>{career.lineup.includes(player.id) ? "Starting XI" : (player.suspensionMatchesRemaining ?? 0) > 0 ? "Suspended" : (player.injuryWeeksRemaining ?? 0) > 0 ? "Injured" : "Select"}</button></div></td><td><button type="button" className="renew-link" disabled={player.age < 16 || player.contractYears < 1 || career.lineup.includes(player.id) || getClub(career).captainId === player.id || activeLoans.some((loan) => loan.playerId === player.id)} onClick={() => setLoanPlayerId(player.id)} title="Offer this contracted player to another club on loan">Loan out</button></td></tr>; })}</tbody></table></div><div className="table-footer"><span>Showing {players.length} players</span><span>Low rapport affects player morale and match performance.</span></div></section><ActiveLoans career={career} setCareer={setCareer} onMessage={(message) => setNotice(message)} />{contractPlayer && <ContractNegotiation career={career} player={contractPlayer} setCareer={setCareer} onClose={() => setContractPlayerId(null)} onAccepted={(message) => setNotice(message)} />}{loanPlayerId && <PlayerLoanNegotiation career={career} playerId={loanPlayerId} direction="send" setCareer={setCareer} onClose={() => setLoanPlayerId(null)} onAccepted={(message) => setNotice(message)} />}</>;
+    <section className="professional-standards-panel" aria-labelledby="professional-standards-title"><div className="professional-standards-heading"><div><p className="eyebrow">CLUB CULTURE · STAFF LED</p><h2 id="professional-standards-title">Professional standards</h2><span>Training expectations shape development, match readiness and injury risk. Player habits, coaches and the captain all contribute.</span></div><div className="culture-score"><strong>{standards.cultureScore}</strong><span>CLUB SCORE</span></div></div><div className="culture-metrics"><div><span>SQUAD PROFESSIONALISM</span><strong>{standards.averageProfessionalism}<small> / 100</small></strong></div><div><span>COACHING GROUP</span><strong>{standards.coachingQuality}<small> / 100</small></strong></div><div><span>WEEKLY DEVELOPMENT</span><strong>{Math.round((standards.trainingMultiplier - 1) * 100) > 0 ? "+" : ""}{Math.round((standards.trainingMultiplier - 1) * 100)}<small>%</small></strong></div><div><span>MATCH INJURY RISK</span><strong>{Math.round((standards.injuryRiskModifier - 1) * 100) > 0 ? "+" : ""}{Math.round((standards.injuryRiskModifier - 1) * 100)}<small>%</small></strong></div></div><div className="culture-choice-grid">{CLUB_TRAINING_CULTURE_OPTIONS.map((choice) => { const selected = standards.trainingCulture === choice; const detail = choice === "High-performance" ? "More focused development and a small performance edge; players recover more slowly and injury risk rises." : choice === "Recovery-first" ? "Protects fitness and reduces injury risk; development is slower and the side may lack sharpness." : "A steady schedule balances development, recovery and match readiness."; return <button type="button" key={choice} className={`culture-choice ${selected ? "selected" : ""}`} aria-pressed={selected} onClick={() => setCareer(setClubTrainingCulture(career, choice))}><span className="culture-choice-top"><b>{choice}</b>{selected && <Check size={15} />}</span><small>{detail}</small></button>; })}</div><div className="professional-standards-footer"><Dumbbell size={14} /><span>Culture is reinforced by the assistant, first-team coaches, fitness staff and the captain. Player professionalism changes each player's response to the schedule.</span></div></section>
+    <section className="matchday-selection-panel"><div className="matchday-selection-head"><div><p className="eyebrow">MATCHDAY SELECTION</p><h2>Choose your XI · {career.formation}</h2><span>Each shirt has a clear position selector. Swapping an occupied shirt moves the outgoing player to the shirt you picked.</span></div><div className="matchday-shape-preview"><FormationMini formation={career.formation} /><strong>{selectedPlayers.length} / 11</strong><small>FIT STARTERS</small><button className="button button-secondary button-small" onClick={autoSelectXI}><Sparkles size={14} /> Auto select</button></div></div><StartingXISelector career={career} setCareer={setCareer} /><div className="matchday-selection-footer"><span><Users size={14} /> {Math.max(0, allPlayers.filter((player) => player.age >= 16).length - selectedPlayers.length)} other senior players available</span><span>Selection is saved with this career</span></div></section>
+    <section className="panel table-panel"><div className="panel-toolbar"><div className="filter-tabs">{["All players", "GK", "DEF", "MID", "FWD"].map((tab) => <button key={tab} onClick={() => setFilter(tab)} className={filter === tab ? "selected" : ""}>{tab}</button>)}</div><span className="squad-table-caption">SELECTED {starters} / 11</span></div>{notice && <div className="inline-notice"><Check size={15} />{notice}<button onClick={() => setNotice("")}><X size={13} /></button></div>}<div className="data-table-wrap"><table className="data-table squad-table"><thead><tr><th>Player</th><th>Pos</th><th>Age</th><th>OVR</th><th>Potential</th><th>Pro</th><th>Morale</th><th>Contract</th><th>Wage / wk</th><th>Training</th><th>Role / selection</th><th /></tr></thead><tbody>{players.map((player) => { const roleOptions = getPlayerRoleOptions(player); return <tr key={player.id}><td><div className="player-cell"><PlayerPortrait id={player.id} name={player.name} age={player.age} /><div><button className="player-profile-link" onClick={() => onPlayerProfile(player.id)}>{player.name}</button><small>{(player.suspensionMatchesRemaining ?? 0) > 0 ? `Suspended · ${player.suspensionMatchesRemaining} match${player.suspensionMatchesRemaining === 1 ? "" : "es"}` : (player.yellowCardsThisSeason ?? 0) > 0 ? `${player.yellowCardsThisSeason}/5 bookings` : player.overall >= 75 ? "Key player" : player.age < 21 ? "Young prospect" : "First team"} · Rapport {player.managerRapport ?? 58}</small><span className={"player-condition " + ((player.condition ?? 100) < 55 ? "low" : (player.condition ?? 100) < 75 ? "tired" : "")} title="Match condition affects performance and injury risk"><span>FIT</span><i><b style={{ width: String(player.condition ?? 100) + "%" }} /></i><strong>{Math.round(player.condition ?? 100)}%</strong></span></div></div></td><td>{player.position}</td><td>{player.age}</td><td><div className="player-rating-cell"><span className={`ovr-badge ${player.overall >= 80 ? "high" : player.overall < 56 ? "low" : ""}`}>{player.overall}</span><small>{playerAbilityBand(player.overall)}</small><small>{formatPlayerValue(player.value)}</small></div></td><td><div className="potential-cell"><span>{player.potential}</span><div className="tiny-progress"><i style={{ width: `${Math.round(player.overall / player.potential * 100)}%` }} /></div></div></td><td><div className="professionalism-cell" title="Professional habits shape development and squad availability"><b>{player.professionalism ?? 55}</b><small>{(player.professionalism ?? 55) >= 80 ? "Model pro" : (player.professionalism ?? 55) < 55 ? "Needs structure" : "Steady"}</small></div></td><td><span className="morale-cell"><i style={{ width: `${player.morale}%` }} /><span>{player.morale}</span></span></td><td><span className={player.contractYears <= 1 ? "contract-warning" : ""}>{player.contractYears} {player.contractYears === 1 ? "yr" : "yrs"}</span><button type="button" className="renew-link" disabled={player.age < 16 || !canOpenContractTalks(career, player.id)} title={player.age < 16 ? "Players can discuss contracts from age 16" : !canOpenContractTalks(career, player.id) ? "Contract talks reopen after three matchdays" : "Open player contract talks"} onClick={() => setContractPlayerId(player.id)}>{player.age < 16 ? "Age 16" : !canOpenContractTalks(career, player.id) ? "Wait" : player.contractYears <= 1 ? "Renew" : "Negotiate"}</button></td><td>{MONEY(player.wage)}</td><td><select className="compact-select" aria-label={`Training focus for ${player.name}`} value={player.trainingFocus} onChange={(event) => setTraining(player.id, event.target.value)}>{TRAINING_OPTIONS.map((option) => <option key={option}>{option}</option>)}</select></td><td><div className="role-selection-cell"><select className="compact-select" aria-label={`Role for ${player.name}`} value={player.role ?? roleOptions[0]} onChange={(event) => setRole(player.id, event.target.value)}>{roleOptions.map((option) => <option key={option}>{option}</option>)}</select><button className={`role-button ${career.lineup.includes(player.id) ? "in-xi" : ""}`} disabled={player.age < 16 || (!career.lineup.includes(player.id) && ((player.injuryWeeksRemaining ?? 0) > 0 || (player.suspensionMatchesRemaining ?? 0) > 0))} title={player.age < 16 ? "Players can join the senior XI from age 16" : career.lineup.includes(player.id) ? "Remove this player from the starting XI" : career.lineup.length >= 11 ? "Add player and replace a starter in the same position" : "Add player to the starting XI"} onClick={() => { const wasSelected = career.lineup.includes(player.id); const outgoing = !wasSelected && career.lineup.length >= 11 ? allPlayers.find((item) => career.lineup.includes(item.id) && item.position === player.position) ?? allPlayers.find((item) => career.lineup.includes(item.id)) : undefined; const next = setPlayerSelection(career, player.id); setCareer(next); setNotice(wasSelected ? `${player.name} removed from the starting XI.` : outgoing ? `${player.name} replaces ${outgoing.name} in the starting XI.` : `${player.name} added to the starting XI.`); }}>{career.lineup.includes(player.id) ? "Remove" : player.age < 16 ? "Age 16" : (player.suspensionMatchesRemaining ?? 0) > 0 ? "Suspended" : (player.injuryWeeksRemaining ?? 0) > 0 ? "Injured" : career.lineup.length >= 11 ? "Replace" : "Add to XI"}</button></div></td><td><button type="button" className="renew-link" disabled={player.age < 16 || player.contractYears < 1 || career.lineup.includes(player.id) || getClub(career).captainId === player.id || activeLoans.some((loan) => loan.playerId === player.id)} onClick={() => setLoanPlayerId(player.id)} title="Offer this contracted player to another club on loan">Loan out</button></td></tr>; })}</tbody></table></div><div className="table-footer"><span>Showing {players.length} players</span><span>Low rapport affects player morale and match performance.</span></div></section><ActiveLoans career={career} setCareer={setCareer} onMessage={(message) => setNotice(message)} />{contractPlayer && <ContractNegotiation career={career} player={contractPlayer} setCareer={setCareer} onClose={() => setContractPlayerId(null)} onAccepted={(message) => setNotice(message)} />}{loanPlayerId && <PlayerLoanNegotiation career={career} playerId={loanPlayerId} direction="send" setCareer={setCareer} onClose={() => setLoanPlayerId(null)} onAccepted={(message) => setNotice(message)} />}</>;
+}
+
+function StartingXISelector({ career, setCareer }: { career: Career; setCareer: (career: Career) => void }) {
+  const squad = getUserPlayers(career).filter((player) => player.age >= 16);
+  const slots = getFormationSlots(career.formation);
+  const positionalReport = getLineupPositionReport(career, slots.map((_, index) => squad.find((player) => player.id === career.lineup[index]) ?? null));
+  return <div className="starting-xi-slots" aria-label={`Starting eleven selection for ${career.formation}`}>
+    {slots.map((position, index) => {
+      const playerId = career.lineup[index] ?? "";
+      const player = squad.find((item) => item.id === playerId);
+      const positionalAssessment = positionalReport.players.find((assessment) => assessment.playerId === player?.id);
+      const number = slots.slice(0, index + 1).filter((slot) => slot === position).length;
+      const label = `${position}${slots.filter((slot) => slot === position).length > 1 ? ` ${number}` : ""}`;
+      return <label className="starting-xi-slot" key={`${position}-${index}`}>
+        <span className={`player-position position-${position.toLowerCase()}`}>{position}</span>
+        <span className="starting-xi-slot-detail"><strong>{label}</strong><small>{player ? `${player.overall} OVR · ${player.role ?? position}` : "Select a player"}</small>{player && <span className={`starting-xi-fit ${positionalAssessment?.mismatchSeverity ? "is-mismatch" : ""}`} title="Positional suitability affects team performance, not the player's OVR">{positionalAssessment?.mismatchSeverity ? `Natural ${player.position} · fit ${positionalAssessment.fit}%` : "Natural position · fit 100%"}</span>}</span>
+        <select aria-label={`${label} starting player`} value={playerId} onChange={(event) => { if (event.target.value) setCareer(setPlayerInLineupSlot(career, index, event.target.value)); }}>
+          <option value="">Choose player…</option>
+          {squad.map((option) => {
+            const unavailable = (option.injuryWeeksRemaining ?? 0) > 0 || (option.suspensionMatchesRemaining ?? 0) > 0;
+            const reason = (option.suspensionMatchesRemaining ?? 0) > 0 ? " · suspended" : (option.injuryWeeksRemaining ?? 0) > 0 ? " · injured" : "";
+            return <option key={option.id} value={option.id} disabled={unavailable}>{option.name} · {option.position} · {option.overall}{reason}</option>;
+          })}
+        </select>
+      </label>;
+    })}
+  </div>;
+}
+
+function playerAbilityBand(overall: number) {
+  if (overall >= 90) return "Best in world";
+  if (overall >= 80) return "World class";
+  if (overall >= 70) return "Quality";
+  if (overall >= 60) return "Good";
+  return "Developing";
+}
+
+function tacticalRoleGuidance(role: string) {
+  const guidance: Record<string, string> = {
+    Goalkeeper: "Stays connected to the goal line, claims crosses and keeps distribution safe.",
+    "Sweeper keeper": "Comes beyond the box and starts attacks with distribution.",
+    Defender: "Protects the space in front of goal and clears danger before joining play.",
+    "Centre-back": "Protects the central lane and wins aerial and ground duels.",
+    "Ball-playing defender": "Steps into midfield and looks for progressive passes.",
+    "Full-back": "Defends the flank and supports the wide player in possession.",
+    "Wing-back": "Provides high, wide runs and recovers quickly after turnovers.",
+    Midfielder: "Connects the lines, offers a passing angle and supports both phases.",
+    "Holding midfielder": "Screens the defence and keeps the first pass simple.",
+    "Box-to-box": "Carries between both boxes and presses second balls.",
+    Playmaker: "Finds pockets of space to create chances and switch play.",
+    "Wide midfielder": "Holds width, tracks the opposing flank and delivers crosses.",
+    Forward: "Stretches the back line, attacks the box and leads the first press.",
+    "Pressing forward": "Leads the press and closes defenders before they can build.",
+    "Target forward": "Holds the ball up and brings runners into attacks.",
+    "Inside forward": "Starts wide and attacks the space beside the centre-backs.",
+  };
+  return guidance[role] ?? "Fulfils the core duties of this position.";
 }
 
 function SquadInjurySummary({ players }: { players: Player[] }) {
@@ -1449,14 +1920,37 @@ function ActiveLoans({ career, setCareer, onMessage }: { career: Career; setCare
     const otherClub = incoming ? loan.parentClubName : loan.loanClubName;
     const appearances = loan.appearances ?? Math.max(0, (player?.seasonStats?.appearances ?? 0) - (loan.startAppearances ?? 0));
     const goals = loan.goals ?? Math.max(0, (player?.seasonStats?.goals ?? 0) - (loan.startGoals ?? 0));
-    return <article key={loan.id}><PlayerPortrait id={loan.playerId} name={loan.playerName} /><div><small>{incoming ? "LOANED IN FROM" : "LOANED OUT TO"} · {otherClub}</small><strong>{loan.playerName}</strong><span>{appearances} apps · {goals} goals · {loan.wageContributionPercent}% wages · returns after MD {loan.endRound}</span></div><button type="button" className="button button-small button-secondary" onClick={() => { const next = endPlayerLoan(career, loan.id); if (next !== career) { setCareer(next); onMessage(incoming ? `${loan.playerName} returned to ${loan.parentClubName}.` : `${loan.playerName} was recalled from ${loan.loanClubName}.`); } }}>{incoming ? "Return early" : "Recall player"}</button></article>;
+    return <article key={loan.id}><PlayerPortrait id={loan.playerId} name={loan.playerName} age={career.players.find((player) => player.id === loan.playerId)?.age ?? 24} /><div><small>{incoming ? "LOANED IN FROM" : "LOANED OUT TO"} · {otherClub}</small><strong>{loan.playerName}</strong><span>{appearances} apps · {goals} goals · {loan.wageContributionPercent}% wages · returns after MD {loan.endRound}</span></div><button type="button" className="button button-small button-secondary" onClick={() => { const next = endPlayerLoan(career, loan.id); if (next !== career) { setCareer(next); onMessage(incoming ? `${loan.playerName} returned to ${loan.parentClubName}.` : `${loan.playerName} was recalled from ${loan.loanClubName}.`); } }}>{incoming ? "Return early" : "Recall player"}</button></article>;
   })}</div></section>;
 }
-function PlayerProfile({ player, report, known, onClose }: { player: Player; report: ReturnType<typeof getScoutingReport>; known: boolean; onClose: () => void }) {
+function HistoricalPlayerProfile({ player, onClose }: { player: PreCareerPlayerSeason; onClose: () => void }) {
+  const careerSeasons = [...player.careerHistory].reverse();
+  return <div className="modal-backdrop player-profile-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><section className="modal-card player-profile-modal historical-player-modal" role="dialog" aria-modal="true" aria-labelledby="player-profile-title"><button className="modal-close" aria-label="Close player profile" onClick={onClose}><X size={18} /></button>
+    <div className="player-profile-hero"><div className="profile-player-avatar"><PlayerPortrait id={player.id} name={player.name} age={player.age} size="large" /></div><div className="profile-identity"><p className="eyebrow">HISTORIC PLAYER DOSSIER · {player.country.toUpperCase()}</p><h2 id="player-profile-title">{player.name}</h2><p>{player.clubName} · Age {player.age} · {player.position}</p><div className="profile-bio-facts"><span><small>SEASON</small><b>{player.yearLabel}</b></span><span><small>COMPETITION</small><b>{player.leagueName}</b></span><span><small>SHIRT</small><b>No. {player.shirtNumber}</b></span></div></div><div className="profile-ovr"><small>SEASON</small><strong>{player.performanceScore}</strong><span>PERFORMANCE</span></div></div>
+    <div className="profile-section-heading"><div><p className="eyebrow">ARCHIVED SEASON STATISTICS</p><h3>{player.clubName} · {player.yearLabel}</h3></div><span>RESULT-LEDGER LINKED</span></div>
+    <div className="profile-stat-grid historic-player-stat-grid">{[["Appearances", player.appearances], ["Goals", player.goals], ["Assists", player.assists], ["Clean sheets", player.cleanSheets]].map(([label, value]) => <div key={String(label)}><strong>{value}</strong><span>{label}</span></div>)}</div>
+    <div className="profile-section-heading historical-career-heading"><div><p className="eyebrow">HISTORICAL CAREER TO DATE</p><h3>{player.careerSeasons} archived seasons · age {player.age}</h3></div><span>IDENTITY TRACKED</span></div>
+    <div className="profile-stat-grid historic-player-stat-grid">{[["Career apps", player.careerAppearances], ["Career goals", player.careerGoals], ["Career assists", player.careerAssists], ["Career clean sheets", player.careerCleanSheets], ["Seasons", player.careerSeasons]].map(([label, value]) => <div key={String(label)}><strong>{Number(value).toLocaleString("en-GB")}</strong><span>{label}</span></div>)}</div>
+    <div className="profile-section-heading historical-career-heading"><div><p className="eyebrow">CLUB JOURNEY</p><h3>{careerSeasons.length} season records</h3></div><span>{new Set(careerSeasons.map((season) => season.clubId)).size} clubs</span></div>
+    <div className="profile-history-list historical-player-journey">{careerSeasons.map((season, index) => {
+      const previous = careerSeasons[index + 1];
+      const changedClub = Boolean(previous && previous.clubId !== season.clubId);
+      return <article className="profile-history-row" key={`${season.season}-${season.clubId}`}><i /><div><strong>{season.clubName}{changedClub ? <em className="historical-transfer-tag">NEW CLUB</em> : null}</strong><small>{season.country} · {season.leagueName} · Age {season.age} · {season.yearLabel}{changedClub && previous ? ` · Joined from ${previous.clubName}` : ""}</small></div><span>{season.appearances} apps<br />{season.goals} goals · {season.assists} assists</span></article>;
+    })}</div>
+    {player.cupHistory.length > 0 && <><div className="profile-section-heading historical-career-heading"><div><p className="eyebrow">NATIONAL CUP RECORD</p><h3>{player.cupHistory.reduce((sum, season) => sum + season.appearances, 0)} appearances · {player.cupHistory.reduce((sum, season) => sum + season.goals, 0)} goals</h3></div><span>{player.cupHistory.length} SEASONS</span></div><div className="profile-history-list historical-player-journey">{player.cupHistory.map((season) => <article className="profile-history-row" key={`${season.season}-${season.competition}`}><i /><div><strong>{season.competition}</strong><small>{season.clubName} · {season.country} · {season.leagueName} · {season.yearLabel}</small></div><span>{season.appearances} apps<br />{season.goals} goals · {season.assists} assists</span></article>)}</div></>}
+    <p className="profile-empty-note historical-player-source-note">Season goals and assists are attached to archived match scorelines. Players keep their identity when retained or transferred between clubs in the same country; the season-by-season record follows that journey.</p>
+    <div className="profile-footer"><span>POSITION <strong>{player.position}</strong></span><button className="button button-secondary button-small" onClick={onClose}>Close profile</button></div>
+  </section></div>;
+}
+
+function PlayerProfile({ career, player, report, known, onOpenPlayer, onClose }: { career: Career; player: Player; report: ReturnType<typeof getScoutingReport>; known: boolean; onOpenPlayer: (playerId: string) => void; onClose: () => void }) {
   const attributes = player.attributes;
   const trainingSummary = getPlayerTrainingSummary(player);
+  const relationshipMemory = getPlayerRelationshipMemory(career, player.id);
   const careerStats: PlayerStats = player.careerStats ?? { appearances: 0, goals: 0, assists: 0, cleanSheets: 0, minutes: 0 };
   const seasonStats: PlayerStats = player.seasonStats ?? { appearances: 0, goals: 0, assists: 0, cleanSheets: 0, minutes: 0 };
+  const cupHistory = getDomesticCupPlayerHistory(career, player.id);
+  const continentalCupHistory = getContinentalCupPlayerHistory(career, player.id);
   const rating = (key: keyof PlayerAttributes) => attributes?.[key] ?? 0;
   const groups: { title: string; items: [keyof PlayerAttributes, string][] }[] = [
     { title: "Attacking", items: [["shooting", "Shooting"], ["finishing", "Finishing"], ["crossing", "Crossing"]] },
@@ -1467,20 +1961,31 @@ function PlayerProfile({ player, report, known, onClose }: { player: Player; rep
   const dateOfBirth = player.dateOfBirth ? new Date(`${player.dateOfBirth}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "Unknown";
   const history = player.clubHistory ?? [];
   const academyHistory = player.academyHistory ?? [];
-  const currentClub = history.find((record) => record.toSeason === null)?.clubName ?? "Unattached";
+  const familyParent = player.parentPlayerId ? career.players.find((candidate) => candidate.id === player.parentPlayerId) : null;
+  const familyChildren = (player.childrenPlayerIds ?? []).map((id) => career.players.find((candidate) => candidate.id === id)).filter((candidate): candidate is Player => Boolean(candidate));
+  const currentClub = player.retired ? "Retired" : history.find((record) => record.toSeason === null)?.clubName ?? "Unattached";
   const reportedOverall = report?.currentAbility ?? player.overall;
   const reportedPotential = report?.potential ?? player.potential;
+  const ownsProfessionalism = player.clubId === career.clubId || player.retiredFromClubId === career.clubId;
+  const professionalism = player.professionalism ?? 55;
+  const professionalismLabel = professionalism >= 85 ? "Exceptional habits" : professionalism >= 70 ? "Professional" : professionalism < 50 ? "Needs structure" : "Developing standards";
   return <div className="modal-backdrop player-profile-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><section className="modal-card player-profile-modal" role="dialog" aria-modal="true" aria-labelledby="player-profile-title"><button className="modal-close" aria-label="Close player profile" onClick={onClose}><X size={18} /></button>
-    <div className="player-profile-hero"><div className="profile-player-avatar"><PlayerPortrait id={player.id} name={player.name} size="large" /></div><div className="profile-identity"><p className="eyebrow">PLAYER DOSSIER · {player.nationality ?? "English"}</p><h2 id="player-profile-title">{player.name}</h2><p>{currentClub} · Age {player.age} · {player.squadLevel ?? "First team"}</p><div className="profile-bio-facts"><span><small>DATE OF BIRTH</small><b>{dateOfBirth}</b></span><span><small>BIRTHPLACE</small><b>{player.birthPlace ?? "Unknown"}</b></span><span><small>CONTRACT</small><b>{player.contractYears ? `${player.contractYears} years` : "Youth / free"}</b></span></div></div><div className="profile-ovr"><small>OVR</small><strong>{known ? reportedOverall : "—"}</strong><span>POT {known ? reportedPotential : "?"}</span></div></div>
+    <div className="player-profile-hero"><div className="profile-player-avatar"><PlayerPortrait id={player.id} name={player.name} age={player.age} size="large" /></div><div className="profile-identity"><p className="eyebrow">{player.retired ? "CAREER RECORD · RETIRED" : `PLAYER DOSSIER · ${player.nationality ?? "English"}`}</p><h2 id="player-profile-title">{player.name}</h2><p>{currentClub} · Age {player.age} · {player.squadLevel ?? "First team"}</p><div className="profile-bio-facts"><span><small>DATE OF BIRTH</small><b>{dateOfBirth}</b></span><span><small>BIRTHPLACE</small><b>{player.birthPlace ?? "Unknown"}</b></span><span><small>CONTRACT</small><b>{player.retired ? "Career ended" : player.contractYears ? `${player.contractYears} years` : "Youth / free"}</b></span></div></div><div className="profile-ovr"><small>OVR</small><strong>{known ? reportedOverall : "—"}</strong><span>POT {known ? reportedPotential : "?"}</span></div></div>
+    {(familyParent || familyChildren.length > 0) && <section className="profile-family-lineage"><div><p className="eyebrow">FOOTBALL FAMILY</p><strong>{player.familyName ?? familyParent?.familyName ?? player.name.split(" ").at(-1)} legacy</strong><span>Academy and senior careers remain linked in this save.</span></div><div className="profile-family-links">{familyParent && <button type="button" onClick={() => onOpenPlayer(familyParent.id)}><small>PARENT</small><b>{familyParent.name}</b><span>{familyParent.retired ? "Career ended" : "Senior player"} · view dossier <ChevronRight size={12} /></span></button>}{familyChildren.map((child) => <button type="button" key={child.id} onClick={() => onOpenPlayer(child.id)}><small>ACADEMY FAMILY</small><b>{child.name}</b><span>{child.squadLevel ?? "Youth pathway"} · age {child.age} · view dossier <ChevronRight size={12} /></span></button>)}</div></section>}
     {!known ? <div className="profile-scout-lock"><Shield size={18} /><div><strong>Scouting report required</strong><span>Biography and club history are available. Ratings, attributes and potential stay hidden until your club commissions a report.</span></div></div> : <>
       <div className="profile-primary-ratings">{([["PAC", "pace"], ["SHO", "shooting"], ["PAS", "passing"], ["DRI", "dribbling"], ["DEF", "defending"], ["PHY", "physical"]] as [string, keyof PlayerAttributes][]).map(([label, key]) => <div key={key}><strong>{rating(key)}</strong><span>{label}</span></div>)}</div>
       <div className="profile-section-heading"><div><p className="eyebrow">ATTRIBUTE BREAKDOWN</p><h3>Player ratings</h3></div><span>ALL RATINGS OUT OF 100</span></div>
       <div className="profile-attribute-groups">{[...groups, ...(player.position === "GK" ? [{ title: "Goalkeeping", items: [["handling", "Handling"], ["reactions", "Reflexes"], ["positioning", "Positioning"]] as [keyof PlayerAttributes, string][] }] : [])].map((group) => <section className="profile-attribute-group" key={group.title}><h4>{group.title}</h4>{group.items.map(([key, label]) => <div className="profile-attribute-row" key={key}><span>{label}</span><i><b style={{ width: `${rating(key)}%` }} /></i><strong>{rating(key)}</strong></div>)}</section>)}</div>
       <section className="profile-training-summary"><div className="profile-training-heading"><div><p className="eyebrow">INDIVIDUAL DEVELOPMENT</p><strong>{trainingSummary.focus} programme</strong></div><span>{trainingSummary.progressPercent}%</span></div><div className="profile-training-track" role="progressbar" aria-label="Progress toward the next trained attribute increase" aria-valuemin={0} aria-valuemax={100} aria-valuenow={trainingSummary.progressPercent}><i style={{ width: `${trainingSummary.progressPercent}%` }} /></div><p>{trainingSummary.focusAttributes.length ? `Progress toward a ${trainingSummary.focus.toLowerCase()} attribute increase.` : "Rest programme selected; no attribute training is scheduled."}</p><div className="profile-training-gains">{trainingSummary.improvedAttributes.length ? trainingSummary.improvedAttributes.slice(0, 6).map((attribute) => <span key={attribute.name}>{attribute.name} <b>+{attribute.value}</b></span>) : <span className="profile-training-empty">No permanent attribute gains recorded yet.</span>}</div></section>
+      {ownsProfessionalism && <section className="profile-professionalism-panel"><div className="profile-training-heading"><div><p className="eyebrow">PERSONALITY &amp; STANDARDS</p><strong>{player.personality ?? "Player profile"} · {professionalismLabel}</strong></div><span>{professionalism}<small> / 100</small></span></div><div className="profile-training-track" role="meter" aria-label="Player professionalism" aria-valuemin={0} aria-valuemax={100} aria-valuenow={professionalism}><i style={{ width: `${professionalism}%` }} /></div><p>Professional habits affect how this player responds to the club’s training schedule and workload.</p></section>}
+      {player.clubId === career.clubId || history.some((record) => record.clubId === career.clubId) ? <section className="profile-relationship-memory"><div className="profile-section-heading"><div><p className="eyebrow">MANAGER RELATIONSHIP · {relationshipMemory.interactionCount} RECORDED INTERACTIONS</p><h3>Promises &amp; contract history</h3></div><span>TRUST {relationshipMemory.trust} / 100</span></div>{relationshipMemory.events.length ? <div className="profile-relationship-list">{relationshipMemory.events.map((event) => <article className={`profile-relationship-event profile-relationship-${event.outcome.toLowerCase()}`} key={event.id}><span className="profile-relationship-date">{event.date}<small>S{event.season} · R{event.round}</small></span><div><strong>{event.interaction} · {event.outcome}</strong><p>{event.detail}</p><small>Manager: {event.manager}</small></div><b>{event.trustDelta > 0 ? "+" : ""}{event.trustDelta}</b></article>)}</div> : <p className="profile-empty-note">No recorded promises or contract meetings with this manager yet.</p>}</section> : null}
     </>}
     <div className="profile-lower-grid"><section className="profile-data-panel"><div className="profile-section-heading"><div><p className="eyebrow">MATCH RECORD</p><h3>Career statistics</h3></div><span>SEASON {seasonStats.appearances} APPS</span></div><div className="profile-stat-grid">{[["Apps", careerStats.appearances], ["Goals", careerStats.goals], ["Assists", careerStats.assists], ["Clean sheets", careerStats.cleanSheets], ["Minutes", careerStats.minutes.toLocaleString("en-GB")], ["This season", `${seasonStats.goals}G · ${seasonStats.assists}A`], ["International caps", player.internationalCaps ?? 0], ["International goals", player.internationalGoals ?? 0]].map(([label, value]) => <div key={String(label)}><strong>{value}</strong><span>{label}</span></div>)}</div><div className="profile-subheading"><strong>Club history</strong><span>{history.length} club{history.length === 1 ? "" : "s"}</span></div>{history.length ? <div className="profile-history-list">{[...history].reverse().map((record, index) => <div className="profile-history-row" key={`${record.clubId}-${record.fromSeason}-${index}`}><i /><div><strong>{record.clubName}</strong><small>{record.country} · {record.squadLevel} · S{record.fromSeason}{record.toSeason ? `–S${record.toSeason}` : "–Present"}</small></div><span>{record.appearances} apps<br />{record.goals} G · {record.assists} A</span></div>)}</div> : <p className="profile-empty-note">No senior club appearances recorded yet.</p>}</section>
       <section className="profile-data-panel academy-profile-panel"><div className="profile-section-heading"><div><p className="eyebrow">DEVELOPMENT PATHWAY</p><h3>Academy record</h3></div><GraduationCap size={17} /></div>{academyHistory.length ? <div className="academy-timeline">{academyHistory.map((entry, index) => <div className="academy-timeline-row" key={`${entry.season}-${entry.squadLevel}-${index}`}><span className="academy-timeline-dot">{index + 1}</span><div><strong>{entry.squadLevel}</strong><small>Age {entry.age} · Season {entry.season} · Academy level {entry.academyLevel}</small></div></div>)}</div> : <p className="profile-empty-note">No academy registration recorded.</p>}{player.squadLevel && <div className="profile-current-stage"><span>CURRENT DEVELOPMENT STAGE</span><strong>{player.squadLevel}</strong><small>{player.trainingFocus} programme · {player.managerRapport ?? 58}% manager rapport</small></div>}</section></div>
+    {cupHistory.length > 0 && <section className="profile-data-panel profile-cup-record-panel"><div className="profile-section-heading"><div><p className="eyebrow">NATIONAL CUP RECORD</p><h3>{cupHistory.reduce((sum, season) => sum + season.appearances, 0)} appearances · {cupHistory.reduce((sum, season) => sum + season.goals, 0)} goals</h3></div><span>{cupHistory.length} SEASONS</span></div><div className="profile-history-list">{cupHistory.map((season) => <article className="profile-history-row" key={`${season.season}-${season.competition}-${season.clubId}`}><i /><div><strong>{season.competition}</strong><small>{season.clubName} · {season.country} · Season {season.season}</small></div><span>{season.appearances} apps<br />{season.goals} goals · {season.assists} assists · {season.cleanSheets} CS</span></article>)}</div></section>}
+    {continentalCupHistory.length > 0 && <section className="profile-data-panel profile-cup-record-panel"><div className="profile-section-heading"><div><p className="eyebrow">CONTINENTAL CUP RECORD</p><h3>{continentalCupHistory.reduce((sum, season) => sum + season.appearances, 0)} appearances · {continentalCupHistory.reduce((sum, season) => sum + season.goals, 0)} goals</h3></div><span>{continentalCupHistory.length} SEASONS</span></div><div className="profile-history-list">{continentalCupHistory.map((season) => <article className="profile-history-row" key={`${season.season}-${season.competition}-${season.clubId}`}><i /><div><strong>{season.competition}</strong><small>{season.clubName} · {season.country} · Season {season.season}</small></div><span>{season.appearances} apps<br />{season.goals} goals · {season.assists} assists · {season.cleanSheets} CS</span></article>)}</div></section>}
     <div className="profile-footer"><span>PLAYER VALUE <strong>{known ? MONEY(player.value) : "Scout to assess"}</strong></span><button className="button button-secondary button-small" onClick={onClose}>Close profile</button></div>
+
   </section></div>;
 }
 
@@ -1516,15 +2021,32 @@ function FormationMini({ formation }: { formation: string }) {
   </svg>;
 }
 
-function Tactics({ career, setCareer, isMatchday }: { career: Career; setCareer: (career: Career) => void; isMatchday: boolean }) {
+function Tactics({ career, setCareer, isMatchday, onPlayerProfile }: { career: Career; setCareer: (career: Career) => void; isMatchday: boolean; onPlayerProfile: (playerId: string) => void }) {
   const selected = career.lineup.map((id) => career.players.find((player) => player.id === id)).filter((player): player is Player => Boolean(player));
   const setPiecePlan = getSetPiecePlan(career);
   const setPieceEffects = getSetPieceMatchEffects(career);
-  const setPiecePlayers = selected.filter((player) => player.age >= 16);
+  const eligibleSelectedPlayers = selected.filter((player) => player.age >= 16 && (player.injuryWeeksRemaining ?? 0) <= 0 && (player.suspensionMatchesRemaining ?? 0) <= 0);
+  const assignedDutyPlayerIds = Object.values(setPiecePlan.duties).flatMap((assignment) => [assignment.primaryId, ...assignment.fallbackIds]);
+  const setPiecePlayers = [...new Map([...eligibleSelectedPlayers, ...career.players.filter((player) => assignedDutyPlayerIds.includes(player.id) && player.age >= 16 && (player.injuryWeeksRemaining ?? 0) <= 0 && (player.suspensionMatchesRemaining ?? 0) <= 0)].map((player) => [player.id, player])).values()];
+  const setPieceDutyCards: { duty: SetPieceDuty; label: string; attribute: keyof PlayerAttributes; detail: string }[] = [
+    { duty: "leftCorner", label: "Left corner", attribute: "crossing", detail: "Delivery from the left flag" },
+    { duty: "rightCorner", label: "Right corner", attribute: "crossing", detail: "Delivery from the right flag" },
+    { duty: "freeKick", label: "Free kicks", attribute: "shooting", detail: "Direct shots and wide deliveries" },
+    { duty: "penalty", label: "Penalties", attribute: "finishing", detail: "First choice from the spot" },
+    { duty: "throwIn", label: "Long throw-ins", attribute: "strength", detail: "Physical quality for attacking throws" },
+  ];
+  const setDutyPlayer = (duty: SetPieceDuty, slot: "primary" | "backup-1" | "backup-2", playerId: string) => setCareer(setSetPieceDutyPlayer(career, duty, slot, playerId));
   const lines = formationLines(career.formation);
   const preparation = getMatchPreparation(career);
+  const oppositionReport = preparation?.report ?? null;
+  const oppositionAssignment = preparation?.assignment ?? null;
+  const oppositionCost = preparation?.scoutingCost ?? getOppositionScoutingCost(career);
+  const oppositionDaysRemaining = oppositionAssignment ? getOppositionScoutingDaysRemaining(career, oppositionAssignment) : 0;
   const [phase, setPhase] = useState<"In possession" | "Out of possession">("In possession");
   const [dragging, setDragging] = useState<string | null>(null);
+  const [tacticalName, setTacticalName] = useState("");
+  const [tacticalMessage, setTacticalMessage] = useState("");
+  const [oppositionScoutNotice, setOppositionScoutNotice] = useState("");
   const pitchRef = useRef<SVGSVGElement | null>(null);
   const remaining = [...selected];
   const assignments = lines.flatMap((line, lineIndex) => line.map((position) => {
@@ -1537,12 +2059,49 @@ function Tactics({ career, setCareer, isMatchday }: { career: Career; setCareer:
     const next = { ...career, [field]: value };
     if (field === "formation") next.playerPositions = {};
     next.tacticalFamiliarity = Math.max(0, (career.tacticalFamiliarity ?? 55) - (field === "formation" ? 9 : 5));
+    next.activeTacticalSystemId = null;
     setCareer(next);
   };
-  const adjust = (field: "pressingIntensity" | "defensiveLine" | "passingTempo" | "attackingWidth", value: number) => setCareer({ ...career, [field]: value, tacticalFamiliarity: Math.max(0, (career.tacticalFamiliarity ?? 55) - 2) });
+  const adjust = (field: "pressingIntensity" | "defensiveLine" | "passingTempo" | "attackingWidth", value: number) => setCareer({ ...career, [field]: value, tacticalFamiliarity: Math.max(0, (career.tacticalFamiliarity ?? 55) - 2), activeTacticalSystemId: null });
   const movePlayer = (playerId: string, x: number, y: number) => {
     const key = phase + "|" + playerId;
-    setCareer({ ...career, playerPositions: { ...(career.playerPositions ?? {}), [key]: { x: Math.round(Math.min(408, Math.max(32, x))), y: Math.round(Math.min(648, Math.max(32, y))) } } });
+    setCareer({ ...career, playerPositions: { ...(career.playerPositions ?? {}), [key]: { x: Math.round(Math.min(408, Math.max(32, x))), y: Math.round(Math.min(648, Math.max(32, y))) } }, activeTacticalSystemId: null });
+  };
+  const saveSystem = (replaceId?: string, requestedName = tacticalName) => {
+    const name = requestedName.trim();
+    if (!name) { setTacticalMessage("Give this system a name before saving."); return; }
+    const next = saveTacticalSystem(career, name, replaceId);
+    if (next === career) {
+      setTacticalMessage((career.tacticalSystems?.length ?? 0) >= 8 && !replaceId ? "Your career already has eight saved systems. Update or delete one to make room." : "That name is already in use, or the system could not be saved.");
+      return;
+    }
+    setCareer(next);
+    setTacticalName("");
+    setTacticalMessage(`“${name}” saved with its formation, XI, roles, instructions and set pieces.`);
+  };
+  const loadSystem = (systemId: string) => {
+    const system = career.tacticalSystems?.find((item) => item.id === systemId);
+    if (!system) return;
+    const availableIds = new Set(career.players.filter((player) => player.clubId === career.clubId && player.age >= 16 && (player.injuryWeeksRemaining ?? 0) <= 0 && (player.suspensionMatchesRemaining ?? 0) <= 0).map((player) => player.id));
+    const unavailable = system.lineup.filter((playerId) => !availableIds.has(playerId)).length;
+    const next = loadTacticalSystem(career, systemId);
+    setCareer(next);
+    setTacticalMessage(unavailable ? `“${system.name}” loaded. ${unavailable} unavailable starter${unavailable === 1 ? " was" : "s were"} replaced from the squad.` : `“${system.name}” loaded for ${system.formation}.`);
+  };
+  const removeSystem = (systemId: string, systemName: string) => {
+    if (!window.confirm(`Delete the saved system “${systemName}”?`)) return;
+    setCareer(deleteTacticalSystem(career, systemId));
+    setTacticalMessage(`“${systemName}” deleted.`);
+  };
+  const commissionOppositionReport = () => {
+    if (!preparation) return;
+    const next = commissionOppositionScouting(career, preparation.fixture.id);
+    if (next === career) {
+      setOppositionScoutNotice("The club cannot commission this report right now. Check the balance, fixture date and current responsibilities.");
+      return;
+    }
+    setCareer(next);
+    setOppositionScoutNotice(`Scouting commissioned for ${preparation.opponent.name}. The report will arrive in ${getOppositionScoutingDaysRemaining(next)} game days.`);
   };
   const defaultPoint = (slot: { position: Position; player: Player | undefined; lineIndex: number; lineSize: number }) => {
     const slotIndex = assignments.filter((item) => item.lineIndex === slot.lineIndex).findIndex((item) => item.player?.id === slot.player?.id);
@@ -1567,6 +2126,7 @@ function Tactics({ career, setCareer, isMatchday }: { career: Career; setCareer:
   };
   return <>
     <section className="panel match-mode-panel"><div><p className="eyebrow">MATCHDAY WORKSPACE</p><strong>Selection first. The match is your call.</strong><small>When matchday arrives, choose Instant Result or Live Match above the tactics board. Your XI and system shape either route.</small></div><span className="matchday-workspace-status"><Activity size={15} /> {isMatchday ? "MATCHDAY · READY" : "AWAITING FIXTURE DAY"}</span></section>
+    <section className="panel card-pad saved-tactics-panel" aria-label="Saved tactical systems"><div className="card-heading"><div><p className="eyebrow">TACTICAL PRESETS · {career.tacticalSystems?.length ?? 0} / 8</p><h2>Saved match systems</h2></div><Save size={17} /></div><p className="saved-tactics-intro">Keep distinct plans for different opponents. Each one stores its formation, starters, player jobs, instructions, sliders and set-piece routines.</p><div className="save-tactic-form"><label><span className="eyebrow">SYSTEM NAME</span><input className="compact-input" maxLength={36} value={tacticalName} placeholder="e.g. Away control" onChange={(event) => setTacticalName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") saveSystem(); }} /></label><button type="button" className="button button-primary button-small" disabled={!tacticalName.trim() || (career.tacticalSystems?.length ?? 0) >= 8 || Boolean(career.activeMatch)} onClick={() => saveSystem()} title={(career.tacticalSystems?.length ?? 0) >= 8 ? "Update a saved system or delete one to create a new preset" : "Save the current tactical setup"}><Save size={14} /> Save current system</button></div>{tacticalMessage && <p className="saved-tactics-message" role="status">{tacticalMessage}</p>}{career.tacticalSystems?.length ? <div className="saved-tactics-list">{career.tacticalSystems.map((system) => <article className={`saved-tactic-card ${career.activeTacticalSystemId === system.id ? "saved-tactic-active" : ""}`} key={system.id}><div className="saved-tactic-summary"><span className="saved-tactic-formation">{system.formation}</span><div><strong>{system.name}</strong><small>{system.style} · {system.mentality} · {system.lineup.length} starters · saved S{system.savedSeason} R{system.savedRound}</small></div><span className="saved-tactic-status">{career.activeTacticalSystemId === system.id ? "IN USE" : "SAVED"}</span></div><div className="saved-tactic-actions"><button type="button" className="button button-secondary button-small" disabled={career.activeMatch?.fixtureId !== undefined} onClick={() => loadSystem(system.id)}>{career.activeTacticalSystemId === system.id ? "Reload system" : "Load system"}</button><button type="button" className="button button-quiet button-small" disabled={Boolean(career.activeMatch)} onClick={() => saveSystem(system.id, system.name)} title="Replace this preset with the current tactics">Update from current</button><button type="button" className="button button-quiet button-small saved-tactic-delete" disabled={Boolean(career.activeMatch)} onClick={() => removeSystem(system.id, system.name)} aria-label={`Delete ${system.name}`}><Trash2 size={14} /> Delete</button></div></article>)}</div> : <p className="saved-tactics-empty">No systems saved yet. Save the current setup to build your tactical library.</p>}</section>
     <div className="tactics-layout">
       <section className="pitch-panel">
         <div className="pitch-title"><span>DRAG PLAYERS TO SET YOUR SHAPE</span><strong>{career.formation}</strong></div>
@@ -1593,38 +2153,81 @@ function Tactics({ career, setCareer, isMatchday }: { career: Career; setCareer:
         <div className="panel card-pad"><div className="card-heading"><div><p className="eyebrow">TEAM SHAPE</p><h2>Formation</h2></div><Activity size={17} /></div><div className="formation-grid">{FORMATION_OPTIONS.map((formation) => <button type="button" key={formation} className={"formation-card" + (career.formation === formation ? " selected" : "")} aria-pressed={career.formation === formation} onClick={() => update("formation", formation)}><FormationMini formation={formation} /><strong>{formation}</strong><small>{formation === "4-1-4-1" ? "Compact block" : formation === "3-4-3" ? "Wide attack" : formation === "5-3-2" ? "Low block" : formation === "4-5-1" ? "Midfield control" : formation === "4-4-2" ? "Balanced" : formation === "4-3-3" ? "Forward press" : formation === "4-2-3-1" ? "Two holding · three advanced" : "Midfield overload"}</small></button>)}</div><div className="familiarity-row"><span>Shape understanding</span><strong>{career.tacticalFamiliarity ?? 55}%</strong><div className="progress-track"><span style={{ width: (career.tacticalFamiliarity ?? 55) + "%" }} /></div><small>Training and match continuity build familiarity. A formation change resets manual positions so the new shape fits the pitch.</small></div></div>
         <div className="panel card-pad"><div className="card-heading"><div><p className="eyebrow">APPROACH</p><h2>Match mentality</h2></div><Flag size={17} /></div><div className="choice-row">{["Cautious", "Balanced", "Attacking"].map((option) => <button type="button" key={option} aria-pressed={career.mentality === option} className={career.mentality === option ? "selected" : ""} onClick={() => update("mentality", option)}>{option}</button>)}</div></div>
         <div className="panel card-pad"><div className="card-heading"><div><p className="eyebrow">ON THE BALL</p><h2>Playing style</h2></div><Sparkles size={17} /></div><div className="choice-row">{["Possession", "High press", "Counter attack"].map((option) => <button type="button" key={option} aria-pressed={career.style === option} className={career.style === option ? "selected" : ""} onClick={() => update("style", option)}>{option}</button>)}</div><div className="tactic-slider-list">{([["pressingIntensity", "Pressing intensity"], ["defensiveLine", "Defensive line"], ["passingTempo", "Passing tempo"], ["attackingWidth", "Attacking width"]] as const).map(([field, label]) => <label className="tactic-slider" key={field}><span><strong>{label}</strong><b>{career[field] ?? 50}</b></span><input type="range" min="0" max="100" value={career[field] ?? 50} onChange={(event) => adjust(field, Number(event.target.value))} /><small>{field === "pressingIntensity" ? "Lower conserves energy · higher applies pressure" : field === "defensiveLine" ? "Deep block · high line" : field === "passingTempo" ? "Patient circulation · quick transitions" : "Narrow combinations · stretch the pitch"}</small></label>)}</div><div className="team-talk"><div><p className="eyebrow">DRESSING ROOM</p><strong>Pre-match team talk</strong><small>Choose the tone before the next match</small></div><div className="choice-row">{(["Calm", "Encouraging", "Demanding"] as const).map((talk) => <button type="button" key={talk} aria-pressed={career.teamTalk === talk} className={career.teamTalk === talk ? "selected" : ""} onClick={() => setCareer({ ...career, teamTalk: talk })}>{talk}</button>)}</div></div></div>
-        {preparation && <section className="panel card-pad tactical-lab-panel"><div className="card-heading"><div><p className="eyebrow">OPPOSITION PREPARATION · ROUND {preparation.fixture.round}</p><h2>Tactical laboratory</h2></div><Activity size={17} /></div><div className="prep-opponent"><ClubCrest club={preparation.opponent} size="small" /><div><strong>{preparation.opponent.name}</strong><small>{preparation.opponentStyle} · {preparation.opponentFormation} · {preparation.opponentMentality} · {preparation.opponent.city}</small></div></div><div className="prep-choices" role="group" aria-label="Choose a match preparation rehearsal">{MATCH_PREPARATION_PLANS.map((plan) => <button type="button" key={plan} aria-pressed={preparation.plan === plan} className={preparation.plan === plan ? "selected" : ""} onClick={() => setCareer(setMatchPreparation(career, plan))}>{plan}</button>)}</div><div className="prep-feedback"><Lightbulb size={16} /><div><strong>ASSISTANT COACH · INSIGHT {preparation.coachInsight}</strong><p>{preparation.feedback}</p><small>Style read: {preparation.recommendedStyle} counters their {preparation.opponentStyle.toLowerCase()} approach. Current system: {preparation.styleAdvantage > 0 ? "favourable matchup" : preparation.styleAdvantage < 0 ? "opposition has the style edge" : "even matchup"}. {preparation.plan ? `Rehearsal effect: ${preparation.matchRatingAdjustment > 0 ? "+" : ""}${preparation.matchRatingAdjustment.toFixed(2)} team rating for this match.` : "Choose a rehearsal and decide whether your current system can exploit the matchup."}</small></div></div></section>}
-        <div className="lineup-panel"><div className="card-heading"><div><p className="eyebrow">MATCHDAY SELECTION</p><h2>Starting XI</h2></div><span>{selected.length} / 11</span></div>{["GK", "DEF", "MID", "FWD"].map((position, index) => <div className="lineup-row" key={position}><span className="lineup-position">{position}</span><div>{grouped[index].map((player) => <span className="lineup-player" key={player.id}>{player.name} · {player.role ?? position}</span>)}</div></div>)}{selected.length < 11 && <p className="lineup-warning"><Lightbulb size={14} /> Choose {11 - selected.length} more player{selected.length === 10 ? "" : "s"} from your squad.</p>}</div>
-        <section className="panel card-pad set-piece-panel"><div className="card-heading"><div><p className="eyebrow">DEAD-BALL PREPARATION</p><h2>Set-piece designer</h2></div><Flag size={17} /></div><p className="set-piece-intro">Assign the delivery, target and takers from your selected XI. These plans influence chance quality in instant and live matches.</p><div className="set-piece-grid">
-          <label>Corners · delivery<select className="field-select" value={setPiecePlan.cornerDelivery} onChange={(event) => setCareer(setSetPieceSelection(career, "cornerDelivery", event.target.value))}>{CORNER_DELIVERIES.map((option) => <option key={option}>{option}</option>)}</select></label>
-          <label>Corner taker<select className="field-select" value={setPiecePlan.cornerTakerId} onChange={(event) => setCareer(setSetPieceSelection(career, "cornerTakerId", event.target.value))}>{setPiecePlayers.map((player) => <option key={player.id} value={player.id}>{player.name} · {player.attributes?.crossing ?? 50} cross</option>)}</select></label>
-          <label>Primary target<select className="field-select" value={setPiecePlan.cornerTargetId} onChange={(event) => setCareer(setSetPieceSelection(career, "cornerTargetId", event.target.value))}>{setPiecePlayers.filter((player) => player.position !== "GK").map((player) => <option key={player.id} value={player.id}>{player.name} · {player.position} · {player.attributes?.strength ?? 50} strength</option>)}</select></label>
-          <label>Free-kick routine<select className="field-select" value={setPiecePlan.freeKickRoutine} onChange={(event) => setCareer(setSetPieceSelection(career, "freeKickRoutine", event.target.value))}>{FREE_KICK_ROUTINES.map((option) => <option key={option}>{option}</option>)}</select></label>
-          <label>Free-kick taker<select className="field-select" value={setPiecePlan.freeKickTakerId} onChange={(event) => setCareer(setSetPieceSelection(career, "freeKickTakerId", event.target.value))}>{setPiecePlayers.map((player) => <option key={player.id} value={player.id}>{player.name} · {player.attributes?.shooting ?? 50} shoot</option>)}</select></label>
-          <label>Penalty taker<select className="field-select" value={setPiecePlan.penaltyTakerId} onChange={(event) => setCareer(setSetPieceSelection(career, "penaltyTakerId", event.target.value))}>{setPiecePlayers.map((player) => <option key={player.id} value={player.id}>{player.name} · {player.attributes?.finishing ?? 50} finish</option>)}</select></label>
-          <label>Defend corners<select className="field-select" value={setPiecePlan.cornerDefence} onChange={(event) => setCareer(setSetPieceSelection(career, "cornerDefence", event.target.value))}>{CORNER_DEFENCES.map((option) => <option key={option}>{option}</option>)}</select></label>
-        </div><div className="set-piece-impact"><span><small>ATTACKING ROUTINES</small><strong>+{setPieceEffects.attackingXg.toFixed(3)} xG / match</strong></span><span><small>CORNER DEFENCE</small><strong>−{setPieceEffects.defendingXg.toFixed(3)} xG allowed / match</strong></span><small>Estimated from the starters’ current technical and physical attributes.</small></div></section>
+        {preparation && <section className="panel card-pad tactical-lab-panel"><div className="card-heading"><div><p className="eyebrow">OPPOSITION PREPARATION · ROUND {preparation.fixture.round}</p><h2>Tactical laboratory</h2></div><Activity size={17} /></div><div className="prep-opponent"><ClubCrest club={preparation.opponent} size="small" /><div><strong>{preparation.opponent.name}</strong><small>{oppositionReport ? `${oppositionReport.opponentStyle} · ${oppositionReport.opponentFormation} · ${oppositionReport.opponentMentality} · ${preparation.opponent.city}` : `Next opponent · ${preparation.opponent.city}`}</small></div></div>
+          {oppositionReport ? <>
+            <div className="opposition-scout-report" aria-label={`Opposition report for ${preparation.opponent.name}`}>
+              <div className="opposition-report-confidence"><span>SCOUTING CONFIDENCE</span><strong>{oppositionReport.opponentConfidence}%</strong><i><b style={{ width: `${oppositionReport.opponentConfidence}%` }} /></i><small>{oppositionReport.opponentSampleSize ? `${oppositionReport.opponentSampleSize} recent competitive match${oppositionReport.opponentSampleSize === 1 ? "" : "es"} reviewed` : "Limited competitive footage available"}</small></div>
+              <div className="opposition-report-form"><span>RECENT FORM · MOST RECENT FIRST</span>{oppositionReport.opponentForm.length ? <div aria-label={`Form ${oppositionReport.opponentForm.join(", ")}`}>{oppositionReport.opponentForm.map((result, index) => <b className={`form-${result.toLowerCase()}`} key={`${result}-${index}`}>{result}</b>)}</div> : <small>No league results recorded yet</small>}</div>
+              <div className="opposition-report-detail"><span>REPEATED PATTERN</span><p>{oppositionReport.opponentPattern}</p></div>
+              <div className="opposition-report-detail"><span>THREAT</span><p>{oppositionReport.opponentStrength}</p></div>
+              <div className="opposition-report-detail"><span>SPACE TO TARGET</span><p>{oppositionReport.opponentWeakness}</p></div>
+              <div className="opposition-report-threats"><span>RECENT GOAL CONTRIBUTIONS</span>{oppositionReport.opponentKeyPlayers?.length ? oppositionReport.opponentKeyPlayers.map((player) => <button type="button" key={player.playerId} onClick={() => onPlayerProfile(player.playerId)}><span><strong>{player.playerName}</strong><small>{player.position ?? "First-team player"} · observed in the last {oppositionReport.opponentSampleSize} match reports</small></span><b>{player.goals}G · {player.assists}A</b></button>) : <small>No goal contributions were recorded in the reviewed match reports.</small>}</div>
+              <div className="opposition-report-counter"><span>RECOMMENDED PLAN</span><strong>{oppositionReport.recommendedPlan}</strong></div>
+            </div>
+            <div className="prep-choices" role="group" aria-label="Choose a match preparation rehearsal">{MATCH_PREPARATION_PLANS.map((plan) => <button type="button" key={plan} aria-pressed={preparation.plan === plan} className={preparation.plan === plan ? "selected" : ""} onClick={() => setCareer(setMatchPreparation(career, plan))}>{plan}</button>)}</div>
+          </> : <div className="opposition-scout-locked"><div><span className="eyebrow">{oppositionAssignment?.status === "In progress" ? "SCOUTING UNDERWAY" : "REPORT NOT COMMISSIONED"}</span><strong>{oppositionAssignment?.status === "In progress" ? `Report due in ${oppositionDaysRemaining} game day${oppositionDaysRemaining === 1 ? "" : "s"}` : "Send the analysis team"}</strong><p>{oppositionAssignment?.status === "In progress" ? "The shape, recent form and tactical tendencies stay confidential until the scouts file their report." : "Commission a pre-match report to reveal their shape, recent form, threats and a tailored rehearsal."}</p>{!oppositionAssignment && <button type="button" className="button button-primary button-small" disabled={!preparation.canCommission} onClick={commissionOppositionReport}>Commission report · {formatMoney(oppositionCost)}</button>}{!oppositionAssignment && !preparation.canCommission && <small>{preparation.daysUntilFixture < 2 ? "There is not enough time before kickoff to complete the report." : getClub(career).balance < oppositionCost ? "The club does not have the funds for this assignment." : "This report cannot be commissioned right now."}</small>}</div><Shield size={19} /></div>}
+          {oppositionScoutNotice && <p className="saved-tactics-message" role="status">{oppositionScoutNotice}</p>}
+          <div className="prep-feedback"><Lightbulb size={16} /><div><strong>ASSISTANT COACH · INSIGHT {preparation.coachInsight}</strong><p>{preparation.feedback}</p>{oppositionReport && <small>Style read: {preparation.recommendedStyle} counters their {oppositionReport.opponentStyle.toLowerCase()} approach. Current system: {preparation.styleAdvantage > 0 ? "favourable matchup" : preparation.styleAdvantage < 0 ? "opposition has the style edge" : "even matchup"}. {preparation.plan ? `Rehearsal effect: ${preparation.matchRatingAdjustment > 0 ? "+" : ""}${preparation.matchRatingAdjustment.toFixed(2)} team rating for this match.` : "Choose a rehearsal and decide whether your current system can exploit the matchup."}</small>}</div></div></section>}
+        <div className="lineup-panel"><div className="card-heading"><div><p className="eyebrow">MATCHDAY SELECTION</p><h2>Starting XI</h2></div><span>{selected.length} / 11</span></div><StartingXISelector career={career} setCareer={setCareer} />{["GK", "DEF", "MID", "FWD"].map((position, index) => <div className="lineup-row" key={position}><span className="lineup-position">{position}</span><div>{grouped[index].map((player) => <span className="lineup-player" key={player.id}>{player.name} · {player.role ?? position}</span>)}</div></div>)}{selected.length < 11 && <p className="lineup-warning"><Lightbulb size={14} /> Choose {11 - selected.length} more player{selected.length === 10 ? "" : "s"} from your squad.</p>}</div>
+        <section className="panel card-pad set-piece-panel"><div className="card-heading"><div><p className="eyebrow">DEAD-BALL PREPARATION</p><h2>Set-piece designer</h2></div><Flag size={17} /></div><p className="set-piece-intro">Build a first-choice taker and a two-player fallback order for each dead-ball duty. If a player is unavailable on matchday, the next fit starter takes over automatically.</p>
+          <div className="set-piece-grid set-piece-options-grid">
+            <label>Corners · delivery<select className="field-select" value={setPiecePlan.cornerDelivery} onChange={(event) => setCareer(setSetPieceSelection(career, "cornerDelivery", event.target.value))}>{CORNER_DELIVERIES.map((option) => <option key={option}>{option}</option>)}</select></label>
+            <label>Corners · movement pattern<select className="field-select" value={setPiecePlan.cornerRoutine} onChange={(event) => setCareer(setSetPieceSelection(career, "cornerRoutine", event.target.value))}>{CORNER_ROUTINES.map((option) => <option key={option}>{option}</option>)}</select></label>
+            <label>Primary target<select className="field-select" value={setPiecePlan.cornerTargetId} onChange={(event) => setCareer(setSetPieceSelection(career, "cornerTargetId", event.target.value))}>{setPiecePlayers.filter((player) => player.position !== "GK").map((player) => <option key={player.id} value={player.id}>{player.name} · {player.position} · {player.attributes?.strength ?? 50} strength</option>)}</select></label>
+            <label>Free-kick routine<select className="field-select" value={setPiecePlan.freeKickRoutine} onChange={(event) => setCareer(setSetPieceSelection(career, "freeKickRoutine", event.target.value))}>{FREE_KICK_ROUTINES.map((option) => <option key={option}>{option}</option>)}</select></label>
+            <label>Defend corners<select className="field-select" value={setPiecePlan.cornerDefence} onChange={(event) => setCareer(setSetPieceSelection(career, "cornerDefence", event.target.value))}>{CORNER_DEFENCES.map((option) => <option key={option}>{option}</option>)}</select></label>
+          </div>
+          <div className="set-piece-duty-grid" role="group" aria-label="Set-piece takers and fallback order">{setPieceDutyCards.map(({ duty, label, attribute, detail }) => {
+            const assignment = setPiecePlan.duties[duty];
+            const slots = [{ key: "primary" as const, title: "First choice", value: assignment.primaryId }, { key: "backup-1" as const, title: "Backup 1", value: assignment.fallbackIds[0] ?? "" }, { key: "backup-2" as const, title: "Backup 2", value: assignment.fallbackIds[1] ?? "" }];
+            return <article className="set-piece-duty-card" key={duty}><div className="set-piece-duty-heading"><div><strong>{label}</strong><small>{detail}</small></div><span>{setPiecePlayers.find((player) => player.id === assignment.primaryId)?.attributes?.[attribute] ?? 50}<small>skill</small></span></div>{slots.map(({ key, title, value }) => {
+              const otherAssigned = slots.filter((slot) => slot.key !== key).map((slot) => slot.value);
+              const options = key === "primary" ? setPiecePlayers : setPiecePlayers.filter((player) => player.id === value || !otherAssigned.includes(player.id));
+              return <label className="set-piece-duty-slot" key={key}><span>{title}</span><select className="field-select" aria-label={`${title} for ${label}`} value={value} disabled={!setPiecePlayers.length} onChange={(event) => setDutyPlayer(duty, key, event.target.value)}>{options.map((player) => <option key={player.id} value={player.id}>{player.name} · {player.attributes?.[attribute] ?? 50}</option>)}</select></label>;
+            })}</article>;
+          })}</div>
+          <div className="set-piece-impact"><span><small>ATTACKING ROUTINES</small><strong>+{setPieceEffects.attackingXg.toFixed(3)} xG / match</strong></span><span><small>CORNER DEFENCE</small><strong>−{setPieceEffects.defendingXg.toFixed(3)} xG allowed / match</strong></span><small>Estimated from the starters’ current technical and physical attributes.</small></div></section>
       </section>
-      <section className="panel card-pad role-learning-panel"><div className="card-heading"><div><p className="eyebrow">PLAYER INSTRUCTIONS</p><h2>Tactical role map</h2></div><Activity size={17} /></div><p>Assign each starter a job that suits their attributes. Match minutes and Tactical training build role understanding; changing role resets it while the player learns the new brief.</p><div className="tactical-role-list">{selected.map((player) => { const assessment = getPlayerRoleAssessment(player); return <article className="tactical-role-row" key={player.id}><div className="tactical-role-player"><strong>{player.name}</strong><span>{player.position} · {assessment.label} fit</span></div><select className="compact-select" aria-label={`Tactical role for ${player.name}`} value={assessment.role} onChange={(event) => setCareer(setPlayerRole(career, player.id, event.target.value))}>{getPlayerRoleOptions(player).map((role) => <option key={role}>{role}</option>)}</select><div className="tactical-role-readiness"><span><b>{assessment.fit}</b> overall fit</span><i><b style={{ width: `${assessment.fit}%` }} /></i><small>{assessment.familiarity}% role understanding · {assessment.skillFit}% attribute match</small></div></article>; })}{!selected.length && <div className="tactical-role-empty">Select your starting players to assign tactical roles.</div>}</div></section>
+      <section className="panel card-pad role-learning-panel"><div className="card-heading"><div><p className="eyebrow">PLAYER INSTRUCTIONS</p><h2>Tactical role map</h2></div><Activity size={17} /></div><p>Give each starter a distinct job and one individual instruction. Attribute fit and practice affect how effectively they carry it out; the selected instruction also changes match strength and live movement.</p><div className="tactical-role-list">{selected.map((player) => { const assessment = getPlayerRoleAssessment(player); const instruction = getPlayerInstructionAssessment(career, player.id); return <article className="tactical-role-row" key={player.id}><div className="tactical-role-player"><strong>{player.name}</strong><span>{player.position} · {assessment.label} role fit</span></div><select className="compact-select" aria-label={`Tactical role for ${player.name}`} value={assessment.role} onChange={(event) => setCareer(setPlayerRole(career, player.id, event.target.value))}>{getPlayerRoleOptions(player).map((role) => <option key={role}>{role}</option>)}</select><small className="tactical-role-guidance">{tacticalRoleGuidance(assessment.role)}</small><label className="tactical-instruction-control"><span>INDIVIDUAL INSTRUCTION</span><select className="compact-select" aria-label={`Individual instruction for ${player.name}`} value={getPlayerIndividualInstruction(career, player.id)} onChange={(event) => setCareer(setPlayerIndividualInstruction(career, player.id, event.target.value))}>{getPlayerIndividualInstructionOptions(player.position).map((option) => <option key={option}>{option}</option>)}</select><small>{instruction.guidance}</small></label><div className="tactical-role-readiness"><span><b>{assessment.fit}</b> role fit · <b>{instruction.fit}</b> instruction fit</span><i><b style={{ width: `${assessment.fit}%` }} /></i><small>{assessment.familiarity}% role understanding · {instruction.familiarity}% instruction familiarity · {instruction.skillFit}% attribute match</small></div></article>; })}{!selected.length && <div className="tactical-role-empty">Select your starting players to assign tactical roles.</div>}</div></section>
     </div>
   </>;
 }
 
-function Fixtures({ career, setCareer, onAdvance, seasonEnd }: { career: Career; setCareer: (career: Career) => void; onAdvance: () => void; seasonEnd: boolean }) {
+function Fixtures({ career, setCareer, onAdvance, seasonEnd, onClubProfile }: { career: Career; setCareer: (career: Career) => void; onAdvance: () => void; seasonEnd: boolean; onClubProfile: (clubId: string) => void }) {
   const [openedMatchId, setOpenedMatchId] = useState<string | null>(null);
+  const clubContinent = WORLD_COUNTRIES.find((country) => country.country === getClub(career).country)?.continent ?? "Europe";
+  const [selectedContinent, setSelectedContinent] = useState<string>(clubContinent);
+  useEffect(() => setSelectedContinent(clubContinent), [career.id, career.clubId, clubContinent]);
   const league = getCurrentLeague(career);
   const fixtures = career.fixtures.filter((fixture) => fixture.leagueId === league.id && fixture.round >= Math.max(1, career.round - 2) && fixture.round <= Math.min(league.rounds, career.round + 5));
   const open = career.fixtures.filter((fixture) => fixture.leagueId === league.id && fixture.round === career.round);
-  const openedMatch = openedMatchId ? career.fixtures.find((fixture) => fixture.id === openedMatchId) ?? null : null;
+  const openedMatch = openedMatchId ? getCareerFixture(career, openedMatchId) : null;
   const currentFixture = getNextFixture(career);
   const matchday = Boolean(currentFixture && getCalendarDate(career) >= currentFixture.date);
-  return <><SectionHeading kicker={league.name.toUpperCase() + " · " + (2026 + career.season - 1) + "/" + String(2027 + career.season - 1).slice(-2)} title="Fixtures & results" detail="Every match in the season, with results added as the weeks pass." action={<button className="button button-primary" disabled={career.unemployed} onClick={onAdvance}>{seasonEnd ? "Begin next season" : matchday ? "Match Day" : "Advance one day"}{matchday ? <Flag size={15} /> : <Clock3 size={15} />}</button>} /><div className="fixtures-toolbar"><div className="fixtures-key"><span><i className="fixture-current-dot" /> Current matchday</span><span><i className="fixture-played-dot" /> Played</span></div><span>{league.rounds} MATCHDAYS · {league.clubs} CLUBS</span></div><div className="fixture-list">{fixtures.map((fixture) => {
+  const cup = career.domesticCup;
+  const cupFixtures = (career.domesticCupFixtures ?? []).filter((fixture) => fixture.competitionRound === cup?.round).sort((first, second) => first.id.localeCompare(second.id));
+  const continentalCompetitions = career.continentalCompetitions ?? [];
+  const selectedContinental = continentalCompetitions.find((competition) => competition.continent === selectedContinent) ?? continentalCompetitions[0];
+  const continentalFixtures = selectedContinental ? (career.continentalFixtures ?? []).filter((fixture) => fixture.competitionName === selectedContinental.name && fixture.competitionRound === selectedContinental.round).sort((first, second) => first.id.localeCompare(second.id)) : [];
+  const continentalQualificationSlots = selectedContinental ? [...new Set(selectedContinental.entrants.map((entrant) => entrant.qualificationSlot))].sort((first, second) => first - second) : [];
+  const continentalHistory = [...(career.continentalHistory ?? [])].sort((first, second) => second.season - first.season || first.continent.localeCompare(second.continent));
+  const renderFixture = (fixture: Fixture, cupTie = false) => {
     const isUser = fixture.homeClubId === career.clubId || fixture.awayClubId === career.clubId;
-    const isCurrent = fixture.round === career.round;
+    const isCurrent = currentFixture?.id === fixture.id && !fixture.played;
     const home = getClub(career, fixture.homeClubId);
     const away = getClub(career, fixture.awayClubId);
-    return <div key={fixture.id} className={`fixture-row ${isCurrent ? "fixture-current" : ""} ${isUser ? "fixture-user" : ""}`}><div className="fixture-round"><small>MATCHDAY</small><strong>{String(fixture.round).padStart(2, "0")}</strong></div><div className="fixture-date">{pageDate(fixture.date)}</div><div className="fixture-home"><strong>{home.name}</strong><ClubCrest club={home} size="small" /></div><div className="fixture-score">{fixture.played ? `${fixture.homeGoals} – ${fixture.awayGoals}` : <span>{formatGameTime(15)}</span>}</div><div className="fixture-away"><ClubCrest club={away} size="small" /><strong>{away.name}</strong></div><div className="fixture-status">{fixture.played ? <button type="button" className="fixture-report-button" onClick={() => setOpenedMatchId(fixture.id)}>MATCH REPORT</button> : isCurrent ? <span className="up-next-label">UP NEXT</span> : <span className="scheduled-label">SCHEDULED</span>}</div></div>;
-  })}</div><div className="season-fixture-foot"><span>{open.length ? `${open.length} fixtures scheduled for this matchday` : "All fixtures completed"}</span><span>Open a played result for its timeline and match data.</span></div>{openedMatch && <MatchReportDialog career={career} fixture={openedMatch} onClose={() => setOpenedMatchId(null)} />}</>;
+    const score = fixture.played
+      ? `${fixture.homeGoals} – ${fixture.awayGoals}${fixture.homePenalties !== undefined ? ` · pens ${fixture.homePenalties}–${fixture.awayPenalties}` : ""}`
+      : <span>{formatGameTime(15)}</span>;
+    const roundLabel = fixture.competition === "continental-cup" ? CONTINENTAL_STAGE_NAMES[Math.max(0, (fixture.competitionRound ?? 1) - 1)] : cupTie ? `CUP ROUND ${fixture.competitionRound}` : `MATCHDAY ${fixture.round}`;
+    return <div key={fixture.id} className={`fixture-row ${isCurrent ? "fixture-current" : ""} ${isUser ? "fixture-user" : ""}`}><div className="fixture-round"><small>{roundLabel}</small><strong>{String(cupTie ? fixture.competitionRound : fixture.round).padStart(2, "0")}</strong></div><div className="fixture-date">{pageDate(fixture.date)}</div><div className="fixture-home"><strong>{home.name}</strong><ClubCrest club={home} size="small" /></div><div className="fixture-score">{score}</div><div className="fixture-away"><ClubCrest club={away} size="small" /><strong>{away.name}</strong></div><div className="fixture-status">{fixture.played ? <button type="button" className="fixture-report-button" onClick={() => setOpenedMatchId(fixture.id)}>MATCH REPORT</button> : isCurrent ? <span className="up-next-label">UP NEXT</span> : <span className="scheduled-label">SCHEDULED</span>}</div></div>;
+  };
+  return <><SectionHeading kicker={league.name.toUpperCase() + " · " + (2026 + career.season - 1) + "/" + String(2027 + career.season - 1).slice(-2)} title="Fixtures & results" detail="League weeks, national cups and continental knockout nights share the season calendar." action={<button className="button button-primary" onClick={onAdvance}>{career.unemployed ? "Advance world" : seasonEnd ? "Begin next season" : matchday ? currentFixture?.competition === "national-cup" ? "National Cup Match" : currentFixture?.competition === "continental-cup" ? "Continental Match" : "Match Day" : "Advance one day"}{matchday && !career.unemployed ? <Flag size={15} /> : <Clock3 size={15} />}</button>} />
+    {cup && <section className="panel domestic-cup-panel"><div className="domestic-cup-heading"><div><p className="eyebrow">NATIONAL KNOCKOUT · {cup.country.toUpperCase()}</p><h2>{cup.name}</h2><span>{cup.cancelled ? "The season was already underway when this save was upgraded. The cup returns next season." : cup.complete ? `${cup.winnerClubId ? getClub(career, cup.winnerClubId).name : "No eligible club"} ${cup.winnerClubId ? "are the cup holders." : "entered the season without a cup opponent."}` : `Round ${cup.round} of ${cup.totalRounds} · ${cupFixtures.length} ties scheduled · ${cup.byeClubIds.length} clubs received a bye.`}</span></div><div className="domestic-cup-mark"><Trophy size={22} /><strong>{cup.cancelled ? "NEXT SEASON" : cup.complete ? "CHAMPIONS" : `${cup.round}/${cup.totalRounds}`}</strong></div></div><div className="fixture-list domestic-cup-fixture-list">{cupFixtures.map((fixture) => renderFixture(fixture, true))}</div></section>}
+    {selectedContinental && <section className="panel domestic-cup-panel continental-cup-panel"><div className="domestic-cup-heading"><div><p className="eyebrow">SIX CONFEDERATIONS · CONTINENTAL CLUB FOOTBALL</p><h2>{selectedContinental.name}</h2><span>{selectedContinental.complete ? `${selectedContinental.winnerClubId ? getClub(career, selectedContinental.winnerClubId).name : "Competition"} are champions.` : `${CONTINENTAL_STAGE_NAMES[selectedContinental.round - 1]} · ${selectedContinental.entrants.length} qualified clubs · results feed the permanent record book.`}</span></div><label className="continental-confederation-picker"><span>CONFEDERATION</span><select className="compact-select" aria-label="Choose a continental competition" value={selectedContinental.continent} onChange={(event) => setSelectedContinent(event.target.value)}>{continentalCompetitions.map((competition) => <option key={competition.continent} value={competition.continent}>{competition.continent}</option>)}</select></label><div className="domestic-cup-mark"><Trophy size={22} /><strong>{selectedContinental.complete ? "CHAMPIONS" : `${selectedContinental.round}/5`}</strong></div></div><div className="fixture-list domestic-cup-fixture-list">{continentalFixtures.map((fixture) => renderFixture(fixture, true))}</div>{selectedContinental.entrants.some((entrant) => entrant.clubId === career.clubId) && <p className="continental-qualified-note">{getClub(career).name} qualified for this season’s continental competition.</p>}<details className="continental-qualification"><summary><span>QUALIFIED CLUB FIELD</span><small>32 clubs · select a club to open its profile</small></summary><div className="continental-qualification-slots">{continentalQualificationSlots.map((slot) => { const entrants = selectedContinental.entrants.filter((entrant) => entrant.qualificationSlot === slot).sort((first, second) => first.seed - second.seed); return <section key={slot}><div className="continental-qualification-slot-heading"><strong>{slot === 1 ? "Champions & first coefficient places" : `Domestic place ${slot}`}</strong><span>{entrants.length} CLUBS</span></div>{entrants.map((entrant) => { const club = getClub(career, entrant.clubId); return <button type="button" key={entrant.clubId} onClick={() => onClubProfile(entrant.clubId)}><span className="continental-qualification-seed">{String(entrant.seed).padStart(2, "0")}</span><ClubCrest club={club} size="small" /><span className="continental-qualification-club"><strong>{entrant.clubName}</strong><small>{entrant.country} · {entrant.qualificationRoute}{entrant.leaguePosition ? ` · ${ordinalLabel(entrant.leaguePosition)}` : ""}</small></span><ChevronRight size={14} /></button>; })}</section>; })}</div></details></section>}
+    {continentalHistory.length > 0 && <section className="panel domestic-cup-history-panel"><div className="domestic-cup-heading"><div><p className="eyebrow">PERMANENT RECORD</p><h2>Continental champions</h2><span>Every final remains linked to its match report and its qualified-club field.</span></div><Trophy size={20} /></div><div className="domestic-cup-history-grid">{continentalHistory.slice(0, 12).map((record) => { const final = record.final; const finalFixture = final && record.matches?.find((fixture) => fixture.homeClubId === final.homeClubId && fixture.awayClubId === final.awayClubId && fixture.date === final.date); return <article className="domestic-cup-history-card" key={`${record.continent}-${record.season}`}><span>SEASON {record.season} · {record.continent.toUpperCase()}</span><strong>{record.winnerClubId ? getClub(career, record.winnerClubId).name : "Final recorded"}</strong><small>{final ? `${getClub(career, final.homeClubId).shortName} ${final.homeGoals}–${final.awayGoals} ${getClub(career, final.awayClubId).shortName}${final.homePenalties === undefined ? "" : ` · pens ${final.homePenalties}–${final.awayPenalties}`}` : record.name}</small><button type="button" className="fixture-report-button" disabled={!finalFixture} onClick={() => finalFixture && setOpenedMatchId(finalFixture.id)}>FINAL REPORT</button></article>; })}</div></section>}
+    {(career.domesticCupHistory ?? []).some((record) => record.final && record.winnerClubId && record.runnerUpClubId) && <section className="panel domestic-cup-history-panel"><div className="domestic-cup-heading"><div><p className="eyebrow">PERMANENT RECORD</p><h2>National cup archive</h2><span>Past winners and every saved tie remain available across seasons.</span></div><Trophy size={20} /></div><div className="domestic-cup-history-grid">{(career.domesticCupHistory ?? []).filter((record) => record.final && record.winnerClubId && record.runnerUpClubId).slice(0, 6).map((record) => { const final = record.final!; const finalFixture = record.matches?.find((fixture) => fixture.homeClubId === final.homeClubId && fixture.awayClubId === final.awayClubId && fixture.date === final.date); const winner = getClub(career, record.winnerClubId!).name; const runnerUp = getClub(career, record.runnerUpClubId!).name; const score = `${final.homeGoals}–${final.awayGoals}${final.homePenalties === undefined ? "" : ` · pens ${final.homePenalties}–${final.awayPenalties}`}`; return <article className="domestic-cup-history-card" key={`${record.country}-${record.season}`}><span>SEASON {record.season} · {record.name}</span><strong>{winner}</strong><small>{score} · runners-up {runnerUp}</small><button type="button" className="fixture-report-button" disabled={!finalFixture} onClick={() => finalFixture && setOpenedMatchId(finalFixture.id)}>FINAL REPORT</button></article>; })}</div></section>}
+    <div className="fixtures-toolbar"><div className="fixtures-key"><span><i className="fixture-current-dot" /> Current matchday</span><span><i className="fixture-played-dot" /> Played</span></div><span>{league.rounds} MATCHDAYS · {league.clubs} CLUBS</span></div><div className="fixture-list">{fixtures.map((fixture) => renderFixture(fixture))}</div><div className="season-fixture-foot"><span>{open.length ? `${open.length} fixtures scheduled for this matchday` : "All fixtures completed"}</span><span>Open a played result for its timeline and match data.</span></div>{openedMatch && <MatchReportDialog career={career} fixture={openedMatch} onClose={() => setOpenedMatchId(null)} />}</>;
 }
 
 function InternationalFootball({ career, onPlayerProfile }: { career: Career; onPlayerProfile: (playerId: string) => void }) {
@@ -1649,6 +2252,7 @@ function InternationalFootball({ career, onPlayerProfile }: { career: Career; on
   const clubCaps = career.players.filter((player) => player.clubId === career.clubId && (player.internationalCaps ?? 0) > 0).sort((first, second) => (second.internationalCaps ?? 0) - (first.internationalCaps ?? 0)).slice(0, 5);
   const windows = [...new Map(currentFixtures.map((fixture) => [fixture.window, fixture])).values()];
   const groupTables = getInternationalTables(career).filter((group) => group.confederation === selectedConfederation);
+  const confederationFinals = currentFixtures.filter((fixture) => fixture.confederation === selectedConfederation && fixture.competitionStage && fixture.competitionStage !== "Group").sort((first, second) => first.date.localeCompare(second.date) || (first.competitionStage ?? "").localeCompare(second.competitionStage ?? ""));
   const focWindow = focusFixtures[0]?.window;
   const dateLabel = focusDate ? pageDate(focusDate) : "To be scheduled";
   const scorerNames = (fixture: InternationalFixture, side: "home" | "away") => (side === "home" ? fixture.homeScorerIds : fixture.awayScorerIds)
@@ -1677,7 +2281,7 @@ function InternationalFootball({ career, onPlayerProfile }: { career: Career; on
     </div>
     <section className="panel international-tables-panel">
       <div className="international-panel-heading">
-        <div><p className="eyebrow">CONTINENTAL COMPETITION</p><h2>Confederation Nations League</h2><span>Three group rounds set the table; the March window is reserved for international friendlies.</span></div>
+        <div><p className="eyebrow">CONTINENTAL COMPETITION</p><h2>Confederation Nations League</h2><span>Three group rounds lead into a four-nation finals bracket. March friendlies are reserved for countries outside the finals.</span></div>
         <label className="international-confederation-select"><span>CONFEDERATION</span><select value={selectedConfederation} onChange={(event) => setSelectedConfederation(event.target.value)}>{confederations.map((confederation) => <option value={confederation} key={confederation}>{confederation}</option>)}</select></label>
       </div>
       <div className="international-group-grid">
@@ -1692,6 +2296,14 @@ function InternationalFootball({ career, onPlayerProfile }: { career: Career; on
         })}
       </div>
       {!groupTables.length && <div className="international-empty"><Globe size={18} /><span>Group tables will appear when the current season’s Nations League fixtures are available.</span></div>}
+      <div className="international-finals-block">
+        <div className="international-finals-heading"><div><p className="eyebrow">THE ROAD TO THE TITLE</p><h3>{selectedConfederation} finals</h3></div><span>{confederationFinals.length ? `${confederationFinals.filter((fixture) => fixture.played).length}/${confederationFinals.length} PLAYED` : "TOP FOUR QUALIFY"}</span></div>
+        {confederationFinals.length ? <div className="international-finals-grid">{confederationFinals.map((fixture) => {
+          const stage = fixture.competitionStage ?? "Semi-final";
+          const score = fixture.played ? `${fixture.homeGoals} – ${fixture.awayGoals}${fixture.homePenalties !== undefined && fixture.awayPenalties !== undefined ? ` · pens ${fixture.homePenalties}–${fixture.awayPenalties}` : ""}` : "v";
+          return <article className="international-final-card" key={fixture.id}><div><span>{stage.toUpperCase()}</span><small>{pageDate(fixture.date)}</small></div><strong><span>{fixture.homeCountry}</span><b>{score}</b><span>{fixture.awayCountry}</span></strong>{fixture.winnerCountry && <em>ADVANCES · {fixture.winnerCountry}</em>}</article>;
+        })}</div> : <div className="international-empty"><Trophy size={18} /><span>Complete the November group round to reveal the four qualifiers, semi-finals and title match.</span></div>}
+      </div>
     </section>
     <div className="international-content-grid">
       <section className="panel international-panel">
@@ -1703,7 +2315,9 @@ function InternationalFootball({ career, onPlayerProfile }: { career: Career; on
         {displayFixtures.length ? <div className="international-results">{displayFixtures.map((fixture) => {
           const homeScorers = scorerNames(fixture, "home");
           const awayScorers = scorerNames(fixture, "away");
-          return <article className="international-result-row" key={fixture.id}><div className="international-result-meta"><span>{fixture.confederation}</span><small>{fixture.played ? "FULL TIME" : fixture.competition.toUpperCase()}</small></div><div className="international-scoreline"><strong>{fixture.homeCountry}</strong><b>{fixture.played ? `${fixture.homeGoals} – ${fixture.awayGoals}` : "v"}</b><strong>{fixture.awayCountry}</strong></div><div className="international-scorers">{homeScorers.length || awayScorers.length ? `${homeScorers.join(", ")}${homeScorers.length && awayScorers.length ? " · " : ""}${awayScorers.join(", ")}` : fixture.played ? "No career player recorded as a scorer" : "International friendly · senior teams"}</div></article>;
+          const label = fixture.competitionStage && fixture.competitionStage !== "Group" ? fixture.competitionStage : fixture.competitionGroup ? `${fixture.competition} · group round ${fixture.competitionRound ?? ""}` : fixture.competition;
+          const score = fixture.played ? `${fixture.homeGoals} – ${fixture.awayGoals}${fixture.homePenalties !== undefined && fixture.awayPenalties !== undefined ? ` · pens ${fixture.homePenalties}–${fixture.awayPenalties}` : ""}` : "v";
+          return <article className="international-result-row" key={fixture.id}><div className="international-result-meta"><span>{fixture.confederation}</span><small>{fixture.played ? "FULL TIME" : label.toUpperCase()}</small></div><div className="international-scoreline"><strong>{fixture.homeCountry}</strong><b>{score}</b><strong>{fixture.awayCountry}</strong></div><div className="international-scorers">{fixture.winnerCountry ? `Through to the next round: ${fixture.winnerCountry}` : homeScorers.length || awayScorers.length ? `${homeScorers.join(", ")}${homeScorers.length && awayScorers.length ? " · " : ""}${awayScorers.join(", ")}` : fixture.played ? "No career player recorded as a scorer" : `${label} · senior teams`}</div></article>;
         })}</div> : <div className="international-empty"><Globe size={19} /><span>Fixtures will be generated for the next international window.</span></div>}
       </section>
     </div>
@@ -1751,7 +2365,7 @@ function CareerCalendar({ career, setCareer, onAdvance }: { career: Career; setC
     setNotice(result.message);
   };
   return <>
-    <SectionHeading kicker="THE CLUB SEASON · YEAR PLANNER" title="Calendar & leave" detail="Follow the football year, see every first-team date and ask the board for time away." action={<button type="button" className="button button-primary" disabled={career.unemployed || isSeasonComplete(career)} onClick={onAdvance}>{leaveActive ? "Continue holiday" : "Advance one day"}<Clock3 size={15} /></button>} />
+    <SectionHeading kicker="THE CLUB SEASON · YEAR PLANNER" title="Calendar & leave" detail="Follow the football year, see every first-team date and ask the board for time away." action={<button type="button" className="button button-primary" disabled={isSeasonComplete(career)} onClick={onAdvance}>{career.unemployed ? "Advance world" : leaveActive ? "Continue holiday" : "Advance one day"}<Clock3 size={15} /></button>} />
     {notice && <div className={`inline-notice ${leaveActive ? "calendar-success-notice" : ""}`}><Shield size={15} />{notice}<button type="button" aria-label="Dismiss leave update" onClick={() => setNotice("")}><X size={13} /></button></div>}
     <div className="calendar-layout">
       <section className="panel season-calendar" aria-label="Season calendar">
@@ -1777,10 +2391,39 @@ function CareerCalendar({ career, setCareer, onAdvance }: { career: Career; setC
 
 function LeagueTable({ career }: { career: Career }) {
   const [leagueId, setLeagueId] = useState<LeagueId>(getCurrentLeague(career).id);
-  const availableLeagues = [...ENGLISH_LEAGUES, ...WORLD_LEAGUES.filter((entry) => career.clubs.some((club) => club.leagueId === entry.id))];
+  const [selectedSeason, setSelectedSeason] = useState<number | "current">("current");
+  const [resultsClubId, setResultsClubId] = useState(career.clubId);
+  const archivedRegionalLeagues = HISTORICAL_REGIONAL_LEAGUES.filter((entry) => getLeagueSeasonHistory(career, entry.id).length > 0);
+  const availableLeagues = [...ENGLISH_LEAGUES, ...WORLD_LEAGUES, ...archivedRegionalLeagues];
   const league = availableLeagues.find((entry) => entry.id === leagueId) ?? getCurrentLeague(career);
-  const table = getTable(career, league.id);
-  const seasonLabel = (2026 + career.season - 1) + "/" + String(2027 + career.season - 1).slice(-2);
+  const leagueIsActive = career.clubs.some((club) => club.leagueId === league.id);
+  const leagueHistory = getLeagueSeasonHistory(career, league.id);
+  const selectedArchive = selectedSeason === "current" ? undefined : leagueHistory.find((record) => record.season === selectedSeason);
+  const currentTable = getTable(career, league.id);
+  const table = selectedArchive
+    ? selectedArchive.table.map((row, index) => ({
+      clubId: row.clubId ?? career.clubs.find((club) => club.name === row.club)?.id ?? row.club,
+      club: row.club,
+      played: row.played ?? ((row.wins ?? 0) + (row.draws ?? 0) + (row.losses ?? 0)),
+      wins: row.wins ?? 0,
+      draws: row.draws ?? 0,
+      losses: row.losses ?? 0,
+      goalsFor: row.goalsFor ?? 0,
+      goalsAgainst: row.goalsAgainst ?? 0,
+      points: row.points,
+      position: row.position ?? index + 1,
+    }))
+    : currentTable.map((row, index) => ({ ...row, position: index + 1 }));
+  const displaySeason = selectedArchive?.season ?? career.season;
+  const seasonLabel = (2026 + displaySeason - 1) + "/" + String(2027 + displaySeason - 1).slice(-2);
+  const archivedClubOptions = selectedArchive?.table.flatMap((row) => row.clubId ? [{ id: row.clubId, name: row.club }] : []) ?? [];
+  const selectedResultsClubId = archivedClubOptions.some((club) => club.id === resultsClubId) ? resultsClubId : archivedClubOptions[0]?.id ?? "";
+  const selectedClubResults = selectedArchive?.results?.flatMap(([round, homeClubIndex, awayClubIndex, homeGoals, awayGoals]) => {
+    const home = selectedArchive.table[homeClubIndex];
+    const away = selectedArchive.table[awayClubIndex];
+    if (!home || !away || (home.clubId !== selectedResultsClubId && away.clubId !== selectedResultsClubId)) return [];
+    return [{ round, home: home.club, away: away.club, homeGoals, awayGoals, isHome: home.clubId === selectedResultsClubId }];
+  }) ?? [];
   const zoneFor = (index: number) => {
     const place = index + 1;
     if (place <= league.automaticPromotion) return "top-rank";
@@ -1789,25 +2432,108 @@ function LeagueTable({ career }: { career: Career }) {
     return "";
   };
   return <>
-    <SectionHeading kicker={league.name.toUpperCase() + " · " + seasonLabel} title="League table" detail={`${league.clubs} clubs · ${league.rounds} league matches · ${league.country}`} action={<label className="league-select-label">DIVISION<select className="compact-select" aria-label="Choose a league table" value={league.id} onChange={(event) => setLeagueId(event.target.value as LeagueId)}>{availableLeagues.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>} />
+    <SectionHeading kicker={league.name.toUpperCase() + " · " + seasonLabel} title="League table" detail={`${league.clubs} clubs · ${league.rounds} league matches · ${league.country}`} action={<div className="league-table-selectors"><label>DIVISION<select className="compact-select" aria-label="Choose a league table" value={league.id} onChange={(event) => { const nextLeagueId = event.target.value as LeagueId; setLeagueId(nextLeagueId); setSelectedSeason(career.clubs.some((club) => club.leagueId === nextLeagueId) ? "current" : 0); setResultsClubId(career.clubs.find((club) => club.leagueId === nextLeagueId)?.id ?? ""); }}>{availableLeagues.map((item) => <option value={item.id} key={item.id}>{item.name} · {item.country}</option>)}</select></label><label>SEASON<select className="compact-select" aria-label="Choose a table season" value={selectedArchive?.season ?? (leagueIsActive ? "current" : "0")} onChange={(event) => setSelectedSeason(event.target.value === "current" ? "current" : Number(event.target.value))}>{leagueIsActive && <option value="current">Current</option>}{leagueHistory.map((record) => <option value={record.season} key={record.season}>{2026 + record.season - 1}/{String(2027 + record.season - 1).slice(-2)}</option>)}</select></label></div>} />
     <section className="panel league-panel">
-      <div className="league-table-caption"><span>{league.name.toUpperCase()}</span><span>AFTER ROUND {Math.min(league.rounds, Math.max(0, career.round - 1))} OF {league.rounds}</span></div>
-      <div className="data-table-wrap"><table className="data-table league-table"><thead><tr><th>Pos</th><th>Club</th><th>Pld</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>GD</th><th>Pts</th></tr></thead><tbody>{table.map((row, index) => <tr key={row.clubId} className={row.clubId === career.clubId ? "current-row" : ""}><td><span className={"league-rank " + zoneFor(index)}>{String(index + 1).padStart(2, "0")}</span></td><td><div className="league-club"><ClubCrest club={getClub(career, row.clubId)} size="small" /><strong>{row.club}</strong>{row.clubId === career.clubId && <span className="you-tag">YOU</span>}</div></td><td>{row.played}</td><td>{row.wins}</td><td>{row.draws}</td><td>{row.losses}</td><td>{row.goalsFor}</td><td>{row.goalsAgainst}</td><td><span className={row.goalsFor - row.goalsAgainst < 0 ? "negative" : "positive"}>{row.goalsFor - row.goalsAgainst > 0 ? "+" : ""}{row.goalsFor - row.goalsAgainst}</span></td><td><strong className="points-cell">{row.points}</strong></td></tr>)}</tbody></table></div>
+      <div className="league-table-caption"><span>{league.name.toUpperCase()}</span><span>{selectedArchive ? `FINAL TABLE · SEASON ${seasonLabel}` : `AFTER ROUND ${Math.min(league.rounds, Math.max(0, career.round - 1))} OF ${league.rounds}`}</span></div>
+      <div className="data-table-wrap"><table className="data-table league-table"><thead><tr><th>Pos</th><th>Club</th><th>Pld</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>GD</th><th>Pts</th></tr></thead><tbody>{table.map((row, index) => { const rowClub = career.clubs.find((club) => club.id === row.clubId); return <tr key={row.clubId} className={row.clubId === career.clubId ? "current-row" : ""}><td><span className={"league-rank " + zoneFor(index)}>{String(row.position).padStart(2, "0")}</span></td><td><div className="league-club">{rowClub && <ClubCrest club={rowClub} size="small" />}<strong>{row.club}</strong>{row.clubId === career.clubId && <span className="you-tag">YOU</span>}</div></td><td>{row.played}</td><td>{row.wins}</td><td>{row.draws}</td><td>{row.losses}</td><td>{row.goalsFor}</td><td>{row.goalsAgainst}</td><td><span className={row.goalsFor - row.goalsAgainst < 0 ? "negative" : "positive"}>{row.goalsFor - row.goalsAgainst > 0 ? "+" : ""}{row.goalsFor - row.goalsAgainst}</span></td><td><strong className="points-cell">{row.points}</strong></td></tr>; })}</tbody></table></div>
+      {selectedArchive?.records && <div className="league-history-records" aria-label={`${seasonLabel} league records`}>
+        <article><small>CHAMPIONS</small><strong>{selectedArchive.records.champion?.clubName ?? "—"}</strong><span>{selectedArchive.records.champion ? `${selectedArchive.records.champion.points} points` : "Title record unavailable"}</span></article>
+        <article><small>RUNNERS-UP</small><strong>{selectedArchive.records.runnerUp?.clubName ?? "—"}</strong><span>{selectedArchive.records.runnerUp ? `${selectedArchive.records.runnerUp.points} points` : "Second place unavailable"}</span></article>
+        <article><small>FEWEST POINTS</small><strong>{selectedArchive.records.lowestPoints?.clubName ?? "—"}</strong><span>{selectedArchive.records.lowestPoints ? `${selectedArchive.records.lowestPoints.points} points` : "Points record unavailable"}</span></article>
+        <article><small>TOP SCORING TEAM</small><strong>{selectedArchive.records.mostGoals?.clubName ?? "—"}</strong><span>{selectedArchive.records.mostGoals ? `${selectedArchive.records.mostGoals.goals} goals` : "Scoring record unavailable"}</span></article>
+        <article><small>LONGEST WINNING RUN</small><strong>{selectedArchive.records.longestWinRun?.clubName ?? "—"}</strong><span>{selectedArchive.records.longestWinRun ? `${selectedArchive.records.longestWinRun.matches} consecutive wins` : "No winning run recorded"}</span></article>
+        <article><small>LONGEST UNBEATEN RUN</small><strong>{selectedArchive.records.longestUnbeatenRun?.clubName ?? "—"}</strong><span>{selectedArchive.records.longestUnbeatenRun ? `${selectedArchive.records.longestUnbeatenRun.matches} matches unbeaten` : "No unbeaten run recorded"}</span></article>
+        {selectedArchive.records.biggestVictory && <article className="league-history-record-wide"><small>BIGGEST WIN</small><strong>{selectedArchive.records.biggestVictory.homeClubName} {selectedArchive.records.biggestVictory.homeGoals}–{selectedArchive.records.biggestVictory.awayGoals} {selectedArchive.records.biggestVictory.awayClubName}</strong><span>Round {selectedArchive.records.biggestVictory.round}</span></article>}
+        {selectedArchive.playerAwards?.map((award) => <article key={award.id}><small>{award.award.toUpperCase()}</small><strong>{award.playerName}</strong><span>{award.clubName} · {award.goals}G · {award.assists}A · {award.performanceScore}/100</span></article>)}
+      </div>}
       <div className="league-legend">
         {league.automaticPromotion > 0 && <span><i className="legend-promotion" />Automatic promotion · top {league.automaticPromotion}</span>}
         {league.playoffPlaces > 0 && <span><i className="legend-playoff" />{league.playoffLabel}</span>}
         {league.relegationPlaces > 0 && <span><i className="legend-relegation" />Relegation · bottom {league.relegationPlaces}</span>}
         <span><i className="legend-current" />Your club</span>
       </div>
+      {selectedArchive && <details className="league-history-results"><summary><span>SEASON RESULTS</span><small>{selectedArchive.results?.length ?? 0} archived matches</small></summary>{selectedArchive.results?.length ? <><label>CLUB<select className="compact-select" aria-label="Choose a club's archived results" value={selectedResultsClubId} onChange={(event) => setResultsClubId(event.target.value)}>{archivedClubOptions.map((club) => <option value={club.id} key={club.id}>{club.name}</option>)}</select></label><div className="league-history-result-list">{selectedClubResults.map((result, index) => <div className="league-history-result" key={`${selectedArchive.season}-${result.round}-${index}`}><span>R{String(result.round).padStart(2, "0")}</span><strong><span>{result.home}</span><b>{result.homeGoals}–{result.awayGoals}</b><span>{result.away}</span></strong><small>{result.isHome ? "HOME" : "AWAY"}</small></div>)}</div></> : <p>Match results were not included in this saved table.</p>}</details>}
     </section>
-    <div className="table-note"><Lightbulb size={15} /><span>Every club plays each opponent home and away. End-of-season promotions include the listed playoff route; all division sizes are preserved.</span></div>
+    <div className="table-note"><Lightbulb size={15} /><span>{leagueIsActive ? "Every club plays each opponent home and away. End-of-season promotions include the listed playoff route; all division sizes are preserved." : "This country's competition is outside the active career simulation. Its historical tables and recorded scorelines are generated when opened."}</span></div>
   </>;
 }
 
-function Transfers({ career, setCareer, onPlayerProfile }: { career: Career; setCareer: (career: Career) => void; onPlayerProfile: (playerId: string) => void }) {
+function WorldDirectory({ career, selectedClubId, onSelectClub, onOpenArchive, onPlayerProfile }: { career: Career; selectedClubId: string | null; onSelectClub: (id: string) => void; onOpenArchive: (id: string) => void; onPlayerProfile: (id: string, restricted?: boolean) => void }) {
+  const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query.trim().toLocaleLowerCase());
+  const [directoryMode, setDirectoryMode] = useState<"Clubs" | "Players">("Clubs");
+  const [country, setCountry] = useState("All countries");
+  const [league, setLeague] = useState("All leagues");
+  const [rosterGroup, setRosterGroup] = useState<"First team" | "Academy">("First team");
+  const [page, setPage] = useState(0);
+  const [playerPage, setPlayerPage] = useState(0);
+  const [rosterQuery, setRosterQuery] = useState("");
+  const retiredPlayerIds = useMemo(() => new Set(career.retiredPlayerIds ?? []), [career.retiredPlayerIds]);
+  const directoryProfiles = useMemo(() => CLUB_OPTIONS.map((clubItem) => getClubDirectoryProfile(career, clubItem.id) ?? clubItem), [career.clubs]);
+  const countries = useMemo(() => [...new Set(directoryProfiles.map((clubItem) => clubItem.country))].sort((a, b) => a.localeCompare(b)), [directoryProfiles]);
+  const leagues = useMemo(() => [...ENGLISH_LEAGUES, ...WORLD_LEAGUES].filter((item, index, all) => all.findIndex((candidate) => candidate.id === item.id) === index), []);
+  const clubs = useMemo(() => directoryProfiles.filter((clubItem) =>
+    (country === "All countries" || clubItem.country === country)
+    && (league === "All leagues" || clubItem.leagueId === league)
+    && (!deferredQuery || `${clubItem.name} ${clubItem.city} ${clubItem.country} ${clubItem.leagueName} ${clubItem.region}`.toLocaleLowerCase().includes(deferredQuery)),
+  ), [directoryProfiles, country, league, deferredQuery]);
+  const selected = clubs.find((item) => item.id === selectedClubId) ?? directoryProfiles.find((item) => item.id === selectedClubId) ?? directoryProfiles.find((item) => item.id === career.clubId) ?? directoryProfiles[0];
+  const clubRows = selected && !clubs.slice(0, 120).some((item) => item.id === selected.id) ? [selected, ...clubs.slice(0, 119)] : clubs.slice(0, 120);
+  const worldPlayers = useMemo(() => directoryMode === "Players" ? searchWorldDatabase(deferredQuery, "All players", playerPage, 18, { excludePlayerIds: retiredPlayerIds }) : null, [directoryMode, deferredQuery, playerPage, retiredPlayerIds]);
+  const careerClub = selected ? career.clubs.find((item) => item.id === selected.id) : undefined;
+  const seed = selected ? [...selected.id].reduce((value, character) => (value * 31 + character.charCodeAt(0)) >>> 0, 7) : 0;
+  const groundNames = ["Riverside Ground", "Athletic Park", "Municipal Oval", "Foundry Lane", "North End Arena", "Union Field", "Harbour Park", "The Civic Ground", "Railway Stadium", "Old Town Park", "Valley Bowl", "The Meadow"];
+  const identityStyles = ["a close-knit neighbourhood club with deep local roots", "a city institution built around generations of matchday support", "a proud regional side shaped by its home district", "a modern football identity with a strong academy tradition", "a community club with a distinctive local following", "a historic sporting institution with ambitions beyond its postcode"];
+  const stadiumName = careerClub?.stadium.name ?? `${selected?.city ?? "City"} ${groundNames[seed % groundNames.length]}`;
+  const stadiumCapacity = careerClub?.stadium.capacity ?? selected?.capacity ?? 0;
+  const clubMilestones = useMemo(() => selected ? getClubHistoryHighlights(career, selected.id).slice(-6).reverse() : [], [career.clubs, career.preCareerHistorySeed, selected?.id]);
+  const clubManager = careerClub?.staff?.find((person) => person.role === "First-Team Manager");
+  const clubStory = selected ? `${selected.name} is a fictional club rooted in ${selected.city}, ${selected.country} — ${identityStyles[(seed >>> 5) % identityStyles.length]}. Its naming, colours and scale take cues from the place and its football culture while keeping the club and its people original.` : "Choose a club to explore its story.";
+  const rosterPage = useMemo(() => {
+    if (!selected) return { players: [] as WorldPlayerListing[], hasMore: false, total: 0 };
+    const roster = career.players.filter((player) => !player.retired && player.clubId === selected.id && (rosterGroup === "Academy" ? player.age < 21 : player.age >= 18 || player.squadLevel === "First team"));
+    if (roster.length) {
+      const filtered = roster.filter((player) => !rosterQuery || `${player.name} ${player.position} ${player.nationality ?? ""}`.toLocaleLowerCase().includes(rosterQuery.trim().toLocaleLowerCase()));
+      const pageSize = 18;
+      const worldCountry = WORLD_COUNTRIES.find((item) => item.country === selected.country);
+      return { players: filtered.slice(page * pageSize, (page + 1) * pageSize).map((player) => ({ id: player.id, name: player.name, age: player.age, position: player.position, nationality: player.nationality ?? selected.country, clubId: selected.id, clubName: selected.name, country: selected.country, continent: worldCountry?.continent ?? "Europe", leagueName: selected.leagueName, group: rosterGroup })), hasMore: (page + 1) * pageSize < filtered.length, total: filtered.length };
+    }
+    return listWorldPlayersForClub(selected.id, rosterGroup, rosterQuery, page, 18, retiredPlayerIds);
+  }, [career.players, selected?.id, rosterGroup, rosterQuery, page, retiredPlayerIds]);
+  const selectClub = (id: string) => { onSelectClub(id); setPage(0); setRosterQuery(""); };
+  return <>
+    <SectionHeading kicker="THE FOOTBALL WORLD" title="Club directory" detail={`${CLUB_OPTIONS.length.toLocaleString("en-GB")} fictional clubs · real-world cities · ${countries.length} countries. Explore each club, its ground and its first-team or academy players.`} action={<span className="clubhouse-city"><Globe size={15} /> CLUB & PLAYER INDEX</span>} />
+    <section className={`world-directory-tools panel ${directoryMode === "Players" ? "is-player-search" : ""}`}><div className="world-directory-mode-tabs" role="group" aria-label="Search club or player database"><button type="button" className={directoryMode === "Clubs" ? "selected" : ""} aria-pressed={directoryMode === "Clubs"} onClick={() => setDirectoryMode("Clubs")}>Clubs & grounds</button><button type="button" className={directoryMode === "Players" ? "selected" : ""} aria-pressed={directoryMode === "Players"} onClick={() => { setDirectoryMode("Players"); setPlayerPage(0); }}>Players · {WORLD_PLAYER_COUNT.toLocaleString("en-GB")}</button></div><div className="world-directory-search"><Search size={16} /><input aria-label={directoryMode === "Clubs" ? "Search clubs worldwide" : "Search players worldwide"} value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); setPlayerPage(0); }} placeholder={directoryMode === "Clubs" ? "Search clubs, cities, countries or leagues" : "Search 200,000 players by name, club or country"} /></div>{directoryMode === "Clubs" && <><label>COUNTRY<select aria-label="Filter clubs by country" value={country} onChange={(event) => { setCountry(event.target.value); setPage(0); }}><option>All countries</option>{countries.map((item) => <option key={item}>{item}</option>)}</select></label><label>LEAGUE<select aria-label="Filter clubs by league" value={league} onChange={(event) => { setLeague(event.target.value); setPage(0); }}><option>All leagues</option>{leagues.map((item) => <option value={item.id} key={`${item.id}-${item.country}`}>{item.name} · {item.country}</option>)}</select></label><span className="world-directory-count">{clubs.length.toLocaleString("en-GB")} CLUBS</span></>}{directoryMode === "Players" && <span className="world-directory-count">{(worldPlayers?.total ?? 0).toLocaleString("en-GB")} PLAYERS</span>}</section>
+    {directoryMode === "Players" ? <section className="panel world-global-player-results"><div className="world-directory-list-head"><span>GLOBAL PLAYER SEARCH</span><small>RATINGS HIDDEN UNTIL SCOUTED</small></div>{worldPlayers?.players.map((player) => <article className="world-roster-player" key={player.id}><PlayerPortrait id={player.id} name={player.name} age={player.age} /><button type="button" className="player-profile-link" onClick={() => onPlayerProfile(player.id, true)}>{player.name}</button><span>{player.position} · {player.age}</span><span>{player.clubName} · {player.country}</span><button type="button" className="world-player-open" title={`Open ${player.name}'s profile`} aria-label={`Open ${player.name}'s profile`} onClick={() => onPlayerProfile(player.id, true)}><ChevronRight size={14} /></button></article>)}{!worldPlayers?.players.length && <div className="world-roster-empty">No players match this search.</div>}<div className="world-roster-pagination"><span>Page {playerPage + 1} · {worldPlayers?.total.toLocaleString("en-GB") ?? 0} players</span><div><button type="button" className="button button-secondary button-small" onClick={() => setPlayerPage((value) => Math.max(0, value - 1))} disabled={playerPage === 0}>Previous</button><button type="button" className="button button-secondary button-small" onClick={() => setPlayerPage((value) => value + 1)} disabled={!worldPlayers?.hasMore}>Next</button></div></div></section> : <div className="world-directory-layout"><section className="panel world-club-list"><div className="world-directory-list-head"><span>CLUBS & CITIES</span><small>SELECT A PROFILE</small></div>{clubRows.map((item) => <button type="button" className={`world-club-row ${selected?.id === item.id ? "selected" : ""}`} key={item.id} onClick={() => selectClub(item.id)}><ClubCrest club={{ shortName: item.id, colors: item.colors }} size="small" /><span><strong>{item.name}</strong><small>{item.city} · {item.country}</small></span><ChevronRight size={14} /></button>)}{clubs.length > 120 && <p className="world-club-list-note">Showing the first 120 matches. Narrow your search to find more.</p>}{clubs.length === 0 && <p className="world-club-list-note">No clubs match those filters. Your selected club remains pinned at the top.</p>}</section>
+      {selected && <section className="panel world-club-profile">
+        <div className="world-club-profile-head"><ClubCrest club={{ shortName: selected.id, colors: selected.colors }} size="large" /><div><p className="eyebrow">{selected.country.toUpperCase()} · {selected.leagueName.toUpperCase()}</p><h2>{selected.name}</h2><span>{selected.city} · {selected.region}</span></div><span className="world-club-reputation">REP <b>{careerClub?.reputation ?? selected.reputation}</b></span></div>
+        <p className="world-club-story">{careerClub?.bio ?? clubStory}</p>
+        <div className="world-club-facts"><article><small>HOME GROUND</small><strong>{stadiumName}</strong></article><article><small>CAPACITY</small><strong>{stadiumCapacity.toLocaleString("en-GB")}</strong></article><article><small>GROUND CHARACTER</small><strong>{stadiumCapacity >= 45_000 ? "Major city arena" : stadiumCapacity >= 18_000 ? "Established all-seater" : stadiumCapacity >= 7_000 ? "Compact town ground" : "Community football ground"}</strong></article></div>
+        <div className="world-club-detail-grid">
+          <article className="world-club-detail-card"><p className="eyebrow">GROUND PROFILE</p><h3>{careerClub?.stadium.architecture ?? (stadiumCapacity >= 45_000 ? "Major city arena" : stadiumCapacity >= 18_000 ? "Established town ground" : "Community ground")} · {careerClub?.stadium.siteSetting ?? selected.region}</h3>
+            {careerClub ? <><div className="world-ground-detail-grid"><span><small>ROOF</small><b>{careerClub.stadium.roof}</b></span><span><small>STAND TIERS · N / E / S / W</small><b>{careerClub.stadium.standTiers ? `${careerClub.stadium.standTiers.north} · ${careerClub.stadium.standTiers.east} · ${careerClub.stadium.standTiers.south} · ${careerClub.stadium.standTiers.west}` : `${careerClub.stadium.tiers} · ${careerClub.stadium.tiers} · ${careerClub.stadium.tiers} · ${careerClub.stadium.tiers}`}</b></span><span><small>EXECUTIVE SUITES</small><b>{careerClub.stadium.boxes.toLocaleString("en-GB")}</b></span><span><small>PITCH</small><b>{careerClub.stadium.pitchSurface ?? "Natural grass"} · {careerClub.stadium.pitchQuality}%</b></span></div><div className="world-ground-seat-swatches" aria-label="Stand seat colours">{(["north", "east", "south", "west"] as const).map((side) => <span key={side} title={`${side} stand seating`} style={{ background: careerClub.stadium.standSeatColors?.[side] ?? selected.colors[0] }} />)}</div></> : <p className="muted">{stadiumCapacity.toLocaleString("en-GB")} seats · {stadiumCapacity >= 18_000 ? "fully roofed professional ground" : stadiumCapacity >= 7_000 ? "compact town venue" : "small local ground"}. Its detailed stadium model is available when the club enters an active career world.</p>}
+          </article>
+          <article className="world-club-detail-card"><p className="eyebrow">CLUB HISTORY</p><h3>{careerClub?.foundedYear ? `Founded ${careerClub.foundedYear}` : `Founded ${selected.foundedYear ?? "in the local era"}`}</h3>{clubMilestones.length ? <div className="world-club-history-list">{clubMilestones.map((moment) => <div key={`${moment.year}-${moment.title}`}><b>{moment.year}</b><span><strong>{moment.title}</strong><small>{moment.detail}</small></span></div>)}</div> : <p className="muted">The club's archive is being established.</p>}</article>
+          {careerClub && <article className="world-club-detail-card"><p className="eyebrow">PEOPLE & PARTNERS</p><h3>{clubManager?.name ?? "First-team manager"}</h3><span>{clubManager ? `${clubManager.experience} years · ${clubManager.focus}` : "Manager profile not in this career file"}</span><div className="world-club-partner"><small>LEAD PARTNER</small><strong>{careerClub.sponsor || "Independent club"}</strong><span>{careerClub.sponsorAnnual ? `${MONEY(careerClub.sponsorAnnual)} annual club income` : "No lead sponsorship recorded"}</span></div></article>}
+        </div>
+        <div className="world-club-design-note"><span className="eyebrow">CLUB IDENTITY</span><span>The city and country are real; club identities remain original. This profile uses the club's own saved identity and history.</span></div>
+        <div className="world-club-archive-action"><span>Explore this club’s records, honours and season history.</span><button type="button" className="button button-secondary button-small" onClick={() => onOpenArchive(selected.id)}><Archive size={14} /> Open {selected.name} archive</button></div>
+        <div className="world-roster-toolbar"><div><p className="eyebrow">SQUAD FILE</p><h3>{rosterGroup === "First team" ? "First team" : "Academy pathway"}</h3></div><div className="world-roster-tabs" role="group" aria-label="Choose squad group">{(["First team", "Academy"] as const).map((group) => <button type="button" key={group} className={rosterGroup === group ? "selected" : ""} onClick={() => { setRosterGroup(group); setPage(0); }}>{group}</button>)}</div></div>
+        <div className="world-roster-search"><Search size={14} /><input aria-label="Search players at this club" value={rosterQuery} onChange={(event) => { setRosterQuery(event.target.value); setPage(0); }} placeholder="Find a player by name or position" /></div>
+        <div className="world-roster-caption"><span>{rosterPage.total.toLocaleString("en-GB")} players in this club file</span><span>Ratings require a scouting report</span></div>
+        <div className="world-roster-list">{rosterPage.players.map((player) => <article className="world-roster-player" key={player.id}><PlayerPortrait id={player.id} name={player.name} age={player.age} /><button type="button" className="player-profile-link" onClick={() => onPlayerProfile(player.id, player.clubId !== career.clubId)}>{player.name}</button><span>{player.position} · {player.age}</span><span>{player.nationality}</span><button type="button" className="world-player-open" title={`Open ${player.name}'s profile`} aria-label={`Open ${player.name}'s profile`} onClick={() => onPlayerProfile(player.id, player.clubId !== career.clubId)}><ChevronRight size={14} /></button></article>)}</div>
+        {!rosterPage.players.length && <div className="world-roster-empty">No players match this search.</div>}
+        <div className="world-roster-pagination"><span>Page {page + 1} · {rosterPage.total.toLocaleString("en-GB")} players</span><div><button type="button" className="button button-secondary button-small" onClick={() => setPage((value) => Math.max(0, value - 1))} disabled={page === 0}>Previous</button><button type="button" className="button button-secondary button-small" onClick={() => setPage((value) => value + 1)} disabled={!rosterPage.hasMore}>Next</button></div></div>
+      </section>}
+    </div>}
+  </>;
+}
+
+function Transfers({ career, setCareer, onPlayerProfile, onClubProfile }: { career: Career; setCareer: (career: Career) => void; onPlayerProfile: (playerId: string) => void; onClubProfile: (clubId: string) => void }) {
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
   const [notice, setNotice] = useState("");
+  const [areaNotice, setAreaNotice] = useState("");
   const [offers, setOffers] = useState<Record<string, string>>({});
   const [transferPlayerId, setTransferPlayerId] = useState<string | null>(null);
   const [loanPlayerId, setLoanPlayerId] = useState<string | null>(null);
@@ -1815,21 +2541,56 @@ function Transfers({ career, setCareer, onPlayerProfile }: { career: Career; set
   const [positionFilter, setPositionFilter] = useState<Position | "Any">("Any");
   const [ageFilter, setAgeFilter] = useState("Any age");
   const [countryFilter, setCountryFilter] = useState("All countries");
+  const [valueFilter, setValueFilter] = useState("Any value");
+  const [areaScope, setAreaScope] = useState<AreaScoutingScope>("region");
+  const [areaTargetId, setAreaTargetId] = useState("");
+  const [areaPosition, setAreaPosition] = useState<Position | "Any">("Any");
+  const [areaRole, setAreaRole] = useState<TacticalRole | "Any">("Any");
+  const [areaAgeBand, setAreaAgeBand] = useState<AreaScoutingAgeBand>("Any age");
   const [page, setPage] = useState(0);
   const club = getClub(career);
+  const retiredPlayerIds = useMemo(() => new Set(career.retiredPlayerIds ?? []), [career.retiredPlayerIds]);
   const ageRange = ageFilter === "Under 18" ? { minAge: 5, maxAge: 17 } : ageFilter === "18–21" ? { minAge: 18, maxAge: 21 } : ageFilter === "22–26" ? { minAge: 22, maxAge: 26 } : ageFilter === "27+" ? { minAge: 27, maxAge: 99 } : {};
-  const criteria = { position: positionFilter, country: countryFilter, ...ageRange };
+  const reportValues = useMemo(() => (career.scoutingReports ?? []).filter((report) => report.managerId === career.id || report.clubId === career.clubId), [career.scoutingReports, career.id, career.clubId]);
+  const valueBounds = TRANSFER_VALUE_BANDS.find((band) => band.label === valueFilter);
+  const matchesValue = (amount: number) => !valueBounds || (amount >= valueBounds.min && amount < valueBounds.max);
+  const knownValueIds = useMemo(() => new Set(valueFilter === "Any value" ? [] : reportValues.filter((report) => report.marketValue >= (valueBounds?.min ?? 0) && report.marketValue < (valueBounds?.max ?? Number.POSITIVE_INFINITY)).map((report) => report.playerId)), [reportValues, valueFilter, valueBounds?.min, valueBounds?.max]);
+  const areaTargets = areaScope === "academy"
+    ? career.clubs.map((item) => ({ id: item.id, label: `${item.name} Academy · ${item.country}` })).sort((first, second) => first.label.localeCompare(second.label))
+    : areaScope === "region"
+      ? [...new Map(career.clubs.map((item) => [`${item.country}::${item.region}`, { id: `${item.country}::${item.region}`, label: `${item.region} · ${item.country}` }])).values()].sort((first, second) => first.label.localeCompare(second.label))
+      : areaScope === "continent"
+        ? [...new Set(WORLD_COUNTRIES.map((item) => item.continent))].map((continent) => ({ id: continent, label: continent }))
+        : areaScope === "nation"
+          ? WORLD_COUNTRIES.map((item) => ({ id: item.country, label: item.country }))
+          : [...ENGLISH_LEAGUES.map((item) => ({ id: item.id, label: `${item.name} · England` })), ...WORLD_LEAGUES.map((item) => ({ id: item.id, label: `${item.name} · ${item.country}` }))];
+  const activeAreaTarget = areaTargets.find((item) => item.id === areaTargetId) ?? areaTargets[0];
+  const activeAreaExpertise = activeAreaTarget ? getAreaScoutingRegionalExpertise(career, areaScope, activeAreaTarget.id) : 0;
+  const areaRoleOptions = areaPosition === "Any"
+    ? [...new Set(([
+      ...getPlayerRoleOptions({ position: "GK" }),
+      ...getPlayerRoleOptions({ position: "DEF" }),
+      ...getPlayerRoleOptions({ position: "MID" }),
+      ...getPlayerRoleOptions({ position: "FWD" }),
+    ]))]
+    : getPlayerRoleOptions({ position: areaPosition });
+  const areaAssignments = career.areaScoutingAssignments ?? [];
+  const shortlistedPlayers = (career.scoutingShortlistPlayerIds ?? []).map((id) => career.players.find((player) => player.id === id) ?? getWorldPlayerDetails(id)).filter((player): player is NonNullable<typeof player> => Boolean(player));
+  const shortlistedIds = new Set(career.scoutingShortlistPlayerIds ?? []);
+  const criteria = { position: positionFilter, country: countryFilter, ...ageRange, includePlayerIds: valueFilter === "Any value" ? undefined : knownValueIds, excludePlayerIds: retiredPlayerIds };
+  const knownReports = reportValues.length;
   const localPlayers = career.players.filter((player) => {
-    if (player.age < 16 || player.clubId === career.clubId) return false;
+    if (player.retired || player.age < 16 || player.clubId === career.clubId) return false;
     if (positionFilter !== "Any" && player.position !== positionFilter) return false;
     if (ageRange.minAge !== undefined && player.age < ageRange.minAge) return false;
     if (ageRange.maxAge !== undefined && player.age > ageRange.maxAge) return false;
     const playerClub = player.clubId ? getClub(career, player.clubId) : null;
     if (countryFilter !== "All countries" && (playerClub?.country ?? "England") !== countryFilter) return false;
+    if (valueFilter !== "Any value") { const report = getScoutingReport(career, player.id); if (!report || !matchesValue(report.marketValue)) return false; }
     return !deferredQuery || `${player.name} ${player.position} ${player.nationality ?? ""} ${playerClub?.name ?? "Free agent"}`.toLowerCase().includes(deferredQuery.toLowerCase());
   }).sort((a, b) => a.name.localeCompare(b.name));
   const localPageSize = 18;
-  const worldPage = useMemo(() => filter === "Career clubs" ? null : searchWorldDatabase(deferredQuery, filter, page, localPageSize, criteria), [deferredQuery, filter, page, positionFilter, ageFilter, countryFilter]);
+  const worldPage = useMemo(() => filter === "Career clubs" ? null : searchWorldDatabase(deferredQuery, filter, page, localPageSize, criteria), [deferredQuery, filter, page, positionFilter, ageFilter, countryFilter, valueFilter, knownValueIds, retiredPlayerIds]);
   const localPage = filter === "Career clubs" ? localPlayers.slice(page * localPageSize, (page + 1) * localPageSize) : [];
   const listings: WorldPlayerListing[] = filter === "Career clubs"
     ? localPage.map((player) => {
@@ -1837,12 +2598,11 @@ function Transfers({ career, setCareer, onPlayerProfile }: { career: Career; set
       const country = playerClub?.country ?? player.nationality ?? "England";
       const geography = WORLD_COUNTRIES.find((entry) => entry.country === country);
       const league = playerClub ? [...ENGLISH_LEAGUES, ...WORLD_LEAGUES].find((entry) => entry.id === playerClub.leagueId) : null;
-      return { id: player.id, name: player.name, age: player.age, position: player.position, nationality: player.nationality ?? "English", clubId: playerClub?.id ?? null, clubName: playerClub?.name ?? "Free agent", country, continent: geography?.continent ?? "Europe", leagueName: league?.name ?? "Free agency", group: playerClub ? "First team" : "Free agent" };
+      return { id: player.id, name: player.name, gender: "male", age: player.age, position: player.position, role: (player.role ?? getPlayerRoleOptions(player)[0]) as TacticalRole, nationality: player.nationality ?? "English", clubId: playerClub?.id ?? null, clubName: playerClub?.name ?? "Free agent", country, continent: geography?.continent ?? "Europe", region: playerClub?.region ?? country, leagueName: league?.name ?? "Free agency", group: playerClub ? "First team" : "Free agent" };
     })
     : worldPage?.players ?? [];
   const hasMore = filter === "Career clubs" ? (page + 1) * localPageSize < localPlayers.length : Boolean(worldPage?.hasMore);
   const resultCount = filter === "Career clubs" ? localPlayers.length : worldPage?.total ?? worldGroupCount(filter);
-  const knownReports = (career.scoutingReports ?? []).filter((report) => report.managerId === career.id || report.clubId === career.clubId).length;
   const worldTransfers = (career.transferHistory ?? []).slice(-6).reverse();
   const makeOffer = (playerId: string) => setTransferPlayerId(playerId);
   const commissionReport = (playerId: string) => {
@@ -1850,42 +2610,90 @@ function Transfers({ career, setCareer, onPlayerProfile }: { career: Career; set
     if (next === career) setNotice("The club needs more available funds, or this player already has a report.");
     else { setCareer(next); setNotice("Assessment commissioned. Your scout needs five game days before ratings and valuation are unlocked."); }
   };
+  const commissionAreaReport = () => {
+    if (!activeAreaTarget) { setAreaNotice("Choose an academy, region, continent, nation or league to assign your scouts."); return; }
+    const cost = getAreaScoutingCost(career, areaScope, activeAreaTarget.id);
+    if (club.balance < cost) { setAreaNotice(`The club needs ${MONEY(cost)} available to fund this scouting assignment.`); return; }
+    const next = startAreaScouting(career, areaScope, activeAreaTarget.id, { position: areaPosition, role: areaRole, ageBand: areaAgeBand });
+    if (next === career) { setAreaNotice("This area is already being assessed or the scouting brief is no longer valid."); return; }
+    setCareer(next);
+    setAreaNotice(`${activeAreaTarget.label} added to the scouting schedule. The results will arrive after the assignment period.`);
+  };
+  const toggleShortlist = (playerId: string) => {
+    const next = toggleScoutingShortlist(career, playerId);
+    if (next === career) { setAreaNotice("The scouting shortlist is full or this player is no longer available."); return; }
+    const isSaved = (career.scoutingShortlistPlayerIds ?? []).includes(playerId);
+    setCareer(next);
+    setAreaNotice(isSaved ? "Player removed from your scouting shortlist." : "Player saved to your manager scouting shortlist.");
+  };
   const signAcademyPlayer = (playerId: string) => {
     const next = signYouthPlayer(career, playerId);
     if (next === career) setNotice("The academy cannot complete this registration with the available balance.");
     else { setCareer(next); setNotice("The scouted prospect has joined the academy pathway."); }
   };
+  const invitePlayerToTrial = (playerId: string) => {
+    const next = startPlayerTrial(career, playerId);
+    if (next === career) setNotice("The player is not available for trial, or the club cannot cover the trial costs.");
+    else { setCareer(next); setNotice("Trial started. The coaching and scouting staff will file a report when the assessment ends."); }
+  };
   return <>
     <SectionHeading kicker="RECRUITMENT" title="World player database" detail={`Search ${WORLD_PLAYER_COUNT.toLocaleString("en-GB")} players across ${WORLD_PLAYER_COUNTRIES.length} countries. Filter by position, age and nation, then commission a report before ability and potential are revealed.`} action={<div className="budget-pill"><Wallet size={15} /><span>TRANSFER BUDGET</span><strong>{MONEY(club.transferBudget)}</strong></div>} />
     <div className="world-database-intro"><div className="database-emblem"><Search size={20} /></div><div><p className="eyebrow">GLOBAL SCOUTING NETWORK</p><strong>{WORLD_PLAYER_COUNT.toLocaleString("en-GB")} players · {WORLD_PLAYER_COUNTRIES.length} countries · clubs, academies and free agents</strong><span>Identity is visible to every club. Ability, potential and market value are revealed only after a scout report.</span></div><div className="scout-file-count"><strong>{knownReports}</strong><span>reports in your manager file</span></div></div>
-    <section className="panel transfer-window-panel"><div className="transfer-window-heading"><div><p className="eyebrow">AROUND THE WORLD · SEASON {career.season}</p><h2>Transfers & contract renewals</h2><span>Clubs recruit after the season, free agents find new homes and completed deals stay in the archive.</span></div><strong>{worldTransfers.length}<small>RECENT MOVES</small></strong></div>{worldTransfers.length ? <div className="transfer-window-list">{worldTransfers.map((transfer) => <article key={transfer.id}><span className="transfer-window-avatar">{transfer.playerName.split(" ").map((part) => part[0]).slice(0, 2).join("").toUpperCase()}</span><div><small>{transfer.fromClubName} <i>→</i> {transfer.toClubName}</small><strong>{transfer.playerName}</strong><span>Season {transfer.season} · {transfer.fee ? MONEY(transfer.fee) : "Free transfer"}</span></div><RefreshCw size={15} /></article>)}</div> : <div className="transfer-window-empty"><RefreshCw size={16} />The first AI window opens at the end of this season. Every club has its own budget, squad needs and contract list.</div>}</section>
+    <section className="panel area-scouting-desk">
+      <div className="area-scouting-heading"><div><p className="eyebrow">RECRUITMENT NETWORK</p><h2>Scout an area</h2><span>Choose where to scout and what tactical profile to find. Scout ability and regional knowledge change the report time and reach; player ratings still require an individual assessment.</span></div><Globe size={20} /></div>
+      <div className="area-scouting-crew"><span>LEAD SCOUT · {activeAreaTarget?.label ?? "CHOOSE A TARGET"}</span><strong>{getAreaScoutingCrew(career).name}</strong><small>{getAreaScoutingCrew(career).ability} ability · {activeAreaExpertise}/24 regional fit · up to {getAreaScoutingLeadLimit(career, undefined, activeAreaExpertise)} player leads · {getAreaScoutingCrew(career).id ? "Staff & Board assignment" : "manager-led network"}</small></div>
+      <div className="area-scouting-controls">
+        <label>ASSIGNMENT<select className="field-select" aria-label="Choose a scouting assignment type" value={areaScope} onChange={(event) => { setAreaScope(event.target.value as AreaScoutingScope); setAreaTargetId(""); }}><option value="academy">Club academy · {getAreaScoutingDuration(career, "academy", areaScope === "academy" ? activeAreaExpertise : 0)} days</option><option value="region">Region · {getAreaScoutingDuration(career, "region", areaScope === "region" ? activeAreaExpertise : 0)} days</option><option value="continent">Continent · {getAreaScoutingDuration(career, "continent", areaScope === "continent" ? activeAreaExpertise : 0)} days</option><option value="nation">Nation · {getAreaScoutingDuration(career, "nation", areaScope === "nation" ? activeAreaExpertise : 0)} days</option><option value="league">League · {getAreaScoutingDuration(career, "league", areaScope === "league" ? activeAreaExpertise : 0)} days</option></select></label>
+        <label>TARGET<select className="field-select" aria-label="Choose a scouting target" value={activeAreaTarget?.id ?? ""} onChange={(event) => setAreaTargetId(event.target.value)}>{areaTargets.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
+        <label>AGE BAND<select className="field-select" aria-label="Choose a scouting age band" value={areaAgeBand} onChange={(event) => setAreaAgeBand(event.target.value as AreaScoutingAgeBand)}>{(Object.keys(AREA_SCOUTING_AGE_BANDS) as AreaScoutingAgeBand[]).map((band) => <option key={band} value={band}>{band}</option>)}</select></label>
+        <label>POSITION<select className="field-select" aria-label="Choose a scouting position brief" value={areaPosition} onChange={(event) => { setAreaPosition(event.target.value as Position | "Any"); setAreaRole("Any"); }}><option value="Any">Any position</option>{(["GK", "DEF", "MID", "FWD"] as const).map((position) => <option key={position} value={position}>{position}</option>)}</select></label>
+        <label>TACTICAL ROLE<select className="field-select" aria-label="Choose a tactical role for the scouting brief" value={areaRole} onChange={(event) => setAreaRole(event.target.value as TacticalRole | "Any")}><option value="Any">Any role</option>{areaRoleOptions.map((role) => <option key={role} value={role}>{role}</option>)}</select></label>
+        <div className="area-scouting-price"><small>SCOUTING · {MONEY(getAreaScoutingTravelCost(career, areaScope, activeAreaTarget?.id))} TRAVEL</small><strong>{MONEY(getAreaScoutingCost(career, areaScope, activeAreaTarget?.id))}</strong></div>
+        <button type="button" className="button button-primary" onClick={commissionAreaReport} disabled={!activeAreaTarget}>Assign scouts <ChevronRight size={14} /></button>
+      </div>
+      {areaNotice && <div className="inline-notice"><Check size={15} />{areaNotice}<button onClick={() => setAreaNotice("")}><X size={13} /></button></div>}
+      <div className="area-scouting-list">{areaAssignments.slice(0, 6).map((assignment) => {
+        const days = getAreaScoutingDaysRemaining(career, assignment);
+        const resultPlayers = assignment.status === "Complete" ? assignment.resultPlayerIds.slice(0, 6).map((id) => getWorldPlayerDetails(id)).filter((player): player is NonNullable<typeof player> => Boolean(player)) : [];
+        const brief = assignment.tacticalRole && assignment.tacticalRole !== "Any" ? assignment.tacticalRole : assignment.playerPosition && assignment.playerPosition !== "Any" ? `${assignment.playerPosition} players` : "Any profile";
+        const ageBrief = assignment.ageBand && assignment.ageBand !== "Any age" ? ` · ${assignment.ageBand}` : "";
+        return <article className="area-scouting-row" key={assignment.id}><span className={`area-scouting-status ${assignment.status === "Complete" ? "complete" : ""}`}>{assignment.status === "Complete" ? <Check size={14} /> : <Clock3 size={14} />}</span><div><strong>{assignment.targetLabel}</strong><small>{assignment.scope} · {brief}{ageBrief} · {assignment.scoutName ?? "Club scouting network"} ({assignment.scoutAbility ?? 50}) · regional fit {assignment.scoutRegionalExpertise ?? 0}/24 · {assignment.status === "Complete" ? `${assignment.resultPlayerIds.length} player leads ready` : `${days} game days remaining · due ${pageDate(assignment.availableDate)}`}</small>{resultPlayers.length > 0 && <div className="area-scouting-player-links">{resultPlayers.map((player) => <span className="area-scouting-lead" key={player.id}><button type="button" onClick={() => onPlayerProfile(player.id)}>{player.name} · {player.position} · {player.role} · {player.age}</button><button type="button" className="area-scouting-shortlist" aria-label={`${shortlistedIds.has(player.id) ? "Remove" : "Add"} ${player.name} ${shortlistedIds.has(player.id) ? "from" : "to"} shortlist`} aria-pressed={shortlistedIds.has(player.id)} onClick={() => toggleShortlist(player.id)}><Star size={12} />{shortlistedIds.has(player.id) ? "Saved" : "Shortlist"}</button></span>)}</div>}</div><span>{assignment.status}</span></article>;
+      })}{!areaAssignments.length && <p className="area-scouting-empty">No area assignments yet. Choose a target above to build your recruitment map.</p>}</div>
+    </section>
+    {shortlistedPlayers.length > 0 && <section className="panel scouting-shortlist-panel"><div className="card-heading"><div><p className="eyebrow">RECRUITMENT FILE · {shortlistedPlayers.length} / 40</p><h2>Scouting shortlist</h2></div><Star size={16} /></div><p>Players you have flagged from area reports stay here across calendar advances and save/load.</p><div className="scouting-shortlist-list">{shortlistedPlayers.map((player) => <article key={player.id}><button type="button" className="scouting-shortlist-player" onClick={() => onPlayerProfile(player.id)}><strong>{player.name}</strong><span>{player.position} · {player.role ?? "Role to assess"} · age {player.age}</span></button><button type="button" className="scouting-shortlist-remove" aria-label={`Remove ${player.name} from shortlist`} onClick={() => toggleShortlist(player.id)}><X size={14} /></button></article>)}</div></section>}
+    <section className="panel transfer-window-panel"><div className="transfer-window-heading"><div><p className="eyebrow">AROUND THE WORLD · SEASON {career.season}</p><h2>Transfers & contract renewals</h2><span>Clubs recruit after the season, free agents find new homes and completed deals stay in the archive.</span></div><strong>{worldTransfers.length}<small>RECENT MOVES</small></strong></div>{worldTransfers.length ? <div className="transfer-window-list">{worldTransfers.map((transfer) => <article key={transfer.id}><span className="transfer-window-avatar">{transfer.playerName.split(" ").map((part) => part[0]).slice(0, 2).join("").toUpperCase()}</span><div><small>{transfer.fromClubId && <button type="button" className="text-button" onClick={() => onClubProfile(transfer.fromClubId!)}>{transfer.fromClubName}</button>} <i>→</i> <button type="button" className="text-button" onClick={() => onClubProfile(transfer.toClubId)}>{transfer.toClubName}</button></small><strong>{transfer.playerName}</strong><span>Season {transfer.season} · {transfer.fee ? MONEY(transfer.fee) : "Free transfer"}</span></div><RefreshCw size={15} /></article>)}</div> : <div className="transfer-window-empty"><RefreshCw size={16} />The first AI window opens at the end of this season. Every club has its own budget, squad needs and contract list.</div>}</section>
     <section className="panel market-panel world-market-panel">
       <div className="panel-toolbar world-market-toolbar"><div className="market-heading"><div><p className="eyebrow">PLAYER DIRECTORY</p><h2>{filter === "Career clubs" ? "Career clubs" : filter}</h2></div><span>{resultCount.toLocaleString("en-GB")} matching players</span></div><div className="market-search"><Search size={15} /><input aria-label="Search players" placeholder="Name, club, country or position" value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} /></div></div>
       <div className="database-filters">{(["All players", "First team", "Academy", "Free agent", "Career clubs"] as const).map((option) => <button key={option} className={filter === option ? "selected" : ""} onClick={() => { setFilter(option); setPage(0); }}>{option}{option !== "Career clubs" && <small>{worldGroupCount(option).toLocaleString("en-GB")}</small>}</button>)}</div>
-      <div className="player-directory-filters"><label>POSITION<select aria-label="Filter players by position" value={positionFilter} onChange={(event) => { setPositionFilter(event.target.value as Position | "Any"); setPage(0); }}><option value="Any">Any position</option>{(["GK", "DEF", "MID", "FWD"] as const).map((position) => <option key={position}>{position}</option>)}</select></label><label>AGE<select aria-label="Filter players by age" value={ageFilter} onChange={(event) => { setAgeFilter(event.target.value); setPage(0); }}><option>Any age</option><option>Under 18</option><option>18–21</option><option>22–26</option><option>27+</option></select></label><label>COUNTRY<select aria-label="Filter players by country" value={countryFilter} onChange={(event) => { setCountryFilter(event.target.value); setPage(0); }}><option>All countries</option>{WORLD_PLAYER_COUNTRIES.map((country) => <option key={country}>{country}</option>)}</select></label></div>
+      <div className="player-directory-filters"><label>POSITION<select aria-label="Filter players by position" value={positionFilter} onChange={(event) => { setPositionFilter(event.target.value as Position | "Any"); setPage(0); }}><option value="Any">Any position</option>{(["GK", "DEF", "MID", "FWD"] as const).map((position) => <option key={position}>{position}</option>)}</select></label><label>AGE<select aria-label="Filter players by age" value={ageFilter} onChange={(event) => { setAgeFilter(event.target.value); setPage(0); }}><option>Any age</option><option>Under 18</option><option>18–21</option><option>22–26</option><option>27+</option></select></label><label>COUNTRY<select aria-label="Filter players by country" value={countryFilter} onChange={(event) => { setCountryFilter(event.target.value); setPage(0); }}><option>All countries</option>{WORLD_PLAYER_COUNTRIES.map((country) => <option key={country}>{country}</option>)}</select></label><label>KNOWN MARKET VALUE<select aria-label="Filter players by scouted market value" value={valueFilter} onChange={(event) => { setValueFilter(event.target.value); setPage(0); }}><option>Any value</option>{TRANSFER_VALUE_BANDS.slice(1).map((band) => <option key={band.label}>{band.label}</option>)}</select></label></div>{valueFilter !== "Any value" && <p className="transfer-value-filter-note">Market-value filters show players with a completed report in your manager or club scouting file.</p>}
       {notice && <div className="inline-notice"><Check size={15} />{notice}<button onClick={() => setNotice("")}><X size={13} /></button></div>}
       <div className="database-results">{listings.map((listing) => {
         const report = getScoutingReport(career, listing.id);
         const assignment = getScoutingAssignment(career, listing.id);
+        const trial = getPlayerTrial(career, listing.id);
+        const trialDays = trial ? getPlayerTrialDaysRemaining(career, trial) : 0;
         const scoutingDays = getScoutingDaysRemaining(career, listing.id);
         const inClub = career.players.some((player) => player.id === listing.id && player.clubId === club.id);
         const scoutingCost = getScoutingCost(career, listing.id);
         const registrationFee = 8_000 + listing.age * 3_500 + club.academyLevel * 4_000;
         const isFree = listing.group === "Free agent";
+        const canTrial = isFree && listing.clubId === null && listing.age >= 5 && listing.age <= 20;
         const availablePlayer = career.players.find((player) => player.id === listing.id);
-        const value = report?.marketValue ?? availablePlayer?.value ?? 0;
+        const value = report?.marketValue ?? 0;
         const alreadyLoaned = (career.playerLoans ?? []).some((loan) => loan.playerId === listing.id && loan.status === "Active");
         const canLoan = Boolean(availablePlayer?.clubId && report && listing.age >= 16 && !alreadyLoaned);
         return <article className="database-player" key={listing.id}>
-          <PlayerPortrait id={listing.id} name={listing.name} />
+          <PlayerPortrait id={listing.id} name={listing.name} age={listing.age} />
           <span className={`player-position position-${listing.position.toLowerCase()}`}>{listing.position.slice(0, 1)}</span>
           <div className="database-player-main"><div className="database-player-title"><button className="player-profile-link" onClick={() => onPlayerProfile(listing.id)}>{listing.name}</button><span>{listing.age} yrs · {listing.nationality}</span></div><div className="database-player-origin"><span>{listing.clubName}</span><i>·</i><span>{listing.country}</span><i>·</i><span>{listing.group}</span></div></div>
           <div className="database-player-report">{report ? <><strong>ABILITY {report.currentAbility}<b>·</b> POTENTIAL {report.potential}</strong><span>{formatPlayerValue(report.marketValue)} market value</span><small>{report.clubId === club.id ? "MANAGER + CLUB FILE" : "MANAGER FILE"} · S{report.season} MD{report.round}</small></> : assignment ? <><strong className="scouting-in-progress">ASSESSMENT IN PROGRESS</strong><span>Ability and potential remain hidden</span><small>{scoutingDays} GAME DAY{scoutingDays === 1 ? "" : "S"} LEFT · DUE {pageDate(assignment.availableDate)}</small></> : <><strong className="ratings-hidden">ABILITY ? <b>·</b> POTENTIAL ?</strong><span>Scout to reveal ratings</span><small>Not yet assessed</small></>}</div>
           <div className="database-player-action">
             {inClub && <span className="signed-player-label">YOUR SQUAD</span>}
             {!inClub && alreadyLoaned && <span className="signed-player-label">ON LOAN</span>}
+            {!inClub && !alreadyLoaned && trial?.status === "In progress" && <button className="button button-small button-secondary" disabled>Trial · {trialDays}d</button>}
             {!inClub && !alreadyLoaned && assignment && <button className="button button-small button-secondary" disabled>Assessing · {scoutingDays}d</button>}
-            {!inClub && !alreadyLoaned && !assignment && !report && <button className="button button-small button-primary" onClick={() => commissionReport(listing.id)} disabled={club.balance < scoutingCost}>Scout · {MONEY(scoutingCost)}</button>}
+            {!inClub && !alreadyLoaned && trial?.status !== "In progress" && !assignment && !report && canTrial && <button className="button button-small button-primary" onClick={() => invitePlayerToTrial(listing.id)}>Invite to trial</button>}
+            {!inClub && !alreadyLoaned && trial?.status !== "In progress" && !assignment && !report && !canTrial && <button className="button button-small button-primary" onClick={() => commissionReport(listing.id)} disabled={club.balance < scoutingCost}>Scout · {MONEY(scoutingCost)}</button>}
             {!inClub && !alreadyLoaned && report && listing.age < 18 && <><button className="button button-small button-secondary" onClick={() => signAcademyPlayer(listing.id)} disabled={club.balance < registrationFee}>Invite · {MONEY(registrationFee)}</button>{canLoan && <button className="button button-small button-secondary" onClick={() => setLoanPlayerId(listing.id)}>Loan offer</button>}</>}
             {!inClub && !alreadyLoaned && report && listing.age >= 18 && <><label className="database-offer-label">{isFree ? "No fee" : "Your offer"}<input aria-label={`Offer for ${listing.name}`} className="offer-input" type="number" min="0" step="10000" disabled={isFree} value={isFree ? 0 : offers[listing.id] ?? value} onChange={(event) => setOffers({ ...offers, [listing.id]: event.target.value })} /></label><button className="button button-small button-secondary" disabled={Number(offers[listing.id] ?? (isFree ? 0 : value)) > club.transferBudget} onClick={() => makeOffer(listing.id)}>{isFree ? "Sign player" : "Make offer"}</button>{canLoan && <button className="button button-small button-secondary" onClick={() => setLoanPlayerId(listing.id)}>Loan offer</button>}</>}
           </div>
@@ -1904,6 +2712,8 @@ function Academy({ career, setCareer, onPlayerProfile, setView }: { career: Care
   const club = getClub(career);
   const youth = getAcademyPlayers(career);
   const candidates = getYouthCandidates(career);
+  const localPathwayEffects = getLocalFootballPathwayEffects(club, career.season);
+  const expectedIntake = 8 + club.academyLevel + (club.stadium.academyCampusLevel ?? 0) + (club.stadium.youthStadiumLevel ?? 0) + localPathwayEffects.intakePlayers;
   const [notice, setNotice] = useState("");
   const [stageFilter, setStageFilter] = useState<"All" | SquadLevel>("All");
   const pathway: { level: SquadLevel; age: string; name: string; phase: string; description: string }[] = [
@@ -1916,7 +2726,8 @@ function Academy({ career, setCareer, onPlayerProfile, setView }: { career: Care
   const stages = [...pathway, { level: "First team" as const, age: "18+", name: "First team", phase: "SENIOR FOOTBALL", description: "Earn a place in the senior squad" }];
   const seniorCount = career.players.filter((player) => player.clubId === career.clubId && (player.age >= 21 || player.squadLevel === "First team")).length;
   const counts = stages.map((stage) => ({ ...stage, count: stage.level === "First team" ? seniorCount : youth.filter((player) => player.squadLevel === stage.level).length }));
-  const visiblePlayers = stageFilter === "All" ? youth : youth.filter((player) => player.squadLevel === stageFilter);
+  const seniorPlayers = career.players.filter((player) => player.clubId === career.clubId && (player.age >= 21 || player.squadLevel === "First team"));
+  const visiblePlayers = stageFilter === "All" ? [...youth, ...seniorPlayers] : stageFilter === "First team" ? seniorPlayers : youth.filter((player) => player.squadLevel === stageFilter);
   const signProspect = (player: Player) => {
     const result = signYouthPlayer(career, player.id);
     if (result === career) setNotice(`${player.name} is still available, but the club cannot cover the academy registration fee.`);
@@ -1927,18 +2738,40 @@ function Academy({ career, setCareer, onPlayerProfile, setView }: { career: Care
     if (result === career) setNotice(`The club needs ${MONEY(getScoutingCost(career, player.id))} available to complete the report.`);
     else { setCareer(result); setNotice(`${player.name} enters a five-day scouting assessment. Ratings unlock when the report is filed.`); }
   };
+  const trialProspect = (player: Player) => {
+    const result = startPlayerTrial(career, player.id);
+    if (result === career) setNotice(`${player.name} is unavailable for a trial, or the club cannot cover its costs.`);
+    else { setCareer(result); setNotice(`${player.name} begins a timed trial. The staff report will unlock their ability and potential.`); }
+  };
+  const investInLocalPathway = (id: (typeof LOCAL_FOOTBALL_PROGRAMMES)[number]["id"]) => {
+    const fee = getLocalFootballProgrammeInvestmentCost(club, id, career.season);
+    const next = developLocalFootballProgramme(career, id);
+    if (next === career) setNotice(club.balance < fee ? `The club needs ${MONEY(fee)} available for the build and first year of delivery.` : "This pathway is already at its highest level.");
+    else {
+      const programme = LOCAL_FOOTBALL_PROGRAMMES.find((entry) => entry.id === id)!;
+      setCareer(next);
+      setNotice(`${programme.shortName} is now level ${getLocalFootballProgrammeLevel(getClub(next), id)}. The first year of community delivery is funded.`);
+    }
+  };
+  const restartLocalPathways = () => {
+    const next = fundLocalFootballPathways(career);
+    if (next === career) setNotice(`Keep ${MONEY(localPathwayEffects.annualCost)} available to fund this season's community delivery.`);
+    else { setCareer(next); setNotice("Local coaching and recruitment pathways are funded for the rest of this season."); }
+  };
   const trainingFor = (player: Player) => player.squadLevel === "Foundation" || player.squadLevel === "Academy"
     ? ["Fundamentals", "Technical", "Tactical", "Rest"]
     : ["Technical", "Tactical", "Physical", player.position === "GK" ? "Goalkeeping" : "Finishing", "Balanced", "Rest"];
   const stageLabel = (player: Player) => stages.find((stage) => stage.level === player.squadLevel)?.name ?? player.squadLevel ?? "Academy";
   const eligibleForPromotion = (player: Player) => (player.squadLevel === "U18" && player.age >= 16) || (player.squadLevel === "Reserves" && player.age >= 18);
   const promotionLabel = (player: Player) => player.squadLevel === "U18" ? "Promote to reserves" : "Promote to first team";
+  const renderPlayerCard = (player: Player) => <article className="youth-player-card" key={player.id}><div className="youth-player-top"><PlayerPortrait id={player.id} name={player.name} age={player.age} /><div className="youth-name"><button className="player-profile-link" onClick={() => onPlayerProfile(player.id)}>{player.name}</button><small>{player.nationality ?? "English"} · Age {player.age} · {stageLabel(player)}</small></div><span className="ovr-badge">{player.overall}</span></div><div className="youth-growth"><div><span>Potential</span><strong>{player.potential}</strong></div><div className="tiny-progress"><i style={{ width: `${Math.min(100, Math.round(player.overall / Math.max(player.potential, 1) * 100))}%` }} /></div><span className="youth-potential-label">{player.potential - player.overall} growth points</span></div><div className="youth-actions"><label>Individual programme<select className="compact-select" value={player.trainingFocus} onChange={(event) => setCareer(setYouthTraining(career, player.id, event.target.value))}>{trainingFor(player).map((option) => <option key={option}>{option}</option>)}</select></label>{eligibleForPromotion(player) ? <button className="button button-secondary button-small" onClick={() => { const next = promoteYouth(career, player.id); setCareer(next); setNotice(next === career ? "This player is not eligible for the next pathway step yet." : `${player.name} advances to the next squad group.`); }}>{promotionLabel(player)}</button> : player.squadLevel === "First team" ? <span className="academy-contract">Senior squad member</span> : <span className="academy-contract">{player.age >= 16 ? "Scholarship agreement" : "Youth development registration"}</span>}</div><div className="academy-player-foot"><span>{player.age < 13 ? "FOUNDATION TRAINING" : player.age < 16 ? "YOUTH DEVELOPMENT" : player.age < 18 ? "SCHOLARSHIP PHASE" : "PROFESSIONAL DEVELOPMENT"}</span><span>RAPPORT {player.managerRapport ?? 55}</span></div></article>;
   return <><SectionHeading kicker="THE PLAYER PATHWAY" title="Youth academy" detail="A club-built route from first football to first-team minutes, with individual development at every step." action={<span className="clubhouse-city"><GraduationCap size={16} /> ACADEMY LEVEL {club.academyLevel}</span>} />
     <section className="academy-pathway-hero"><div className="academy-pathway-heading"><div><p className="eyebrow">ONE PATH THROUGH THE CLUB</p><h2>Build a player, season by season</h2></div><span>{youth.length} registered prospects</span></div><div className="academy-stage-track">{counts.map((stage, index) => <article className={`academy-stage-card stage-${stage.level.toLowerCase().replaceAll(" ", "-")}`} key={stage.level}><div className="academy-stage-top"><span>{String(index + 1).padStart(2, "0")}</span><strong>{stage.count}</strong></div><small>{stage.phase}</small><h3>{stage.name}</h3><p>{stage.description}</p><div className="stage-age-line"><span>AGES {stage.age}</span><i /></div></article>)}</div><p className="academy-phase-note">Academy ages follow the club’s development phases: foundation learning, youth development and professional development. An early registration is not a senior contract.</p></section>
-    <div className="academy-layout"><section className="panel academy-roster"><div className="card-heading"><div><p className="eyebrow">REGISTERED PLAYERS</p><h2>{visiblePlayers.length} in this development group</h2></div><GraduationCap size={18} /></div>{notice && <div className="inline-notice"><Check size={15} />{notice}<button aria-label="Dismiss message" onClick={() => setNotice("")}><X size={13} /></button></div>}<div className="academy-stage-filters">{(["All", ...stages.map((stage) => stage.level)] as ("All" | SquadLevel)[]).map((level) => <button key={level} className={stageFilter === level ? "selected" : ""} onClick={() => setStageFilter(level)}>{level === "All" ? "All ages" : stages.find((stage) => stage.level === level)?.name}</button>)}</div>
-      {visiblePlayers.length ? <div className="youth-player-list">{visiblePlayers.map((player) => <article className="youth-player-card" key={player.id}><div className="youth-player-top"><PlayerPortrait id={player.id} name={player.name} /><div className="youth-name"><button className="player-profile-link" onClick={() => onPlayerProfile(player.id)}>{player.name}</button><small>{player.nationality ?? "English"} · Age {player.age} · {stageLabel(player)}</small></div><span className="ovr-badge">{player.overall}</span></div><div className="youth-growth"><div><span>Potential</span><strong>{player.potential}</strong></div><div className="tiny-progress"><i style={{ width: `${Math.min(100, Math.round(player.overall / Math.max(player.potential, 1) * 100))}%` }} /></div><span className="youth-potential-label">{player.potential - player.overall} growth points</span></div><div className="youth-actions"><label>Individual programme<select className="compact-select" value={player.trainingFocus} onChange={(event) => setCareer(setYouthTraining(career, player.id, event.target.value))}>{trainingFor(player).map((option) => <option key={option}>{option}</option>)}</select></label>{eligibleForPromotion(player) ? <button className="button button-secondary button-small" onClick={() => { const next = promoteYouth(career, player.id); setCareer(next); setNotice(next === career ? "This player is not eligible for the next pathway step yet." : `${player.name} advances to the next squad group.`); }}>{promotionLabel(player)}</button> : player.squadLevel === "First team" ? <span className="academy-contract">Senior squad member</span> : <span className="academy-contract">{player.age >= 16 ? "Scholarship agreement" : "Youth development registration"}</span>}</div><div className="academy-player-foot"><span>{player.age < 13 ? "FOUNDATION TRAINING" : player.age < 16 ? "YOUTH DEVELOPMENT" : player.age < 18 ? "SCHOLARSHIP PHASE" : "PROFESSIONAL DEVELOPMENT"}</span><span>RAPPORT {player.managerRapport ?? 55}</span></div></article>)}</div> : <div className="academy-empty"><GraduationCap size={22} /><strong>No players in this age band yet</strong><span>Scouting and future intakes will add prospects to the pathway.</span></div>}
+    <section className="panel local-pathway-panel"><div className="local-pathway-heading"><div><p className="eyebrow">FOOTBALL IN THE COMMUNITY</p><h2>Build a local route into the academy</h2><p>Develop links from first touches at five years old through regional football and into your youth teams.</p></div><div className="local-pathway-status"><span className={localPathwayEffects.active ? "pathway-funded" : "pathway-paused"}>{localPathwayEffects.active ? "PROGRAMMES FUNDED" : localPathwayEffects.annualCost ? "FUNDING NEEDED" : "READY TO BUILD"}</span><strong>{expectedIntake} players</strong><small>expected next intake</small></div></div><div className="local-pathway-grid">{LOCAL_FOOTBALL_PROGRAMMES.map((programme, index) => { const level = getLocalFootballProgrammeLevel(club, programme.id); const fee = getLocalFootballProgrammeInvestmentCost(club, programme.id, career.season); const canUpgrade = level < 3; const impactLevel = Math.max(level, 1); const intake = programme.intakePerLevel * impactLevel; const potential = programme.potentialPerLevel * impactLevel; return <article className={`local-pathway-card pathway-card-${index + 1}`} key={programme.id}><div className="local-pathway-card-top"><span className="pathway-index">0{index + 1}</span><span className={level ? "pathway-active-tag" : "pathway-idle-tag"}>{level ? `LEVEL ${level} / 3` : "NOT ESTABLISHED"}</span></div><h3>{programme.name}</h3><p>{programme.description}</p><div className="pathway-level-meter" aria-label={`${level} of 3 levels complete`}>{[1, 2, 3].map((step) => <i className={step <= level ? "filled" : ""} key={step} />)}</div><div className="pathway-impact"><span>{level ? "CURRENT ACADEMY EFFECT" : "EFFECT PER LEVEL"}</span><strong>{intake > 0 ? `+${intake} intake place${intake === 1 ? "" : "s"}` : `+${potential.toFixed(1)} potential`}</strong><small>{programme.earlyGrowthPerLevel ? `+${Math.round(programme.earlyGrowthPerLevel * impactLevel * 100)}% early development` : `${potential.toFixed(1)} average intake potential`}</small></div><div className="pathway-investment"><span>{canUpgrade ? level ? "NEXT EXPANSION" : "ESTABLISH & FUND YEAR 1" : "ANNUAL DELIVERY"}</span><strong>{MONEY(canUpgrade ? fee : level * programme.annualCost)}</strong></div><button type="button" className="button button-secondary button-wide" disabled={!canUpgrade || club.balance < fee} onClick={() => investInLocalPathway(programme.id)}>{canUpgrade ? level ? "Expand local network" : "Establish pathway" : "Maximum reach established"}</button></article>; })}</div><div className="local-pathway-footer"><div><strong>Annual delivery budget</strong><span>{localPathwayEffects.annualCost ? `${MONEY(localPathwayEffects.annualCost)} · charged each new season` : "No recurring community costs yet"}</span>{localPathwayEffects.annualCost > 0 && !localPathwayEffects.active && <button type="button" className="button button-secondary button-small" disabled={club.balance < localPathwayEffects.annualCost} onClick={restartLocalPathways}>Fund delivery · {MONEY(localPathwayEffects.annualCost)}</button>}</div><p>{localPathwayEffects.active ? "This season’s programmes are funded. Delivery develops early training and strengthens the quality and size of the next annual intake." : localPathwayEffects.annualCost ? "Pathway benefits are paused until the yearly delivery budget is funded. Use the funding action to restart delivery this season, or keep enough cash for the automatic new-season charge." : "Each upgrade includes first-year coaching and community delivery. Future annual costs are shown here and funded automatically at season rollover."}</p></div></section>
+    <div className="academy-layout"><section className="panel academy-roster"><div className="card-heading"><div><p className="eyebrow">REGISTERED PLAYERS</p><h2>{stageFilter === "All" ? `${visiblePlayers.length} across the full pathway` : `${visiblePlayers.length} in ${stages.find((stage) => stage.level === stageFilter)?.name ?? "this group"}`}</h2></div><GraduationCap size={18} /></div>{notice && <div className="inline-notice"><Check size={15} />{notice}<button aria-label="Dismiss message" onClick={() => setNotice("")}><X size={13} /></button></div>}<div className="academy-stage-filters">{(["All", ...stages.map((stage) => stage.level)] as ("All" | SquadLevel)[]).map((level) => <button key={level} className={stageFilter === level ? "selected" : ""} onClick={() => setStageFilter(level)}>{level === "All" ? "All ages" : stages.find((stage) => stage.level === level)?.name}</button>)}</div>
+      {stageFilter === "All" ? <div className="academy-age-groups">{stages.map((stage, index) => { const groupPlayers = stage.level === "First team" ? seniorPlayers : youth.filter((player) => player.squadLevel === stage.level); return <details className={`academy-age-group stage-${stage.level.toLowerCase().replaceAll(" ", "-")}`} key={stage.level}><summary><span className="academy-group-index">{String(index + 1).padStart(2, "0")}</span><span className="academy-group-title"><strong>{stage.name}</strong><small>AGES {stage.age} · {stage.phase}</small></span><span className="academy-group-count">{groupPlayers.length} {groupPlayers.length === 1 ? "player" : "players"}</span><ChevronDown size={15} /></summary>{groupPlayers.length ? <div className="youth-player-list">{groupPlayers.map(renderPlayerCard)}</div> : <div className="academy-group-empty">No registered players in this age group.</div>}</details>; })}</div> : visiblePlayers.length ? <div className="youth-player-list academy-filtered-list">{visiblePlayers.map(renderPlayerCard)}</div> : <div className="academy-empty"><GraduationCap size={22} /><strong>No players in this age band yet</strong><span>Scouting and future intakes will add prospects to the pathway.</span></div>}
       <div className="table-footer"><span>Training carries on each matchday.</span><span>Age, potential, development plan and squad level shape a player’s progress.</span></div>
-    </section><aside className="panel academy-investment"><div className="card-heading"><div><p className="eyebrow">RECRUITMENT & FACILITIES</p><h2>Find the next prospect</h2></div><Search size={18} /></div><div className="academy-highlight"><strong>{candidates.length} unattached prospects</strong><p>Scout a prospect before their ability and potential are revealed. A young player begins on development registration; scholarship terms arrive at 16.</p></div>{candidates.length ? <div className="academy-candidate-list">{candidates.slice(0, 6).map((player) => { const fee = 8_000 + player.age * 3_500 + club.academyLevel * 4_000; const report = getScoutingReport(career, player.id); const assignment = getScoutingAssignment(career, player.id); const days = getScoutingDaysRemaining(career, player.id); const reportCost = getScoutingCost(career, player.id); return <article className="academy-candidate" key={player.id}><PlayerPortrait id={player.id} name={player.name} /><div><button className="player-profile-link" onClick={() => onPlayerProfile(player.id)}>{player.name}</button><small>{player.nationality ?? "English"} · Age {player.age} · {stageLabel(player)}</small><span>{report ? <>Potential <b>{report.potential}</b> · OVR {report.currentAbility}</> : assignment ? `Report due ${pageDate(assignment.availableDate)} · ${days} days remaining` : "Ability and potential unknown"}</span></div>{report ? <button className="button button-secondary button-small" onClick={() => signProspect(player)} disabled={club.balance < fee}>{MONEY(fee)} · Sign</button> : assignment ? <button className="button button-secondary button-small" disabled>Assessing · {days}d</button> : <button className="button button-primary button-small" onClick={() => scoutProspect(player)} disabled={club.balance < reportCost}>Scout · {MONEY(reportCost)}</button>}</article>; })}</div> : <div className="academy-empty academy-candidate-empty"><Check size={19} /><strong>Scout pool clear</strong><span>New youth prospects arrive each season.</span></div>}<div className="academy-invest-divider"><p className="eyebrow">ACADEMY STANDARD</p><div className="academy-invest-stat"><span>Next intake</span><strong>{2 + club.academyLevel} players</strong><small>Arrives at the end of each season · programme level {club.academyLevel}/20</small></div><button type="button" className="button button-secondary button-wide" onClick={() => setView("stadium")}><Building2 size={15} /> Manage academy investment in Club Facilities</button></div><p className="muted academy-footnote">Facility investment is managed in one place. Individual plans, age and match experience shape development.</p></aside></div>
+    </section><aside className="panel academy-investment"><div className="card-heading"><div><p className="eyebrow">RECRUITMENT & FACILITIES</p><h2>Find the next prospect</h2></div><Search size={18} /></div><div className="academy-highlight"><strong>{candidates.length} unattached prospects</strong><p>Scout a prospect before their ability and potential are revealed. A young player begins on development registration; scholarship terms arrive at 16.</p></div>{candidates.length ? <div className="academy-candidate-list">{candidates.slice(0, 6).map((player) => { const fee = 8_000 + player.age * 3_500 + club.academyLevel * 4_000; const report = getScoutingReport(career, player.id); const assignment = getScoutingAssignment(career, player.id); const trial = getPlayerTrial(career, player.id); const days = getScoutingDaysRemaining(career, player.id); const trialDays = trial ? getPlayerTrialDaysRemaining(career, trial) : 0; const reportCost = getScoutingCost(career, player.id); return <article className="academy-candidate" key={player.id}><PlayerPortrait id={player.id} name={player.name} age={player.age} /><div><button className="player-profile-link" onClick={() => onPlayerProfile(player.id)}>{player.name}</button><small>{player.nationality ?? "English"} · Age {player.age} · {stageLabel(player)}</small><span>{report ? <>Potential <b>{report.potential}</b> · OVR {report.currentAbility}</> : assignment ? `Report due ${pageDate(assignment.availableDate)} · ${days} days remaining` : "Ability and potential unknown"}</span></div>{report ? <button className="button button-secondary button-small" onClick={() => signProspect(player)} disabled={club.balance < fee}>{MONEY(fee)} · Sign</button> : trial?.status === "In progress" ? <button className="button button-secondary button-small" disabled>Trial · {trialDays}d</button> : assignment ? <button className="button button-secondary button-small" disabled>Assessing · {days}d</button> : <div className="academy-trial-actions"><button className="button button-primary button-small" onClick={() => trialProspect(player)} disabled={club.balance < (player.age < 18 ? 750 : 2_000)}>Trial</button><button className="button button-secondary button-small" onClick={() => scoutProspect(player)} disabled={club.balance < reportCost}>Scout · {MONEY(reportCost)}</button></div>}</article>; })}</div> : <div className="academy-empty academy-candidate-empty"><Check size={19} /><strong>Scout pool clear</strong><span>New youth prospects arrive each season.</span></div>}<div className="academy-invest-divider"><p className="eyebrow">ACADEMY STANDARD</p><div className="academy-invest-stat"><span>Baseline annual intake</span><strong>{expectedIntake} players</strong><small>Academy level {club.academyLevel}/20 and funded pathways · up to 4 extra five-year-olds replace retirees</small></div><button type="button" className="button button-secondary button-wide" onClick={() => setView("stadium")}><Building2 size={15} /> Manage academy investment in Club Facilities</button></div><p className="muted academy-footnote">Facility investment is managed in one place. Individual plans, age and match experience shape development.</p></aside></div>
   </>;
 }
 function Commercial({ career, setCareer }: { career: Career; setCareer: (career: Career) => void }) {
@@ -1965,13 +2798,76 @@ function Finance({ career, setCareer }: { career: Career; setCareer: (career: Ca
   return <><SectionHeading kicker="CLUB ACCOUNTS" title="Finances & budget" detail="Keep the club healthy while investing in the team and the ground." action={<div className="balance-pill"><span>CURRENT BALANCE</span><strong>{MONEY(club.balance)}</strong></div>} /><div className="finance-metrics"><Metric icon={Banknote} label="Operating balance" value={MONEY(club.balance)} foot="Available club funds" accent /><Metric icon={Coins} label="Transfer budget" value={MONEY(club.transferBudget)} foot="Player acquisitions" /><Metric icon={Users} label="Weekly wages" value={MONEY(totalWages)} foot={`${MONEY(club.wageBudget)} wage budget`} /><Metric icon={Building2} label="Outstanding debt" value={MONEY(club.debt)} foot="Facility loans" /></div><div className="finance-grid"><section className="panel finance-ledger"><div className="card-heading"><div><p className="eyebrow">CASHFLOW</p><h2>Recent transactions</h2></div><span>GBP · LAST {ledger.length}</span></div><div className="ledger-list">{ledger.map((entry, index) => <div key={`${entry.date}-${entry.label}-${index}`} className="ledger-row"><span className={`ledger-icon ${entry.amount < 0 ? "outgoing" : "incoming"}`}>{entry.amount < 0 ? "−" : "+"}</span><div><strong>{entry.label}</strong><small>{entry.date}</small></div><b className={entry.amount < 0 ? "negative" : "positive"}>{MONEY(entry.amount)}</b></div>)}</div><div className="table-footer"><span>Transactions are recorded as your season advances.</span></div></section><section className="finance-side"><div className="panel sponsor-card"><div className="card-heading"><div><p className="eyebrow">COMMERCIAL PARTNER</p><h2>Sponsorship</h2></div><Megaphone size={17} /></div><div className="sponsor-current"><div className="sponsor-logo"><Star size={19} /></div><div><small>MAIN SHIRT SPONSOR</small><strong>{club.sponsor}</strong><span>{MONEY(club.sponsorAnnual)} per season</span></div></div>{club.sponsorOffer ? <div className="sponsor-offer"><div><span>NEW OFFER</span><strong>{club.sponsorOffer.name}</strong><small>{MONEY(club.sponsorOffer.annual)} per season</small></div><button className="button button-primary button-small" onClick={() => { setCareer(acceptSponsor(career)); setNotice("Sponsorship terms accepted."); }}>Accept offer</button></div> : <button className="button button-secondary button-wide" onClick={() => { setCareer(sponsorProposal(career)); setNotice("A new sponsor has made an offer."); }}>Negotiate a new deal</button>}{notice && <p className="sponsor-notice"><Check size={13} />{notice}</p>}</div><div className="panel loan-card"><div className="loan-head"><span className="loan-icon"><Banknote size={17} /></span><div><p className="eyebrow">FACILITY FINANCING</p><h2>Invest in growth</h2></div></div><p>Secure a £2.0m facility loan for stadium work. Repayments are made from matchday cashflow.</p><div className="loan-terms"><span><small>LOAN OFFER</small><strong>£2.0m</strong></span><span><small>TOTAL REPAYMENT</small><strong>£2.3m</strong></span><span><small>PER MATCHDAY</small><strong>£28.8k</strong></span></div><button className="button button-secondary button-wide" disabled={club.debt > 0} onClick={() => { const next = structuredClone(career); const nextClub = getClub(next); nextClub.balance += 2_000_000; nextClub.debt += 2_300_000; next.finance.unshift({ date: "Today", label: "Facility loan drawdown", amount: 2_000_000 }); setCareer(next); }}> {club.debt > 0 ? "Facility loan active" : "Request facility loan"}<Banknote size={15} /></button></div></section></div></>;
 }
 
-function KitShirt({ club, color, trim, pattern, sponsor, edition }: { club: Club; color: string; trim: string; pattern: KitPattern; sponsor: string; edition: string }) {
+function SupporterFinancePanel({ career, setCareer }: { career: Career; setCareer: (career: Career) => void }) {
+  const club = getClub(career);
+  const gate = estimateMatchdayGate(club);
+  const groups = club.supporterGroups ?? [];
+  const managerApproval = getSupporterApproval(club, "manager");
+  const ownershipApproval = getSupporterApproval(club, "ownership");
+  const referencePrice = getStandardTicketPrice(club.reputation);
+  const initiativeSeasons = club.supporterInitiativeSeasons ?? {};
+  return <section className="panel supporter-finance-panel">
+    <div className="supporter-finance-heading"><div><p className="eyebrow">THE PEOPLE AROUND THE CLUB</p><h2>Supporter generations</h2><p>Ticket demand reflects loyalty, age, local growth and what each group can afford.</p></div><Users size={20} /></div>
+    <div className="supporter-price-layout">
+      <div className="supporter-price-control"><label htmlFor="home-ticket-price">AVERAGE HOME TICKET <strong>{MONEY(gate.ticketPrice)}</strong></label><input id="home-ticket-price" aria-label="Average home ticket price" type="range" min={4} max={80} step={1} value={Math.round(gate.ticketPrice)} onChange={(event) => setCareer(setHomeTicketPrice(career, Number(event.target.value)))} /><div className="supporter-price-range"><span>£4 · Access price</span><span>£80 · Premium price</span></div><small>League reference {MONEY(referencePrice)} · weighted price sensitivity {gate.priceSensitivity}%</small></div>
+      <div className="supporter-gate-estimate"><span>NEXT HOME GATE ESTIMATE</span><strong>{MONEY(gate.gate)}</strong><small>{gate.attendance.toLocaleString("en-GB")} of {club.stadium.capacity.toLocaleString("en-GB")} seats · {gate.loyalty}% weighted loyalty</small></div>
+    </div>
+    <div className="supporter-approval-summary"><article><div><span>SUPPORT FOR THE MANAGER</span><strong>{managerApproval}%</strong></div><small>Results, team selection and the football on show</small><div className="supporter-approval-meter" role="meter" aria-label="Supporter approval of the manager" aria-valuenow={managerApproval} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${managerApproval}%` }} /></div></article><article><div><span>SUPPORT FOR OWNERSHIP</span><strong>{ownershipApproval}%</strong></div><small>Ticket access, investment and club direction</small><div className="supporter-approval-meter owner-approval-meter" role="meter" aria-label="Supporter approval of ownership" aria-valuenow={ownershipApproval} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${ownershipApproval}%` }} /></div></article></div>
+    <div className="supporter-group-grid">{groups.map((group) => <article className="supporter-group-card" key={group.id}><div><strong>{group.name}</strong><span>Average age {Math.round(group.averageAge)}</span></div><b>{group.followers.toLocaleString("en-GB")}</b><small>{group.loyalty}% loyalty · {group.priceSensitivity}% price sensitivity</small><div className="supporter-loyalty-meter"><span style={{ width: `${group.loyalty}%` }} /></div><div className="supporter-group-leadership"><span>Manager <b>{Math.round(group.managerApproval ?? club.supporterConfidence)}%</b></span><span>Owner <b>{Math.round(group.ownershipApproval ?? club.supporterConfidence)}%</b></span></div></article>)}</div>
+    <div className="supporter-programmes"><div className="supporter-programmes-heading"><div><p className="eyebrow">COMMUNITY & REACH</p><h3>Supporter programmes</h3></div><span>One programme of each type per season</span></div><div className="supporter-programme-grid">{SUPPORTER_INITIATIVES.map((initiative) => { const cost = getSupporterInitiativeCost(club, initiative.id); const delivered = initiativeSeasons[initiative.id] === career.season; return <article className={`supporter-programme-card${delivered ? " delivered" : ""}`} key={initiative.id}><div className="supporter-programme-top"><div><span>{initiative.audience}</span><h4>{initiative.name}</h4></div><b>{MONEY(cost)}</b></div><p>{initiative.description}</p><button type="button" className={`button ${delivered ? "button-primary" : "button-secondary"} button-small`} disabled={delivered || club.balance < cost} onClick={() => setCareer(fundSupporterInitiative(career, initiative.id))}>{delivered ? "Delivered this season" : club.balance < cost ? "Insufficient funds" : "Fund programme"}</button></article>; })}</div></div>
+    <p className="supporter-generation-note">Each season, younger supporters age into the regular crowd. Academy investment, community programmes and results help the next generation grow. Ticket demand updates after every programme.</p>
+  </section>;
+}
+
+function OwnershipOffice({ career, setCareer }: { career: Career; setCareer: (career: Career) => void }) {
+  const ownership = career.ownershipCareer;
+  const [marketClubId, setMarketClubId] = useState("");
+  const [managerSelections, setManagerSelections] = useState<Record<string, string>>({});
+  const [forecastClubId, setForecastClubId] = useState("portfolio");
+  if (!ownership) return null;
+  const holdings = ownership.ownedClubIds.map((id) => career.clubs.find((club) => club.id === id)).filter((club): club is NonNullable<typeof club> => Boolean(club));
+  const available = career.clubs.filter((club) => !ownership.ownedClubIds.includes(club.id)).sort((a, b) => getClubAcquisitionPrice(career, a.id) - getClubAcquisitionPrice(career, b.id));
+  const selectedId = available.some((club) => club.id === marketClubId) ? marketClubId : available[0]?.id ?? "";
+  const selectedClub = available.find((club) => club.id === selectedId);
+  const askingPrice = selectedClub ? getClubAcquisitionPrice(career, selectedClub.id) : 0;
+  const portfolioValue = holdings.reduce((sum, club) => sum + getClubMarketValue(career, club.id), 0);
+  const selectedForecastClubId = holdings.some((club) => club.id === forecastClubId) ? forecastClubId : "portfolio";
+  const forecastTargets = selectedForecastClubId === "portfolio" ? holdings : holdings.filter((club) => club.id === selectedForecastClubId);
+  const forecastSources = forecastTargets.map((club) => ({ club, years: getClubFinancialForecast(career, club.id, 10) }));
+  const financialForecast = Array.from({ length: 10 }, (_, index) => forecastSources.reduce((total, source) => {
+    const year = source.years[index];
+    return {
+      year: year?.year ?? 2026 + career.season - 1 + index,
+      income: total.income + (year?.income ?? 0),
+      expenditure: total.expenditure + (year?.expenditure ?? 0),
+      net: total.net + (year?.net ?? 0),
+      closingBalance: total.closingBalance + (year?.closingBalance ?? 0),
+      closingDebt: total.closingDebt + (year?.closingDebt ?? 0),
+    };
+  }, { year: 2026 + career.season - 1 + index, income: 0, expenditure: 0, net: 0, closingBalance: 0, closingDebt: 0 }));
+  const firstForecastYear = financialForecast[0];
+  const lastForecastYear = financialForecast[financialForecast.length - 1];
+  const totalForecastNet = financialForecast.reduce((sum, year) => sum + year.net, 0);
+  const managerCandidates = searchWorldStaff("", "First-Team Manager", "Available", 0, 300, career.staffChanges ?? {}).people.sort((a, b) => b.ability - a.ability || b.experience - a.experience);
+  return <>
+    <SectionHeading kicker="OWNERSHIP & GOVERNANCE" title="Owner's office" detail="Acquire clubs, invest separate owner capital and set the standards your managers must meet." action={<div className="balance-pill"><span>OWNER CAPITAL</span><strong>{MONEY(ownership.capital)}</strong></div>} />
+    <div className="owner-metrics"><Metric icon={Wallet} label="Owner capital" value={MONEY(ownership.capital)} foot="Separate from club finances" accent /><Metric icon={Building2} label="Portfolio value" value={MONEY(portfolioValue)} foot={`${holdings.length} club${holdings.length === 1 ? "" : "s"} under control`} /><Metric icon={Crown} label="Estimated net worth" value={MONEY(getOwnershipNetWorth(career))} foot="Capital plus current club valuations" /><Metric icon={Star} label="Owner reputation" value={`${ownership.reputation}/100`} foot="Moves with season objectives" /></div>
+    <section className="panel owner-finance-panel"><div className="owner-panel-heading"><div><p className="eyebrow">FINANCE & RISK</p><h2>Ten-year cash-flow outlook</h2><p>Compare projected income, spending, cash and debt before committing to a takeover or investment.</p></div><label className="owner-forecast-select">FORECAST SCOPE<select className="compact-select" value={selectedForecastClubId} onChange={(event) => setForecastClubId(event.target.value)}><option value="portfolio">Combined portfolio</option>{holdings.map((club) => <option key={club.id} value={club.id}>{club.name}</option>)}</select></label></div><div className="owner-finance-metrics"><article><span>YEAR 1 NET</span><strong className={firstForecastYear.net < 0 ? "negative" : "positive"}>{MONEY(firstForecastYear.net)}</strong></article><article><span>10-YEAR NET</span><strong className={totalForecastNet < 0 ? "negative" : "positive"}>{MONEY(totalForecastNet)}</strong></article><article><span>YEAR 10 CASH</span><strong>{MONEY(lastForecastYear.closingBalance)}</strong></article><article><span>YEAR 10 DEBT</span><strong>{MONEY(lastForecastYear.closingDebt)}</strong></article></div><div className="owner-finance-table-wrap"><table className="owner-finance-table"><caption className="sr-only">Projected annual cash flow for {selectedForecastClubId === "portfolio" ? "the combined ownership portfolio" : holdings.find((club) => club.id === selectedForecastClubId)?.name}</caption><thead><tr><th scope="col">YEAR</th><th scope="col">INCOME</th><th scope="col">EXPENDITURE</th><th scope="col">NET</th><th scope="col">CLOSING CASH</th><th scope="col">CLOSING DEBT</th></tr></thead><tbody>{financialForecast.map((year) => <tr key={year.year}><th scope="row">{year.year}</th><td>{MONEY(year.income)}</td><td>{MONEY(year.expenditure)}</td><td className={year.net < 0 ? "negative" : "positive"}>{MONEY(year.net)}</td><td>{MONEY(year.closingBalance)}</td><td>{MONEY(year.closingDebt)}</td></tr>)}</tbody></table></div><p className="owner-finance-note">Planning estimate: holds league position, squad and facilities steady, includes scheduled player-transfer instalments, and assumes 2% annual revenue and 3% wage inflation. Future transfers, borrowing and ownership decisions are not included.</p></section>
+    <section className="panel owner-manager-panel"><div className="owner-panel-heading"><div><p className="eyebrow">FOOTBALL LEADERSHIP</p><h2>Employ and dismiss managers</h2><p>Owner careers manage the club through appointments, budgets and facilities. The first-team manager runs the team on the pitch.</p></div><BriefcaseBusiness size={20} /></div><div className="owner-manager-grid">{holdings.map((club) => { const manager = club.staff?.find((person) => person.role === "First-Team Manager"); const selectedManager = managerSelections[club.id] && managerCandidates.some((person) => person.id === managerSelections[club.id]) ? managerSelections[club.id] : managerCandidates[0]?.id ?? ""; return <article className="owner-manager-card" key={club.id}><div><small>{club.city} · {club.leagueId.replaceAll("-", " ")}</small><strong>{club.name}</strong><span>{manager ? `${manager.name} · ${manager.experience} years · ${manager.focus}` : "Manager position vacant"}</span></div><label>Available manager<select className="compact-select" aria-label={`Choose a manager for ${club.name}`} value={selectedManager} onChange={(event) => setManagerSelections({ ...managerSelections, [club.id]: event.target.value })}><option value="">No available manager</option>{managerCandidates.map((person) => <option key={person.id} value={person.id}>{person.name} · {person.ability} ability · {person.focus}</option>)}</select></label><div className="owner-manager-actions"><button type="button" className="button button-secondary button-small" disabled={!selectedManager} onClick={() => setCareer(appointOwnerManager(career, club.id, selectedManager))}>{manager ? "Appoint replacement" : "Appoint manager"}</button><button type="button" className="button button-quiet button-small" disabled={!manager} onClick={() => setCareer(dismissOwnerManager(career, club.id))}>Dismiss manager</button></div></article>; })}</div></section>
+    <section className="panel owner-acquisition-panel"><div className="owner-panel-heading"><div><p className="eyebrow">TAKEOVER MARKET</p><h2>Acquire another club</h2><p>Purchase price reflects league income, ground, facilities, reputation and debt.</p></div><Crown size={20} /></div>{selectedClub ? <div className="owner-acquisition-control"><label className="owner-market-select">Available club<select className="field-select" value={selectedId} onChange={(event) => setMarketClubId(event.target.value)}>{available.map((club) => <option key={club.id} value={club.id}>{club.name} · {club.city}, {club.country} · {MONEY(getClubAcquisitionPrice(career, club.id))}</option>)}</select></label><div className="owner-price-readout"><span>CONTROLLING-STAKE PRICE</span><strong>{MONEY(askingPrice)}</strong><small>{selectedClub.stadium.capacity.toLocaleString("en-GB")} seats · {selectedClub.leagueId.replaceAll("-", " ")}</small></div><button type="button" className="button button-primary" disabled={ownership.capital < askingPrice} onClick={() => { const next = acquireOwnershipClub(career, selectedClub.id); if (next.ownershipCareer?.ownedClubIds.includes(selectedClub.id)) { setCareer(next); setMarketClubId(""); } }}>{ownership.capital < askingPrice ? "Capital below asking price" : "Complete takeover"}<Building2 size={15} /></button></div> : <p className="owner-market-empty">Every club in this career's active leagues is already in your portfolio.</p>}</section>
+    <div className="owner-holdings-heading"><div><p className="eyebrow">PORTFOLIO</p><h2>Clubs under your control</h2></div><span>{holdings.length} holding{holdings.length === 1 ? "" : "s"}</span></div>
+    <div className="owner-holdings-grid">{holdings.map((club) => { const table = getTable(career, club.leagueId); const position = Math.max(1, table.findIndex((row) => row.clubId === club.id) + 1); const target = ownership.mandates[club.id] ?? club.targetPosition; const valuation = getClubMarketValue(career, club.id); return <article className="panel owner-holding-card" key={club.id}><div className="owner-holding-top"><ClubCrest club={club} size="normal" /><div><p className="eyebrow">{club.city} · {club.country}</p><h3>{club.name}</h3><span>{club.leagueId.replaceAll("-", " ")} · {club.stadium.name}</span></div><strong className="owner-holding-value">{MONEY(valuation)}</strong></div><div className="owner-holding-stats"><span><small>LEAGUE POSITION</small><b>{position}{position === 1 ? "st" : position === 2 ? "nd" : position === 3 ? "rd" : "th"}</b></span><span><small>CLUB BALANCE</small><b>{MONEY(club.balance)}</b></span><span><small>DEBT</small><b>{MONEY(club.debt)}</b></span></div><label className="owner-mandate-label">Season mandate<select className="compact-select" value={target} onChange={(event) => setCareer(setOwnershipMandate(career, club.id, Number(event.target.value)))}>{Array.from({ length: getCurrentLeague({ ...career, clubId: club.id }).clubs }, (_, index) => <option key={index + 1} value={index + 1}>{index === 0 ? "Challenge for the title" : `Finish in the top ${index + 1}`}</option>)}</select></label><div className="owner-investment-actions"><span>INJECT CAPITAL</span>{[2_000_000, 10_000_000, 50_000_000].map((amount) => <button type="button" key={amount} className="button button-secondary button-small" disabled={ownership.capital < amount} onClick={() => setCareer(investOwnerCapital(career, club.id, amount))}>+{MONEY(amount)}</button>)}</div><button type="button" className="owner-sell-button" onClick={() => { if (window.confirm(`Sell your controlling stake in ${club.name} for around ${MONEY(Math.floor(valuation * 0.9 / 100_000) * 100_000)}?`)) setCareer(sellOwnershipClub(career, club.id)); }}>Sell controlling stake <span>Estimated proceeds {MONEY(Math.floor(valuation * 0.9 / 100_000) * 100_000)}</span></button></article>; })}</div>
+    <section className="panel owner-history-panel"><div className="owner-panel-heading"><div><p className="eyebrow">OWNERSHIP RECORD</p><h2>Decisions & season reviews</h2></div><Archive size={18} /></div>{ownership.history.length ? <div className="owner-history-list">{ownership.history.slice(0, 12).map((event) => <article key={event.id}><span className={`owner-event-marker owner-event-${event.kind.toLowerCase().replaceAll(" ", "-")}`} /><div><small>SEASON {event.season} · {event.kind.toUpperCase()} · {event.clubName}</small><strong>{event.title}</strong><p>{event.detail}</p></div><b className={event.amount < 0 ? "negative" : event.amount > 0 ? "positive" : ""}>{event.amount ? MONEY(event.amount) : "—"}</b></article>)}</div> : <p className="owner-market-empty">Acquisition, investment and yearly results will be recorded here.</p>}</section>
+  </>;
+}
+
+function KitShirt({ club, color, trim, pattern, sponsor, edition, details }: { club: Club; color: string; trim: string; pattern: KitPattern; sponsor: string; edition: string; details: KitDesignDetails }) {
   const id = club.id + "-" + edition.toLowerCase().replace(/\s+/g, "-");
   const shirt = "M61 24 43 31 22 38 7 69l29 15 12-16 2 82h80l2-82 12 16 29-15-15-31-21-7-18-7-11 13H72z";
   const brand = sponsor.trim().split(/\s+/).slice(0, 4).join(" ").toUpperCase().slice(0, 24) || club.shortName;
   const brandFontSize = brand.length > 18 ? 5.8 : brand.length > 13 ? 6.8 : 8.5;
   const brandWidth = Math.max(28, Math.min(100, brand.length * (brandFontSize * .57 + .45)));
-  return <svg viewBox="0 0 200 190" className="kit-shirt-illustration" role="img" aria-label={edition + " " + pattern.toLowerCase() + " performance shirt for " + club.name}>
+  return <svg viewBox="0 0 200 250" className="kit-shirt-illustration" role="img" aria-label={edition + " " + pattern.toLowerCase() + " performance kit for " + club.name}>
     <defs>
       <linearGradient id={"fabric-" + id} x1="0" y1="0" x2="1" y2="1"><stop stopColor={color} /><stop offset=".47" stopColor={color} /><stop offset="1" stopColor="#0b1412" stopOpacity=".4" /></linearGradient>
       <linearGradient id={"shine-" + id} x1="0" y1="0" x2="0.9" y2="1"><stop stopColor="#fff" stopOpacity=".24" /><stop offset=".34" stopColor="#fff" stopOpacity=".025" /><stop offset="1" stopColor="#07100e" stopOpacity=".25" /></linearGradient>
@@ -1980,7 +2876,7 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition }: { club: Club
       <clipPath id={"shirt-clip-" + id}><path d={shirt} /></clipPath>
       <filter id={"shadow-" + id} x="-25%" y="-20%" width="150%" height="160%"><feGaussianBlur stdDeviation="7" /></filter>
     </defs>
-    <ellipse cx="101" cy="166" rx="65" ry="10" fill="#000" opacity=".24" filter={"url(#shadow-" + id + ")"} />
+    <ellipse cx="101" cy="239" rx="65" ry="7" fill="#000" opacity=".24" filter={"url(#shadow-" + id + ")"} />
     <path d={shirt} transform="translate(0 5)" fill="#050b09" opacity=".42" />
     <path d={shirt} fill={"url(#fabric-" + id + ")"} stroke="#eaf3ed" strokeOpacity=".54" strokeWidth="1.5" />
     <g clipPath={"url(#shirt-clip-" + id + ")"}>
@@ -2002,25 +2898,39 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition }: { club: Club
       {pattern === "Shadow Gradient" && <path d={shirt} fill={"url(#fade-" + id + ")"} opacity=".92" />}
       {pattern === "Clean Block" && <g fill="none" stroke={trim} strokeWidth="2"><path d="M44 146h115" /><path d="M49 42h17M137 42h17" /></g>}
       {pattern === "Solid" && <path d="M47 146h108" stroke={trim} strokeWidth="4" />}
+      {details.sleeves === "Contrast cuffs" && <g fill={trim}><path d="m8 69 28 14-4 7L5 76z" /><path d="m164 83 28-14 3 7-27 14z" /></g>}
+      {details.sleeves === "Shoulder flashes" && <g fill={trim}><path d="m23 39 10-4 23 17-6 7z" /><path d="m143 52 23-17 10 4-27 20z" /></g>}
+      {details.sleeves === "Raglan seams" && <path d="M38 34 56 63m76-29-18 29" fill="none" stroke={trim} strokeWidth="2.2" opacity=".92" />}
       <path d={shirt} fill={"url(#shine-" + id + ")"} />
       <path d="M31 142h138" stroke="#07100e" strokeOpacity=".1" strokeWidth="1" />
     </g>
     <path d="M44 37 31 62m124-25 13 25M47 61 38 74m115-13 9 13" fill="none" stroke={trim} strokeWidth="3.5" />
-    <path d="M72 25q4 17 29 20 25-3 29-20" fill="#111b18" stroke={trim} strokeWidth="2.5" />
-    <path d="M80 28q6 10 21 11 15-1 21-11" fill="none" stroke="#f4f5ec" strokeOpacity=".31" strokeWidth="1" />
+    {details.collar === "Crew neck" && <><path d="M72 25q4 17 29 20 25-3 29-20" fill="#111b18" stroke={trim} strokeWidth="2.5" /><path d="M80 28q6 10 21 11 15-1 21-11" fill="none" stroke="#f4f5ec" strokeOpacity=".31" strokeWidth="1" /></>}
+    {details.collar === "V-neck" && <path d="M73 25q7 17 28 20 21-3 28-20l-10-4-18 15-18-15z" fill={trim} stroke="#f4f5ec" strokeOpacity=".34" strokeWidth="1.1" />}
+    {details.collar === "Polo collar" && <><path d="M72 24 88 21 101 34 114 21 130 24 127 33 111 42 101 36 91 42 75 33z" fill={trim} stroke="#f4f5ec" strokeOpacity=".36" strokeWidth="1.1" /><path d="M98 35 101 42 104 35v17h-6z" fill="#111b18" stroke={trim} strokeWidth=".8" /><circle cx="101" cy="45" r=".65" fill="#f5f0dc" /><circle cx="101" cy="50" r=".65" fill="#f5f0dc" /></>}
     <path d="M51 67v74m100-74v74" stroke="#f6f2df" strokeOpacity=".18" strokeWidth="1" />
     <path d="m58 55 12-5 10 7-4 17-15-1z" fill="#e8e6d8" stroke="#132019" strokeWidth="1.7" />
     <path d="m63 59 7-3 6 4-2 11-8 0z" fill={club.colors[0]} />
     <text x="96" y="99" textAnchor="middle" fill="#fff" stroke="#101714" strokeOpacity=".24" strokeWidth=".55" fontSize={brandFontSize} textLength={brandWidth} lengthAdjust="spacingAndGlyphs" fontFamily="Arial,sans-serif" fontWeight="800" letterSpacing=".25">{brand}</text>
     <path d="M67 106h58" stroke={trim} strokeOpacity=".7" strokeWidth="1.2" />
     <text x="96" y="134" textAnchor="middle" fill="#fff" fontSize="7" fontFamily="Arial,sans-serif" fontWeight="700" letterSpacing="1.2">{club.shortName}</text>
-    <text x="100" y="178" textAnchor="middle" fill="#c1cfc6" fontSize="7" fontFamily="monospace" letterSpacing="1.7">{edition.toUpperCase()} · {pattern.toUpperCase()}</text>
+    <path d="M54 162h92l-6 45q-18 8-39-2-20 10-41 2z" fill={details.shorts} stroke="#eaf3ed" strokeOpacity=".38" strokeWidth="1.2" />
+    <path d="M100 163v47m-43-4q19 5 39-4m6 0q20 9 39 4" fill="none" stroke={trim} strokeOpacity=".72" strokeWidth="1.5" />
+    <path d="M62 207q11 4 22 0l-2 33-16 1-4-20zm56 0q11 4 22 0l-4 14-1 20-16-1-2-33z" fill={details.socks} stroke="#eef2e9" strokeOpacity=".48" strokeWidth="1" />
+    <path d="M66 216q8 2 16 0m37 0q8 2 16 0" fill="none" stroke={trim} strokeWidth="2" opacity=".92" />
+    <path d="M66 238h17m35 0h17" stroke="#09110e" strokeOpacity=".32" strokeWidth="1.1" />
+    <text x="100" y="249" textAnchor="middle" fill="#c1cfc6" fontSize="6" fontFamily="monospace" letterSpacing="1.4">{edition.toUpperCase()} · {pattern.toUpperCase()}</text>
   </svg>;
 }
 
 function Clubhouse({ career, setCareer, setView }: { career: Career; setCareer: (career: Career) => void; setView: (view: View) => void }) {
   const club = getClub(career);
   const kitPatterns = career.kitPatterns ?? { home: "Engineered Grid" as const, away: "Clean Block" as const, third: "Pixel Fade" as const };
+  const kitDesignDetails: KitDesignCollection = career.kitDesignDetails ?? {
+    home: { collar: "Crew neck", sleeves: "Contrast cuffs", shorts: career.kit.home, socks: career.kit.home },
+    away: { collar: "V-neck", sleeves: "Classic", shorts: career.kit.away, socks: career.kit.trim },
+    third: { collar: "Polo collar", sleeves: "Shoulder flashes", shorts: career.kit.trim, socks: career.kit.third },
+  };
   const [notice, setNotice] = useState("");
   const [focusedKit, setFocusedKit] = useState<"home" | "away" | "third">("home");
   const designOpen = career.round > getSeasonWeekCount() && career.kitCollectionSeason !== career.season;
@@ -2031,10 +2941,15 @@ function Clubhouse({ career, setCareer, setView }: { career: Career; setCareer: 
   const badgeNeedsReview = JSON.stringify(badgeDraft) !== JSON.stringify(club.badge ?? { shape: "shield", emblem: "star", colors: club.colors, foundingYear: club.foundedYear ?? 1900 });
   const updateKit = (key: keyof Career["kit"], value: string) => { if (canEditKit) setCareer({ ...career, kit: { ...career.kit, [key]: value } }); };
   const updatePattern = (key: "home" | "away" | "third", value: NonNullable<Career["kitPatterns"]>["home"]) => { if (canEditKit) setCareer({ ...career, kitPatterns: { ...kitPatterns, [key]: value } }); };
+  const updateKitDetail = (key: KitVariant, field: keyof KitDesignDetails, value: string) => {
+    if (!canEditKit) return;
+    setCareer({ ...career, kitDesignDetails: { ...kitDesignDetails, [key]: { ...kitDesignDetails[key], [field]: value } } as KitDesignCollection });
+  };
   const submitKitDesigns = () => {
     if (!canEditKit) return;
-    if (club.boardTrust < 30) { setNotice("The board has asked for stronger confidence before approving a new kit collection."); return; }
-    setCareer({ ...career, kitDesignReady: true });
+    const approved = submitKitDesignsToBoard(career);
+    if (approved === career) { setNotice(club.boardTrust < 30 ? "The board has asked for stronger confidence before approving a new kit collection." : "Submit the collection after the final fixture and before the new season begins."); return; }
+    setCareer(approved);
     setNotice("The board approved the home, away and third designs. Release the collection to the club superstore when ready.");
   };
   const updateBadge = (field: "shape" | "emblem" | "field" | "foundingYear", value: string | number) => {
@@ -2061,7 +2976,7 @@ function Clubhouse({ career, setCareer, setView }: { career: Career; setCareer: 
     setNotice(`Board approved the new badge. Supporter confidence dipped by ${supporterCost} points while fans react to the identity change.`);
   };
   return <><SectionHeading kicker="CLUB DEVELOPMENT" title="Clubhouse" detail="Shape the club identity, grow young talent and strengthen your backroom." action={<span className="clubhouse-city"><MapPin size={15} /> {club.city}, {club.country}</span>} />
-    <div className="clubhouse-grid"><section className="panel kit-panel"><div className="card-heading"><div><p className="eyebrow">CLUB IDENTITY</p><h2>Season kit designer</h2></div><Shirt size={18} /></div>{notice && <div className="inline-notice"><Check size={15} />{notice}<button type="button" aria-label="Dismiss message" onClick={() => setNotice("")}><X size={13} /></button></div>}<div className="kit-collection-board">{([['home', 'HOME'], ['away', 'AWAY'], ['third', 'THIRD']] as const).map(([key, label]) => <article className={`kit-card ${focusedKit === key ? "kit-card-focused" : ""}`} key={key}><button type="button" className="kit-art-button" onClick={() => setFocusedKit(key)} aria-label={`Focus ${label.toLowerCase()} shirt design`} aria-pressed={focusedKit === key}><KitShirt club={club} color={career.kit[key]} trim={career.kit.trim} pattern={kitPatterns[key]} sponsor={shirtSponsor} edition={label} /><span className="kit-edit-ribbon">{focusedKit === key ? "IN THE DESIGN ROOM" : "SELECT DESIGN"}</span></button><div className="kit-card-caption"><strong>{label} KIT</strong><small>{key === "home" ? "THE COLOURS OF HOME" : key === "away" ? "MADE FOR THE ROAD" : "A DIFFERENT SIDE"}</small></div><label className="field-label kit-pattern-label">Shirt identity<select className="field-select" value={kitPatterns[key]} disabled={!canEditKit} onChange={(event) => updatePattern(key, event.target.value as KitPattern)}>{KIT_PATTERNS.map((pattern) => <option key={pattern}>{pattern}</option>)}</select></label></article>)}</div>
+    <div className="clubhouse-grid"><section className="panel kit-panel"><div className="card-heading"><div><p className="eyebrow">CLUB IDENTITY</p><h2>Season kit designer</h2></div><Shirt size={18} /></div>{notice && <div className="inline-notice"><Check size={15} />{notice}<button type="button" aria-label="Dismiss message" onClick={() => setNotice("")}><X size={13} /></button></div>}<div className="kit-collection-board">{([['home', 'HOME'], ['away', 'AWAY'], ['third', 'THIRD']] as const).map(([key, label]) => <article className={`kit-card ${focusedKit === key ? "kit-card-focused" : ""}`} key={key}><button type="button" className="kit-art-button" onClick={() => setFocusedKit(key)} aria-label={`Focus ${label.toLowerCase()} shirt design`} aria-pressed={focusedKit === key}><KitShirt club={club} color={career.kit[key]} trim={career.kit.trim} pattern={kitPatterns[key]} sponsor={shirtSponsor} edition={label} details={kitDesignDetails[key]} /><span className="kit-edit-ribbon">{focusedKit === key ? "IN THE DESIGN ROOM" : "SELECT DESIGN"}</span></button><div className="kit-card-caption"><strong>{label} KIT</strong><small>{key === "home" ? "THE COLOURS OF HOME" : key === "away" ? "MADE FOR THE ROAD" : "A DIFFERENT SIDE"}</small></div><label className="field-label kit-pattern-label">Shirt identity<select className="field-select" value={kitPatterns[key]} disabled={!canEditKit} onChange={(event) => updatePattern(key, event.target.value as KitPattern)}>{KIT_PATTERNS.map((pattern) => <option key={pattern}>{pattern}</option>)}</select></label>{focusedKit === key && canEditKit && <div className="kit-detail-controls"><label>Collar<select className="compact-select" value={kitDesignDetails[key].collar} onChange={(event) => updateKitDetail(key, "collar", event.target.value as KitDesignDetails["collar"])}><option>Crew neck</option><option>V-neck</option><option>Polo collar</option></select></label><label>Sleeves<select className="compact-select" value={kitDesignDetails[key].sleeves} onChange={(event) => updateKitDetail(key, "sleeves", event.target.value as KitDesignDetails["sleeves"])}><option>Classic</option><option>Contrast cuffs</option><option>Shoulder flashes</option><option>Raglan seams</option></select></label><label>Shorts<input aria-label="Shorts colour" type="color" value={kitDesignDetails[key].shorts} onChange={(event) => updateKitDetail(key, "shorts", event.target.value)} /></label><label>Socks<input aria-label="Socks colour" type="color" value={kitDesignDetails[key].socks} onChange={(event) => updateKitDetail(key, "socks", event.target.value)} /></label></div>}</article>)}</div>
       <div className="kit-room-status"><span className={designOpen ? "kit-room-open" : ""}><Shirt size={14} /> {designOpen ? "PRE-SEASON DESIGN WINDOW" : `SEASON ${career.season} COLLECTION`}</span><small>{designOpen ? career.kitDesignReady ? "Board approved. Release the new collection to the club superstore." : "Finish the home, away and third shirts, then submit designs to the board." : "Design opens after the final match. The current collection stays with the squad through this season."}</small></div><div className="kit-colors">{([['home', 'Home'], ['away', 'Away'], ['third', 'Third'], ['trim', 'Trim']] as const).map(([key, label]) => <label className="color-picker" key={key}><span className="color-swatch" style={{ background: career.kit[key] }} /><span>{label}</span><input aria-label={`${label} kit colour`} type="color" value={career.kit[key]} disabled={!canEditKit} onChange={(event) => updateKit(key, event.target.value)} /></label>)}</div><div className="kit-brand-note"><Lightbulb size={14} /><span>{designOpen ? `Choose the new ${club.name} shirts. ${shirtSponsor} is scaled to fit the chest.` : "The squad wears this season’s collection. The new design room opens after the final match."}</span></div>{designOpen && !career.kitDesignReady && <button type="button" className="button button-primary button-wide kit-launch" onClick={submitKitDesigns}>Submit designs to board <Building2 size={15} /></button>}{designOpen && career.kitDesignReady && <button type="button" className="button button-primary button-wide kit-launch" onClick={() => { const next = launchKitCollection(career); if (next !== career) { setCareer(next); setNotice("Collection released to the club superstore. " + MONEY(getClub(next).balance - club.balance) + " in sales revenue has been added."); } }}>Release to club superstore <Shirt size={15} /></button>}{career.kitCollectionSeason === career.season && <div className="kit-launched"><Check size={14} /> Collection launched. Kit sales have been added to club finances.</div>}<div className="badge-editor"><div><p className="eyebrow">CLUB BADGE</p><h3>Badge & colours</h3></div><div className="badge-editor-body"><ClubCrest club={{ ...club, badge: badgeDraft }} size="normal" /><label>Shape<select className="compact-select" value={badgeDraft.shape} onChange={(event) => updateBadge("shape", event.target.value)}>{CLUB_BADGE_SHAPES.map((shape) => <option key={shape}>{shape}</option>)}</select></label><label>Emblem<select className="compact-select" value={badgeDraft.emblem} onChange={(event) => updateBadge("emblem", event.target.value)}>{CLUB_BADGE_EMBLEMS.map((emblem) => <option key={emblem}>{emblem}</option>)}</select></label><label>Field<select className="compact-select" value={badgeDraft.field ?? "vertical"} onChange={(event) => updateBadge("field", event.target.value)}>{CLUB_BADGE_FIELDS.map((field) => <option key={field}>{field}</option>)}</select></label><label>Founded<input className="compact-input" type="number" min="1850" max="2026" value={badgeDraft.foundingYear} onChange={(event) => updateBadge("foundingYear", Number(event.target.value))} /></label><label className="badge-color-picker">Primary<input type="color" value={badgeDraft.colors[0]} onChange={(event) => updateBadgeColor(0, event.target.value)} /></label><label className="badge-color-picker">Secondary<input type="color" value={badgeDraft.colors[1]} onChange={(event) => updateBadgeColor(1, event.target.value)} /></label><label className="badge-color-picker">Accent<input aria-label="Badge accent colour" type="color" value={badgeDraft.accent ?? club.colors[1]} onChange={(event) => setBadgeDraft((current) => ({ ...current, accent: event.target.value }))} /></label></div><p className="badge-approval-note">Preview your crest here. The board reviews each identity change, and supporters may need time to accept it.</p><button type="button" className="button button-secondary button-small badge-submit" disabled={!badgeNeedsReview} onClick={submitBadgeForApproval}>{badgeNeedsReview ? "Present badge to board" : "No badge changes to submit"}</button><BadgeVariationPicker club={club} selected={badgeDraft} onSelect={setBadgeDraft} /></div></section><section className="panel facilities-panel facility-overview-panel"><div className="card-heading"><div><p className="eyebrow">CURRENT CLUB STANDARD</p><h2>Facilities overview</h2></div><Building2 size={18} /></div><p className="facility-overview-intro">Standards and investment progress at a glance. All facility spending and construction is managed from Club Facilities.</p><div className="facility-overview-list"><FacilityOverviewRow icon={Sparkles} name="Youth academy" detail={String(2 + club.academyLevel) + " players in the next annual intake"} level={club.academyLevel} /><FacilityOverviewRow icon={Dumbbell} name="Training & development" detail="First-team coaching and player growth" level={club.trainingLevel} /><FacilityOverviewRow icon={Search} name="Scouting network" detail="Recruitment coverage and report access" level={club.scoutLevel} /><FacilityOverviewRow icon={Building2} name="Stadium & campus" detail={club.stadium.capacity.toLocaleString("en-GB") + " seats · " + club.stadium.name} level={Math.max(club.stadium.carParkLevel ?? 0, club.stadium.superstoreLevel ?? 0, club.stadium.trainingCentreLevel ?? 0, 0)} maximum={3} /></div><div className="staff-note"><BriefcaseBusiness size={16} /><span><strong>Backroom staff</strong> · Head coach, assistant and club doctor are in place.</span><span className="staff-status">ACTIVE</span></div><button type="button" className="button button-primary button-wide" onClick={() => setView("stadium")}>Open Club Facilities <Building2 size={15} /></button></section></div></>;
 }
 
@@ -2070,8 +2985,28 @@ function FacilityOverviewRow({ icon: Icon, name, detail, level, maximum = 20 }: 
 }
 
 function JobSearch({ career, setCareer }: { career: Career; setCareer: (career: Career) => void }) {
-  const vacancies = career.clubs.filter((club) => club.id !== career.clubId && club.reputation <= career.managerReputation + 28).sort((a, b) => b.reputation - a.reputation).slice(0, 4);
-  return <section className="job-search"><span className="job-icon"><BriefcaseBusiness size={23} /></span><div className="job-intro"><p className="eyebrow">A NEW CHAPTER</p><h1>Your next job starts here</h1><p>The board has made a decision. Your reputation still carries weight around the league.</p></div><div className="job-stats"><div><span>MANAGER REP</span><strong>{career.managerReputation}</strong></div><div><span>SEASONS MANAGED</span><strong>{career.history.length + 1}</strong></div></div><div className="vacancies-title"><p className="eyebrow">CURRENT VACANCIES</p><span>{vacancies.length} clubs interested</span></div><div className="vacancy-grid">{vacancies.map((club) => <article className="vacancy-card" key={club.id}><ClubCrest club={club} size="normal" /><div><strong>{club.name}</strong><small>{club.city} · Reputation {club.reputation}</small><span>Target · Top {club.targetPosition}</span></div><button className="button button-secondary button-small" onClick={() => setCareer(applyForJob(career, club.id))}>Apply for job</button></article>)}</div>{!vacancies.length && <p className="muted">There are no open positions at your reputation level right now. Improve your profile and try again later.</p>}</section>;
+  const vacancies = getManagerJobVacancies(career);
+  const previousClub = career.clubs.find((club) => club.id === career.clubId);
+  return <section className="job-search"><span className="job-icon"><BriefcaseBusiness size={23} /></span><div className="job-intro"><p className="eyebrow">A NEW CHAPTER</p><h1>Your next job starts here</h1><p>Applications are limited to your current division or one step below, in the same country. Every appointment begins with a ten-question interview.</p></div><div className="job-stats"><div><span>MANAGER REP</span><strong>{career.managerReputation}</strong></div><div><span>LAST DIVISION</span><strong>{previousClub ? `${previousClub.country} · ${getCurrentLeague({ ...career, clubId: previousClub.id }).name}` : "Career file"}</strong></div></div><InterviewFlow career={career} setCareer={setCareer} /><div className="vacancies-title"><p className="eyebrow">SUITABLE OPENINGS</p><span>{vacancies.length} clubs in your career step</span></div><div className="vacancy-grid">{vacancies.map((club) => <article className="vacancy-card" key={club.id}><ClubCrest club={club} size="normal" /><div><strong>{club.name}</strong><small>{club.city} · {club.country} · {getCurrentLeague({ ...career, clubId: club.id }).name}</small><span>Target · Top {club.targetPosition}</span></div><button className="button button-secondary button-small" onClick={() => setCareer(startJobInterview(career, club.id))}>Interview</button></article>)}</div>{!vacancies.length && <p className="muted">There are no suitable openings at your level right now. The job market will change as clubs review their managers.</p>}</section>;
+}
+
+function InterviewFlow({ career, setCareer, onAppointed }: { career: Career; setCareer: (career: Career) => void; onAppointed?: () => void }) {
+  const interview = career.pendingJobInterview;
+  if (!interview) return null;
+  const club = career.clubs.find((item) => item.id === interview.clubId);
+  const questions = getJobInterviewQuestions(career);
+  const question = questions[interview.questionIndex];
+  const finishAppointment = () => {
+    const next = applyForJob(career, interview.clubId);
+    if (next !== career) { setCareer(next); onAppointed?.(); }
+  };
+  return <section className="panel job-interview-panel" aria-live="polite">
+    <div className="job-interview-heading"><div><p className="eyebrow">BOARD INTERVIEW · {club?.country.toUpperCase()}</p><h2>{club ? `${club.name} · ${club.city}` : "Manager interview"}</h2><span>Questions about your record, approach and what you can bring to the club.</span></div><strong>{interview.status === "in-progress" ? `${Math.min(interview.questionIndex + 1, 10)} / 10` : `${interview.score ?? 0} / 100`}</strong></div>
+    {interview.status === "in-progress" && question && <><div className="job-interview-progress"><span style={{ width: `${Math.min(100, interview.questionIndex * 10)}%` }} /></div><p className="job-interview-question">{interview.questionIndex + 1}. {question.prompt}</p><div className="job-interview-answers">{question.options.map((option, index) => <button type="button" key={option.label} onClick={() => setCareer(answerJobInterviewQuestion(career, index))}>{option.label}<ChevronRight size={15} /></button>)}</div></>}
+    {interview.status === "offered" && <div className="job-interview-result"><BadgeCheck size={20} /><div><strong>The board would like to offer you the role.</strong><span>Your interview score was {interview.score}/100. Accepting will create a contract and a new career appointment.</span></div><button type="button" className="button button-primary" onClick={finishAppointment}>Accept contract</button><button type="button" className="button button-secondary" onClick={() => setCareer(declineJobInterviewOffer(career))}>Decline</button></div>}
+    {interview.status === "unsuccessful" && <div className="job-interview-result is-unsuccessful"><AlertTriangle size={19} /><div><strong>The club has decided not to offer a contract.</strong><span>Interview score: {interview.score}/100. You can apply to another suitable opening.</span></div><button type="button" className="button button-secondary" onClick={() => setCareer({ ...career, pendingJobInterview: null })}>Return to vacancies</button></div>}
+    {interview.status === "declined" && <div className="job-interview-result"><div><strong>You declined the offer.</strong><span>Your application remains in your career record; you can approach another club.</span></div><button type="button" className="button button-secondary" onClick={() => setCareer({ ...career, pendingJobInterview: null })}>Return to vacancies</button></div>}
+  </section>;
 }
 
 function managerSeasonLabel(season: number) {
@@ -2093,7 +3028,7 @@ function ManagerCareerPage({ career, setCareer, setView }: { career: Career; set
   const titles = appointments.flatMap((appointment) => appointment.seasons).filter((season) => season.champion).length;
   const promotions = appointments.flatMap((appointment) => appointment.seasons).filter((season) => season.promoted).length;
   const vacancies = career.unemployed
-    ? career.clubs.filter((club) => club.id !== career.clubId && club.reputation <= career.managerReputation + 28).sort((first, second) => second.reputation - first.reputation).slice(0, 4)
+    ? getManagerJobVacancies(career)
     : [];
 
   return <div className="manager-career-page">
@@ -2106,7 +3041,8 @@ function ManagerCareerPage({ career, setCareer, setView }: { career: Career; set
     </section>
     {career.unemployed && <section className="job-search manager-vacancy-panel">
       <div className="manager-vacancy-heading"><div><p className="eyebrow">CURRENT VACANCIES</p><h2>Your next job starts here</h2><p>Clubs in this career world will consider your reputation and record.</p></div><div className="manager-reputation-chip"><span>MANAGER REP</span><strong>{career.managerReputation}</strong></div></div>
-      <div className="vacancy-grid">{vacancies.map((club) => <article className="vacancy-card" key={club.id}><ClubCrest club={club} size="normal" /><div><strong>{club.name}</strong><small>{club.city} · {club.country}</small><span>Board target · Top {club.targetPosition}</span></div><button className="button button-secondary button-small" onClick={() => { setCareer(applyForJob(career, club.id)); setView("overview"); }}>Apply for job</button></article>)}</div>
+      <InterviewFlow career={career} setCareer={setCareer} onAppointed={() => setView("overview")} />
+      <div className="vacancy-grid">{vacancies.map((club) => <article className="vacancy-card" key={club.id}><ClubCrest club={club} size="normal" /><div><strong>{club.name}</strong><small>{club.city} · {club.country} · {getCurrentLeague({ ...career, clubId: club.id }).name}</small><span>Board target · Top {club.targetPosition}</span></div><button className="button button-secondary button-small" onClick={() => setCareer(startJobInterview(career, club.id))}>Interview</button></article>)}</div>
       {!vacancies.length && <p className="muted">No clubs are considering an appointment at your current reputation. Your career record remains here.</p>}
     </section>}
     <section className="manager-appointments" aria-label="Career appointments">
