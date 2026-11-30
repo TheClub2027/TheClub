@@ -1,4 +1,22 @@
-import { getPlayerPhotoPortrait, isPlayerPortraitUnlocked } from "@/lib/player-faces";
+import { getPlayerPhotoPortrait, getStaffPhotoPortrait, isPlayerPortraitUnlocked } from "@/lib/player-faces";
+
+function AtlasPortrait({ id, name, size, portrait, identity, className }: { id: string; name: string; size: "tiny" | "small" | "large"; portrait: ReturnType<typeof getPlayerPhotoPortrait>; identity: "player" | "staff"; className?: string }) {
+  if (!portrait) return <span className={`player-portrait portrait-${size} player-portrait-blackout ${className ?? ""}`} role="img" aria-label={`${name}'s portrait is unavailable`} title={`${name} · portrait unavailable`} data-face-key={id}>
+    <svg viewBox="0 0 72 88" aria-hidden="true" focusable="false">
+      <rect width="72" height="88" fill="#080b0a" />
+      <circle cx="36" cy="30" r="15" fill="#000" />
+      <path d="M8 88c1-19 11-31 28-31s27 12 28 31Z" fill="#000" />
+    </svg>
+  </span>;
+  const columnPosition = (portrait.column / (portrait.gridSize - 1)) * 100;
+  const rowPosition = (portrait.row / (portrait.gridSize - 1)) * 100;
+  return <span className={`player-portrait portrait-${size} player-portrait-photo ${className ?? ""}`} role="img" aria-label={`${name} ${identity} portrait`} title={name} data-face-key={id}>
+    <span className="player-portrait-image" aria-hidden="true" style={{
+      backgroundImage: `url("${portrait.src}")`,
+      backgroundPosition: `${columnPosition}% ${rowPosition}%`,
+    }} />
+  </span>;
+}
 
 export function PlayerPortrait({ id, name, size = "small", shirtColor = "#376e5b", age = 18 }: { id: string; name: string; size?: "tiny" | "small" | "large"; shirtColor?: string; age?: number }) {
   if (!isPlayerPortraitUnlocked(age)) return <span className={`player-portrait portrait-${size} youth-portrait-hidden`} aria-label={`${name}'s portrait is revealed at age 18`} title={`${name} · Academy player`}>
@@ -16,20 +34,10 @@ export function PlayerPortrait({ id, name, size = "small", shirtColor = "#376e5b
     </svg>
   </span>;
 
-  const portrait = getPlayerPhotoPortrait(id);
-  if (!portrait) return <span className={`player-portrait portrait-${size} player-portrait-blackout`} role="img" aria-label={`${name}'s portrait is unavailable`} title={`${name} · portrait unavailable`} data-face-key={id}>
-    <svg viewBox="0 0 72 88" aria-hidden="true" focusable="false">
-      <rect width="72" height="88" fill="#080b0a" />
-      <circle cx="36" cy="30" r="15" fill="#000" />
-      <path d="M8 88c1-19 11-31 28-31s27 12 28 31Z" fill="#000" />
-    </svg>
-  </span>;
-  const columnPosition = (portrait.column / (portrait.gridSize - 1)) * 100;
-  const rowPosition = (portrait.row / (portrait.gridSize - 1)) * 100;
-  return <span className={`player-portrait portrait-${size} player-portrait-photo`} role="img" aria-label={`${name} player portrait`} title={name} data-face-key={id}>
-    <span className="player-portrait-image" aria-hidden="true" style={{
-      backgroundImage: `url("${portrait.src}")`,
-      backgroundPosition: `${columnPosition}% ${rowPosition}%`,
-    }} />
-  </span>;
+  return <AtlasPortrait id={id} name={name} size={size} portrait={getPlayerPhotoPortrait(id)} identity="player" />;
+}
+
+export function StaffPortrait({ id, name, sourcePlayerId, size = "small", className }: { id: string; name: string; sourcePlayerId?: string; size?: "tiny" | "small" | "large"; className?: string }) {
+  const portrait = sourcePlayerId ? getPlayerPhotoPortrait(sourcePlayerId) : getStaffPhotoPortrait(id);
+  return <AtlasPortrait id={sourcePlayerId ?? `staff:${id}`} name={name} size={size} portrait={portrait} identity="staff" className={className} />;
 }

@@ -2515,6 +2515,7 @@ a { color: inherit; }
 .people-card-grid { display: grid; gap: 7px; }
 .people-person-card { display: grid; grid-template-columns: 34px minmax(0,1fr) 48px 72px auto; align-items: center; gap: 11px; padding: 9px; border: 1px solid #344238; border-radius: 7px; background: #1d2922; }
 .people-person-avatar { width: 32px; height: 32px; display: grid; place-items: center; color: #c7dd9b; border: 1px solid #52684d; border-radius: 8px; background: #29382a; }
+.people-person-avatar.player-portrait { width: 34px; height: 42px; display: inline-flex; place-items: initial; color: inherit; border-color: #566550; border-radius: 6px; background: #26382e; }
 .people-person-main { min-width: 0; display: grid; gap: 5px; }
 .people-person-main > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
 .people-person-main strong { color: #e8eee2; font-size: 11px; }
@@ -5527,6 +5528,7 @@ body { min-width: 320px; }
 .compact-theme .people-list-workspace .people-card-grid { min-height: 0; grid-auto-rows: minmax(0,1fr); gap: 4px; overflow: auto; }
 .compact-theme .people-person-card { grid-template-columns: 26px minmax(0,1fr) 36px 55px auto; gap: 6px; padding: 5px; }
 .compact-theme .people-person-avatar { width: 24px; height: 24px; }
+.compact-theme .people-person-avatar.player-portrait { width: 26px; height: 32px; }
 .compact-theme .people-person-avatar svg { width: 13px; height: 13px; }
 .compact-theme .people-person-main { gap: 2px; }
 .compact-theme .people-person-main strong { font-size: 9px; }

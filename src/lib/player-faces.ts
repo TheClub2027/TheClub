@@ -221,6 +221,19 @@ export function getPlayerFaceFingerprint(id: string) {
 /** Selects an original photo portrait when this player has a unique catalogue assignment. */
 export function getPlayerPhotoPortrait(id: string) {
   const portraitSlot = playerPortraitRegistry.get(id);
+  return portraitForSlot(portraitSlot);
+}
+
+/** Staff use a stable catalog sequence without altering player portrait assignments. */
+export function getStaffPhotoPortrait(id: string) {
+  const match = /^staff-(\d+)$/.exec(id);
+  if (!match) return null;
+  const index = Number(match[1]);
+  if (!Number.isSafeInteger(index) || index < 0 || index >= PLAYER_FACE_COUNT) return null;
+  return portraitForSlot(permutePortraitSlot(index));
+}
+
+function portraitForSlot(portraitSlot: number | null) {
   if (portraitSlot === null) return null;
   const atlasIndex = Math.floor(portraitSlot / PLAYER_FACES_PER_ATLAS);
   const cell = portraitSlot % PLAYER_FACES_PER_ATLAS;
