@@ -3559,12 +3559,30 @@ export function normalizeCareer(career: Career): Career {
     const countryClubIds = WORLD_CLUB_IDS_BY_COUNTRY.get(country) ?? new Set<string>();
     const validIds = (values: unknown) => Array.isArray(values) ? [...new Set(values.filter((id): id is string => typeof id === "string" && countryClubIds.has(id)))].slice(0, 24) : [];
     const champions = Array.isArray(summary.champions) ? summary.champions.filter((id): id is string => typeof id === "string" && countryClubIds.has(id)).slice(0, 2) : [];
+    const cup = summary.nationalCup;
+    const cupWinnerMatchesScore = cup && (cup.homeGoals !== cup.awayGoals
+      ? cup.championClubId === (cup.homeGoals > cup.awayGoals ? cup.homeClubId : cup.awayClubId)
+        && cup.runnerUpClubId === (cup.homeGoals > cup.awayGoals ? cup.awayClubId : cup.homeClubId)
+        && cup.homePenalties === undefined && cup.awayPenalties === undefined
+      : typeof cup.homePenalties === "number" && typeof cup.awayPenalties === "number"
+        && Number.isInteger(cup.homePenalties) && Number.isInteger(cup.awayPenalties) && cup.homePenalties !== cup.awayPenalties
+        && cup.championClubId === (cup.homePenalties > cup.awayPenalties ? cup.homeClubId : cup.awayClubId)
+        && cup.runnerUpClubId === (cup.homePenalties > cup.awayPenalties ? cup.awayClubId : cup.homeClubId));
+    const nationalCup = cup && cup.competition === `${country} National Cup`
+      && countryClubIds.has(cup.championClubId) && countryClubIds.has(cup.runnerUpClubId) && cup.championClubId !== cup.runnerUpClubId
+      && countryClubIds.has(cup.homeClubId) && countryClubIds.has(cup.awayClubId) && cup.homeClubId !== cup.awayClubId
+      && [cup.homeGoals, cup.awayGoals].every((score) => Number.isInteger(score) && score >= 0 && score <= 20)
+      && [cup.homePenalties, cup.awayPenalties].every((score) => score === undefined || (Number.isInteger(score) && score >= 0 && score <= 20))
+      && cupWinnerMatchesScore
+      ? cup
+      : undefined;
     const leagueSummary: BackgroundWorldLeagueSeasonSummary = {
       season: summary.season,
       countryIndex: summary.countryIndex,
       champions: [champions[0] ?? "", champions[1] ?? ""],
       promotedClubIds: validIds(summary.promotedClubIds),
       relegatedClubIds: validIds(summary.relegatedClubIds),
+      ...(nationalCup ? { nationalCup } : {}),
     };
     if (!leagueSummary.champions[0] || !leagueSummary.champions[1]) continue;
     worldSummariesByKey.set(`${leagueSummary.season}:${leagueSummary.countryIndex}`, leagueSummary);
@@ -4734,6 +4752,8 @@ function generatedBackgroundWorldHistory(career: Career, club: Club): ClubHistor
   return (career.worldLeagueHistory ?? []).filter((record) => record.countryIndex === countryIndex).flatMap((record) => {
     const year = 2026 + record.season - 1;
     const moments: ClubHistoryMoment[] = [];
+    if (record.nationalCup?.championClubId === club.id) moments.push({ year, title: `${record.nationalCup.competition} winners`, detail: `${club.name} lifted the ${record.nationalCup.competition} in ${year}/${String(year + 1).slice(-2)}.` });
+    if (record.nationalCup?.runnerUpClubId === club.id) moments.push({ year, title: `${record.nationalCup.competition} finalists`, detail: `${club.name} finished runner-up in the ${record.nationalCup.competition} in ${year}/${String(year + 1).slice(-2)}.` });
     if (record.champions[0] === club.id) moments.push({ year, title: `${top.name} champions`, detail: `${club.name} won the ${top.name} in ${year}/${String(year + 1).slice(-2)}.` });
     if (record.champions[1] === club.id) moments.push({ year, title: `${second.name} champions`, detail: `${club.name} won the ${second.name} in ${year}/${String(year + 1).slice(-2)}.` });
     if (record.promotedClubIds.includes(club.id)) moments.push({ year, title: "Promotion secured", detail: `${club.name} earned promotion from the ${second.name} to the ${top.name} for the following season.` });

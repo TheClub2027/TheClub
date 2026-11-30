@@ -1340,7 +1340,16 @@ test("inactive world leagues play complete seasons and keep promotion routes bet
   const secondLeague = WORLD_LEAGUES.find((league) => league.country === "Japan" && league.tier === 2)!;
   assert.equal(first.tables.top.length, topLeague.clubs);
   assert.equal(first.tables.second.length, secondLeague.clubs);
-  assert.equal(first.matches, topLeague.clubs * (topLeague.clubs - 1) + secondLeague.clubs * (secondLeague.clubs - 1));
+  assert.equal(first.matches, topLeague.clubs * (topLeague.clubs - 1) + secondLeague.clubs * (secondLeague.clubs - 1) + 39, "the 40-club national cup resolves a complete 39-tie knockout alongside both leagues");
+  const cupFinal = first.summary.nationalCup;
+  assert.ok(cupFinal, "the background season archives its national cup final");
+  assert.equal(cupFinal.competition, "Japan National Cup");
+  assert.notEqual(cupFinal.championClubId, cupFinal.runnerUpClubId);
+  assert.ok(WORLD_CLUB_SEEDS.some((club) => club.country === "Japan" && club.short === cupFinal.championClubId));
+  assert.equal(cupFinal.championClubId, cupFinal.homeGoals === cupFinal.awayGoals
+    ? cupFinal.homePenalties! > cupFinal.awayPenalties! ? cupFinal.homeClubId : cupFinal.awayClubId
+    : cupFinal.homeGoals > cupFinal.awayGoals ? cupFinal.homeClubId : cupFinal.awayClubId, "the saved cup champion wins its recorded final, including penalties");
+  assert.deepEqual(cupFinal, simulateWorldCountrySeason(1, "Japan")?.summary.nationalCup, "the cup draw and final remain deterministic");
   for (const table of [first.tables.top, first.tables.second]) {
     assert.ok(table.every((row) => row.played === 2 * (table.length - 1) && row.played === row.wins + row.draws + row.losses));
     assert.ok(table.every((row) => row.points === row.wins * 3 + row.draws));
@@ -1360,6 +1369,7 @@ test("inactive world leagues play complete seasons and keep promotion routes bet
   const background = simulateBackgroundWorldSeason(3, new Set(["Japan"]), second.overrides);
   assert.equal(background.summaries.length, WORLD_COUNTRIES.filter((country) => country.country !== "England" && country.country !== "Japan").length);
   assert.ok(background.summaries.every((summary) => WORLD_COUNTRIES[summary.countryIndex].country !== "Japan"));
+  assert.ok(background.summaries.every((summary) => summary.nationalCup?.championClubId && summary.nationalCup.runnerUpClubId), "every inactive country keeps its cup winners in the career world history");
   assert.ok(background.matches > 0);
 
   const career = createCareer("World season test", "WPR");
@@ -1370,9 +1380,12 @@ test("inactive world leagues play complete seasons and keep promotion routes bet
   assert.equal(promotedProfile.leagueId, topLeague.id, "the club directory follows its new division");
   const archive = getClubArchive(career, promotedId);
   assert.ok(archive.moments.some((moment) => moment.title === "Promotion secured"), "a promoted club receives its own history entry");
+  const cupChampionArchive = getClubArchive(career, cupFinal.championClubId);
+  assert.ok(cupChampionArchive.moments.some((moment) => moment.title === "Japan National Cup winners"), "the directory history includes the cup champion's honour");
   const restored = normalizeCareer(JSON.parse(JSON.stringify(career)) as typeof career);
   assert.equal(getClubDirectoryProfile(restored, promotedId)?.leagueId, topLeague.id, "world movements survive save normalization");
   assert.equal(restored.worldLeagueHistory?.[0]?.promotedClubIds[0], promotedId);
+  assert.deepEqual(restored.worldLeagueHistory?.[0]?.nationalCup, cupFinal, "cup winners and final records survive career save normalization");
 });
 
 test("a global career starts a full league season with its own academy and staff", () => {
