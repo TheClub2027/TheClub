@@ -207,6 +207,7 @@ import { deriveLeagueSeasonRecordBook } from "./league-records";
 import { WORLD_CITY_NAMES_BY_COUNTRY, WORLD_COUNTRIES, WORLD_CLUB_COUNT, WORLD_CLUB_SEEDS, WORLD_LEAGUES } from "./world-leagues";
 import { simulateBackgroundWorldSeason, simulateWorldCountrySeason } from "./world-season-simulation";
 import { createPlayerPortraitRegistry, getPlayerFace, getPlayerPhotoPortrait, getPlayerPhotoPortraitPoolSize, isPlayerPortraitUnlocked } from "./player-faces";
+import { getNewsStoryPlayerIds } from "./news-entities";
 import { getPlayerNameParts, hasLocalizedPlayerNamePool, isPlayerNameCompatible } from "./player-names";
 import { getPreCareerPlayerSeason } from "./historical-football";
 import { countWorldStaff, searchWorldStaff, WORLD_STAFF_COUNT, STAFF_ROLES } from "./world-staff-database";
@@ -5023,6 +5024,22 @@ test("the newsroom publishes a weekly league report and fortnightly labelled tra
   assert.ok((rumour.reliability ?? 100) < 90, "speculation is clearly less certain than a verified report");
   assert.match(rumour.body, /unconfirmed|speculation/i);
   assert.equal(advanceCareerDays(career, 14).news.find((item) => item.id === rumour.id)?.headline, rumour.headline, "the deterministic report survives saves and reloads");
+});
+
+test("news entity matching links every full player name without partial-name collisions", () => {
+  const players = [
+    { id: "p-munoz", name: "Álex Muñoz" },
+    { id: "p-munoz-jr", name: "Alex Munoz Jr" },
+    { id: "p-li", name: "Li" },
+    { id: "p-other", name: "Sam Carter" },
+  ];
+  const story = {
+    headline: "Álex Muñoz and Li star in the derby",
+    body: "Alex Munoz scores before Sam Carter's late winner.",
+    relatedPlayerIds: ["world-referenced-player", "p-munoz"],
+  };
+  assert.deepEqual(getNewsStoryPlayerIds(story, players), ["world-referenced-player", "p-munoz", "p-li", "p-other"]);
+  assert.ok(!getNewsStoryPlayerIds({ headline: "Alex Munoz Jr shines", body: "", relatedPlayerIds: [] }, players).includes("p-munoz"), "a longer name does not create a false link to a shorter player name");
 });
 
 test("urgent matchday news interrupts approved leave and stops further calendar progression", () => {

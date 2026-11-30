@@ -3,17 +3,18 @@ import {
   beginNextSeason,
   createCareer,
   getClub,
+  getLeagueSeasonHistory,
   getSeasonWeekCount,
   getTable,
   isSeasonComplete,
   playMatchday,
 } from "../src/lib/game";
-import { leagueDefinition } from "../src/lib/league-pyramid";
+import { ENGLISH_LEAGUES, leagueDefinition } from "../src/lib/league-pyramid";
 
 const clubId = process.argv[2] ?? "ASH118";
 const seasons = Number(process.argv[3] ?? 6);
 const firstSeed = Number(process.argv[4] ?? 12_000_000);
-assert.ok(Number.isInteger(seasons) && seasons >= 1 && seasons <= 12, "choose 1–12 consecutive seasons");
+assert.ok(Number.isInteger(seasons) && seasons >= 1 && seasons <= 30, "choose 1–30 consecutive seasons");
 assert.ok(Number.isInteger(firstSeed), "choose an integer deterministic seed");
 
 const career = createCareer("TC-002 Passive Career", clubId);
@@ -74,14 +75,30 @@ for (let seasonIndex = 0; seasonIndex < seasons; seasonIndex += 1) {
     targetClubTransfersThisSeason: seasonSignings.map(({ playerName, fromClubName }) => ({ playerName, fromClubName })),
     managerDismissed: Boolean(career.unemployed),
   };
+  assert.equal(rounds, getSeasonWeekCount(career), `season ${season} resolves the complete competition calendar`);
+  assert.equal(new Set(career.players.map((player) => player.id)).size, career.players.length, `season ${season} preserves unique player identities`);
+  assert.ok(career.players.every((player) => Number.isFinite(player.age) && player.age >= 5 && player.age <= 100
+    && Number.isFinite(player.overall) && Number.isFinite(player.value)), `season ${season} retains valid player records`);
+  for (const activeLeague of ENGLISH_LEAGUES) {
+    const rows = getTable(career, activeLeague.id);
+    assert.equal(rows.length, activeLeague.clubs, `season ${season} keeps all ${activeLeague.name} clubs in its table`);
+    assert.ok(rows.every((row) => row.played === activeLeague.rounds), `season ${season} completes ${activeLeague.name}`);
+    assert.equal(rows.reduce((sum, row) => sum + row.goalsFor, 0), rows.reduce((sum, row) => sum + row.goalsAgainst, 0), `season ${season} reconciles ${activeLeague.name} goals`);
+  }
   rows.push(seasonRecord);
   console.error(`season ${season}/${seasons} · ${league.name} · ${result ? `${result.wins}-${result.draws}-${result.losses}, ${seasonRecord.position}/${table.length}` : "no active regional fixture table"} · ${playedFixtures} club fixtures · ${seasonSignings.length} incoming transfers · ${career.unemployed ? "manager dismissed" : "manager retained"}`);
 
-  if (seasonIndex < seasons - 1) {
-    const next = beginNextSeason(career);
-    assert.equal(next.season, season + 1, `season ${season} rolls over once`);
-    Object.assign(career, next);
+  const next = beginNextSeason(career);
+  assert.equal(next.season, season + 1, `season ${season} rolls over once`);
+  assert.equal(new Set(next.players.map((player) => player.id)).size, next.players.length, `season ${season + 1} adds youth without duplicating player identities`);
+  assert.equal(new Set(next.clubs.map((club) => club.id)).size, next.clubs.length, `season ${season + 1} preserves unique clubs`);
+  assert.ok(next.players.some((player) => player.age === 5 && !player.retired), `season ${season + 1} adds a new academy intake`);
+  for (const activeLeague of ENGLISH_LEAGUES) {
+    const archive = getLeagueSeasonHistory(next, activeLeague.id).find((entry) => entry.season === season);
+    assert.ok(archive, `season ${season} archives ${activeLeague.name}`);
+    assert.equal(archive.results?.length, activeLeague.clubs * activeLeague.rounds / 2, `season ${season} archives all ${activeLeague.name} fixtures`);
   }
+  Object.assign(career, next);
 }
 
 const tacticalConfigurationUnchanged = originalTactics === tacticalFingerprint(career);
