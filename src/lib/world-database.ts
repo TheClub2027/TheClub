@@ -3,6 +3,7 @@ import { ENGLISH_CLUB_SEEDS, ENGLISH_LEAGUES } from "./league-pyramid";
 import { WORLD_CLUB_COUNT, WORLD_CLUB_SEEDS, WORLD_COUNTRIES, WORLD_LEAGUES, type WorldContinent } from "./world-leagues";
 import { calculatePlayerMarketValue } from "./player-economy";
 import { getWorldPlayerName as makeWorldPlayerName } from "./player-names";
+import { playerRatingBase } from "./player-rating";
 
 export const WORLD_PLAYER_COUNT = 200_000;
 export const WORLD_FIRST_TEAM_COUNT = 115_000;
@@ -102,13 +103,7 @@ function firstTeamOverall(index: number, group: WorldPlayerGroup, reputation: nu
   if (group === "Academy") return Math.max(16, Math.min(60, 12 + ageFor(index, group) * 2 + (hash(index, 37) % 14)));
   if (group === "Free agent") return 44 + (hash(index, 41) % 25);
 
-  const baseByTier = tier === 1 ? 76 + Math.min(25, Math.max(0, reputation - 60)) * 0.2
-    : tier === 2 ? 64 + (reputation - 55) * 0.3
-      : tier === 3 ? 58 + (reputation - 50) * 0.3
-        : tier === 4 ? 54 + (reputation - 45) * 0.25
-          : tier === 5 ? 50 + (reputation - 40) * 0.22
-            : tier === 6 ? 47 + (reputation - 35) * 0.2
-              : 44 + (reputation - 32) * 0.18;
+  const baseByTier = playerRatingBase(reputation, tier);
   const bell = ((hash(index, 41) % 100) + (hash(index, 43) % 100)) / 100 - 0.99;
   const rareElite = tier <= 2 && reputation >= 70 && hash(index, 79) % 2_500 === 0 ? 8 + hash(index, 83) % 5 : 0;
   return Math.max(34, Math.min(99, Math.round(baseByTier + bell * 5.5 + rareElite)));

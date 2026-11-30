@@ -75,6 +75,67 @@ function permutePortraitSlot(index: number) {
   return (index * PORTRAIT_PERMUTATION.multiplier + PORTRAIT_PERMUTATION.offset) % PLAYER_FACE_COUNT;
 }
 
+type PortraitRegistry = ReturnType<typeof createPlayerPortraitRegistry>;
+
+/**
+ * Allocate one source photo to each identity. A finite catalogue cannot cover
+ * every generated person, so the allocation is stable and collision-free for
+ * the first 35,467 identities and returns null after the catalogue is used.
+ */
+export function createPlayerPortraitRegistry() {
+  const assignments = new Map<string, number>();
+  const usedSlots = new Uint8Array(PLAYER_FACE_COUNT);
+  let usedCount = 0;
+
+  const assign = (id: string) => {
+    const existing = assignments.get(id);
+    if (existing !== undefined) return existing;
+    const worldId = /^world-(\d+)$/.exec(id);
+    if (worldId) {
+      const worldIndex = Number(worldId[1]) - 1;
+      // The original photo set belongs to the first world-database cohort.
+      if (!Number.isSafeInteger(worldIndex) || worldIndex < 0 || worldIndex >= PLAYER_FACE_COUNT) return null;
+    }
+
+    const preferred = worldId
+      ? permutePortraitSlot(Number(worldId[1]) - 1)
+      : fnv32(id) % PLAYER_FACE_COUNT;
+    let slot = preferred;
+    for (let searched = 0; searched < PLAYER_FACE_COUNT && usedSlots[slot]; searched += 1) {
+      slot = (slot + 1) % PLAYER_FACE_COUNT;
+    }
+    if (usedSlots[slot]) return null;
+    assignments.set(id, slot);
+    usedSlots[slot] = 1;
+    usedCount += 1;
+    return slot;
+  };
+
+  return {
+    register(ids: readonly string[]) {
+      // Reserve native world slots before allocating career-created identities.
+      const uniqueIds = [...new Set(ids)];
+      const worldIds = uniqueIds.filter((id) => /^world-\d+$/.test(id)).sort((a, b) => Number(a.slice(6)) - Number(b.slice(6)));
+      const otherIds = uniqueIds.filter((id) => !/^world-\d+$/.test(id)).sort((a, b) => a.localeCompare(b));
+      for (const id of worldIds) assign(id);
+      for (const id of otherIds) assign(id);
+    },
+    get(id: string) {
+      return assign(id);
+    },
+    get size() {
+      return usedCount;
+    },
+  };
+}
+
+const playerPortraitRegistry: PortraitRegistry = createPlayerPortraitRegistry();
+
+/** Register a career's identities together so roster order never causes duplicate faces. */
+export function registerPlayerPhotoPortraits(ids: readonly string[]) {
+  playerPortraitRegistry.register(ids);
+}
+
 function mix(seed: number, salt: number) {
   let value = (seed ^ Math.imul(salt, 0x9e3779b9)) >>> 0;
   value = Math.imul(value ^ (value >>> 16), 0x85ebca6b) >>> 0;
@@ -159,13 +220,8 @@ export function getPlayerFaceFingerprint(id: string) {
 
 /** Selects an original photo portrait when this player has a unique catalogue assignment. */
 export function getPlayerPhotoPortrait(id: string) {
-  const worldId = /^world-(\d+)$/.exec(id);
-  if (!worldId) return null;
-  const worldIndex = Number(worldId[1]) - 1;
-  // Never recycle a real player's photograph for a different identity. Players
-  // beyond the supplied catalogue receive the anonymous blackout portrait.
-  if (!Number.isSafeInteger(worldIndex) || worldIndex < 0 || worldIndex >= PLAYER_FACE_COUNT) return null;
-  const portraitSlot = permutePortraitSlot(worldIndex);
+  const portraitSlot = playerPortraitRegistry.get(id);
+  if (portraitSlot === null) return null;
   const atlasIndex = Math.floor(portraitSlot / PLAYER_FACES_PER_ATLAS);
   const cell = portraitSlot % PLAYER_FACES_PER_ATLAS;
   return {

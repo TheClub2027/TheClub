@@ -1,0 +1,217 @@
+import { WORLD_CLUB_SEEDS, WORLD_COUNTRIES, WORLD_LEAGUES, type WorldClubSeed } from "./world-leagues";
+
+export type BackgroundLeagueTableRow = {
+  clubId: string;
+  clubName: string;
+  played: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  goalsFor: number;
+  goalsAgainst: number;
+  points: number;
+};
+
+/** Compact per-country season result retained with a career save. */
+export type WorldLeagueSeasonSummary = {
+  season: number;
+  countryIndex: number;
+  champions: [string, string];
+  promotedClubIds: string[];
+  relegatedClubIds: string[];
+};
+
+export type WorldCountrySeasonResult = {
+  summary: WorldLeagueSeasonSummary;
+  overrides: Record<string, string>;
+  tables: { top: BackgroundLeagueTableRow[]; second: BackgroundLeagueTableRow[] };
+  matches: number;
+};
+
+const SEEDS_BY_ID = new Map(WORLD_CLUB_SEEDS.map((club) => [club.short, club]));
+const LEAGUES_BY_ID = new Map(WORLD_LEAGUES.map((league) => [league.id, league]));
+const LEAGUES_BY_COUNTRY = new Map(WORLD_LEAGUES.reduce((countries, league) => {
+  const entries = countries.get(league.country) ?? [];
+  entries.push(league);
+  countries.set(league.country, entries);
+  return countries;
+}, new Map<string, typeof WORLD_LEAGUES>()));
+
+function hash(value: string) {
+  let result = 2_166_136_261;
+  for (let index = 0; index < value.length; index += 1) {
+    result ^= value.charCodeAt(index);
+    result = Math.imul(result, 16_777_619);
+  }
+  return result >>> 0;
+}
+
+function randomFrom(seed: number) {
+  let value = seed >>> 0;
+  return () => {
+    value = (value + 0x6d2b79f5) >>> 0;
+    let next = value;
+    next = Math.imul(next ^ (next >>> 15), next | 1);
+    next ^= next + Math.imul(next ^ (next >>> 7), next | 61);
+    return ((next ^ (next >>> 14)) >>> 0) / 4_294_967_296;
+  };
+}
+
+function poisson(lambda: number, random: () => number) {
+  const threshold = Math.exp(-lambda);
+  let product = 1;
+  let goals = 0;
+  do {
+    goals += 1;
+    product *= Math.max(Number.MIN_VALUE, random());
+  } while (product > threshold && goals < 13);
+  return goals - 1;
+}
+
+function matchGoals(home: WorldClubSeed, away: WorldClubSeed, leagueId: string, tier: number, season: number, round: number, leg: number) {
+  const homeStrength = home.reputation + (tier === 1 ? 3 : -3);
+  const awayStrength = away.reputation + (tier === 1 ? 3 : -3);
+  const homeLambda = Math.max(0.24, Math.min(3.5, 1.3 + (homeStrength - awayStrength) * 0.05 + 0.16));
+  const awayLambda = Math.max(0.24, Math.min(3.5, 1.3 + (awayStrength - homeStrength) * 0.05));
+  const random = randomFrom(hash(`${season}:${leagueId}:${round}:${leg}:${home.short}:${away.short}`));
+  return [poisson(homeLambda, random), poisson(awayLambda, random)] as const;
+}
+
+function addResult(home: BackgroundLeagueTableRow, away: BackgroundLeagueTableRow, homeGoals: number, awayGoals: number) {
+  home.played += 1;
+  away.played += 1;
+  home.goalsFor += homeGoals;
+  home.goalsAgainst += awayGoals;
+  away.goalsFor += awayGoals;
+  away.goalsAgainst += homeGoals;
+  if (homeGoals > awayGoals) {
+    home.wins += 1;
+    away.losses += 1;
+    home.points += 3;
+  } else if (homeGoals < awayGoals) {
+    away.wins += 1;
+    home.losses += 1;
+    away.points += 3;
+  } else {
+    home.draws += 1;
+    away.draws += 1;
+    home.points += 1;
+    away.points += 1;
+  }
+}
+
+function makeTable(seeds: WorldClubSeed[], leagueId: string, tier: number, season: number) {
+  const clubs = [...seeds].sort((first, second) => first.short.localeCompare(second.short));
+  const standings = new Map(clubs.map((club) => [club.short, {
+    clubId: club.short,
+    clubName: club.name,
+    played: 0,
+    wins: 0,
+    draws: 0,
+    losses: 0,
+    goalsFor: 0,
+    goalsAgainst: 0,
+    points: 0,
+  } satisfies BackgroundLeagueTableRow]));
+  if (clubs.length < 2) return [];
+
+  const rotation: (WorldClubSeed | null)[] = [...clubs];
+  if (rotation.length % 2) rotation.push(null);
+  const rounds = rotation.length - 1;
+  for (let round = 1; round <= rounds; round += 1) {
+    for (let index = 0; index < rotation.length / 2; index += 1) {
+      const first = rotation[index];
+      const second = rotation[rotation.length - 1 - index];
+      if (!first || !second) continue;
+      const flipHome = (round + index) % 2 === 0;
+      const [home, away] = flipHome ? [first, second] : [second, first];
+      const homeRow = standings.get(home.short)!;
+      const awayRow = standings.get(away.short)!;
+      const [homeGoals, awayGoals] = matchGoals(home, away, leagueId, tier, season, round, 1);
+      addResult(homeRow, awayRow, homeGoals, awayGoals);
+      const [returnHomeGoals, returnAwayGoals] = matchGoals(away, home, leagueId, tier, season, round, 2);
+      addResult(awayRow, homeRow, returnHomeGoals, returnAwayGoals);
+    }
+    rotation.splice(1, 0, rotation.pop()!);
+  }
+
+  const table = [...standings.values()].sort((first, second) => second.points - first.points
+    || (second.goalsFor - second.goalsAgainst) - (first.goalsFor - first.goalsAgainst)
+    || second.goalsFor - first.goalsFor
+    || first.clubName.localeCompare(second.clubName));
+  return table;
+}
+
+function assignmentFor(club: WorldClubSeed, overrides: Record<string, string>) {
+  const override = overrides[club.short];
+  return override && LEAGUES_BY_ID.get(override)?.country === club.country ? override : club.leagueId;
+}
+
+/** Simulates both domestic divisions for one country without building persistent match fixtures. */
+export function simulateWorldCountrySeason(season: number, country: string, currentOverrides: Record<string, string> = {}): WorldCountrySeasonResult | null {
+  const countryIndex = WORLD_COUNTRIES.findIndex((entry) => entry.country === country);
+  const [topLeague, secondLeague] = LEAGUES_BY_COUNTRY.get(country) ?? [];
+  if (countryIndex < 0 || !topLeague || !secondLeague) return null;
+
+  const overrides = { ...currentOverrides };
+  const countryClubs = WORLD_CLUB_SEEDS.filter((club) => club.country === country);
+  const topClubs = countryClubs.filter((club) => assignmentFor(club, overrides) === topLeague.id);
+  const secondClubs = countryClubs.filter((club) => assignmentFor(club, overrides) === secondLeague.id);
+  if (topClubs.length !== topLeague.clubs || secondClubs.length !== secondLeague.clubs) return null;
+
+  const topTable = makeTable(topClubs, topLeague.id, 1, season);
+  const secondTable = makeTable(secondClubs, secondLeague.id, 2, season);
+  const movementCount = Math.min(topLeague.relegationPlaces, secondLeague.promotionPlaces);
+  const relegatedClubIds = movementCount ? topTable.slice(-movementCount).map((row) => row.clubId) : [];
+  const promotedClubIds = movementCount ? secondTable.slice(0, movementCount).map((row) => row.clubId) : [];
+  const setLeague = (clubId: string, leagueId: string) => {
+    const seed = SEEDS_BY_ID.get(clubId);
+    if (!seed || seed.country !== country || seed.leagueId === leagueId) delete overrides[clubId];
+    else overrides[clubId] = leagueId;
+  };
+  for (const clubId of relegatedClubIds) setLeague(clubId, secondLeague.id);
+  for (const clubId of promotedClubIds) setLeague(clubId, topLeague.id);
+
+  const matches = (topTable.length * (topTable.length - 1)) + (secondTable.length * (secondTable.length - 1));
+  return {
+    summary: {
+      season,
+      countryIndex,
+      champions: [topTable[0].clubId, secondTable[0].clubId],
+      promotedClubIds,
+      relegatedClubIds,
+    },
+    overrides,
+    tables: { top: topTable, second: secondTable },
+    matches,
+  };
+}
+
+/** Rolls all non-active country leagues forward in the background once per season. */
+export function simulateBackgroundWorldSeason(season: number, activeCountries: ReadonlySet<string>, currentOverrides: Record<string, string> = {}) {
+  const overrides = { ...currentOverrides };
+  const summaries: WorldLeagueSeasonSummary[] = [];
+  let matches = 0;
+  for (const { country } of WORLD_COUNTRIES) {
+    if (country === "England" || activeCountries.has(country)) continue;
+    const result = simulateWorldCountrySeason(season, country, overrides);
+    if (!result) continue;
+    Object.keys(overrides).forEach((clubId) => { if (!(clubId in result.overrides)) delete overrides[clubId]; });
+    Object.assign(overrides, result.overrides);
+    summaries.push(result.summary);
+    matches += result.matches;
+  }
+  return { overrides, summaries, matches };
+}
+
+export function worldLeagueIdForClub(clubId: string, overrides: Record<string, string> = {}) {
+  const seed = SEEDS_BY_ID.get(clubId);
+  if (!seed) return undefined;
+  const leagueId = overrides[clubId];
+  return leagueId && LEAGUES_BY_ID.get(leagueId)?.country === seed.country ? leagueId : seed.leagueId;
+}
+
+export function isWorldLeagueId(value: string) {
+  return WORLD_LEAGUES.some((league) => league.id === value);
+}
+

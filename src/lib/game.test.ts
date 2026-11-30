@@ -204,8 +204,9 @@ import { calculatePlayerMarketValue } from "./player-economy";
 import { ENGLISH_CLUB_SEEDS, ENGLISH_LEAGUES, leagueDefinition } from "./league-pyramid";
 import { HISTORICAL_REGIONAL_LEAGUES, getPreCareerContinentalHistory, getPreCareerCountryHistory, getPreCareerCupHistory, type HistoricalPlayerSeasonStat } from "./historical-football";
 import { deriveLeagueSeasonRecordBook } from "./league-records";
-import { WORLD_CITY_NAMES_BY_COUNTRY, WORLD_COUNTRIES, WORLD_CLUB_SEEDS, WORLD_LEAGUES } from "./world-leagues";
-import { getPlayerFace, getPlayerPhotoPortrait, getPlayerPhotoPortraitPoolSize, isPlayerPortraitUnlocked } from "./player-faces";
+import { WORLD_CITY_NAMES_BY_COUNTRY, WORLD_COUNTRIES, WORLD_CLUB_COUNT, WORLD_CLUB_SEEDS, WORLD_LEAGUES } from "./world-leagues";
+import { simulateBackgroundWorldSeason, simulateWorldCountrySeason } from "./world-season-simulation";
+import { createPlayerPortraitRegistry, getPlayerFace, getPlayerPhotoPortrait, getPlayerPhotoPortraitPoolSize, isPlayerPortraitUnlocked } from "./player-faces";
 import { getPlayerNameParts, hasLocalizedPlayerNamePool, isPlayerNameCompatible } from "./player-names";
 import { getPreCareerPlayerSeason } from "./historical-football";
 import { countWorldStaff, searchWorldStaff, WORLD_STAFF_COUNT, STAFF_ROLES } from "./world-staff-database";
@@ -512,9 +513,29 @@ test("National South reputation keeps a fallen giant distinctive without overrat
   const leagueMedian = (orderedStrengths[11] + orderedStrengths[12]) / 2;
   const docklandsStrength = topElevenAverage(docklands.id);
 
+  const worldStrength = (clubId: string) => {
+    const seedIndex = ENGLISH_CLUB_SEEDS.findIndex((club) => club.short === clubId);
+    assert.ok(seedIndex >= 0, `${clubId} has a deterministic world-club identity`);
+    const ratings: number[] = [];
+    const worldRosterCycleLength = ENGLISH_CLUB_SEEDS.length + WORLD_CLUB_COUNT;
+    for (let playerIndex = seedIndex; playerIndex < 115_000; playerIndex += worldRosterCycleLength) {
+      const player = getWorldPlayerDetails(`world-${String(playerIndex + 1).padStart(5, "0")}`);
+      if (player?.clubId === clubId && player.age >= 18 && !player.retired) ratings.push(player.overall);
+    }
+    return ratings.sort((first, second) => second - first).slice(0, 11).reduce((total, rating, _, starters) => total + rating / starters.length, 0);
+  };
+  const worldLeagueMedian = league
+    .map((club) => worldStrength(club.id))
+    .sort((first, second) => first - second)
+    .slice(11, 13)
+    .reduce((total, rating) => total + rating / 2, 0);
+  const worldDocklandsStrength = worldStrength("SBU");
+
   assert.ok(docklands.reputation >= 50, "London Docklands retains its fallen-giant reputation identity");
   assert.ok(docklandsStrength > leagueMedian + 1, "the bigger club still starts with a stronger XI than a typical divisional rival");
   assert.ok(docklandsStrength <= leagueMedian + 3, `its whole XI should stay within three points of the divisional median (${docklandsStrength.toFixed(2)} vs ${leagueMedian.toFixed(2)})`);
+  assert.ok(worldDocklandsStrength > worldLeagueMedian, `the world database keeps the same club identity and modest XI edge (${worldDocklandsStrength.toFixed(2)} vs ${worldLeagueMedian.toFixed(2)})`);
+  assert.ok(worldDocklandsStrength <= worldLeagueMedian + 3, `world-database ratings should match the career balance (${worldDocklandsStrength.toFixed(2)} vs ${worldLeagueMedian.toFixed(2)})`);
 });
 
 test("new careers assign eligible leaders to all six operating responsibilities", () => {
@@ -1239,7 +1260,7 @@ test("named career branches preserve an independent snapshot and record their ti
   assert.equal(nested.timelineOrigin?.careerId, branch.id, "a nested branch records its immediate parent");
   assert.equal(branchCareerTimeline(source, "   "), null, "blank names are rejected");
   const restored = normalizeCareer(JSON.parse(JSON.stringify(branch)) as typeof branch);
-  assert.equal(restored.schemaVersion, 48);
+  assert.equal(restored.schemaVersion, 49);
   assert.equal(restored.saveName, "The Rebuild");
   assert.deepEqual(restored.timelineOrigin, branch.timelineOrigin);
   const branchSummary = summarizeCareerSave(restored, "2026-11-23T12:00:00.000Z");
@@ -1311,6 +1332,48 @@ test("the global world has playable national leagues, unique clubs and deep play
   assert.ok(STAFF_ROLES.includes("First-Team Manager"));
 });
 
+test("inactive world leagues play complete seasons and keep promotion routes between years", () => {
+  const first = simulateWorldCountrySeason(1, "Japan");
+  assert.ok(first);
+  const topLeague = WORLD_LEAGUES.find((league) => league.country === "Japan" && league.tier === 1)!;
+  const secondLeague = WORLD_LEAGUES.find((league) => league.country === "Japan" && league.tier === 2)!;
+  assert.equal(first.tables.top.length, topLeague.clubs);
+  assert.equal(first.tables.second.length, secondLeague.clubs);
+  assert.equal(first.matches, topLeague.clubs * (topLeague.clubs - 1) + secondLeague.clubs * (secondLeague.clubs - 1));
+  for (const table of [first.tables.top, first.tables.second]) {
+    assert.ok(table.every((row) => row.played === 2 * (table.length - 1) && row.played === row.wins + row.draws + row.losses));
+    assert.ok(table.every((row) => row.points === row.wins * 3 + row.draws));
+    assert.equal(table.reduce((sum, row) => sum + row.goalsFor, 0), table.reduce((sum, row) => sum + row.goalsAgainst, 0));
+  }
+  assert.deepEqual(first.summary.promotedClubIds, first.tables.second.slice(0, 2).map((row) => row.clubId));
+  assert.deepEqual(first.summary.relegatedClubIds, first.tables.top.slice(-2).map((row) => row.clubId));
+  for (const clubId of first.summary.promotedClubIds) assert.equal(first.overrides[clubId], topLeague.id);
+  for (const clubId of first.summary.relegatedClubIds) assert.equal(first.overrides[clubId], secondLeague.id);
+
+  const second = simulateWorldCountrySeason(2, "Japan", first.overrides);
+  assert.ok(second);
+  assert.equal(second.tables.top.length, topLeague.clubs, "promotions and relegations preserve the top-flight size");
+  assert.equal(second.tables.second.length, secondLeague.clubs, "promotions and relegations preserve the second-tier size");
+  assert.deepEqual(first.tables, simulateWorldCountrySeason(1, "Japan")?.tables, "the background schedule is deterministic");
+
+  const background = simulateBackgroundWorldSeason(3, new Set(["Japan"]), second.overrides);
+  assert.equal(background.summaries.length, WORLD_COUNTRIES.filter((country) => country.country !== "England" && country.country !== "Japan").length);
+  assert.ok(background.summaries.every((summary) => WORLD_COUNTRIES[summary.countryIndex].country !== "Japan"));
+  assert.ok(background.matches > 0);
+
+  const career = createCareer("World season test", "WPR");
+  career.worldLeagueOverrides = first.overrides;
+  career.worldLeagueHistory = [first.summary];
+  const promotedId = first.summary.promotedClubIds[0];
+  const promotedProfile = getClubDirectoryProfile(career, promotedId)!;
+  assert.equal(promotedProfile.leagueId, topLeague.id, "the club directory follows its new division");
+  const archive = getClubArchive(career, promotedId);
+  assert.ok(archive.moments.some((moment) => moment.title === "Promotion secured"), "a promoted club receives its own history entry");
+  const restored = normalizeCareer(JSON.parse(JSON.stringify(career)) as typeof career);
+  assert.equal(getClubDirectoryProfile(restored, promotedId)?.leagueId, topLeague.id, "world movements survive save normalization");
+  assert.equal(restored.worldLeagueHistory?.[0]?.promotedClubIds[0], promotedId);
+});
+
 test("a global career starts a full league season with its own academy and staff", () => {
   const chosen = WORLD_CLUB_SEEDS.find((club) => club.country === "Japan")!;
   const career = createCareer("Aiko Tanaka", chosen.short);
@@ -1379,6 +1442,11 @@ test("world season rollover promotes two clubs and relegates two across the acti
   assert.ok(getClub(next, topBottom.id).history?.some((entry) => entry.title === "Relegation confirmed"));
   const topArchive = getLeagueSeasonHistory(next, top.id).find((record) => record.season === 1);
   const secondArchive = getLeagueSeasonHistory(next, second.id).find((record) => record.season === 1);
+  assert.equal(next.worldLeagueHistory?.length, WORLD_COUNTRIES.length - 2, "other countries complete a background season while England and the active country use career fixtures");
+  assert.ok(next.worldLeagueHistory?.every((summary) => WORLD_COUNTRIES[summary.countryIndex].country !== "Japan"));
+  const otherPromotion = next.worldLeagueHistory?.find((summary) => summary.promotedClubIds.length)?.promotedClubIds[0];
+  assert.ok(otherPromotion, "background divisions produce promotion outcomes");
+  assert.notEqual(getClubDirectoryProfile(next, otherPromotion)?.leagueId, WORLD_CLUB_SEEDS.find((club) => club.short === otherPromotion)?.leagueId, "the world directory reflects background promotion");
   assert.equal(topArchive?.table.length, top.clubs, "the foreign top flight receives its full final table");
   assert.equal(secondArchive?.table.length, second.clubs, "the foreign second tier receives its full final table");
   assert.equal(topArchive?.records?.champion?.clubId, topArchive?.table[0].clubId, "season records are derived from the final table");
@@ -2234,7 +2302,7 @@ test("career migration removes mentorship links to staff who are no longer at th
   assert.equal(migratedApprentice.mentorStaffId, undefined);
   assert.equal(migratedApprentice.mentorshipProgress, undefined);
   assert.equal(migratedApprentice.mentorshipIdea, undefined);
-  assert.equal(restored.schemaVersion, 48);
+  assert.equal(restored.schemaVersion, 49);
 });
 
 test("all generated world player portraits have their own render identity", () => {
@@ -2268,6 +2336,16 @@ test("photo portraits are assigned uniquely and players beyond the catalogue use
   const firstWorldCohortAtlases = new Set(Array.from({ length: 100 }, (_, index) => getPlayerPhotoPortrait(`world-${String(index + 1).padStart(5, "0")}`)!.atlasIndex));
   assert.ok(firstWorldCohortAtlases.size > 50, "the initial world cohort is spread across source groups instead of clustering one ancestry category");
   assert.equal(getPlayerPhotoPortrait("career-player-example"), null, "unmapped player IDs use the blackout fallback instead of reusing a catalogue face");
+});
+
+test("career-created player IDs receive visible, non-reused catalogue portraits", () => {
+  const registry = createPlayerPortraitRegistry();
+  const ids = Array.from({ length: 1_200 }, (_, index) => `WPR-${String(index + 1).padStart(2, "0")}`);
+  registry.register(ids);
+  const portraits = ids.map((id) => registry.get(id));
+  assert.ok(portraits.every((portrait) => portrait !== null), "the active career squad and world fit within the supplied photo pool");
+  assert.equal(new Set(portraits).size, ids.length, "different player IDs never share one source face");
+  assert.equal(registry.get(ids[0]), portraits[0], "a saved player keeps the same portrait assignment");
 });
 
 test("player names follow nationality across generated careers and world countries", () => {
@@ -2343,7 +2421,7 @@ test("academy intake can carry a senior player's football family into a saved yo
   const restoredParent = savedAndLoaded.players.find((player) => player.id === parent.id)!;
   assert.equal(restoredChild.parentPlayerId, parent.id);
   assert.ok(restoredParent.childrenPlayerIds?.includes(restoredChild.id), "the parent and academy player remain linked after save migration");
-  assert.equal(savedAndLoaded.schemaVersion, 48);
+  assert.equal(savedAndLoaded.schemaVersion, 49);
 });
 
 test("currency and pitch-unit settings change the displayed values", () => {
@@ -3107,7 +3185,7 @@ test("supporter generations grow locally and move young fans into the regular cr
   assert.ok(groups.heritage.averageAge > 64, "the older supporter cohort ages with the calendar");
   const restored = normalizeCareer(JSON.parse(JSON.stringify(next)) as typeof next);
   assert.deepEqual(getClub(restored).supporterGroups, evolved.supporterGroups, "fan cohorts and aging survive career saves");
-  assert.equal(restored.schemaVersion, 48);
+  assert.equal(restored.schemaVersion, 49);
 });
 
 test("legacy saves receive a seeded supporter base and sustainable ticket price", () => {
@@ -3169,7 +3247,7 @@ test("ownership careers begin with a priced controlling stake and separate capit
   assert.equal(career.manager, club.staff?.find((person) => person.role === "First-Team Manager")?.name, "an owner career appoints an in-world manager");
   const restored = normalizeCareer(JSON.parse(JSON.stringify(career)) as typeof career);
   assert.deepEqual(restored.ownershipCareer, ownership, "ownership portfolio state survives save normalization");
-  assert.equal(restored.schemaVersion, 48);
+  assert.equal(restored.schemaVersion, 49);
 });
 
 test("owners can acquire clubs, invest capital, set manager mandates and sell holdings", () => {
@@ -4174,7 +4252,7 @@ test("individual tactical instructions are position-safe, learned through match 
   assert.ok(getPlayerInstructionAssessment(played, defender.id).familiarity > 42, "match minutes improve understanding of an individual instruction");
   const restored = normalizeCareer(JSON.parse(JSON.stringify(played)) as typeof played);
   assert.deepEqual(restored.individualInstructions?.[defender.id], played.individualInstructions?.[defender.id], "instruction and understanding survive save/load");
-  assert.equal(restored.schemaVersion, 48);
+  assert.equal(restored.schemaVersion, 49);
   assert.equal(getPlayerInstructionMatchImpact({ ...restored, individualInstructions: { [defender.id]: { instruction: "Step into midfield", familiarity: 900 } } }, defender.id) <= 0.42, true, "instruction impact is capped");
   assert.ok(balanced.fit >= 50);
 });
@@ -4240,7 +4318,7 @@ test("saved tactical systems restore the full plan, safely replace unavailable s
   assert.equal(updated.tacticalSystems![0].name, "Press and pin v2");
   const normalized = normalizeCareer(JSON.parse(JSON.stringify(updated)) as typeof updated);
   assert.equal(normalized.tacticalSystems!.length, 8);
-  assert.equal(normalized.schemaVersion, 48);
+  assert.equal(normalized.schemaVersion, 49);
   const deleted = deleteTacticalSystem({ ...normalized, activeTacticalSystemId: normalized.tacticalSystems![0].id }, normalized.tacticalSystems![0].id);
   assert.equal(deleted.tacticalSystems!.length, 7);
   assert.equal(deleted.activeTacticalSystemId, null);
@@ -4396,7 +4474,7 @@ test("older local saves gain the new optional stadium, badge and pressure data",
   assert.ok(restored.clubs[0].dna);
   assert.equal(restored.clubs[0].aiTactics?.style, restored.clubs[0].dna?.tacticalIdentity, "older saves inherit the club's established tactical identity");
   assert.deepEqual(restored.clubs[0].projectHistory, []);
-  assert.equal(restored.schemaVersion, 48);
+  assert.equal(restored.schemaVersion, 49);
   assert.equal(restored.calendarDate, "2026-07-01");
   assert.equal(restored.managerLeave, null);
   assert.deepEqual(restored.scoutingReports, []);
@@ -4566,7 +4644,7 @@ test("professional standards combine distinct player habits, coaches and a selec
   const migrated = normalizeCareer(legacy);
   assert.equal(getClub(migrated).trainingCulture, getClub(balanced).trainingCulture, "old saves get stable club culture defaults");
   assert.deepEqual(migrated.players.map((player) => [player.id, player.professionalism]), balanced.players.map((player) => [player.id, player.professionalism]), "player standards migrate deterministically");
-  assert.equal(migrated.schemaVersion, 48);
+  assert.equal(migrated.schemaVersion, 49);
 });
 
 test("captain and vice-captain appointments update the saved hierarchy", () => {
@@ -5834,9 +5912,23 @@ test("the calendar pauses on the managed club's continental knockout date", () =
 
 test("continental competitions generate, progress to champions and roll into the next season", () => {
   let career = createCareer("Continental Manager", "ASH118");
-  const competitions = career.continentalCompetitions ?? [];
+  const allCupCompetitions = career.continentalCompetitions ?? [];
+  const competitions = allCupCompetitions.filter((competition) => !competition.scope || competition.scope === "continental");
+  const competitionNames = new Set(competitions.map((competition) => competition.name));
   const managedClubQualified = competitions.some((competition) => competition.entrants.some((entrant) => entrant.clubId === career.clubId));
-  assert.equal(competitions.length, new Set(WORLD_COUNTRIES.map((country) => country.continent)).size, "each world confederation gets its own competition");
+  assert.equal(competitions.length, new Set(WORLD_COUNTRIES.map((country) => country.continent)).size + 2, "Europe runs the Champions, Europa and Conference equivalents alongside one cup for each other confederation");
+  assert.equal(allCupCompetitions.length, competitions.length + 2, "England also receives its senior League Cup and lower-league Trophy");
+  const englishLeagueCup = allCupCompetitions.find((competition) => competition.scope === "league-cup");
+  const lowerLeagueCup = allCupCompetitions.find((competition) => competition.scope === "lower-league-cup");
+  assert.equal(englishLeagueCup?.name, "The Club League Cup");
+  assert.equal(lowerLeagueCup?.name, "The Club Trophy");
+  assert.ok(englishLeagueCup?.entrants.every((entrant) => leagueDefinition(entrant.leagueId).tier <= 2), "the senior League Cup draws from the top two divisions");
+  assert.deepEqual(new Set(lowerLeagueCup?.entrants.map((entrant) => leagueDefinition(entrant.leagueId).tier)), new Set([3, 4, 5, 6]), "the lower-league Trophy gives League One through National League North and South a route");
+  const progressedLeagueCup = playMatchday(career, 922_001, undefined, undefined, { competition: "continental-cup", competitionRound: 1, competitionName: englishLeagueCup!.name });
+  assert.ok(progressedLeagueCup.continentalFixtures?.filter((fixture) => fixture.competitionName === englishLeagueCup!.name && fixture.competitionRound === 1).every((fixture) => fixture.played), "the senior League Cup resolves its own fixtures");
+  assert.equal(progressedLeagueCup.continentalCompetitions?.find((competition) => competition.name === englishLeagueCup!.name)?.round, 2, "the senior League Cup advances independently");
+  const progressedLowerCup = playMatchday(career, 922_002, undefined, undefined, { competition: "continental-cup", competitionRound: 1, competitionName: lowerLeagueCup!.name });
+  assert.ok(progressedLowerCup.continentalFixtures?.filter((fixture) => fixture.competitionName === lowerLeagueCup!.name && fixture.competitionRound === 1).every((fixture) => fixture.played), "the lower-league Trophy resolves independently of continental fixtures");
   assert.ok(competitions.every((competition) => competition.entrants.length === 32), "each competition begins with a 32-club field");
   assert.equal(new Set(competitions.flatMap((competition) => competition.entrants.map((entrant) => entrant.clubId))).size, 32 * competitions.length, "clubs are not duplicated across confederations");
   assert.ok(competitions.every((competition) => competition.entrants.every((entrant) => entrant.qualificationSlot >= 1 && entrant.qualificationSlot <= 4 && ["League champion", "League position", "Club coefficient"].includes(entrant.qualificationRoute)), "each saved entrant has a bounded national slot and an explainable qualification route"));
@@ -5848,6 +5940,7 @@ test("continental competitions generate, progress to champions and roll into the
     return representedCountries.size === Math.min(32, eligibleCountries) && [...placesByCountry.values()].every((places) => places <= 4);
   }, "32 places are shared across confederations with geographic representation and a four-club country limit"));
   assert.ok((career.continentalFixtures ?? []).every((fixture) => fixture.competition === "continental-cup" && fixture.competitionRound === 1), "round-one fixtures use the continental match engine");
+  assert.ok((career.continentalFixtures ?? []).some((fixture) => fixture.competitionName === englishLeagueCup?.name) && (career.continentalFixtures ?? []).some((fixture) => fixture.competitionName === lowerLeagueCup?.name), "both domestic cups enter the shared match calendar");
   const restoredOpeningSave = normalizeCareer(JSON.parse(JSON.stringify(career)) as typeof career);
   assert.deepEqual(restoredOpeningSave.continentalCompetitions, career.continentalCompetitions, "qualification fields survive save/load");
   assert.deepEqual(restoredOpeningSave.continentalFixtures, career.continentalFixtures, "continental ties and dates survive save/load");
@@ -5870,17 +5963,17 @@ test("continental competitions generate, progress to champions and roll into the
   delete legacySave.continentalFixtures;
   delete legacySave.continentalHistory;
   const upgradedLegacySave = normalizeCareer(legacySave);
-  assert.equal(upgradedLegacySave.schemaVersion, 48, "the live competition data receives a saved schema version");
-  assert.equal(upgradedLegacySave.continentalCompetitions?.length, competitions.length, "an early legacy save receives all six active competitions");
+  assert.equal(upgradedLegacySave.schemaVersion, 49, "the live competition data receives a saved schema version");
+  assert.equal(upgradedLegacySave.continentalCompetitions?.length, allCupCompetitions.length, "an early legacy save receives the current continental and English cup schedule");
   assert.ok(upgradedLegacySave.continentalFixtures?.every((fixture) => !fixture.played), "the legacy migration keeps only future competition ties");
 
   const leagueRound = career.round;
   const initialLeagueTable = getTable(career).map((row) => [row.clubId, row.played, row.points]);
   for (let round = 1; round <= 5; round += 1) {
-    const roundFixtures = (career.continentalFixtures ?? []).filter((fixture) => fixture.competitionRound === round && !fixture.played);
-    assert.equal(roundFixtures.length, 6 * (16 / 2 ** (round - 1)), `continental stage ${round} contains all six confederation ties`);
+    const roundFixtures = (career.continentalFixtures ?? []).filter((fixture) => competitionNames.has(fixture.competitionName ?? "") && fixture.competitionRound === round && !fixture.played);
+    assert.equal(roundFixtures.length, competitions.length * (16 / 2 ** (round - 1)), `continental stage ${round} contains every continental tie`);
     career = playMatchday(career, 930_000 + round, undefined, undefined, { competition: "continental-cup", competitionRound: round });
-    assert.ok((career.continentalFixtures ?? []).filter((fixture) => fixture.competitionRound === round).every((fixture) => fixture.played), `continental stage ${round} stores every result`);
+    assert.ok((career.continentalFixtures ?? []).filter((fixture) => competitionNames.has(fixture.competitionName ?? "") && fixture.competitionRound === round).every((fixture) => fixture.played), `continental stage ${round} stores every result`);
     if (round === 1) {
       const foreignFixture = career.continentalFixtures!.find((fixture) => fixture.homePlayerIds?.length && fixture.awayPlayerIds?.length)!;
       assert.ok(foreignFixture.homePlayerIds!.length >= 11 && foreignFixture.awayPlayerIds!.length >= 11, "global tie reports include both real starting squads");
@@ -5895,7 +5988,7 @@ test("continental competitions generate, progress to champions and roll into the
     assert.deepEqual(getTable(career).map((row) => [row.clubId, row.played, row.points]), initialLeagueTable, "continental results never enter domestic standings");
   }
 
-  assert.equal(career.continentalCompetitions?.filter((competition) => competition.complete).length, competitions.length, "all six competitions crown a winner");
+  assert.equal(career.continentalCompetitions?.filter((competition) => competition.complete).length, competitions.length, "the eight confederation competitions crown a winner");
   assert.equal(career.continentalHistory?.length, competitions.length, "every final enters the permanent continental archive");
   for (const record of career.continentalHistory ?? []) {
     assert.ok(record.winnerClubId && record.runnerUpClubId && record.final, "the final record identifies both clubs and the score");
@@ -5946,7 +6039,7 @@ test("continental competitions generate, progress to champions and roll into the
   });
   legacyCompletedSave.awardHistory = legacyCompletedSave.awardHistory!.filter((award) => !award.award.startsWith("Continental Cup "));
   const migratedCompletedSave = normalizeCareer(legacyCompletedSave);
-  assert.equal(migratedCompletedSave.schemaVersion, 48, "finished tournament histories upgrade to the player-record schema");
+  assert.equal(migratedCompletedSave.schemaVersion, 49, "finished tournament histories upgrade to the player-record schema");
   assert.ok(migratedCompletedSave.continentalHistory?.every((record) => record.playerStats?.length && record.awards?.length), "legacy completed cups calculate their player tables and awards from archived fixtures");
   assert.ok(migratedCompletedSave.awardHistory?.some((award) => award.award === "Continental Cup Golden Boot"), "legacy cup awards migrate into the career honours ledger");
 
@@ -5957,7 +6050,7 @@ test("continental competitions generate, progress to champions and roll into the
   }
   career.round = getSeasonWeekCount(career) + 1;
   const nextSeason = beginNextSeason(career);
-  assert.equal(nextSeason.continentalCompetitions?.length, competitions.length, "a fresh set of competitions is created after rollover");
+  assert.equal(nextSeason.continentalCompetitions?.length, allCupCompetitions.length, "a fresh set of continental and domestic competitions is created after rollover");
   assert.ok(nextSeason.continentalCompetitions?.every((competition) => competition.season === career.season + 1 && !competition.complete), "next season's qualification fields start in round one");
   assert.ok(nextSeason.continentalFixtures?.every((fixture) => fixture.season === career.season + 1 && fixture.competitionRound === 1), "the next season receives new continental fixtures");
   assert.equal(nextSeason.continentalHistory?.length, competitions.length, "previous continental champions stay in the record book");
