@@ -3716,6 +3716,8 @@ export function normalizeCareer(career: Career): Career {
     club.dna.styleAdaptation[club.dna.tacticalIdentity] = 100;
     if (!CLUB_TRAINING_CULTURE_OPTIONS.includes(club.trainingCulture as ClubTrainingCulture)) club.trainingCulture = defaultTrainingCulture(club.id, club.reputation);
   }
+  const currentClubIds = new Set(next.clubs.map((club) => club.id));
+  const normalizedPlayersById = new Map(next.players.map((player) => [player.id, player]));
   for (const player of next.players) {
     player.gender = "male";
     player.squadLevel ??= squadLevelForAge(player.age);
@@ -3724,7 +3726,7 @@ export function normalizeCareer(career: Career): Career {
     player.contractRole ??= defaultContractSquadRole(player);
     if (player.contractTerms) {
       const terms = player.contractTerms;
-      if (!next.clubs.some((club) => club.id === terms.clubId)) delete player.contractTerms;
+      if (!currentClubIds.has(terms.clubId)) delete player.contractTerms;
       else {
         for (const key of ["agentFee", "appearanceBonus", "goalBonus", "assistBonus", "cleanSheetBonus", "loyaltyBonus", "releaseClause"] as const) {
           terms[key] = Math.max(0, Math.floor(Number.isFinite(terms[key]) ? terms[key] : 0));
@@ -3758,17 +3760,21 @@ export function normalizeCareer(career: Career): Career {
     player.personality ??= personalityForPlayer(player.id);
     player.professionalism = Math.max(25, Math.min(99, Number.isFinite(player.professionalism) ? player.professionalism! : professionalismForPlayer(player.id, player.personality)));
     player.leadership ??= leadershipForPlayer(player.id, player.age, player.personality);
-    addPlayerProfile(player, next.season);
+    if (player.dateOfBirth == null || player.birthPlace == null || player.careerStats == null || player.seasonStats == null
+      || player.attributes == null || player.attributeGrowth == null || player.attributeTrainingProgress == null
+      || player.clubHistory == null || player.academyHistory == null) addPlayerProfile(player, next.season);
     player.value = player.age < 16 ? 0 : calculatePlayerMarketValue(player.overall, player.potential, player.age);
   }
   for (const club of next.clubs) {
     const previousCaptain = club.captainId;
-    const captainValid = next.players.some((player) => player.id === club.captainId && player.clubId === club.id && player.age >= 16);
+    const captain = club.captainId ? normalizedPlayersById.get(club.captainId) : undefined;
+    const captainValid = captain?.clubId === club.id && captain.age >= 16;
     if (!captainValid) {
       if (previousCaptain) club.dressingRoomTension = Math.min(100, (club.dressingRoomTension ?? 12) + 8);
       club.captainId = initialLeader(club.id, next.players)?.id;
     }
-    const viceValid = next.players.some((player) => player.id === club.viceCaptainId && player.clubId === club.id && player.age >= 16 && player.id !== club.captainId);
+    const viceCaptain = club.viceCaptainId ? normalizedPlayersById.get(club.viceCaptainId) : undefined;
+    const viceValid = viceCaptain?.clubId === club.id && viceCaptain.age >= 16 && viceCaptain.id !== club.captainId;
     if (!viceValid) club.viceCaptainId = initialLeader(club.id, next.players, club.captainId)?.id;
     club.dressingRoomTension ??= 12;
   }
@@ -6110,5677 +6116,7085 @@ export function getManagerInbox(career: Career): ManagerInboxMessage[] {
   });
 
   const fixture = getNextFixture(career);
-  const daysUntilMatch = fixture ? Math.round((new Date(`${fixture.date}T12:00:00Z`).getTime() - new Date(`${today}T12:00:00Z`).getTime()) / 86_400_000) : Infinity;
-  if (fixture && daysUntilMatch >= 0 && daysUntilMatch <= 2 && !career.pressConferenceResponses?.[fixture.id]) {
-    const opponent = getClub(career, fixture.homeClubId === career.clubId ? fixture.awayClubId : fixture.homeClubId);
-    const topic = (career.winlessRun ?? 0) >= 3
-      ? `Reporters will ask how you plan to stop the ${career.winlessRun}-match winless run.`
-      : `Expect questions about the squad's preparation for ${opponent.name}.`;
-    add({
-      id: `press-conference:${fixture.id}`,
-      date: dateLabel(today),
-      category: "Press conference",
-      subject: `Pre-match media briefing Â· ${opponent.name}`,
-      body: `${topic} Choose a tone. Your response affects press pressure, player rapport and the next team talk.`,
-      priority: "Action needed",
-      route: "newsroom",
-      choices: [
-        { id: "Back the players", label: "Back the players" },
-        { id: "Keep expectations measured", label: "Keep expectations measured" },
-        { id: "Demand a response", label: "Demand a response" },
-      ],
-    });
-  }
-
-  const club = getClub(career);
-  const openBids = (career.incomingTransferOffers ?? []).filter((offer) => offer.status === "Pending" && offer.expiresDate >= today);
-  for (const offer of openBids) {
-    const player = career.players.find((item) => item.id === offer.playerId);
-    const bidder = career.clubs.find((item) => item.id === offer.bidderClubId);
-    if (!player || !bidder) continue;
-    add({
-      id: `transfer-bid:${offer.id}`,
-      date: dateLabel(offer.date),
-      category: "Transfer offer",
-      subject: `${bidder.name} bid for ${player.name}`,
-      body: `${bidder.name} offer ${formatMoney(offer.fee)} for ${player.name}. The bid expires ${dateLabel(offer.expiresDate)}. Accept the fee or reject the approach.`,
-      priority: "Urgent",
-      route: "transfers",
-      references: [
-        { kind: "player", id: player.id, label: player.name },
-        { kind: "club", id: bidder.id, label: bidder.name },
-      ],
-    });
-  }
-
-  const expiring = career.players
-    .filter((player) => player.clubId === career.clubId && player.age >= 16 && player.contractYears <= 1)
-    .sort((first, second) => second.overall - first.overall || first.name.localeCompare(second.name))
-    .slice(0, 8);
-  for (const player of expiring) add({
-    id: `contract:${career.season}:${player.id}`,
-    date: dateLabel(today),
-    category: "Contracts",
-    subject: `${player.name} contract needs review`,
-    body: `${player.name} has ${player.contractYears <= 0 ? "no contracted seasons remaining" : "one season remaining"}. Open contract talks or review the player's role before the next renewal window.`,
-    priority: player.contractYears <= 0 ? "Urgent" : "Action needed",
-    route: "transfers",
-    references: [{ kind: "player", id: player.id, label: player.name }],
-  });
-
-  const completedReports = (career.scoutingReports ?? []).filter((report) => report.clubId === career.clubId && report.managerId === career.id && (!report.availableDate || report.availableDate <= today)).slice(-8);
-  for (const report of completedReports) {
-    const player = career.players.find((item) => item.id === report.playerId) ?? getWorldPlayerDetails(report.playerId);
-    if (!player) continue;
-    add({
-      id: `scouting:${report.id}`,
-      date: dateLabel(report.availableDate ?? today),
-      category: "Scouting",
-      subject: `Scouting assessment ready Â· ${player.name}`,
-      body: `The five-day report is ready in the player directory. The assessment records current ability ${report.currentAbility}, potential ${report.potential} and a value of ${formatMoney(report.marketValue)}.`,
-      priority: "Update",
-      route: "transfers",
-      references: [{ kind: "player", id: player.id, label: player.name }],
-    });
-  }
-
-  const sponsorOffers = club.sponsorOffers ?? [];
-  if (sponsorOffers.length) add({
-    id: `commercial-offers:${career.season}:${sponsorOffers.map((offer) => offer.id).sort().join("|")}`,
-    date: dateLabel(today),
-    category: "Commercial",
-    subject: `${sponsorOffers.length} sponsorship proposal${sponsorOffers.length === 1 ? "" : "s"} await a decision`,
-    body: `The commercial team have partner terms ready for the club's shirt, ground and development assets. Compare their values and contract lengths before accepting.`,
-    priority: "Action needed",
-    route: "commercial",
-  });
-
-  const priority: Record<ManagerInboxPriority, number> = { Urgent: 0, "Action needed": 1, Update: 2 };
-  return messages.sort((first, second) => priority[first.priority] - priority[second.priority] || Number(first.read) - Number(second.read) || second.id.localeCompare(first.id));
-}
-
-export function getUnreadManagerInboxCount(career: Career) {
-  return getManagerInbox(career).filter((message) => !message.read).length;
-}
-
-export function markManagerInboxRead(career: Career, ids: string[]) {
-  const validIds = new Set(getManagerInbox(career).map((message) => message.id));
-  const readIds = new Set(career.inboxReadIds ?? []);
-  for (const id of ids) if (validIds.has(id)) readIds.add(id);
-  if (readIds.size === (career.inboxReadIds ?? []).length) return career;
-  return { ...career, inboxReadIds: [...readIds].slice(-1000) };
-}
-
-export function markAllManagerInboxRead(career: Career) {
-  return markManagerInboxRead(career, getManagerInbox(career).map((message) => message.id));
-}
-
-export function respondToPressConference(career: Career, fixtureId: string, choice: PressConferenceChoice) {
-  const allowed: PressConferenceChoice[] = ["Back the players", "Keep expectations measured", "Demand a response"];
-  const fixture = getNextFixture(career);
-  if (!fixture || fixture.id !== fixtureId || !allowed.includes(choice) || career.pressConferenceResponses?.[fixtureId]) return career;
-  const next = structuredClone(career);
-  const club = getClub(next);
-  next.pressConferenceResponses ??= {};
-  next.pressConferenceResponses[fixtureId] = choice;
-  next.inboxReadIds ??= [];
-  next.inboxReadIds.push(`press-conference:${fixtureId}`);
-  if (choice === "Back the players") {
-    for (const player of next.players) if (player.clubId === next.clubId && next.lineup.includes(player.id)) player.managerRapport = Math.min(100, (player.managerRapport ?? 58) + 2);
-    next.pressPressure = Math.max(0, Math.min(100, (next.pressPressure ?? 12) + 2));
-    changeSupporterApproval(club, "manager", 1.4);
-  } else if (choice === "Keep expectations measured") {
-    next.pressPressure = Math.max(0, (next.pressPressure ?? 12) - 6);
-    club.boardTrust = Math.min(100, club.boardTrust + 1);
-    changeSupporterApproval(club, "manager", 0.5);
-    changeSupporterApproval(club, "ownership", 0.8);
-  } else {
-    next.teamTalk = "Demanding";
-    next.pressPressure = Math.max(0, Math.min(100, (next.pressPressure ?? 12) + 3));
-    for (const player of next.players) if (player.clubId === next.clubId && next.lineup.includes(player.id)) player.morale = Math.max(20, player.morale - 1);
-    changeSupporterApproval(club, "manager", -0.8);
-  }
-  const consequence = choice === "Back the players" ? "The squad appreciate the public support." : choice === "Keep expectations measured" ? "The measured response cools the press cycle and reassures the board." : "The demand is carried into the pre-match team talk; some players feel the pressure.";
-  next.news.unshift({ id: `conference-response:${fixtureId}`, date: dateLabel(getCalendarDate(next)), headline: `${next.manager} addresses the press before ${getClub(next, fixture.homeClubId === next.clubId ? fixture.awayClubId : fixture.homeClubId).name}`, body: `${choice}. ${consequence}`, type: "press" });
-  next.news = next.news.slice(0, 28);
-  return next;
-}
-
-export function resolveClubTransferBid(career: Career, offerId: string, decision: "Accept" | "Reject") {
-  const offer = (career.incomingTransferOffers ?? []).find((item) => item.id === offerId && item.status === "Pending");
-  if (!offer) return career;
-  const today = getCalendarDate(career);
-  if (offer.expiresDate < today) {
-    const expired = structuredClone(career);
-    expired.incomingTransferOffers!.find((item) => item.id === offerId)!.status = "Expired";
-    return expired;
-  }
-  const player = career.players.find((item) => item.id === offer.playerId && item.clubId === career.clubId && item.age >= 16);
-  const buyer = career.clubs.find((item) => item.id === offer.bidderClubId && item.id !== career.clubId);
-  const releaseClauseTriggered = Boolean(player?.contractTerms?.clubId === career.clubId && player.contractTerms.releaseClause > 0 && offer.fee >= player.contractTerms.releaseClause);
-  const acceptedByClause = decision === "Reject" && releaseClauseTriggered;
-  const acceptTransfer = decision === "Accept" || acceptedByClause;
-  if (!player || !buyer || acceptTransfer && (buyer.balance < offer.fee || (career.playerLoans ?? []).some((loan) => loan.playerId === player.id && loan.status === "Active"))) return career;
-  if (acceptTransfer && career.lineup.includes(player.id)) {
-    const replacement = career.players.filter((item) => item.clubId === career.clubId && item.id !== player.id && !career.lineup.includes(item.id) && item.age >= 16 && (item.injuryWeeksRemaining ?? 0) === 0 && (item.suspensionMatchesRemaining ?? 0) === 0)
-      .sort((first, second) => Number(second.position === player.position) - Number(first.position === player.position) || second.overall - first.overall)[0];
-    if (!replacement) return career;
-  }
-
-  const next = structuredClone(career);
-  const nextOffer = next.incomingTransferOffers!.find((item) => item.id === offerId)!;
-  next.inboxReadIds ??= [];
-  next.inboxReadIds.push(`transfer-bid:${offerId}`);
-  if (!acceptTransfer) {
-    nextOffer.status = "Rejected";
-    return next;
-  }
-  const nextPlayer = next.players.find((item) => item.id === player.id)!;
-  const sellingClub = getClub(next);
-  const buyingClub = next.clubs.find((item) => item.id === buyer.id)!;
-  const oldRecord = nextPlayer.clubHistory?.find((record) => record.clubId === sellingClub.id && record.toSeason === null);
-  if (oldRecord) oldRecord.toSeason = next.season;
-  nextPlayer.clubHistory ??= [];
-  nextPlayer.clubHistory.push({ clubId: buyingClub.id, clubName: buyingClub.name, country: buyingClub.country, fromSeason: next.season, toSeason: null, squadLevel: nextPlayer.squadLevel ?? squadLevelForAge(nextPlayer.age), appearances: 0, goals: 0, assists: 0, cleanSheets: 0 });
-  nextPlayer.clubId = buyingClub.id;
-  delete nextPlayer.contractTerms;
-  sellingClub.balance += offer.fee;
-  sellingClub.transferBudget += Math.round(offer.fee * 0.65);
-  buyingClub.balance -= offer.fee;
-  buyingClub.transferBudget = Math.max(0, buyingClub.transferBudget - offer.fee);
-  if (sellingClub.captainId === nextPlayer.id || sellingClub.viceCaptainId === nextPlayer.id) {
-    sellingClub.captainId = initialLeader(sellingClub.id, next.players, nextPlayer.id)?.id;
-    sellingClub.viceCaptainId = initialLeader(sellingClub.id, next.players, sellingClub.captainId)?.id;
-    sellingClub.dressingRoomTension = Math.min(100, (sellingClub.dressingRoomTension ?? 12) + 6);
-  }
-  if (next.lineup.includes(nextPlayer.id)) {
-    const replacement = next.players.filter((item) => item.clubId === sellingClub.id && item.age >= 16 && (item.injuryWeeksRemaining ?? 0) === 0 && (item.suspensionMatchesRemaining ?? 0) === 0 && !next.lineup.includes(item.id))
-      .sort((first, second) => Number(second.position === nextPlayer.position) - Number(first.position === nextPlayer.position) || second.overall - first.overall)[0];
-    next.lineup[next.lineup.indexOf(nextPlayer.id)] = replacement.id;
-  }
-  nextPlayer.managerRapport = Math.max(35, (nextPlayer.managerRapport ?? 58) - 4);
-  nextOffer.status = "Accepted";
-  next.transferHistory ??= [];
-  next.transferHistory.push({ id: offer.id, season: next.season, playerId: nextPlayer.id, playerName: nextPlayer.name, fromClubId: sellingClub.id, fromClubName: sellingClub.name, toClubId: buyingClub.id, toClubName: buyingClub.name, fee: offer.fee, date: dateLabel(today) });
-  next.finance.unshift({ date: dateLabel(today), label: `Transfer fee Â· ${nextPlayer.name}`, amount: offer.fee });
-  next.news.unshift({ id: `incoming-bid-accepted:${offer.id}`, date: dateLabel(today), headline: `${nextPlayer.name} joins ${buyingClub.name}`, body: `${sellingClub.name} ${acceptedByClause ? "must accept the release clause" : "accept a bid"} of ${formatMoney(offer.fee)}. The fee is added to the club balance and transfer allocation.`, type: "transfer" });
-  next.news = next.news.slice(0, 28);
-  refreshPlayerRelationships(next);
-  return next;
-}
-
-function maybeGenerateIncomingTransferBid(career: Career, date: string, seed: number) {
-  const month = Number(date.slice(5, 7));
-  if (![8, 1, 2].includes(month)) return;
-  if ((career.incomingTransferOffers ?? []).some((offer) => offer.status === "Pending" && offer.expiresDate >= date)) return;
-  const random = randomFrom(stableSeed(`${career.id}:${career.season}:${career.round}:${date}:${seed}:outside-bid`));
-  if (random() > 0.2) return;
-  const candidates = career.players.filter((player) => player.clubId === career.clubId && player.age >= 18 && player.contractYears >= 1 && !(career.playerLoans ?? []).some((loan) => loan.playerId === player.id && loan.status === "Active"))
-    .sort((first, second) => second.overall + second.potential * 0.12 - (first.overall + first.potential * 0.12) || first.id.localeCompare(second.id));
-  if (!candidates.length) return;
-  const player = candidates[Math.floor(random() * Math.min(6, candidates.length))];
-  const fee = Math.max(50_000, Math.round(player.value * (1.2 + random() * 0.6) / 10_000) * 10_000);
-  const managerClub = getClub(career);
-  const buyers = career.clubs.filter((club) => club.id !== managerClub.id && club.balance >= fee && (club.country === managerClub.country || club.reputation >= managerClub.reputation + 12))
-    .sort((first, second) => second.reputation - first.reputation || first.id.localeCompare(second.id));
-  if (!buyers.length) return;
-  const bidder = buyers[Math.floor(random() * Math.min(5, buyers.length))];
-  career.incomingTransferOffers ??= [];
-  const offer: ClubTransferBid = { id: `bid-${career.season}-${career.round}-${player.id}-${bidder.id}`, playerId: player.id, bidderClubId: bidder.id, fee, date, expiresDate: addCalendarDays(date, 5), season: career.season, round: career.round, status: "Pending" };
-  career.incomingTransferOffers.push(offer);
-  const target = career.players.find((player) => player.id === offer.playerId)!;
-  const buyingClub = career.clubs.find((club) => club.id === offer.bidderClubId)!;
-  career.news.unshift({ id: `incoming-bid:${offer.id}`, date: dateLabel(date), headline: `Formal bid received for ${target.name}`, body: `${buyingClub.name} have offered ${formatMoney(offer.fee)} for ${target.name}. The offer expires ${dateLabel(offer.expiresDate)}; resolve it in the manager inbox.`, type: "transfer", urgent: true, source: "Transfer desk", reliability: 100 });
-  career.news = career.news.slice(0, 28);
-}
-
-export function setMatchPreparation(career: Career, plan: MatchPreparationPlan) {
-  const preparation = getMatchPreparation(career);
-  if (!preparation?.report || !MATCH_PREPARATION_PLANS.includes(plan)) return career;
-  const next = structuredClone(career);
-  next.matchPreparation = { fixtureId: preparation.fixture.id, plan };
-  return next;
-}
-
-function isManagedClub(career: Career, clubId: string) {
-  return !career.unemployed && !career.ownershipCareer && clubId === career.clubId;
-}
-
-function isManagerAway(career: Career, clubId: string) {
-  const leave = career.managerLeave;
-  return isManagedClub(career, clubId) && leave?.status === "active" && career.calendarDate !== undefined
-    && career.calendarDate >= leave.startDate && career.calendarDate <= leave.endDate;
-}
-
-function isAIControlledClub(career: Career, clubId: string) {
-  return !isManagedClub(career, clubId) || isManagerAway(career, clubId);
-}
-
-function getMatchFatigueLoad(career: Career, clubId: string, styleOverride?: FootballStyle) {
-  const club = getClub(career, clubId);
-  const managed = !isAIControlledClub(career, clubId);
-  const style = styleOverride ?? (managed ? safeFootballStyle(career.style) : club.aiTactics?.style ?? club.dna?.tacticalIdentity ?? "Possession");
-  const pressing = managed ? career.pressingIntensity ?? 55 : club.aiTactics?.pressingIntensity ?? 55;
-  const tempo = managed ? career.passingTempo ?? 55 : club.aiTactics?.passingTempo ?? 55;
-  const styleLoad = style === "High press" ? 0.12 : style === "Counter attack" ? -0.04 : 0;
-  return Math.max(0.75, Math.min(1.45, 1 + (pressing - 50) * 0.0035 + (tempo - 50) * 0.0015 + styleLoad));
-}
-
-function playerMatchFatiguePenalty(player: Player, minutesPlayed: number, fatigueLoad: number) {
-  const stamina = Math.max(0, Math.min(100, player.attributes?.stamina ?? 55));
-  return Math.max(0, minutesPlayed - 20) * Math.max(0, 62 - stamina) * 0.0016 * fatigueLoad;
-}
-
-function clubPower(career: Career, clubId: string, playersByClub?: Map<string, Player[]>, playersById?: Map<string, Player>, isHome = true, teamTalkOverride?: ManagerTeamTalk) {
-  const club = getClub(career, clubId);
-  const pitchFit = isHome ? (club.stadium.pitchQuality - 3) * 0.18 : 0;
-  const managed = !isAIControlledClub(career, clubId);
-  const tactics = club.aiTactics ?? createAIClubTactics(club.id, club.reputation);
-  const formation = managed ? career.formation : tactics.formation;
-  const style = managed ? safeFootballStyle(career.style) : tactics.style ?? club.dna?.tacticalIdentity ?? "Possession";
-  const mentality = managed ? career.mentality : tactics.mentality;
-  const selected = fixtureXI(career, clubId, playersByClub, playersById);
-  const average = selected.length ? selected.reduce((sum, player) => sum + player.overall + getPlayerConditionModifier(player.condition ?? 100) + (player.morale - 60) * 0.035 + ((player.managerRapport ?? 58) - 50) * 0.025, 0) / selected.length : getClub(career, clubId).reputation * 0.78;
-  const relevantCoaches = (club.staff ?? []).filter((person) => ["First-Team Manager", "Assistant Manager", "First-Team Coach", "Goalkeeping Coach", "Fitness Coach"].includes(person.role));
-  const staffAverage = relevantCoaches.length ? relevantCoaches.reduce((sum, person) => sum + person.ability, 0) / relevantCoaches.length : 50;
-  const backroomBonus = (staffAverage - 50) * 0.025;
-  const professionalStandards = getClubProfessionalStandards(career, clubId, playersByClub);
-  const leadershipBonus = getLeadershipDynamics(career, clubId, playersByClub).matchImpact;
-  const roleBonus = selected.length ? selected.reduce((sum, player) => {
-    const assessment = getPlayerRoleAssessment(player);
-    const role = assessment.role.toLowerCase();
-    const styleFit = (style === "Possession" && role.includes("playmaker")) || (style === "High press" && role.includes("pressing"));
-    const shapeFit = (formation.includes("3-") && role.includes("wing-back")) || (formation === "4-3-3" && role.includes("inside forward")) || ((managed ? career.defensiveLine ?? 50 : tactics.defensiveLine ?? 50) > 65 && role.includes("sweeper"));
-    return sum + (assessment.skillFit - 60) * 0.012 + Number(styleFit) * 0.12 + Number(shapeFit) * 0.08;
-  }, 0) / selected.length : 0;
-  const instructionBonus = selected.length
-    ? selected.reduce((sum, player) => sum + getPlayerInstructionMatchImpact(career, player.id, playersById), 0) / selected.length
-    : 0;
-  const pressingIntensity = managed ? career.pressingIntensity ?? 55 : tactics.pressingIntensity ?? 55;
-  const defensiveLine = managed ? career.defensiveLine ?? 50 : tactics.defensiveLine ?? 50;
-  const passingTempo = managed ? career.passingTempo ?? 50 : tactics.passingTempo ?? 50;
-  const attackingWidth = managed ? career.attackingWidth ?? 50 : tactics.attackingWidth ?? 50;
-  const pressFit = style === "High press" ? (pressingIntensity - 50) * 0.018 : 0;
-  const lineRisk = (defensiveLine - 50) * (mentality === "Cautious" ? -0.012 : 0.009);
-  const tempoFit = (passingTempo - 50) * 0.008;
-  const widthFit = (attackingWidth - 50) * (formation === "3-5-2" || formation === "5-3-2" ? -0.006 : 0.008);
-  const dna = club.dna ?? createClubDNA(club.id, club.name, club.reputation);
-  const identityFit = dnaStyleFit(dna, style);
-  const dnaTacticalBonus = (identityFit - 55) * 0.018;
-  const matchPreparationBonus = managed ? getMatchPreparation(career)?.matchRatingAdjustment ?? 0 : 0;
-  const positionalPenalty = getLineupPositionReport(career, selected, formation).matchPenalty;
-  const managerPressure = managed ? career.pressure ?? 18 : tactics.managerPressure ?? 18;
-  const chosenTalk = managed ? teamTalkOverride ?? career.activeMatch?.plan.teamTalk ?? career.teamTalk ?? "Encouraging" : chooseAIManagerTeamTalk(selected, managerPressure);
-  const talkRapport = selected.length ? selected.reduce((sum, player) => sum + (player.managerRapport ?? 58), 0) / selected.length : 58;
-  const talkAdjustment = teamTalkPerformanceAdjustment(talkRapport, managerPressure, chosenTalk);
-  return average + backroomBonus + professionalStandards.matchBonus + roleBonus + instructionBonus + pitchFit + pressFit + lineRisk + tempoFit + widthFit + dnaTacticalBonus + matchPreparationBonus + leadershipBonus + talkAdjustment - positionalPenalty;
-}
-
-/** Shared chance baseline for quick results and each live match segment. */
-export function expectedMatchGoalsPer90(attack: number, defence: number, homeAdvantage: number, xgAdjustment = 0) {
-  // Keep the scoring model bounded while allowing squad strength, home support
-  // and set-piece quality to shift the quality and volume of chances.
-  return Math.max(0.24, Math.min(3.5, 1.3 + (attack - defence) * 0.05 + homeAdvantage + xgAdjustment));
-}
-
-export function simulateGoalsFromMatchPower(attack: number, defence: number, homeAdvantage: number, random: () => number, minutes = 90, xgAdjustment = 0) {
-  const duration = Math.max(0, Math.min(90, minutes));
-  return samplePoisson(expectedMatchGoalsPer90(attack, defence, homeAdvantage, xgAdjustment) * duration / 90, random);
-}
-
-function goalsFor(attack: number, defence: number, homeAdvantage: number, random: () => number, minutes = 90, xgAdjustment = 0) {
-  return simulateGoalsFromMatchPower(attack, defence, homeAdvantage, random, minutes, xgAdjustment);
-}
-
-function updateDressingRoomAfterResult(career: Career, clubId: string, result: "win" | "draw" | "loss") {
-  const club = getClub(career, clubId);
-  const captain = career.players.find((player) => player.id === club.captainId && player.clubId === clubId);
-  const change = result === "win" ? -2 - (captain && (captain.managerRapport ?? 58) >= 68 ? 1 : 0)
-    : result === "draw" ? (club.dressingRoomTension ?? 12) >= 35 ? 1 : 0
-      : 3 + (captain?.personality === "Fiery" ? 2 : 0);
-  club.dressingRoomTension = Math.max(0, Math.min(100, (club.dressingRoomTension ?? 12) + change));
-}
-
-function updateAIClubTactics(club: Club, result: "win" | "draw" | "loss", season: number, round: number) {
-  const tactics = club.aiTactics ?? (club.aiTactics = createAIClubTactics(club.id, club.reputation));
-  tactics.adaptationCooldown = Math.max(0, tactics.adaptationCooldown - 1);
-  tactics.winlessRun = result === "win" ? 0 : tactics.winlessRun + 1;
-  club.tacticalFamiliarity = Math.min(100, (club.tacticalFamiliarity ?? 55) + 1.15);
-  const manager = (club.staff ?? []).find((person) => person.role === "First-Team Manager");
-  const changeThreshold = (manager?.ability ?? 50) >= 78 ? 2 : (manager?.ability ?? 50) < 48 ? 4 : 3;
-  if (tactics.winlessRun < changeThreshold || tactics.adaptationCooldown > 0) return false;
-
-  const style = club.dna?.tacticalIdentity ?? "Possession";
-  const suitable = (style === "Possession" ? ["4-3-3", "4-2-3-1", "4-1-4-1"]
-    : style === "High press" ? ["4-3-3", "4-2-3-1", "3-5-2"]
-      : ["4-4-2", "5-3-2", "4-2-3-1"]).filter((formation) => formation !== tactics.formation);
-  if (suitable.length) tactics.formation = suitable[(tactics.adaptations + stableSeed(`${club.id}:${season}:${round}:tactical-reset`)) % suitable.length];
-  tactics.mentality = tactics.winlessRun >= 5 || tactics.mentality === "Cautious" ? "Attacking" : tactics.mentality === "Attacking" ? "Balanced" : "Attacking";
-  tactics.adaptations += 1;
-  tactics.adaptationCooldown = 5;
-  club.tacticalFamiliarity = Math.max(32, (club.tacticalFamiliarity ?? 55) - 8);
-  return true;
-}
-
-function tacticalMatchAdjustment(career: Career, clubId: string, ownPower: number, oppositionPower: number) {
-  const club = getClub(career, clubId);
-  const managed = !isAIControlledClub(career, clubId);
-  const tactics = club.aiTactics ?? createAIClubTactics(club.id, club.reputation);
-  const mentality = managed ? career.mentality : tactics.mentality;
-  const style = managed ? safeFootballStyle(career.style) : tactics.style ?? club.dna?.tacticalIdentity ?? "Possession";
-  const formation = managed ? career.formation : tactics.formation;
-  const familiarity = managed ? career.tacticalFamiliarity ?? 55 : club.tacticalFamiliarity ?? 55;
-  const edge = ownPower - oppositionPower;
-  const mentalityAdjustment = mentality === "Attacking" ? edge >= 0 ? 0.38 : -0.28
-    : mentality === "Cautious" ? edge < 0 ? 0.34 : -0.18
-      : 0.08;
-  const cohesion = Math.max(-0.3, Math.min(0.45, (familiarity - 50) * 0.012));
-  return mentalityAdjustment + cohesion + aiFormationFit(style, formation) * 0.45;
-}
-
-function updatePlayerRecord(player: Player, clubId: string, clubName: string, country: string, season: number, change: Partial<PlayerStats>) {
-  const add = (stats: PlayerStats): PlayerStats => ({
-    appearances: stats.appearances + (change.appearances ?? 0), goals: stats.goals + (change.goals ?? 0), assists: stats.assists + (change.assists ?? 0),
-    cleanSheets: stats.cleanSheets + (change.cleanSheets ?? 0), minutes: stats.minutes + (change.minutes ?? 0),
-  });
-  player.careerStats = add(player.careerStats ?? emptyPlayerStats());
-  player.seasonStats = add(player.seasonStats ?? emptyPlayerStats());
-  player.clubHistory ??= [];
-  let current = player.clubHistory.find((record) => record.clubId === clubId && record.toSeason === null);
-  if (!current) {
-    player.clubHistory.forEach((record) => { if (record.toSeason === null) record.toSeason = Math.max(record.fromSeason, season - 1); });
-    current = { clubId, clubName, country, fromSeason: season, toSeason: null, squadLevel: player.squadLevel ?? squadLevelForAge(player.age), appearances: 0, goals: 0, assists: 0, cleanSheets: 0 };
-    player.clubHistory.push(current);
-  }
-  current.appearances += change.appearances ?? 0;
-  current.goals += change.goals ?? 0;
-  current.assists += change.assists ?? 0;
-  current.cleanSheets += change.cleanSheets ?? 0;
-}
-
-function creditPlayerStatistic(player: Player, field: "goals" | "assists", clubId: string, clubName: string, country: string, season: number) {
-  const current = player.clubHistory?.find((record) => record.clubId === clubId && record.toSeason === null);
-  if (!current) updatePlayerRecord(player, clubId, clubName, country, season, { [field]: 1 });
-  else {
-    player.careerStats ??= emptyPlayerStats();
-    player.seasonStats ??= emptyPlayerStats();
-    player.careerStats[field] += 1;
-    player.seasonStats[field] += 1;
-    current[field] += 1;
-  }
-}
-
-function dateLabel(date: string) {
-  return new Date(`${date}T12:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
-}
-
-function payPlayerMatchContractBonuses(career: Career, club: Club, player: Player, date: string, appearances: number, goals: number, assists: number, cleanSheets: number) {
-  const terms = player.contractTerms;
-  if (!terms || terms.clubId !== club.id || player.contractYears <= 0) return;
-  const total = appearances * terms.appearanceBonus + goals * terms.goalBonus + assists * terms.assistBonus + cleanSheets * terms.cleanSheetBonus;
-  if (total <= 0) return;
-  club.balance -= total;
-  if (club.id === career.clubId) {
-    const parts = [
-      appearances * terms.appearanceBonus ? "appearance" : "",
-      goals * terms.goalBonus ? "goals" : "",
-      assists * terms.assistBonus ? "assists" : "",
-      cleanSheets * terms.cleanSheetBonus ? "clean sheet" : "",
-    ].filter(Boolean);
-    career.finance.unshift({ date: dateLabel(date), label: `Contract bonuses Â· ${player.name} Â· ${parts.join(" + ")}`, amount: -total });
-  }
-}
-
-function fixtureXI(career: Career, clubId: string, playersByClub?: Map<string, Player[]>, playersById?: Map<string, Player>) {
-  const club = getClub(career, clubId);
-  const savedStartingIds = career.activeMatch?.startingPlayerIdsByClub?.[clubId];
-  if (savedStartingIds?.length) {
-    const savedStarting = savedStartingIds.map((id) => playersById?.get(id) ?? career.players.find((player) => player.id === id))
-      .filter((player): player is Player => Boolean(player && player.clubId === clubId));
-    if (savedStarting.length === savedStartingIds.length) return savedStarting;
-  }
-  if (!isAIControlledClub(career, clubId)) {
-    const selected = career.lineup.map((id) => playersById?.get(id) ?? career.players.find((player) => player.id === id)).filter((player): player is Player => Boolean(player && player.clubId === clubId && player.age >= 16 && (player.injuryWeeksRemaining ?? 0) === 0 && (player.suspensionMatchesRemaining ?? 0) === 0));
-    if (selected.length === 11) return selected;
-  }
-  if (isAIControlledClub(career, clubId)) return getAIManagerStartingXI(career, clubId, playersByClub);
-  return createStartingXI(career.players, clubId, isManagedClub(career, clubId) ? career.formation : club.aiTactics?.formation ?? "4-2-3-1", playersByClub?.get(clubId))
-    .map((id) => playersById?.get(id) ?? career.players.find((player) => player.id === id))
-    .filter((player): player is Player => Boolean(player));
-}
-
-export function getMatchdaySubstitutionOptions(career: Career) {
-  const starting = fixtureXI(career, career.clubId);
-  const startingIds = new Set(starting.map((player) => player.id));
-  const eligible = (player: Player) => player.clubId === career.clubId && player.age >= 16 && (player.injuryWeeksRemaining ?? 0) === 0 && (player.suspensionMatchesRemaining ?? 0) === 0;
-  return {
-    starting: starting.filter(eligible).map(({ id, name, position, overall, morale }) => ({ id, name, position, overall, morale })),
-    bench: career.players.filter((player) => eligible(player) && !startingIds.has(player.id))
-      .sort((a, b) => b.overall + b.morale * 0.04 - a.overall - a.morale * 0.04)
-      .slice(0, 12)
-      .map(({ id, name, position, overall, morale }) => ({ id, name, position, overall, morale })),
-  };
-}
-
-export function getLiveMatchSubstitutionOptions(career: Career) {
-  const live = career.activeMatch;
-  const starting = fixtureXI(career, career.clubId);
-  const onField = new Map(starting.map((player) => [player.id, player]));
-  const withdrawn = new Set<string>();
-  for (const substitution of [...(live?.executedSubstitutions ?? [])].sort((a, b) => a.minute - b.minute)) {
-    onField.delete(substitution.playerOffId);
-    withdrawn.add(substitution.playerOffId);
-    const incoming = career.players.find((player) => player.id === substitution.playerOnId);
-    if (incoming) onField.set(incoming.id, incoming);
-  }
-  const dismissedPlayers = new Set(live?.events.filter((event) => event.type === "red-card" && event.playerId).map((event) => event.playerId) ?? []);
-  const eligible = (player: Player) => player.clubId === career.clubId && player.age >= 16 && (player.injuryWeeksRemaining ?? 0) === 0 && (player.suspensionMatchesRemaining ?? 0) === 0 && !dismissedPlayers.has(player.id);
-  const currentIds = new Set(onField.keys());
-  const project = ({ id, name, position, overall, morale }: Player) => ({ id, name, position, overall, morale });
-  return {
-    starting: [...onField.values()].filter(eligible).map(project),
-    bench: career.players.filter((player) => eligible(player) && !currentIds.has(player.id) && !withdrawn.has(player.id))
-      .sort((a, b) => b.overall + b.morale * 0.04 - a.overall - a.morale * 0.04)
-      .slice(0, 18)
-      .map(project),
-  };
-}
-
-export function validateMatchdayManagementPlan(career: Career, plan: MatchdayManagementPlan) {
-  const allowedDirectives: SecondHalfDirective[] = ["Balanced", "Raise the press", "Protect the lead", "Overload the wings", "Keep possession"];
-  const allowedMinutes = new Set([45, 60, 75]);
-  if (!allowedDirectives.includes(plan.secondHalfDirective) || (plan.attackingFocus !== undefined && !["Left", "Middle", "Right"].includes(plan.attackingFocus)) || !Array.isArray(plan.substitutions) || plan.substitutions.length > 5) return false;
-  const starting = fixtureXI(career, career.clubId);
-  const onField = new Set(starting.map((player) => player.id));
-  const eligible = new Set(career.players.filter((player) => player.clubId === career.clubId && player.age >= 16 && (player.injuryWeeksRemaining ?? 0) === 0 && (player.suspensionMatchesRemaining ?? 0) === 0).map((player) => player.id));
-  const onBench = new Set([...eligible].filter((id) => !onField.has(id)));
-  const players = new Map(career.players.map((player) => [player.id, player]));
-  const windows = new Set<number>();
-  const substitutions = [...plan.substitutions].sort((first, second) => first.minute - second.minute);
-  for (const substitution of substitutions) {
-    const outgoing = players.get(substitution.playerOffId);
-    const incoming = players.get(substitution.playerOnId);
-    if (!allowedMinutes.has(substitution.minute) || !outgoing || !incoming || outgoing.id === incoming.id
-      || !onField.has(outgoing.id) || !onBench.has(incoming.id) || outgoing.position !== incoming.position) return false;
-    onField.delete(outgoing.id);
-    onBench.delete(incoming.id);
-    onField.add(incoming.id);
-    windows.add(substitution.minute);
-  }
-  return windows.size <= 3;
-}
-
-export type SecondHalfTacticalEffects = { attack: number; defence: number };
-
-export function getSecondHalfDirectiveEffects(career: Career, directive: SecondHalfDirective): SecondHalfTacticalEffects {
-  const familiarity = Math.max(0, Math.min(100, career.tacticalFamiliarity ?? 50));
-  const round = (value: number) => Math.round(value * 10) / 10;
-  if (directive === "Raise the press") {
-    const pressReadiness = Math.max(-0.5, Math.min(0.5, ((career.pressingIntensity ?? 50) - 50) * 0.02));
-    return { attack: round(1 + (career.style === "High press" ? 0.55 : 0) + pressReadiness), defence: round(0.45 + pressReadiness) };
-  }
-  if (directive === "Protect the lead") {
-    const lineFit = Math.max(-0.45, Math.min(0.45, (50 - (career.defensiveLine ?? 50)) * 0.015));
-    return { attack: -0.8, defence: round(1.15 + lineFit + (career.mentality === "Cautious" ? 0.25 : 0)) };
-  }
-  if (directive === "Overload the wings") {
-    const widthFit = (career.attackingWidth ?? 50) >= 60 ? 0.55 : 0.05;
-    const wingbackFit = career.formation.includes("3-") ? 0.2 : 0;
-    return { attack: round(0.7 + widthFit + wingbackFit), defence: -0.7 };
-  }
-  if (directive === "Keep possession") {
-    const controlFit = (career.style === "Possession" ? 0.55 : 0) + (familiarity - 50) * 0.01;
-    return { attack: round(0.55 + controlFit), defence: round(0.45 + controlFit * 0.65) };
-  }
-  return { attack: 0, defence: 0 };
-}
-
-export type MatchupPowers = { homeAttack: number; homeDefence: number; awayAttack: number; awayDefence: number };
-
-export function getSecondHalfMatchupPowers(homePower: number, awayPower: number, userIsHome: boolean, effects: SecondHalfTacticalEffects): MatchupPowers {
-  return {
-    homeAttack: homePower + (userIsHome ? effects.attack : 0),
-    homeDefence: homePower + (userIsHome ? effects.defence : 0),
-    awayAttack: awayPower + (!userIsHome ? effects.attack : 0),
-    awayDefence: awayPower + (!userIsHome ? effects.defence : 0),
-  };
-}
-
-function emptyMatchStats(): MatchStats {
-  const team = (): MatchTeamStats => ({ shots: 0, shotsOnTarget: 0, possession: 50, corners: 0, expectedGoals: 0 });
-  return { home: team(), away: team() };
-}
-
-function samplePoisson(lambda: number, random: () => number) {
-  const threshold = Math.exp(-Math.max(0, lambda));
-  let product = 1;
-  let count = 0;
-  do {
-    count += 1;
-    product *= random();
-  } while (product > threshold && count < 8);
-  return count - 1;
-}
-
-function playersOnPitch(career: Career, clubId: string, minute: number, plan: MatchdayManagementPlan) {
-  const dismissed = new Set(career.activeMatch?.events.filter((event) => event.type === "red-card" && event.clubId === clubId && event.playerId).map((event) => event.playerId) ?? []);
-  const players = new Map(fixtureXI(career, clubId).filter((player) => !dismissed.has(player.id)).map((player) => [player.id, player]));
-  if (isAIControlledClub(career, clubId)) {
-    for (const substitution of [...(career.activeMatch?.aiSubstitutions ?? [])].filter((item) => item.clubId === clubId).sort((a, b) => a.minute - b.minute)) {
-      if (minute < substitution.minute || dismissed.has(substitution.playerOffId)) continue;
-      players.delete(substitution.playerOffId);
-      const incoming = career.players.find((player) => player.id === substitution.playerOnId && player.clubId === clubId);
-      if (incoming && !dismissed.has(incoming.id)) players.set(incoming.id, incoming);
-    }
-    return [...players.values()];
-  }
-  for (const substitution of [...plan.substitutions].sort((a, b) => a.minute - b.minute)) {
-    if (minute < substitution.minute) continue;
-    if (dismissed.has(substitution.playerOffId)) continue;
-    players.delete(substitution.playerOffId);
-    const incoming = career.players.find((player) => player.id === substitution.playerOnId);
-    if (incoming && !dismissed.has(incoming.id)) players.set(incoming.id, incoming);
-  }
-  return [...players.values()];
-}
-
-function playerEntryMinutes(career: Career, clubId: string, minute: number, plan: MatchdayManagementPlan) {
-  const dismissed = new Set(career.activeMatch?.events.filter((event) => event.type === "red-card" && event.clubId === clubId && event.playerId).map((event) => event.playerId) ?? []);
-  const enteredAt = new Map(fixtureXI(career, clubId).filter((player) => !dismissed.has(player.id)).map((player) => [player.id, 0]));
-  const substitutions: readonly MatchdaySubstitution[] = isAIControlledClub(career, clubId)
-    ? (career.activeMatch?.aiSubstitutions ?? []).filter((item) => item.clubId === clubId)
-    : plan.substitutions;
-  for (const substitution of [...substitutions].sort((first, second) => first.minute - second.minute)) {
-    if (substitution.minute > minute || dismissed.has(substitution.playerOffId)) continue;
-    const outgoing = enteredAt.get(substitution.playerOffId);
-    if (outgoing === undefined) continue;
-    enteredAt.delete(substitution.playerOffId);
-    const incoming = career.players.find((player) => player.id === substitution.playerOnId && player.clubId === clubId);
-    if (incoming && !dismissed.has(incoming.id)) enteredAt.set(incoming.id, substitution.minute);
-  }
-  return enteredAt;
-}
-
-/** Match-strength penalty from current players' stamina and their actual minutes played. */
-export function getLiveMatchFatiguePowerAdjustment(career: Career, clubId: string, minute: number, plan: MatchdayManagementPlan, style?: FootballStyle) {
-  const current = playersOnPitch(career, clubId, minute, plan);
-  if (!current.length) return 0;
-  const enteredAt = playerEntryMinutes(career, clubId, minute, plan);
-  const fatigueLoad = getMatchFatigueLoad(career, clubId, style);
-  return -current.reduce((sum, player) => sum + playerMatchFatiguePenalty(player, Math.max(0, minute - (enteredAt.get(player.id) ?? minute)), fatigueLoad), 0) / current.length;
-}
-
-function chooseAIManagedMatchSubstitution(career: Career, clubId: string, minute: 45 | 60 | 75): AIManagedMatchSubstitution | null {
-  const live = career.activeMatch;
-  const fixture = live ? getCareerFixture(career, live.fixtureId) : null;
-  if (!live || !fixture || !isAIControlledClub(career, clubId)) return null;
-  const club = getClub(career, clubId);
-  const managerAbility = (club.staff ?? []).find((person) => person.role === "First-Team Manager")?.ability ?? 50;
-  const teamGoals = fixture.homeClubId === clubId ? live.homeGoals : live.awayGoals;
-  const rivalGoals = fixture.homeClubId === clubId ? live.awayGoals : live.homeGoals;
-  const goalDifference = teamGoals - rivalGoals;
-  if (minute === 45 && goalDifference >= 0) return null;
-  const planned = (live.aiSubstitutions ?? []).filter((substitution) => substitution.clubId === clubId);
-  if (planned.length >= 5 || planned.some((substitution) => substitution.minute === minute)) return null;
-  const onField = playersOnPitch(career, clubId, minute, live.plan);
-  const dismissed = new Set(live.events.filter((event) => event.type === "red-card" && event.clubId === clubId && event.minute <= minute && event.playerId).map((event) => event.playerId));
-  const outgoingIds = new Set(planned.map((substitution) => substitution.playerOffId));
-  const incomingIds = new Set(planned.map((substitution) => substitution.playerOnId));
-  const available = career.players.filter((player) => player.clubId === clubId && player.age >= 16 && !player.retired
-    && (player.injuryWeeksRemaining ?? 0) === 0 && (player.suspensionMatchesRemaining ?? 0) === 0
-    && !dismissed.has(player.id) && !outgoingIds.has(player.id) && !incomingIds.has(player.id));
-  const tiredness = (player: Player) => Math.max(0, (100 - (player.condition ?? 100)) / 28)
-    + Math.max(0, 58 - (player.attributes?.stamina ?? 55)) / 35 + minute / 180;
-  const rating = (player: Player) => live.playerRatings?.[player.id] ?? 6.2;
-  const urgency = goalDifference < 0 ? minute === 45 ? 0.8 : 0.42 : goalDifference > 0 ? -0.15 : 0;
-  const need = (player: Player) => tiredness(player) + Math.max(0, 6.35 - rating(player)) * 0.75
-    + (goalDifference < 0 && player.position === "FWD" ? 0.22 : 0);
-  const outgoing = [...onField].filter((player) => player.position !== "GK" && !outgoingIds.has(player.id) && !dismissed.has(player.id))
-    .map((player) => ({ player, need: need(player) }))
-    .sort((first, second) => second.need - first.need || first.player.id.localeCompare(second.player.id))[0];
-  if (!outgoing) return null;
-  const managerRead = (managerAbility - 50) * 0.007;
-  const trigger = (minute === 75 ? 1.28 : minute === 60 ? 1.42 : 1.58) + urgency - managerRead;
-  if (outgoing.need < trigger) return null;
-  const style = club.aiTactics?.style ?? club.dna?.tacticalIdentity ?? "Possession";
-  const roleFit = (player: Player) => Number((style === "Possession" && ["Playmaker", "Holding midfielder", "Ball-playing defender"].includes(player.role ?? ""))
-    || (style === "High press" && ["Pressing forward", "Box-to-box", "Wing-back"].includes(player.role ?? ""))
-    || (style === "Counter attack" && ["Inside forward", "Pressing forward", "Target forward"].includes(player.role ?? "")));
-  const quality = (player: Player) => player.overall + getPlayerConditionModifier(player.condition ?? 100)
-    + (player.morale - 60) * 0.025 + (player.roleFamiliarity ?? 55) * 0.008 + roleFit(player);
-  const candidate = available.filter((player) => player.position === outgoing.player.position && !onField.some((current) => current.id === player.id))
-    .sort((first, second) => quality(second) - quality(first) || first.id.localeCompare(second.id))[0];
-  if (!candidate || (quality(candidate) < quality(outgoing.player) - 4 && outgoing.need < 2.6)) return null;
-  return {
-    clubId,
-    minute,
-    playerOffId: outgoing.player.id,
-    playerOnId: candidate.id,
-    reason: goalDifference < 0 ? "Chasing the game" : goalDifference > 0 ? "Protecting the lead" : "Fresh legs",
-  };
-}
-
-function adaptAIManagerAtHalfTime(career: Career, clubId: string, opponentStyle: FootballStyle, goalDifference: number) {
-  if (!isAIControlledClub(career, clubId)) return null;
-  const club = getClub(career, clubId);
-  const tactics = club.aiTactics ?? (club.aiTactics = createAIClubTactics(club.id, club.reputation));
-  const managerAbility = (club.staff ?? []).find((person) => person.role === "First-Team Manager")?.ability ?? 50;
-  const before = { style: tactics.style, mentality: tactics.mentality, pressingIntensity: tactics.pressingIntensity ?? 55, defensiveLine: tactics.defensiveLine ?? 50 };
-  if (goalDifference < 0) {
-    const counter = counterStyleFor(opponentStyle);
-    if (managerAbility >= 68 && tacticalStyleAdvantage(counter, opponentStyle) > tacticalStyleAdvantage(tactics.style, opponentStyle)) tactics.style = counter;
-    tactics.mentality = "Attacking";
-    tactics.pressingIntensity = Math.min(88, Math.max(62, (tactics.pressingIntensity ?? 55) + 9));
-    tactics.defensiveLine = Math.min(78, Math.max(52, (tactics.defensiveLine ?? 50) + 6));
-  } else if (goalDifference > 0) {
-    tactics.mentality = tactics.mentality === "Attacking" ? "Balanced" : "Cautious";
-    tactics.pressingIntensity = Math.max(38, (tactics.pressingIntensity ?? 55) - 7);
-    tactics.defensiveLine = Math.max(32, (tactics.defensiveLine ?? 50) - 7);
-  }
-  const changed = before.style !== tactics.style || before.mentality !== tactics.mentality
-    || before.pressingIntensity !== tactics.pressingIntensity || before.defensiveLine !== tactics.defensiveLine;
-  if (!changed) return null;
-  club.tacticalFamiliarity = Math.max(30, (club.tacticalFamiliarity ?? 55) - 2);
-  const reason = goalDifference < 0 ? "chasing the game" : goalDifference > 0 ? "protecting their lead" : "adjusting their approach";
-  return `${club.name} alter their ${tactics.style.toLowerCase()} approach at half-time, ${reason}.`;
-}
-
-export function getManagedMatchPlayerRatings(career: Career) {
-  const live = career.activeMatch;
-  const fixture = live ? getCareerFixture(career, live.fixtureId) : null;
-  if (!live || !fixture) return null;
-  const playersFor = (clubId: string) => playersOnPitch(career, clubId, live.minute, live.plan)
-    .map((player) => ({ id: player.id, name: player.name, position: player.position, rating: Math.round((live.playerRatings?.[player.id] ?? 6.2) * 10) / 10 }));
-  return { home: playersFor(fixture.homeClubId), away: playersFor(fixture.awayClubId) };
-}
-
-export const CORNER_DELIVERIES: CornerDelivery[] = ["Inswinging", "Outswinging", "Short routine"];
-export const CORNER_ROUTINES: CornerRoutine[] = ["Near-post dart", "Far-post overload", "Screen goalkeeper"];
-export const CORNER_DEFENCES: CornerDefence[] = ["Zonal", "Man marking", "Hybrid"];
-export const FREE_KICK_ROUTINES: FreeKickRoutine[] = ["Direct shot", "Whipped delivery", "Short combination"];
-
-function setPieceCandidates(career: Career, clubId = career.clubId, playersByClub?: Map<string, Player[]>, playersById?: Map<string, Player>) {
-  return fixtureXI(career, clubId, playersByClub, playersById).filter((player) => player.age >= 16);
-}
-
-function bestSetPiecePlayer(players: Player[], score: (player: Player) => number, fallbackPosition?: Position) {
-  return [...players].sort((first, second) => score(second) - score(first) || first.id.localeCompare(second.id))[0]
-    ?? players.find((player) => player.position === fallbackPosition)
-    ?? players[0];
-}
-
-/**
- * Existing saves receive sensible assignments from their selected XI. If a player
- * is removed from the XI later, their responsibility moves to the next-best starter.
- */
-export function getSetPiecePlan(career: Career, clubId = career.clubId, playersByClub?: Map<string, Player[]>, playersById?: Map<string, Player>): SetPiecePlan {
-  const candidates = setPieceCandidates(career, clubId, playersByClub, playersById);
-  const saved = isManagedClub(career, clubId) ? career.setPiecePlan : undefined;
-  const isSelected = (id: string | undefined) => Boolean(id && candidates.some((player) => player.id === id));
-  const cornerScore = (player: Player) => (player.attributes?.crossing ?? 50) * 0.7 + (player.attributes?.passing ?? 50) * 0.3;
-  const freeKickScore = (player: Player) => (player.attributes?.shooting ?? 50) * 0.35 + (player.attributes?.passing ?? 50) * 0.35 + (player.attributes?.composure ?? 50) * 0.3;
-  const penaltyScore = (player: Player) => (player.attributes?.finishing ?? 50) * 0.58 + (player.attributes?.composure ?? 50) * 0.42;
-  const throwInScore = (player: Player) => (player.attributes?.physical ?? 50) * 0.4 + (player.attributes?.crossing ?? 50) * 0.35 + (player.attributes?.strength ?? 50) * 0.25;
-  const makeDuty = (duty: SetPieceDuty, savedPrimary: string | undefined, score: (player: Player) => number): SetPieceDutyAssignment => {
-    const savedFallbacks = saved?.duties?.[duty]?.fallbackIds ?? [];
-    const primaryId = isSelected(savedPrimary) ? savedPrimary! : savedFallbacks.find(isSelected) ?? bestSetPiecePlayer(candidates, score)?.id ?? "";
-    const selectedBackups = savedFallbacks.filter((id) => id !== primaryId && isSelected(id));
-    const rankedBackups = [...candidates].sort((first, second) => score(second) - score(first) || first.id.localeCompare(second.id)).map((player) => player.id);
-    const fallbackIds = [...new Set([...selectedBackups, ...rankedBackups.filter((id) => id !== primaryId)])].slice(0, 2);
-    return { primaryId, fallbackIds };
-  };
-  const leftCorner = makeDuty("leftCorner", saved?.duties?.leftCorner?.primaryId ?? saved?.cornerTakerId, cornerScore);
-  const rightCorner = makeDuty("rightCorner", saved?.duties?.rightCorner?.primaryId ?? saved?.cornerTakerId, cornerScore);
-  const cornerTarget = isSelected(saved?.cornerTargetId) ? saved!.cornerTargetId : bestSetPiecePlayer(candidates.filter((player) => player.position !== "GK"), (player) => (player.attributes?.strength ?? 50) * 0.4 + (player.attributes?.physical ?? 50) * 0.25 + player.overall * 0.2 + (player.position === "FWD" || player.position === "DEF" ? 15 : 0), "FWD")?.id ?? "";
-  const freeKick = makeDuty("freeKick", saved?.duties?.freeKick?.primaryId ?? saved?.freeKickTakerId, freeKickScore);
-  const penalty = makeDuty("penalty", saved?.duties?.penalty?.primaryId ?? saved?.penaltyTakerId, penaltyScore);
-  const throwIn = makeDuty("throwIn", saved?.duties?.throwIn?.primaryId, throwInScore);
-  return {
-    cornerDelivery: CORNER_DELIVERIES.includes(saved?.cornerDelivery as CornerDelivery) ? saved!.cornerDelivery : "Inswinging",
-    cornerRoutine: CORNER_ROUTINES.includes(saved?.cornerRoutine as CornerRoutine) ? saved!.cornerRoutine : "Near-post dart",
-    cornerTakerId: leftCorner.primaryId,
-    cornerTargetId: cornerTarget,
-    freeKickRoutine: FREE_KICK_ROUTINES.includes(saved?.freeKickRoutine as FreeKickRoutine) ? saved!.freeKickRoutine : "Whipped delivery",
-    freeKickTakerId: freeKick.primaryId,
-    penaltyTakerId: penalty.primaryId,
-    cornerDefence: CORNER_DEFENCES.includes(saved?.cornerDefence as CornerDefence) ? saved!.cornerDefence : "Hybrid",
-    duties: { leftCorner, rightCorner, freeKick, penalty, throwIn },
-  };
-}
-
-export function setSetPieceDutyPlayer(career: Career, duty: SetPieceDuty, slot: "primary" | "backup-1" | "backup-2", playerId: string) {
-  const candidates = setPieceCandidates(career);
-  if (!candidates.some((player) => player.id === playerId)) return career;
-  const plan = getSetPiecePlan(career);
-  const assignment = plan.duties[duty];
-  if (slot === "primary") {
-    const formerBackup = assignment.fallbackIds.indexOf(playerId);
-    if (formerBackup >= 0) assignment.fallbackIds[formerBackup] = assignment.primaryId;
-    assignment.primaryId = playerId;
-  } else {
-    const index = slot === "backup-1" ? 0 : 1;
-    if (assignment.primaryId === playerId) {
-      assignment.primaryId = assignment.fallbackIds[index];
-      assignment.fallbackIds[index] = playerId;
-    } else if (assignment.fallbackIds[1 - index] === playerId) {
-      assignment.fallbackIds[1 - index] = assignment.fallbackIds[index];
-      assignment.fallbackIds[index] = playerId;
-    } else {
-      assignment.fallbackIds[index] = playerId;
-    }
-  }
-  plan.cornerTakerId = plan.duties.leftCorner.primaryId;
-  plan.freeKickTakerId = plan.duties.freeKick.primaryId;
-  plan.penaltyTakerId = plan.duties.penalty.primaryId;
-  return { ...career, setPiecePlan: plan, activeTacticalSystemId: null };
-}
-
-export function getSetPieceDutyTaker(career: Career, duty: SetPieceDuty, availablePlayerIds?: string[]) {
-  const assignment = getSetPiecePlan(career).duties[duty];
-  const order = [assignment.primaryId, ...assignment.fallbackIds];
-  const available = availablePlayerIds ? new Set(availablePlayerIds) : null;
-  return order.find((playerId) => playerId && (!available || available.has(playerId))) ?? "";
-}
-
-export function setSetPieceSelection(career: Career, field: keyof SetPiecePlan, value: string) {
-  const plan = getSetPiecePlan(career);
-  if (field === "cornerDelivery" && CORNER_DELIVERIES.includes(value as CornerDelivery)) plan.cornerDelivery = value as CornerDelivery;
-  else if (field === "cornerRoutine" && CORNER_ROUTINES.includes(value as CornerRoutine)) plan.cornerRoutine = value as CornerRoutine;
-  else if (field === "cornerDefence" && CORNER_DEFENCES.includes(value as CornerDefence)) plan.cornerDefence = value as CornerDefence;
-  else if (field === "freeKickRoutine" && FREE_KICK_ROUTINES.includes(value as FreeKickRoutine)) plan.freeKickRoutine = value as FreeKickRoutine;
-  else if (field === "cornerTakerId" && setPieceCandidates(career).some((player) => player.id === value)) {
-    plan.cornerTakerId = value;
-    plan.duties.leftCorner.primaryId = value;
-    plan.duties.rightCorner.primaryId = value;
-  }
-  else if (field === "cornerTargetId" && setPieceCandidates(career).some((player) => player.id === value)) plan.cornerTargetId = value;
-  else if (field === "freeKickTakerId" && setPieceCandidates(career).some((player) => player.id === value)) { plan.freeKickTakerId = value; plan.duties.freeKick.primaryId = value; }
-  else if (field === "penaltyTakerId" && setPieceCandidates(career).some((player) => player.id === value)) { plan.penaltyTakerId = value; plan.duties.penalty.primaryId = value; }
-  else return career;
-  return { ...career, setPiecePlan: plan, activeTacticalSystemId: null };
-}
-
-export type SetPieceMatchEffects = { attackingXg: number; defendingXg: number };
-
-/** The routine quality feeds the same expected-goals model used by both match modes. */
-export function getSetPieceMatchEffects(career: Career, clubId = career.clubId, playersByClub?: Map<string, Player[]>, playersById?: Map<string, Player>): SetPieceMatchEffects {
-  const plan = getSetPiecePlan(career, clubId, playersByClub, playersById);
-  const candidates = setPieceCandidates(career, clubId, playersByClub, playersById);
-  const player = (id: string) => candidates.find((candidate) => candidate.id === id);
-  const leftCornerTaker = player(plan.duties.leftCorner.primaryId);
-  const rightCornerTaker = player(plan.duties.rightCorner.primaryId);
-  const cornerTarget = player(plan.cornerTargetId);
-  const freeKickTaker = player(plan.duties.freeKick.primaryId);
-  const penaltyTaker = player(plan.duties.penalty.primaryId);
-  const throwInTaker = player(plan.duties.throwIn.primaryId);
-  const crossingQuality = (taker: Player | undefined) => taker?.attributes
-    ? taker.attributes.crossing * 0.7 + taker.attributes.passing * 0.3
-    : 50;
-  const cornerDelivery = (crossingQuality(leftCornerTaker) + crossingQuality(rightCornerTaker)) / 2;
-  const aerialThreat = cornerTarget
-    ? (cornerTarget.attributes?.strength ?? 50) * 0.4 + (cornerTarget.attributes?.physical ?? 50) * 0.25 + cornerTarget.overall * 0.2 + (cornerTarget.position === "FWD" || cornerTarget.position === "DEF" ? 15 : 0)
-    : 50;
-  const cornerDeliveryEdge = plan.cornerDelivery === "Inswinging" ? 0.035 : plan.cornerDelivery === "Short routine" ? 0.018 : 0.012;
-  const cornerRoutineEdge = plan.cornerRoutine === "Near-post dart" ? 0.014 + ((cornerTarget?.attributes?.positioning ?? 50) - 50) * 0.00006
-    : plan.cornerRoutine === "Far-post overload" ? 0.026 + ((cornerTarget?.attributes?.strength ?? 50) - 50) * 0.00006
-      : 0.038 + ((cornerTarget?.attributes?.physical ?? 50) - 50) * 0.00006;
-  const freeKickQuality = freeKickTaker?.attributes
-    ? plan.freeKickRoutine === "Direct shot"
-      ? freeKickTaker.attributes.shooting * 0.55 + freeKickTaker.attributes.composure * 0.45
-      : plan.freeKickRoutine === "Whipped delivery"
-        ? freeKickTaker.attributes.crossing * 0.55 + freeKickTaker.attributes.passing * 0.45
-        : freeKickTaker.attributes.passing * 0.55 + freeKickTaker.attributes.vision * 0.45
-    : 50;
-  const freeKickEdge = plan.freeKickRoutine === "Direct shot" ? 0.014 : 0.024;
-  const penaltyQuality = penaltyTaker?.attributes ? (penaltyTaker.attributes.finishing + penaltyTaker.attributes.composure) / 2 : 50;
-  const throwInQuality = throwInTaker?.attributes ? throwInTaker.attributes.physical * 0.4 + throwInTaker.attributes.strength * 0.35 + throwInTaker.attributes.crossing * 0.25 : 50;
-  const attack = 0.015 + (cornerDelivery - 50) * 0.00075 + (aerialThreat - 50) * 0.00055 + cornerDeliveryEdge + cornerRoutineEdge
-    + (freeKickQuality - 50) * 0.00045 + freeKickEdge + (penaltyQuality - 50) * 0.00016 + (throwInQuality - 50) * 0.00012;
-  const defenders = candidates.filter((candidate) => candidate.position === "DEF" || candidate.position === "GK");
-  const defensiveQuality = defenders.length
-    ? defenders.reduce((sum, candidate) => sum + ((candidate.attributes?.defending ?? 50) * 0.55 + (candidate.attributes?.positioning ?? 50) * 0.45), 0) / defenders.length
-    : 50;
-  const defenceShapeEdge = plan.cornerDefence === "Hybrid" ? 0.045 : plan.cornerDefence === "Zonal" ? 0.03 : 0.018;
-  return {
-    attackingXg: Math.round(Math.max(0, Math.min(0.24, attack)) * 1000) / 1000,
-    defendingXg: Math.round(Math.max(0, Math.min(0.12, 0.035 + (defensiveQuality - 50) * 0.00055 + defenceShapeEdge)) * 1000) / 1000,
-  };
-}
-
-function managedClubPower(career: Career, clubId: string, minute: number, plan: MatchdayManagementPlan, isHome: boolean, style: FootballStyle) {
-  let power = clubPower(career, clubId, undefined, undefined, isHome);
-  const original = fixtureXI(career, clubId);
-  const current = playersOnPitch(career, clubId, minute, plan);
-  const average = (players: Player[]) => players.length ? players.reduce((sum, player) => sum + player.overall, 0) / players.length : 0;
-  const redCards = career.activeMatch?.events.filter((event) => event.type === "red-card" && event.clubId === clubId).length ?? 0;
-  power += (average(current) - average(original)) * 0.75 - redCards * 4.5
-    + getLiveMatchFatiguePowerAdjustment(career, clubId, minute, plan, style);
-  const fixture = career.activeMatch ? getCareerFixture(career, career.activeMatch.fixtureId) : null;
-  const opponentId = fixture ? fixture.homeClubId === clubId ? fixture.awayClubId : fixture.homeClubId : null;
-  const opponentPower = opponentId ? clubPower(career, opponentId, undefined, undefined, !isHome) : power;
-  power += tacticalMatchAdjustment(career, clubId, power, opponentPower);
-  return power;
-}
-
-export function getTeamTalkPerformanceAdjustment(career: Career, talk: NonNullable<Career["teamTalk"]>) {
-  const xi = fixtureXI(career, career.clubId);
-  const rapport = xi.length ? xi.reduce((sum, player) => sum + (player.managerRapport ?? 58), 0) / xi.length : 58;
-  return teamTalkPerformanceAdjustment(rapport, career.pressure ?? 18, talk);
-}
-
-function sortMatchEvents(events: MatchEvent[]) {
-  const priority = (type: MatchEventType) => type === "goal" || type === "yellow-card" || type === "red-card" || type === "injury" ? 0 : type === "half-time" ? 1 : type === "tactical-change" ? 2 : type === "substitution" ? 3 : 4;
-  return events.sort((first, second) => first.minute - second.minute || priority(first.type) - priority(second.type));
-}
-
-export type LiveWireEntry = {
-  event: MatchEvent;
-  homeGoals: number;
-  awayGoals: number;
-};
-
-export type MatchdayLiveWireEntry = LiveWireEntry & {
-  fixtureId: string;
-  homeClubId: string;
-  awayClubId: string;
-};
-
-/** Whether a locked fixture has reached its saved full-time event on the shared clock. */
-export function isLiveFixtureComplete(result: LockedFixtureResult, minute: number) {
-  const currentMinute = Math.max(0, Math.floor(Number.isFinite(minute) ? minute : 0));
-  const fullTime = result.events?.find((event) => event.type === "full-time");
-  if (fullTime) return currentMinute >= fullTime.minute;
-  // Old saves may not have an event log. Keep their known final score hidden
-  // until regulation time has elapsed; new match results always save full time.
-  return !result.events?.length && currentMinute >= 90;
-}
-
-/** Read another match's locked result only as far as the shared match clock allows. */
-export function getLiveFixtureScore(result: LockedFixtureResult, homeClubId: string, awayClubId: string, minute: number) {
-  const currentMinute = Math.max(0, Math.floor(Number.isFinite(minute) ? minute : 0));
-  if (isLiveFixtureComplete(result, currentMinute)) return { homeGoals: result.homeGoals, awayGoals: result.awayGoals };
-  const visibleGoals = (result.events ?? []).filter((event) => event.type === "goal" && event.minute <= currentMinute);
-  return {
-    homeGoals: visibleGoals.filter((event) => event.clubId === homeClubId).length,
-    awayGoals: visibleGoals.filter((event) => event.clubId === awayClubId).length,
-  };
-}
-
-/** Build the compact broadcast event strip from the saved match event stream. */
-export function getLiveWireEntries(match: Pick<ActiveManagedMatch, "minute" | "events">, homeClubId: string, awayClubId: string, limit = 6): LiveWireEntry[] {
-  const safeLimit = Math.max(0, Math.min(12, Number.isFinite(limit) ? Math.floor(limit) : 6));
-  if (!safeLimit) return [];
-  const eventPriority = (type: MatchEventType) => type === "goal" || type === "yellow-card" || type === "red-card" || type === "injury" ? 0 : type === "half-time" ? 1 : type === "tactical-change" ? 2 : type === "substitution" ? 3 : 4;
-  const events = match.events
-    .map((event, order) => ({ event, order }))
-    .filter(({ event }) => event.minute <= match.minute)
-    .sort((first, second) => first.event.minute - second.event.minute || eventPriority(first.event.type) - eventPriority(second.event.type) || first.order - second.order);
-  let homeGoals = 0;
-  let awayGoals = 0;
-  const scored: LiveWireEntry[] = [];
-  for (const { event } of events) {
-    if (event.type === "goal") {
-      if (event.clubId === homeClubId) homeGoals += 1;
-      else if (event.clubId === awayClubId) awayGoals += 1;
-    }
-    if (event.type === "goal" || event.type === "red-card" || event.type === "half-time" || event.type === "full-time") {
-      scored.push({ event, homeGoals, awayGoals });
-    }
-  }
-  return scored.slice(-safeLimit);
-}
-
-/** Merge the current match and locked same-round event timelines for the six newest broadcast updates. */
-export function getMatchdayLiveWireEntries(
-  match: Pick<ActiveManagedMatch, "minute" | "events" | "otherFixtureResults">,
-  currentFixture: Pick<Fixture, "id" | "homeClubId" | "awayClubId">,
-  fixtures: Array<Pick<Fixture, "id" | "homeClubId" | "awayClubId" | "played" | "events">>,
-  limit = 6,
-): MatchdayLiveWireEntry[] {
-  const safeLimit = Math.max(0, Math.min(12, Number.isFinite(limit) ? Math.floor(limit) : 6));
-  if (!safeLimit) return [];
-  const results = new Map((match.otherFixtureResults ?? []).map((result) => [result.fixtureId, result]));
-  const fixtureMap = new Map<string, Pick<Fixture, "id" | "homeClubId" | "awayClubId" | "played" | "events">>();
-  fixtureMap.set(currentFixture.id, { ...currentFixture, played: false, events: undefined });
-  fixtures.forEach((fixture) => fixtureMap.set(fixture.id, fixture));
-  const eventPriority = (type: MatchEventType) => type === "goal" || type === "red-card" ? 0 : type === "half-time" ? 1 : type === "full-time" ? 2 : 3;
-  const rows: Array<MatchdayLiveWireEntry & { order: number }> = [];
-  for (const fixture of fixtureMap.values()) {
-    const isCurrent = fixture.id === currentFixture.id;
-    const result = results.get(fixture.id);
-    const events = isCurrent ? match.events : result?.events ?? (fixture.played ? fixture.events ?? [] : []);
-    const ordered = events
-      .map((event, order) => ({ event, order }))
-      .filter(({ event }) => event.minute <= match.minute)
-      .sort((first, second) => first.event.minute - second.event.minute || eventPriority(first.event.type) - eventPriority(second.event.type) || first.order - second.order);
-    let homeGoals = 0;
-    let awayGoals = 0;
-    for (const { event, order } of ordered) {
-      if (event.type === "goal") {
-        if (event.clubId === fixture.homeClubId) homeGoals += 1;
-        else if (event.clubId === fixture.awayClubId) awayGoals += 1;
-      }
-      if (event.type === "goal" || event.type === "red-card" || event.type === "half-time" || event.type === "full-time") {
-        rows.push({ fixtureId: fixture.id, homeClubId: fixture.homeClubId, awayClubId: fixture.awayClubId, event, homeGoals, awayGoals, order });
-      }
-    }
-  }
-  return rows
-    .sort((first, second) => first.event.minute - second.event.minute || first.fixtureId.localeCompare(second.fixtureId) || first.order - second.order)
-    .slice(-safeLimit)
-    .map(({ order: _order, ...entry }) => entry);
-}
-
-export function startManagedMatch(career: Career, plan: MatchdayManagementPlan, seed?: number) {
-  if (career.activeMatch) return career;
-  const next = normalizeCareer(career);
-  if (next.round > getSeasonWeekCount(next)) return career;
-  const fixture = getNextFixture(next);
-  if (!fixture || !validateMatchdayManagementPlan(next, plan)) return career;
-  const previousDate = getCalendarDate(career);
-  next.calendarDate = fixture.date;
-  addScoutingCompletionNews(next, previousDate, fixture.date);
-  next.teamTalk = plan.teamTalk ?? next.teamTalk;
-  const opponent = getClub(next, fixture.homeClubId === next.clubId ? fixture.awayClubId : fixture.homeClubId);
-  const opponentStyle = selectAIManagerStyle(opponent, safeFootballStyle(next.style), next.season, next.round);
-  const tacticalEvents: MatchEvent[] = opponentStyle !== (opponent.dna?.tacticalIdentity ?? "Possession") ? [{
-    id: `${fixture.id}-${opponent.id}-scouting-plan`, minute: 1, type: "tactical-change", clubId: opponent.id,
-    description: `${opponent.name} use a ${opponentStyle.toLowerCase()} plan to counter ${safeFootballStyle(next.style).toLowerCase()} football.`,
-  }] : [];
-  const matchSeed = seed ?? (Date.now() ^ Math.floor(Math.random() * 0xffffffff));
-  const startingXIs = {
-    [fixture.homeClubId]: fixtureXI(next, fixture.homeClubId),
-    [fixture.awayClubId]: fixtureXI(next, fixture.awayClubId),
-  };
-  const liveMatch: ActiveManagedMatch = {
-    fixtureId: fixture.id,
-    seed: matchSeed,
-    minute: 0,
-    stoppageMinutes: 2 + stableSeed(`${matchSeed}:${fixture.id}:stoppage`) % 5,
-    homeGoals: 0,
-    awayGoals: 0,
-    events: tacticalEvents,
-    playSequence: [],
-    playHistory: [],
-    stats: emptyMatchStats(),
-    plan: { ...structuredClone(plan), attackingFocus: plan.attackingFocus ?? "Middle" },
-    executedSubstitutions: [],
-    startingPlayerIdsByClub: Object.fromEntries(Object.entries(startingXIs).map(([clubId, players]) => [clubId, players.map((player) => player.id)])),
-    playerRatings: Object.fromEntries(Object.values(startingXIs).flat().map((player) => [player.id, 6.2])),
-  };
-  // Lock the rest of the round at kick-off so the in-game score ticker and live
-  // table show the same results that will be committed at full-time.
-  const cupRound = fixture.competition === "national-cup" || fixture.competition === "continental-cup" ? fixture.competitionRound : undefined;
-  const cupCompetition = fixture.competition === "national-cup" || fixture.competition === "continental-cup" ? fixture.competition : undefined;
-  const competitionOverride = cupRound !== undefined && cupCompetition ? { competition: cupCompetition, competitionRound: cupRound, competitionName: fixture.competitionName } : undefined;
-  const roundPreview = playMatchday(structuredClone(next), liveMatch.seed, liveMatch.plan, undefined, competitionOverride);
-  const previewFixtures = cupCompetition === "national-cup" ? roundPreview.domesticCupFixtures ?? [] : cupCompetition === "continental-cup" ? roundPreview.continentalFixtures ?? [] : roundPreview.fixtures;
-  liveMatch.otherFixtureResults = previewFixtures
-    .filter((item) => item.id !== fixture.id && (cupRound
-      ? item.competition === cupCompetition && item.competitionRound === cupRound && (cupCompetition !== "continental-cup" || item.competitionName === fixture.competitionName)
-      : item.leagueId === fixture.leagueId && item.round === fixture.round) && item.played && item.homeGoals !== null && item.awayGoals !== null)
-    .map((item) => ({
-      fixtureId: item.id,
-      homeGoals: item.homeGoals!,
-      awayGoals: item.awayGoals!,
-      events: (item.events ?? []).filter((event) => event.type === "goal" || event.type === "red-card" || event.type === "half-time" || event.type === "full-time"),
-    }));
-  next.activeMatch = liveMatch;
-  return next;
-}
-
-export function setManagedMatchDirective(career: Career, directive: SecondHalfDirective) {
-  const live = career.activeMatch;
-  const allowed: SecondHalfDirective[] = ["Balanced", "Raise the press", "Protect the lead", "Overload the wings", "Keep possession"];
-  if (!live || live.minute < 45 || isManagedMatchComplete(live) || !allowed.includes(directive) || live.plan.secondHalfDirective === directive) return career;
-  const next = normalizeCareer(career);
-  const state = next.activeMatch!;
-  state.plan.secondHalfDirective = directive;
-  const fixture = getCareerFixture(next, state.fixtureId)!;
-  if (state.minute === 45) {
-    state.events = state.events.filter((event) => event.id !== `${fixture.id}-directive`);
-    if (directive !== "Balanced") {
-      state.events.push({ id: `${fixture.id}-directive`, minute: 45, type: "tactical-change", clubId: next.clubId, description: `Half-time instruction Â· ${directive}.` });
-    }
-  } else {
-    const id = `${fixture.id}-live-directive-${state.minute}`;
-    state.events = state.events.filter((event) => event.id !== id);
-    state.events.push({ id, minute: state.minute, type: "tactical-change", clubId: next.clubId, description: `Tactical instruction changed Â· ${directive}.` });
-  }
-  sortMatchEvents(state.events);
-  return next;
-}
-
-export function applyLiveMatchTactics(career: Career, changes: LiveMatchTacticalChanges) {
-  const live = career.activeMatch;
-  if (!live || isManagedMatchComplete(live)) return career;
-  const next = normalizeCareer(career);
-  const state = next.activeMatch!;
-  const accepted: LiveMatchTacticalChanges = {};
-  const numericFields = ["pressingIntensity", "defensiveLine", "passingTempo", "attackingWidth"] as const;
-  for (const field of numericFields) {
-    const value = changes[field];
-    if (value !== undefined && Number.isFinite(value)) accepted[field] = Math.max(0, Math.min(100, Math.round(value)));
-  }
-  if (changes.attackingFocus && ["Left", "Middle", "Right"].includes(changes.attackingFocus)) accepted.attackingFocus = changes.attackingFocus;
-  if (changes.mentality && ["Attacking", "Balanced", "Cautious"].includes(changes.mentality)) accepted.mentality = changes.mentality;
-  if (changes.style && FOOTBALL_STYLES.includes(changes.style)) accepted.style = changes.style;
-  const currentFocus = state.plan.attackingFocus ?? "Middle";
-  const changed = numericFields.some((field) => accepted[field] !== undefined && accepted[field] !== (career[field] ?? (field === "pressingIntensity" ? 55 : 50)))
-    || (accepted.attackingFocus !== undefined && accepted.attackingFocus !== currentFocus)
-    || (accepted.mentality !== undefined && accepted.mentality !== career.mentality)
-    || (accepted.style !== undefined && accepted.style !== career.style);
-  if (!changed) return career;
-  for (const field of numericFields) if (accepted[field] !== undefined) next[field] = accepted[field];
-  if (accepted.mentality) next.mentality = accepted.mentality;
-  if (accepted.style) next.style = accepted.style;
-  if (accepted.attackingFocus) state.plan.attackingFocus = accepted.attackingFocus;
-  const focus = accepted.attackingFocus ?? currentFocus;
-  const details = [
-    accepted.style ? `${accepted.style} style` : "",
-    accepted.mentality ? `${accepted.mentality.toLowerCase()} mentality` : "",
-    accepted.attackingFocus ? `${focus.toLowerCase()} channel` : "",
-    ...numericFields.filter((field) => accepted[field] !== undefined).map((field) => `${field.replace(/([A-Z])/g, " $1").toLowerCase()} ${accepted[field]}`),
-  ].filter(Boolean).join(" Â· ");
-  state.events.push({ id: `${state.fixtureId}-live-tactics-${state.minute}-${state.events.length}`, minute: state.minute, type: "tactical-change", clubId: next.clubId, description: `Touchline adjustment Â· ${details}.` });
-  sortMatchEvents(state.events);
-  return next;
-}
-
-export function addManagedMatchSubstitution(career: Career, minute: 45 | 60 | 75, playerOffId: string, playerOnId: string) {
-  const live = career.activeMatch;
-  if (!live || minute <= live.minute || ![45, 60, 75].includes(minute) || live.plan.substitutions.length >= 5) return career;
-  const options = getLiveMatchSubstitutionOptions(career);
-  const outgoing = options.starting.find((player) => player.id === playerOffId);
-  const incoming = options.bench.find((player) => player.id === playerOnId);
-  const nextPlan = { ...live.plan, substitutions: [...live.plan.substitutions, { minute, playerOffId, playerOnId }].sort((a, b) => a.minute - b.minute) };
-  if (!outgoing || !incoming || outgoing.position !== incoming.position || !validateMatchdayManagementPlan(career, nextPlan)) return career;
-  const next = normalizeCareer(career);
-  next.activeMatch!.plan = nextPlan;
-  return next;
-}
-
-export function applyLiveMatchShout(career: Career, shout: LiveMatchShout, targetPlayerId?: string) {
-  const live = career.activeMatch;
-  const allowed: LiveMatchShout[] = ["Encourage", "Praise", "Demand more", "Show frustration", "Anger", "Calm down"];
-  if (!live || isManagedMatchComplete(live) || !allowed.includes(shout)) return career;
-  const playersInPlay = playersOnPitch(career, career.clubId, live.minute, live.plan);
-  const targetedPlayer = targetPlayerId ? playersInPlay.find((player) => player.id === targetPlayerId) : undefined;
-  if (targetPlayerId && !targetedPlayer) return career;
-  const next = normalizeCareer(career);
-  const state = next.activeMatch!;
-  const lineupIds = new Set(targetedPlayer ? [targetedPlayer.id] : playersInPlay.map((player) => player.id));
-  const baseMood = shout === "Praise" ? 3 : shout === "Encourage" ? 2 : shout === "Calm down" ? 1 : shout === "Show frustration" ? -2 : shout === "Anger" ? -3 : -1;
-  const baseRapport = shout === "Praise" || shout === "Encourage" ? 2 : shout === "Demand more" ? -1 : shout === "Show frustration" ? -2 : shout === "Anger" ? -3 : 0;
-  const personalityMood: Record<PlayerPersonality, Partial<Record<LiveMatchShout, number>>> = {
-    Professional: { "Demand more": 1, "Show frustration": -1, Anger: -1 },
-    Ambitious: { Encourage: 1, Praise: 1, "Demand more": 1, "Show frustration": -1, Anger: -2 },
-    "Team-first": { Encourage: 2, Praise: 2, "Show frustration": -1, Anger: -2, "Calm down": 1 },
-    Reserved: { Praise: 1, "Demand more": -1, "Show frustration": -1, Anger: -2, "Calm down": 1 },
-    Fiery: { Encourage: 1, "Demand more": 2, "Show frustration": 1, Anger: 2, "Calm down": -1 },
-    "Natural leader": { Encourage: 1, Praise: 2, "Demand more": 1, Anger: -1 },
-  };
-  const personalityRapport: Record<PlayerPersonality, Partial<Record<LiveMatchShout, number>>> = {
-    Professional: { "Demand more": 1, "Show frustration": -1, Anger: -1 },
-    Ambitious: { Praise: 1, "Demand more": 1, Anger: -1 },
-    "Team-first": { Encourage: 1, Praise: 1, "Show frustration": -1, Anger: -2 },
-    Reserved: { Praise: 1, "Demand more": -1, "Show frustration": -1, Anger: -1 },
-    Fiery: { "Demand more": 1, "Show frustration": 1, Anger: 1 },
-    "Natural leader": { Encourage: 1, Praise: 2, Anger: -1 },
-  };
-  for (const player of next.players) {
-    if (!lineupIds.has(player.id)) continue;
-    const personality = player.personality ?? personalityForPlayer(player.id);
-    const rapport = player.managerRapport ?? 58;
-    const rapportAdjustment = rapport >= 76 && (shout === "Praise" || shout === "Encourage") ? 1
-      : rapport < 38 && (shout === "Show frustration" || shout === "Anger") ? -1 : 0;
-    const mood = baseMood + (personalityMood[personality][shout] ?? 0) + rapportAdjustment;
-    const relationshipChange = baseRapport + (personalityRapport[personality][shout] ?? 0);
-    player.morale = Math.max(10, Math.min(100, player.morale + mood));
-    player.managerRapport = Math.max(0, Math.min(100, rapport + relationshipChange));
-  }
-  if (!targetedPlayer && shout === "Calm down") next.pressPressure = Math.max(0, (next.pressPressure ?? 12) - 2);
-  if (!targetedPlayer && (shout === "Show frustration" || shout === "Anger")) next.pressPressure = Math.min(100, (next.pressPressure ?? 12) + (shout === "Anger" ? 3 : 1));
-  const fixture = getCareerFixture(next, state.fixtureId);
-  const clubName = fixture ? getClub(next, fixture.homeClubId === next.clubId ? fixture.awayClubId : fixture.homeClubId).name : "the opposition";
-  state.events.push({ id: `${state.fixtureId}-shout-${state.minute}-${state.events.length}`, minute: state.minute, type: "shout", clubId: next.clubId, ...(targetedPlayer ? { playerId: targetedPlayer.id, playerName: targetedPlayer.name } : {}), description: targetedPlayer
-    ? `${next.manager} directs â€œ${shout.toLowerCase()}â€ at ${targetedPlayer.name}. The individual response is shaped by their personality.`
-    : `${next.manager} shouts â€œ${shout.toLowerCase()}â€ from the touchline. The team responds.` });
-  state.events.sort((first, second) => first.minute - second.minute);
-  if (state.minute === 0 && fixture) next.news.unshift({
-    id: `match-shout-${state.fixtureId}-${state.events.length}`,
-    date: dateLabel(fixture.date),
-    headline: targetedPlayer ? `${next.manager} speaks to ${targetedPlayer.name} before kickoff` : `${next.manager} gives the team an early message`,
-    body: targetedPlayer ? `The manager directs a ${shout.toLowerCase()} message to ${targetedPlayer.name} before facing ${clubName}.` : `The manager calls for the team to ${shout.toLowerCase()} against ${clubName}.`,
-    type: "match",
-  });
-  return next;
-}
-
-export function advanceManagedMatch(career: Career) {
-  const live = career.activeMatch;
-  if (!live || isManagedMatchComplete(live)) return career;
-  const next = normalizeCareer(career);
-  const state = next.activeMatch!;
-  const fixture = getCareerFixture(next, state.fixtureId);
-  if (!fixture || fixture.played) return career;
-  const from = state.minute;
-  const to = Math.min(getManagedMatchDuration(state), from + 15);
-  const duration = to - from;
-  const home = getClub(next, fixture.homeClubId);
-  const away = getClub(next, fixture.awayClubId);
-  const userHome = fixture.homeClubId === next.clubId;
-  const plans = state.plan;
-  const homeStyle = isAIControlledClub(next, home.id) ? home.aiTactics?.style ?? home.dna?.tacticalIdentity ?? "Possession" : safeFootballStyle(next.style);
-  const awayStyle = isAIControlledClub(next, away.id) ? away.aiTactics?.style ?? away.dna?.tacticalIdentity ?? "Possession" : safeFootballStyle(next.style);
-  // Score the passage at its midpoint. A change at 45â€²/60â€²/75â€² applies to the
-  // following passage, not retroactively to the minutes before it.
-  const sampleMinute = (from + to) / 2;
-  const homeBasePower = managedClubPower(next, home.id, sampleMinute, plans, true, homeStyle) + tacticalStyleAdvantage(homeStyle, awayStyle);
-  const awayBasePower = managedClubPower(next, away.id, sampleMinute, plans, false, awayStyle) + tacticalStyleAdvantage(awayStyle, homeStyle);
-  const userDirective = from >= 45 ? getSecondHalfDirectiveEffects(next, plans.secondHalfDirective) : { attack: 0, defence: 0 };
-  const matchupPowers = getSecondHalfMatchupPowers(homeBasePower, awayBasePower, userHome, userDirective);
-  const setPieceEffects = new Map([home, away].map((club) => [club.id, getSetPieceMatchEffects(next, club.id)]));
-  const simulateSide = (club: Club, attack: number, defence: number, homeAdvantage: number, startingBall?: { x: number; y: number }) => {
-    const random = randomFrom(stableSeed(`${state.seed}:${fixture.id}:live:${from}-${to}:${club.id}`));
-    const attackingEffects = setPieceEffects.get(club.id)!;
-    const defendingEffects = setPieceEffects.get(club.id === home.id ? away.id : home.id)!;
-    const setPieceAdjustment = attackingEffects.attackingXg - defendingEffects.defendingXg;
-    const expected = expectedMatchGoalsPer90(attack, defence, homeAdvantage, setPieceAdjustment) * duration / 90;
-    const goals = simulateGoalsFromMatchPower(attack, defence, homeAdvantage, random, duration, setPieceAdjustment);
-    const players = playersOnPitch(next, club.id, to, plans);
-    const events: MatchEvent[] = [];
-    const playSequence: LiveMatchAction[] = [];
-    for (let index = 0; index < goals; index += 1) {
-      const minute = from + 1 + Math.floor(random() * duration);
-      const onField = playersOnPitch(next, club.id, minute, plans);
-      const weighted = onField.map((player) => ({ player, weight: (player.position === "FWD" ? 5 : player.position === "MID" ? 3 : player.position === "DEF" ? 1.1 : 0.12) * (0.75 + player.overall / 100) }));
-      const total = weighted.reduce((sum, item) => sum + item.weight, 0);
-      let draw = random() * total;
-      let scorer = weighted[0]?.player;
-      for (const item of weighted) { draw -= item.weight; if (draw <= 0) { scorer = item.player; break; } }
-      if (!scorer) continue;
-      const assistPool = onField.filter((player) => player.id !== scorer!.id && player.position !== "GK");
-      const assister = assistPool.length && random() < 0.72 ? assistPool[Math.floor(random() * assistPool.length)] : undefined;
-      events.push({ id: `${fixture.id}-${club.id}-live-${minute}-goal-${index + 1}`, minute, type: "goal", clubId: club.id, playerId: scorer.id, playerName: scorer.name, assistPlayerId: assister?.id, assistPlayerName: assister?.name, x: club.id === home.id ? 90 + Math.floor(random() * 8) : 2 + Math.floor(random() * 8), y: 43 + Math.floor(random() * 14), description: assister ? `Goal! ${scorer.name} finishes a move created by ${assister.name}.` : `Goal! ${scorer.name} finds the net.` });
-    }
-    const direction = club.id === home.id ? 1 : -1;
-    const style = isAIControlledClub(next, club.id) ? club.aiTactics?.style ?? club.dna?.tacticalIdentity ?? "Possession" : safeFootballStyle(next.style);
-    const roleGroups = [players.filter((player) => player.position === "DEF" || player.position === "GK"), players.filter((player) => player.position === "MID"), players.filter((player) => player.position === "MID"), players.filter((player) => player.position === "MID" || player.position === "FWD"), players.filter((player) => player.position === "FWD")];
-    const formation = isAIControlledClub(next, club.id) ? club.aiTactics?.formation ?? "4-2-3-1" : next.formation;
-    const formationPoints = getMatchFormationPoints(formation, club.id === home.id);
-    const playerSlots = new Map(players.map((player, index) => [player.id, formationPoints[index] ?? { x: 50, y: 32, role: player.position }]));
-    const attackingFocus = isAIControlledClub(next, club.id) ? "Middle" : plans.attackingFocus ?? "Middle";
-    const focusLane = attackingFocus === "Middle" ? 32
-      : attackingFocus === "Left" ? (club.id === home.id ? 17 : 47)
-        : (club.id === home.id ? 47 : 17);
-    let previousPasser: Player | undefined;
-    let previousReceiver: Player | undefined;
-    let previousAction: LiveMatchAction | undefined;
-    // Carry the ball position between passages so the broadcast doesn't reset
-    // every side's attack to the centre circle every fifteen minutes.
-    let ballX = startingBall?.x ?? 50;
-    let ballY = startingBall?.y ?? 32;
-    const sequenceGoal = events.find((event) => event.type === "goal");
-    for (let step = 0; step < 5; step += 1) {
-      const group = roleGroups[step];
-      const preferredRoles = step === 0 ? ["Ball-playing defender", "Sweeper keeper"]
-        : step === 1 || step === 2 ? style === "Possession" ? ["Playmaker", "Holding midfielder"] : ["Box-to-box", "Playmaker", "Wide midfielder"]
-          : step === 3 ? ["Inside forward", "Wide midfielder", "Pressing forward"]
-            : ["Inside forward", "Target forward", "Pressing forward"];
-      const preferredInstructions = step === 0 ? ["Step into midfield", "Switch play", "Distribute quickly"]
-        : step === 1 || step === 2 ? style === "Possession" ? ["Take more risks", "Switch play", "Come short"] : style === "High press" ? ["Press aggressively", "Get forward", "Press from front"] : ["Get forward", "Run in behind"]
-          : step === 3 ? ["Overlap", "Roam wide", "Stay wider", "Get forward"]
-            : ["Stay central", "Run in behind", "Press from front"];
-      const preferredPlayers = group.filter((player) => preferredRoles.includes(player.role ?? ""));
-      const instructionPlayers = group.filter((player) => preferredInstructions.includes(next.individualInstructions?.[player.id]?.instruction ?? "Balanced"));
-      const roleAndInstructionPlayers = preferredPlayers.filter((player) => instructionPlayers.some((item) => item.id === player.id));
-      const selectionPool = (roleAndInstructionPlayers.length ? roleAndInstructionPlayers : instructionPlayers.length ? instructionPlayers : preferredPlayers.length ? preferredPlayers : group).filter((player) => player.id !== previousPasser?.id);
-      const candidatePasser = selectionPool.length ? selectionPool[Math.floor(random() * selectionPool.length)] : group.find((player) => player.id !== previousPasser?.id) ?? players[(step + Math.floor(random() * 3)) % Math.max(players.length, 1)];
-      const passer = step === 0 ? candidatePasser : previousAction?.type === "pass" ? previousReceiver ?? candidatePasser : previousPasser ?? candidatePasser;
-      if (!passer) continue;
-      const passerInstruction = next.individualInstructions?.[passer.id]?.instruction ?? "Balanced";
-      const rolePrefersCarry = ["Box-to-box", "Wing-back", "Full-back", "Wide midfielder", "Inside forward"].includes(passer.role ?? "");
-      const instructionPrefersCarry = ["Overlap", "Get forward", "Run in behind", "Roam wide", "Stay wider"].includes(passerInstruction);
-      const instructionPrefersPass = ["Distribute quickly", "Step into midfield", "Take more risks", "Switch play", "Come short", "Hold position"].includes(passerInstruction);
-      let type: LiveMatchAction["type"] = step === 4 ? "shot"
-        : instructionPrefersCarry ? "carry"
-          : instructionPrefersPass ? "pass"
-        : step === 0 && ["Ball-playing defender", "Sweeper keeper"].includes(passer.role ?? "") ? "pass"
-          : rolePrefersCarry ? "carry"
-          : style === "Counter attack" ? (step === 0 || step === 2 ? "carry" : "pass")
-            : style === "High press" ? (step === 1 || step === 3 ? "carry" : "pass")
-              : step === 2 ? "carry" : "pass";
-      if (step >= 2 && step < 4 && previousAction?.type === "carry") type = "pass";
-      if (step === 3 && sequenceGoal && sequenceGoal.playerId !== passer.id) type = "pass";
-      const following = roleGroups[step + 1] ?? [];
-      const availableReceivers = following.filter((player) => player.id !== passer.id && player.id !== previousPasser?.id);
-      const goalReceiver = step === 3 && sequenceGoal ? players.find((player) => player.id === sequenceGoal.playerId && player.id !== passer.id) : undefined;
-      const receiver = type === "pass" && step < 4
-        ? goalReceiver ?? (availableReceivers.length ? availableReceivers[Math.floor(random() * availableReceivers.length)] : undefined)
-        : undefined;
-      const passerSlot = playerSlots.get(passer.id) ?? { x: 50, y: 32, role: passer.position };
-      const sourceX = step === 0 && !startingBall ? passerSlot.x : ballX;
-      const sourceY = step === 0 && !startingBall ? passerSlot.y : ballY;
-      const receiverSlot = receiver ? playerSlots.get(receiver.id) ?? { x: 50, y: 32, role: receiver.position } : undefined;
-      const instructionDepth = ["Run in behind", "Get forward", "Step into midfield"].includes(passerInstruction) ? 5
-        : passerInstruction === "Come short" || passerInstruction === "Hold position" ? -3 : 0;
-      const channelOffset = ["Overlap", "Stay wider", "Roam wide"].includes(passerInstruction) ? (passerSlot.y < 32 ? -8 : 8) : 0;
-      const lineBreak = style === "Counter attack" ? 9 + Math.floor(random() * 7)
-        : style === "High press" ? 5 + Math.floor(random() * 7)
-          : 2 + Math.floor(random() * 6);
-      const laneDrift = style === "Possession" ? Math.floor(random() * 15) - 7 : Math.floor(random() * 21) - 10;
-      const targetX = type === "shot" ? (sequenceGoal?.x ?? (direction > 0 ? 97 : 3))
-        : type === "carry" ? Math.max(3, Math.min(97, Math.round(sourceX + direction * (lineBreak + Math.floor(random() * 6) + instructionDepth))))
-          : Math.max(3, Math.min(97, Math.round((receiverSlot?.x ?? sourceX + direction * 8) + direction * (lineBreak * 0.45 + instructionDepth))));
-      const switchedLane = passerInstruction === "Switch play" ? (sourceY < 32 ? 13 : -13) : 0;
-      const baseTargetY = type === "shot" && sequenceGoal ? Math.round((sequenceGoal.y ?? 50) * 64 / 100)
-        : type === "shot" ? Math.max(19, Math.min(45, Math.round(32 + laneDrift)))
-          : type === "carry" ? Math.max(6, Math.min(58, Math.round(sourceY + laneDrift * 0.6 + channelOffset)))
-            : Math.max(6, Math.min(58, Math.round((receiverSlot?.y ?? sourceY) + laneDrift * 0.45 + channelOffset + switchedLane)));
-      const targetY = type === "shot" ? baseTargetY : Math.max(6, Math.min(58, Math.round(baseTargetY * 0.4 + focusLane * 0.6)));
-      const minute = from + Math.min(duration, Math.max(1, Math.ceil((step + 1) * duration / 5)));
-      const roleAction: Record<string, { pass?: string; carry?: string; shot?: string }> = {
-        "Ball-playing defender": { pass: "steps into midfield and threads a progressive pass" },
-        "Sweeper keeper": { pass: "moves beyond the defensive line and starts the attack with a driven pass" },
-        "Full-back": { carry: "overlaps down the flank to give the attack width" },
-        "Wing-back": { carry: "surges down the touchline to stretch the defence" },
-        "Holding midfielder": { pass: "wins the ball and recycles it through the centre" },
-        "Box-to-box": { carry: "drives beyond midfield into the attacking third" },
-        Playmaker: { pass: "turns under pressure and threads a line-breaking pass" },
-        "Wide midfielder": { carry: "carries the ball into the channel and holds the width" },
-        "Pressing forward": { shot: "presses onto the loose ball and shoots" },
-        "Target forward": { pass: "holds off the defender and lays the ball into a teammate's feet", shot: "uses their strength to hold off the centre-back before shooting" },
-        "Inside forward": { carry: "cuts inside from the flank", shot: "cuts inside from the channel and shoots across goal" },
-      };
-      const instructionAction: Partial<Record<PlayerTacticalInstruction, Partial<Record<LiveMatchAction["type"], string>>>> = {
-        "Distribute quickly": { pass: "releases a quick forward pass before the defence can reset" },
-        "Hold position": { pass: "keeps the defensive shape and recycles possession" },
-        "Step into midfield": { pass: "steps into midfield and looks to split the lines" },
-        Overlap: { carry: "surges beyond the wide player on an overlapping run" },
-        "Stay wider": { carry: "holds the touchline and drives into the wide channel" },
-        "Get forward": { carry: "bursts beyond the ball to join the attack" },
-        "Take more risks": { pass: "attempts a demanding line-breaking pass" },
-        "Switch play": { pass: "switches play with a diagonal pass across the pitch" },
-        "Run in behind": { carry: "sprints into space behind the defensive line" },
-        "Stay central": { shot: "holds a central position and finishes the move" },
-        "Roam wide": { carry: "drifts into the channel to receive and carry forward" },
-        "Come short": { pass: "drops short to link play and moves the ball on" },
-      };
-      const instructionDescription = instructionAction[passerInstruction]?.[type];
-      const roleDescription = roleAction[passer.role ?? ""]?.[type];
-      const scoredGoal = step === 4 ? sequenceGoal : undefined;
-      const description = scoredGoal ? `${passer.name} drives a shot towards goal.`
-        : instructionDescription ? `${passer.name} ${instructionDescription}.`
-        : roleDescription ? `${passer.name} ${roleDescription}.`
-        : type === "carry" ? `${passer.name} carries the ball into space.`
-          : type === "shot" ? `${passer.name} drives a shot towards goal.`
-            : receiver ? `${passer.name} passes forward to ${receiver.name}.` : `${passer.name} moves the ball on.`;
-      const action: LiveMatchAction = { id: `${fixture.id}-${club.id}-action-${from}-${step}`, minute, clubId: club.id, type, playerId: passer.id, playerName: passer.name, ...(receiver ? { targetPlayerId: receiver.id, targetPlayerName: receiver.name } : {}), x: sourceX, y: sourceY, targetX, targetY, description };
-      playSequence.push(action);
-      events.push({ id: action.id, minute, type, clubId: club.id, playerId: passer.id, playerName: passer.name, x: targetX, y: targetY, description });
-      previousPasser = passer;
-      previousReceiver = receiver;
-      previousAction = action;
-      ballX = targetX;
-      ballY = targetY;
-    }
-    const scoringGoals = events.filter((event) => event.type === "goal");
-    if (scoringGoals.length && playSequence.length) {
-      const sequenceShot = playSequence[playSequence.length - 1];
-      const setup = playSequence[playSequence.length - 2];
-      const sequenceAssister = setup?.type === "pass" ? players.find((player) => player.id === setup.playerId) : undefined;
-      for (const [goalIndex, goal] of scoringGoals.entries()) {
-        let shot = sequenceShot;
-        let assister = sequenceAssister;
-        if (goalIndex > 0) {
-          const scorer = players.find((player) => player.id === goal.playerId)
-            ?? players[goalIndex % Math.max(1, players.length)];
-          if (!scorer) continue;
-          const slot = playerSlots.get(scorer.id) ?? formationPoints[goalIndex % Math.max(1, formationPoints.length)] ?? { x: 50, y: 32, role: scorer.position };
-          const targetX = goal.x ?? (club.id === home.id ? 97 : 3);
-          const targetY = Math.round((goal.y ?? 50) * 64 / 100);
-          shot = {
-            id: `${fixture.id}-${club.id}-action-${from}-goal-shot-${goalIndex}`,
-            minute: goal.minute,
-            clubId: club.id,
-            type: "shot",
-            playerId: scorer.id,
-            playerName: scorer.name,
-            x: slot.x,
-            y: slot.y,
-            targetX,
-            targetY,
-            description: `${scorer.name} shoots at goal.`,
-          };
-          goal.playerId = scorer.id;
-          goal.playerName = scorer.name;
-          goal.x = targetX;
-          goal.y = Math.round(targetY * 100 / 64);
-          playSequence.push(shot);
-          events.push({ ...shot, id: `${shot.id}-event`, x: targetX, y: targetY });
-          assister = undefined;
-        }
-        goal.minute = shot.minute;
-        goal.playerId = shot.playerId;
-        goal.playerName = shot.playerName;
-        goal.assistPlayerId = assister?.id;
-        goal.assistPlayerName = assister?.name;
-        goal.x = shot.targetX;
-        goal.y = Math.round(shot.targetY * 100 / 64);
-        goal.description = assister ? `Goal! ${shot.playerName} scores after a pass from ${assister.name}.` : `Goal! ${shot.playerName} finishes the move.`;
-      }
-    }
-    const cardMinute = from + 1 + Math.floor(random() * duration);
-    const cardCandidates = players.filter((player) => player.position === "DEF" || player.position === "MID");
-    if (cardCandidates.length && random() < 0.13) {
-      const player = cardCandidates[Math.floor(random() * cardCandidates.length)];
-      const bookedEarlier = state.events.some((event) => event.type === "yellow-card" && event.playerId === player.id);
-      events.push({ id: `${fixture.id}-${club.id}-live-${cardMinute}-${bookedEarlier ? "red" : "yellow"}`, minute: cardMinute, type: bookedEarlier ? "red-card" : "yellow-card", clubId: club.id, playerId: player.id, playerName: player.name, x: 20 + Math.floor(random() * 61), y: 18 + Math.floor(random() * 65), description: bookedEarlier ? `Second yellow Â· ${player.name} is sent off.` : `Yellow card Â· ${player.name}` });
-    }
-    const shots = goals + 1 + Math.floor(random() * 3);
-    const shotsOnTarget = Math.min(shots, goals + Math.floor(random() * 2));
-    const stylePossession = style === "Possession" ? 4 : style === "High press" ? 2 : -3;
-    const possession = Math.max(35, Math.min(65, Math.round(50 + (attack - defence) * 0.42 + stylePossession + (random() - 0.5) * 6)));
-    return { goals, expected, shots, shotsOnTarget, corners: Math.floor(random() * 3), possession, events, playSequence, random };
-  };
-  const previousLiveAction = state.playSequence?.at(-1);
-  const previousPassageHadGoal = from > 0 && state.events.some((event) => event.type === "goal" && event.minute > from - 15 && event.minute <= from);
-  const ballAtStart = previousPassageHadGoal
-    ? { x: 50, y: 32 }
-    : previousLiveAction ? { x: previousLiveAction.targetX, y: previousLiveAction.targetY } : undefined;
-  const homePeriod = simulateSide(home, matchupPowers.homeAttack, matchupPowers.awayDefence, 0.18, ballAtStart);
-  const homeLastAction = homePeriod.playSequence.at(-1);
-  const ballForAway = homePeriod.goals > 0 ? { x: 50, y: 32 }
-    : homeLastAction ? { x: homeLastAction.targetX, y: homeLastAction.targetY } : ballAtStart;
-  const awayPeriod = simulateSide(away, matchupPowers.awayAttack, matchupPowers.homeDefence, 0, ballForAway);
-  state.playerRatings ??= Object.fromEntries([...fixtureXI(next, home.id), ...fixtureXI(next, away.id)].map((player) => [player.id, 6.2]));
-  const ratingRandom = randomFrom(stableSeed(`${state.seed}:${fixture.id}:ratings:${from}-${to}`));
-  for (const [club, performance] of [[home, homePeriod], [away, awayPeriod]] as const) {
-    for (const player of playersOnPitch(next, club.id, to, plans)) {
-      const currentRating = state.playerRatings[player.id] ?? 6.2;
-      const positionWeight = player.position === "FWD" ? 0.055 : player.position === "MID" ? 0.04 : player.position === "DEF" ? 0.025 : 0.01;
-      const chanceImpact = Math.max(-0.12, Math.min(0.16, (performance.expected - 0.22) * positionWeight));
-      state.playerRatings[player.id] = Math.round(Math.max(4, Math.min(10, currentRating + (ratingRandom() - 0.44) * 0.22 + chanceImpact)) * 10) / 10;
-    }
-  }
-  state.homeGoals += homePeriod.goals;
-  state.awayGoals += awayPeriod.goals;
-  state.stats.home.shots += homePeriod.shots;
-  state.stats.home.shotsOnTarget += homePeriod.shotsOnTarget;
-  state.stats.home.expectedGoals = Math.round((state.stats.home.expectedGoals + homePeriod.expected) * 10) / 10;
-  state.stats.home.corners += homePeriod.corners;
-  state.stats.away.shots += awayPeriod.shots;
-  state.stats.away.shotsOnTarget += awayPeriod.shotsOnTarget;
-  state.stats.away.expectedGoals = Math.round((state.stats.away.expectedGoals + awayPeriod.expected) * 10) / 10;
-  state.stats.away.corners += awayPeriod.corners;
-  state.stats.home.possession = Math.round((state.stats.home.possession * from + homePeriod.possession * duration) / to);
-  state.stats.away.possession = 100 - state.stats.home.possession;
-  state.events.push(...homePeriod.events, ...awayPeriod.events);
-  state.playSequence = [...homePeriod.playSequence, ...awayPeriod.playSequence];
-  // Seven intervals can be needed when a match reaches the maximum stoppage time.
-  // Keep one extra segment so every goal in a full match remains replayable.
-  state.playHistory = [...(state.playHistory ?? []), { from, to, actions: state.playSequence.map((action) => ({ ...action })) }].slice(-8);
-  for (const event of [...homePeriod.events, ...awayPeriod.events]) {
-    if (event.type === "goal" && event.playerId) state.playerRatings[event.playerId] = Math.min(10, Math.round(((state.playerRatings[event.playerId] ?? 6.2) + 0.75) * 10) / 10);
-    if (event.type === "goal" && event.assistPlayerId) state.playerRatings[event.assistPlayerId] = Math.min(10, Math.round(((state.playerRatings[event.assistPlayerId] ?? 6.2) + 0.35) * 10) / 10);
-    if (event.type === "yellow-card" && event.playerId) state.playerRatings[event.playerId] = Math.max(4, Math.round(((state.playerRatings[event.playerId] ?? 6.2) - 0.3) * 10) / 10);
-    if (event.type === "red-card" && event.playerId) state.playerRatings[event.playerId] = 4;
-  }
-  for (const substitution of plans.substitutions) {
-    if (substitution.minute <= from || substitution.minute > to) continue;
-    const outgoing = next.players.find((player) => player.id === substitution.playerOffId);
-    const incoming = next.players.find((player) => player.id === substitution.playerOnId);
-    if (!outgoing || !incoming) continue;
-    state.executedSubstitutions.push(substitution);
-    state.playerRatings[incoming.id] ??= 6.2;
-    state.events.push({ id: `${fixture.id}-${next.clubId}-sub-${substitution.minute}-${incoming.id}`, minute: substitution.minute, type: "substitution", clubId: next.clubId, playerId: incoming.id, playerName: incoming.name, playerOffId: outgoing.id, description: `${outgoing.name} replaced by ${incoming.name}.` });
-  }
-  state.minute = to;
-  if (to === 45) state.events.push({ id: `${fixture.id}-half-time`, minute: 45, type: "half-time", clubId: null, description: "Half-time" });
-  if (to === 45 && plans.secondHalfDirective !== "Balanced") state.events.push({ id: `${fixture.id}-directive`, minute: 45, type: "tactical-change", clubId: next.clubId, description: `Half-time instruction Â· ${plans.secondHalfDirective}.` });
-  if ([45, 60, 75].includes(to)) {
-    for (const [team, opponent, teamGoals, opponentGoals] of [
-      [home, away, state.homeGoals, state.awayGoals],
-      [away, home, state.awayGoals, state.homeGoals],
-    ] as const) {
-      const opponentStyle = isAIControlledClub(next, opponent.id) ? opponent.aiTactics?.style ?? opponent.dna?.tacticalIdentity ?? "Possession" : safeFootballStyle(next.style);
-      if (to === 45) {
-        const description = adaptAIManagerAtHalfTime(next, team.id, opponentStyle, teamGoals - opponentGoals);
-        if (description) state.events.push({ id: `${fixture.id}-${team.id}-halftime-tactics`, minute: 45, type: "tactical-change", clubId: team.id, description });
-      }
-      const substitution = chooseAIManagedMatchSubstitution(next, team.id, to as 45 | 60 | 75);
-      if (!substitution) continue;
-      state.aiSubstitutions ??= [];
-      state.aiSubstitutions.push(substitution);
-      const outgoing = next.players.find((player) => player.id === substitution.playerOffId);
-      const incoming = next.players.find((player) => player.id === substitution.playerOnId);
-      if (!outgoing || !incoming) continue;
-      state.playerRatings ??= {};
-      state.playerRatings[incoming.id] = state.playerRatings[incoming.id] ?? 6.2;
-      state.events.push({ id: `${fixture.id}-${team.id}-ai-sub-${to}-${incoming.id}`, minute: to, type: "substitution", clubId: team.id, playerId: incoming.id, playerName: incoming.name, playerOffId: outgoing.id, description: `${outgoing.name} replaced by ${incoming.name} Â· ${substitution.reason.toLowerCase()}.` });
-    }
-  }
-  if (isManagedMatchComplete(state)) state.events.push({ id: `${fixture.id}-full-time`, minute: to, type: "full-time", clubId: null, description: "Full-time" });
-  sortMatchEvents(state.events);
-  return next;
-}
-
-function chooseAIQuickMatchSubstitutions(career: Career, clubId: string, startingXI: Player[], playersByClub?: Map<string, Player[]>): AIManagedMatchSubstitution[] {
-  const club = getClub(career, clubId);
-  const tactics = club.aiTactics ?? createAIClubTactics(club.id, club.reputation);
-  const managerAbility = (club.staff ?? []).find((person) => person.role === "First-Team Manager")?.ability ?? 50;
-  const style = tactics.style ?? club.dna?.tacticalIdentity ?? "Possession";
-  const styleAttributes = AI_STYLE_ATTRIBUTES[style];
-  const styleRoles = AI_STYLE_ROLES[style];
-  const onPitch = new Map(startingXI.map((player) => [player.id, player]));
-  const available = (playersByClub?.get(clubId) ?? career.players.filter((player) => player.clubId === clubId)).filter((player) => player.age >= 16 && !player.retired
-    && (player.injuryWeeksRemaining ?? 0) === 0 && (player.suspensionMatchesRemaining ?? 0) === 0);
-  const substitutions: AIManagedMatchSubstitution[] = [];
-  const outgoingIds = new Set<string>();
-  const incomingIds = new Set<string>();
-  for (const minute of [45, 60, 75] as const) {
-    if (substitutions.length >= 3) break;
-    const tiredness = (player: Player) => Math.max(0, (100 - (player.condition ?? 100)) / 28)
-      + Math.max(0, 58 - (player.attributes?.stamina ?? 55)) / 35 + minute / 80;
-    const outgoing = [...onPitch.values()].filter((player) => player.position !== "GK" && !outgoingIds.has(player.id))
-      .map((player) => ({ player, need: tiredness(player) }))
-      .sort((first, second) => second.need - first.need || first.player.id.localeCompare(second.player.id))[0];
-    if (!outgoing) continue;
-    const managerRead = (managerAbility - 50) * 0.007;
-    const trigger = (minute === 75 ? 1.28 : minute === 60 ? 1.42 : 1.58) - managerRead;
-    if (outgoing.need < trigger) continue;
-    const quality = (player: Player) => {
-      const attributes = player.attributes;
-      const tacticalAverage = styleAttributes.reduce((sum, attribute) => sum + (attributes?.[attribute] ?? 50), 0) / styleAttributes.length;
-      const roleBonus = styleRoles.includes(player.role ?? "") ? 0.8 + managerAbility * 0.012 : 0;
-      return player.overall + getPlayerConditionModifier(player.condition ?? 100)
-        + (player.morale - 60) * 0.025 + (tacticalAverage - 50) * (0.035 + managerAbility * 0.00045)
-        + roleBonus + ((player.roleFamiliarity ?? 55) - 55) * 0.018;
-    };
-    const candidate = available.filter((player) => player.position === outgoing.player.position
-      && !onPitch.has(player.id) && !incomingIds.has(player.id) && !outgoingIds.has(player.id))
-      .sort((first, second) => quality(second) - quality(first) || first.id.localeCompare(second.id))[0];
-    if (!candidate || (quality(candidate) < quality(outgoing.player) - 4 && outgoing.need < 2.6)) continue;
-    substitutions.push({ clubId, minute, playerOffId: outgoing.player.id, playerOnId: candidate.id, reason: "Fresh legs" });
-    outgoingIds.add(outgoing.player.id);
-    incomingIds.add(candidate.id);
-    onPitch.delete(outgoing.player.id);
-    onPitch.set(candidate.id, candidate);
-  }
-  return substitutions;
-}
-
-export function getSubstitutionMatchPowerChange(startingXI: Player[], substitutions: readonly MatchdaySubstitution[], playersById: Map<string, Player>, fatigueMultiplier = 1) {
-  if (!startingXI.length || !substitutions.length) return 0;
-  const playerStrength = (player: Player, minutesPlayed: number) => {
-    const base = player.overall + getPlayerConditionModifier(player.condition ?? 100)
-      + (player.morale - 60) * 0.035 + ((player.managerRapport ?? 58) - 50) * 0.025;
-    // Stamina is a match-long attribute: it has little effect in the opening
-    // stages, then increasingly separates a tiring starter from fresh legs.
-    return base - playerMatchFatiguePenalty(player, minutesPlayed, fatigueMultiplier);
-  };
-  const integratedAverage = (changes: readonly MatchdaySubstitution[]) => {
-    const onPitch = new Map(startingXI.map((player) => [player.id, { player, minutesPlayed: 0 }]));
-    let minuteCursor = 0;
-    let weightedPower = 0;
-    const integrateUntil = (minute: number) => {
-      const elapsed = Math.max(0, minute - minuteCursor);
-      if (!elapsed || !onPitch.size) return;
-      const players = [...onPitch.values()];
-      const atStart = players.reduce((sum, entry) => sum + playerStrength(entry.player, entry.minutesPlayed), 0) / players.length;
-      const atEnd = players.reduce((sum, entry) => sum + playerStrength(entry.player, entry.minutesPlayed + elapsed), 0) / players.length;
-      weightedPower += (atStart + atEnd) * 0.5 * elapsed;
-      for (const entry of players) entry.minutesPlayed += elapsed;
-      minuteCursor = minute;
-    };
-    for (const substitution of [...changes].sort((first, second) => first.minute - second.minute)) {
-      const minute = Math.max(minuteCursor, Math.min(90, substitution.minute));
-      integrateUntil(minute);
-      const outgoing = onPitch.get(substitution.playerOffId);
-      const incoming = playersById.get(substitution.playerOnId);
-      if (!outgoing || !incoming || incoming.clubId !== outgoing.player.clubId) continue;
-      onPitch.delete(outgoing.player.id);
-      onPitch.set(incoming.id, { player: incoming, minutesPlayed: 0 });
-    }
-    integrateUntil(90);
-    return weightedPower / 90;
-  };
-  return integratedAverage(substitutions) - integratedAverage([]);
-}
-
-function simulateFixtureDetails(career: Career, fixture: Fixture, seed: number, managementPlan?: MatchdayManagementPlan, liveResult?: ActiveManagedMatch, playersByClub?: Map<string, Player[]>, playersById?: Map<string, Player>, plannedAISubstitutions?: Map<string, AIManagedMatchSubstitution[]>) {
-  const home = getClub(career, fixture.homeClubId);
-  const away = getClub(career, fixture.awayClubId);
-  const homeXI = fixtureXI(career, home.id, playersByClub, playersById);
-  const awayXI = fixtureXI(career, away.id, playersByClub, playersById);
-  const userIsPlaying = isManagedClub(career, fixture.homeClubId) || isManagedClub(career, fixture.awayClubId);
-  const substitutions = userIsPlaying ? managementPlan?.substitutions ?? [] : [];
-  const aiSubstitutionsByTeam = new Map<string, AIManagedMatchSubstitution[]>();
-  const substitutionsForTeam = (teamId: string) => {
-    if (!isAIControlledClub(career, teamId)) return substitutions;
-    if (liveResult) return (liveResult.aiSubstitutions ?? []).filter((substitution) => substitution.clubId === teamId);
-    const planned = plannedAISubstitutions?.get(teamId) ?? aiSubstitutionsByTeam.get(teamId) ?? [];
-    aiSubstitutionsByTeam.set(teamId, planned);
-    return planned;
-  };
-  const random = randomFrom(seed);
-  const onFieldAt = (minute: number, xi: Player[], teamId: string) => {
-    const dismissed = new Set(liveResult?.events.filter((event) => event.type === "red-card" && event.clubId === teamId && event.minute <= minute && event.playerId).map((event) => event.playerId) ?? []);
-    const players = new Map(xi.filter((player) => !dismissed.has(player.id)).map((player) => [player.id, player]));
-    for (const substitution of substitutionsForTeam(teamId)) {
-      if (minute < substitution.minute) continue;
-      if (dismissed.has(substitution.playerOffId)) continue;
-      players.delete(substitution.playerOffId);
-      const substitute = playersById?.get(substitution.playerOnId) ?? career.players.find((player) => player.id === substitution.playerOnId);
-      if (substitute && !dismissed.has(substitute.id)) players.set(substitute.id, substitute);
-    }
-    return [...players.values()];
-  };
-  const goalsForSide = (teamId: string, goals: number) => {
-    const club = getClub(career, teamId);
-    const xi = teamId === home.id ? homeXI : awayXI;
-    const events: MatchEvent[] = [];
-    const sideSubs = substitutionsForTeam(teamId);
-    const appearances = new Map<string, { player: Player; minutes: number }>();
-    const matchDuration = liveResult ? liveResult.minute : 90;
-    for (const player of xi) appearances.set(player.id, { player, minutes: matchDuration });
-    const dismissalMinutes = new Map((liveResult?.events ?? []).filter((event) => event.type === "red-card" && event.clubId === teamId && event.playerId).map((event) => [event.playerId!, event.minute]));
-    for (const [playerId, minute] of dismissalMinutes) {
-      const dismissed = appearances.get(playerId);
-      if (dismissed) dismissed.minutes = Math.max(0, Math.min(dismissed.minutes, minute));
-    }
-    for (const substitution of sideSubs) {
-      const outgoing = appearances.get(substitution.playerOffId);
-      if ((dismissalMinutes.get(substitution.playerOffId) ?? Infinity) <= substitution.minute) continue;
-      const incoming = playersById?.get(substitution.playerOnId) ?? career.players.find((player) => player.id === substitution.playerOnId);
-      if (outgoing) outgoing.minutes = substitution.minute;
-      if (incoming) appearances.set(incoming.id, { player: incoming, minutes: matchDuration - substitution.minute });
-      const outgoingPlayer = outgoing?.player;
-      const reason = "reason" in substitution && typeof substitution.reason === "string" ? ` Â· ${substitution.reason.toLowerCase()}` : "";
-      if (outgoingPlayer && incoming) events.push({
-        id: `${fixture.id}-${teamId}-sub-${substitution.minute}-${incoming.id}`,
-        minute: substitution.minute,
-        type: "substitution",
-        clubId: teamId,
-        playerId: incoming.id,
-        playerName: incoming.name,
-        playerOffId: outgoingPlayer.id,
-        description: `${outgoingPlayer.name} replaced by ${incoming.name}${reason}.`,
-      });
-    }
-    for (const { player, minutes } of appearances.values()) {
-      if (minutes <= 0) continue;
-      const teamStyle = isAIControlledClub(career, teamId) ? club.aiTactics?.style ?? club.dna?.tacticalIdentity ?? "Possession" : career.style;
-      const pressIntensity = isAIControlledClub(career, teamId) ? club.aiTactics?.pressingIntensity ?? 55 : career.pressingIntensity ?? 55;
-      const stamina = Math.max(0, Math.min(100, player.attributes?.stamina ?? 55));
-      const matchLoad = (minutes / 90) * (20 + (teamStyle === "High press" ? pressIntensity * 0.045 : 0)) * (1.08 - stamina * 0.0016);
-      player.condition = Math.max(0, Math.min(100, (player.condition ?? 100) - matchLoad));
-      updatePlayerRecord(player, club.id, club.name, club.country, career.season, {
-        appearances: 1,
-        minutes,
-        cleanSheets: (teamId === home.id ? fixture.awayGoals : fixture.homeGoals) === 0 && (player.position === "GK" || player.position === "DEF") ? 1 : 0,
-      });
-    }
-    for (let index = 0; index < goals; index += 1) {
-      const minute = 1 + Math.floor(random() * 89);
-      const onField = onFieldAt(minute, xi, teamId);
-      const weighted = onField.map((player) => ({ player, weight: (player.position === "FWD" ? 5 : player.position === "MID" ? 3 : player.position === "DEF" ? 1.1 : 0.12) * (0.75 + player.overall / 100) }));
-      const total = weighted.reduce((sum, item) => sum + item.weight, 0);
-      let draw = random() * total;
-      let scorer = weighted[0]?.player;
-      for (const item of weighted) { draw -= item.weight; if (draw <= 0) { scorer = item.player; break; } }
-      if (!scorer) continue;
-      const assistPool = onField.filter((player) => player.id !== scorer!.id && player.position !== "GK");
-      const assister = assistPool.length && random() < 0.72 ? assistPool[Math.floor(random() * assistPool.length)] : undefined;
-      creditPlayerStatistic(scorer, "goals", club.id, club.name, club.country, career.season);
-      if (assister) creditPlayerStatistic(assister, "assists", club.id, club.name, club.country, career.season);
-      events.push({
-        id: `${fixture.id}-${teamId}-goal-${index + 1}`,
-        minute,
-        type: "goal",
-        clubId: teamId,
-        playerId: scorer.id,
-        playerName: scorer.name,
-        assistPlayerId: assister?.id,
-        assistPlayerName: assister?.name,
-        x: teamId === home.id ? 90 + Math.floor(random() * 8) : 2 + Math.floor(random() * 8),
-        y: 24 + Math.floor(random() * 53),
-        description: assister ? `Goal! ${scorer.name} finishes a move created by ${assister.name}.` : `Goal! ${scorer.name} finds the net.`,
-      });
-    }
-    if (xi.length && random() < 0.77) {
-      const cardMinute = 8 + Math.floor(random() * 79);
-      const cardCandidates = onFieldAt(cardMinute, xi, teamId).filter((player) => player.position === "DEF" || player.position === "MID");
-      const player = cardCandidates[Math.floor(random() * cardCandidates.length)];
-      if (player) events.push({ id: `${fixture.id}-${teamId}-yellow`, minute: cardMinute, type: "yellow-card", clubId: teamId, playerId: player.id, playerName: player.name, x: 20 + Math.floor(random() * 61), y: 18 + Math.floor(random() * 65), description: `Yellow card Â· ${player.name}` });
-    }
-    const keptCleanSheet = (teamId === home.id ? fixture.awayGoals : fixture.homeGoals) === 0;
-    for (const { player, minutes } of appearances.values()) {
-      if (minutes <= 0) continue;
-      const goalsScored = events.filter((event) => event.type === "goal" && event.playerId === player.id).length;
-      const assistsMade = events.filter((event) => event.type === "goal" && event.assistPlayerId === player.id).length;
-      const cleanSheet = keptCleanSheet && (player.position === "GK" || player.position === "DEF") ? 1 : 0;
-      payPlayerMatchContractBonuses(career, club, player, fixture.date, 1, goalsScored, assistsMade, cleanSheet);
-    }
-    return events;
-  };
-
-  if (liveResult) {
-    // Record player minutes and appearances through the same path used by a quick-sim match,
-    // then credit goals from the exact live timeline that produced the final score.
-    goalsForSide(home.id, 0);
-    goalsForSide(away.id, 0);
-    for (const event of liveResult.events) {
-      if (event.type !== "goal" || !event.playerId || !event.clubId) continue;
-      const scorer = playersById?.get(event.playerId) ?? career.players.find((player) => player.id === event.playerId);
-      const club = career.clubs.find((candidate) => candidate.id === event.clubId);
-      if (scorer && club) creditPlayerStatistic(scorer, "goals", club.id, club.name, club.country, career.season);
-      const assister = event.assistPlayerId ? playersById?.get(event.assistPlayerId) ?? career.players.find((player) => player.id === event.assistPlayerId) : null;
-      if (assister && club) creditPlayerStatistic(assister, "assists", club.id, club.name, club.country, career.season);
-    }
-    return { events: structuredClone(liveResult.events), stats: structuredClone(liveResult.stats) };
-  }
-
-  const events = [
-    ...goalsForSide(home.id, fixture.homeGoals ?? 0),
-    ...goalsForSide(away.id, fixture.awayGoals ?? 0),
-    ...(userIsPlaying && managementPlan && managementPlan.secondHalfDirective !== "Balanced" ? [{ id: `${fixture.id}-${career.clubId}-directive`, minute: 45, type: "tactical-change" as const, clubId: career.clubId, description: `Half-time instruction Â· ${managementPlan.secondHalfDirective}.` }] : []),
-    { id: `${fixture.id}-half-time`, minute: 45, type: "half-time" as const, clubId: null, description: "Half-time" },
-    { id: `${fixture.id}-full-time`, minute: 90, type: "full-time" as const, clubId: null, description: "Full-time" },
-  ].sort((first, second) => {
-    if (first.minute !== second.minute) return first.minute - second.minute;
-    const priority = (type: MatchEventType) => type === "goal" || type === "yellow-card" || type === "red-card" || type === "injury" ? 0 : type === "half-time" ? 1 : type === "tactical-change" ? 2 : type === "substitution" ? 3 : 4;
-    return priority(first.type) - priority(second.type);
-  });
-  const setPieceEffects = new Map([home, away].map((club) => [club.id, getSetPieceMatchEffects(career, club.id, playersByClub, playersById)]));
-  const homeSetPieceAdjustment = setPieceEffects.get(home.id)!.attackingXg - setPieceEffects.get(away.id)!.defendingXg;
-  const awaySetPieceAdjustment = setPieceEffects.get(away.id)!.attackingXg - setPieceEffects.get(home.id)!.defendingXg;
-  const statLine = (goals: number, xgAdjustment: number): MatchTeamStats => {
-    const shots = goals + 3 + Math.floor(random() * 9);
-    const shotsOnTarget = Math.min(shots, goals + Math.floor(random() * 5));
-    const expectedGoals = Math.round(Math.max(0.12, goals * 0.72 + shotsOnTarget * 0.18 + random() * 0.6 + xgAdjustment) * 10) / 10;
-    return { shots, shotsOnTarget, possession: 0, corners: 2 + Math.floor(random() * 9), expectedGoals };
-  };
-  const homeStats = statLine(fixture.homeGoals ?? 0, homeSetPieceAdjustment);
-  const awayStats = statLine(fixture.awayGoals ?? 0, awaySetPieceAdjustment);
-  homeStats.possession = Math.max(34, Math.min(66, 48 + Math.floor(random() * 13)));
-  awayStats.possession = 100 - homeStats.possession;
-  return { events, stats: { home: homeStats, away: awayStats } };
-}
-
-export function estimateStadiumCommercialIncome(stadium: Stadium, reputation: number) {
-  const plan = normalizeFacilityPlan(stadium.facilityPlan);
-  const frontageYield = { "None": 0, "Club superstore": 4_800, Restaurant: 5_600, "Supporters bar": 3_700, "Club museum": 2_600 };
-  const standFrontageIncome = Object.values(stadium.standFrontages ?? {}).reduce((sum, frontage) => sum + frontageYield[frontage], 0);
-  const base = (stadium.carParkLevel ?? Number(stadium.carPark)) * 8500 * facilityRevenueFactor(plan.carPark)
-    + (stadium.superstoreLevel ?? Number(stadium.superstore)) * 8000 * facilityRevenueFactor(plan.superstore)
-    + (stadium.restaurantLevel ?? Number(stadium.restaurant)) * 12000 * facilityRevenueFactor(plan.restaurant)
-    + (stadium.hotelLevel ?? Number(stadium.hotel)) * 18000 * facilityRevenueFactor(plan.hotel)
-    + (stadium.fanZoneLevel ?? 0) * 9000 * facilityRevenueFactor(plan.fanZone)
-    + (stadium.museumLevel ?? 0) * 4500 * facilityRevenueFactor(plan.museum)
-    + (stadium.transportHubLevel ?? 0) * 6000 * facilityRevenueFactor(plan.transportHub)
-    + standFrontageIncome
-    + (stadium.ledBoardsLevel ?? 0) * 6500 + stadium.boxes * (350 + reputation * 1.2);
-  return Math.round(base * (0.65 + reputation / 100));
-}
-
-export type ClubFinancialForecastYear = {
-  year: number;
-  income: number;
-  expenditure: number;
-  net: number;
-  closingBalance: number;
-  closingDebt: number;
-};
-
-function weeklyManagementPayroll(career: Career, club: Club) {
-  const contract = !career.unemployed && career.managerContract?.clubId === club.id ? career.managerContract : null;
-  const staff = (club.staff ?? []).filter((person) => !contract || person.role !== "First-Team Manager");
-  return [...staff, ...(club.board ?? [])].reduce((sum, person) => sum + person.wage, 0) + (contract?.weeklyWage ?? 0);
-}
-
-/**
- * Ten-year planning estimate using the same gate, sponsor, stadium upkeep,
- * payroll and debt repayment rules as matchday finance. It assumes the club
- * keeps its current league place, squad, facilities and sponsor value; transfer
- * business and new borrowing are excluded.
- */
-export function getClubFinancialForecast(career: Career, clubId = career.clubId, horizon = 10): ClubFinancialForecastYear[] {
-  const club = career.clubs.find((item) => item.id === clubId) ?? getClub(career);
-  const league = leagueDefinition(club.leagueId);
-  const matches = league.rounds;
-  const homeMatches = Math.floor(matches / 2);
-  const table = getTable(career, club.leagueId);
-  const position = Math.max(1, table.findIndex((row) => row.clubId === club.id) + 1);
-  const economy = leagueEconomy(league.tier);
-  const reputationScale = Math.max(0.72, Math.min(1.38, 0.58 + club.reputation / 125));
-  const meritShare = (league.clubs - position) / Math.max(1, league.clubs - 1);
-  const broadcast = Math.round((economy.annualBroadcast + economy.annualMerit * meritShare) * reputationScale);
-  const sponsorship = (club.sponsorContracts ?? []).filter((contract) => contract.yearsRemaining > 0).reduce((sum, contract) => sum + contract.annual, 0) || club.sponsorAnnual;
-  const gateEstimate = estimateMatchdayGate(club);
-  const gate = gateEstimate.gate * homeMatches;
-  const commercial = estimateStadiumCommercialIncome(club.stadium, club.reputation) * homeMatches;
-  const activeLoans = (career.playerLoans ?? []).filter((loan) => loan.status === "Active" && (loan.parentClubId === club.id || loan.loanClubId === club.id));
-  const incomingLoanIds = new Set(activeLoans.filter((loan) => loan.loanClubId === club.id).map((loan) => loan.playerId));
-  const playerWages = career.players.filter((player) => player.clubId === club.id && !incomingLoanIds.has(player.id)).reduce((sum, player) => sum + player.wage, 0);
-  const loanWages = activeLoans.reduce((sum, loan) => {
-    const player = career.players.find((item) => item.id === loan.playerId);
-    if (!player) return sum;
-    const share = loan.wageContributionPercent / 100;
-    return sum + player.wage * (loan.loanClubId === club.id ? share : 1 - share);
-  }, 0);
-  const staffWages = weeklyManagementPayroll(career, club);
-  const annualPayroll = (playerWages + loanWages + staffWages) * matches;
-  const contractedPlayers = career.players.filter((player) => player.clubId === club.id && player.contractTerms?.clubId === club.id);
-  const s = club.stadium;
-  const upkeepPerHomeMatch = Math.round((
-    (s.groundskeepingLevel ?? 0) * 1600 + (s.securityLevel ?? 0) * 1200
-    + (s.transportHubLevel ?? 0) * 900 + (s.carParkLevel ?? Number(s.carPark)) * 700
-    + s.pitchQuality * 700
-  ) * (s.underfloorHeating ? 1.18 : 1));
-  const annualUpkeep = upkeepPerHomeMatch * homeMatches;
-  const startingYear = Number(getCalendarDate(career).slice(0, 4)) || (2026 + career.season - 1);
-  const years = Math.max(1, Math.min(10, Math.floor(horizon)));
-  let balance = club.balance;
-  let debt = club.debt;
-  const scheduledTransferCashBetween = (clubId: string, yearStart: string, yearEnd: string, side: "buyer" | "seller") => (career.transferInstallments ?? [])
-    .filter((plan) => (side === "buyer" ? plan.buyerClubId : plan.sellerClubId) === clubId)
-    .reduce((sum, plan) => {
-      let dueDate = plan.nextDueDate;
-      let remaining = plan.installmentsRemaining;
-      let payments = 0;
-      while (remaining > 0 && dueDate <= yearEnd) {
-        if (dueDate >= yearStart) payments += remaining === 1 ? plan.finalInstallmentAmount : plan.installmentAmount;
-        remaining -= 1;
-        dueDate = addCalendarDays(dueDate, 30);
-      }
-      return sum + payments;
-    }, 0);
-  return Array.from({ length: years }, (_, index) => {
-    const inflation = Math.pow(1.02, index);
-    const wageInflation = Math.pow(1.03, index);
-    const yearStart = index === 0 ? getCalendarDate(career) : `${startingYear + index}-01-01`;
-    const yearEnd = `${startingYear + index}-12-31`;
-    const scheduledTransferIncome = scheduledTransferCashBetween(club.id, yearStart, yearEnd, "seller");
-    const income = Math.round((broadcast + sponsorship + gate + commercial) * inflation) + scheduledTransferIncome;
-    let repayment = 0;
-    for (let match = 0; match < matches && debt > 0; match += 1) {
-      const payment = Math.min(debt, Math.round(debt / 80));
-      repayment += payment;
-      debt -= payment;
-    }
-    const scheduledTransfers = scheduledTransferCashBetween(club.id, yearStart, yearEnd, "buyer");
-    const contractCommitments = contractedPlayers.reduce((sum, player) => {
-      const terms = player.contractTerms!;
-      if (index >= player.contractYears) return sum;
-      const expectedAppearanceShare = ({ Prospect: 0.2, Rotation: 0.42, "First team": 0.64, Important: 0.78, Star: 0.9 } as const)[player.contractRole ?? "Rotation"] ?? 0.42;
-      const expectedAppearances = matches * expectedAppearanceShare;
-      const expectedGoalsPerAppearance = player.position === "FWD" ? 0.42 : player.position === "MID" ? 0.16 : player.position === "DEF" ? 0.045 : 0.012;
-      const expectedAssistsPerAppearance = player.position === "MID" ? 0.22 : player.position === "FWD" ? 0.18 : player.position === "DEF" ? 0.07 : 0.015;
-      const expectedCleanSheetsPerAppearance = player.position === "GK" ? 0.28 : player.position === "DEF" ? 0.22 : 0;
-      const matchBonusEstimate = expectedAppearances * (
-        terms.appearanceBonus + expectedGoalsPerAppearance * terms.goalBonus
-        + expectedAssistsPerAppearance * terms.assistBonus + expectedCleanSheetsPerAppearance * terms.cleanSheetBonus
-      );
-      const loyaltyPayment = terms.loyaltyPaidThroughSeason < career.season + index ? terms.loyaltyBonus : 0;
-      return sum + matchBonusEstimate + loyaltyPayment;
-    }, 0);
-    const explicitWageRiseAdjustment = contractedPlayers.reduce((sum, player) => {
-      const terms = player.contractTerms!;
-      if (index <= 0 || index >= player.contractYears || terms.annualWageRisePercent <= 0) return sum;
-      const yearsWithRise = Math.min(index, Math.max(0, player.contractYears - 1));
-      return sum + player.wage * matches * (Math.pow(1 + terms.annualWageRisePercent / 100, yearsWithRise) - wageInflation);
-    }, 0);
-    const expenditure = Math.round((annualPayroll * wageInflation) + explicitWageRiseAdjustment + contractCommitments + (annualUpkeep * inflation) + repayment + scheduledTransfers);
-    const net = income - expenditure;
-    balance += net;
-    return { year: startingYear + index, income, expenditure, net, closingBalance: balance, closingDebt: debt };
-  });
-}
-
-export type SquadSuccessionScenario = "Agreed terms" | "3% annual growth";
-export type SquadSuccessionSeason = {
-  season: number;
-  year: number;
-  seniorSquad: number;
-  academyArrivals: { playerId: string; age: number; position: Position; overall: number; potential: number }[];
-  expiringContracts: { playerId: string; age: number; position: Position; overall: number }[];
-  ageingCore: { playerId: string; age: number; position: Position; overall: number; contractYearsRemaining: number }[];
-  weeklyWages: number;
-  annualWages: number;
-  expectedMatchBonuses: number;
-  loyaltyPayments: number;
-  transferInstalments: number;
-  knownCommitments: number;
-};
-
-/**
- * Five-season squad-planning view. It forecasts only active player contracts
- * and already-agreed transfer schedules; academy ratings and renewals are not
- * invented. Future wages use each signed rise while the contract is active, or
- * a selectable flat 3% planning assumption.
- */
-export function getSquadSuccessionPlan(career: Career, clubId = career.clubId, horizon = 5, scenario: SquadSuccessionScenario = "Agreed terms"): SquadSuccessionSeason[] {
-  const club = career.clubs.find((item) => item.id === clubId) ?? getClub(career);
-  const years = Math.max(1, Math.min(5, Math.floor(horizon)));
-  const roster = career.players.filter((player) => player.clubId === club.id && !player.retired);
-  const incomingLoans = (career.playerLoans ?? []).filter((loan) => loan.status === "Active" && loan.loanClubId === club.id);
-  const transferPlans = (career.transferInstallments ?? []).filter((plan) => plan.buyerClubId === club.id && plan.installmentsRemaining > 0);
-  return Array.from({ length: years }, (_, offset) => {
-    const season = career.season + offset;
-    const startYear = 2026 + season - 1;
-    const seasonStart = `${startYear}-07-01`;
-    const seasonEnd = `${startYear + 1}-06-30`;
-    const contractedPlayers = roster.filter((player) => player.contractYears > offset);
-    const weeklyWages = contractedPlayers.reduce((sum, player) => {
-      const terms = player.contractTerms?.clubId === club.id ? player.contractTerms : null;
-      const multiplier = scenario === "3% annual growth"
-        ? Math.pow(1.03, offset)
-        : terms
-          ? Math.pow(1 + terms.annualWageRisePercent / 100, Math.min(offset, Math.max(0, player.contractYears - 1)))
-          : Math.pow(1.03, offset);
-      const loan = offset === 0 ? (career.playerLoans ?? []).find((item) => item.playerId === player.id && item.status === "Active") : undefined;
-      const share = loan?.parentClubId === club.id ? (100 - loan.wageContributionPercent) / 100 : 1;
-      return sum + player.wage * multiplier * share;
-    }, 0) + (offset === 0 ? incomingLoans.reduce((sum, loan) => {
-      const player = career.players.find((item) => item.id === loan.playerId);
-      return sum + (player?.contractYears ? player.wage * loan.wageContributionPercent / 100 : 0);
-    }, 0) : 0);
-    const expectedAppearancesShare = (player: Player) => ({ Prospect: 0.2, Rotation: 0.42, "First team": 0.64, Important: 0.78, Star: 0.9 } as const)[player.contractRole ?? "Rotation"] ?? 0.42;
-    const activeTerms = contractedPlayers.filter((player) => player.contractTerms?.clubId === club.id);
-    const expectedMatchBonuses = activeTerms.reduce((sum, player) => {
-      const terms = player.contractTerms!;
-      const appearances = leagueDefinition(club.leagueId).rounds * expectedAppearancesShare(player);
-      const goalRate = player.position === "FWD" ? 0.42 : player.position === "MID" ? 0.16 : player.position === "DEF" ? 0.045 : 0.012;
-      const assistRate = player.position === "MID" ? 0.22 : player.position === "FWD" ? 0.18 : player.position === "DEF" ? 0.07 : 0.015;
-      const cleanSheetRate = player.position === "GK" ? 0.28 : player.position === "DEF" ? 0.22 : 0;
-      return sum + appearances * (terms.appearanceBonus + goalRate * terms.goalBonus + assistRate * terms.assistBonus + cleanSheetRate * terms.cleanSheetBonus);
-    }, 0);
-    const loyaltyPayments = activeTerms.reduce((sum, player) => player.contractTerms!.loyaltyPaidThroughSeason < season ? sum + player.contractTerms!.loyaltyBonus : sum, 0);
-    const transferInstalments = transferPlans.reduce((sum, plan) => {
-      let dueDate = plan.nextDueDate;
-      let remaining = plan.installmentsRemaining;
-      let amount = 0;
-      while (remaining > 0 && dueDate <= seasonEnd) {
-        if (dueDate >= seasonStart || offset === 0 && dueDate < seasonStart) amount += remaining === 1 ? plan.finalInstallmentAmount : plan.installmentAmount;
-        remaining -= 1;
-        dueDate = addCalendarDays(dueDate, 30);
-      }
-      return sum + amount;
-    }, 0);
-    const academyArrivals = career.players.filter((player) => player.clubId === club.id && !player.retired && player.age < 16 && player.age + offset >= 16 && player.age + offset < 21)
-      .map((player) => ({ playerId: player.id, age: player.age + offset, position: player.position, overall: player.overall, potential: player.potential }))
-      .sort((first, second) => second.potential - first.potential || first.age - second.age);
-    const expiringContracts = roster.filter((player) => player.age + offset >= 16 && player.contractYears - offset <= 1 && player.contractYears - offset >= 0)
-      .map((player) => ({ playerId: player.id, age: player.age + offset, position: player.position, overall: player.overall }))
-      .sort((first, second) => first.age - second.age || second.overall - first.overall);
-    const ageingCore = contractedPlayers.filter((player) => player.age + offset >= 32)
-      .map((player) => ({ playerId: player.id, age: player.age + offset, position: player.position, overall: player.overall, contractYearsRemaining: player.contractYears - offset }))
-      .sort((first, second) => second.age - first.age || second.overall - first.overall);
-    const annualWages = Math.round(weeklyWages * 52);
-    const expectedBonusCash = Math.round(expectedMatchBonuses);
-    const loyaltyCash = Math.round(loyaltyPayments);
-    return {
-      season,
-      year: startYear,
-      seniorSquad: contractedPlayers.filter((player) => player.age + offset >= 16).length + (offset === 0 ? incomingLoans.length : 0),
-      academyArrivals,
-      expiringContracts,
-      ageingCore,
-      weeklyWages: Math.round(weeklyWages),
-      annualWages,
-      expectedMatchBonuses: expectedBonusCash,
-      loyaltyPayments: loyaltyCash,
-      transferInstalments,
-      knownCommitments: annualWages + expectedBonusCash + loyaltyCash + transferInstalments,
-    };
-  });
-}
-
-export function playMatchday(career: Career, seed?: number, managementPlan?: MatchdayManagementPlan, liveResult?: ActiveManagedMatch, competitionOverride?: { competition: "national-cup" | "continental-cup"; competitionRound: number; competitionName?: string }): Career {
-  if (career.activeMatch && !isManagedMatchComplete(career.activeMatch)) return career;
-  if (career.round > getSeasonWeekCount(career)) return career;
-  const next: Career = normalizeCareer(career);
-  const activeFixture = (liveResult?.fixtureId ?? career.activeMatch?.fixtureId) ? getCareerFixture(career, liveResult?.fixtureId ?? career.activeMatch!.fixtureId) : null;
-  const cupCompetition = competitionOverride?.competition
-    ?? (activeFixture?.competition === "national-cup" || activeFixture?.competition === "continental-cup" ? activeFixture.competition : undefined);
-  const cupRound = competitionOverride?.competitionRound
-    ?? (activeFixture?.competition === "national-cup" || activeFixture?.competition === "continental-cup" ? activeFixture.competitionRound : undefined);
-  const cupCompetitionName = competitionOverride?.competitionName ?? activeFixture?.competitionName;
-  const cupMatchday = cupRound !== undefined;
-  const domesticCupMatchday = cupMatchday && cupCompetition === "national-cup";
-  const continentalCupMatchday = cupMatchday && cupCompetition === "continental-cup";
-  const managedClubId = next.unemployed ? null : next.clubId;
-  const playersById = new Map(next.players.map((player) => [player.id, player]));
-  const playersByClub = new Map<string, Player[]>();
-  for (const player of next.players) {
-    if (!player.clubId) continue;
-    const roster = playersByClub.get(player.clubId) ?? [];
-    roster.push(player);
-    playersByClub.set(player.clubId, roster);
-  }
-  const injuriesAtRoundStart = new Set(next.players.filter((player) => (player.injuryWeeksRemaining ?? 0) > 0).map((player) => player.id));
-  const suspensionsAtRoundStart = new Set(next.players.filter((player) => (player.suspensionMatchesRemaining ?? 0) > 0).map((player) => player.id));
-  const fixtures = domesticCupMatchday
-    ? (next.domesticCupFixtures ?? []).filter((fixture) => fixture.competitionRound === cupRound && !fixture.played)
-    : continentalCupMatchday
-      ? (next.continentalFixtures ?? []).filter((fixture) => fixture.competitionRound === cupRound && !fixture.played && (cupCompetitionName ? fixture.competitionName === cupCompetitionName : (next.continentalCompetitions ?? []).find((competition) => competition.name === fixture.competitionName)?.scope !== "league-cup" && (next.continentalCompetitions ?? []).find((competition) => competition.name === fixture.competitionName)?.scope !== "lower-league-cup"))
-      : next.fixtures.filter((fixture) => fixture.round === next.round && !fixture.played && fixture.competition !== "national-cup");
-  if (!fixtures.length) return next;
-  if (continentalCupMatchday) addContinentalCompetitionSquads(next.players, next.continentalCompetitions ?? [], next.clubs, [...new Set(fixtures.flatMap((fixture) => [fixture.homeClubId, fixture.awayClubId]))]);
-  settleTransferInstallments(next, fixtures[0].date);
-  const simulationSeed = seed ?? (Date.now() ^ Math.floor(Math.random() * 0xffffffff));
-  const random = randomFrom(simulationSeed);
-  const userFixture = managedClubId ? fixtures.find((fixture) => fixture.homeClubId === managedClubId || fixture.awayClubId === managedClubId) : undefined;
-  const appliedPlan = !next.ownershipCareer && managementPlan && userFixture && validateMatchdayManagementPlan(next, managementPlan) ? managementPlan : undefined;
-  const preparation = getMatchPreparation(next);
-  const userOpponent = userFixture ? getClub(next, userFixture.homeClubId === next.clubId ? userFixture.awayClubId : userFixture.homeClubId) : null;
-  const userStartingXI = userFixture ? fixtureXI(next, next.clubId, playersByClub, playersById) : [];
-  const userMatchParticipants = new Set(userStartingXI.map((player) => player.id));
-  const debutingPlayers = userStartingXI.filter((player) => (player.careerStats?.appearances ?? 0) === 0);
-  const appearanceMilestones = userStartingXI.filter((player) => [49, 99, 199, 299].includes(player.careerStats?.appearances ?? 0)).map((player) => ({ name: player.name, milestone: (player.careerStats?.appearances ?? 0) + 1 }));
-  const notes: string[] = [];
-  const AIResults: { clubId: string; result: "win" | "draw" | "loss"; date: string; startingPlayerIds: string[] }[] = [];
-  let userGoals = 0;
-  let opponentGoals = 0;
-  for (const fixture of fixtures) {
-    const home = getClub(next, fixture.homeClubId);
-    const away = getClub(next, fixture.awayClubId);
-    const homeManaged = isManagedClub(next, home.id);
-    const awayManaged = isManagedClub(next, away.id);
-    const homeBaseStyle = homeManaged ? safeFootballStyle(next.style) : home.dna?.tacticalIdentity ?? "Possession";
-    const awayBaseStyle = awayManaged ? safeFootballStyle(next.style) : away.dna?.tacticalIdentity ?? "Possession";
-    const homeStyle = homeManaged ? safeFootballStyle(next.style) : selectAIManagerStyle(home, awayBaseStyle, next.season, next.round);
-    const awayStyle = awayManaged ? safeFootballStyle(next.style) : selectAIManagerStyle(away, homeBaseStyle, next.season, next.round);
-    const userTalk = fixture.id === userFixture?.id ? appliedPlan?.teamTalk : undefined;
-    const homeXI = fixtureXI(next, home.id, playersByClub, playersById);
-    const awayXI = fixtureXI(next, away.id, playersByClub, playersById);
-    const quickAISubstitutions = new Map<string, AIManagedMatchSubstitution[]>();
-    if (fixture.id !== liveResult?.fixtureId) {
-      if (isAIControlledClub(next, home.id)) quickAISubstitutions.set(home.id, chooseAIQuickMatchSubstitutions(next, home.id, homeXI, playersByClub));
-      if (isAIControlledClub(next, away.id)) quickAISubstitutions.set(away.id, chooseAIQuickMatchSubstitutions(next, away.id, awayXI, playersByClub));
-    }
-    const homePlannedSubstitutions = homeManaged && fixture.id === userFixture?.id && !liveResult
-      ? appliedPlan?.substitutions ?? []
-      : quickAISubstitutions.get(home.id) ?? [];
-    const awayPlannedSubstitutions = awayManaged && fixture.id === userFixture?.id && !liveResult
-      ? appliedPlan?.substitutions ?? []
-      : quickAISubstitutions.get(away.id) ?? [];
-    const homeSubstitutionPower = getSubstitutionMatchPowerChange(homeXI, homePlannedSubstitutions, playersById, getMatchFatigueLoad(next, home.id, homeStyle));
-    const awaySubstitutionPower = getSubstitutionMatchPowerChange(awayXI, awayPlannedSubstitutions, playersById, getMatchFatigueLoad(next, away.id, awayStyle));
-    const homeBasePower = clubPower(next, home.id, playersByClub, playersById, true, homeManaged ? userTalk : undefined);
-    const awayBasePower = clubPower(next, away.id, playersByClub, playersById, false, awayManaged ? userTalk : undefined);
-    const homePowerWithSubs = homeBasePower + homeSubstitutionPower;
-    const awayPowerWithSubs = awayBasePower + awaySubstitutionPower;
-    let homePower = homePowerWithSubs + tacticalMatchAdjustment(next, home.id, homePowerWithSubs, awayPowerWithSubs);
-    let awayPower = awayPowerWithSubs + tacticalMatchAdjustment(next, away.id, awayPowerWithSubs, homePowerWithSubs);
-    homePower += tacticalStyleAdvantage(homeStyle, awayStyle);
-    awayPower += tacticalStyleAdvantage(awayStyle, homeStyle);
-    const lockedRoundResult = fixture.id !== userFixture?.id ? liveResult?.otherFixtureResults?.find((result) => result.fixtureId === fixture.id) : undefined;
-    const setPieceEffects = new Map([home, away].map((club) => [club.id, getSetPieceMatchEffects(next, club.id, playersByClub, playersById)]));
-    const homeSetPieceXg = setPieceEffects.get(home.id)!.attackingXg - setPieceEffects.get(away.id)!.defendingXg;
-    const awaySetPieceXg = setPieceEffects.get(away.id)!.attackingXg - setPieceEffects.get(home.id)!.defendingXg;
-    const halfTimeAdjustments: { clubId: string; description: string }[] = [];
-    if (lockedRoundResult) {
-      fixture.homeGoals = lockedRoundResult.homeGoals;
-      fixture.awayGoals = lockedRoundResult.awayGoals;
-    } else if (fixture.id === userFixture?.id && liveResult?.fixtureId === fixture.id && isManagedMatchComplete(liveResult)) {
-      fixture.homeGoals = liveResult.homeGoals;
-      fixture.awayGoals = liveResult.awayGoals;
-    } else {
-      const firstHalfHomeGoals = goalsFor(homePower, awayPower, 0.18, random, 45, homeSetPieceXg);
-      const firstHalfAwayGoals = goalsFor(awayPower, homePower, 0, random, 45, awaySetPieceXg);
-      for (const [team, opponent, opponentStyle, goalDifference] of [
-        [home, away, awayStyle, firstHalfHomeGoals - firstHalfAwayGoals],
-        [away, home, homeStyle, firstHalfAwayGoals - firstHalfHomeGoals],
-      ] as const) {
-        if (!isAIControlledClub(next, team.id)) continue;
-        const description = adaptAIManagerAtHalfTime(next, team.id, opponentStyle, goalDifference);
-        if (description) halfTimeAdjustments.push({ clubId: team.id, description });
-      }
-      const homeSecondStyle = isAIControlledClub(next, home.id)
-        ? home.aiTactics?.style ?? home.dna?.tacticalIdentity ?? homeStyle
-        : safeFootballStyle(next.style);
-      const awaySecondStyle = isAIControlledClub(next, away.id)
-        ? away.aiTactics?.style ?? away.dna?.tacticalIdentity ?? awayStyle
-        : safeFootballStyle(next.style);
-      const homeSecondBase = clubPower(next, home.id, playersByClub, playersById, true, homeManaged ? userTalk : undefined) + homeSubstitutionPower;
-      const awaySecondBase = clubPower(next, away.id, playersByClub, playersById, false, awayManaged ? userTalk : undefined) + awaySubstitutionPower;
-      let homeSecondPower = homeSecondBase + tacticalMatchAdjustment(next, home.id, homeSecondBase, awaySecondBase);
-      let awaySecondPower = awaySecondBase + tacticalMatchAdjustment(next, away.id, awaySecondBase, homeSecondBase);
-      homeSecondPower += tacticalStyleAdvantage(homeSecondStyle, awaySecondStyle);
-      awaySecondPower += tacticalStyleAdvantage(awaySecondStyle, homeSecondStyle);
-      const directiveEffects = fixture.id === userFixture?.id && appliedPlan?.secondHalfDirective
-        ? getSecondHalfDirectiveEffects(next, appliedPlan.secondHalfDirective)
-        : { attack: 0, defence: 0 };
-      const secondHalfPowers = getSecondHalfMatchupPowers(homeSecondPower, awaySecondPower, fixture.homeClubId === next.clubId, directiveEffects);
-      fixture.homeGoals = firstHalfHomeGoals
-        + goalsFor(secondHalfPowers.homeAttack, secondHalfPowers.awayDefence, 0.18, random, 45, homeSetPieceXg);
-      fixture.awayGoals = firstHalfAwayGoals
-        + goalsFor(secondHalfPowers.awayAttack, secondHalfPowers.homeDefence, 0, random, 45, awaySetPieceXg);
-    }
-    fixture.played = true;
-    if (cupMatchday && fixture.homeGoals === fixture.awayGoals) {
-      const shootout = randomFrom(stableSeed(`${simulationSeed}:${fixture.id}:shootout`));
-      let homePenalties = 0;
-      let awayPenalties = 0;
-      const kick = (clubId: string) => {
-        const takers = fixtureXI(next, clubId, playersByClub, playersById);
-        const quality = takers.length ? takers.reduce((sum, player) => sum + ((player.attributes?.finishing ?? 50) * 0.45 + (player.attributes?.composure ?? 50) * 0.55), 0) / takers.length : 50;
-        return shootout() < 0.69 + (quality - 50) * 0.0025;
-      };
-      for (let attempt = 0; attempt < 5; attempt += 1) {
-        if (kick(fixture.homeClubId)) homePenalties += 1;
-        if (kick(fixture.awayClubId)) awayPenalties += 1;
-      }
-      let suddenDeath = 0;
-      while (homePenalties === awayPenalties && suddenDeath < 10) {
-        if (kick(fixture.homeClubId)) homePenalties += 1;
-        if (kick(fixture.awayClubId)) awayPenalties += 1;
-        suddenDeath += 1;
-      }
-      if (homePenalties === awayPenalties) {
-        if (shootout() < 0.5) homePenalties += 1;
-        else awayPenalties += 1;
-      }
-      fixture.homePenalties = homePenalties;
-      fixture.awayPenalties = awayPenalties;
-      fixture.winnerClubId = homePenalties > awayPenalties ? fixture.homeClubId : fixture.awayClubId;
-    } else if (cupMatchday) fixture.winnerClubId = fixture.homeGoals! > fixture.awayGoals! ? fixture.homeClubId : fixture.awayClubId;
-    const homeStartingPlayerIds = fixtureXI(next, home.id, playersByClub, playersById).map((player) => player.id);
-    const awayStartingPlayerIds = fixtureXI(next, away.id, playersByClub, playersById).map((player) => player.id);
-    const details = simulateFixtureDetails(next, fixture, stableSeed(`${simulationSeed}:${fixture.id}:match-report`), fixture.id === userFixture?.id ? (liveResult?.fixtureId === fixture.id ? liveResult.plan : appliedPlan) : undefined, fixture.id === userFixture?.id && liveResult?.fixtureId === fixture.id ? liveResult : undefined, playersByClub, playersById, quickAISubstitutions);
-    if (fixture.id === userFixture?.id) {
-      for (const event of details.events) if (event.type === "substitution" && event.playerId) userMatchParticipants.add(event.playerId);
-    }
-    const suspensionNoticesThisMatch = new Set<string>();
-    for (const event of details.events) {
-      if ((event.type !== "yellow-card" && event.type !== "red-card") || !event.playerId) continue;
-      const player = playersById.get(event.playerId);
-      if (!player) continue;
-      const secondYellow = event.type === "red-card";
-      if (event.type === "yellow-card" || secondYellow) {
-        const previous = player.yellowCardsThisSeason ?? 0;
-        const current = previous + 1;
-        player.yellowCardsThisSeason = current;
-        const threshold = [{ cards: 15, matches: 3 }, { cards: 10, matches: 2 }, { cards: 5, matches: 1 }].find((item) => previous < item.cards && current >= item.cards);
-        if (threshold) {
-          player.suspensionMatchesRemaining = Math.max(player.suspensionMatchesRemaining ?? 0, threshold.matches);
-          event.description = `${event.description} Â· ${current} bookings this season; ${threshold.matches}-match suspension.`;
-          if (isManagedClub(next, player.clubId ?? "")) {
-            next.news.unshift({ id: `suspension-${next.season}-${next.round}-${player.id}`, date: dateLabel(fixture.date), headline: `${player.name} suspended after ${current} bookings`, body: `${player.name} receives a ${threshold.matches}-match suspension after reaching the ${current}-booking disciplinary threshold. The ban is saved to the squad and selection will exclude the player until served.`, type: "match" });
-            suspensionNoticesThisMatch.add(player.id);
-          }
-        } else if (event.type === "yellow-card") {
-          event.description = `${event.description} Â· ${current} booking${current === 1 ? "" : "s"} this season.`;
-        }
-      }
-      if (secondYellow) {
-        player.suspensionMatchesRemaining = Math.max(player.suspensionMatchesRemaining ?? 0, 1);
-        event.description = `${event.description} Â· Suspended for the next match.`;
-        if (isManagedClub(next, player.clubId ?? "") && !suspensionNoticesThisMatch.has(player.id)) next.news.unshift({ id: `red-card-${next.season}-${next.round}-${player.id}`, date: dateLabel(fixture.date), headline: `${player.name} sent off and suspended`, body: `${player.name} sees red after a second yellow card and will miss the next league fixture.`, type: "match" });
-      }
-    }
-    const injuryEvents: MatchEvent[] = [];
-    for (const team of [home, away]) {
-      const available = fixtureXI(next, team.id, playersByClub, playersById);
-      if (!available.length) continue;
-      const averageCondition = available.reduce((sum, player) => sum + (player.condition ?? 100), 0) / available.length;
-      const style = isManagedClub(next, team.id) ? next.style : team.aiTactics?.style ?? team.dna?.tacticalIdentity ?? "Possession";
-      const intensity = isManagedClub(next, team.id) ? next.pressingIntensity ?? 55 : 55;
-      const standards = getClubProfessionalStandards(next, team.id, playersByClub);
-      const averageProfessionalism = available.reduce((sum, player) => sum + (player.professionalism ?? professionalismForPlayer(player.id, player.personality)), 0) / available.length;
-      const professionalismRisk = 1 - (averageProfessionalism - 60) * 0.0014;
-      const injuryChance = Math.min(0.16, (0.085 + Math.max(0, 78 - averageCondition) * 0.001 + (style === "High press" ? Math.max(0, intensity - 50) * 0.00035 : 0)) * standards.injuryRiskModifier * professionalismRisk);
-      if (random() >= injuryChance) continue;
-      const weightedPlayers = available.map((player) => ({ player, weight: Math.max(0.25, 1 + (75 - (player.condition ?? 100)) * 0.012 + (55 - (player.attributes?.stamina ?? 55)) * 0.004 + (60 - (player.professionalism ?? 55)) * 0.003) }));
-      const totalWeight = weightedPlayers.reduce((sum, item) => sum + item.weight, 0);
-      let injuryDraw = random() * totalWeight;
-      let player = weightedPlayers[0].player;
-      for (const item of weightedPlayers) { injuryDraw -= item.weight; if (injuryDraw <= 0) { player = item.player; break; } }
-      const injury = ["hamstring strain", "ankle sprain", "calf strain", "groin injury", "knee knock"][Math.floor(random() * 5)];
-      const weeks = random() < 0.18 ? 6 + Math.floor(random() * 5) : 1 + Math.floor(random() * 4);
-      const minute = 12 + Math.floor(random() * 73);
-      player.injury = injury;
-      player.injuryWeeksRemaining = weeks;
-      player.careerInjuryWeeks = (player.careerInjuryWeeks ?? 0) + weeks;
-      injuryEvents.push({ id: `${fixture.id}-${team.id}-injury-${player.id}`, minute, type: "injury", clubId: team.id, playerId: player.id, playerName: player.name, x: 35 + Math.floor(random() * 30), y: 22 + Math.floor(random() * 56), description: `${player.name} suffers a ${injury}; expected out for ${weeks} week${weeks === 1 ? "" : "s"}.` });
-      if (isManagedClub(next, team.id) || (next.ownershipCareer && team.id === next.clubId)) {
-        notes.push(`${player.name} suffers a ${injury}; the medical team expect ${weeks} week${weeks === 1 ? "" : "s"} out.`);
-        next.news.unshift({ id: `${fixture.id}-${player.id}-injury-news`, date: dateLabel(fixture.date), headline: `${player.name} ruled out at ${team.name}`, body: `The medical team diagnose a ${injury}. The player is expected to miss ${weeks} week${weeks === 1 ? "" : "s"}.`, type: "match", urgent: weeks >= 5 });
-      }
-    }
-    const tacticalEvents: MatchEvent[] = halfTimeAdjustments.map(({ clubId, description }) => ({
-      id: `${fixture.id}-${clubId}-quick-halftime`, minute: 45, type: "tactical-change", clubId, description,
-    }));
-    for (const [team, style, opponentStyle] of [[home, homeStyle, awayStyle], [away, awayStyle, homeStyle]] as const) {
-      const identity = team.dna?.tacticalIdentity ?? "Possession";
-      if (isManagedClub(next, team.id) || style === identity || liveResult?.events.some((event) => event.id === `${fixture.id}-${team.id}-scouting-plan`)) continue;
-      tacticalEvents.push({ id: `${fixture.id}-${team.id}-scouting-plan`, minute: 1, type: "tactical-change", clubId: team.id, description: `${team.name} use a ${style.toLowerCase()} plan to counter ${opponentStyle.toLowerCase()} football.` });
-    }
-    fixture.events = [...details.events, ...injuryEvents, ...tacticalEvents].sort((first, second) => first.minute - second.minute);
-    fixture.stats = details.stats;
-    fixture.homeStartingPlayerIds = [...new Set(homeStartingPlayerIds)].slice(0, 11);
-    fixture.awayStartingPlayerIds = [...new Set(awayStartingPlayerIds)].slice(0, 11);
-    if (fixture.competition === "national-cup" || fixture.competition === "continental-cup") {
-      const participantsFor = (clubId: string, starters: string[]) => [...new Set([
-        ...starters,
-        ...fixture.events!.filter((event) => event.clubId === clubId).flatMap((event) => [event.playerId, event.assistPlayerId]).filter((id): id is string => Boolean(id)),
-      ])];
-      fixture.homePlayerIds = participantsFor(home.id, homeStartingPlayerIds);
-      fixture.awayPlayerIds = participantsFor(away.id, awayStartingPlayerIds);
-    }
-    const homeOutcome = fixture.homeGoals > fixture.awayGoals ? "win" : fixture.homeGoals === fixture.awayGoals ? "draw" : "loss";
-    const awayOutcome = homeOutcome === "win" ? "loss" : homeOutcome === "loss" ? "win" : "draw";
-    if (!homeManaged) AIResults.push({ clubId: home.id, result: homeOutcome, date: fixture.date, startingPlayerIds: homeStartingPlayerIds });
-    if (!awayManaged) AIResults.push({ clubId: away.id, result: awayOutcome, date: fixture.date, startingPlayerIds: awayStartingPlayerIds });
-    if (!homeManaged) recordClubStyleResult(home, homeStyle, homeOutcome);
-    if (!awayManaged) recordClubStyleResult(away, awayStyle, awayOutcome);
-    const homeAdapted = homeManaged ? false : updateAIClubTactics(home, homeOutcome, next.season, next.round);
-    const awayAdapted = awayManaged ? false : updateAIClubTactics(away, awayOutcome, next.season, next.round);
-    for (const [team, adapted] of [[home, homeAdapted], [away, awayAdapted]] as const) {
-      if (!adapted || team.reputation < 68) continue;
-      next.news.unshift({ id: `ai-tactics-${next.season}-${next.round}-${team.id}`, date: dateLabel(fixture.date), headline: `${team.name} change their tactical approach`, body: `${team.name} move to ${team.aiTactics?.formation} with a ${team.aiTactics?.mentality.toLowerCase()} mentality after a difficult run. The manager is asking the squad to learn the revised system quickly.`, type: "club" });
-    }
-    if (fixture.id === userFixture?.id) {
-      userGoals = fixture.homeClubId === next.clubId ? fixture.homeGoals : fixture.awayGoals;
-      opponentGoals = fixture.homeClubId === next.clubId ? fixture.awayGoals : fixture.homeGoals;
-      if (next.round === getCurrentLeague(next).rounds - 8) {
-        const expiringContracts = next.players.filter((player) => player.clubId === next.clubId && player.age >= 16 && player.contractYears === 1);
-        if (expiringContracts.length) {
-          const names = expiringContracts.slice(0, 4).map((player) => player.name).join(", ");
-          notes.push(`Contract deadline: ${names}${expiringContracts.length > 4 ? ` and ${expiringContracts.length - 4} others` : ""} can leave at season end unless new terms are agreed.`);
-          next.news.unshift({ id: `contract-watch-${next.season}-${next.clubId}`, date: dateLabel(fixture.date), headline: `${expiringContracts.length} contracts enter their final year`, body: `${names}${expiringContracts.length > 4 ? ` and ${expiringContracts.length - 4} others` : ""} can negotiate with other clubs as the season ends. Open contract talks before the final matchday.`, type: "transfer" });
-        }
-      }
-      notes.push(userGoals > opponentGoals ? "The dressing room leaves with three points." : userGoals === opponentGoals ? "A hard-earned point keeps the season moving." : "The squad will be asked to respond next week.");
-      notes.push(`${home.name} ${fixture.homeGoals}â€“${fixture.awayGoals} ${away.name}`);
-      if (preparation?.plan) notes.push(preparation.feedback);
-      if (appliedPlan?.secondHalfDirective && appliedPlan.secondHalfDirective !== "Balanced") notes.push(`Half-time instruction applied: ${appliedPlan.secondHalfDirective}.`);
-      if (appliedPlan?.substitutions.length) notes.push(`Substitution plan completed: ${appliedPlan.substitutions.length} change${appliedPlan.substitutions.length === 1 ? "" : "s"}, with match minutes and events recorded.`);
-      if (userOpponent && (getClub(next).rivals ?? []).includes(userOpponent.id)) notes.push(`Derby context: ${userOpponent.name} are one of ${getClub(next).name}'s established rivals.`);
-      if (debutingPlayers.length) notes.push(`First-team debut${debutingPlayers.length === 1 ? "" : "s"} for ${debutingPlayers.slice(0, 3).map((player) => player.name).join(", ")}${debutingPlayers.length > 3 ? ` and ${debutingPlayers.length - 3} more` : ""}.`);
-      const scorers = details.events.filter((event) => event.type === "goal" && event.clubId === next.clubId).map((event) => event.playerName).filter((name): name is string => Boolean(name));
-      if (scorers.length) notes.push(`Scorers: ${scorers.join(", ")}.`);
-      const formerClubScorer = details.events.find((event) => event.type === "goal" && event.clubId === next.clubId && event.playerId && next.players.find((player) => player.id === event.playerId)?.clubHistory?.some((record) => record.clubId === userOpponent?.id && record.toSeason !== null));
-      if (formerClubScorer?.playerName && userOpponent) notes.push(`${formerClubScorer.playerName} scores against a former club, ${userOpponent.name}.`);
-      if (appearanceMilestones.length) notes.push(`${appearanceMilestones.slice(0, 2).map((item) => `${item.name} reaches ${item.milestone} first-team appearances`).join(" Â· ")}.`);
-    }
-  }
-  const outcome = userGoals > opponentGoals ? "win" : userGoals === opponentGoals ? "draw" : "loss";
-  if (userFixture) recordManagerCareerMatch(next, outcome);
-  if (userFixture && !next.ownershipCareer) updateSquadAfterMatchResult(playersByClub.get(next.clubId) ?? [], outcome, userStartingXI.map((player) => player.id), next.teamTalk ?? "Encouraging");
-  for (const matchResult of AIResults) {
-    const club = getClub(next, matchResult.clubId);
-    updateAIManagerAfterResult(next, club, matchResult.result, next.season, next.round, matchResult.date, playersByClub.get(club.id) ?? [], matchResult.startingPlayerIds);
-    changeSupporterApproval(club, "manager", supporterMatchResponse(club.reputation, matchResult.result));
-  }
-  if (userFixture) changeSupporterApproval(getClub(next, managedClubId!), "manager", supporterMatchResponse(getClub(next, managedClubId!).reputation, outcome));
-  if (managedClubId) {
-  const userClub = getClub(next, managedClubId);
-  const matchdayStyleFit = dnaStyleFit(userClub.dna ?? createClubDNA(userClub.id, userClub.name, userClub.reputation), next.style);
-  if (userFixture && !next.ownershipCareer) recordClubStyleResult(userClub, next.style, outcome);
-  if (userFixture && !next.ownershipCareer && outcome === "win") {
-    userClub.boardTrust = Math.min(100, userClub.boardTrust + 3);
-    userClub.supporterConfidence = Math.min(100, userClub.supporterConfidence + 4);
-    next.managerReputation = Math.min(100, next.managerReputation + 2);
-    next.winlessRun = 0;
-  } else if (userFixture && !next.ownershipCareer && outcome === "draw") {
-    userClub.boardTrust = Math.min(100, userClub.boardTrust + 1);
-    userClub.supporterConfidence = Math.min(100, userClub.supporterConfidence + 1);
-    next.winlessRun = (next.winlessRun ?? 0) + 1;
-  } else if (userFixture && !next.ownershipCareer) {
-    userClub.boardTrust = Math.max(0, userClub.boardTrust - 4);
-    const dna = userClub.dna ?? createClubDNA(userClub.id, userClub.name, userClub.reputation);
-    const supporterBacklash = matchdayStyleFit < 45 && supporterStyleAffinity(dna, next.style) < 50
-      ? dna.identityStrength >= 80 ? 2 : 1
-      : 0;
-    const supporterShield = getResponsibilityEffects(next).supporterConfidenceShield;
-    userClub.supporterConfidence = Math.max(0, userClub.supporterConfidence - 3 - supporterBacklash + supporterShield);
-    next.managerReputation = Math.max(0, next.managerReputation - 1);
-    next.winlessRun = (next.winlessRun ?? 0) + 1;
-  }
-  if (userFixture && !next.ownershipCareer) {
-    const leaders = getLeadershipDynamics(next);
-    const captainSupport = (leaders.captain?.managerRapport ?? 58) >= 68 ? 1 : 0;
-    const resultTension = outcome === "win" ? -3 - captainSupport : outcome === "draw" ? 1 : 4 + (leaders.captain?.personality === "Fiery" ? 2 : 0) + Math.min(4, Math.floor((next.winlessRun ?? 0) / 3));
-    userClub.dressingRoomTension = Math.max(0, Math.min(100, (userClub.dressingRoomTension ?? 12) + resultTension));
-    if (userClub.dressingRoomTension >= 48) notes.push("Frustration is spreading through the dressing room; a strong response is needed to restore unity.");
-    else if (leaders.matchImpact >= 0.65) notes.push("The captain's leadership and strong player connections helped the starting XI play as a unit.");
-    updateManagerPromisesAfterMatch(next, outcome, userStartingXI);
-  }
-
-  const userHome = Boolean(userFixture && userFixture.homeClubId === next.clubId);
-  const gateEstimate = estimateMatchdayGate(userClub);
-  const gate = userHome ? gateEstimate.gate : 0;
-  const activeLoans = getActivePlayerLoans(next, next.clubId);
-  const incomingLoanIds = new Set(activeLoans.filter((loan) => loan.loanClubId === next.clubId).map((loan) => loan.playerId));
-  const playerWages = next.players.filter((player) => player.clubId === next.clubId && !incomingLoanIds.has(player.id)).reduce((sum, player) => sum + player.wage, 0);
-  const loanWages = activeLoans.reduce((sum, loan) => {
-    const loanPlayer = next.players.find((player) => player.id === loan.playerId);
-    if (!loanPlayer) return sum;
-    const contribution = loan.wageContributionPercent / 100;
-    return sum + loanPlayer.wage * (loan.loanClubId === next.clubId ? contribution : 1 - contribution);
-  }, 0);
-  const staffWages = weeklyManagementPayroll(next, userClub);
-  const wages = playerWages + loanWages + staffWages;
-  const contractedAnnual = userClub.sponsorContracts!.reduce((sum, contract) => sum + contract.annual, 0);
-  const sponsor = Math.round((contractedAnnual || userClub.sponsorAnnual) / getCurrentLeague(next).rounds);
-  const commercialIncome = userHome ? estimateStadiumCommercialIncome(userClub.stadium, userClub.reputation) : 0;
-  const groundsUpkeep = userHome ? Math.round((userClub.stadium.groundskeepingLevel! * 1600 + userClub.stadium.securityLevel! * 1200 + userClub.stadium.transportHubLevel! * 900 + userClub.stadium.carParkLevel! * 700 + userClub.stadium.pitchQuality * 700) * (userClub.stadium.underfloorHeating ? 1.18 : 1)) : 0;
-  const repayment = Math.min(userClub.debt, Math.round(userClub.debt / 80));
-  const net = gate + sponsor + commercialIncome - wages - repayment - groundsUpkeep;
-  userClub.debt -= repayment;
-  userClub.balance += net;
-  userClub.transferBudget = Math.max(0, userClub.transferBudget + Math.round(net * 0.15));
-  const worldDate = fixtures[0]?.date ?? "01 Jul 2026";
-  next.finance.unshift({ date: dateLabel(userFixture?.date ?? worldDate), label: userFixture ? `${userHome ? "Gate, commercial & sponsor" : "Away matchday"} Â· wages Â· upkeep` : "World week Â· sponsorship Â· wages Â· upkeep", amount: net });
-  if (userHome) {
-    userClub.stadium.pitchCondition = Math.max(35, (userClub.stadium.pitchCondition ?? 82) - (userClub.stadium.underfloorHeating ? 1 : 2) + Math.floor(userClub.stadium.groundskeepingLevel! / 2));
-    if (userClub.stadium.pitchCondition < 55) notes.push("The grounds team reports a tired pitch. Relaying or raising the maintenance level will help.");
-  }
-  const responsibilityEffects = getResponsibilityEffects(next);
-  const userClubStandards = getClubProfessionalStandards(next, userClub.id);
-  const userLocalPathways = getLocalFootballPathwayEffects(userClub, next.season);
-  for (const player of next.players.filter((item) => item.clubId === next.clubId)) {
-    if (userFixture) {
-      const rolePractice = (userMatchParticipants.has(player.id) ? 1.15 : 0) + (player.trainingFocus === "Tactical" ? 0.6 : 0);
-      if (rolePractice > 0) player.roleFamiliarity = Math.min(100, (player.roleFamiliarity ?? 55) + rolePractice);
-      const instructionPlan = next.individualInstructions?.[player.id];
-      if (instructionPlan && instructionPlan.instruction !== "Balanced" && rolePractice > 0) instructionPlan.familiarity = Math.min(100, instructionPlan.familiarity + rolePractice);
-    }
-    const technicalPlan = ["Technical", "Tactical", "Physical", "Finishing", "Goalkeeping", "Fundamentals"].includes(player.trainingFocus);
-    const academyDirector = responsibilityAbility(next, "academyDevelopment");
-    const youthCoaching = player.age < 21 ? Math.max(-0.025, Math.min(0.055, (academyDirector - 50) * 0.0015)) : 0;
-    const trainingGroundBonus = Math.min(0.03, (userClub.stadium.trainingCentreLevel ?? 0) * 0.003 + (userClub.stadium.trainingPitchesLevel ?? 0) * 0.002 + userClub.trainingLevel * 0.002);
-    const playerProfessionalism = player.professionalism ?? professionalismForPlayer(player.id, player.personality);
-    const professionalismFactor = 0.9 + playerProfessionalism / 500;
-    const trainingBoost = player.trainingFocus === "Rest" ? 0 : Math.max(0, (technicalPlan ? 0.035 : 0.012) + youthCoaching + trainingGroundBonus + responsibilityEffects.trainingBonus) * userClubStandards.trainingMultiplier * professionalismFactor;
-    const trainingTargets = TRAINING_ATTRIBUTE_TARGETS[player.trainingFocus] ?? [];
-    const ageTrainingFactor = player.age < 13 ? 0.65 : player.age < 18 ? 1.15 : player.age < 24 ? 1 : player.age < 29 ? 0.62 : 0;
-    const facilityFactor = 1 + Math.min(0.4, (userClub.stadium.trainingCentreLevel ?? 0) * 0.025 + (userClub.stadium.trainingPitchesLevel ?? 0) * 0.02 + userClub.trainingLevel * 0.015);
-    const coachingFactor = player.age < 21
-      ? Math.max(0.82, Math.min(1.18, 1 + (academyDirector - 50) * 0.003))
-      : Math.max(0.85, Math.min(1.18, 1 + responsibilityEffects.trainingBonus * 2));
-    if (player.trainingFocus !== "Rest" && ageTrainingFactor > 0 && trainingTargets.length) {
-      player.attributeGrowth ??= {};
-      player.attributeTrainingProgress ??= {};
-      const baseline = profileAttributes(player.id, player.overall, player.position, player.attributeGrowth);
-      const localGrowth = player.age <= 15 ? userLocalPathways.earlyGrowthMultiplier : 1;
-      const progressPerSession = (ATTRIBUTE_TRAINING_RATE[player.trainingFocus] ?? 0.012) * ageTrainingFactor * facilityFactor * coachingFactor * userClubStandards.trainingMultiplier * professionalismFactor * localGrowth;
-      for (const key of trainingTargets) {
-        if (baseline[key] >= 99) continue;
-        const progress = (player.attributeTrainingProgress[key] ?? 0) + progressPerSession;
-        const earned = Math.floor(progress);
-        if (earned > 0) {
-          const increase = Math.min(earned, 99 - baseline[key]);
-          player.attributeGrowth[key] = (player.attributeGrowth[key] ?? 0) + increase;
-          player.attributeTrainingProgress[key] = increase < earned ? 0 : progress - earned;
-        } else player.attributeTrainingProgress[key] = progress;
-      }
-    }
-    if (player.age < 29 && player.overall < player.potential && random() < trainingBoost) player.overall += 1;
-    player.attributes = profileAttributes(player.id, player.overall, player.position, player.attributeGrowth);
-    player.value = calculatePlayerMarketValue(player.overall, player.potential, player.age);
-  }
-  if (userClub.stadium.project) {
-    userClub.stadium.project.weeksLeft -= 1;
-    if (userClub.stadium.project.weeksLeft <= 0) {
-      const project = userClub.stadium.project;
-      const updates = project.upgrades;
-      Object.assign(userClub.stadium, updates);
-      userClub.stadium.project = null;
-      next.news.unshift({ id: `build-${Date.now()}`, date: dateLabel(userFixture?.date ?? worldDate), headline: `${project.name} complete at ${userClub.stadium.name}`, body: "Supporters get their first look around the finished ground.", type: "stadium" });
-    }
-  }
-  if (userFixture && !next.ownershipCareer) {
-    next.tacticalFamiliarity = Math.min(100, (next.tacticalFamiliarity ?? 55) + 1.4);
-    const activeSystem = next.tacticalSystems?.find((system) => system.id === next.activeTacticalSystemId);
-    if (activeSystem) activeSystem.tacticalFamiliarity = next.tacticalFamiliarity;
-  }
-  if (userFixture) next.matchPreparation = undefined;
-  if (userFixture && !next.ownershipCareer) {
-  const table = getTable(next, userClub.leagueId);
-  const position = table.findIndex((row) => row.clubId === next.clubId) + 1;
-  const expectationMultiplier = 0.86 + userClub.reputation / 250;
-  const pressChange = outcome === "win" ? -8 : outcome === "draw" ? 4 : 12;
-  next.pressPressure = Math.max(0, Math.min(100, (next.pressPressure ?? 12) + pressChange * expectationMultiplier));
-  const signals = getBoardPressureSignals(next);
-  const resultPressure = (outcome === "win" ? -7.5 : outcome === "draw" ? 2 : 8.5) * expectationMultiplier;
-  const supportingPressure = signals.form + signals.press * 0.62 + signals.supporters * 0.65 + signals.players * 0.7 + signals.dressingRoom * 0.55 + signals.board * 0.55 + signals.expectations * 0.8;
-  next.pressure = Math.max(0, Math.min(100, (next.pressure ?? 18) + resultPressure + supportingPressure));
-  if (signals.players >= 3) notes.push("Senior players' rapport with the manager is low, reducing the team's belief and increasing board concern.");
-  if (outcome !== "win" && (next.pressPressure ?? 0) >= 54) {
-      next.news.unshift({ id: `press-${Date.now()}`, date: dateLabel(userFixture.date), headline: `Results bring sharper scrutiny at ${userClub.name}`, body: "Supporters and local reporters are asking whether the current plan can deliver the club's season target.", type: "press", urgent: (next.pressPressure ?? 0) >= 70 });
-  }
-  const opponent = getClub(next, userFixture.homeClubId === next.clubId ? userFixture.awayClubId : userFixture.homeClubId);
-  const score = `${userGoals}â€“${opponentGoals}`;
-  const headline = `${userClub.name} ${userGoals > opponentGoals ? "back among the winners" : userGoals === opponentGoals ? "share the points" : "suffer a setback"}`;
-  next.lastReport = { fixtureId: userFixture.id, result: score, headline, notes };
-  next.news.unshift({ id: `match-${Date.now()}`, date: dateLabel(userFixture.date), headline, body: `${userGoals > opponentGoals ? "Victory lifts" : userGoals === opponentGoals ? "The draw leaves" : "The defeat leaves"} the club ${position === 1 ? "top of the table" : `in ${position}${position === 2 ? "nd" : position === 3 ? "rd" : "th"} place`}.`, type: "match" });
-  next.news = next.news.slice(0, 28);
-  if ((next.pressure ?? 0) >= privateBoardTolerance(userClub)) {
-    next.unemployed = true;
-    endManagerCareerAppointment(next, "Dismissed", next.round);
-    next.managerContract = null;
-    next.news.unshift({ id: `sacked-${Date.now()}`, date: dateLabel(userFixture.date), headline: `${next.manager} leaves ${userClub.name}`, body: "After reviewing the club's results, media scrutiny, supporter confidence and dressing-room mood, the board has ended the manager's tenure.", type: "club", urgent: true });
-  }
-  } else if (userFixture && next.ownershipCareer) {
-    const table = getTable(next, userClub.leagueId);
-    const position = table.findIndex((row) => row.clubId === next.clubId) + 1;
-    const opponent = getClub(next, userFixture.homeClubId === next.clubId ? userFixture.awayClubId : userFixture.homeClubId);
-    const resultLabel = outcome === "win" ? "win" : outcome === "draw" ? "draw" : "defeat";
-    const headline = `${userClub.name} ${outcome === "win" ? "claim a win" : outcome === "draw" ? "share the points" : "suffer a defeat"}`;
-    const manager = userClub.staff?.find((person) => person.role === "First-Team Manager")?.name ?? "the caretaker staff";
-    const reportNotes = [`${manager} led the first team against ${opponent.name}.`, `${userClub.name} are ${position === 1 ? "top of the table" : `${position}${position === 2 ? "nd" : position === 3 ? "rd" : "th"} in the league`}.`, ...notes];
-    next.lastReport = { fixtureId: userFixture.id, result: `${userGoals}â€“${opponentGoals}`, headline, notes: reportNotes };
-    next.news.unshift({ id: `owner-match-${next.season}-${next.round}-${userFixture.id}`, date: dateLabel(userFixture.date), headline, body: `${manager} managed the match. The club ${resultLabel === "defeat" ? "lost" : resultLabel === "draw" ? "drew" : "won"} ${userGoals}â€“${opponentGoals} and sit ${position === 1 ? "top" : `in ${position}${position === 2 ? "nd" : position === 3 ? "rd" : "th"} place`}.`, type: "match", source: "Club report", reliability: 100, relatedClubIds: [userClub.id, opponent.id] });
-    next.news = next.news.slice(0, 28);
-  } else {
-    next.lastReport = null;
-  }
-  } else {
-    const fixturesByClub = new Map<string, Fixture[]>();
-    for (const fixture of fixtures) {
-      for (const clubId of [fixture.homeClubId, fixture.awayClubId]) {
-        const clubFixtures = fixturesByClub.get(clubId) ?? [];
-        clubFixtures.push(fixture);
-        fixturesByClub.set(clubId, clubFixtures);
-      }
-    }
-    for (const [clubId, clubFixtures] of fixturesByClub) {
-      const club = getClub(next, clubId);
-      const homeFixture = clubFixtures.find((fixture) => fixture.homeClubId === clubId);
-      const loans = getActivePlayerLoans(next, clubId);
-      const loanPlayerIds = new Set(loans.filter((loan) => loan.loanClubId === clubId).map((loan) => loan.playerId));
-      const playerWages = playersByClub.get(clubId)?.filter((player) => !loanPlayerIds.has(player.id)).reduce((sum, player) => sum + player.wage, 0) ?? 0;
-      const loanWages = loans.reduce((sum, loan) => {
-        const player = playersById.get(loan.playerId);
-        if (!player) return sum;
-        return sum + player.wage * (loan.loanClubId === clubId ? loan.wageContributionPercent : 100 - loan.wageContributionPercent) / 100;
-      }, 0);
-      const sponsorAnnual = (club.sponsorContracts ?? []).reduce((sum, contract) => sum + contract.annual, 0) || club.sponsorAnnual;
-      const sponsorIncome = Math.round(sponsorAnnual / leagueDefinition(club.leagueId).rounds);
-      const gateIncome = homeFixture ? estimateMatchdayGate(club).gate : 0;
-      const commercialIncome = homeFixture ? estimateStadiumCommercialIncome(club.stadium, club.reputation) : 0;
-      const groundsUpkeep = homeFixture ? Math.round(((club.stadium.groundskeepingLevel ?? 1) * 1600 + (club.stadium.securityLevel ?? 1) * 1200 + (club.stadium.transportHubLevel ?? 0) * 900 + (club.stadium.carParkLevel ?? 0) * 700 + club.stadium.pitchQuality * 700) * (club.stadium.underfloorHeating ? 1.18 : 1)) : 0;
-      const repayment = Math.min(club.debt, Math.round(club.debt / 80));
-      const net = gateIncome + sponsorIncome + commercialIncome - playerWages - loanWages - weeklyManagementPayroll(next, club) - repayment - groundsUpkeep;
-      club.debt -= repayment;
-      club.balance += net;
-      club.transferBudget = Math.max(0, club.transferBudget + Math.round(net * 0.15));
-      if (homeFixture) club.stadium.pitchCondition = Math.max(35, (club.stadium.pitchCondition ?? 82) - (club.stadium.underfloorHeating ? 1 : 2) + Math.floor((club.stadium.groundskeepingLevel ?? 1) / 2));
-    }
-    next.lastReport = null;
-  }
-  if (managedClubId) refreshClubBoardAgenda(next);
-  for (const player of next.players) {
-    if (!injuriesAtRoundStart.has(player.id) || (player.injuryWeeksRemaining ?? 0) <= 0) continue;
-    player.injuryWeeksRemaining = Math.max(0, player.injuryWeeksRemaining! - 1);
-    if (player.injuryWeeksRemaining === 0) player.injury = null;
-  }
-  const clubsThatPlayed = new Set(fixtures.flatMap((fixture) => [fixture.homeClubId, fixture.awayClubId]));
-  const standardsByPlayedClub = new Map([...clubsThatPlayed].map((clubId) => [clubId, getClubProfessionalStandards(next, clubId, playersByClub)]));
-  for (const player of next.players) {
-    if (!player.clubId || !clubsThatPlayed.has(player.clubId)) continue;
-    const standards = standardsByPlayedClub.get(player.clubId)!;
-    const professionalRecovery = Math.round(((player.professionalism ?? professionalismForPlayer(player.id, player.personality)) - 60) / 25);
-    const recovery = Math.max(5, (player.injuryWeeksRemaining ?? 0) > 0 ? 10 : player.trainingFocus === "Rest" ? 24 : 16) + standards.recoveryAdjustment + professionalRecovery;
-    player.condition = Math.min(100, (player.condition ?? 100) + recovery);
-  }
-  for (const player of next.players) {
-    const servedClubId = player.clubId;
-    if (!suspensionsAtRoundStart.has(player.id) || !servedClubId || !clubsThatPlayed.has(servedClubId) || (player.suspensionMatchesRemaining ?? 0) <= 0) continue;
-    player.suspensionMatchesRemaining = Math.max(0, player.suspensionMatchesRemaining! - 1);
-    if (player.suspensionMatchesRemaining === 0 && servedClubId === next.clubId) next.news.unshift({ id: `suspension-served-${next.season}-${next.round}-${player.id}`, date: dateLabel(fixtures.find((fixture) => fixture.homeClubId === servedClubId || fixture.awayClubId === servedClubId)?.date ?? getCalendarDate(next)), headline: `${player.name} returns from suspension`, body: `${player.name} has served the suspension and is available for selection again.`, type: "match" });
-  }
-  if (!cupMatchday && next.round === 23) simulateAIWinterTransferWindow(next);
-  next.calendarDate = userFixture?.date ?? fixtures[0]?.date ?? next.calendarDate;
-  maybeGenerateIncomingTransferBid(next, next.calendarDate, simulationSeed);
-  if (domesticCupMatchday && cupRound !== undefined) {
-    const playedCupFixtures = fixtures.filter((fixture) => fixture.played);
-    if (playedCupFixtures.length && !next.news.some((item) => item.id === `cup-round-${next.season}-${cupRound}`)) {
-      const shootouts = playedCupFixtures.filter((fixture) => fixture.homePenalties !== undefined).length;
-      const notable = [...playedCupFixtures].sort((first, second) => Math.abs((second.homeGoals ?? 0) - (second.awayGoals ?? 0)) - Math.abs((first.homeGoals ?? 0) - (first.awayGoals ?? 0)))[0];
-      next.news.unshift({
-        id: `cup-round-${next.season}-${cupRound}`,
-        date: dateLabel(fixtures[0]?.date ?? next.calendarDate ?? getCalendarDate(next)),
-        headline: `${next.domesticCup?.name ?? "National cup"} round ${cupRound} is complete`,
-        body: `${playedCupFixtures.length} ties are decided${shootouts ? `, including ${shootouts} penalty shoot-out${shootouts === 1 ? "" : "s"}` : ""}.${notable ? ` The widest margin was ${getClub(next, notable.homeGoals! > notable.awayGoals! ? notable.homeClubId : notable.awayClubId).name}'s ${Math.abs((notable.homeGoals ?? 0) - (notable.awayGoals ?? 0))}-goal win.` : ""}`,
-        type: "match",
-        source: next.domesticCup?.name,
-        reliability: 100,
-        relatedClubIds: notable ? [notable.homeClubId, notable.awayClubId] : undefined,
-      });
-    }
-    advanceDomesticCupRound(next, cupRound);
-  } else if (continentalCupMatchday && cupRound !== undefined) {
-    const playedContinentalFixtures = fixtures.filter((fixture) => fixture.played);
-    const competitionName = fixtures.find((fixture) => fixture.competition === "continental-cup")?.competitionName ?? "Continental cup";
-    if (playedContinentalFixtures.length && !next.news.some((item) => item.id === `continental-round-${next.season}-${competitionName}-${cupRound}`)) {
-      const shootouts = playedContinentalFixtures.filter((fixture) => fixture.homePenalties !== undefined).length;
-      next.news.unshift({
-        id: `continental-round-${next.season}-${competitionName}-${cupRound}`,
-        date: dateLabel(fixtures[0]?.date ?? next.calendarDate ?? getCalendarDate(next)),
-        headline: `${competitionName} Â· ${CONTINENTAL_STAGE_NAMES[Math.max(0, cupRound - 1)]} results`,
-        body: `${playedContinentalFixtures.length} ties in the ${competitionName} were completed${shootouts ? `, with ${shootouts} decided by penalties` : ""}. Winners advance to the next stage.`,
-        type: "match",
-        source: competitionName,
-        reliability: 100,
-      });
-    }
-    advanceContinentalRound(next, cupRound);
-  } else next.round += 1;
-  settleDuePlayerLoans(next);
-  next.activeMatch = null;
-  return next;
-}
-
-export function finishManagedMatch(career: Career) {
-  const live = career.activeMatch;
-  if (!live || !isManagedMatchComplete(live)) return career;
-  return playMatchday(career, live.seed, live.plan, live);
-}
-
-function playoffWinner(career: Career, leagueId: LeagueId, table: ReturnType<typeof getTable>, places: number[]) {
-  const candidates = table.filter((_, index) => places.includes(index + 1));
-  return candidates.sort((first, second) => {
-    const rating = (clubId: string, row: (typeof candidates)[number]) => {
-      const club = getClub(career, clubId);
-      const goalDifference = row.goalsFor - row.goalsAgainst;
-      const seasonTieBreak = stableSeed(`${career.season}:${leagueId}:${clubId}`) % 100 / 100;
-      return row.points + club.reputation * 0.4 + goalDifference * 0.08 + seasonTieBreak * 3;
-    };
-    return rating(second.clubId, second) - rating(first.clubId, first);
-  })[0]?.clubId;
-}
-
-function makeRegionalEntrant(career: Career, leagueId: "national-north" | "national-south", season: number, index: number, regionalPool = false): { club: Club; players: Player[] } {
-  const north = leagueId === "national-north";
-  const regionalLeagueId = north ? "regional-north" : "regional-south";
-  const entrantIndex = index + (regionalPool ? 4 : 0);
-  const bases = north
-    ? ["Mossfield", "Caldershaw", "Ashbank", "Rookfell", "Brackenby", "Fellbridge", "Kirkstead", "Greyhaven", "Linton Cross", "Burnethorpe", "Hartsfell", "Staveley Reach", "Keldmouth", "Wrenborough", "Whitwell", "Alder Beck"]
-    : ["Fernleigh", "Cranmere", "Averton", "Hazelwick", "Elmstead", "Southmere", "Bellport", "Gorsefield", "Duncombe", "Roselands", "Port Amber", "Willow Cross", "Marlin Quay", "Havenstow", "Mallow Down", "Briarby"];
-  const baseCity = bases[(season * 3 + entrantIndex) % bases.length];
-  const city = season > 1 ? `${baseCity} ${["Ridge", "Cross", "Quay", "Down", "Gate", "Reach"][((season - 2) * 5 + entrantIndex) % 6]}` : baseCity;
-  const id = `${regionalPool ? "regional-pool" : "feeder"}-${north ? "n" : "s"}-${season}-${index + 1}`;
-  const suffix = ["Athletic", "Town", "Rovers", "United", "City", "Albion", "Borough", "Wanderers", "County", "Harbour", "Rangers", "Vale", "Railway", "Phoenix"][((season + entrantIndex) * 3) % 14];
-  const name = `${city} ${suffix}`;
-  const template = career.clubs.find((club) => club.leagueId === leagueId)!;
-  const colors = [["#486b52", "#e9e0c6"], ["#9b483b", "#e7cb75"], ["#365f83", "#efe9dd"], ["#6c5682", "#ddd19f"]][(season + index) % 4] as [string, string];
-  const region = north ? ["North West", "Yorkshire", "North East", "North Midlands"][index % 4] : ["South East", "South Coast", "London", "South West"][index % 4];
-  const sponsor = `${city} Community Trust`;
-  const staffStart = BASE_CLUB_STAFF_COUNT + Math.max(0, season - 2) * 96 + (north ? 0 : 48) + entrantIndex * 12;
-  const personnel = createClubPersonnel(id, name, staffStart);
-  const club: Club = {
-    ...structuredClone(template),
-    id,
-    shortName: id,
-    name,
-    city,
-    leagueId: regionalPool ? regionalLeagueId : leagueId,
-    region,
-    country: "England",
-    colors,
-    reputation: 22 + (index % 3),
-    targetPosition: 17,
-    foundedYear: 1890 + ((season * 9 + index * 13) % 100),
-    nickname: north ? "the Pitmen" : "the Orchardmen",
-    bio: `${name} represent ${city} and the surrounding communities. Founded in ${1890 + ((season * 9 + entrantIndex * 13) % 100)}, the club ${regionalPool ? "enter the regional pyramid after years of volunteer-led football" : "earned promotion through the regional pyramid"}. Local partner ${sponsor} now helps them take the next step in ${region}.`,
-    rivals: [],
-    history: [{ year: 1890 + ((season * 9 + entrantIndex * 13) % 100), title: "Club founded", detail: `${name} are established to represent ${city}.` }, { year: 2026 + season, title: regionalPool ? "Regional league entry" : "A regional breakthrough", detail: regionalPool ? `${name} join the regional pyramid and begin their first full league campaign.` : `${name} win promotion from the regional leagues and join the National League pyramid.` }],
-    balance: 490_000,
-    transferBudget: 125_000,
-    wageBudget: 32_000,
-    debt: 0,
-    boardTrust: 66,
-    supporterConfidence: 66,
-    sponsor,
-    sponsorAnnual: 105_000,
-    sponsorOffer: null,
-    sponsorContracts: [{ id: `feeder-sponsor-${id}`, company: sponsor, slot: "shirt", annual: 105_000, yearsRemaining: 1, signedSeason: season }],
-    sponsorOffers: [],
-    academyLevel: 1,
-    trainingLevel: 1,
-    scoutLevel: 1,
-    aiTactics: createAIClubTactics(id, 22),
-    ownerWealth: 0,
-    staff: personnel.staff,
-    board: personnel.board,
-    badge: createClubBadge(id, colors, 1890 + ((season * 9 + entrantIndex * 13) % 100)),
-    stadium: {
-      ...structuredClone(template.stadium), name: `${city} Park`, capacity: 5_100 + entrantIndex * 55, tiers: 1, standing: true, roof: "Open sky", corners: false, seats: false, boxes: 2, floodlights: 2, pitchQuality: 2, drainage: 45,
-      standTiers: { north: 1, east: 1, south: 1, west: 1 }, cornerStands: { northWest: false, northEast: false, southWest: false, southEast: false }, siteSetting: getStadiumSiteSetting(id, city, "England"), acquiredLand: [], project: null,
-    },
-  };
-  const positions: Position[] = ["GK", "GK", "DEF", "DEF", "DEF", "DEF", "DEF", "MID", "MID", "MID", "MID", "MID", "FWD", "FWD", "FWD", "FWD", "FWD", "MID"];
-  const random = randomFrom(stableSeed(id));
-  const players = positions.map((position, playerIndex) => createPlayer(`${id}-${String(playerIndex + 1).padStart(2, "0")}`, id, position, 30, random, "England", 0.98));
-  return { club, players };
-}
-
-function applyEnglishPromotionsAndRelegations(career: Career) {
-  const formerLeagues = new Map(career.clubs.map((club) => [club.id, club.leagueId]));
-  const tables = new Map<LeagueId, ReturnType<typeof getTable>>();
-  for (const league of ENGLISH_LEAGUES) tables.set(league.id, getTable(career, league.id));
-  const idsAt = (leagueId: LeagueId, places: number[]) => places.map((place) => tables.get(leagueId)?.[place - 1]?.clubId).filter((id): id is string => Boolean(id));
-  const playOff = (leagueId: LeagueId, places: number[]) => {
-    const winner = playoffWinner(career, leagueId, tables.get(leagueId) ?? [], places);
-    return winner ? [winner] : [];
-  };
-  const promoted = new Map<LeagueId, string[]>([
-    ["premier", [...idsAt("championship", [1, 2]), ...playOff("championship", [3, 4, 5, 6, 7, 8])]],
-    ["championship", [...idsAt("league-one", [1, 2]), ...playOff("league-one", [3, 4, 5, 6])]],
-    ["league-one", [...idsAt("league-two", [1, 2, 3]), ...playOff("league-two", [4, 5, 6, 7])]],
-    ["league-two", [...idsAt("national", [1]), ...playOff("national", [2, 3, 4, 5, 6, 7])]],
-    ["national", [...idsAt("national-north", [1]), ...playOff("national-north", [2, 3, 4, 5, 6, 7]), ...idsAt("national-south", [1]), ...playOff("national-south", [2, 3, 4, 5, 6, 7])]],
-    ["national-north", []],
-    ["national-south", []],
-  ]);
-  const relegated = new Map<LeagueId, string[]>([
-    ["premier", idsAt("premier", [18, 19, 20])],
-    ["championship", idsAt("championship", [22, 23, 24])],
-    ["league-one", idsAt("league-one", [21, 22, 23, 24])],
-    ["league-two", idsAt("league-two", [23, 24])],
-    ["national", idsAt("national", [21, 22, 23, 24])],
-    ["national-north", idsAt("national-north", [21, 22, 23, 24])],
-    ["national-south", idsAt("national-south", [21, 22, 23, 24])],
-  ]);
-
-  for (const [leagueId, ids] of promoted) {
-    for (const clubId of ids) getClub(career, clubId).leagueId = leagueId;
-  }
-  for (const [leagueIndex, league] of ENGLISH_LEAGUES.entries()) {
-    if (leagueIndex < 4) {
-      const down = relegated.get(league.id) ?? [];
-      for (const clubId of down) getClub(career, clubId).leagueId = ENGLISH_LEAGUES[leagueIndex + 1].id;
-    }
-  }
-
-  const nationalRelegated = relegated.get("national") ?? [];
-  const geographicallyNorth = nationalRelegated.map((id) => getClub(career, id)).filter((club) => /north|york|midland/i.test(club.region)).map((club) => club.id);
-  const northbound = [...geographicallyNorth.slice(0, 2), ...nationalRelegated.filter((id) => !geographicallyNorth.includes(id)).slice(0, Math.max(0, 2 - geographicallyNorth.length))];
-  const southbound = nationalRelegated.filter((id) => !northbound.includes(id)).slice(0, 2);
-  for (const clubId of northbound) getClub(career, clubId).leagueId = "national-north";
-  for (const clubId of southbound) getClub(career, clubId).leagueId = "national-south";
-
-  const replacementIds: string[] = [];
-  const feederPromoted = new Map<LeagueId, string[]>();
-  for (const leagueId of ["national-north", "national-south"] as const) {
-    const regionalLeagueId = leagueId === "national-north" ? "regional-north" : "regional-south";
-    for (const clubId of relegated.get(leagueId) ?? []) getClub(career, clubId).leagueId = regionalLeagueId;
-
-    // Promote on the feeder table and replenish its 24-team regional field
-    // after the four best clubs move up and the sixth-tier sides drop down.
-    const regionalTablePosition = new Map(getTable(career, regionalLeagueId).map((row, index) => [row.clubId, index]));
-    const regionalCandidates = career.clubs
-      .filter((club) => formerLeagues.get(club.id) === regionalLeagueId && club.leagueId === regionalLeagueId)
-      .map((club) => {
-        const seniors = career.players.filter((player) => player.clubId === club.id && player.age >= 18 && !player.retired);
-        const squadStrength = seniors.length ? seniors.reduce((total, player) => total + player.overall, 0) / seniors.length : 0;
-        return { club, score: club.reputation * 2 + squadStrength, tablePosition: regionalTablePosition.get(club.id) ?? Number.MAX_SAFE_INTEGER };
-      })
-      .sort((first, second) => first.tablePosition - second.tablePosition || second.score - first.score || first.club.name.localeCompare(second.club.name) || first.club.id.localeCompare(second.club.id));
-    const promotedFromRegion = regionalCandidates.slice(0, 4).map(({ club }) => club.id);
-    for (const clubId of promotedFromRegion) getClub(career, clubId).leagueId = leagueId;
-
-    const vacancies = Math.max(0, 4 - promotedFromRegion.length);
-    const promotedOrReplaced = [...promotedFromRegion];
-    for (let index = 0; index < vacancies; index += 1) {
-      const entrant = makeRegionalEntrant(career, leagueId, career.season + 1, promotedFromRegion.length + index);
-      career.clubs.push(entrant.club);
-      career.players.push(...entrant.players);
-      for (const person of [...(entrant.club.staff ?? []), ...(entrant.club.board ?? [])]) career.staffChanges![person.id] = entrant.club.id;
-      replacementIds.push(entrant.club.name);
-      promotedOrReplaced.push(entrant.club.id);
-    }
-    const currentFeederSize = career.clubs.filter((club) => club.leagueId === regionalLeagueId).length;
-    const feederVacancies = Math.max(0, leagueDefinition(regionalLeagueId).clubs - currentFeederSize);
-    for (let index = 0; index < feederVacancies; index += 1) {
-      const entrant = makeRegionalEntrant(career, leagueId, career.season + 1, index, true);
-      career.clubs.push(entrant.club);
-      career.players.push(...entrant.players);
-      for (const person of [...(entrant.club.staff ?? []), ...(entrant.club.board ?? [])]) career.staffChanges![person.id] = entrant.club.id;
-      replacementIds.push(entrant.club.name);
-    }
-    feederPromoted.set(leagueId, promotedOrReplaced);
-  }
-  for (const club of career.clubs) {
-    const oldLeagueId = formerLeagues.get(club.id);
-    if (!oldLeagueId || oldLeagueId === club.leagueId) continue;
-    const oldLeague = oldLeagueId.startsWith("regional-") ? "Regional Step 3" : leagueDefinition(oldLeagueId).name;
-    const newLeague = club.leagueId.startsWith("regional-") ? "Regional Step 3" : leagueDefinition(club.leagueId).name;
-    const oldTier = oldLeagueId.startsWith("regional-") ? 7 : leagueDefinition(oldLeagueId).tier;
-    const newTier = club.leagueId.startsWith("regional-") ? 7 : leagueDefinition(club.leagueId).tier;
-    const promotedUp = newTier < oldTier;
-    const year = 2026 + career.season - 1;
-    club.history ??= [];
-    club.history.push({ year, title: promotedUp ? "Promotion won" : "Relegation confirmed", detail: `${club.name} move from the ${oldLeague} to the ${newLeague} for the ${year + 1}â€“${String(year + 2).slice(-2)} season.` });
-  }
-  return { promoted, relegated, replacementIds, feederPromoted };
-}
-
-function applyWorldPromotionsAndRelegations(career: Career) {
-  const country = getClub(career).country;
-  if (!country || country === "England") return null;
-  const top = WORLD_LEAGUES.find((league) => league.country === country && league.tier === 1);
-  const second = WORLD_LEAGUES.find((league) => league.country === country && league.tier === 2);
-  if (!top || !second) return null;
-  const topTeams = career.clubs.filter((club) => club.leagueId === top.id);
-  const secondTeams = career.clubs.filter((club) => club.leagueId === second.id);
-  if (topTeams.length !== top.clubs || secondTeams.length !== second.clubs) return null;
-
-  const promotedIds = getTable(career, second.id).slice(0, second.promotionPlaces).map((row) => row.clubId);
-  const relegatedIds = getTable(career, top.id).slice(-top.relegationPlaces).map((row) => row.clubId);
-  for (const id of promotedIds) getClub(career, id).leagueId = top.id;
-  for (const id of relegatedIds) getClub(career, id).leagueId = second.id;
-
-  const year = 2026 + career.season - 1;
-  for (const id of [...promotedIds, ...relegatedIds]) {
-    const club = getClub(career, id);
-    club.history ??= [];
-    const promoted = promotedIds.includes(id);
-    club.history.push({
-      year,
-      title: promoted ? "Promotion won" : "Relegation confirmed",
-      detail: promoted
-        ? `${club.name} finish in a promotion place in the ${second.name} and move to the ${top.name} for ${year + 1}â€“${String(year + 2).slice(-2)}.`
-        : `${club.name} finish in a relegation place in the ${top.name} and move to the ${second.name} for ${year + 1}â€“${String(year + 2).slice(-2)}.`,
-    });
-  }
-  return { country, promotedIds, relegatedIds };
-}
-
-const PREMIER_LEAGUE_ELITE_SPEND = 2_000_000_000;
-const PREMIER_LEAGUE_ELITE_WEIGHTS = [1.16, 1.1, 1.05, 1, 0.94, 0.88];
-
-function premierLeagueTopSix(career: Career) {
-  return career.clubs.filter((club) => club.leagueId === "premier")
-    .sort((first, second) => second.reputation - first.reputation || first.id.localeCompare(second.id))
-    .slice(0, 6);
-}
-
-function fundPremierLeagueOwners(career: Career) {
-  const topSix = premierLeagueTopSix(career);
-  const weightTotal = PREMIER_LEAGUE_ELITE_WEIGHTS.reduce((sum, weight) => sum + weight, 0);
-  const allocations = new Map<string, number>();
-  topSix.forEach((club, index) => {
-    const allocation = Math.round(PREMIER_LEAGUE_ELITE_SPEND * PREMIER_LEAGUE_ELITE_WEIGHTS[index] / weightTotal);
-    allocations.set(club.id, allocation);
-    club.ownerWealth = Math.max(club.ownerWealth ?? 0, [18, 15, 12, 9, 7, 5][index] * 1_000_000_000);
-    club.balance += allocation;
-    club.transferBudget += allocation;
-    if (isManagedClub(career, club.id)) {
-      career.finance.unshift({ date: "01 Jul", label: "Premier League ownership transfer fund", amount: allocation });
-    }
-  });
-  for (const club of career.clubs.filter((item) => item.leagueId === "premier" && !allocations.has(item.id))) {
-    const investment = 22_000_000 + Math.round(club.reputation * 240_000);
-    club.ownerWealth = Math.max(club.ownerWealth ?? 0, 1_000_000_000);
-    club.balance += investment;
-    club.transferBudget += investment;
-  }
-  return allocations;
-}
-
-function weakestSeniorPosition(career: Career, club: Club) {
-  const slots: Record<Position, number> = { GK: 1, DEF: 4, MID: 4, FWD: 2 };
-  const senior = career.players.filter((player) => player.clubId === club.id && player.age >= 18 && (player.injuryWeeksRemaining ?? 0) === 0);
-  return (Object.keys(slots) as Position[]).sort((first, second) => {
-    const strength = (position: Position) => {
-      const players = senior.filter((player) => player.position === position).sort((a, b) => b.overall - a.overall).slice(0, slots[position]);
-      return players.reduce((sum, player) => sum + player.overall, 0) / slots[position];
-    };
-    return strength(first) - strength(second);
-  })[0];
-}
-
-function eliteTransferFee(player: { value: number }, remainingBudget: number, slotsLeft: number) {
-  const marketPrice = Math.round(player.value * 30 / 1_000_000) * 1_000_000;
-  const reserveForLater = Math.max(0, slotsLeft - 1) * 42_000_000;
-  return Math.min(marketPrice, Math.max(0, remainingBudget - reserveForLater));
-}
-
-function winterTransferFee(player: { value: number }, tier: number) {
-  const multipliers = [12, 4.5, 2.5, 1.5, 0.75, 0.55, 0.4];
-  return Math.round(player.value * (multipliers[Math.max(1, Math.min(7, tier)) - 1] ?? 0.4) / 1_000) * 1_000;
-}
-
-function findWorldRecruitmentTarget(
-  career: Career,
-  club: Club,
-  random: () => number,
-  usedPlayerIds: Set<string>,
-  preferredPosition: Position,
-  minimumOverall: number,
-  maximumOverall: number,
-  maximumFee: number,
-  price: (player: NonNullable<ReturnType<typeof getWorldPlayerDetails>>) => number,
-) {
-  const existingIds = new Set(career.players.map((player) => player.id));
-  const options: { player: NonNullable<ReturnType<typeof getWorldPlayerDetails>>; fee: number; score: number }[] = [];
-  for (let attempt = 0; attempt < 220; attempt += 1) {
-    const worldIndex = Math.floor(random() * WORLD_FIRST_TEAM_COUNT);
-    const candidate = getWorldPlayerDetails(`world-${String(worldIndex + 1).padStart(5, "0")}`);
-    if (!candidate || candidate.age < 18 || candidate.age > 31 || candidate.overall < minimumOverall || candidate.overall > maximumOverall) continue;
-    if (!candidate.clubId || candidate.clubId === club.id || (isManagedClub(career, candidate.clubId) && candidate.clubId === career.clubId) || existingIds.has(candidate.id) || usedPlayerIds.has(candidate.id)) continue;
-    const fee = price(candidate);
-    if (fee <= 0 || fee > maximumFee) continue;
-    const seller = career.clubs.find((item) => item.id === candidate.clubId);
-    if (seller && isManagedClub(career, seller.id)) continue;
-    const positionFit = candidate.position === preferredPosition ? 1 : 0;
-    const targetOverall = minimumOverall + Math.min(5, Math.round((maximumOverall - minimumOverall) * 0.45));
-    const ratingFit = Math.abs(candidate.overall - targetOverall);
-    const score = positionFit * 18 - ratingFit * 2.3 - Math.max(0, candidate.age - 26) * 0.45 + random() * 1.2;
-    options.push({ player: candidate, fee, score });
-  }
-  options.sort((first, second) => second.score - first.score || first.fee - second.fee || first.player.id.localeCompare(second.player.id));
-  return options[0] ?? null;
-}
-
-function completeAITransfer(career: Career, club: Club, source: NonNullable<ReturnType<typeof getWorldPlayerDetails>>, fee: number, date: string) {
-  const player = worldPlayerToPlayer(source);
-  const seller = source.clubId ? career.clubs.find((item) => item.id === source.clubId) : null;
-  const fromClubId = seller?.id ?? source.clubId;
-  const fromClubName = seller?.name ?? source.clubName;
-  if (seller) {
-    seller.balance += fee;
-    seller.transferBudget += Math.round(fee * 0.1);
-  }
-  club.balance -= fee;
-  club.transferBudget = Math.max(0, club.transferBudget - fee);
-  player.clubHistory ??= [];
-  player.clubHistory.forEach((record) => { if (record.toSeason === null) record.toSeason = Math.max(1, career.season - 1); });
-  player.clubId = club.id;
-  player.contractYears = 4;
-  player.contractRole = player.overall >= 78 ? "Star" : "Important";
-  player.wage = Math.max(player.wage, Math.round((player.overall * 1_350 + (player.overall >= 78 ? 12_000 : 4_000)) / 1_000) * 1_000);
-  player.value = fee;
-  player.morale = Math.min(90, Math.max(70, player.morale));
-  player.managerRapport = 70;
-  player.squadLevel = "First team";
-  player.clubHistory.push({ clubId: club.id, clubName: club.name, country: club.country, fromSeason: career.season, toSeason: null, squadLevel: "First team", appearances: 0, goals: 0, assists: 0, cleanSheets: 0 });
-  career.players.push(player);
-  const record: TransferRecord = { id: `ai-transfer-s${career.season}-${club.id}-${player.id}`, season: career.season, playerId: player.id, playerName: player.name, fromClubId, fromClubName, toClubId: club.id, toClubName: club.name, fee, date };
-  career.transferHistory!.push(record);
-  career.news.unshift({ id: record.id, date, headline: `${player.name} joins ${club.name}`, body: `${fromClubName} receive ${formatMoney(fee)} as ${club.name} add a ${player.overall}-rated ${player.position} to their first team.`, type: "transfer" });
-  return record;
-}
-
-function releaseAIFringePlayer(career: Career, club: Club, preferredPosition: Position) {
-  const loanedPlayerIds = new Set((career.playerLoans ?? []).filter((loan) => loan.status === "Active").map((loan) => loan.playerId));
-  const candidates = career.players.filter((player) => player.clubId === club.id && player.age >= 18
-    && player.id !== club.captainId && player.id !== club.viceCaptainId && !loanedPlayerIds.has(player.id));
-  candidates.sort((first, second) => {
-    const score = (player: Player) => player.overall - Math.max(0, player.age - 28) * 0.7 - player.wage / 10_000 + (player.position === preferredPosition ? -20 : 0);
-    return score(first) - score(second) || first.id.localeCompare(second.id);
-  });
-  const player = candidates[0];
-  if (!player) return null;
-  player.clubHistory ??= [];
-  player.clubHistory.forEach((record) => { if (record.clubId === club.id && record.toSeason === null) record.toSeason = Math.max(1, career.season - 1); });
-  player.clubHistory.push({ clubId: null, clubName: "Free agent", country: player.country ?? club.country, fromSeason: career.season, toSeason: null, squadLevel: player.squadLevel ?? "First team", appearances: 0, goals: 0, assists: 0, cleanSheets: 0 });
-  player.clubId = null;
-  player.contractYears = 0;
-  player.wage = 0;
-  player.contractRole = "Rotation";
-  player.morale = Math.min(70, player.morale);
-  player.managerRapport = 50;
-  career.news.unshift({ id: `ai-release-s${career.season}-${club.id}-${player.id}`, date: "01 Jul", headline: `${player.name} leaves ${club.name}`, body: `${club.name} release the ${player.position.toLowerCase()} as the manager reshapes the senior squad for the new season.`, type: "transfer" });
-  return player;
-}
-
-function trimAIEliteSquad(career: Career, club: Club, targetSize = 21) {
-  let seniorCount = career.players.filter((player) => player.clubId === club.id && player.age >= 18).length;
-  while (seniorCount > targetSize) {
-    const released = releaseAIFringePlayer(career, club, weakestSeniorPosition(career, club));
-    if (!released) break;
-    seniorCount -= 1;
-  }
-}
-
-function runSummerTransferWindow(career: Career) {
-  career.transferHistory ??= [];
-  const allocations = fundPremierLeagueOwners(career);
-  const eliteIds = new Set(allocations.keys());
-  const signedPlayers = new Set(career.players.map((player) => player.id));
-  let totalSpend = 0;
-  let topSixSignings = 0;
-  for (const club of premierLeagueTopSix(career)) {
-    if (isManagedClub(career, club.id)) continue;
-    trimAIEliteSquad(career, club);
-    let remaining = Math.min(allocations.get(club.id) ?? 0, club.transferBudget, club.balance);
-    const random = randomFrom(stableSeed(`${career.id}:${career.season}:${club.id}:elite-summer-market`));
-    for (let slot = 0; slot < 3 && remaining >= 42_000_000; slot += 1) {
-      const position = weakestSeniorPosition(career, club);
-      const target = findWorldRecruitmentTarget(career, club, random, signedPlayers, position, 72, 81, remaining, (player) => eliteTransferFee(player, remaining, 3 - slot));
-      if (!target) break;
-      const record = completeAITransfer(career, club, target.player, target.fee, "01 Jul");
-      signedPlayers.add(target.player.id);
-      remaining -= record.fee;
-      totalSpend += record.fee;
-      topSixSignings += 1;
-    }
-  }
-  simulateAITransferWindow(career, eliteIds);
-  refreshPlayerRelationships(career);
-  if (topSixSignings) {
-    career.news.unshift({ id: `elite-window-s${career.season}`, date: "01 Jul", headline: "Premier League's leading clubs reshape the market", body: `The leading six clubs have owner-backed funds totalling ${formatMoney(PREMIER_LEAGUE_ELITE_SPEND)}. Their AI recruitment has committed ${formatMoney(totalSpend)} across ${topSixSignings} summer signings; any remaining allocation stays available to the clubs.`, type: "transfer" });
-  }
-}
-
-function simulateAIWinterTransferWindow(career: Career) {
-  career.winterTransferSeasons ??= [];
-  if (career.winterTransferSeasons.includes(career.season)) return;
-  career.winterTransferSeasons.push(career.season);
-  const rescueFunds = [42_000_000, 8_000_000, 3_200_000, 1_800_000, 800_000, 500_000, 500_000];
-  const usedPlayers = new Set(career.players.map((player) => player.id));
-  let signingCount = 0;
-  let spend = 0;
-  for (const league of ENGLISH_LEAGUES) {
-    if (!league.relegationPlaces) continue;
-    const table = getTable(career, league.id);
-    const threatened = table.slice(-Math.min(league.relegationPlaces + 1, table.length));
-    for (const row of threatened) {
-      const club = career.clubs.find((item) => item.id === row.clubId);
-      if (!club) continue;
-      const tier = league.tier;
-      const rescue = rescueFunds[tier - 1] ?? 250_000;
-      club.balance += rescue;
-      club.transferBudget += rescue;
-      if (isManagedClub(career, club.id)) career.finance.unshift({ date: "01 Jan", label: "January survival transfer fund", amount: rescue });
-      if (isManagedClub(career, club.id)) continue;
-      const position = weakestSeniorPosition(career, club);
-      const baseTarget = Math.max(40, Math.min(76, club.reputation + (tier <= 2 ? 1 : -2)));
-      const random = randomFrom(stableSeed(`${career.id}:${career.season}:${club.id}:winter-rescue`));
-      const target = findWorldRecruitmentTarget(career, club, random, usedPlayers, position, Math.max(38, baseTarget - 8), Math.min(81, baseTarget + 5), Math.min(rescue, club.balance, club.transferBudget), (player) => winterTransferFee(player, tier));
-      if (!target) continue;
-      const record = completeAITransfer(career, club, target.player, target.fee, "01 Jan");
-      usedPlayers.add(target.player.id);
-      signingCount += 1;
-      spend += record.fee;
-    }
-  }
-  if (signingCount) {
-    career.news.unshift({ id: `winter-window-s${career.season}`, date: "01 Jan", headline: "Relegation-threatened clubs move early", body: `${signingCount} clubs in danger of dropping down add targeted reinforcements, spending ${formatMoney(spend)}. January remains far quieter than the summer window.`, type: "transfer" });
-  }
-}
-
-function simulateAITransferWindow(career: Career, clubsWithSummerBusiness = new Set<string>()) {
-  career.transferHistory ??= [];
-  const tradedClubs = new Set<string>();
-  const positionSlots: Record<Position, number> = { GK: 1, DEF: 4, MID: 4, FWD: 2 };
-  const seniorPlayersByClub = new Map<string, Player[]>();
-  for (const player of career.players) {
-    if (player.age < 18 || !player.clubId) continue;
-    const roster = seniorPlayersByClub.get(player.clubId) ?? [];
-    roster.push(player);
-    seniorPlayersByClub.set(player.clubId, roster);
-  }
-  const activeLoanPlayerIds = new Set((career.playerLoans ?? []).filter((loan) => loan.status === "Active").map((loan) => loan.playerId));
-  const teamStrength = (club: Club, position: Position) => {
-    const players = (seniorPlayersByClub.get(club.id) ?? []).filter((player) => player.position === position).sort((first, second) => second.overall - first.overall).slice(0, positionSlots[position]);
-    return players.length ? players.reduce((sum, player) => sum + player.overall, 0) / positionSlots[position] : 0;
-  };
-
-  for (const club of career.clubs) {
-    if (isManagedClub(career, club.id) || tradedClubs.has(club.id) || clubsWithSummerBusiness.has(club.id)) continue;
-    const roster = seniorPlayersByClub.get(club.id) ?? [];
-    const random = randomFrom(stableSeed(`${career.id}:${career.season}:${club.id}:recruitment`));
-    if (roster.length >= 21 || (roster.length >= 14 && random() > 0.22)) continue;
-    const weakestPosition = (Object.keys(positionSlots) as Position[]).sort((first, second) => teamStrength(club, first) - teamStrength(club, second))[0];
-    const weeklyWages = roster.reduce((sum, player) => sum + player.wage, 0);
-    const wageRoom = Math.max(0, club.wageBudget * 1.5 - weeklyWages);
-    const sellers = new Set(career.clubs.filter((seller) => seller.id !== club.id && !isManagedClub(career, seller.id) && !tradedClubs.has(seller.id) && (seniorPlayersByClub.get(seller.id)?.length ?? 0) > 17).map((seller) => seller.id));
-    const available = career.players.filter((player) => {
-      if (player.retired || player.age < 18 || (player.clubId && isManagedClub(career, player.clubId)) || player.clubId === club.id || activeLoanPlayerIds.has(player.id)) return false;
-      const seller = player.clubId && sellers.has(player.clubId);
-      const freeAgent = player.clubId === null || player.contractYears === 0;
-      if (!freeAgent && !seller) return false;
-      const fee = seller && player.contractYears > 0 ? Math.round(player.value * 0.28) : 0;
-      return player.wage <= wageRoom && fee <= club.transferBudget && player.overall <= club.reputation + 15;
-    });
-    const exactNeed = available.filter((player) => player.position === weakestPosition);
-    const shortlist = (exactNeed.length ? exactNeed : available).sort((first, second) => second.overall + second.potential * 0.12 - (first.overall + first.potential * 0.12));
-    const signing = shortlist[0];
-    if (!signing) continue;
-
-    const seller = signing.clubId ? career.clubs.find((entry) => entry.id === signing.clubId) ?? null : null;
-    const fee = seller && signing.contractYears > 0 ? Math.round(signing.value * 0.28) : 0;
-    const fromClubId = seller?.id ?? null;
-    const fromClubName = seller?.name ?? "Free agent";
-    if (seller && fee > 0) {
-      seller.balance += fee;
-      seller.transferBudget += Math.round(fee * 0.12);
-      club.balance -= fee;
-      club.transferBudget = Math.max(0, club.transferBudget - fee);
-      tradedClubs.add(seller.id);
-    }
-    signing.clubHistory ??= [];
-    signing.clubHistory.forEach((record) => { if (record.toSeason === null) record.toSeason = career.season - 1; });
-    signing.clubId = club.id;
-    signing.contractYears = 2 + Math.floor(random() * 3);
-    signing.wage = Math.min(Math.max(signing.wage, Math.round(signing.overall * 30)), Math.max(500, wageRoom));
-    signing.morale = Math.min(88, Math.max(signing.morale, 68));
-    signing.clubHistory.push({ clubId: club.id, clubName: club.name, country: club.country, fromSeason: career.season, toSeason: null, squadLevel: signing.squadLevel ?? squadLevelForAge(signing.age), appearances: 0, goals: 0, assists: 0, cleanSheets: 0 });
-    const transfer: TransferRecord = { id: `ai-transfer-s${career.season}-${club.id}-${signing.id}`, season: career.season, playerId: signing.id, playerName: signing.name, fromClubId, fromClubName, toClubId: club.id, toClubName: club.name, fee, date: "01 Jul" };
-    career.transferHistory.push(transfer);
-    tradedClubs.add(club.id);
-    career.news.unshift({ id: transfer.id, date: transfer.date, headline: `${signing.name} joins ${club.name}`, body: `${fromClubId ? `${fromClubName} agree a ${formatMoney(fee)} fee` : "The free agent signs"} as ${club.name} strengthen their ${weakestPosition.toLowerCase()} options.`, type: "transfer" });
-  }
-
-  // Keep AI squads viable after contracts, retirements and promotion movement.
-  // Without an adequate free-agent class, every unattended club slowly empties
-  // and the human player ends up winning by default after a few seasons.
-  const rosterTargets: Record<Position, number> = { GK: 2, DEF: 5, MID: 6, FWD: 5 };
-  let generatedSignings = 0;
-  for (const club of career.clubs) {
-    if (isManagedClub(career, club.id)) continue;
-    const roster = career.players.filter((player) => player.clubId === club.id && player.age >= 18);
-    const counts = Object.fromEntries((Object.keys(rosterTargets) as Position[]).map((position) => [position, roster.filter((player) => player.position === position).length])) as Record<Position, number>;
-    const vacancies = Math.max(0, 18 - roster.length);
-    if (!vacancies) continue;
-    const random = randomFrom(stableSeed(`${career.id}:${career.season}:${club.id}:academy-free-agents`));
-    const tier = leagueDefinition(club.leagueId).tier;
-    const economy = leagueEconomy(tier);
-    const base = playerRatingBase(club.reputation, tier);
-    let weeklyPlayerWages = roster.reduce((sum, player) => sum + player.wage, 0);
-    for (let slot = 0; slot < vacancies; slot += 1) {
-      const position = (Object.keys(rosterTargets) as Position[]).sort((first, second) => (counts[first] - rosterTargets[first]) - (counts[second] - rosterTargets[second]))[0];
-      const playerId = `regen-s${career.season}-${club.id}-${slot + 1}`;
-      const player = createPlayer(playerId, club.id, position, base - 1, random, club.country, domesticNationalityShare(club.country, tier, club.reputation));
-      player.age = 18 + Math.floor(random() * 13);
-      player.contractYears = 2 + Math.floor(random() * 3);
-      player.wage = Math.round(player.wage * economy.playerWageMultiplier / 50) * 50;
-      const remainingWageRoom = Math.max(600, club.wageBudget * 0.96 - weeklyPlayerWages);
-      player.wage = Math.min(player.wage, Math.max(600, Math.round(remainingWageRoom / Math.max(1, vacancies - slot) / 50) * 50));
-      player.value = calculatePlayerMarketValue(player.overall, player.potential, player.age);
-      player.clubHistory = [{ clubId: club.id, clubName: club.name, country: club.country, fromSeason: career.season, toSeason: null, squadLevel: "First team", appearances: 0, goals: 0, assists: 0, cleanSheets: 0 }];
-      player.morale = 64 + Math.floor(random() * 18);
-      refreshPlayerProfile(player, career.season);
-      career.players.push(player);
-      counts[position] += 1;
-      weeklyPlayerWages += player.wage;
-      generatedSignings += 1;
-      career.transferHistory.push({ id: `ai-free-agent-s${career.season}-${club.id}-${slot + 1}`, season: career.season, playerId: player.id, playerName: player.name, fromClubId: null, fromClubName: "Free agent", toClubId: club.id, toClubName: club.name, fee: 0, date: "01 Jul" });
-    }
-  }
-  if (generatedSignings) career.news.unshift({ id: `ai-recruitment-s${career.season}`, date: "01 Jul", headline: "Clubs replenish their first-team squads", body: `${generatedSignings} free agents join clubs across the leagues as teams replace players who retired or left at the end of their contracts.`, type: "transfer" });
-}
-
-function seasonPerformanceScore(player: Player) {
-  const stats = player.seasonStats ?? emptyPlayerStats();
-  return stats.goals * 5 + stats.assists * 3 + stats.cleanSheets * 2 + stats.appearances + Math.round(player.overall * 0.15);
-}
-
-function retirementChance(age: number, careerInjuryWeeks: number) {
-  const ageChance = age < 33 ? 0 : age === 33 ? 0.08 : age === 34 ? 0.22 : age === 35 ? 0.42 : age === 36 ? 0.68 : age === 37 ? 0.84 : age === 38 ? 0.93 : age === 39 ? 0.98 : 1;
-  const injuryChance = age >= 25 && careerInjuryWeeks >= 65
-    ? Math.min(age < 33 ? 0.18 : 0.2, (careerInjuryWeeks - 64) * 0.003)
-    : 0;
-  return Math.min(1, ageChance + injuryChance);
-}
-
-function moveExpiredVeteransDown(career: Career) {
-  career.transferHistory ??= [];
-  for (const player of career.players) {
-    if (player.retired || player.age < 34 || player.contractYears > 0 || !player.clubId || isManagedClub(career, player.clubId)) continue;
-    const previousClub = career.clubs.find((club) => club.id === player.clubId);
-    if (!previousClub) continue;
-    const previousTier = leagueDefinition(previousClub.leagueId).tier;
-    const destination = career.clubs
-      .filter((club) => club.id !== previousClub.id && leagueDefinition(club.leagueId).tier > previousTier)
-      .filter((club) => career.players.filter((squadMember) => squadMember.clubId === club.id && squadMember.age >= 18).length < 24)
-      .sort((first, second) => {
-        const firstTier = leagueDefinition(first.leagueId).tier;
-        const secondTier = leagueDefinition(second.leagueId).tier;
-        const firstCountryPenalty = first.country === previousClub.country ? 0 : 10;
-        const secondCountryPenalty = second.country === previousClub.country ? 0 : 10;
-        return firstTier - secondTier || firstCountryPenalty - secondCountryPenalty || second.reputation - first.reputation || first.id.localeCompare(second.id);
-      })[0];
-    if (!destination) continue;
-    player.clubHistory ??= [];
-    player.clubHistory.forEach((record) => { if (record.clubId === previousClub.id && record.toSeason === null) record.toSeason = career.season - 1; });
-    player.clubId = destination.id;
-    player.contractYears = 1;
-    delete player.contractTerms;
-    player.contractRole = "Rotation";
-    player.squadLevel = "First team";
-    player.wage = Math.min(player.wage, Math.max(300, Math.round(player.overall * 22 / 50) * 50));
-    player.morale = Math.min(76, Math.max(48, player.morale));
-    player.managerRapport = 58;
-    player.clubHistory.push({ clubId: destination.id, clubName: destination.name, country: destination.country, fromSeason: career.season, toSeason: null, squadLevel: "First team", appearances: 0, goals: 0, assists: 0, cleanSheets: 0 });
-    const record: TransferRecord = { id: `veteran-move-s${career.season}-${player.id}`, season: career.season, playerId: player.id, playerName: player.name, fromClubId: previousClub.id, fromClubName: previousClub.name, toClubId: destination.id, toClubName: destination.name, fee: 0, date: "01 Jul" };
-    career.transferHistory.push(record);
-    career.news.unshift({ id: record.id, date: record.date, headline: `${player.name} moves down a division`, body: `The ${player.age}-year-old leaves ${previousClub.name} for ${destination.name} on a one-year deal, keeping their playing career going at a lower level.`, type: "transfer", relatedPlayerIds: [player.id], relatedClubIds: [previousClub.id, destination.id] });
-  }
-}
-
-export function calculateSeasonAwards(career: Career, season = career.season): SeasonAward[] {
-  const clubById = new Map(career.clubs.map((club) => [club.id, club]));
-  const eligible = career.players.filter((player) => player.age >= 16 && player.clubId && clubById.has(player.clubId) && (player.seasonStats?.appearances ?? 0) >= 10);
-  const awards: SeasonAward[] = [];
-  const addAward = (award: SeasonAwardName, leagueId: string, leagueName: string, player: Player) => {
-    const club = clubById.get(player.clubId!)!;
-    const stats = player.seasonStats ?? emptyPlayerStats();
-    awards.push({
-      id: `${season}-${leagueId}-${award.toLowerCase().replaceAll(" ", "-")}-${player.id}`,
-      season,
-      award,
-      leagueId,
-      leagueName,
-      playerId: player.id,
-      playerName: player.name,
-      clubId: club.id,
-      clubName: club.name,
-      appearances: stats.appearances,
-      goals: stats.goals,
-      assists: stats.assists,
-      cleanSheets: stats.cleanSheets,
-      performanceScore: seasonPerformanceScore(player),
-    });
-  };
-  const bestPerformance = (players: Player[]) => [...players].sort((first, second) => seasonPerformanceScore(second) - seasonPerformanceScore(first) || (second.seasonStats?.goals ?? 0) - (first.seasonStats?.goals ?? 0) || (second.seasonStats?.assists ?? 0) - (first.seasonStats?.assists ?? 0) || first.name.localeCompare(second.name) || first.id.localeCompare(second.id))[0];
-
-  for (const leagueId of [...new Set(career.clubs.map((club) => club.leagueId))].sort()) {
-    const leagueClubs = new Set(career.clubs.filter((club) => club.leagueId === leagueId).map((club) => club.id));
-    const leaguePlayers = eligible.filter((player) => player.clubId && leagueClubs.has(player.clubId));
-    if (!leaguePlayers.length) continue;
-    const leagueName = leagueDefinition(leagueId).name;
-    const playerOfTheSeason = bestPerformance(leaguePlayers);
-    if (playerOfTheSeason) addAward("Player of the Season", leagueId, leagueName, playerOfTheSeason);
-    const topScorer = [...leaguePlayers].filter((player) => (player.seasonStats?.goals ?? 0) > 0).sort((first, second) => (second.seasonStats?.goals ?? 0) - (first.seasonStats?.goals ?? 0) || (second.seasonStats?.assists ?? 0) - (first.seasonStats?.assists ?? 0) || (second.seasonStats?.appearances ?? 0) - (first.seasonStats?.appearances ?? 0) || first.name.localeCompare(second.name))[0];
-    if (topScorer) addAward("Top Scorer", leagueId, leagueName, topScorer);
-    const youngPlayer = bestPerformance(leaguePlayers.filter((player) => player.age <= 21));
-    if (youngPlayer) addAward("Young Player of the Season", leagueId, leagueName, youngPlayer);
-  }
-  const worldWinner = bestPerformance(eligible);
-  if (worldWinner) addAward("World Player of the Year", "career-world", "Active career leagues", worldWinner);
-  return awards;
-}
-
-export function beginNextSeason(career: Career): Career {
-  if (!isSeasonComplete(career)) return career;
-  const next: Career = structuredClone(career);
-  const managedClubId = next.unemployed ? null : next.clubId;
-  const finishedSeason = next.season;
-  const seasonAwards = calculateSeasonAwards(next, finishedSeason);
-  next.awardHistory = [...(next.awardHistory ?? []), ...seasonAwards];
-  const table = getTable(next, getClub(next).leagueId);
-  const oldLeague = getCurrentLeague(next);
-  const row = table.find((entry) => entry.clubId === next.clubId)!;
-  const finalPosition = table.findIndex((entry) => entry.clubId === next.clubId) + 1;
-  const finalTables = new Map([...new Set(next.clubs.map((club) => club.leagueId))].map((leagueId) => [leagueId, getTable(next, leagueId)]));
-  for (const supporterClub of next.clubs) {
-    const leagueTable = finalTables.get(supporterClub.leagueId) ?? [];
-    const position = leagueTable.findIndex((entry) => entry.clubId === supporterClub.id) + 1;
-    advanceSupporterGenerations(supporterClub, position > 0 && position <= supporterClub.targetPosition);
-  }
-  reviewOwnershipSeason(next, finishedSeason, finalTables);
-  if (managedClubId) next.matchArchive = [...(next.matchArchive ?? []), ...next.fixtures.filter((fixture) => fixture.played && (fixture.homeClubId === managedClubId || fixture.awayClubId === managedClubId)), ...(next.domesticCupFixtures ?? []).filter((fixture) => fixture.played && (fixture.homeClubId === managedClubId || fixture.awayClubId === managedClubId)), ...(next.continentalFixtures ?? []).filter((fixture) => fixture.played && (fixture.homeClubId === managedClubId || fixture.awayClubId === managedClubId))];
-  if (managedClubId) next.history.unshift({
-    season: next.season,
-    club: getClub(next).name,
-    clubId: next.clubId,
-    leagueId: oldLeague.id,
-    leagueName: oldLeague.name,
-    position: finalPosition,
-    points: row.points,
-    wins: row.wins,
-    draws: row.draws,
-    losses: row.losses,
-    goalsFor: row.goalsFor,
-    goalsAgainst: row.goalsAgainst,
-  });
-  const managerAppointment = activeManagerCareerAppointment(next);
-  if (managerAppointment) managerAppointment.seasons.push({
-    season: finishedSeason,
-    leagueId: oldLeague.id,
-    leagueName: oldLeague.name,
-    position: finalPosition,
-    clubCount: oldLeague.clubs,
-    points: row.points,
-    wins: row.wins,
-    draws: row.draws,
-    losses: row.losses,
-    champion: finalPosition === 1,
-    promoted: false,
-    relegated: false,
-    recordTracked: true,
-  });
-  const previousLeagueByClub = new Map(next.clubs.map((club) => [club.id, club.leagueId]));
-  const previousLeagueTierByClub = new Map(next.clubs.map((club) => [club.id, leagueDefinition(club.leagueId).tier]));
-  applyEnglishPromotionsAndRelegations(next);
-  const worldMovement = applyWorldPromotionsAndRelegations(next);
-  const activeWorldCountries = new Set(next.clubs
-    .filter((club) => club.country !== "England" && WORLD_LEAGUES.some((league) => league.id === club.leagueId))
-    .map((club) => club.country));
-  const backgroundWorldSeason = simulateBackgroundWorldSeason(finishedSeason, activeWorldCountries, next.worldLeagueOverrides ?? {});
-  next.worldLeagueOverrides = backgroundWorldSeason.overrides;
-  next.worldLeagueHistory = [...(next.worldLeagueHistory ?? []).filter((summary) => !(summary.season === finishedSeason && !activeWorldCountries.has(WORLD_COUNTRIES[summary.countryIndex]?.country ?? ""))), ...backgroundWorldSeason.summaries];
-  next.leagueHistory ??= [];
-  const activeLeagueDefinitions = [...ENGLISH_LEAGUES, ...ENGLISH_REGIONAL_FEEDERS, ...WORLD_LEAGUES]
-    .filter((league) => finalTables.has(league.id) && (finalTables.get(league.id)?.length ?? 0) > 0);
-  for (const league of activeLeagueDefinitions) {
-    const clubsInFinishedLeague = finalTables.get(league.id) ?? [];
-    const promotedClubIds = clubsInFinishedLeague
-      .filter((row) => previousLeagueByClub.get(row.clubId) === league.id && leagueDefinition(getClub(next, row.clubId).leagueId).tier < league.tier)
-      .map((row) => row.clubId);
-    const relegatedClubIds = clubsInFinishedLeague
-      .filter((row) => previousLeagueByClub.get(row.clubId) === league.id && leagueDefinition(getClub(next, row.clubId).leagueId).tier > league.tier)
-      .map((row) => row.clubId);
-    const promoted = new Set(promotedClubIds);
-    const relegated = new Set(relegatedClubIds);
-    const archivedTable = (finalTables.get(league.id) ?? []).map((row, index): ClubArchiveSeason => ({
-      season: finishedSeason,
-      club: row.club,
-      clubId: row.clubId,
-      leagueId: league.id,
-      leagueName: league.name,
-      position: index + 1,
-      points: row.points,
-      wins: row.wins,
-      draws: row.draws,
-      losses: row.losses,
-      played: row.played,
-      goalsFor: row.goalsFor,
-      goalsAgainst: row.goalsAgainst,
-      promoted: promoted.has(row.clubId),
-      relegated: relegated.has(row.clubId),
-    }));
-    const tableIndexByClubId = new Map(archivedTable.flatMap((row, index) => row.clubId ? [[row.clubId, index] as const] : []));
-    const results = next.fixtures
-      .filter((fixture) => fixture.leagueId === league.id && fixture.played && fixture.homeGoals !== null && fixture.awayGoals !== null)
-      .flatMap((fixture): LeagueSeasonResult[] => {
-        const homeClubIndex = tableIndexByClubId.get(fixture.homeClubId);
-        const awayClubIndex = tableIndexByClubId.get(fixture.awayClubId);
-        return homeClubIndex === undefined || awayClubIndex === undefined ? [] : [[fixture.round, homeClubIndex, awayClubIndex, fixture.homeGoals!, fixture.awayGoals!]];
-      })
-      .sort((first, second) => first[0] - second[0] || first[1] - second[1] || first[2] - second[2]);
-    next.leagueHistory.push({ season: finishedSeason, leagueId: league.id, leagueName: league.name, country: league.country, table: archivedTable, results, records: deriveLeagueSeasonRecordBook(archivedTable, results), promotedClubIds: [...promotedClubIds], relegatedClubIds: [...relegatedClubIds] });
-  }
-  const retirementRandom = randomFrom(stableSeed(`${next.id}:${next.season + 1}:retirements`));
-  next.internationalArchive = [...(next.internationalArchive ?? []), ...(next.internationalFixtures ?? []).filter((fixture) => fixture.played)];
-  next.season += 1;
-  next.round = 1;
-  next.calendarDate = `${2026 + next.season - 1}-07-01`;
-  for (const pathwayClub of next.clubs) {
-    const annualPathwayCost = getLocalFootballPathwayEffects(pathwayClub).annualCost;
-    if (annualPathwayCost <= 0) continue;
-    if (pathwayClub.balance >= annualPathwayCost) {
-      pathwayClub.balance -= annualPathwayCost;
-      pathwayClub.localPathwaysFundedSeason = next.season;
-      if (isManagedClub(next, pathwayClub.id)) next.finance.unshift({ date: "01 Jul", label: "Local football programme delivery", amount: -annualPathwayCost });
-    } else {
-      delete pathwayClub.localPathwaysFundedSeason;
-      if (isManagedClub(next, pathwayClub.id)) next.news.unshift({ id: `pathways-paused-s${next.season}`, date: "01 Jul", headline: "Local youth programmes need renewed funding", body: `The club could not cover ${formatMoney(annualPathwayCost)} in annual delivery costs. School, affiliate and community pathways are paused for this season; fund a programme upgrade when finances allow to restart them.`, type: "club", urgent: true });
-    }
-  }
-  advanceStaffMentorship(next);
-  if (next.managerLeave?.status === "active") next.managerLeave = { ...next.managerLeave, status: "completed", message: "Your leave has ended as the new season begins." };
-  settleDuePlayerLoans(next);
-  const userContractDepartures: string[] = [];
-  const retiredNames: string[] = [];
-  const newlyRetired: Player[] = [];
-  const aiPayroll = new Map<string, number>();
-  const playersByClubForDevelopment = new Map<string, Player[]>();
-  for (const player of next.players) {
-    if (!player.clubId) continue;
-    const roster = playersByClubForDevelopment.get(player.clubId) ?? [];
-    roster.push(player);
-    playersByClubForDevelopment.set(player.clubId, roster);
-    if (player.age >= 18) aiPayroll.set(player.clubId, (aiPayroll.get(player.clubId) ?? 0) + player.wage);
-  }
-  const standardsByDevelopmentClub = new Map(next.clubs.map((club) => [club.id, getClubProfessionalStandards(next, club.id, playersByClubForDevelopment)]));
-  const localPathwayEffectsByDevelopmentClub = new Map(next.clubs.map((club) => [club.id, getLocalFootballPathwayEffects(club, next.season)]));
-  for (const player of next.players) {
-    player.age += 1;
-    player.leadership = leadershipForPlayer(player.id, player.age, player.personality);
-    const ageLevel = squadLevelForAge(player.age);
-    const pathwayOrder: SquadLevel[] = ["Foundation", "Academy", "U16", "U18", "Reserves", "First team"];
-    if (!player.squadLevel || pathwayOrder.indexOf(ageLevel) > pathwayOrder.indexOf(player.squadLevel)) player.squadLevel = ageLevel;
-    if (player.clubId && !isManagedClub(next, player.clubId) && player.age >= 18 && player.contractYears <= 1) {
-      const club = next.clubs.find((item) => item.id === player.clubId);
-      const payroll = aiPayroll.get(player.clubId) ?? 0;
-      const rapport = player.managerRapport ?? 58;
-      const ambitionGap = Math.max(0, player.overall - Math.round((club?.reputation ?? 0) * 0.6));
-      const ageRisk = Math.max(0, player.age - 30) * 0.06;
-      const renewalChance = Math.max(0.18, Math.min(0.95, 0.76
-        + ((club?.boardTrust ?? 50) - 50) * 0.003
-        + (player.morale - 60) * 0.002
-        + (rapport - 55) * 0.002
-        - ambitionGap * 0.0014
-        - ageRisk
-        - Math.max(0, payroll - (club?.wageBudget ?? 0)) * 0.000002));
-      const renewalRandom = randomFrom(stableSeed(`${next.id}:${next.season}:renewal:${player.id}`));
-      const veteranRenewalLimit = player.age >= 34 ? 0 : player.age >= 33 ? 0.48 : 1;
-      if (renewalRandom() < Math.min(renewalChance, veteranRenewalLimit)) player.contractYears = 2 + Math.floor(renewalRandom() * 3);
-    }
-    const contractTerms = player.contractTerms;
-    const contractClub = contractTerms ? next.clubs.find((club) => club.id === contractTerms.clubId) : null;
-    if (contractTerms && contractClub && player.contractYears > 0) {
-      if (player.contractYears > 1 && contractTerms.annualWageRisePercent > 0) {
-        player.wage = Math.round(player.wage * (1 + contractTerms.annualWageRisePercent / 100) / 10) * 10;
-      }
-      const previousTier = previousLeagueTierByClub.get(contractClub.id);
-      const newTier = leagueDefinition(contractClub.leagueId).tier;
-      if (previousTier !== undefined && newTier > previousTier && contractTerms.relegationWageDropPercent > 0) {
-        const previousWage = player.wage;
-        player.wage = Math.round(player.wage * (1 - contractTerms.relegationWageDropPercent / 100) / 10) * 10;
-        if (isManagedClub(next, contractClub.id) && player.wage < previousWage) next.news.unshift({ id: `contract-relegation-clause-${next.season}-${player.id}`, date: "01 Jul", headline: `${player.name}'s relegation clause takes effect`, body: `The player's weekly wage falls from ${formatMoney(previousWage, true)} to ${formatMoney(player.wage, true)} under the agreed ${contractTerms.relegationWageDropPercent}% reduction.`, type: "club" });
-      }
-      if (contractTerms.loyaltyBonus > 0 && contractTerms.loyaltyPaidThroughSeason < finishedSeason) {
-        contractClub.balance -= contractTerms.loyaltyBonus;
-        contractTerms.loyaltyPaidThroughSeason = finishedSeason;
-        if (isManagedClub(next, contractClub.id)) next.finance.unshift({ date: "01 Jul", label: `Loyalty payment Â· ${player.name}`, amount: -contractTerms.loyaltyBonus });
-      }
-    }
-    player.contractYears = Math.max(0, player.contractYears - 1);
-    player.yellowCardsThisSeason = 0;
-    player.seasonStats = emptyPlayerStats();
-    const developmentRandom = randomFrom(stableSeed(`${next.id}:${next.season}:development:${player.id}`));
-    const developmentClub = player.clubId ? next.clubs.find((club) => club.id === player.clubId) : null;
-    const coaches = (developmentClub?.staff ?? []).filter((person) => ["First-Team Manager", "Assistant Manager", "First-Team Coach", "Fitness Coach", "Goalkeeping Coach"].includes(person.role));
-    const coachAbility = coaches.length ? coaches.reduce((sum, person) => sum + person.ability, 0) / coaches.length : 45;
-    const ageGrowth = player.age <= 12 ? 0.78 : player.age <= 17 ? 0.72 : player.age <= 22 ? 0.56 : player.age <= 25 ? 0.34 : player.age <= 28 ? 0.14 : 0;
-    const focusGrowth = player.trainingFocus === "Rest" ? -0.15 : ["Technical", "Tactical", "Physical", "Finishing", "Goalkeeping", "Fundamentals"].includes(player.trainingFocus) ? 0.1 : 0;
-    const annualCulture = standardsByDevelopmentClub.get(developmentClub?.id ?? "");
-    const annualProfessionalism = 0.9 + (player.professionalism ?? professionalismForPlayer(player.id, player.personality)) / 500;
-    const localPathwayGrowth = player.age <= 15 ? (localPathwayEffectsByDevelopmentClub.get(developmentClub?.id ?? "")?.earlyGrowthMultiplier ?? 1) : 1;
-    const annualDevelopmentChance = Math.max(0, Math.min(0.94, (ageGrowth + (coachAbility - 50) * 0.002 + ((developmentClub?.trainingLevel ?? 1) - 1) * 0.025 + focusGrowth) * (annualCulture?.trainingMultiplier ?? 1) * annualProfessionalism * localPathwayGrowth));
-    if (player.age <= 28 && player.overall < player.potential && developmentRandom() < annualDevelopmentChance) player.overall += 1;
-    if (player.age >= 29) player.overall = Math.max(35, player.overall - (player.age >= 35 ? 2 : 1));
-    const retirementRisk = retirementChance(player.age, player.careerInjuryWeeks ?? 0);
-    if (retirementRisk > 0 && retirementRandom() < retirementRisk) {
-      const lastClubId = player.clubId ?? player.clubHistory?.filter((record) => record.clubId).at(-1)?.clubId ?? null;
-      player.clubHistory?.forEach((record) => { if (record.clubId === player.clubId && record.toSeason === null) record.toSeason = next.season - 1; });
-      if (lastClubId) player.retiredFromClubId = lastClubId;
-      player.clubId = null;
-      player.retired = true;
-      delete player.contractTerms;
-      retiredNames.push(player.name);
-      newlyRetired.push(player);
-      next.retiredPlayerIds ??= [];
-      next.retiredPlayerIds.push(player.id);
-    } else if (player.age >= 18 && player.clubId && player.contractYears === 0 && !(player.age >= 34 && !isManagedClub(next, player.clubId))) {
-      const previousClubId = player.clubId;
-      player.clubHistory?.forEach((record) => { if (record.clubId === player.clubId && record.toSeason === null) record.toSeason = next.season - 1; });
-      player.clubId = null;
-      delete player.contractTerms;
-      if (isManagedClub(next, previousClubId)) userContractDepartures.push(player.name);
-    }
-    player.attributes = profileAttributes(player.id, player.overall, player.position, player.attributeGrowth);
-    if (player.age < 21) {
-      const latest = player.academyHistory?.at(-1);
-      if (latest && latest.squadLevel !== ageLevel) player.academyHistory!.push({ season: next.season, age: player.age, squadLevel: ageLevel, academyLevel: getClub(next, player.clubId ?? next.clubId).academyLevel });
-    }
-  }
-  moveExpiredVeteransDown(next);
-  for (const player of next.players) {
-    if (player.retired || player.age < 34 || player.contractYears > 0 || !player.clubId || isManagedClub(next, player.clubId)) continue;
-    const previousClubId = player.clubId;
-    player.clubHistory?.forEach((record) => { if (record.clubId === previousClubId && record.toSeason === null) record.toSeason = next.season - 1; });
-    player.clubId = null;
-    player.wage = 0;
-    delete player.contractTerms;
-  }
-  const formerPlayerAppointments: { playerId: string; name: string; clubId: string; role: StaffRole }[] = [];
-  const coachesByRetiringClub = new Map<string, Player[]>();
-  for (const player of newlyRetired) {
-    const clubId = player.retiredFromClubId;
-    if (!clubId || (player.careerStats?.appearances ?? 0) < 300 || (player.leadership ?? 0) < 70) continue;
-    const candidates = coachesByRetiringClub.get(clubId) ?? [];
-    candidates.push(player);
-    coachesByRetiringClub.set(clubId, candidates);
-  }
-  for (const [clubId, candidates] of coachesByRetiringClub) {
-    const retiringClub = next.clubs.find((item) => item.id === clubId);
-    if (!retiringClub) continue;
-    const candidate = candidates.sort((first, second) => second.overall - first.overall || (second.leadership ?? 0) - (first.leadership ?? 0))[0];
-    const alreadyAppointed = (retiringClub.staff ?? []).some((member) => member.formerPlayerId === candidate.id);
-    if (!candidate || alreadyAppointed) continue;
-    const managerChance = stableSeed(`${candidate.id}:former-manager-route`) % 100;
-    const becomesManager = !career.ownershipCareer && !isManagedClub(next, retiringClub.id)
-      && candidate.age <= 42 && candidate.overall >= 80 && (candidate.leadership ?? 0) >= 85 && managerChance < 8;
-    const assistantChance = stableSeed(`${candidate.id}:assistant-coach-route`) % 100;
-    const role: StaffRole = becomesManager ? "First-Team Manager" : candidate.position === "GK" ? "Goalkeeping Coach" : assistantChance < 14 && (candidate.leadership ?? 0) >= 78 ? "Assistant Manager" : "First-Team Coach";
-    if (role !== "First-Team Manager" && (retiringClub.staff ?? []).length >= 12) continue;
-    const focus = role === "First-Team Manager" ? "First-team leadership and tactical preparation" : role === "Assistant Manager" ? "Player leadership and match preparation" : candidate.position === "GK" ? "Goalkeeper distribution and shot stopping"
-      : candidate.position === "DEF" ? "Defensive organisation"
-        : candidate.position === "MID" ? "Passing patterns and midfield play"
-          : "Finishing and attacking movement";
-    const ability = Math.max(45, Math.min(88, Math.round(38 + candidate.overall * 0.32 + (candidate.leadership ?? 50) * 0.2)));
-    const mentor = role === "First-Team Manager" ? null : chooseStaffMentor(retiringClub.staff ?? [], role);
-    const tacticalIdea = isManagedClub(next, retiringClub.id) ? safeFootballStyle(next.style) : retiringClub.aiTactics?.style ?? retiringClub.dna?.tacticalIdentity ?? "Possession";
-    const appointee: StaffMember = {
-      id: `former-player-staff-${candidate.id}`,
-      formerPlayerId: candidate.id,
-      ...(mentor ? { mentorStaffId: mentor.id, mentorshipStartedSeason: next.season, mentorshipProgress: 0, mentorshipIdea: tacticalIdea } : {}),
-      name: candidate.name,
-      role,
-      age: candidate.age,
-      nationality: candidate.nationality ?? retiringClub.country,
-      region: retiringClub.region,
-      experience: Math.max(3, candidate.age - 18),
-      ability,
-      wage: Math.round((250 + ability * 12 + retiringClub.reputation * 4) / 50) * 50,
-      focus,
-      clubId: retiringClub.id,
-      clubName: retiringClub.name,
-    };
-    retiringClub.staff ??= [];
-    if (role === "First-Team Manager") {
-      const outgoing = retiringClub.staff.find((member) => member.role === "First-Team Manager");
-      retiringClub.staff = retiringClub.staff.filter((member) => member.role !== "First-Team Manager");
-      if (outgoing) {
-        next.staffChanges ??= {};
-        next.staffChanges[outgoing.id] = null;
-      }
-      retiringClub.staff.push(appointee);
-      next.staffChanges ??= {};
-      next.staffChanges[appointee.id] = retiringClub.id;
-      const appointment: AIManagerChange = {
-        id: `former-player-manager-${next.season}-${retiringClub.id}-${candidate.id}`,
-        clubId: retiringClub.id,
-        clubName: retiringClub.name,
-        outgoingManagerId: outgoing?.id ?? "vacant-manager-post",
-        outgoingManagerName: outgoing?.name ?? "Vacant post",
-        incomingManagerId: appointee.id,
-        incomingManagerName: appointee.name,
-        season: next.season,
-        round: next.round,
-        reason: `the club appoints former player ${candidate.name} after retirement`,
-      };
-      next.managerHistory ??= [];
-      next.managerHistory.unshift(appointment);
-      retiringClub.aiTactics ??= createAIClubTactics(retiringClub.id, retiringClub.reputation);
-      retiringClub.aiTactics.managerPressure = 20;
-      retiringClub.aiTactics.winlessRun = 0;
-      retiringClub.aiTactics.adaptationCooldown = 2;
-      next.news.unshift({
-        id: appointment.id,
-        date: "01 Jul",
-        headline: `${candidate.name} appointed at ${retiringClub.name}`,
-        body: `The former ${retiringClub.name} player moves straight into management after retirement, bringing ${candidate.overall} playing ability, ${candidate.leadership}% leadership and a strong connection with the club.`,
-        type: "club",
-      });
-      ensureClubResponsibilities(retiringClub);
-    } else retiringClub.staff.push(appointee);
-    formerPlayerAppointments.push({ playerId: candidate.id, name: candidate.name, clubId: retiringClub.id, role });
-  }
-  const managedClub = getClub(next);
-  const userFormerPlayerAppointments = managedClubId ? formerPlayerAppointments.filter((appointment) => appointment.clubId === managedClub.id) : [];
-  for (const appointment of userFormerPlayerAppointments) {
-    const formerPlayer = newlyRetired.find((player) => player.id === appointment.playerId);
-    next.news.unshift({
-      id: `former-player-staff-${next.season}-${appointment.playerId}`,
-      date: "01 Jul",
-      headline: `${appointment.name} begins a coaching career at ${managedClub.name}`,
-      body: `After retiring from playing, the former ${managedClub.name} player joins the football staff as ${appointment.role.toLowerCase()}, bringing ${Math.max(3, (formerPlayer?.age ?? 21) - 18)} years in the game.`,
-      type: "club",
-    });
-  }
-  const youthClub = getClub(next);
-  const youthFamilyCache = createYouthFamilyCache(next);
-  const academy = youthClub.academyLevel;
-  const traditionPotentialBonus = youthClub.dna?.academyTradition === "Elite production" ? 4 : youthClub.dna?.academyTradition === "Technical pathway" ? 3 : 2;
-  const pathwayPotentialBonus = youthClub.dna?.recruitmentPolicy === "Academy pathway" ? 2 : 0;
-  const delegatedAcademyBonus = getResponsibilityEffects(next).academyPotentialBonus;
-  const random = randomFrom(22643 + next.season * 90);
-  const userPathwayEffects = getLocalFootballPathwayEffects(youthClub, next.season);
-  const retirementsByClub = new Map<string, number>();
-  for (const player of newlyRetired) {
-    if (!player.retiredFromClubId) continue;
-    retirementsByClub.set(player.retiredFromClubId, (retirementsByClub.get(player.retiredFromClubId) ?? 0) + 1);
-  }
-  const fiveYearOldIntake = (clubId: string) => 1 + Math.min(4, retirementsByClub.get(clubId) ?? 0);
-  const youthCount = managedClubId ? 8 + academy + (youthClub.stadium.academyCampusLevel ?? 0) + (youthClub.stadium.youthStadiumLevel ?? 0) + userPathwayEffects.intakePlayers + Math.min(4, retirementsByClub.get(youthClub.id) ?? 0) : 0;
-  const positions: Position[] = ["GK", "DEF", "MID", "FWD"];
-  const userAcademyQuality = Math.max(-3, Math.min(5, (academy - 2) * 1.5 + (youthClub.stadium.academyCampusLevel ?? 0) * 0.5));
-  for (let index = 0; index < youthCount; index += 1) {
-    const youth = createPlayer(`y${next.season}-${index + 1}`, next.clubId, positions[index % positions.length], 43 + academy * 1.5, random, youthClub.country, 0.97);
-    youth.age = index < fiveYearOldIntake(youthClub.id) ? 5 : 6 + Math.floor(random() * 12);
-    youth.leadership = leadershipForPlayer(youth.id, youth.age, youth.personality);
-    youth.overall = Math.max(18, Math.min(62, Math.round(12 + youth.age * 1.55 + random() * 7 + userAcademyQuality)));
-    youth.potential = Math.min(91, youth.overall + 20 + Math.floor(random() * 18) + traditionPotentialBonus + pathwayPotentialBonus + delegatedAcademyBonus + Math.round(userPathwayEffects.potentialBonus));
-    youth.wage = 0;
-    youth.value = 0;
-    youth.squadLevel = squadLevelForAge(youth.age);
-    youth.managerRapport = 55;
-    youth.contractYears = youth.age >= 16 ? 2 : 0;
-    refreshPlayerProfile(youth, next.season);
-    linkYouthFootballFamily(next, youthClub, youth, youthFamilyCache);
-    next.players.push(youth);
-  }
-  let aiYouthIntakes = 0;
-  for (const academyClub of next.clubs.filter((item) => item.id !== managedClubId)) {
-    const intakeRandom = randomFrom(stableSeed(`${next.id}:${next.season}:youth-intake:${academyClub.id}`));
-    const retirementReplacements = Math.min(4, retirementsByClub.get(academyClub.id) ?? 0);
-    const intakeCount = 4 + Math.floor(academyClub.academyLevel / 2) + (academyClub.stadium.academyCampusLevel ?? 0) + retirementReplacements;
-    const academyQuality = Math.max(-3, Math.min(5, (academyClub.academyLevel - 2) * 1.5 + (academyClub.stadium.academyCampusLevel ?? 0) * 0.5));
-    const traditionBonus = academyClub.dna?.academyTradition === "Elite production" ? 4 : academyClub.dna?.academyTradition === "Technical pathway" ? 3 : 2;
-    const pathwayBonus = academyClub.dna?.recruitmentPolicy === "Academy pathway" ? 2 : 0;
-    for (let index = 0; index < intakeCount; index += 1) {
-      const age = index < fiveYearOldIntake(academyClub.id) ? 5 : 6 + Math.floor(intakeRandom() * 12);
-      const position = positions[Math.floor(intakeRandom() * positions.length)];
-      const youth = createPlayer(`ai-y${next.season}-${academyClub.id}-${index + 1}`, academyClub.id, position, 34 + age * 0.7 + academyQuality, intakeRandom, academyClub.country, 0.97);
-      youth.age = age;
-      youth.leadership = leadershipForPlayer(youth.id, age, youth.personality);
-      youth.overall = Math.max(18, Math.min(62, Math.round(12 + age * 1.55 + intakeRandom() * 7 + academyQuality)));
-      youth.potential = Math.min(91, youth.overall + 20 + Math.floor(intakeRandom() * 18) + traditionBonus + pathwayBonus);
-      youth.wage = 0;
-      youth.value = 0;
-      youth.contractYears = age >= 16 ? 2 : 0;
-      youth.squadLevel = squadLevelForAge(age);
-      youth.managerRapport = 55;
-      refreshPlayerProfile(youth, next.season);
-      linkYouthFootballFamily(next, academyClub, youth, youthFamilyCache);
-      next.players.push(youth);
-      aiYouthIntakes += 1;
-    }
-  }
-  if (aiYouthIntakes) next.news.unshift({ id: `world-youth-intake-s${next.season}`, date: "01 Jul", headline: "A new generation enters the academies", body: `${aiYouthIntakes} young players join academy pathways across the active leagues. Youth quality reflects each club's development facilities.`, type: "club" });
-  for (let index = 0; index < 16; index += 1) {
-    const age = 5 + index;
-    const prospect = createPlayer(`scout-${next.season}-${index + 1}`, `scout-${next.season}`, positions[(next.season + index) % positions.length], 35 + age * 0.65, random, youthClub.country, 0.94);
-    prospect.age = age;
-    prospect.leadership = leadershipForPlayer(prospect.id, prospect.age, prospect.personality);
-    prospect.overall = Math.max(16, Math.round(15 + age * 1.7 + random() * 8));
-    prospect.potential = Math.min(91, prospect.overall + 24 + Math.floor(random() * 20));
-    prospect.wage = 0;
-    prospect.value = 0;
-    prospect.contractYears = 0;
-    prospect.clubId = null;
-    prospect.squadLevel = squadLevelForAge(age);
-    refreshPlayerProfile(prospect, next.season);
-    next.players.push(prospect);
-  }
-  const club = getClub(next);
-  if (retiredNames.length) {
-    next.news.unshift({ id: `retirements-s${next.season}-${next.clubId}`, date: "01 Jul", headline: `${retiredNames.length} player${retiredNames.length === 1 ? "" : "s"} retire from the game`, body: `${retiredNames.slice(0, 5).join(", ")}${retiredNames.length > 5 ? ` and ${retiredNames.length - 5} more` : ""} call time on their playing careers. Their records remain in the archive; they are no longer available to sign.`, type: "club", source: "Career records", reliability: 100 });
-  }
-  if (userContractDepartures.length) {
-    const names = userContractDepartures.slice(0, 5).join(", ");
-    next.news.unshift({ id: `contracts-expired-${next.season}-${club.id}`, date: "01 Jul", headline: `${userContractDepartures.length} player contract${userContractDepartures.length === 1 ? "" : "s"} expire at ${club.name}`, body: `${names}${userContractDepartures.length > 5 ? ` and ${userContractDepartures.length - 5} others` : ""} leave as free agents after their deals run out. Renewals need to be agreed before the season ends.`, type: "transfer" });
-  }
-  for (const contract of club.sponsorContracts ?? []) contract.yearsRemaining -= 1;
-  club.sponsorContracts = (club.sponsorContracts ?? []).filter((contract) => contract.yearsRemaining > 0);
-  const shirtContract = club.sponsorContracts.find((contract) => contract.slot === "shirt");
-  if (shirtContract) { club.sponsor = shirtContract.company; club.sponsorAnnual = shirtContract.annual; }
-  const spendingFactor = club.dna?.spendingPolicy === "Bold ambition" ? 1.14 : club.dna?.spendingPolicy === "Sustainable growth" ? 0.88 : 1;
-  for (const leagueId of new Set(next.clubs.map((item) => item.leagueId))) {
-    const league = leagueDefinition(leagueId);
-    const tableForLeague = getTable(next, leagueId);
-    for (const leagueClub of next.clubs.filter((item) => item.leagueId === leagueId)) {
-      const place = Math.max(1, tableForLeague.findIndex((item) => item.clubId === leagueClub.id) + 1);
-      const economy = leagueEconomy(league.tier);
-      const reputationScale = Math.max(0.72, Math.min(1.38, 0.58 + leagueClub.reputation / 125));
-      const meritShare = (league.clubs - place) / Math.max(1, league.clubs - 1);
-      const distribution = Math.round((economy.annualBroadcast + economy.annualMerit * meritShare) * reputationScale);
-      leagueClub.balance += distribution;
-      leagueClub.transferBudget += Math.round((distribution * 0.14 + leagueClub.reputation * 18_000) * (isManagedClub(next, leagueClub.id) ? spendingFactor : 1));
-      leagueClub.wageBudget = Math.round(economy.weeklyWageBudget * reputationScale / 10_000) * 10_000;
-      if (isManagedClub(next, leagueClub.id)) {
-        next.finance.unshift({ date: "01 Jul", label: `${league.name} broadcast & merit distribution Â· ${place}${place === 1 ? "st" : place === 2 ? "nd" : place === 3 ? "rd" : "th"}`, amount: distribution });
-      }
-    }
-  }
-  if (managedClubId) club.boardTrust = Math.min(100, Math.max(0, club.boardTrust + (finalPosition <= club.targetPosition ? 9 : -5)));
-  const ticketPriceRatio = (club.ticketPrice ?? getStandardTicketPrice(club.reputation)) / getStandardTicketPrice(club.reputation);
-  const affordabilityEffect = ticketPriceRatio > 1.3 ? -2 : ticketPriceRatio < 0.82 ? 1 : 0;
-  if (managedClubId) {
-    club.supporterConfidence = Math.min(100, Math.max(15, club.supporterConfidence + (finalPosition <= club.targetPosition ? 6 : -7) + affordabilityEffect));
-    next.pressure = Math.max(10, (next.pressure ?? 18) - (finalPosition <= club.targetPosition ? 8 : -8));
-    next.pressPressure = Math.max(0, (next.pressPressure ?? 12) - 18);
-    next.winlessRun = 0;
-    if (next.kitCollectionSeason !== next.season) next.kitDesignReady = false;
-  }
-  runSummerTransferWindow(next);
-  refreshPlayerRelationships(next);
-  if (managedClubId) settleSeasonPromises(next, finishedSeason, finalPosition);
-  reviewClubProject(next, finalPosition, finishedSeason);
-  next.fixtures = generateCareerFixtures(next.season, next.clubs);
-  const domesticCup = createDomesticCupSeason(next.season, next.clubs, getClub(next).country);
-  next.domesticCup = domesticCup.cup;
-  next.domesticCupFixtures = domesticCup.fixtures;
-  const continental = createContinentalCompetitions(next.season, next.clubs, next.leagueHistory);
-  next.continentalCompetitions = continental.competitions;
-  next.continentalFixtures = continental.fixtures;
-  next.internationalFixtures = generateInternationalFixtures(next.season);
-  if (managedClubId) next.lineup = createStartingXI(next.players, managedClubId, next.formation);
-  next.lastReport = null;
-  const newLeague = getCurrentLeague(next);
-  if (managerAppointment) managerAppointment.leagueId = newLeague.id;
-  const managerSeason = managerAppointment?.seasons.find((result) => result.season === finishedSeason);
-  if (managerSeason) {
-    managerSeason.promoted = newLeague.tier < oldLeague.tier;
-    managerSeason.relegated = newLeague.tier > oldLeague.tier;
-  }
-  const managerContract = next.managerContract;
-  if (managedClubId && managerContract?.clubId === managedClubId) {
-    if (managerContract.endSeason <= finishedSeason) {
-      const boardSatisfied = club.boardTrust >= 45 && (next.pressure ?? 18) < privateBoardTolerance(club) * 0.72;
-      const targetAchieved = finalPosition <= managerContract.targetPosition;
-      if (targetAchieved && boardSatisfied) {
-        const renewedContract: ManagerContract = {
-          ...managerContract,
-          weeklyWage: Math.max(managerContract.weeklyWage + 250, Math.round(managerContract.weeklyWage * 1.08 / 250) * 250),
-          startSeason: next.season,
-          endSeason: next.season + 1,
-          targetPosition: club.targetPosition,
-        };
-        next.managerContract = renewedContract;
-        if (managerAppointment) managerAppointment.contract = { ...renewedContract };
-        next.news.unshift({
-          id: `manager-contract-renewed-${next.season}-${club.id}`,
-          date: "01 Jul",
-          headline: `${club.name} renew ${next.manager}â€™s contract`,
-          body: `The board extend the managerâ€™s deal through season ${renewedContract.endSeason} after the season target was achieved. Weekly pay rises to ${formatMoney(renewedContract.weeklyWage)} and the new objective is a top-${renewedContract.targetPosition} finish.`,
-          type: "club",
-        });
-      } else {
-        next.unemployed = true;
-        next.managerContract = null;
-        endManagerCareerAppointment(next, "Contract Expired", oldLeague.rounds, finishedSeason);
-        next.news.unshift({
-          id: `manager-contract-expired-${finishedSeason}-${club.id}`,
-          date: "01 Jul",
-          headline: `${club.name} do not renew ${next.manager}â€™s contract`,
-          body: `The deal has ended after ${club.name} finished ${finalPosition} of ${oldLeague.clubs} clubs. The board decided that the season target, trust and overall pressure did not justify a new contract. You must apply for another role before advancing the calendar.`,
-          type: "club",
-          urgent: true,
-        });
-      }
-    } else if (managerContract.endSeason === finishedSeason + 1) {
-      next.news.unshift({
-        id: `manager-contract-one-year-${next.season}-${club.id}`,
-        date: "01 Jul",
-        headline: `One season left on ${next.manager}â€™s ${club.name} contract`,
-        body: `The current deal runs through season ${managerContract.endSeason}. Board confidence and the season target will shape renewal discussions.`,
-        type: "club",
-      });
-    }
-  }
-  const clubMovement = newLeague.id === oldLeague.id ? "The club holds its place in the pyramid." : `${oldLeague.name} â†’ ${newLeague.name} is confirmed.`;
-  const worldMovementNote = worldMovement
-    ? `${worldMovement.promotedIds.length} clubs earn promotion into ${WORLD_LEAGUES.find((league) => league.country === worldMovement.country && league.tier === 1)?.name}; ${worldMovement.relegatedIds.length} move down to ${WORLD_LEAGUES.find((league) => league.country === worldMovement.country && league.tier === 2)?.name}.`
-    : "";
-  const backgroundWorldNote = backgroundWorldSeason.summaries.length
-    ? `${backgroundWorldSeason.summaries.length} other national leagues completed their seasons, resolving ${backgroundWorldSeason.matches.toLocaleString("en-GB")} fixtures and their promotion routes.`
-    : "";
-  next.news.unshift({ id: `season-${next.season}`, date: "01 Jul", headline: `Pre-season begins Â· ${2026 + next.season - 1}/${String(2027 + next.season - 1).slice(-2)}`, body: managedClubId ? `A new campaign begins. ${clubMovement} ${worldMovementNote} ${backgroundWorldNote} ${youthCount} new academy players join the pathway.` : `A new campaign begins across the football world. ${worldMovementNote} ${backgroundWorldNote} Clubs prepare their squads, academies and finances for the season ahead.`, type: "club" });
-  for (const award of seasonAwards) {
-    next.news.unshift({
-      id: `season-award-${award.id}`,
-      date: "01 Jul",
-      headline: `${award.playerName} named ${award.award}`,
-      body: award.leagueId === "career-world"
-        ? `${award.playerName} of ${award.clubName} wins the ${award.award.toLowerCase()} after ${award.appearances} appearances, ${award.goals} goals and ${award.assists} assists. The award is judged across the active career leagues.`
-        : `${award.playerName} of ${award.clubName} wins ${award.leagueName}'s ${award.award.toLowerCase()}, with ${award.appearances} appearances, ${award.goals} goals and ${award.assists} assists.`,
-      type: "award",
-      source: award.leagueId === "career-world" ? "World Football Review" : "The League Gazette",
-      reliability: 98,
-    });
-  }
-  if (managedClubId) refreshClubBoardAgenda(next);
-  return normalizeCareer(next);
-}
-
-export function setPlayerSelection(career: Career, playerId: string) {
-  const incoming = career.players.find((player) => player.id === playerId);
-  if (incoming?.clubId !== career.clubId || incoming.age < 16) return career;
-  const next = structuredClone(career);
-  const selected = next.lineup.includes(playerId);
-  if (selected) next.lineup = next.lineup.filter((id) => id !== playerId);
-  else if ((next.players.find((player) => player.id === playerId)?.injuryWeeksRemaining ?? 0) > 0 || (next.players.find((player) => player.id === playerId)?.suspensionMatchesRemaining ?? 0) > 0) return career;
-  else if (next.lineup.length < 11) next.lineup.push(playerId);
-  else {
-    const slots = getFormationSlots(next.formation);
-    const samePositionSlot = next.lineup.findIndex((selectedId, index) => slots[index] === incoming.position && selectedId !== playerId);
-    next.lineup[samePositionSlot >= 0 ? samePositionSlot : next.lineup.length - 1] = playerId;
-  }
-  next.activeTacticalSystemId = null;
-  return next;
-}
-
-export function editPlayerAttribute(career: Career, playerId: string, attribute: PlayerAttributeKey, value: number) {
-  const player = career.players.find((item) => item.id === playerId);
-  if (!player || !Number.isFinite(value)) return career;
-  const attributes = player.attributes ?? profileAttributes(player.id, player.overall, player.position);
-  const rating = Math.max(0, Math.min(100, Math.round(value)));
-  if (attributes[attribute] === rating) return career;
-  const next = structuredClone(career);
-  const editedPlayer = next.players.find((item) => item.id === playerId);
-  if (!editedPlayer) return career;
-  editedPlayer.attributes = { ...attributes, [attribute]: rating };
-  return next;
-}
-
-export function setPlayerInLineupSlot(career: Career, slotIndex: number, playerId: string) {
-  if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= 11) return career;
-  const incoming = career.players.find((player) => player.id === playerId && player.clubId === career.clubId && player.age >= 16);
-  if (!incoming || (incoming.injuryWeeksRemaining ?? 0) > 0 || (incoming.suspensionMatchesRemaining ?? 0) > 0) return career;
-  const next = structuredClone(career);
-  const currentIndex = next.lineup.indexOf(playerId);
-  if (currentIndex === slotIndex) return career;
-  const displaced = next.lineup[slotIndex];
-  next.lineup[slotIndex] = playerId;
-  if (currentIndex >= 0) next.lineup[currentIndex] = displaced;
-  next.activeTacticalSystemId = null;
-  return next;
-}
-
-export function buyPlayer(career: Career, playerId: string, offer: number, terms?: PlayerTransferOffer) {
-  if (career.retiredPlayerIds?.includes(playerId) || career.players.some((item) => item.id === playerId && item.retired)) return career;
-  const next: Career = structuredClone(career);
-  let player = next.players.find((item) => item.id === playerId);
-  const club = getClub(next);
-  const report = getScoutingReport(career, playerId);
-  const bonus = terms?.signingBonus ?? 0;
-  const upfrontPercent = terms?.upfrontPercent ?? 100;
-  const installments = terms?.installments ?? 0;
-  const upfrontFee = Math.round(offer * upfrontPercent / 100);
-  const deferredFee = offer - upfrontFee;
-  if (!report || !Number.isFinite(offer) || offer < 0 || offer > club.transferBudget || !Number.isFinite(bonus) || bonus < 0 || upfrontFee + bonus > club.balance
-    || !Number.isInteger(upfrontPercent) || upfrontPercent < 0 || upfrontPercent > 100 || !Number.isInteger(installments) || installments < 0 || installments > 12
-    || (deferredFee > 0 && (installments < 1 || Math.floor(deferredFee / installments) < 1)) || (installments > 0 && deferredFee === 0)
-    || (terms && (terms.fee !== offer || !Number.isFinite(terms.weeklyWage) || terms.weeklyWage < 100 || !Number.isInteger(terms.years) || terms.years < 1 || terms.years > 5 || !["Prospect", "Rotation", "First team", "Important", "Star"].includes(terms.squadRole)))) return career;
-  if (!player) {
-    const worldPlayer = getWorldPlayerDetails(playerId);
-    if (!worldPlayer || worldPlayer.age < 18) return career;
-    player = worldPlayerToPlayer(worldPlayer);
-    next.players.push(player);
-  }
-  if (player.age < 18 || player.clubId === next.clubId || (next.playerLoans ?? []).some((loan) => loan.playerId === playerId && loan.status === "Active")) return career;
-  if (player.clubId !== null && !terms && offer < player.value * 0.72) return career;
-  const previousClub = player.clubId ? next.clubs.find((item) => item.id === player!.clubId) ?? null : null;
-  if ((player.clubId !== null && !previousClub) || (player.clubId === null && offer !== 0)) return career;
-  if (previousClub) {
-    if (previousClub.captainId === player.id) {
-      previousClub.captainId = previousClub.viceCaptainId && previousClub.viceCaptainId !== player.id ? previousClub.viceCaptainId : initialLeader(previousClub.id, next.players, player.id)?.id;
-      previousClub.dressingRoomTension = Math.min(100, (previousClub.dressingRoomTension ?? 12) + 10);
-      previousClub.viceCaptainId = initialLeader(previousClub.id, next.players, previousClub.captainId)?.id;
-      next.news.unshift({ id: `captain-exit-${next.season}-${player.id}`, date: "Today", headline: `${previousClub.name} lose their captain`, body: `${player.name}'s departure leaves the club to settle a new leadership group.`, type: "transfer" });
-    } else if (previousClub.viceCaptainId === player.id) {
-      previousClub.viceCaptainId = initialLeader(previousClub.id, next.players, previousClub.captainId)?.id;
-      previousClub.dressingRoomTension = Math.min(100, (previousClub.dressingRoomTension ?? 12) + 4);
-    }
-    previousClub.balance += upfrontFee;
-    previousClub.transferBudget += upfrontFee * 0.1;
-  }
-  club.balance -= upfrontFee + bonus;
-  club.transferBudget -= offer;
-  player.clubId = club.id;
-  delete player.contractTerms;
-  refreshPlayerRelationships(next);
-  player.contractYears = terms?.years ?? 3;
-  player.wage = terms?.weeklyWage ?? Math.max(player.wage, Math.round(player.overall * 48));
-  player.contractRole = terms?.squadRole ?? defaultContractSquadRole(player);
-  player.morale = 82;
-  player.managerRapport = Math.max(66, player.managerRapport ?? 58);
-  player.clubHistory ??= [];
-  player.clubHistory.forEach((record) => { if (record.toSeason === null) record.toSeason = next.season; });
-  player.clubHistory.push({ clubId: club.id, clubName: club.name, country: club.country, fromSeason: next.season, toSeason: null, squadLevel: player.squadLevel ?? squadLevelForAge(player.age), appearances: 0, goals: 0, assists: 0, cleanSheets: 0 });
-  if (upfrontFee > 0) next.finance.unshift({ date: "Today", label: `Transfer fee Â· ${player.name}`, amount: -upfrontFee });
-  if (bonus > 0) next.finance.unshift({ date: "Today", label: `Signing bonus Â· ${player.name}`, amount: -bonus });
-  const transfer: TransferRecord = {
-    id: `manager-transfer-s${next.season}-r${next.round}-${player.id}`,
-    season: next.season,
-    playerId: player.id,
-    playerName: player.name,
-    fromClubId: previousClub?.id ?? null,
-    fromClubName: previousClub?.name ?? "Free agent",
-    toClubId: club.id,
-    toClubName: club.name,
-    fee: offer,
-    upfrontFee,
-    deferredFee,
-    installments: deferredFee > 0 ? installments : 0,
-    date: "Today",
-  };
-  next.transferHistory ??= [];
-  next.transferHistory.push(transfer);
-  const completedTrial = getPlayerTrial(next, player.id);
-  if (completedTrial?.status === "Complete") completedTrial.status = "Signed";
-  if (previousClub && deferredFee > 0) {
-    const regularInstallment = Math.floor(deferredFee / installments);
-    next.transferInstallments ??= [];
-    next.transferInstallments.push({
-      id: transfer.id,
-      playerId: player.id,
-      playerName: player.name,
-      buyerClubId: club.id,
-      sellerClubId: previousClub.id,
-      installmentAmount: regularInstallment,
-      finalInstallmentAmount: deferredFee - regularInstallment * (installments - 1),
-      installmentsRemaining: installments,
-      nextDueDate: addCalendarDays(getCalendarDate(next), 30),
-    });
-  }
-  const feeDetails = deferredFee > 0 ? `${formatMoney(upfrontFee)} upfront and ${installments} monthly instalments totalling ${formatMoney(deferredFee)}` : `a ${formatMoney(offer)} fee`;
-  next.news.unshift({ id: transfer.id, date: "Today", headline: `${player.name} joins ${club.name}`, body: `${previousClub ? `${previousClub.name} agree ${feeDetails}` : "The free agent signs"}. The player agrees a ${player.contractYears}-year deal at ${formatMoney(player.wage, true)} per week as a ${player.contractRole.toLowerCase()}.`, type: "transfer" });
-  next.news = next.news.slice(0, 28);
-  return next;
-}
-
-export function getContractDemand(career: Career, playerId: string): PlayerContractDemand | null {
-  const player = career.players.find((item) => item.id === playerId && item.clubId === career.clubId && item.age >= 16 && !(career.playerLoans ?? []).some((loan) => loan.playerId === item.id && loan.status === "Active"));
-  if (!player) return null;
-  const role = player.contractRole ?? defaultContractSquadRole(player);
-  const growthPremium = Math.max(0, player.potential - player.overall) * (player.age < 24 ? 13 : 6);
-  const personalityPremium = player.personality === "Ambitious" ? 1.12 : player.personality === "Natural leader" ? 1.07 : player.personality === "Team-first" ? 0.97 : 1;
-  const contractPremium = player.contractYears <= 1 ? 1.1 : player.contractYears === 2 ? 1.04 : 1;
-  const relationshipPremium = (player.managerRapport ?? 58) < 35 ? 1.07 : player.morale < 40 ? 1.04 : 1;
-  const ageFactor = player.age > 32 ? 0.92 : player.age < 21 ? 1.05 : 1;
-  const wageBase = Math.max(player.wage, player.overall * 44 + growthPremium);
-  const weeklyWage = Math.max(player.wage, Math.round(wageBase * personalityPremium * contractPremium * relationshipPremium * ageFactor / 100) * 100);
-  const years = player.age <= 20 ? 4 : player.age <= 25 ? (player.personality === "Ambitious" ? 4 : 3) : player.age <= 30 ? 2 : 1;
-  const signingBonus = Math.round(weeklyWage * (player.personality === "Ambitious" ? 8 : player.personality === "Natural leader" ? 5 : 3) / 100) * 100;
-  const agentFee = Math.round(weeklyWage * 2 / 100) * 100;
-  const appearanceBonus = Math.round(weeklyWage * 0.14 / 100) * 100;
-  const goalBonus = Math.round(weeklyWage * (player.position === "FWD" ? 0.42 : player.position === "MID" ? 0.3 : 0.2) / 100) * 100;
-  const assistBonus = Math.round(weeklyWage * (player.position === "MID" ? 0.28 : 0.2) / 100) * 100;
-  const cleanSheetBonus = player.position === "GK" || player.position === "DEF" ? Math.round(weeklyWage * 0.22 / 100) * 100 : 0;
-  const loyaltyBonus = years > 1 ? Math.round(weeklyWage * 3) : 0;
-  const annualWageRisePercent = years > 1 ? 3 : 0;
-  const reason = player.personality === "Ambitious"
-    ? "Ambition raises the wage and squad-status expectations."
-    : player.personality === "Natural leader"
-      ? "The player values leadership status and a secure role."
-      : player.age <= 21
-        ? "A young player values a longer development pathway."
-        : player.age > 31
-          ? "At this stage of their career, the player prefers a shorter commitment."
-          : "Form, current wages and the promised squad role shape the request.";
-  return { weeklyWage, years, squadRole: role, signingBonus, agentFee, appearanceBonus, goalBonus, assistBonus, cleanSheetBonus, loyaltyBonus, annualWageRisePercent, relegationWageDropPercent: 0, releaseClause: 0, reason };
-}
-
-export function getTransferPlayer(career: Career, playerId: string): Player | null {
-  const careerPlayer = career.players.find((item) => item.id === playerId);
-  if (careerPlayer) return careerPlayer;
-  const worldPlayer = getWorldPlayerDetails(playerId);
-  return worldPlayer ? worldPlayerToPlayer(worldPlayer) : null;
-}
-
-export function getActivePlayerLoans(career: Career, clubId = career.clubId) {
-  return (career.playerLoans ?? []).filter((loan) => loan.status === "Active" && (loan.parentClubId === clubId || loan.loanClubId === clubId));
-}
-
-export function getLoanDestinationOptions(career: Career, playerId: string) {
-  const player = career.players.find((item) => item.id === playerId);
-  if (!player || player.clubId !== career.clubId || player.age < 16 || player.contractYears < 1 || career.lineup.includes(playerId)) return [];
-  const parent = career.clubs.find((club) => club.id === player.clubId);
-  if (!parent || parent.captainId === playerId || (career.playerLoans ?? []).some((loan) => loan.playerId === playerId && loan.status === "Active")) return [];
-  return career.clubs.filter((club) => club.id !== parent.id && career.players.filter((item) => item.clubId === club.id && item.age >= 18).length < 38)
-    .sort((a, b) => b.reputation - a.reputation || a.name.localeCompare(b.name))
-    .map((club) => ({ id: club.id, name: club.name, league: leagueDefinition(club.leagueId).name, reputation: club.reputation, squadSize: career.players.filter((playerItem) => playerItem.clubId === club.id && playerItem.age >= 18).length }));
-}
-
-function closeClubRecord(player: Player, clubId: string, season: number) {
-  player.clubHistory ??= [];
-  player.clubHistory.forEach((record) => {
-    if (record.clubId === clubId && record.toSeason === null) record.toSeason = Math.max(record.fromSeason, season);
-  });
-}
-
-export function negotiatePlayerLoan(career: Career, playerId: string, offer: PlayerLoanOffer): PlayerLoanNegotiation {
-  const player = career.players.find((item) => item.id === playerId);
-  const parent = player?.clubId ? career.clubs.find((club) => club.id === player.clubId) : null;
-  const borrower = career.clubs.find((club) => club.id === offer.loanClubId);
-  const isLender = Boolean(parent && parent.id === career.clubId);
-  const isBorrower = offer.loanClubId === career.clubId;
-  const activeLoan = (career.playerLoans ?? []).some((loan) => loan.playerId === playerId && loan.status === "Active");
-  if (!player || !parent || !borrower || (!isLender && !isBorrower) || parent.id === borrower.id || player.age < 16 || player.contractYears < 1 || activeLoan
-    || !Number.isFinite(offer.loanFee) || offer.loanFee < 0 || !Number.isFinite(offer.wageContributionPercent) || offer.wageContributionPercent < 0 || offer.wageContributionPercent > 100
-    || !Number.isInteger(offer.durationRounds) || offer.durationRounds < 1 || !Number.isInteger(offer.loanFee)) {
-    return { career, status: "rejected", message: "A loan needs an eligible contracted player, a valid club, wage share, fee and duration." };
-  }
-  if (isLender && (career.lineup.includes(playerId) || parent.captainId === playerId || player.age < 16)) {
-    return { career, status: "rejected", message: "Remove this player from the starting XI and leadership group before offering them out; players under 16 cannot be loaned." };
-  }
-  if (isBorrower && !getScoutingReport(career, playerId)) {
-    return { career, status: "rejected", message: "Commission a scouting report before discussing a loan for this player." };
-  }
-  if (isBorrower && player.clubId === career.clubId) {
-    return { career, status: "rejected", message: "This player is already registered with your club." };
-  }
-  const league = leagueDefinition(getClub(career).leagueId);
-  const remainingRounds = Math.max(1, league.rounds - career.round + 1);
-  if (offer.durationRounds > remainingRounds || career.round > league.rounds) {
-    return { career, status: "rejected", message: "The loan duration must end before this season's final league match." };
-  }
-  const requestedFee = Math.max(5_000, Math.round(player.value * 0.012 / 1_000) * 1_000);
-  const requestedShare = player.age <= 21 ? 35 : 50;
-  const counterOffer: PlayerLoanOffer = {
-    loanClubId: offer.loanClubId,
-    loanFee: requestedFee,
-    wageContributionPercent: Math.max(requestedShare, offer.wageContributionPercent),
-    durationRounds: Math.min(offer.durationRounds, remainingRounds),
-  };
-  const feeOkay = offer.loanFee >= requestedFee;
-  const shareOkay = offer.wageContributionPercent >= requestedShare;
-  if (!feeOkay || !shareOkay) {
-    if (offer.loanFee >= requestedFee * 0.55 && offer.wageContributionPercent >= requestedShare * 0.55) {
-      return { career, status: "countered", counterOffer, message: `${parent.name} want a ${formatMoney(requestedFee)} loan fee and at least ${requestedShare}% of the player's wages.` };
-    }
-    return { career, status: "rejected", message: `${parent.name} reject the loan terms. Their minimum is ${formatMoney(requestedFee)} with a ${requestedShare}% wage contribution.` };
-  }
-  const userClub = getClub(career);
-  if (isBorrower && (offer.loanFee > userClub.transferBudget || offer.loanFee > userClub.balance)) {
-    return { career, status: "rejected", message: "The loan fee is above the club's available transfer budget or cash balance." };
-  }
-  if (isLender && (offer.loanFee > borrower.transferBudget || offer.loanFee > borrower.balance)) {
-    return { career, status: "rejected", message: `${borrower.name} cannot cover the loan fee from its current funds.` };
-  }
-  const next: Career = structuredClone(career);
-  const loanPlayer = next.players.find((item) => item.id === playerId)!;
-  const nextParent = next.clubs.find((club) => club.id === parent.id)!;
-  const nextBorrower = next.clubs.find((club) => club.id === borrower.id)!;
-  closeClubRecord(loanPlayer, nextParent.id, next.season);
-  loanPlayer.clubId = nextBorrower.id;
-  loanPlayer.clubHistory!.push({ clubId: nextBorrower.id, clubName: nextBorrower.name, country: nextBorrower.country, fromSeason: next.season, toSeason: null, squadLevel: loanPlayer.squadLevel ?? squadLevelForAge(loanPlayer.age), appearances: 0, goals: 0, assists: 0, cleanSheets: 0 });
-  const loanId = `loan-${next.id}-s${next.season}-r${next.round}-${playerId}-${(next.playerLoans ?? []).length + 1}`;
-  const loan: PlayerLoan = {
-    id: loanId, playerId, playerName: loanPlayer.name,
-    parentClubId: nextParent.id, parentClubName: nextParent.name, loanClubId: nextBorrower.id, loanClubName: nextBorrower.name,
-    startSeason: next.season, startRound: next.round, endSeason: next.season, endRound: next.round + offer.durationRounds - 1,
-    loanFee: offer.loanFee, wageContributionPercent: offer.wageContributionPercent, status: "Active",
-    startAppearances: loanPlayer.seasonStats?.appearances ?? 0, startGoals: loanPlayer.seasonStats?.goals ?? 0,
-  };
-  next.playerLoans ??= [];
-  next.playerLoans.push(loan);
-  nextParent.balance += offer.loanFee;
-  nextParent.transferBudget += Math.round(offer.loanFee * 0.1);
-  nextBorrower.balance -= offer.loanFee;
-  nextBorrower.transferBudget = Math.max(0, nextBorrower.transferBudget - offer.loanFee);
-  next.finance.unshift({ date: "Today", label: `Loan fee Â· ${loanPlayer.name}`, amount: isLender ? offer.loanFee : -offer.loanFee });
-  refreshPlayerRelationships(next);
-  next.news.unshift({ id: loanId, date: "Today", headline: `${loanPlayer.name} joins ${nextBorrower.name} on loan`, body: `${nextParent.name} agree a ${loan.endRound - loan.startRound + 1}-matchday loan with a ${offer.loanFee ? formatMoney(offer.loanFee) + " fee" : "no fee"}. ${nextBorrower.name} cover ${offer.wageContributionPercent}% of the player's wages.`, type: "transfer" });
-  next.news = next.news.slice(0, 28);
-  return { career: next, status: "accepted", message: `${loanPlayer.name} joins ${nextBorrower.name} on loan until matchday ${loan.endRound}.` };
-}
-
-function closePlayerLoan(career: Career, loan: PlayerLoan, reason: "Completed" | "Recalled" | "Returned" | "Released") {
-  const player = career.players.find((item) => item.id === loan.playerId);
-  if (!player) return;
-  const parent = career.clubs.find((club) => club.id === loan.parentClubId);
-  const loanClub = career.clubs.find((club) => club.id === loan.loanClubId);
-  const stats = player.seasonStats ?? emptyPlayerStats();
-  loan.appearances = Math.max(0, stats.appearances - (loan.startAppearances ?? 0));
-  loan.goals = Math.max(0, stats.goals - (loan.startGoals ?? 0));
-  loan.status = reason;
-  loan.returnSeason = career.season;
-  loan.returnReason = reason === "Completed" ? "Agreed loan period ended" : reason === "Recalled" ? "Recalled by parent club" : reason === "Released" ? "Parent club contract ended" : "Returned early by borrowing club";
-  closeClubRecord(player, loan.loanClubId, reason === "Completed" ? loan.endSeason : career.season);
-  const borrower = career.clubs.find((club) => club.id === loan.loanClubId);
-  if (borrower?.captainId === player.id) borrower.captainId = initialLeader(loanClub?.id ?? "", career.players, player.id)?.id;
-  if (borrower?.viceCaptainId === player.id) borrower.viceCaptainId = initialLeader(loanClub?.id ?? "", career.players, borrower.captainId)?.id;
-  player.clubId = reason === "Released" || !parent || player.contractYears <= 0 ? null : parent.id;
-  if (player.clubId && parent) {
-    player.clubHistory!.push({ clubId: parent.id, clubName: parent.name, country: parent.country, fromSeason: career.season, toSeason: null, squadLevel: player.squadLevel ?? squadLevelForAge(player.age), appearances: 0, goals: 0, assists: 0, cleanSheets: 0 });
-  }
-  if (career.clubId === loan.loanClubId) career.lineup = createStartingXI(career.players, career.clubId, career.formation);
-  career.news.unshift({ id: `${loan.id}-${reason.toLowerCase()}-s${career.season}-r${career.round}`, date: "Today", headline: reason === "Completed" ? `${player.name} returns from loan` : `${player.name}'s loan ends`, body: reason === "Released" ? `${player.name} becomes a free agent after their parent club contract expires.` : `${player.name} returns to ${parent?.name ?? "free agency"} after ${loan.appearances} appearances and ${loan.goals} goals for ${loanClub?.name ?? loan.loanClubName}.`, type: "transfer" });
-  career.news = career.news.slice(0, 28);
-}
-
-export function endPlayerLoan(career: Career, loanId: string) {
-  const next: Career = structuredClone(career);
-  const loan = (next.playerLoans ?? []).find((item) => item.id === loanId && item.status === "Active");
-  if (!loan || (loan.parentClubId !== next.clubId && loan.loanClubId !== next.clubId)) return career;
-  closePlayerLoan(next, loan, loan.parentClubId === next.clubId ? "Recalled" : "Returned");
-  refreshPlayerRelationships(next);
-  return next;
-}
-
-function settleDuePlayerLoans(career: Career) {
-  for (const loan of career.playerLoans ?? []) {
-    if (loan.status !== "Active" || loan.endSeason > career.season || (loan.endSeason === career.season && career.round <= loan.endRound)) continue;
-    const player = career.players.find((item) => item.id === loan.playerId);
-    closePlayerLoan(career, loan, !player || player.age >= 36 || player.contractYears <= 0 ? "Released" : "Completed");
-  }
-  refreshPlayerRelationships(career);
-}
-
-export function getTransferDemand(career: Career, playerId: string): PlayerTransferDemand | null {
-  if (!getScoutingReport(career, playerId) || (career.playerLoans ?? []).some((loan) => loan.playerId === playerId && loan.status === "Active")) return null;
-  const player = getTransferPlayer(career, playerId);
-  if (!player || player.age < 18 || player.clubId === career.clubId) return null;
-  const seller = player.clubId ? career.clubs.find((club) => club.id === player.clubId) : null;
-  if (player.clubId && !seller) return null;
-  const expiringDiscount = player.contractYears <= 1 ? 0.72 : player.contractYears === 2 ? 0.84 : player.contractYears >= 4 ? 0.98 : 0.91;
-  const veteranDiscount = player.age >= 31 ? 0.78 : 1;
-  const financialPressure = seller && seller.balance < 350_000 ? 0.88 : 1;
-  const starPremium = seller && player.overall >= seller.reputation + 18 ? 1.1 : 1;
-  const fee = seller ? Math.max(10_000, Math.round(player.value * expiringDiscount * veteranDiscount * financialPressure * starPremium / 1_000) * 1_000) : 0;
-  const growthPremium = Math.max(0, player.potential - player.overall) * (player.age < 24 ? 13 : 6);
-  const personalityPremium = player.personality === "Ambitious" ? 1.12 : player.personality === "Natural leader" ? 1.07 : player.personality === "Team-first" ? 0.97 : 1;
-  const weeklyWage = Math.max(player.wage, Math.round(Math.max(player.overall * 44 + growthPremium, player.wage) * personalityPremium / 100) * 100);
-  const years = player.age <= 20 ? 4 : player.age <= 25 ? 3 : player.age <= 30 ? 2 : 1;
-  const role = player.contractRole ?? defaultContractSquadRole(player);
-  const signingBonus = Math.round(weeklyWage * (player.personality === "Ambitious" ? 8 : 5) / 100) * 100;
-  const reason = seller
-    ? seller.name + " value the player at " + formatMoney(fee) + (player.contractYears <= 1 ? " because the current deal is nearing expiry" : player.contractYears >= 4 ? " with several years left on the current deal" : "") + ". The player wants a " + years + "-year deal as " + role.toLowerCase() + "."
-    : "The free agent is looking for a " + years + "-year deal as " + role.toLowerCase() + ", with a signing bonus to complete the move.";
-  return { fee, weeklyWage, years, squadRole: role, signingBonus, sellerClubName: seller?.name ?? "Free agent", reason };
-}
-
-export function negotiateTransferOffer(career: Career, playerId: string, offer: PlayerTransferOffer): PlayerTransferNegotiation {
-  const player = getTransferPlayer(career, playerId);
-  const demand = getTransferDemand(career, playerId);
-  if (!player || !demand || !["Prospect", "Rotation", "First team", "Important", "Star"].includes(offer.squadRole)
-    || !Number.isFinite(offer.fee) || offer.fee < 0 || !Number.isFinite(offer.weeklyWage) || offer.weeklyWage < 100
-    || !Number.isInteger(offer.years) || offer.years < 1 || offer.years > 5 || !Number.isFinite(offer.signingBonus) || offer.signingBonus < 0
-    || (offer.upfrontPercent !== undefined && (!Number.isInteger(offer.upfrontPercent) || offer.upfrontPercent < 0 || offer.upfrontPercent > 100))
-    || (offer.installments !== undefined && (!Number.isInteger(offer.installments) || offer.installments < 0 || offer.installments > 12))) {
-    return { career, status: "rejected", message: "This bid needs a valid transfer fee, wage, one-to-five-year contract, squad role and signing bonus." };
-  }
-  const club = getClub(career);
-  const upfrontFee = Math.round(offer.fee * (offer.upfrontPercent ?? 100) / 100);
-  const deferredFee = offer.fee - upfrontFee;
-  const installmentCount = offer.installments ?? 0;
-  if ((deferredFee > 0 && (installmentCount < 1 || Math.floor(deferredFee / installmentCount) < 1)) || (installmentCount > 0 && deferredFee === 0)) {
-    return { career, status: "rejected", message: "Set a valid monthly payment count for the deferred part of the fee." };
-  }
-  if (offer.fee > club.transferBudget) return { career, status: "rejected", message: "The transfer fee is above the club's remaining transfer budget." };
-  if (upfrontFee + offer.signingBonus > club.balance) return { career, status: "rejected", message: "The club cannot cover the upfront fee and signing bonus from its current balance." };
-
-  const seller = player.clubId ? career.clubs.find((item) => item.id === player.clubId) : null;
-  if (!seller && offer.fee > 0) return { career, status: "rejected", message: "A free agent has no selling club, so the transfer fee must be zero." };
-  if (seller && offer.fee < demand.fee) {
-    if (offer.fee >= demand.fee * 0.62) {
-      const counterOffer = { ...offer, fee: demand.fee };
-      return { career, status: "countered", counterOffer, message: seller.name + " reject the opening bid and counter at " + formatMoney(demand.fee) + "." };
-    }
-    return { career, status: "rejected", message: seller.name + " turn down the bid. Their current valuation is " + formatMoney(demand.fee) + "." };
-  }
-
-  const effectivePay = offer.weeklyWage + offer.signingBonus / Math.max(52, offer.years * 52);
-  const payRatio = effectivePay / Math.max(1, demand.weeklyWage);
-  const roleGap = CONTRACT_ROLE_LEVEL[offer.squadRole] - CONTRACT_ROLE_LEVEL[demand.squadRole];
-  const termGap = offer.years - demand.years;
-  const payScore = Math.max(-55, Math.min(22, (payRatio - 1) * 90));
-  const roleScore = roleGap >= 0 ? roleGap * 9 : roleGap * 14;
-  const termScore = termGap >= 0 ? Math.min(8, termGap * 2) : termGap * 5;
-  const personalityScore = player.personality === "Team-first" ? 4 : player.personality === "Professional" ? 3 : player.personality === "Natural leader" ? 2 : player.personality === "Ambitious" ? -5 : player.personality === "Fiery" ? -2 : 0;
-  const willingness = Math.max(0, Math.min(100, Math.round(68 + payScore + roleScore + termScore + personalityScore)));
-  if (payRatio < 0.8 || willingness < 60) {
-    if (payRatio < 0.55 && roleGap < -1) return { career, status: "rejected", message: player.name + " and their representative reject the personal terms." };
-    const counterOffer: PlayerTransferOffer = {
-      ...offer,
-      weeklyWage: Math.max(demand.weeklyWage, offer.weeklyWage),
-      years: termGap < 0 ? demand.years : offer.years,
-      squadRole: roleGap < 0 ? demand.squadRole : offer.squadRole,
-      signingBonus: Math.max(demand.signingBonus, offer.signingBonus),
-    };
-    return { career, status: "countered", counterOffer, message: player.name + "'s representative counter with improved pay, contract length or squad status." };
-  }
-
-  const next = buyPlayer(career, playerId, offer.fee, offer);
-  if (next === career) return { career, status: "rejected", message: "The transfer could not be completed with the club's available funds." };
-  return { career: next, status: "accepted", message: player.name + " agrees the move to " + club.name + " on a " + offer.years + "-year deal." };
-}
-
-export function canOpenContractTalks(career: Career, playerId: string) {
-  const player = career.players.find((item) => item.id === playerId && item.clubId === career.clubId);
-  return Boolean(player && player.age >= 16 && !(player.lastContractTalkSeason === career.season && career.round - (player.lastContractTalkRound ?? career.round) < 3));
-}
-
-function makePlayerContractTerms(clubId: string, season: number, offer: PlayerContractOffer): PlayerContractTerms {
-  return {
-    clubId,
-    signedSeason: season,
-    loyaltyPaidThroughSeason: season - 1,
-    agentFee: offer.agentFee ?? 0,
-    appearanceBonus: offer.appearanceBonus ?? 0,
-    goalBonus: offer.goalBonus ?? 0,
-    assistBonus: offer.assistBonus ?? 0,
-    cleanSheetBonus: offer.cleanSheetBonus ?? 0,
-    loyaltyBonus: offer.loyaltyBonus ?? 0,
-    annualWageRisePercent: offer.annualWageRisePercent ?? 0,
-    relegationWageDropPercent: offer.relegationWageDropPercent ?? 0,
-    releaseClause: offer.releaseClause ?? 0,
-  };
-}
-
-export function negotiatePlayerContract(career: Career, playerId: string, offer: PlayerContractOffer): PlayerContractNegotiation {
-  const player = career.players.find((item) => item.id === playerId && item.clubId === career.clubId && item.age >= 16);
-  const demand = getContractDemand(career, playerId);
-  const moneyTerms = [offer.agentFee ?? 0, offer.appearanceBonus ?? 0, offer.goalBonus ?? 0, offer.assistBonus ?? 0, offer.cleanSheetBonus ?? 0, offer.loyaltyBonus ?? 0, offer.releaseClause ?? 0];
-  if (!player || !demand || !["Prospect", "Rotation", "First team", "Important", "Star"].includes(offer.squadRole)
-    || !Number.isFinite(offer.weeklyWage) || offer.weeklyWage < 100 || !Number.isInteger(offer.years) || offer.years < 1 || offer.years > 5
-    || !Number.isFinite(offer.signingBonus) || offer.signingBonus < 0 || moneyTerms.some((amount) => !Number.isSafeInteger(amount) || amount < 0 || amount > 100_000_000)
-    || !Number.isInteger(offer.annualWageRisePercent ?? 0) || (offer.annualWageRisePercent ?? 0) < 0 || (offer.annualWageRisePercent ?? 0) > 15
-    || !Number.isInteger(offer.relegationWageDropPercent ?? 0) || (offer.relegationWageDropPercent ?? 0) < 0 || (offer.relegationWageDropPercent ?? 0) > 50) {
-    return { career, accepted: false, willingness: 0, message: "The offer needs valid wages, contract terms, bonuses and fee clauses." };
-  }
-  if (!canOpenContractTalks(career, playerId)) {
-    return { career, accepted: false, willingness: 0, message: `${player.name} has asked for time after the last meeting. Return after three matchdays.` };
-  }
-  const club = getClub(career);
-  const immediateFees = offer.signingBonus + (offer.agentFee ?? 0);
-  if (immediateFees > club.balance) {
-    return { career, accepted: false, willingness: 0, message: `The club cannot cover the ${formatMoney(immediateFees, true)} signing and agent fees from its current balance.` };
-  }
-
-  const effectiveWeeklyPay = offer.weeklyWage + offer.signingBonus / Math.max(52, offer.years * 52);
-  const payRatio = effectiveWeeklyPay / Math.max(1, demand.weeklyWage);
-  const roleGap = CONTRACT_ROLE_LEVEL[offer.squadRole] - CONTRACT_ROLE_LEVEL[demand.squadRole];
-  const termGap = offer.years - demand.years;
-  const payScore = Math.max(-55, Math.min(22, (payRatio - 1) * 90));
-  const roleScore = roleGap >= 0 ? roleGap * 10 : roleGap * 15;
-  const termScore = termGap >= 0 ? Math.min(8, termGap * (player.age > 31 ? -3 : 2)) : termGap * 5;
-  const rapportScore = ((player.managerRapport ?? 58) - 55) * 0.18;
-  const relationshipHistoryScore = (getPlayerRelationshipMemory(career, playerId).trust - 50) * 0.14;
-  const personalityScore = player.personality === "Team-first" ? 4 : player.personality === "Professional" ? 3 : player.personality === "Natural leader" ? 2 : player.personality === "Ambitious" ? -5 : player.personality === "Fiery" ? -2 : 0;
-  const agentScore = Math.max(-8, Math.min(8, ((offer.agentFee ?? 0) - demand.agentFee!) / Math.max(1, demand.agentFee!) * 8));
-  const clauseScore = Math.max(-8, Math.min(8, (offer.annualWageRisePercent ?? 0) * 0.7 + (offer.releaseClause ? 3 : 0) - (offer.relegationWageDropPercent ?? 0) * 0.2));
-  const willingness = Math.max(0, Math.min(100, Math.round(67 + payScore + roleScore + termScore + rapportScore + relationshipHistoryScore + personalityScore + agentScore + clauseScore)));
-  const accepted = payRatio >= 0.8 && willingness >= 60;
-  const next = structuredClone(career);
-  const nextPlayer = next.players.find((item) => item.id === playerId)!;
-  const nextClub = getClub(next);
-  if (accepted) {
-    nextPlayer.wage = Math.round(offer.weeklyWage / 10) * 10;
-    nextPlayer.contractYears = offer.years;
-    nextPlayer.contractRole = offer.squadRole;
-    nextPlayer.contractTerms = makePlayerContractTerms(nextClub.id, next.season, offer);
-    nextPlayer.morale = Math.min(100, nextPlayer.morale + 5);
-    nextPlayer.managerRapport = Math.min(100, (nextPlayer.managerRapport ?? 58) + 6);
-    delete nextPlayer.lastContractTalkSeason;
-    delete nextPlayer.lastContractTalkRound;
-    nextClub.balance -= immediateFees;
-    if (offer.signingBonus > 0) next.finance.unshift({ date: "Today", label: `Contract signing bonus Â· ${nextPlayer.name}`, amount: -offer.signingBonus });
-    if ((offer.agentFee ?? 0) > 0) next.finance.unshift({ date: "Today", label: `Agent fee Â· ${nextPlayer.name}`, amount: -(offer.agentFee ?? 0) });
-    const terms = nextPlayer.contractTerms;
-    const bonusText = [
-      terms.appearanceBonus ? `${formatMoney(terms.appearanceBonus, true)} per appearance` : "",
-      terms.goalBonus ? `${formatMoney(terms.goalBonus, true)} per goal` : "",
-      terms.assistBonus ? `${formatMoney(terms.assistBonus, true)} per assist` : "",
-      terms.cleanSheetBonus ? `${formatMoney(terms.cleanSheetBonus, true)} per clean sheet` : "",
-    ].filter(Boolean).join(", ");
-    next.news.unshift({ id: `player-contract-${playerId}-${next.season}-${next.round}`, date: "Today", headline: `${nextPlayer.name} commits to ${nextClub.name}`, body: `${nextPlayer.name} signs for ${offer.years} year${offer.years === 1 ? "" : "s"} on ${formatMoney(nextPlayer.wage, true)} per week as a ${offer.squadRole.toLowerCase()}. The signing bonus is ${formatMoney(offer.signingBonus, true)}; the agent receives ${formatMoney(offer.agentFee ?? 0, true)}. ${bonusText ? `Performance bonuses: ${bonusText}.` : "No performance bonuses are attached."} ${terms.annualWageRisePercent ? `Wages rise by ${terms.annualWageRisePercent}% each season.` : "There is no scheduled annual wage rise."} ${terms.releaseClause ? `The player has a ${formatMoney(terms.releaseClause, true)} release clause.` : "There is no release clause."}`, type: "club" });
-    addRelationshipMemoryEvent(next, { subjectType: "Player", subjectId: nextPlayer.id, subjectName: nextPlayer.name, interaction: "Contract", outcome: "Accepted", trustDelta: 2, detail: `${nextPlayer.name} accepted a ${offer.years}-year ${offer.squadRole.toLowerCase()} contract after negotiations with ${next.manager}.` });
-    next.news = next.news.slice(0, 28);
-    return { career: next, accepted: true, willingness, message: `${player.name} accepts ${offer.years} year${offer.years === 1 ? "" : "s"} at ${formatMoney(nextPlayer.wage, true)} per week as a ${offer.squadRole.toLowerCase()}.` };
-  }
-
-  nextPlayer.morale = Math.max(15, nextPlayer.morale - (willingness < 40 ? 4 : 2));
-  nextPlayer.managerRapport = Math.max(0, (nextPlayer.managerRapport ?? 58) - (willingness < 40 ? 5 : 3));
-  nextPlayer.lastContractTalkSeason = next.season;
-  nextPlayer.lastContractTalkRound = next.round;
-  const reason = roleGap < 0
-    ? `They want at least a ${demand.squadRole.toLowerCase()} squad role.`
-    : offer.years < demand.years
-      ? `They want a contract closer to ${demand.years} years.`
-      : (offer.agentFee ?? 0) < demand.agentFee!
-        ? `Their representative wants an agent fee of ${formatMoney(demand.agentFee!, true)}.`
-      : `They are seeking at least ${formatMoney(demand.weeklyWage, true)} per week, with a ${formatMoney(demand.signingBonus, true)} signing bonus.`;
-  next.news.unshift({ id: `contract-talks-${playerId}-${next.season}-${next.round}`, date: "Today", headline: `Contract talks stall with ${player.name}`, body: `${player.name} has turned down the current proposal. ${reason} The player wants time before another meeting.`, type: "press" });
-  addRelationshipMemoryEvent(next, { subjectType: "Player", subjectId: nextPlayer.id, subjectName: nextPlayer.name, interaction: "Contract", outcome: "Rejected", trustDelta: -3, detail: `${nextPlayer.name} rejected a contract offer from ${next.manager}. ${reason}` });
-  next.news = next.news.slice(0, 28);
-  return { career: next, accepted: false, willingness, message: `${player.name} turns down the offer. ${reason} Wait three matchdays before reopening talks.` };
-}
-
-export function renewContract(career: Career, playerId: string) {
-  const demand = getContractDemand(career, playerId);
-  if (!demand) return career;
-  return negotiatePlayerContract(career, playerId, demand).career;
-}
-
-export function sponsorProposal(career: Career) {
-  const next = structuredClone(career);
-  const club = getClub(next);
-  const companies = ["Morrow Works", "Lumen Mobile", "Crownwell Insurance", "Northstar Energy", "Asteron Motors", "Bluehaven Bank", "Copperline Travel", "Evergreen Foods", "Foundry Cloud", "Granite Telecom", "Harbor & Heath", "Juniper Athletic", "Kestrel Sportswear", "Larkspur Hotels", "Meridian Mobility", "Redwood Brewing"];
-  const slots: SponsorSlot[] = ["shirt", "stadium", "boards", "training", "academy"];
-  const seed = next.season * 11 + next.round * 7 + next.news.length;
-  const commercialUplift = getResponsibilityEffects(next).commercialUplift;
-  club.sponsorOffers = Array.from({ length: 5 }, (_, index) => {
-    const slot = slots[index];
-    const company = companies[(seed + index * 3) % companies.length];
-    const multiplier = slot === "shirt" ? 18000 : slot === "stadium" ? 14500 : slot === "boards" ? 8500 : 6500;
-    const annual = Math.round((club.reputation * (multiplier + next.season * 180) * (0.82 + index * 0.08) * (1 + commercialUplift)) / 1000) * 1000;
-    const years = 1 + ((seed + index) % 4);
-    return { id: `offer-${next.season}-${seed}-${index}`, company, slot, annual, years, signingBonus: Math.round(annual * (0.12 + (index % 3) * 0.04)) };
-  });
-  const lead = club.sponsorOffers[0];
-  club.sponsorOffer = { name: lead.company, annual: lead.annual };
-  return next;
-}
-
-export function acceptSponsor(career: Career, offerId?: string) {
-  const next = structuredClone(career);
-  const club = getClub(next);
-  const offer = club.sponsorOffers?.find((item) => item.id === offerId) ?? club.sponsorOffers?.[0];
-  if (!offer && !club.sponsorOffer) return career;
-  const accepted = offer ?? { id: `legacy-${Date.now()}`, company: club.sponsorOffer!.name, slot: "shirt" as SponsorSlot, annual: club.sponsorOffer!.annual, years: 2, signingBonus: 0 };
-  club.sponsorContracts = (club.sponsorContracts ?? []).filter((contract) => contract.slot !== accepted.slot);
-  club.sponsorContracts.push({ id: `contract-${accepted.id}`, company: accepted.company, slot: accepted.slot, annual: accepted.annual, yearsRemaining: accepted.years, signedSeason: next.season });
-  if (accepted.slot === "shirt") {
-    club.sponsor = accepted.company;
-    club.sponsorAnnual = accepted.annual;
-  }
-  club.balance += accepted.signingBonus;
-  next.finance.unshift({ date: "Today", label: `${accepted.slot} sponsorship signing bonus Â· ${accepted.company}`, amount: accepted.signingBonus });
-  club.sponsorOffers = (club.sponsorOffers ?? []).filter((item) => item.id !== accepted.id);
-  club.sponsorOffer = null;
-  return next;
-}
-
-function isBoardRole(role: StaffRole) {
-  return role === "Chairperson" || role === "Sporting Director" || role === "Finance Director" || role === "Supporter Director";
-}
-
-function responsibilityPeople(club: Club) {
-  return [...(club.staff ?? []), ...(club.board ?? [])];
-}
-
-function defaultClubResponsibilities(staff: StaffMember[] = [], board: StaffMember[] = []): ClubResponsibilities {
-  const people = [...staff, ...board];
-  return Object.fromEntries(CLUB_RESPONSIBILITY_DEFINITIONS.map((definition) => {
-    const best = people.filter((person) => definition.roles.includes(person.role)).sort((first, second) => second.ability - first.ability)[0];
-    return [definition.id, best?.id ?? null];
-  })) as ClubResponsibilities;
-}
-
-function ensureClubResponsibilities(club: Club) {
-  const people = responsibilityPeople(club);
-  if (!club.responsibilities || typeof club.responsibilities !== "object" || Array.isArray(club.responsibilities)) {
-    club.responsibilities = defaultClubResponsibilities(club.staff, club.board);
-  }
-  for (const definition of CLUB_RESPONSIBILITY_DEFINITIONS) {
-    if (!Object.prototype.hasOwnProperty.call(club.responsibilities, definition.id)) {
-      const replacement = people.filter((person) => definition.roles.includes(person.role)).sort((first, second) => second.ability - first.ability)[0];
-      club.responsibilities[definition.id] = replacement?.id ?? null;
-      continue;
-    }
-    const currentId = club.responsibilities[definition.id];
-    if (currentId === null) continue;
-    const current = people.find((person) => person.id === currentId && definition.roles.includes(person.role));
-    if (current) continue;
-    const replacement = people.filter((person) => definition.roles.includes(person.role)).sort((first, second) => second.ability - first.ability)[0];
-    club.responsibilities[definition.id] = replacement?.id ?? null;
-  }
-}
-
-function responsibilityMember(club: Club, area: ResponsibilityArea) {
-  const definition = CLUB_RESPONSIBILITY_DEFINITIONS.find((item) => item.id === area)!;
-  return responsibilityPeople(club).find((person) => person.id === club.responsibilities?.[area] && definition.roles.includes(person.role)) ?? null;
-}
-
-function responsibilityAbility(career: Career, area: ResponsibilityArea) {
-  const club = getClub(career);
-  const person = responsibilityMember(club, area);
-  if (!person) return 50;
-  const workload = Object.values(club.responsibilities ?? {}).filter((personId) => personId === person.id).length;
-  return Math.max(20, person.ability - Math.max(0, workload - 1) * 7);
-}
-
-export function getResponsibilityOptions(career: Career, area: ResponsibilityArea) {
-  const definition = CLUB_RESPONSIBILITY_DEFINITIONS.find((item) => item.id === area)!;
-  return responsibilityPeople(getClub(career)).filter((person) => definition.roles.includes(person.role)).sort((first, second) => second.ability - first.ability);
-}
-
-export function getClubResponsibilities(career: Career) {
-  const club = getClub(career);
-  const definitions = CLUB_RESPONSIBILITY_DEFINITIONS;
-  return definitions.map((definition) => {
-    const assigned = responsibilityMember(club, definition.id);
-    const ability = responsibilityAbility(career, definition.id);
-    const effect = definition.id === "matchPreparation" ? `Assistant insight ${ability}/100`
-      : definition.id === "firstTeamTraining" ? `${getResponsibilityTrainingBonus(ability) >= 0 ? "+" : ""}${(getResponsibilityTrainingBonus(ability) * 100).toFixed(1)}% weekly development chance`
-        : definition.id === "academyDevelopment" ? `+${Math.max(0, Math.round((ability - 50) * 0.08))} intake potential`
-          : definition.id === "scouting" ? `${Math.round(Math.max(0, Math.min(0.2, (ability - 50) * 0.003)) * 100)}% report discount`
-            : definition.id === "commercial" ? `${Math.round(Math.max(0, Math.min(0.12, (ability - 50) * 0.0025)) * 100)}% sponsor uplift`
-              : `${Math.max(0, Math.min(2, Math.floor((ability - 50) / 20)))} confidence protected after a defeat`;
-    return { ...definition, options: getResponsibilityOptions(career, definition.id), assigned, effectiveAbility: ability, effect };
-  });
-}
-
-export function getResponsibilityEffects(career: Career) {
-  const ability = (area: ResponsibilityArea) => responsibilityAbility(career, area);
-  return {
-    matchInsight: ability("matchPreparation"),
-    trainingBonus: getResponsibilityTrainingBonus(ability("firstTeamTraining")),
-    academyPotentialBonus: Math.max(0, Math.min(5, Math.round((ability("academyDevelopment") - 50) * 0.08))),
-    scoutingDiscount: Math.max(0, Math.min(0.2, (ability("scouting") - 50) * 0.003)),
-    commercialUplift: Math.max(0, Math.min(0.12, (ability("commercial") - 50) * 0.0025)),
-    supporterConfidenceShield: Math.max(0, Math.min(2, Math.floor((ability("supporters") - 50) / 20))),
-  };
-}
-
-function getResponsibilityTrainingBonus(ability: number) {
-  return Math.max(-0.005, Math.min(0.012, (ability - 50) * 0.00025));
-}
-
-const PROJECT_ROLE_ALIGNMENT: Record<ClubProjectKind, Partial<Record<StaffRole, number>>> = {
-  league: { Chairperson: 12, "Sporting Director": 18, "Finance Director": -8, "Supporter Director": 5 },
-  academy: { Chairperson: 8, "Sporting Director": 12, "Finance Director": -2, "Supporter Director": 18 },
-  stadium: { Chairperson: 12, "Sporting Director": 3, "Finance Director": 14, "Supporter Director": 12 },
-  finances: { Chairperson: 8, "Sporting Director": -4, "Finance Director": 22, "Supporter Director": 0 },
-};
-
-type BoardAgendaBlueprint = {
-  title: string;
-  sponsorRole: StaffRole;
-  choices: { id: BoardAgendaChoiceId; label: string; alignment: Partial<Record<StaffRole, number>> }[];
-};
-
-const BOARD_AGENDA_BLUEPRINTS: Record<BoardAgendaKind, BoardAgendaBlueprint> = {
-  results: {
-    title: "Results and the club's direction",
-    sponsorRole: "Chairperson",
-    choices: [
-      { id: "public-backing", label: "Back the manager publicly", alignment: { Chairperson: 8, "Supporter Director": 4, "Finance Director": 1, "Sporting Director": 2 } },
-      { id: "tactical-review", label: "Commission a tactical review", alignment: { "Sporting Director": 12, Chairperson: -2, "Finance Director": 3, "Supporter Director": 1 } },
-    ],
-  },
-  finance: {
-    title: "Cash flow and spending controls",
-    sponsorRole: "Finance Director",
-    choices: [
-      { id: "cash-controls", label: "Move transfer funds into reserves", alignment: { "Finance Director": 14, Chairperson: 3, "Sporting Director": -3, "Supporter Director": 1 } },
-      { id: "working-capital", label: "Take a short-term working-capital loan", alignment: { "Finance Director": -8, Chairperson: 7, "Sporting Director": 4, "Supporter Director": 1 } },
-    ],
-  },
-  supporters: {
-    title: "Supporter confidence and community contact",
-    sponsorRole: "Supporter Director",
-    choices: [
-      { id: "supporter-forum", label: "Hold a supporter listening forum", alignment: { "Supporter Director": 12, Chairperson: 3, "Finance Director": 2, "Sporting Director": 1 } },
-      { id: "community-day", label: "Fund a community open day", alignment: { "Supporter Director": 8, Chairperson: 4, "Finance Director": -5, "Sporting Director": 2 } },
-    ],
-  },
-  "dressing-room": {
-    title: "Dressing-room confidence",
-    sponsorRole: "Sporting Director",
-    choices: [
-      { id: "captains-council", label: "Let the captain lead a squad council", alignment: { "Supporter Director": 8, "Sporting Director": 5, Chairperson: 1, "Finance Director": 0 } },
-      { id: "manager-standards", label: "Set new standards with the manager", alignment: { "Sporting Director": 8, Chairperson: 4, "Finance Director": 1, "Supporter Director": -5 } },
-    ],
-  },
-  academy: {
-    title: "Youth development investment",
-    sponsorRole: "Sporting Director",
-    choices: [
-      { id: "academy-expansion", label: "Expand academy provision", alignment: { "Sporting Director": 11, "Supporter Director": 4, Chairperson: 2, "Finance Director": -7 } },
-      { id: "coach-investment", label: "Invest in first-team and youth coaching", alignment: { "Sporting Director": 8, Chairperson: 2, "Supporter Director": 4, "Finance Director": -3 } },
-    ],
-  },
-};
-
-const AGENDA_CHOICE_DETAILS: Record<BoardAgendaChoiceId, string> = {
-  "cash-controls": "Reduce the transfer budget and move the same amount into the club balance. No new debt is created.",
-  "working-capital": "Bring in short-term cash for operations, while recording the same amount as new debt.",
-  "supporter-forum": "Listen to supporter concerns and rebuild confidence without a major event cost.",
-  "community-day": "Pay for a club-hosted community event to make a stronger public commitment.",
-  "captains-council": "Give senior players a direct role in repairing unity and their relationship with the manager.",
-  "manager-standards": "The manager leads a staff-supported reset. Players below the club's professional standard receive targeted mentoring; rapport may dip while expectations change.",
-  "public-backing": "Public support steadies the board, players and supporters while results are scrutinised.",
-  "tactical-review": "Give the sporting department authority to review the system; tactical familiarity improves, but the public backing is cooler.",
-  "academy-expansion": "Pay for one academy level now, improving future development and youth intake quality.",
-  "coach-investment": "Pay for one training level now, improving player development across the club.",
-};
-
-function boardAgendaChoiceCost(career: Career, choiceId: BoardAgendaChoiceId) {
-  const club = getClub(career);
-  if (choiceId === "working-capital") {
-    const weeklyWages = career.players.filter((player) => player.clubId === club.id).reduce((sum, player) => sum + player.wage, 0)
-      + weeklyManagementPayroll(career, club);
-    return Math.max(250_000, weeklyWages * 12);
-  }
-  if (choiceId === "community-day") return Math.max(12_000, Math.round(club.reputation * 650));
-  if (choiceId === "academy-expansion") return getClubFacilityUpgradeCost(club.academyLevel, "academyLevel");
-  if (choiceId === "coach-investment") return getClubFacilityUpgradeCost(club.trainingLevel, "trainingLevel");
-  return 0;
-}
-
-function isBoardAgendaExpense(choiceId: BoardAgendaChoiceId) {
-  return choiceId === "community-day" || choiceId === "academy-expansion" || choiceId === "coach-investment";
-}
-
-function boardAgendaVotes(career: Career, choiceId: BoardAgendaChoiceId): BoardProjectVote[] {
-  const club = getClub(career);
-  const blueprint = Object.values(BOARD_AGENDA_BLUEPRINTS).flatMap((item) => item.choices).find((choice) => choice.id === choiceId);
-  if (!blueprint) return [];
-  return (club.board ?? []).map((person) => {
-    const roleAlignment = blueprint.alignment[person.role] ?? 0;
-    const score = Math.max(0, Math.min(100, Math.round(48 + (club.boardTrust - 50) * 0.18 + (person.ability - 50) * 0.2 + roleAlignment)));
-    return { memberId: person.id, name: person.name, role: person.role, score, vote: score >= 50 ? "For" : "Against" };
-  });
-}
-
-function refreshClubBoardAgenda(career: Career) {
-  if (career.unemployed) return;
-  const club = getClub(career);
-  club.boardAgenda ??= [];
-  const currentSeasonItems = club.boardAgenda.filter((item) => item.season === career.season);
-  if (currentSeasonItems.some((item) => item.status === "Open") || currentSeasonItems.length >= 2) return;
-
-  const firstTeam = career.players.filter((player) => player.clubId === club.id && player.age >= 16);
-  const averageRapport = firstTeam.length ? firstTeam.reduce((sum, player) => sum + (player.managerRapport ?? 58), 0) / firstTeam.length : 58;
-  const candidates: { kind: BoardAgendaKind; reason: string }[] = [];
-  const debtAlert = Math.max(4_000_000, club.reputation * 100_000);
-  if (club.balance < 0 || club.debt > debtAlert) candidates.push({ kind: "finance", reason: club.balance < 0 ? `The club balance is ${formatMoney(club.balance, true)} and operating costs need a response.` : `Club debt has reached ${formatMoney(club.debt, true)}; directors want a plan to protect cash flow.` });
-  if ((club.dressingRoomTension ?? 0) >= 48 || averageRapport <= 40) candidates.push({ kind: "dressing-room", reason: (club.dressingRoomTension ?? 0) >= 48 ? `Dressing-room tension is ${Math.round(club.dressingRoomTension ?? 0)} out of 100.` : `First-team rapport with the manager has fallen to ${Math.round(averageRapport)} out of 100.` });
-  if (club.supporterConfidence <= 45) candidates.push({ kind: "supporters", reason: `Supporter confidence has fallen to ${club.supporterConfidence} out of 100.` });
-  if ((career.pressure ?? 0) >= 42 || (career.winlessRun ?? 0) >= 4 || (career.pressPressure ?? 0) >= 58) candidates.push({ kind: "results", reason: `Managerial pressure is ${(career.pressure ?? 0).toFixed(1)}; form, press scrutiny and the season target are on the agenda.` });
-  if (club.academyLevel <= 2 && career.season >= 3 && career.season % 3 === 0) candidates.push({ kind: "academy", reason: `The academy is level ${club.academyLevel}; directors want to review the next step in the youth pathway.` });
-
-  const candidate = candidates.find(({ kind }) => !currentSeasonItems.some((item) => item.kind === kind));
-  if (!candidate) return;
-  const blueprint = BOARD_AGENDA_BLUEPRINTS[candidate.kind];
-  const sponsor = (club.board ?? []).find((person) => person.role === blueprint.sponsorRole) ?? (club.board ?? []).find((person) => person.role === "Chairperson");
-  const choices: BoardAgendaChoice[] = blueprint.choices.map(({ id, label }) => {
-    const cost = boardAgendaChoiceCost(career, id);
-    const costText = cost ? id === "working-capital" ? ` Loan amount: ${formatMoney(cost, true)}.` : ` Cost: ${formatMoney(cost, true)}.` : "";
-    return { id, label, detail: `${AGENDA_CHOICE_DETAILS[id]}${costText}`, cost, votes: boardAgendaVotes(career, id) };
-  });
-  const agenda: ClubBoardAgenda = {
-    id: `${club.id}-agenda-${career.season}-${candidate.kind}`,
-    clubId: club.id,
-    season: career.season,
-    round: career.round,
-    kind: candidate.kind,
-    title: blueprint.title,
-    brief: "The board has put this issue to a decision. Choose a response and the recorded director votes will shape the trust adjustment.",
-    reason: candidate.reason,
-    sponsorName: sponsor?.name ?? "Board chair",
-    sponsorRole: sponsor?.role ?? blueprint.sponsorRole,
-    choices,
-    status: "Open",
-  };
-  club.boardAgenda = [...club.boardAgenda, agenda].slice(-40);
-  career.news.unshift({ id: agenda.id, date: "Board meeting", headline: `${agenda.sponsorName} calls a board meeting`, body: `${agenda.title}: ${agenda.reason}`, type: "club" });
-  career.news = career.news.slice(0, 28);
-}
-
-export function getCurrentBoardAgenda(career: Career) {
-  return (getClub(career).boardAgenda ?? []).filter((item) => item.season === career.season);
-}
-
-export function resolveBoardAgenda(career: Career, agendaId: string, choiceId: BoardAgendaChoiceId) {
-  const club = getClub(career);
-  const agenda = (club.boardAgenda ?? []).find((item) => item.id === agendaId && item.clubId === club.id && item.status === "Open");
-  const choice = agenda?.choices.find((item) => item.id === choiceId);
-  if (!agenda || !choice || !agenda.choices.some((item) => item.id === choiceId)) return career;
-  if (isBoardAgendaExpense(choiceId) && choice.cost > club.balance) return career;
-
-  const next = structuredClone(career);
-  const nextClub = getClub(next);
-  const nextAgenda = nextClub.boardAgenda!.find((item) => item.id === agendaId)!;
-  const nextChoice = nextAgenda.choices.find((item) => item.id === choiceId)!;
-  const firstTeam = next.players.filter((player) => player.clubId === nextClub.id && player.age >= 16);
-  let resolution = "The board records the decision.";
-  if (choiceId === "cash-controls") {
-    const reserve = Math.min(nextClub.transferBudget, Math.max(50_000, Math.round(nextClub.transferBudget * 0.25)));
-    nextClub.transferBudget -= reserve;
-    nextClub.balance += reserve;
-    next.finance.unshift({ date: "Board meeting", label: "Transfer reserve moved to cash", amount: reserve });
-    resolution = `${formatMoney(reserve, true)} moved from the transfer budget into cash reserves.`;
-  } else if (choiceId === "working-capital") {
-    nextClub.balance += choice.cost;
-    nextClub.debt += choice.cost;
-    nextClub.transferBudget += Math.round(choice.cost * 0.35);
-    nextClub.boardTrust = Math.max(0, nextClub.boardTrust - 3);
-    next.finance.unshift({ date: "Board meeting", label: "Working-capital loan", amount: choice.cost });
-    resolution = `${formatMoney(choice.cost, true)} received as working capital; the same amount is added to club debt.`;
-  } else if (choiceId === "supporter-forum") {
-    nextClub.supporterConfidence = Math.min(100, nextClub.supporterConfidence + 5);
-    changeSupporterApproval(nextClub, "ownership", 2.5);
-    nextClub.boardTrust = Math.min(100, nextClub.boardTrust + 1);
-    resolution = "Supporter confidence rises after the board hears concerns directly.";
-  } else if (choiceId === "community-day") {
-    nextClub.balance -= choice.cost;
-    nextClub.supporterConfidence = Math.min(100, nextClub.supporterConfidence + 9);
-    changeSupporterApproval(nextClub, "ownership", 3, ["families", "under-25s"]);
-    nextClub.boardTrust = Math.min(100, nextClub.boardTrust + 1);
-    next.finance.unshift({ date: "Board meeting", label: "Community open day", amount: -choice.cost });
-    resolution = `The club funds a community open day for ${formatMoney(choice.cost, true)}; supporter confidence rises.`;
-  } else if (choiceId === "captains-council") {
-    nextClub.dressingRoomTension = Math.max(0, (nextClub.dressingRoomTension ?? 12) - 14);
-    for (const player of firstTeam) { player.morale = Math.min(100, player.morale + 3); player.managerRapport = Math.min(100, (player.managerRapport ?? 58) + 6); }
-    const captain = next.players.find((player) => player.id === nextClub.captainId);
-    if (captain) captain.managerRapport = Math.min(100, (captain.managerRapport ?? 58) + 3);
-    resolution = "The captain's council lowers tension and restores trust across the first team.";
-  } else if (choiceId === "manager-standards") {
-    nextClub.dressingRoomTension = Math.max(0, (nextClub.dressingRoomTension ?? 12) - 5);
-    next.tacticalFamiliarity = Math.min(100, (next.tacticalFamiliarity ?? 55) + 4);
-    let mentoredPlayers = 0;
-    for (const player of firstTeam) {
-      const currentProfessionalism = player.professionalism ?? professionalismForPlayer(player.id, player.personality);
-      const improvement = currentProfessionalism < 55 ? 3 : currentProfessionalism < 70 ? 1 : 0;
-      if (improvement > 0) {
-        player.professionalism = Math.min(99, currentProfessionalism + improvement);
-        mentoredPlayers += 1;
-      }
-      player.managerRapport = Math.max(0, (player.managerRapport ?? 58) - 2);
-    }
-    resolution = `${mentoredPlayers} player${mentoredPlayers === 1 ? " receives" : "s receive"} targeted professional mentoring. Tactical familiarity improves; rapport dips while expectations reset.`;
-  } else if (choiceId === "public-backing") {
-    nextClub.boardTrust = Math.min(100, nextClub.boardTrust + 4);
-    nextClub.supporterConfidence = Math.min(100, nextClub.supporterConfidence + 2);
-    changeSupporterApproval(nextClub, "manager", 1.5);
-    next.pressPressure = Math.max(0, (next.pressPressure ?? 12) - 5);
-    next.pressure = Math.max(0, (next.pressure ?? 18) - 4);
-    for (const player of firstTeam) { player.morale = Math.min(100, player.morale + 2); player.managerRapport = Math.min(100, (player.managerRapport ?? 58) + 3); }
-    resolution = "The public statement steadies the manager, players and supporters.";
-  } else if (choiceId === "tactical-review") {
-    next.tacticalFamiliarity = Math.min(100, (next.tacticalFamiliarity ?? 55) + 7);
-    next.pressure = Math.min(100, (next.pressure ?? 18) + 2);
-    for (const player of firstTeam) player.morale = Math.max(0, player.morale - 2);
-    resolution = "The sporting department starts a tactical review; familiarity improves as the squad accepts a short-term challenge.";
-  } else if (choiceId === "academy-expansion") {
-    if (nextClub.academyLevel >= 20) return career;
-    nextClub.academyLevel += 1;
-    nextClub.balance -= choice.cost;
-    next.finance.unshift({ date: "Board meeting", label: "Board-approved academy expansion", amount: -choice.cost });
-    resolution = `Academy provision rises to level ${nextClub.academyLevel}.`;
-  } else if (choiceId === "coach-investment") {
-    if (nextClub.trainingLevel >= 20) return career;
-    nextClub.trainingLevel += 1;
-    nextClub.balance -= choice.cost;
-    next.finance.unshift({ date: "Board meeting", label: "Board-approved coaching investment", amount: -choice.cost });
-    resolution = `Training and coaching provision rises to level ${nextClub.trainingLevel}.`;
-  }
-
-  const votesFor = nextChoice.votes.filter((vote) => vote.vote === "For").length;
-  const votesAgainst = nextChoice.votes.length - votesFor;
-  const boardBacked = votesFor > votesAgainst || (votesFor === votesAgainst && nextChoice.votes.find((vote) => vote.role === "Chairperson")?.vote === "For");
-  nextClub.boardTrust = Math.max(0, Math.min(100, nextClub.boardTrust + (boardBacked ? 2 : -2)));
-  nextAgenda.status = "Resolved";
-  nextAgenda.selectedChoice = choiceId;
-  nextAgenda.resolution = resolution;
-  nextAgenda.resolvedRound = next.round;
-  next.news.unshift({ id: `${agendaId}-resolved`, date: "Board meeting", headline: `${nextAgenda.title} Â· decision recorded`, body: `${nextChoice.label}: ${resolution} Director vote: ${votesFor} for, ${votesAgainst} against.`, type: "club" });
-  next.news = next.news.slice(0, 28);
-  return next;
-}
-
-export function getClubProjectProgress(project: ClubProject) {
-  const span = project.target - project.baseline;
-  if (span <= 0) return project.current >= project.target ? 100 : 0;
-  return Math.max(0, Math.min(100, Math.round(((project.current - project.baseline) / span) * 100)));
-}
-
-export function proposeClubProject(career: Career, kind: ClubProjectKind, duration: number) {
-  if (![3, 4, 5].includes(duration)) return career;
-  const blueprint = CLUB_PROJECT_BLUEPRINTS.find((item) => item.id === kind);
-  const currentClub = getClub(career);
-  if (!blueprint || currentClub.project?.status === "Active") return career;
-  const weeklyWages = career.players.filter((player) => player.clubId === currentClub.id).reduce((total, player) => total + player.wage, 0)
-    + weeklyManagementPayroll(career, currentClub);
-  const baseline = kind === "league" ? 0
-    : kind === "academy" ? currentClub.academyLevel
-      : kind === "stadium" ? currentClub.stadium.capacity
-        : currentClub.balance;
-  const target = kind === "league" ? Math.max(1, Math.ceil(duration * 0.6))
-    : kind === "academy" ? Math.min(20, baseline + Math.max(1, Math.ceil(duration / 3)))
-      : kind === "stadium" ? baseline + Math.max(2_500, Math.round(baseline * 0.12))
-        : baseline + Math.max(750_000, Math.round(weeklyWages * 52 * duration * 0.08));
-  if (target <= baseline) return career;
-  const metricLabel = kind === "league" ? `Meet the top ${currentClub.targetPosition} target`
-    : kind === "academy" ? "Academy level"
-      : kind === "stadium" ? "Stadium capacity"
-        : "Club balance";
-  const unit = kind === "league" ? "target finishes"
-    : kind === "academy" ? "academy levels"
-      : kind === "stadium" ? "additional seats"
-        : "cash growth";
-  const brief = kind === "league" ? `Finish in the top ${currentClub.targetPosition} in at least ${target} of the next ${duration} seasons.`
-    : kind === "academy" ? `Raise the academy from level ${baseline} to level ${target} within ${duration} seasons.`
-      : kind === "stadium" ? `Expand the stadium from ${baseline.toLocaleString("en-GB")} to ${target.toLocaleString("en-GB")} seats within ${duration} seasons.`
-        : `Grow the club balance by ${formatMoney(target - baseline, true)} within ${duration} seasons.`;
-  const votes: BoardProjectVote[] = (currentClub.board ?? []).map((person) => {
-    const alignment = PROJECT_ROLE_ALIGNMENT[kind][person.role] ?? 0;
-    const score = Math.max(0, Math.min(100, Math.round(45 + (currentClub.boardTrust - 50) * 0.42 + (person.ability - 50) * 0.2 + alignment)));
-    return { memberId: person.id, name: person.name, role: person.role, score, vote: score >= 50 ? "For" : "Against" };
-  });
-  const forVotes = votes.filter((vote) => vote.vote === "For").length;
-  const againstVotes = votes.length - forVotes;
-  const chairVote = votes.find((vote) => vote.role === "Chairperson");
-  const approved = forVotes > againstVotes || (forVotes === againstVotes && chairVote?.vote === "For");
-  const next = structuredClone(career);
-  const club = getClub(next);
-  if (club.project) club.projectHistory = [club.project, ...(club.projectHistory ?? [])].slice(0, 20);
-  const project: ClubProject = {
-    id: `${club.id}-project-${career.season}-${career.round}-${(club.projectHistory ?? []).length + 1}`,
-    kind,
-    title: blueprint.title,
-    brief,
-    metricLabel,
-    unit,
-    startSeason: career.season,
-    duration,
-    seasonsReviewed: 0,
-    seasonsRemaining: duration,
-    baseline,
-    target,
-    current: baseline,
-    ...(kind === "league" ? { targetPosition: club.targetPosition } : {}),
-    status: approved ? "Active" : "Rejected",
-    votes,
-  };
-  club.project = project;
-  if (approved) club.boardTrust = Math.min(100, club.boardTrust + 2);
-  next.news.unshift({
-    id: `club-project-vote-${project.id}`,
-    date: "Today",
-    headline: approved ? `Board approves ${project.title.toLowerCase()}` : `Board rejects ${project.title.toLowerCase()}`,
-    body: `${forVotes} for Â· ${againstVotes} against. ${project.brief}`,
-    type: "club",
-  });
-  next.news = next.news.slice(0, 28);
-  return next;
-}
-
-function reviewClubProject(career: Career, finalPosition: number, finishedSeason: number) {
-  const club = getClub(career);
-  const project = club.project;
-  if (!project || project.status !== "Active") return;
-  const current = project.kind === "league"
-    ? project.current + (finalPosition <= (project.targetPosition ?? club.targetPosition) ? 1 : 0)
-    : project.kind === "academy"
-      ? club.academyLevel
-      : project.kind === "stadium"
-        ? club.stadium.capacity
-        : club.balance;
-  const seasonsReviewed = project.seasonsReviewed + 1;
-  const seasonsRemaining = Math.max(0, project.duration - seasonsReviewed);
-  const completed = current >= project.target;
-  const missed = !completed && seasonsRemaining === 0;
-  const status: ClubProjectStatus = completed ? "Completed" : missed ? "Missed" : "Active";
-  club.project = { ...project, current, seasonsReviewed, seasonsRemaining, status };
-  const progressLabel = project.kind === "league"
-    ? `${current} of ${project.target} target finishes`
-    : project.kind === "academy"
-      ? `Academy level ${current} of ${project.target}`
-      : project.kind === "stadium"
-        ? `${current.toLocaleString("en-GB")} of ${project.target.toLocaleString("en-GB")} seats`
-        : `${formatMoney(current, true)} of ${formatMoney(project.target, true)}`;
-  if (completed) {
-    club.boardTrust = Math.min(100, club.boardTrust + 6);
-    career.pressure = Math.max(0, (career.pressure ?? 18) - 5);
-  } else if (missed) {
-    club.boardTrust = Math.max(0, club.boardTrust - 7);
-    career.pressure = Math.min(100, (career.pressure ?? 18) + 6);
-  }
-  const headline = completed ? `${project.title} delivered at ${club.name}`
-    : missed ? `${club.name} fall short of the ${project.title.toLowerCase()} plan`
-      : `${project.title} reviewed Â· ${club.name}`;
-  const outcome = completed ? "The board records the plan as achieved."
-    : missed ? "The deadline has passed; the board records the plan as missed."
-      : `${seasonsRemaining} season${seasonsRemaining === 1 ? "" : "s"} remain.`;
-  career.news.unshift({ id: `club-project-review-${project.id}-${finishedSeason}`, date: "01 Jul", headline, body: `${progressLabel}. ${outcome}`, type: "club" });
-  career.news = career.news.slice(0, 28);
-}
-
-export function setClubResponsibility(career: Career, area: ResponsibilityArea, staffId: string | null) {
-  const definition = CLUB_RESPONSIBILITY_DEFINITIONS.find((item) => item.id === area);
-  const club = getClub(career);
-  const person = staffId ? responsibilityPeople(club).find((member) => member.id === staffId && definition?.roles.includes(member.role)) : null;
-  if (!definition || (staffId && !person)) return career;
-  const next = structuredClone(career);
-  const nextClub = getClub(next);
-  ensureClubResponsibilities(nextClub);
-  nextClub.responsibilities![area] = person?.id ?? null;
-  next.news.unshift({ id: `responsibility-${area}-${career.season}-${career.round}-${career.news.length}-${staffId ?? "manager"}`, date: "Today", headline: person ? `${person.name} takes responsibility for ${definition.title.toLowerCase()}` : `${definition.title} duties return to the manager`, body: person ? `${person.role} Â· ${person.ability} ability Â· ${definition.brief}.` : `The manager will handle ${definition.brief.toLowerCase()} directly.`, type: "club" });
-  next.news = next.news.slice(0, 28);
-  return next;
-}
-
-export function hireStaff(career: Career, staffId: string) {
-  const candidate = getWorldStaffById(staffId);
-  if (!candidate) return career;
-  const assignment = Object.prototype.hasOwnProperty.call(career.staffChanges ?? {}, staffId) ? career.staffChanges?.[staffId] : candidate.clubId;
-  if (assignment !== null) return career;
-  const next = normalizeCareer(career);
-  const club = getClub(next);
-  const roster = isBoardRole(candidate.role) ? (club.board ??= []) : (club.staff ??= []);
-  const predecessor = roster.find((person) => person.role === candidate.role);
-  const signingFee = Math.max(2_000, candidate.wage * 8);
-  if (club.balance < signingFee) return career;
-  if (predecessor) {
-    roster.splice(roster.indexOf(predecessor), 1);
-    next.staffChanges![predecessor.id] = null;
-  }
-  const signed: StaffMember = { ...candidate, clubId: club.id, clubName: club.name };
-  roster.push(signed);
-  ensureClubResponsibilities(club);
-  next.staffChanges![candidate.id] = club.id;
-  club.balance -= signingFee;
-  if (candidate.role === "Chairperson") club.boardTrust = Math.min(100, club.boardTrust + Math.round((candidate.ability - (predecessor?.ability ?? 50)) * 0.08));
-  next.finance.unshift({ date: "Today", label: `Staff appointment Â· ${candidate.name} Â· ${candidate.role}`, amount: -signingFee });
-  next.news.unshift({ id: `staff-hire-${candidate.id}-${next.season}-${next.round}`, date: "Today", headline: `${candidate.name} appointed ${candidate.role.toLowerCase()} at ${club.name}`, body: `${candidate.name} joins from ${candidate.region} with ${candidate.experience} years in football and a focus on ${candidate.focus.toLowerCase()}.`, type: "club" });
-  next.news = next.news.slice(0, 28);
-  return next;
-}
-
-export function releaseStaff(career: Career, staffId: string) {
-  const next = normalizeCareer(career);
-  const club = getClub(next);
-  const collection = [club.staff ?? [], club.board ?? []].find((people) => people.some((person) => person.id === staffId));
-  const member = collection?.find((person) => person.id === staffId);
-  if (!collection || !member) return career;
-  collection.splice(collection.indexOf(member), 1);
-  ensureClubResponsibilities(club);
-  next.staffChanges![staffId] = null;
-  const severance = Math.round(member.wage * 4);
-  club.balance -= severance;
-  if (isBoardRole(member.role)) club.boardTrust = Math.max(0, club.boardTrust - (member.role === "Chairperson" ? 4 : 2));
-  next.finance.unshift({ date: "Today", label: `Staff contract ended Â· ${member.name} Â· ${member.role}`, amount: -severance });
-  next.news.unshift({ id: `staff-release-${member.id}-${next.season}-${next.round}`, date: "Today", headline: `${member.name} leaves ${club.name}`, body: "The club reviews delegated responsibilities and reassigns them to eligible staff where possible.", type: "club" });
-  next.news = next.news.slice(0, 28);
-  return next;
-}
-
-export function launchKitCollection(career: Career) {
-  const next = normalizeCareer(career);
-  const club = getClub(next);
-  if (next.round <= getSeasonWeekCount(next) || next.kitCollectionSeason === next.season || !next.kitDesignReady) return career;
-  const patternCount = Object.values(next.kitPatterns!).filter((pattern) => pattern !== "Solid").length;
-  const kitVariants: KitVariant[] = ["home", "away", "third"];
-  const details = next.kitDesignDetails!;
-  const distinctOptions = (field: "collar" | "sleeves" | "shorts" | "socks") => new Set(kitVariants.map((variant) => field === "shorts" || field === "socks" ? details[variant][field].toLowerCase() : details[variant][field])).size;
-  const designVariety = ["collar", "sleeves", "shorts", "socks"].reduce((score, field) => score + Math.max(0, distinctOptions(field as "collar" | "sleeves" | "shorts" | "socks") - 1), 0);
-  const appeal = Math.min(1.24, 1 + designVariety * 0.03);
-  const revenue = Math.round(club.reputation * (1450 + patternCount * 190) * (0.75 + club.supporterConfidence / 200) * appeal);
-  club.balance += revenue;
-  next.kitCollectionSeason = next.season;
-  next.kitDesignReady = true;
-  next.finance.unshift({ date: "End of season", label: "New kit collection sales", amount: revenue });
-  next.news.unshift({ id: `kits-${next.season}`, date: "End of season", headline: `${club.name} launch next season's kit collection`, body: `The new home, away and third shirts generate ${formatMoney(revenue)} in launch sales.`, type: "club" });
-  return next;
-}
-
-export function submitKitDesignsToBoard(career: Career) {
-  const next = normalizeCareer(career);
-  if (next.round <= getSeasonWeekCount(next) || next.kitCollectionSeason === next.season || next.kitDesignReady) return career;
-  const club = getClub(next);
-  if (club.boardTrust < 30) return career;
-  next.kitDesignReady = true;
-  const nextSeasonYear = 2026 + next.season;
-  next.news.unshift({
-    id: `kit-approved-${next.season}`,
-    date: "End of season",
-    headline: `${club.name} board approves the new kit collection`,
-    body: `The board signs off the home, away and third kit designs for the ${nextSeasonYear}/${String(nextSeasonYear + 1).slice(-2)} season. The manager can now release them to the club superstore.`,
-    type: "club",
-  });
-  return next;
-}
-
-export function getAcademyPlayers(career: Career) {
-  return career.players.filter((player) => player.clubId === career.clubId && player.age < 21).sort((a, b) => a.age - b.age || b.potential - a.potential);
-}
-
-export function getYouthCandidates(career: Career) {
-  return career.players.filter((player) => !player.retired && player.clubId === null && player.age < 18).sort((a, b) => a.age - b.age || b.potential - a.potential);
-}
-
-export function developLocalFootballProgramme(career: Career, id: LocalFootballProgrammeId) {
-  const next = normalizeCareer(career);
-  const club = getClub(next);
-  const programme = LOCAL_FOOTBALL_PROGRAMMES.find((entry) => entry.id === id);
-  const level = getLocalFootballProgrammeLevel(club, id);
-  if (!programme || level >= 3) return career;
-  const totalCost = getLocalFootballProgrammeInvestmentCost(club, id, next.season);
-  if (club.balance < totalCost) return career;
-  club.localDevelopment ??= {};
-  club.localDevelopment[id] = level + 1;
-  club.localPathwaysFundedSeason = next.season;
-  club.balance -= totalCost;
-  club.boardTrust = Math.min(100, club.boardTrust + 1);
-  club.supporterConfidence = Math.min(100, club.supporterConfidence + 1);
-  next.finance.unshift({ date: "Today", label: `${programme.shortName} Â· level ${level + 1} and first-year delivery`, amount: -totalCost });
-  next.news.unshift({ id: `local-pathway-${next.season}-${id}-${level + 1}`, date: "Today", headline: `${club.name} expand their local football pathway`, body: `${programme.shortName} reaches level ${level + 1}. The club invests in local development and funds the programme's first year of delivery.`, type: "club" });
-  return next;
-}
-
-export function fundLocalFootballPathways(career: Career) {
-  const next = normalizeCareer(career);
-  const club = getClub(next);
-  const annualCost = getLocalFootballPathwayEffects(club).annualCost;
-  if (!annualCost || club.localPathwaysFundedSeason === next.season || club.balance < annualCost) return career;
-  club.balance -= annualCost;
-  club.localPathwaysFundedSeason = next.season;
-  next.finance.unshift({ date: "Today", label: "Local football programme delivery", amount: -annualCost });
-  next.news.unshift({ id: `pathways-refunded-${next.season}`, date: "Today", headline: "Community football programmes return", body: `${club.name} commits ${formatMoney(annualCost)} to restart local youth delivery for the rest of the season.`, type: "club" });
-  return next;
-}
-
-function worldPlayerToPlayer(player: NonNullable<ReturnType<typeof getWorldPlayerDetails>>): Player {
-  const personality = personalityForPlayer(player.id);
-  return {
-    id: player.id,
-    name: player.name,
-    nameLocaleVersion: 1,
-    age: player.age,
-    position: player.position,
-    overall: player.overall,
-    potential: player.potential,
-    wage: player.wage,
-    value: player.value,
-    contractYears: player.contractYears,
-    morale: player.morale,
-    clubId: player.clubId,
-    trainingFocus: player.trainingFocus,
-    nationality: player.nationality,
-    country: player.country,
-    squadLevel: player.squadLevel,
-    managerRapport: player.managerRapport,
-    role: player.role,
-    dateOfBirth: player.dateOfBirth,
-    birthPlace: player.birthPlace,
-    clubHistory: player.clubHistory,
-    academyHistory: player.academyHistory,
-    careerStats: player.careerStats,
-    seasonStats: player.seasonStats,
-    attributes: player.attributes,
-    personality,
-    professionalism: professionalismForPlayer(player.id, personality),
-    leadership: leadershipForPlayer(player.id, player.age, personality),
-  };
-}
-
-export function getScoutingAssignment(career: Career, playerId: string) {
-  return (career.scoutingAssignments ?? []).find((assignment) => assignment.playerId === playerId && assignment.managerId === career.id && assignment.clubId === career.clubId) ?? null;
-}
-
-export function getScoutingDaysRemaining(career: Career, playerId: string) {
-  const assignment = getScoutingAssignment(career, playerId);
-  if (!assignment) return 0;
-  const current = new Date(`${getCalendarDate(career)}T12:00:00.000Z`).getTime();
-  const available = new Date(`${assignment.availableDate}T12:00:00.000Z`).getTime();
-  return Math.max(0, Math.ceil((available - current) / 86_400_000));
-}
-
-export function getScoutingReport(career: Career, playerId: string) {
-  const report = (career.scoutingReports ?? []).find((item) => item.playerId === playerId && (item.managerId === career.id || item.clubId === career.clubId)) ?? null;
-  return report && (!report.availableDate || getCalendarDate(career) >= report.availableDate) ? report : null;
-}
-
-export function getPlayerTrial(career: Career, playerId: string) {
-  return (career.playerTrials ?? []).find((trial) => trial.playerId === playerId && trial.managerId === career.id && trial.clubId === career.clubId) ?? null;
-}
-
-export function getPlayerTrialDaysRemaining(career: Career, trial: PlayerTrial) {
-  if (trial.status !== "In progress") return 0;
-  const current = new Date(`${getCalendarDate(career)}T12:00:00.000Z`).getTime();
-  const available = new Date(`${trial.availableDate}T12:00:00.000Z`).getTime();
-  return Math.max(0, Math.ceil((available - current) / 86_400_000));
-}
-
-export function startPlayerTrial(career: Career, playerId: string) {
-  if (career.unemployed || career.ownershipCareer || getScoutingReport(career, playerId) || getPlayerTrial(career, playerId)?.status === "In progress") return career;
-  const source = career.players.find((player) => player.id === playerId) ?? getWorldPlayerDetails(playerId);
-  if (!source || source.retired || source.age < 5 || source.age > 20 || source.clubId !== null || career.retiredPlayerIds?.includes(playerId)) return career;
-  const next = normalizeCareer(career);
-  const club = getClub(next);
-  const trialDays = source.age < 18 ? 7 : 10;
-  const trialCost = source.age < 18 ? 750 : 2_000;
-  if (club.balance < trialCost) return career;
-  if (!next.players.some((player) => player.id === playerId)) next.players.push(worldPlayerToPlayer(getWorldPlayerDetails(playerId)!));
-  next.playerTrials ??= [];
-  const startDate = getCalendarDate(next);
-  const availableDate = addCalendarDays(startDate, trialDays);
-  const trial: PlayerTrial = {
-    id: `trial-${next.id}-${playerId}-${startDate}`,
-    playerId,
-    playerName: source.name,
-    age: source.age,
-    managerId: next.id,
-    clubId: club.id,
-    startDate,
-    availableDate,
-    status: "In progress",
-  };
-  next.playerTrials.unshift(trial);
-  next.playerTrials = next.playerTrials.slice(0, 80);
-  club.balance -= trialCost;
-  next.finance.unshift({ date: dateLabel(startDate), label: `Player trial Â· ${source.name}`, amount: -trialCost });
-  next.news.unshift({
-    id: trial.id,
-    date: dateLabel(startDate),
-    headline: `${source.name} arrives on trial`,
-    body: `${source.age}-year-old ${source.nationality ?? "prospect"} joins ${club.name} for a ${trialDays}-day assessment. Coaches and scouts will file an ability, potential and valuation report on ${dateLabel(availableDate)}.`,
-    type: "club",
-    inboxCategory: "Scouting",
-    inboxRoute: "transfers",
-    relatedPlayerIds: [playerId],
-    relatedClubIds: [club.id],
-  });
-  return next;
-}
-
-function completeDueScoutingAssignments(career: Career, throughDate: string) {
-  const pending = career.scoutingAssignments ?? [];
-  const completed: ScoutingAssignment[] = [];
-  for (let index = pending.length - 1; index >= 0; index -= 1) {
-    const assignment = pending[index];
-    if (assignment.availableDate > throughDate) continue;
-    const player = career.players.find((item) => item.id === assignment.playerId) ?? getWorldPlayerDetails(assignment.playerId);
-    pending.splice(index, 1);
-    if (!player || (career.scoutingReports ?? []).some((report) => report.playerId === assignment.playerId && report.managerId === assignment.managerId && report.clubId === assignment.clubId)) continue;
-    career.scoutingReports ??= [];
-    career.scoutingReports.push({
-      id: assignment.id,
-      playerId: player.id,
-      managerId: assignment.managerId,
-      clubId: assignment.clubId,
-      currentAbility: player.overall,
-      potential: player.potential,
-      marketValue: player.value,
-      season: assignment.season,
-      round: assignment.round,
-      availableDate: assignment.availableDate,
-    });
-    career.news.unshift({
-      id: `scout-complete-${assignment.id}`,
-      date: dateLabel(assignment.availableDate),
-      headline: `${player.name} scouting assessment complete`,
-      body: `The five-day assessment is filed in ${career.manager}'s manager file and ${getClub(career, assignment.clubId).name}'s club scouting file. Ability, potential and valuation are now available.`,
-      type: "club",
-    });
-    completed.push(assignment);
-  }
-  for (const trial of career.playerTrials ?? []) {
-    if (trial.status !== "In progress" || trial.availableDate > throughDate) continue;
-    const player = career.players.find((item) => item.id === trial.playerId);
-    if (!player || player.retired) continue;
-    trial.status = "Complete";
-    career.scoutingReports ??= [];
-    if (!career.scoutingReports.some((report) => report.playerId === player.id && report.managerId === trial.managerId && report.clubId === trial.clubId)) {
-      career.scoutingReports.push({
-        id: trial.id,
-        playerId: player.id,
-        managerId: trial.managerId,
-        clubId: trial.clubId,
-        currentAbility: player.overall,
-        potential: player.potential,
-        marketValue: player.value,
-        season: career.season,
-        round: career.round,
-        availableDate: trial.availableDate,
-      });
-    }
-    career.news.unshift({
-      id: `trial-complete-${trial.id}`,
-      date: dateLabel(trial.availableDate),
-      headline: `${player.name} trial report is ready`,
-      body: `The ${trial.age}-year-old's trial assessment is filed in the club and manager scouting records. Coaches report ${player.overall} current ability, ${player.potential} potential and a ${formatMoney(player.value)} valuation. The club can now offer a youth registration or contract.`,
-      type: "club",
-      inboxCategory: "Scouting",
-      inboxRoute: "transfers",
-      relatedPlayerIds: [player.id],
-      relatedClubIds: [trial.clubId],
-    });
-  }
-  for (const assignment of career.areaScoutingAssignments ?? []) {
-    if (assignment.status !== "In progress" || assignment.availableDate > throughDate) continue;
-    const league = assignment.scope === "league"
-      ? [...ENGLISH_LEAGUES, ...WORLD_LEAGUES].find((item) => item.id === assignment.targetId)
-      : null;
-    const regionParts = assignment.targetId.split("::");
-    const criteria = assignment.scope === "academy"
-      ? { clubId: assignment.targetId }
-      : assignment.scope === "region"
-        ? { country: regionParts[0], region: regionParts[1] }
-        : assignment.scope === "continent"
-          ? { continent: assignment.targetId as WorldContinent }
-          : assignment.scope === "nation"
-            ? { country: assignment.targetId }
-            : { leagueName: league?.name ?? assignment.targetLabel };
-    const group = assignment.scope === "academy" ? "Academy" : "All players";
-    const ageRange = AREA_SCOUTING_AGE_BANDS[assignment.ageBand ?? "Any age"] ?? {};
-    const minimumAge = Math.max(assignment.scope === "academy" ? 5 : 0, ageRange.minAge ?? 0) || undefined;
-    const leadLimit = getAreaScoutingLeadLimit(career, assignment.scoutAbility ?? 50, assignment.scoutRegionalExpertise ?? 0);
-    const roleBrief = assignment.tacticalRole && assignment.tacticalRole !== "Any"
-      ? assignment.tacticalRole
-      : assignment.playerPosition && assignment.playerPosition !== "Any" ? `${assignment.playerPosition} players` : "the wider player pool";
-    const ageBrief = assignment.ageBand && assignment.ageBand !== "Any age" ? ` aged ${assignment.ageBand.split("Â·").at(-1)?.trim() ?? assignment.ageBand}` : "";
-    const findings = searchWorldDatabase("", group, 0, leadLimit, {
-      ...criteria,
-      minAge: minimumAge,
-      maxAge: ageRange.maxAge,
-      position: assignment.playerPosition && assignment.playerPosition !== "Any" ? assignment.playerPosition : undefined,
-      role: assignment.tacticalRole && assignment.tacticalRole !== "Any" ? assignment.tacticalRole : undefined,
-    }).players;
-    assignment.resultPlayerIds = findings.map((player) => player.id);
-    assignment.status = "Complete";
-    career.news.unshift({
-      id: `area-scout-complete-${assignment.id}`,
-      date: dateLabel(assignment.availableDate),
-      headline: `${assignment.targetLabel} recruitment report complete`,
-      body: `${assignment.scoutName ?? "The club scouting network"} has identified ${findings.length} ${roleBrief} leads${ageBrief} in this ${assignment.scope} assignment. Names, clubs, positions and ages are filed in the scouting desk; ability and potential remain hidden until each player receives an individual assessment or trial.`,
-      type: "club",
-      inboxCategory: "Scouting",
-      inboxRoute: "transfers",
-      relatedPlayerIds: findings.slice(0, 6).map((player) => player.id),
-    });
-  }
-  return completed;
-}
-
-function completeDueOppositionScouting(career: Career, throughDate: string) {
-  for (const assignment of career.oppositionScoutingAssignments ?? []) {
-    if (assignment.status !== "In progress" || assignment.availableDate > throughDate) continue;
-    assignment.status = "Complete";
-    if ((career.oppositionScoutingReports ?? []).some((report) => report.fixtureId === assignment.fixtureId
-      && report.managerId === assignment.managerId && report.clubId === assignment.clubId)) continue;
-    const fixture = getCareerFixture(career, assignment.fixtureId);
-    if (!fixture || fixture.played || fixture.date <= throughDate || fixture.homeClubId !== assignment.opponentClubId && fixture.awayClubId !== assignment.opponentClubId) continue;
-    const findings = buildOppositionScoutingSnapshot(career, fixture, assignment.opponentClubId);
-    const report: OppositionScoutingReport = {
-      id: assignment.id,
-      fixtureId: assignment.fixtureId,
-      opponentClubId: assignment.opponentClubId,
-      managerId: assignment.managerId,
-      clubId: assignment.clubId,
-      commissionedDate: assignment.commissionedDate,
-      completedDate: assignment.availableDate,
-      ...findings,
-    };
-    career.oppositionScoutingReports ??= [];
-    career.oppositionScoutingReports.unshift(report);
-    career.oppositionScoutingReports = career.oppositionScoutingReports.slice(0, 100);
-    const opponent = getClub(career, assignment.opponentClubId);
-    career.news.unshift({
-      id: `opposition-scout-complete-${assignment.id}`,
-      date: dateLabel(assignment.availableDate),
-      headline: `Opposition report filed Â· ${opponent.name}`,
-      body: `The analysis team has filed a ${findings.opponentConfidence}% confidence report. Their recent pattern: ${findings.opponentPattern} The report and suggested ${findings.recommendedPlan.toLowerCase()} rehearsal are saved in the manager and club files.`,
-      type: "club",
-      inboxCategory: "Scouting",
-      inboxRoute: "tactics",
-      relatedClubIds: [opponent.id],
-    });
-  }
-}
-
-function addScoutingCompletionNews(career: Career, _fromDate: string, throughDate: string) {
-  completeDueScoutingAssignments(career, throughDate);
-  completeDueOppositionScouting(career, throughDate);
-}
-
-export function getScoutingCost(career: Career, playerId: string) {
-  if (getScoutingReport(career, playerId) || getScoutingAssignment(career, playerId)) return 0;
-  const player = career.players.find((item) => item.id === playerId) ?? getWorldPlayerDetails(playerId);
-  if (!player || player.retired || career.retiredPlayerIds?.includes(playerId) || player.clubId === career.clubId) return 0;
-  const base = player.age < 18 ? 1_400 : player.clubId === null ? 1_800 : 2_800;
-  const club = getClub(career);
-  const levelDiscount = Math.min(0.2, Math.max(0, club.scoutLevel - 1) * 0.04);
-  const discount = 1 - Math.min(0.36, levelDiscount + getResponsibilityEffects(career).scoutingDiscount);
-  const dna = club.dna ?? createClubDNA(club.id, club.name, club.reputation);
-  const playerCountry = "country" in player ? String(player.country ?? "") : "";
-  const recruitmentDiscount = dna.recruitmentPolicy === "Academy pathway" && player.age < 18
-    ? 0.18
-    : dna.recruitmentPolicy === "Regional scouting" && playerCountry === club.country
-      ? 0.18
-      : dna.recruitmentPolicy === "Value market" && player.clubId === null
-        ? 0.16
-        : dna.recruitmentPolicy === "Proven talent" && player.age >= 25
-          ? 0.12
-          : 0;
-  return Math.round((base * discount * (1 - recruitmentDiscount)) / 100) * 100;
-}
-
-export function scoutPlayer(career: Career, playerId: string) {
-  const next = normalizeCareer(career);
-  if (getScoutingReport(career, playerId) || getScoutingAssignment(career, playerId)) return career;
-  const player = next.players.find((item) => item.id === playerId) ?? getWorldPlayerDetails(playerId);
-  const club = getClub(next);
-  if (!player || player.retired || next.retiredPlayerIds?.includes(playerId) || player.clubId === club.id) return career;
-  const cost = getScoutingCost(career, playerId);
-  if (!cost || club.balance < cost) return career;
-  const commissionedDate = getCalendarDate(next);
-  const availableDate = addCalendarDays(commissionedDate, 5);
-  const assignment: ScoutingAssignment = {
-    id: `scout-${career.id}-${playerId}`,
-    playerId,
-    managerId: career.id,
-    clubId: club.id,
-    commissionedDate,
-    availableDate,
-    season: career.season,
-    round: career.round,
-  };
-  next.scoutingAssignments!.push(assignment);
-  club.balance -= cost;
-  next.finance.unshift({ date: dateLabel(commissionedDate), label: `Scouting assessment Â· ${player.name}`, amount: -cost });
-  next.news.unshift({ id: assignment.id, date: dateLabel(commissionedDate), headline: `Scouts begin a five-day assessment of ${player.name}`, body: `A detailed ability, potential and valuation report is due ${dateLabel(availableDate)}. The commission is saved to ${career.manager}'s manager file and ${club.name}'s club file.`, type: "club" });
-  return next;
-}
-
-export function toggleScoutingShortlist(career: Career, playerId: string) {
-  const currentIds = career.scoutingShortlistPlayerIds ?? [];
-  if (currentIds.includes(playerId)) return { ...career, scoutingShortlistPlayerIds: currentIds.filter((id) => id !== playerId) };
-  const player = career.players.find((item) => item.id === playerId) ?? getWorldPlayerDetails(playerId);
-  if (!player || player.retired || career.retiredPlayerIds?.includes(playerId) || currentIds.length >= 40) return career;
-  return { ...career, scoutingShortlistPlayerIds: [...currentIds, playerId] };
-}
-
-export function getAreaScoutingDaysRemaining(career: Career, assignment: AreaScoutingAssignment) {
-  if (assignment.status !== "In progress") return 0;
-  const current = new Date(`${getCalendarDate(career)}T12:00:00.000Z`).getTime();
-  const available = new Date(`${assignment.availableDate}T12:00:00.000Z`).getTime();
-  return Math.max(0, Math.ceil((available - current) / 86_400_000));
-}
-
-export function getAreaScoutingCrew(career: Career) {
-  const club = getClub(career);
-  const scout = responsibilityMember(club, "scouting");
-  return scout
-    ? { id: scout.id, name: scout.name, ability: responsibilityAbility(career, "scouting") }
-    : { id: null, name: career.manager, ability: 50 };
-}
-
-const SCOUT_NATIONALITY_COUNTRY: Record<string, string> = {
-  English: "England", Scottish: "Scotland", Welsh: "Wales", Irish: "Ireland", French: "France", German: "Germany",
-  Spanish: "Spain", Italian: "Italy", Dutch: "Netherlands", Portuguese: "Portugal", Danish: "Denmark", Swedish: "Sweden",
-  Norwegian: "Norway", Nigerian: "Nigeria", Ghanaian: "Ghana", "South African": "South Africa", American: "United States",
-  Japanese: "Japan", Australian: "Australia", Canadian: "Canada", Polish: "Poland", Croatian: "Croatia", Brazilian: "Brazil", Argentine: "Argentina",
-};
-
-function getScoutingTargetGeography(career: Career, scope: AreaScoutingScope, targetId: string) {
-  const seedClubs = [...CLUB_SEEDS.map((seed) => ({ ...seed, country: "England" })), ...WORLD_CLUB_SEEDS];
-  if (scope === "academy") {
-    const club = career.clubs.find((item) => item.id === targetId) ?? seedClubs.find((item) => item.short === targetId);
-    return club ? { country: club.country, region: club.region } : null;
-  }
-  if (scope === "region") {
-    const [country, region] = targetId.split("::");
-    return country && region ? { country, region } : null;
-  }
-  if (scope === "nation") return { country: targetId };
-  if (scope === "continent") return { continent: targetId as WorldContinent };
-  const league = [...ENGLISH_LEAGUES, ...WORLD_LEAGUES].find((item) => item.id === targetId);
-  if (!league) return null;
-  const seed = seedClubs.find((item) => item.leagueId === targetId);
-  return { country: league.country ?? seed?.country, region: seed?.region };
-}
-
-export function getAreaScoutingRegionalExpertise(career: Career, scope: AreaScoutingScope, targetId: string) {
-  const scout = responsibilityMember(getClub(career), "scouting");
-  if (!scout) return 0;
-  const target = getScoutingTargetGeography(career, scope, targetId);
-  if (!target) return 0;
-  const scoutCountry = SCOUT_NATIONALITY_COUNTRY[scout.nationality];
-  const scoutContinent = WORLD_COUNTRIES.find((item) => item.country === scoutCountry)?.continent
-    ?? (/(europe)/i.test(scout.region) ? "Europe" : /(asia)/i.test(scout.region) ? "Asia" : /(africa)/i.test(scout.region) ? "Africa" : /(north america)/i.test(scout.region) ? "North America" : /(south america)/i.test(scout.region) ? "South America" : /(oceania)/i.test(scout.region) ? "Oceania" : undefined);
-  const targetCountry = "country" in target ? target.country : undefined;
-  const targetContinent = "continent" in target ? target.continent : targetCountry ? WORLD_COUNTRIES.find((item) => item.country === targetCountry)?.continent : undefined;
-  let expertise = 0;
-  if ("region" in target && target.region && scout.region.toLocaleLowerCase() === target.region.toLocaleLowerCase()) expertise += 14;
-  if (targetCountry && scoutCountry === targetCountry) expertise += 10;
-  if (targetContinent && scoutContinent === targetContinent) expertise += 6;
-  if ((scope === "nation" || scope === "continent" || scope === "league") && scout.focus.toLocaleLowerCase().includes("international")) expertise += 3;
-  return Math.max(0, Math.min(24, expertise));
-}
-
-export function getAreaScoutingDuration(career: Career, scope: AreaScoutingScope, regionalExpertise = 0) {
-  const baseDays = scope === "academy" ? 10 : scope === "region" ? 12 : scope === "continent" ? 15 : scope === "nation" ? 8 : 6;
-  const scout = getAreaScoutingCrew(career);
-  const abilityDays = Math.round(baseDays * (1.25 - Math.max(20, Math.min(100, scout.ability)) * 0.005));
-  return Math.max(3, abilityDays - (regionalExpertise >= 12 ? 1 : 0));
-}
-
-export function getAreaScoutingLeadLimit(career: Career, ability = getAreaScoutingCrew(career).ability, regionalExpertise = 0) {
-  const effectiveAbility = Math.max(20, Math.min(100, ability));
-  return Math.max(8, Math.min(28, Math.round(8 + effectiveAbility * 0.16) + Math.round(Math.max(0, Math.min(24, regionalExpertise)) / 6)));
-}
-
-export function getAreaScoutingTravelCost(career: Career, scope: AreaScoutingScope, targetId?: string) {
-  if (!targetId) return 0;
-  const baseTravel = scope === "academy" ? 1_500 : scope === "region" ? 3_000 : scope === "league" ? 5_000 : scope === "nation" ? 8_000 : 28_000;
-  const expertise = getAreaScoutingRegionalExpertise(career, scope, targetId);
-  return Math.round(baseTravel * (1 - Math.min(0.5, expertise / 48)) / 1_000) * 1_000;
-}
-
-export function getAreaScoutingCost(career: Career, scope: AreaScoutingScope, targetId?: string) {
-  const club = getClub(career);
-  const baseCost = scope === "academy" ? 30_000 : scope === "region" ? 65_000 : scope === "continent" ? 100_000 : scope === "nation" ? 38_000 : 24_000;
-  const scoutingTeamCost = Math.round(baseCost * Math.max(0.62, 1 - (club.scoutLevel - 1) * 0.045) / 1_000) * 1_000;
-  return Math.max(4_000, scoutingTeamCost + getAreaScoutingTravelCost(career, scope, targetId));
-}
-
-export function startAreaScouting(career: Career, scope: AreaScoutingScope, targetId: string, brief: AreaScoutingBrief = {}) {
-  if (career.unemployed || career.ownershipCareer) return career;
-  const playerPosition = brief.position ?? "Any";
-  const tacticalRole = brief.role ?? "Any";
-  const ageBand = brief.ageBand ?? "Any age";
-  if (playerPosition !== "Any" && !["GK", "DEF", "MID", "FWD"].includes(playerPosition)) return career;
-  if (!Object.hasOwn(AREA_SCOUTING_AGE_BANDS, ageBand)) return career;
-  if (tacticalRole !== "Any") {
-    const roleFitsPosition = playerPosition === "Any"
-      ? Object.values(POSITION_ROLE_OPTIONS).some((roles) => roles.includes(tacticalRole))
-      : POSITION_ROLE_OPTIONS[playerPosition].includes(tacticalRole);
-    if (!roleFitsPosition) return career;
-  }
-  const targetClub = scope === "academy" ? career.clubs.find((item) => item.id === targetId) : null;
-  const league = scope === "league" ? [...ENGLISH_LEAGUES, ...WORLD_LEAGUES].find((item) => item.id === targetId) : null;
-  const country = scope === "nation" ? WORLD_COUNTRIES.find((item) => item.country === targetId) : null;
-  const continent = scope === "continent" ? WORLD_COUNTRIES.find((item) => item.continent === targetId) : null;
-  const [targetRegionCountry, targetRegionName] = scope === "region" ? targetId.split("::") : [];
-  const regionExists = scope === "region" && [
-    ...CLUB_SEEDS.map((item) => ({ ...item, country: "England" })),
-    ...WORLD_CLUB_SEEDS,
-  ].some((item) => item.country === targetRegionCountry && item.region === targetRegionName);
-  if (scope === "academy" && !targetClub || scope === "league" && !league || scope === "nation" && !country || scope === "continent" && !continent || scope === "region" && !regionExists) return career;
-  const club = getClub(career);
-  const targetLabel = scope === "academy" ? `${targetClub!.name} Academy` : scope === "league" ? league!.name : scope === "nation" ? country!.country : scope === "continent" ? continent!.continent : scope === "region" ? `${targetRegionName} Â· ${targetRegionCountry}` : targetId;
-  const duplicate = (career.areaScoutingAssignments ?? []).some((item) => item.status === "In progress"
-    && item.scope === scope && item.targetId === targetId
-    && (item.playerPosition ?? "Any") === playerPosition && (item.tacticalRole ?? "Any") === tacticalRole
-    && (item.ageBand ?? "Any age") === ageBand);
-  if (duplicate) return career;
-  const assignmentCost = getAreaScoutingCost(career, scope, targetId);
-  if (club.balance < assignmentCost) return career;
-  const next = normalizeCareer(career);
-  const scout = getAreaScoutingCrew(next);
-  const regionalExpertise = getAreaScoutingRegionalExpertise(next, scope, targetId);
-  const days = getAreaScoutingDuration(next, scope, regionalExpertise);
-  const commissionedDate = getCalendarDate(next);
-  const id = `${next.id}-${scope}-${stableSeed(`${next.season}:${targetId}:${playerPosition}:${tacticalRole}:${ageBand}:${commissionedDate}:${next.areaScoutingAssignments?.length ?? 0}`)}`;
-  const assignment: AreaScoutingAssignment = { id, scope, targetId, targetLabel, commissionedDate, availableDate: addCalendarDays(commissionedDate, days), managerId: next.id, clubId: club.id, scoutId: scout.id, scoutName: scout.name, scoutAbility: scout.ability, scoutRegionalExpertise: regionalExpertise, playerPosition, tacticalRole, ageBand, status: "In progress", resultPlayerIds: [] };
-  const assignments = next.areaScoutingAssignments ?? [];
-  assignments.unshift(assignment);
-  next.areaScoutingAssignments = assignments.slice(0, 40);
-  getClub(next).balance -= assignmentCost;
-  next.finance.unshift({ date: dateLabel(commissionedDate), label: `${scope[0].toUpperCase()}${scope.slice(1)} scouting Â· ${targetLabel}`, amount: -assignmentCost });
-  next.news.unshift({ id: `area-scout-start-${id}`, date: dateLabel(commissionedDate), headline: `Scouts begin work in ${targetLabel}`, body: `The ${scope} assignment is expected to report in ${days} game days. Its findings will identify players for individual follow-up; ratings are not included until each player is assessed.`, type: "club", inboxCategory: "Scouting", inboxRoute: "transfers" });
-  return next;
-}
-
-export function signYouthPlayer(career: Career, playerId: string) {
-  const next = normalizeCareer(career);
-  if (!getScoutingReport(career, playerId) || career.retiredPlayerIds?.includes(playerId) || career.players.some((player) => player.id === playerId && player.retired)) return career;
-  let prospect = next.players.find((player) => player.id === playerId);
-  if (!prospect) {
-    const worldPlayer = getWorldPlayerDetails(playerId);
-    if (worldPlayer) {
-      prospect = worldPlayerToPlayer(worldPlayer);
-      next.players.push(prospect);
-    }
-  }
-  const club = getClub(next);
-  if (!prospect || prospect.age >= 18 || prospect.clubId === club.id) return career;
-  const fee = 8_000 + prospect.age * 3_500 + club.academyLevel * 4_000;
-  if (club.balance < fee) return career;
-  prospect.clubId = club.id;
-  prospect.squadLevel = squadLevelForAge(prospect.age);
-  prospect.contractYears = prospect.age >= 16 ? 2 : 0;
-  prospect.wage = prospect.age >= 16 ? Math.round(prospect.overall * 6) : 0;
-  prospect.morale = 78;
-  prospect.managerRapport = 65;
-  prospect.clubHistory ??= [];
-  prospect.clubHistory.forEach((record) => { if (record.toSeason === null) record.toSeason = next.season; });
-  prospect.clubHistory.push({ clubId: club.id, clubName: `${club.name} Academy`, country: club.country, fromSeason: next.season, toSeason: null, squadLevel: prospect.squadLevel, appearances: 0, goals: 0, assists: 0, cleanSheets: 0 });
-  prospect.academyHistory ??= [];
-  prospect.academyHistory.push({ season: next.season, age: prospect.age, squadLevel: prospect.squadLevel, academyLevel: club.academyLevel });
-  club.balance -= fee;
-  const trial = getPlayerTrial(next, playerId);
-  if (trial?.status === "Complete") trial.status = "Signed";
-  next.finance.unshift({ date: "Today", label: `Academy registration Â· ${prospect.name}`, amount: -fee });
-  next.news.unshift({ id: `youth-sign-${prospect.id}`, date: "Today", headline: `${prospect.name} joins the ${club.name} academy`, body: `The ${prospect.age}-year-old prospect signs a ${prospect.age >= 16 ? "scholarship agreement" : "youth development registration"}.`, type: "transfer" });
-  return next;
-}
-
-export function setYouthTraining(career: Career, playerId: string, focus: string) {
-  if (!TRAINING_OPTIONS.includes(focus)) return career;
-  const next = structuredClone(career);
-  const player = next.players.find((item) => item.id === playerId && item.clubId === next.clubId && item.age < 21);
-  if (!player) return career;
-  player.trainingFocus = focus;
-  return next;
-}
-
-export function setPlayerTraining(career: Career, playerId: string, focus: string) {
-  if (!TRAINING_OPTIONS.includes(focus)) return career;
-  const next = structuredClone(career);
-  const player = next.players.find((item) => item.id === playerId && item.clubId === next.clubId);
-  if (!player) return career;
-  player.trainingFocus = focus;
-  return next;
-}
-
-export function setPlayerRole(career: Career, playerId: string, role: string) {
-  const next = structuredClone(career);
-  const player = next.players.find((item) => item.id === playerId && item.clubId === next.clubId);
-  if (!player || !POSITION_ROLE_OPTIONS[player.position].includes(role as TacticalRole) || player.role === role) return career;
-  player.role = role;
-  player.roleFamiliarity = Math.max(45, (player.roleFamiliarity ?? 55) - 8);
-  next.activeTacticalSystemId = null;
-  return next;
-}
-
-export function setPlayerIndividualInstruction(career: Career, playerId: string, instruction: string) {
-  const player = career.players.find((item) => item.id === playerId && item.clubId === career.clubId && item.age >= 16);
-  if (!player || !POSITION_INSTRUCTION_OPTIONS[player.position].includes(instruction as PlayerTacticalInstruction)) return career;
-  if (getPlayerIndividualInstruction(career, playerId) === instruction) return career;
-  const next = structuredClone(career);
-  next.individualInstructions ??= {};
-  next.individualInstructions[playerId] = { instruction: instruction as PlayerTacticalInstruction, familiarity: instruction === "Balanced" ? 55 : 42 };
-  next.activeTacticalSystemId = null;
-  return next;
-}
-
-/** Save the current match plan as a reusable named system. Eight presets are kept per career. */
-export function saveTacticalSystem(career: Career, requestedName: string, replaceId?: string) {
-  const name = requestedName.trim().replace(/\s+/g, " ").slice(0, 36);
-  if (!name) return career;
-  const systems = career.tacticalSystems ?? [];
-  const existing = systems.find((system) => system.id === replaceId);
-  if (!existing && systems.length >= 8) return career;
-  if (systems.some((system) => system.id !== existing?.id && system.name.toLocaleLowerCase() === name.toLocaleLowerCase())) return career;
-  const managedPlayers = new Set(career.players.filter((player) => player.clubId === career.clubId && player.age >= 16).map((player) => player.id));
-  const lineup = [...new Set(career.lineup.filter((playerId) => managedPlayers.has(playerId)))].slice(0, 11);
-  let id = existing?.id ?? `${career.id}-tactic-${career.season}-${career.round}-${systems.length + 1}`;
-  for (let suffix = 2; !existing && systems.some((system) => system.id === id); suffix += 1) id = `${career.id}-tactic-${career.season}-${career.round}-${systems.length + 1}-${suffix}`;
-  const system: TacticalSystem = {
-    id,
-    name,
-    savedSeason: career.season,
-    savedRound: career.round,
-    formation: Object.hasOwn(FORMATIONS, career.formation) ? career.formation : "4-3-3",
-    mentality: ["Cautious", "Balanced", "Attacking"].includes(career.mentality) ? career.mentality as TacticalSystem["mentality"] : "Balanced",
-    style: FOOTBALL_STYLES.includes(career.style as FootballStyle) ? career.style as FootballStyle : "Possession",
-    pressingIntensity: Math.max(0, Math.min(100, Math.round(career.pressingIntensity ?? 55))),
-    defensiveLine: Math.max(0, Math.min(100, Math.round(career.defensiveLine ?? 50))),
-    passingTempo: Math.max(0, Math.min(100, Math.round(career.passingTempo ?? 50))),
-    attackingWidth: Math.max(0, Math.min(100, Math.round(career.attackingWidth ?? 50))),
-    tacticalFamiliarity: Math.max(0, Math.min(100, Math.round(career.tacticalFamiliarity ?? 55))),
-    lineup,
-    playerPositions: Object.fromEntries(Object.entries(career.playerPositions ?? {}).filter(([key, point]) => {
-      const [phase, playerId] = key.split("|");
-      return ["In possession", "Out of possession"].includes(phase) && managedPlayers.has(playerId) && Number.isFinite(point?.x) && Number.isFinite(point?.y);
-    }).map(([key, point]) => [key, { x: Math.round(point.x), y: Math.round(point.y) }])),
-    playerRoles: Object.fromEntries(career.players.filter((player) => managedPlayers.has(player.id) && POSITION_ROLE_OPTIONS[player.position].includes(player.role as TacticalRole)).map((player) => [player.id, player.role!])),
-    playerRoleFamiliarity: Object.fromEntries(career.players.filter((player) => managedPlayers.has(player.id) && POSITION_ROLE_OPTIONS[player.position].includes(player.role as TacticalRole)).map((player) => [player.id, Math.max(0, Math.min(100, Math.round(player.roleFamiliarity ?? 55)))])),
-    individualInstructions: Object.fromEntries(Object.entries(career.individualInstructions ?? {}).filter(([playerId, plan]) => managedPlayers.has(playerId) && POSITION_INSTRUCTION_OPTIONS[career.players.find((player) => player.id === playerId)!.position].includes(plan.instruction)).map(([playerId, plan]) => [playerId, { ...plan }])),
-    setPiecePlan: getSetPiecePlan({ ...career, lineup }),
-  };
-  const next = structuredClone(career);
-  next.tacticalSystems = existing ? systems.map((item) => item.id === existing.id ? system : item) : [...systems, system];
-  next.activeTacticalSystemId = system.id;
-  return next;
-}
-
-/** Restore a tactical system and replace unavailable starters with fit, available squad players. */
-export function loadTacticalSystem(career: Career, systemId: string) {
-  const system = career.tacticalSystems?.find((item) => item.id === systemId);
-  if (!system) return career;
-  const available = career.players.filter((player) => player.clubId === career.clubId && player.age >= 16 && (player.injuryWeeksRemaining ?? 0) <= 0 && (player.suspensionMatchesRemaining ?? 0) <= 0);
-  const slots = getFormationSlots(system.formation);
-  const selected = new Set<string>();
-  const lineup = slots.map((slotPosition, index) => {
-    const preferred = available.find((player) => player.id === system.lineup[index] && !selected.has(player.id));
-    const replacement = preferred ?? available.filter((player) => !selected.has(player.id)).sort((a, b) => Number(b.position === slotPosition) - Number(a.position === slotPosition) || b.overall - a.overall || a.name.localeCompare(b.name))[0];
-    if (replacement) selected.add(replacement.id);
-    return replacement?.id;
-  }).filter((playerId): playerId is string => Boolean(playerId));
-  const next = structuredClone(career);
-  next.formation = system.formation;
-  next.mentality = system.mentality;
-  next.style = system.style;
-  next.pressingIntensity = system.pressingIntensity;
-  next.defensiveLine = system.defensiveLine;
-  next.passingTempo = system.passingTempo;
-  next.attackingWidth = system.attackingWidth;
-  next.tacticalFamiliarity = system.tacticalFamiliarity;
-  next.lineup = lineup;
-  next.playerPositions = Object.fromEntries(Object.entries(system.playerPositions).filter(([key]) => lineup.includes(key.split("|")[1])));
-  const managedSeniorIds = new Set(next.players.filter((player) => player.clubId === next.clubId && player.age >= 16).map((player) => player.id));
-  next.individualInstructions = Object.fromEntries(Object.entries(system.individualInstructions).filter(([playerId]) => managedSeniorIds.has(playerId)).map(([playerId, plan]) => [playerId, { ...plan }]));
-  for (const [playerId, role] of Object.entries(system.playerRoles)) {
-    const player = next.players.find((item) => item.id === playerId && managedSeniorIds.has(item.id));
-    if (!player) continue;
-    if (role && POSITION_ROLE_OPTIONS[player.position].includes(role as TacticalRole)) {
-      player.role = role as TacticalRole;
-      player.roleFamiliarity = system.playerRoleFamiliarity[playerId] ?? player.roleFamiliarity ?? 55;
-    }
-  }
-  next.setPiecePlan = getSetPiecePlan({ ...next, setPiecePlan: system.setPiecePlan });
-  next.activeTacticalSystemId = system.id;
-  return next;
-}
-
-export function deleteTacticalSystem(career: Career, systemId: string) {
-  if (!career.tacticalSystems?.some((system) => system.id === systemId)) return career;
-  const next = structuredClone(career);
-  next.tacticalSystems = next.tacticalSystems!.filter((system) => system.id !== systemId);
-  if (next.activeTacticalSystemId === systemId) next.activeTacticalSystemId = null;
-  return next;
-}
-
-export function promoteYouth(career: Career, playerId: string) {
-  const next = normalizeCareer(career);
-  const player = next.players.find((item) => item.id === playerId && item.clubId === next.clubId && item.age >= 16 && item.age < 21);
-  if (!player) return career;
-  if (player.squadLevel === "First team") return career;
-  if (player.squadLevel === "U18" && player.age >= 16) player.squadLevel = "Reserves";
-  else if (player.squadLevel === "Reserves" && player.age >= 18) player.squadLevel = "First team";
-  else return career;
-  player.contractYears = Math.max(3, player.contractYears);
-  player.wage = Math.max(player.wage, Math.round(player.overall * (player.squadLevel === "First team" ? 24 : 12)));
-  const current = player.clubHistory?.find((record) => record.clubId === next.clubId && record.toSeason === null);
-  if (current) current.squadLevel = player.squadLevel;
-  if (player.academyHistory?.at(-1)?.squadLevel !== player.squadLevel) player.academyHistory?.push({ season: next.season, age: player.age, squadLevel: player.squadLevel, academyLevel: getClub(next).academyLevel });
-  return next;
-}
-
-export function startStadiumProject(career: Career, name: string, cost: number, weeks: number, upgrades: Partial<Stadium>) {
-  const next: Career = structuredClone(career);
-  const club = getClub(next);
-  if (club.stadium.project || club.boardTrust < 35 || club.balance < cost * 0.55) return career;
-  club.balance -= cost;
-  club.transferBudget = Math.max(0, club.transferBudget - Math.round(cost * 0.1));
-  club.stadium.project = { name, weeksLeft: weeks, cost, upgrades };
-  next.finance.unshift({ date: "Today", label: `Construction Â· ${name}`, amount: -cost });
-  next.news.unshift({ id: `works-${Date.now()}`, date: "Today", headline: `Work starts on ${name}`, body: `The board approves a ${weeks}-week project for ${formatMoney(cost)}.`, type: "stadium" });
-  return next;
-}
-
-export function upgradeClubFacility(career: Career, facility: "academyLevel" | "trainingLevel" | "scoutLevel") {
-  const next: Career = structuredClone(career);
-  const club = getClub(next);
-  const level = club[facility];
-  if (level >= 20) return career;
-  const price = getClubFacilityUpgradeCost(level, facility);
-  if (club.balance < price) return career;
-  club[facility] += 1;
-  club.balance -= price;
-  next.finance.unshift({ date: "Today", label: `Facility investment Â· ${facility.replace("Level", "")}`, amount: -price });
-  return next;
-}
-
-export function getClubFacilityUpgradeCost(currentLevel: number, facility: "academyLevel" | "trainingLevel" | "scoutLevel") {
-  const base = facility === "scoutLevel" ? 160_000 : 225_000;
-  const nextLevel = Math.max(1, Math.floor(currentLevel) + 1);
-  const progression = nextLevel <= 15
-    ? Math.pow(nextLevel, 1.35)
-    : Math.pow(15, 1.35) * Math.pow(2.2, nextLevel - 15);
-  return Math.round(base * progression / 1000) * 1000;
-}
-
-export function getManagerJobVacancies(career: Career) {
-  if (!career.unemployed || career.ownershipCareer) return [];
-  const formerClub = career.clubs.find((club) => club.id === career.clubId);
-  if (!formerClub) return [];
-  const currentTier = leagueDefinition(formerClub.leagueId).tier;
-  return career.clubs
-    .filter((club) => {
-      if (club.id === formerClub.id || club.country !== formerClub.country) return false;
-      const tier = leagueDefinition(club.leagueId).tier;
-      return tier >= currentTier && tier <= currentTier + 1 && club.reputation <= career.managerReputation + 28;
-    })
-    .sort((first, second) => {
-      const firstTier = leagueDefinition(first.leagueId).tier;
-      const secondTier = leagueDefinition(second.leagueId).tier;
-      return firstTier - secondTier || second.reputation - first.reputation || first.name.localeCompare(second.name);
-    })
-    .slice(0, 6);
-}
-
-export function getJobInterviewQuestions(career: Career): JobInterviewQuestion[] {
-  const previous = career.managerCareerHistory?.at(-1)?.clubName
-    ?? career.clubs.find((club) => club.id === career.clubId)?.name
-    ?? "your previous club";
-  return [
-    { prompt: `What did your time at ${previous} teach you?`, options: [{ label: "I can show how my work improved the club, even when resources were tight.", score: 10 }, { label: "I learned from the experience and will focus on the next challenge.", score: 7 }, { label: "The club made the wrong decisions; the results were not my responsibility.", score: 2 }] },
-    { prompt: "Why are you applying for this role at this point in your career?", options: [{ label: "The club's level and objectives fit my record and next step.", score: 10 }, { label: "I want to get back into work and prove myself over time.", score: 7 }, { label: "I expect a bigger club to hire me immediately.", score: 1 }] },
-    { prompt: "How would you approach your first month with the squad?", options: [{ label: "Assess the squad, listen to leaders, set clear standards and build one coherent plan.", score: 10 }, { label: "Start with a simple system and make measured changes after seeing the team play.", score: 8 }, { label: "Replace the existing approach immediately, regardless of the players.", score: 3 }] },
-    { prompt: "What would you offer this club beyond matchday results?", options: [{ label: "A clear identity, player growth and honest alignment with the board.", score: 10 }, { label: "Hard work, organisation and a willingness to learn the club.", score: 8 }, { label: "A promise of promotion or a title in my first season.", score: 2 }] },
-    { prompt: "How do you build trust with senior players and young prospects?", options: [{ label: "Set individual roles, communicate consistently and reward progress.", score: 10 }, { label: "Treat everyone fairly and let training performances guide selection.", score: 8 }, { label: "Use the same message and role for every player.", score: 3 }] },
-    { prompt: "Your preferred system is being countered. What do you do?", options: [{ label: "Keep the team's principles but adapt the match plan to the opponent.", score: 10 }, { label: "Use a familiar alternative and review the data after the match.", score: 8 }, { label: "Make several drastic changes during the match without preparation.", score: 3 }] },
-    { prompt: "Results turn against you. How do you respond?", options: [{ label: "Review the performances, own my decisions and target specific improvements.", score: 10 }, { label: "Stay calm, support the group and make one or two practical adjustments.", score: 8 }, { label: "Publicly blame players, officials and the board.", score: 1 }] },
-    { prompt: "The club has a limited recruitment budget. What is your priority?", options: [{ label: "Strengthen the biggest weakness with affordable, role-specific recruitment.", score: 10 }, { label: "Use the academy and loans while protecting the wage structure.", score: 9 }, { label: "Spend beyond the budget on reputation alone.", score: 1 }] },
-    { prompt: "How will you work with journalists after a difficult result?", options: [{ label: "Be direct, protect the players and explain the next steps without excuses.", score: 10 }, { label: "Keep comments measured and focus on the next fixture.", score: 8 }, { label: "Refuse all accountability and attack the press.", score: 2 }] },
-    { prompt: "What should supporters expect from your first season?", options: [{ label: "Commitment and a recognisable plan; targets depend on squad and resources.", score: 10 }, { label: "Compete in every match and keep the club moving forward.", score: 8 }, { label: "Guaranteed promotion, regardless of the squad or finances.", score: 2 }] },
-  ];
-}
-
-export function startJobInterview(career: Career, clubId: string) {
-  if (!getManagerJobVacancies(career).some((club) => club.id === clubId)) return career;
-  const next = structuredClone(career);
-  next.pendingJobInterview = { clubId, questionIndex: 0, answers: [], status: "in-progress" };
-  return next;
-}
-
-export function answerJobInterviewQuestion(career: Career, optionIndex: number) {
-  const interview = career.pendingJobInterview;
-  if (!interview || interview.status !== "in-progress") return career;
-  const question = getJobInterviewQuestions(career)[interview.questionIndex];
-  if (!question || !Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex >= question.options.length) return career;
-  const next = structuredClone(career);
-  const answers = [...interview.answers, optionIndex];
-  const questionIndex = interview.questionIndex + 1;
-  next.pendingJobInterview = questionIndex >= getJobInterviewQuestions(career).length
-    ? { ...interview, questionIndex, answers, score: answers.reduce((sum, answer, index) => sum + getJobInterviewQuestions(career)[index].options[answer].score, 0), status: "unsuccessful" }
-    : { ...interview, questionIndex, answers };
-  if (next.pendingJobInterview.questionIndex >= getJobInterviewQuestions(career).length) {
-    const score = next.pendingJobInterview.score ?? 0;
-    next.pendingJobInterview.status = score >= 66 ? "offered" : "unsuccessful";
-  }
-  return next;
-}
-
-export function declineJobInterviewOffer(career: Career) {
-  const interview = career.pendingJobInterview;
-  if (!interview || interview.status !== "offered") return career;
-  const next = structuredClone(career);
-  next.pendingJobInterview = { ...interview, status: "declined" };
-  return next;
-}
-
-function completeManagerAppointment(career: Career, clubId: string) {
-  const next = normalizeCareer(career);
-  next.clubId = clubId;
-  next.unemployed = false;
-  const appointedClub = getClub(next);
-  appointedClub.boardTrust = Math.max(appointedClub.boardTrust, 45);
-  appointedClub.supporterConfidence = Math.max(appointedClub.supporterConfidence, 40);
-  const previousAppointment = activeManagerCareerAppointment(next);
-  if (previousAppointment) endManagerCareerAppointment(next, "Moved", next.round);
-  next.managerCareerHistory ??= [];
-  next.managerContract = createManagerContract(appointedClub, next.managerReputation, next.season);
-  next.managerCareerHistory.push(createManagerCareerAppointment(next.id, appointedClub, next.season, next.round, next.managerCareerHistory.length, next.managerContract));
-  next.pressure = Math.max(8, Math.min(40, 20 + (appointedClub.reputation - next.managerReputation) * 0.25 + (62 - appointedClub.boardTrust) * 0.18));
-  next.pressPressure = 12;
-  next.winlessRun = 0;
-  next.tacticalFamiliarity = 42;
-  next.managerPromises = [];
-  next.matchPreparation = undefined;
-  next.managerLeave = null;
-  for (const player of next.players.filter((item) => item.clubId === clubId && item.age >= 16)) {
-    player.managerRapport = Math.max(38, Math.min(62, 50 + (next.managerReputation - 50) * 0.2));
-  }
-  next.lineup = createStartingXI(next.players, clubId, next.formation);
-  next.pendingJobInterview = null;
-  next.news.unshift({ id: `job-${next.id}-${clubId}-s${next.season}-r${next.round}`, date: dateLabel(getCalendarDate(next)), headline: `${next.manager} takes charge at ${getClub(next).name}`, body: `The board agree a contract through season ${next.managerContract.endSeason}, worth ${formatMoney(next.managerContract.weeklyWage)} per week, with a top-${next.managerContract.targetPosition} target.`, type: "club", relatedClubIds: [clubId] });
-  return next;
-}
-
-export function applyForJob(career: Career, clubId: string) {
-  const interview = career.pendingJobInterview;
-  if (!career.unemployed || !interview || interview.clubId !== clubId || interview.status !== "offered" || !getManagerJobVacancies(career).some((club) => club.id === clubId)) return career;
-  return completeManagerAppointment(career, clubId);
-}
-
-export function formatMoney(amount: number, compact = false) {
-  return formatGameCurrency(amount, compact);
-}
-
-export function formatPlayerValue(amount: number) {
-  return formatMoney(amount, true);
-}
-
-export function getFormationSlots(formation: string) {
-  return FORMATIONS[formation] ?? FORMATIONS["4-3-3"];
-}
-
-export type LineupPositionAssessment = {
-  playerId: string;
-  playerName: string;
-  naturalPosition: Position;
-  assignedPosition: Position;
-  fit: number;
-  mismatchSeverity: number;
-};
-
-export function getLineupPositionReport(career: Career, players: (Player | null)[] = fixtureXI(career, career.clubId), formation = career.formation) {
-  const slots = getFormationSlots(formation);
-  const assessments: LineupPositionAssessment[] = players.flatMap((player, index) => {
-    if (!player) return [];
-    const assignedPosition = slots[index] ?? player.position;
-    const naturalPosition = player.position;
-    const mismatchSeverity = naturalPosition === assignedPosition ? 0
-      : naturalPosition === "GK" ? 5
-        : assignedPosition === "GK" ? 18
-          : (naturalPosition === "DEF" && assignedPosition === "FWD") || (naturalPosition === "FWD" && assignedPosition === "DEF") ? 4
-            : naturalPosition === "MID" ? 1.4 : 1.8;
-    return [{
-      playerId: player.id,
-      playerName: player.name,
-      naturalPosition,
-      assignedPosition,
-      fit: Math.max(15, Math.round(100 - mismatchSeverity * 4.5)),
-      mismatchSeverity,
-    }];
-  });
-  const averageFit = assessments.length
-    ? Math.round(assessments.reduce((sum, assessment) => sum + assessment.fit, 0) / assessments.length)
-    : 0;
-  const totalSeverity = assessments.reduce((sum, assessment) => sum + assessment.mismatchSeverity, 0);
-  return {
-    averageFit,
-    outOfPosition: assessments.filter((assessment) => assessment.mismatchSeverity > 0).length,
-    matchPenalty: Math.round(Math.min(18, totalSeverity * 0.7) * 10) / 10,
-    players: assessments,
-  };
-}
-
-const INTERNATIONAL_CAREER_OPTIONS = WORLD_CLUB_SEEDS.map((club) => ({ ...club, leagueName: leagueDefinition(club.leagueId).name }));
-export const CLUB_OPTIONS = [...CLUB_SEEDS, ...INTERNATIONAL_CAREER_OPTIONS].map((club) => {
-  const foundedYear = 1870 + stableSeed(club.short) % 88;
-  return { id: club.short, name: club.name, city: club.city, country: club.country ?? "England", region: club.region, leagueId: club.leagueId, leagueName: leagueDefinition(club.leagueId).name, reputation: club.reputation, colors: club.colors, capacity: club.capacity, foundedYear, badge: createClubBadge(club.short, club.colors, foundedYear) };
-});
-
-/**
- * Directory seeds can evolve between game versions, while a career keeps its
- * original club identity. Prefer the saved club record whenever that club is
- * part of the career so legacy saves never combine one club's name with
- * another club's badge, city, colours or ground.
- */
-export function getClubDirectoryProfile(career: Career, clubId: string) {
-  const directory = CLUB_OPTIONS.find((club) => club.id === clubId);
-  if (!directory) return undefined;
-  const saved = career.clubs.find((club) => club.id === clubId);
-  const leagueId = saved?.leagueId ?? worldLeagueIdForClub(clubId, career.worldLeagueOverrides) ?? directory.leagueId;
-  if (!saved && leagueId === directory.leagueId) return directory;
-  return {
-    ...directory,
-    name: saved?.name ?? directory.name,
-    city: saved?.city ?? directory.city,
-    country: saved?.country ?? directory.country,
-    region: saved?.region ?? directory.region,
-    leagueId,
-    leagueName: leagueDefinition(leagueId).name,
-    reputation: saved?.reputation ?? directory.reputation,
-    colors: saved?.colors ?? directory.colors,
-    capacity: saved?.stadium.capacity ?? directory.capacity,
-    foundedYear: saved?.foundedYear ?? directory.foundedYear,
-    badge: saved?.badge ?? directory.badge,
-  };
-}
-
-export const FORMATION_OPTIONS = Object.keys(FORMATIONS);
-export const TRAINING_OPTIONS = ["Balanced", "Fundamentals", "Technical", "Tactical", "Physical", "Finishing", "Goalkeeping", "Rest"];
-export function getPlayerRoleOptions(player: Pick<Player, "position">) {
-  return POSITION_ROLE_OPTIONS[player.position];
-}
-
-export function getPlayerRoleAssessment(player: Player) {
-  const role = POSITION_ROLE_OPTIONS[player.position].includes(player.role as TacticalRole)
-    ? player.role as TacticalRole
-    : POSITION_ROLE_OPTIONS[player.position][0];
-  const weights = ROLE_ATTRIBUTE_WEIGHTS[role];
-  const attributes = player.attributes ?? profileAttributes(player.id, player.overall, player.position, player.attributeGrowth);
-  const totalWeight = Object.values(weights).reduce((sum, weight) => sum + (weight ?? 0), 0);
-  const skillFit = totalWeight
-    ? Object.entries(weights).reduce((sum, [key, weight]) => sum + (attributes[key as PlayerAttributeKey] ?? player.overall) * (weight ?? 0), 0) / totalWeight
-    : player.overall;
-  const familiarity = Math.max(0, Math.min(100, player.roleFamiliarity ?? 55));
-  const fit = Math.round(skillFit * 0.92 + familiarity * 0.08);
-  return {
-    role,
-    fit,
-    skillFit: Math.round(skillFit),
-    familiarity: Math.round(familiarity),
-    label: fit >= 82 ? "Natural" : fit >= 70 ? "Strong" : fit >= 55 ? "Developing" : "Learning",
-  };
-}
-
-export function getPlayerIndividualInstruction(career: Career, playerId: string): PlayerTacticalInstruction {
-  return career.individualInstructions?.[playerId]?.instruction ?? "Balanced";
-}
-
-export function getPlayerIndividualInstructionOptions(position: Position) {
-  return POSITION_INSTRUCTION_OPTIONS[position];
-}
-
-export function getPlayerInstructionAssessment(career: Career, playerId: string, playersById?: ReadonlyMap<string, Player>) {
-  const player = playersById?.get(playerId) ?? career.players.find((item) => item.id === playerId);
-  const instruction = player ? getPlayerIndividualInstruction(career, player.id) : "Balanced";
-  const familiarity = Math.max(0, Math.min(100, career.individualInstructions?.[playerId]?.familiarity ?? 55));
-  const weights = instruction === "Balanced" ? undefined : INSTRUCTION_ATTRIBUTE_WEIGHTS[instruction];
-  const attributes = player?.attributes ?? (player ? profileAttributes(player.id, player.overall, player.position, player.attributeGrowth) : null);
-  const weightTotal = weights ? Object.values(weights).reduce((sum, weight) => sum + (weight ?? 0), 0) : 0;
-  const skillFit = weights && attributes && weightTotal > 0
-    ? Object.entries(weights).reduce((sum, [key, weight]) => sum + (attributes[key as PlayerAttributeKey] ?? player?.overall ?? 50) * (weight ?? 0), 0) / weightTotal
-    : 55;
-  const fit = Math.round(skillFit * 0.82 + familiarity * 0.18);
-  return {
-    instruction,
-    familiarity: Math.round(familiarity),
-    skillFit: Math.round(skillFit),
-    fit,
-    guidance: INSTRUCTION_GUIDANCE[instruction],
-    label: fit >= 82 ? "Natural" : fit >= 70 ? "Strong" : fit >= 55 ? "Developing" : "Learning",
-  };
-}
-
-/** A modest capped contribution keeps individual instructions from overpowering player quality. */
-export function getPlayerInstructionMatchImpact(career: Career, playerId: string, playersById?: ReadonlyMap<string, Player>) {
-  const assessment = getPlayerInstructionAssessment(career, playerId, playersById);
-  if (assessment.instruction === "Balanced") return 0;
-  const style = safeFootballStyle(career.style);
-  const instruction = assessment.instruction;
-  const styleFit = (style === "High press" && ["Press aggressively", "Press from front"].includes(instruction))
-    || (style === "Possession" && ["Take more risks", "Switch play", "Come short"].includes(instruction))
-    || (style === "Counter attack" && ["Run in behind", "Get forward", "Distribute quickly"].includes(instruction));
-  const contextFit = (["Overlap", "Stay wider", "Roam wide"].includes(instruction) && (career.attackingWidth ?? 50) >= 62)
-    || (instruction === "Press aggressively" && (career.pressingIntensity ?? 50) >= 62)
-    || (instruction === "Hold position" && (career.defensiveLine ?? 50) <= 42);
-  const raw = (assessment.skillFit - 60) * 0.009 + (assessment.familiarity - 50) * 0.004 + Number(styleFit) * 0.12 + Number(contextFit) * 0.08;
-  return Math.round(Math.max(-0.42, Math.min(0.42, raw)) * 1000) / 1000;
-}
-
-export function getPlayerTrainingSummary(player: Player) {
-  const targets = TRAINING_ATTRIBUTE_TARGETS[player.trainingFocus] ?? [];
-  const progress = player.attributeTrainingProgress ?? {};
-  const improvedAttributes = Object.entries(player.attributeGrowth ?? {})
-    .filter((entry): entry is [PlayerAttributeKey, number] => Boolean(entry[1] && entry[1] > 0))
-    .sort((first, second) => second[1] - first[1])
-    .map(([key, value]) => ({ name: key[0].toUpperCase() + key.slice(1), value }));
-  return {
-    focus: player.trainingFocus,
-    focusAttributes: targets.map((key) => key[0].toUpperCase() + key.slice(1)),
-    progressPercent: targets.length ? Math.round(targets.reduce((sum, key) => sum + Math.min(1, progress[key] ?? 0), 0) / targets.length * 100) : 0,
-    improvedAttributes,
-    totalImprovements: improvedAttributes.reduce((sum, attribute) => sum + attribute.value, 0),
-  };
-}
-export const ROOF_OPTIONS: Roof[] = ["Open sky", "Flat canopy", "Cantilever", "Continuous bowl"];
+  const daysUntilMatch = fixture ? Math.roun×{Ñ¼­zÊ&ŠÛ^u[›ÜYÙJ™^^Y\‹˜YÙJK\X\˜[˜Ù\ÎˆÛØ[Îˆ\ÜÚ\ÝÎˆÛX[”ÚY]ÎˆJNÃBˆ™^^Y\‹˜ÛX’YH^Z[™ÐÛX‹šYÃBˆ[]H™^^Y\‹˜ÛÛ˜XÝ\›\ÎÃBˆÙ[[™ÐÛX‹˜˜[[˜ÙH
+ÏHÙ™™\‹™™YNÃBˆÙ[[™ÐÛX‹˜[œÙ™\YÙ]
+ÏHX]œ›Ý[™
+Ù™™\‹™™YH
+ˆJNÃBˆ^Z[™ÐÛX‹˜˜[[˜ÙHOHÙ™™\‹™™YNÃBˆ^Z[™ÐÛX‹˜[œÙ™\YÙ]HX]›X^
+^Z[™ÐÛX‹˜[œÙ™\YÙ]HÙ™™\‹™™YJNÃBˆYˆ
+Ù[[™ÐÛX‹˜Ø\Z[’YOOH™^^Y\‹šYÙ[[™ÐÛX‹šXÙPØ\Z[’YOOH™^^Y\‹šY
+HÃBˆÙ[[™ÐÛX‹˜Ø\Z[’YH[š]X[XY\ŠÙ[[™ÐÛX‹šY™^œ^Y\œË™^^Y\‹šY
+OËšYÃBˆÙ[[™ÐÛX‹šXÙPØ\Z[’YH[š]X[XY\ŠÙ[[™ÐÛX‹šY™^œ^Y\œËÙ[[™ÐÛX‹˜Ø\Z[’Y
+OËšYÃBˆÙ[[™ÐÛX‹™™\ÜÚ[™Ô›ÛÛU[œÚ[ÛˆHX]›Z[ŠL
+Ù[[™ÐÛX‹™™\ÜÚ[™Ô›ÛÛU[œÚ[ÛˆÏÈLŠH
+ÈŠNÃBˆCBˆYˆ
+™^›[™]\š[˜ÛY\Ê™^^Y\‹šY
+JHÃBˆÛÛœÝ™\XÙ[Y[H™^œ^Y\œË™š[\Š
+][JHOˆ][K˜ÛX’YOOHÙ[[™ÐÛX‹šY	‰ˆ][K˜YÙHHMˆ	‰ˆ
+][Kš[š\žUÙYZÜÔ™[XZ[š[™ÈÏÈ
+HOOH	‰ˆ
+][KœÝ\Ü[œÚ[Û“X]Ú\Ô™[XZ[š[™ÈÏÈ
+HOOH	‰ˆ[™^›[™]\š[˜ÛY\Ê][KšY
+JCBˆœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆ[X™\ŠÙXÛÛ™œÜÚ][ÛˆOOH™^^Y\‹œÜÚ][ÛŠHH[X™\Šš\œÝœÜÚ][ÛˆOOH™^^Y\‹œÜÚ][ÛŠHÙXÛÛ™›Ý™\˜[Hš\œÝ›Ý™\˜[
+VÌNÃBˆ™^›[™]\Û™^›[™]\š[™^ÙŠ™^^Y\‹šY
+WHH™\XÙ[Y[šYÃBˆCBˆ™^^Y\‹›X[˜YÙ\”˜\ÜHX]›X^
+ÍK
+™^^Y\‹›X[˜YÙ\”˜\ÜÏÈN
+HH
+NÃBˆ™^Ù™™\‹œÝ]\ÈHXØÙ\YŽÃBˆ™^˜[œÙ™\’\ÝÜžHÏÏH×NÃBˆ™^˜[œÙ™\’\ÝÜžKœ\Ú
+ÈYˆÙ™™\‹šYÙX\ÛÛŽˆ™^œÙX\ÛÛ‹^Y\’Yˆ™^^Y\‹šY^Y\“˜[YNˆ™^^Y\‹›˜[YKœ›ÛPÛX’YˆÙ[[™ÐÛX‹šYœ›ÛPÛX“˜[YNˆÙ[[™ÐÛX‹›˜[YKÐÛX’Yˆ^Z[™ÐÛX‹šYÐÛX“˜[YNˆ^Z[™ÐÛX‹›˜[YK™YNˆÙ™™\‹™™YK]Nˆ]SX™[
+Ù^JHJNÃBˆ™^™š[˜[˜ÙK[œÚY
+È]Nˆ]SX™[
+Ù^JKX™[ˆ˜[œÙ™\ˆ™YH0­È	Û™^^Y\‹›˜[Y_X[[Ý[ˆÙ™™\‹™™YHJNÃBˆ™^›™]ÜË[œÚY
+ÈYˆ[˜ÛÛZ[™ËXšYXXØÙ\Y‰ÛÙ™™\‹šYX]Nˆ]SX™[
+Ù^JKXY[™Nˆ	Û™^^Y\‹›˜[Y_H›Ú[œÈ	Ø^Z[™ÐÛX‹›˜[Y_X›ÙNˆ	ÜÙ[[™ÐÛX‹›˜[Y_H	ØXØÙ\YžPÛ]\ÙHÈ›]\ÝXØÙ\H™[X\ÙHÛ]\ÙHˆˆ˜XØÙ\HšYŸHÙˆ	Ù›Ü›X][Û™^JÙ™™\‹™™YJ_KˆH™YH\ÈYYÈHÛXˆ˜[[˜ÙH[™˜[œÙ™\ˆ[ØØ][Û‹˜\Nˆ˜[œÙ™\ˆˆJNÃBˆ™^›™]ÜÈH™^›™]ÜËœÛXÙJŽ
+NÃBˆ™Yœ™\Ú^Y\”™[][ÛœÚ\Ê™^
+NÃBˆ™]\›ˆ™^ÃBŸCBƒB™[˜Ý[ÛˆX^X™QÙ[™\˜]R[˜ÛÛZ[™Õ˜[œÙ™\šY
+Ø\™Y\ŽˆØ\™Y\‹]NˆÝš[™ËÙYYˆ[X™\ŠHÃBˆÛÛœÝ[ÛH[X™\Š]KœÛXÙJKÊJNÃBˆYˆ
+VÎK—Kš[˜ÛY\Ê[Û
+JH™]\›ŽÃBˆYˆ
+
+Ø\™Y\‹š[˜ÛÛZ[™Õ˜[œÙ™\“Ù™™\œÈÏÈ×JKœÛÛYJ
+Ù™™\ŠHOˆÙ™™\‹œÝ]\ÈOOH”[™[™Èˆ	‰ˆÙ™™\‹™^\™\Ñ]HH]JJH™]\›ŽÃBˆÛÛœÝ˜[™ÛHH˜[™ÛQœ›ÛJÝX›TÙYY
+	ØØ\™Y\‹šYN‰ØØ\™Y\‹œÙX\ÛÛŸN‰ØØ\™Y\‹œ›Ý[™N‰Ù]_N‰ÜÙYYN›Ý]ÚYKXšY
+JNÃBˆYˆ
+˜[™ÛJ
+HˆŒŠH™]\›ŽÃBˆÛÛœÝØ[™Y]\ÈHØ\™Y\‹œ^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹˜ÛX’YOOHØ\™Y\‹˜ÛX’Y	‰ˆ^Y\‹˜YÙHHN	‰ˆ^Y\‹˜ÛÛ˜XÝYX\œÈHH	‰ˆJØ\™Y\‹œ^Y\“Ø[œÈÏÈ×JKœÛÛYJ
+Ø[ŠHOˆØ[‹œ^Y\’YOOH^Y\‹šY	‰ˆØ[‹œÝ]\ÈOOHXÝ]™HŠJCBˆœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆÙXÛÛ™›Ý™\˜[
+ÈÙXÛÛ™œÝ[X[
+ˆŒLˆH
+š\œÝ›Ý™\˜[
+Èš\œÝœÝ[X[
+ˆŒLŠHš\œÝšY›ØØ[PÛÛ\\™JÙXÛÛ™šY
+JNÃBˆYˆ
+XØ[™Y]\Ë›[™Ý
+H™]\›ŽÃBˆÛÛœÝ^Y\ˆHØ[™Y]\ÖÓX]™›ÛÜŠ˜[™ÛJ
+H
+ˆX]›Z[Š‹Ø[™Y]\Ë›[™Ý
+JWNÃBˆÛÛœÝ™YHHX]›X^
+LÌX]œ›Ý[™
+^Y\‹˜[YH
+ˆ
+KŒˆ
+È˜[™ÛJ
+H
+ˆŠHÈLÌ
+H
+ˆLÌ
+NÃBˆÛÛœÝX[˜YÙ\ÛXˆHÙ]ÛXŠØ\™Y\ŠNÃBˆÛÛœÝ^Y\œÈHØ\™Y\‹˜ÛXœË™š[\Š
+ÛXŠHOˆÛX‹šYOOHX[˜YÙ\ÛX‹šY	‰ˆÛX‹˜˜[[˜ÙHH™YH	‰ˆ
+ÛX‹˜ÛÝ[žHOOHX[˜YÙ\ÛX‹˜ÛÝ[žHÛX‹œ™\]][ÛˆHX[˜YÙ\ÛX‹œ™\]][Ûˆ
+ÈLŠJCBˆœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆÙXÛÛ™œ™\]][ÛˆHš\œÝœ™\]][Ûˆš\œÝšY›ØØ[PÛÛ\\™JÙXÛÛ™šY
+JNÃBˆYˆ
+X^Y\œË›[™Ý
+H™]\›ŽÃBˆÛÛœÝšY\ˆH^Y\œÖÓX]™›ÛÜŠ˜[™ÛJ
+H
+ˆX]›Z[ŠK^Y\œË›[™Ý
+JWNÃBˆØ\™Y\‹š[˜ÛÛZ[™Õ˜[œÙ™\“Ù™™\œÈÏÏH×NÃBˆÛÛœÝÙ™™\ŽˆÛX•˜[œÙ™\šYHÈYˆšYIØØ\™Y\‹œÙX\ÛÛŸKIØØ\™Y\‹œ›Ý[™KIÜ^Y\‹šYKIØšY\‹šYX^Y\’Yˆ^Y\‹šYšY\ÛX’YˆšY\‹šY™YK]K^\™\Ñ]NˆYØ[[™\‘^\Ê]KJKÙX\ÛÛŽˆØ\™Y\‹œÙX\ÛÛ‹›Ý[™ˆØ\™Y\‹œ›Ý[™Ý]\Îˆ”[™[™ÈˆNÃBˆØ\™Y\‹š[˜ÛÛZ[™Õ˜[œÙ™\“Ù™™\œËœ\Ú
+Ù™™\ŠNÃBˆÛÛœÝ\™Ù]HØ\™Y\‹œ^Y\œË™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOHÙ™™\‹œ^Y\’Y
+HNÃBˆÛÛœÝ^Z[™ÐÛXˆHØ\™Y\‹˜ÛXœË™š[™
+
+ÛXŠHOˆÛX‹šYOOHÙ™™\‹˜šY\ÛX’Y
+HNÃBˆØ\™Y\‹›™]ÜË[œÚY
+ÈYˆ[˜ÛÛZ[™ËXšY‰ÛÙ™™\‹šYX]Nˆ]SX™[
+]JKXY[™Nˆ›Ü›X[šY™XÙZ]™Y›Üˆ	Ý\™Ù]›˜[Y_X›ÙNˆ	Ø^Z[™ÐÛX‹›˜[Y_H]™HÙ™™\™Y	Ù›Ü›X][Û™^JÙ™™\‹™™YJ_H›Üˆ	Ý\™Ù]›˜[Y_KˆHÙ™™\ˆ^\™\È	Ù]SX™[
+Ù™™\‹™^\™\Ñ]J_NÈ™\ÛÛ™H][ˆHX[˜YÙ\ˆ[˜›Þ˜\Nˆ˜[œÙ™\ˆ‹\™Ù[ˆYKÛÝ\˜ÙNˆ•˜[œÙ™\ˆ\ÚÈ‹™[XXš[]NˆLJNÃBˆØ\™Y\‹›™]ÜÈHØ\™Y\‹›™]ÜËœÛXÙJŽ
+NÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]X]Ú™\\˜][ÛŠØ\™Y\ŽˆØ\™Y\‹[ŽˆX]Ú™\\˜][Û”[ŠHÃBˆÛÛœÝ™\\˜][ÛˆHÙ]X]Ú™\\˜][ÛŠØ\™Y\ŠNÃBˆYˆ
+\™\\˜][ÛËœ™\ÜSPUÒÔ‘TTUSÓ—ÔS”Ëš[˜ÛY\Ê[ŠJH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ™^HÝXÝ\™YÛÛ™JØ\™Y\ŠNÃBˆ™^›X]Ú™\\˜][ÛˆHÈš^\™RYˆ™\\˜][Û‹™š^\™KšY[ˆNÃBˆ™]\›ˆ™^ÃBŸCBƒB™[˜Ý[Ûˆ\ÓX[˜YÙYÛXŠØ\™Y\ŽˆØ\™Y\‹ÛX’YˆÝš[™ÊHÃBˆ™]\›ˆXØ\™Y\‹[™[\ÞYY	‰ˆXØ\™Y\‹›ÝÛ™\œÚ\Ø\™Y\ˆ	‰ˆÛX’YOOHØ\™Y\‹˜ÛX’YÃBŸCBƒB™[˜Ý[Ûˆ\ÓX[˜YÙ\]Ø^JØ\™Y\ŽˆØ\™Y\‹ÛX’YˆÝš[™ÊHÃBˆÛÛœÝX]™HHØ\™Y\‹›X[˜YÙ\“X]™NÃBˆ™]\›ˆ\ÓX[˜YÙYÛXŠØ\™Y\‹ÛX’Y
+H	‰ˆX]™OËœÝ]\ÈOOH˜XÝ]™Hˆ	‰ˆØ\™Y\‹˜Ø[[™\‘]HOOH[™Yš[™YBˆ	‰ˆØ\™Y\‹˜Ø[[™\‘]HHX]™KœÝ\]H	‰ˆØ\™Y\‹˜Ø[[™\‘]HHX]™K™[™]NÃBŸCBƒB™[˜Ý[Ûˆ\ÐRPÛÛ›ÛYÛXŠØ\™Y\ŽˆØ\™Y\‹ÛX’YˆÝš[™ÊHÃBˆ™]\›ˆZ\ÓX[˜YÙYÛXŠØ\™Y\‹ÛX’Y
+H\ÓX[˜YÙ\]Ø^JØ\™Y\‹ÛX’Y
+NÃBŸCBƒB™[˜Ý[ÛˆÙ]X]Ú˜]YÝYSØY
+Ø\™Y\ŽˆØ\™Y\‹ÛX’YˆÝš[™ËÝ[SÝ™\œšYOÎˆ›ÛÝ˜[Ý[JHÃBˆÛÛœÝÛXˆHÙ]ÛXŠØ\™Y\‹ÛX’Y
+NÃBˆÛÛœÝX[˜YÙYHZ\ÐRPÛÛ›ÛYÛXŠØ\™Y\‹ÛX’Y
+NÃBˆÛÛœÝÝ[HHÝ[SÝ™\œšYHÏÈ
+X[˜YÙYÈØY™Q›ÛÝ˜[Ý[JØ\™Y\‹œÝ[JHˆÛX‹˜ZUXÝXÜÏËœÝ[HÏÈÛX‹™˜OËXÝXØ[Y[]HÏÈ”ÜÜÙ\ÜÚ[ÛˆŠNÃBˆÛÛœÝ™\ÜÚ[™ÈHX[˜YÙYÈØ\™Y\‹œ™\ÜÚ[™Ò[[œÚ]HÏÈMHˆÛX‹˜ZUXÝXÜÏËœ™\ÜÚ[™Ò[[œÚ]HÏÈMNÃBˆÛÛœÝ[\ÈHX[˜YÙYÈØ\™Y\‹œ\ÜÚ[™Õ[\ÈÏÈMHˆÛX‹˜ZUXÝXÜÏËœ\ÜÚ[™Õ[\ÈÏÈMNÃBˆÛÛœÝÝ[SØYHÝ[HOOH’YÚ™\ÜÈˆÈŒLˆˆÝ[HOOHÛÝ[\ˆ]XÚÈˆÈLŒˆÃBˆ™]\›ˆX]›X^
+ÍKX]›Z[ŠKKH
+È
+™\ÜÚ[™ÈHL
+H
+ˆŒÍH
+È
+[\ÈHL
+H
+ˆŒMH
+ÈÝ[SØY
+JNÃBŸCBƒB™[˜Ý[Ûˆ^Y\“X]Ú˜]YÝYT[˜[J^Y\Žˆ^Y\‹Z[]\Ô^YYˆ[X™\‹˜]YÝYSØYˆ[X™\ŠHÃBˆÛÛœÝÝ[Z[˜HHX]›X^
+X]›Z[ŠL^Y\‹˜]šX]\ÏËœÝ[Z[˜HÏÈMJJNÃBˆ™]\›ˆX]›X^
+Z[]\Ô^YYHŒ
+H
+ˆX]›X^
+ŒˆHÝ[Z[˜JH
+ˆŒMˆ
+ˆ˜]YÝYSØYÃBŸCBƒB™[˜Ý[ÛˆÛX”ÝÙ\ŠØ\™Y\ŽˆØ\™Y\‹ÛX’YˆÝš[™Ë^Y\œÐžPÛXÎˆX\Ýš[™Ë^Y\–×O‹^Y\œÐžRYÎˆX\Ýš[™Ë^Y\‹\ÒÛYHHYKX[U[ÓÝ™\œšYOÎˆX[˜YÙ\•X[U[ÊHÃBˆÛÛœÝÛXˆHÙ]ÛXŠØ\™Y\‹ÛX’Y
+NÃBˆÛÛœÝ]Úš]H\ÒÛYHÈ
+ÛX‹œÝY][Kœ]Ú]X[]HHÊH
+ˆŒNˆÃBˆÛÛœÝX[˜YÙYHZ\ÐRPÛÛ›ÛYÛXŠØ\™Y\‹ÛX’Y
+NÃBˆÛÛœÝXÝXÜÈHÛX‹˜ZUXÝXÜÈÏÈÜ™X]PRPÛX•XÝXÜÊÛX‹šYÛX‹œ™\]][ÛŠNÃBˆÛÛœÝ›Ü›X][ÛˆHX[˜YÙYÈØ\™Y\‹™›Ü›X][ÛˆˆXÝXÜË™›Ü›X][ÛŽÃBˆÛÛœÝÝ[HHX[˜YÙYÈØY™Q›ÛÝ˜[Ý[JØ\™Y\‹œÝ[JHˆXÝXÜËœÝ[HÏÈÛX‹™˜OËXÝXØ[Y[]HÏÈ”ÜÜÙ\ÜÚ[ÛˆŽÃBˆÛÛœÝY[[]HHX[˜YÙYÈØ\™Y\‹›Y[[]HˆXÝXÜË›Y[[]NÃBˆÛÛœÝÙ[XÝYHš^\™VJØ\™Y\‹ÛX’Y^Y\œÐžPÛX‹^Y\œÐžRY
+NÃBˆÛÛœÝ]™\˜YÙHHÙ[XÝY›[™ÝÈÙ[XÝYœ™YXÙJ
+Ý[K^Y\ŠHOˆÝ[H
+È^Y\‹›Ý™\˜[
+ÈÙ]^Y\ÛÛ™][Û“[ÙYšY\Š^Y\‹˜ÛÛ™][ÛˆÏÈL
+H
+È
+^Y\‹›[Ü˜[HHŒ
+H
+ˆŒÍH
+È
+
+^Y\‹›X[˜YÙ\”˜\ÜÏÈN
+HHL
+H
+ˆŒK
+HÈÙ[XÝY›[™ÝˆÙ]ÛXŠØ\™Y\‹ÛX’Y
+Kœ™\]][Ûˆ
+ˆÎÃBˆÛÛœÝ™[]˜[ÛØXÚ\ÈH
+ÛX‹œÝY™ˆÏÈ×JK™š[\Š
+\œÛÛŠHOˆÈ‘š\œÝUX[HX[˜YÙ\ˆ‹\ÜÚ\Ý[X[˜YÙ\ˆ‹‘š\œÝUX[HÛØXÚ‹‘ÛØ[ÙY\[™ÈÛØXÚ‹‘š]™\ÜÈÛØXÚ—Kš[˜ÛY\Ê\œÛÛ‹œ›ÛJJNÃBˆÛÛœÝÝY™]™\˜YÙHH™[]˜[ÛØXÚ\Ë›[™ÝÈ™[]˜[ÛØXÚ\Ëœ™YXÙJ
+Ý[K\œÛÛŠHOˆÝ[H
+È\œÛÛ‹˜Xš[]K
+HÈ™[]˜[ÛØXÚ\Ë›[™ÝˆLÃBˆÛÛœÝ˜XÚÜ›ÛÛP›Û\ÈH
+ÝY™]™\˜YÙHHL
+H
+ˆŒNÃBˆÛÛœÝ›Ù™\ÜÚ[Û˜[Ý[™\™ÈHÙ]ÛX”›Ù™\ÜÚ[Û˜[Ý[™\™ÊØ\™Y\‹ÛX’Y^Y\œÐžPÛXŠNÃBˆÛÛœÝXY\œÚ\›Û\ÈHÙ]XY\œÚ\[˜[ZXÜÊØ\™Y\‹ÛX’Y^Y\œÐžPÛXŠK›X]Ú[\XÝÃBˆÛÛœÝ›ÛP›Û\ÈHÙ[XÝY›[™ÝÈÙ[XÝYœ™YXÙJ
+Ý[K^Y\ŠHOˆÃBˆÛÛœÝ\ÜÙ\ÜÛY[HÙ]^Y\”›ÛP\ÜÙ\ÜÛY[
+^Y\ŠNÃBˆÛÛœÝ›ÛHH\ÜÙ\ÜÛY[œ›ÛKÓÝÙ\Ø\ÙJ
+NÃBˆÛÛœÝÝ[Qš]H
+Ý[HOOH”ÜÜÙ\ÜÚ[Ûˆˆ	‰ˆ›ÛKš[˜ÛY\Êœ^[XZÙ\ˆŠJH
+Ý[HOOH’YÚ™\ÜÈˆ	‰ˆ›ÛKš[˜ÛY\Êœ™\ÜÚ[™ÈŠJNÃBˆÛÛœÝÚ\Qš]H
+›Ü›X][Û‹š[˜ÛY\ÊŒËHŠH	‰ˆ›ÛKš[˜ÛY\ÊÚ[™ËX˜XÚÈŠJH
+›Ü›X][ÛˆOOHLËLÈˆ	‰ˆ›ÛKš[˜ÛY\Êš[œÚYH›ÜØ\™ŠJH
+
+X[˜YÙYÈØ\™Y\‹™Y™[œÚ]™S[™HÏÈLˆXÝXÜË™Y™[œÚ]™S[™HÏÈL
+HˆH	‰ˆ›ÛKš[˜ÛY\ÊœÝÙY\\ˆŠJNÃBˆ™]\›ˆÝ[H
+È
+\ÜÙ\ÜÛY[œÚÚ[š]HŒ
+H
+ˆŒLˆ
+È[X™\ŠÝ[Qš]
+H
+ˆŒLˆ
+È[X™\ŠÚ\Qš]
+H
+ˆŒÃBˆK
+HÈÙ[XÝY›[™ÝˆÃBˆÛÛœÝ[œÝXÝ[Û›Û\ÈHÙ[XÝY›[™ÝBˆÈÙ[XÝYœ™YXÙJ
+Ý[K^Y\ŠHOˆÝ[H
+ÈÙ]^Y\’[œÝXÝ[Û“X]Ú[\XÝ
+Ø\™Y\‹^Y\‹šY^Y\œÐžRY
+K
+HÈÙ[XÝY›[™ÝBˆˆÃBˆÛÛœÝ™\ÜÚ[™Ò[[œÚ]HHX[˜YÙYÈØ\™Y\‹œ™\ÜÚ[™Ò[[œÚ]HÏÈMHˆXÝXÜËœ™\ÜÚ[™Ò[[œÚ]HÏÈMNÃBˆÛÛœÝY™[œÚ]™S[™HHX[˜YÙYÈØ\™Y\‹™Y™[œÚ]™S[™HÏÈLˆXÝXÜË™Y™[œÚ]™S[™HÏÈLÃBˆÛÛœÝ\ÜÚ[™Õ[\ÈHX[˜YÙYÈØ\™Y\‹œ\ÜÚ[™Õ[\ÈÏÈLˆXÝXÜËœ\ÜÚ[™Õ[\ÈÏÈLÃBˆÛÛœÝ]XÚÚ[™ÕÚYHX[˜YÙYÈØ\™Y\‹˜]XÚÚ[™ÕÚYÏÈLˆXÝXÜË˜]XÚÚ[™ÕÚYÏÈLÃBˆÛÛœÝ™\ÜÑš]HÝ[HOOH’YÚ™\ÜÈˆÈ
+™\ÜÚ[™Ò[[œÚ]HHL
+H
+ˆŒNˆÃBˆÛÛœÝ[™Tš\ÚÈH
+Y™[œÚ]™S[™HHL
+H
+ˆ
+Y[[]HOOHØ]][Ý\ÈˆÈLŒLˆˆŒJNÃBˆÛÛœÝ[\Ñš]H
+\ÜÚ[™Õ[\ÈHL
+H
+ˆŒÃBˆÛÛœÝÚYš]H
+]XÚÚ[™ÕÚYHL
+H
+ˆ
+›Ü›X][ÛˆOOHŒËMKLˆˆ›Ü›X][ÛˆOOHKLËLˆˆÈLŒˆˆŒ
+NÃBˆÛÛœÝ˜HHÛX‹™˜HÏÈÜ™X]PÛX‘JÛX‹šYÛX‹›˜[YKÛX‹œ™\]][ÛŠNÃBˆÛÛœÝY[]Qš]H˜TÝ[Qš]
+˜KÝ[JNÃBˆÛÛœÝ˜UXÝXØ[›Û\ÈH
+Y[]Qš]HMJH
+ˆŒNÃBˆÛÛœÝX]Ú™\\˜][Û›Û\ÈHX[˜YÙYÈÙ]X]Ú™\\˜][ÛŠØ\™Y\ŠOË›X]Ú˜][™ÐY\ÝY[ÏÈˆÃBˆÛÛœÝÜÚ][Û˜[[˜[HHÙ][™]\ÜÚ][Û”™\Ü
+Ø\™Y\‹Ù[XÝY›Ü›X][ÛŠK›X]Ú[˜[NÃBˆÛÛœÝX[˜YÙ\”™\ÜÝ\™HHX[˜YÙYÈØ\™Y\‹œ™\ÜÝ\™HÏÈNˆXÝXÜË›X[˜YÙ\”™\ÜÝ\™HÏÈNÃBˆÛÛœÝÚÜÙ[•[ÈHX[˜YÙYÈX[U[ÓÝ™\œšYHÏÈØ\™Y\‹˜XÝ]™SX]ÚËœ[‹X[U[ÈÏÈØ\™Y\‹X[U[ÈÏÈ‘[˜ÛÝ\˜YÚ[™ÈˆˆÚÛÜÙPRSX[˜YÙ\•X[U[ÊÙ[XÝYX[˜YÙ\”™\ÜÝ\™JNÃBˆÛÛœÝ[Ô˜\ÜHÙ[XÝY›[™ÝÈÙ[XÝYœ™YXÙJ
+Ý[K^Y\ŠHOˆÝ[H
+È
+^Y\‹›X[˜YÙ\”˜\ÜÏÈN
+K
+HÈÙ[XÝY›[™ÝˆNÃBˆÛÛœÝ[ÐY\ÝY[HX[U[Ô\™›Ü›X[˜ÙPY\ÝY[
+[Ô˜\ÜX[˜YÙ\”™\ÜÝ\™KÚÜÙ[•[ÊNÃBˆ™]\›ˆ]™\˜YÙH
+È˜XÚÜ›ÛÛP›Û\È
+È›Ù™\ÜÚ[Û˜[Ý[™\™Ë›X]Ú›Û\È
+È›ÛP›Û\È
+È[œÝXÝ[Û›Û\È
+È]Úš]
+È™\ÜÑš]
+È[™Tš\ÚÈ
+È[\Ñš]
+ÈÚYš]
+È˜UXÝXØ[›Û\È
+ÈX]Ú™\\˜][Û›Û\È
+ÈXY\œÚ\›Û\È
+È[ÐY\ÝY[HÜÚ][Û˜[[˜[NÃBŸCBƒB‹ÊŠˆÚ\™YÚ[˜ÙH˜\Ù[[™H›Üˆ]ZXÚÈ™\Ý[È[™XXÚ]™HX]ÚÙYÛY[ˆ
+‹ÃB™^Ü[˜Ý[Ûˆ^XÝYX]ÚÛØ[Ô\ŽL
+]XÚÎˆ[X™\‹Y™[˜ÙNˆ[X™\‹ÛYPY˜[YÙNˆ[X™\‹ÐY\ÝY[H
+HÃBˆËÈÙY\HØÛÜš[™È[Ù[›Ý[™YÚ[H[ÝÚ[™ÈÜ]XYÝ™[™ÝÛYHÝ\ÜBˆËÈ[™Ù]\YXÙH]X[]HÈÚYH]X[]H[™›Û[YHÙˆÚ[˜Ù\ËƒBˆ™]\›ˆX]›X^
+ŒX]›Z[ŠËKKŒÈ
+È
+]XÚÈHY™[˜ÙJH
+ˆŒH
+ÈÛYPY˜[YÙH
+ÈÐY\ÝY[
+JNÃBŸCBƒB™^Ü[˜Ý[ÛˆÚ[][]QÛØ[Ñœ›ÛSX]ÚÝÙ\Š]XÚÎˆ[X™\‹Y™[˜ÙNˆ[X™\‹ÛYPY˜[YÙNˆ[X™\‹˜[™ÛNˆ
+
+HOˆ[X™\‹Z[]\ÈHLÐY\ÝY[H
+HÃBˆÛÛœÝ\˜][ÛˆHX]›X^
+X]›Z[ŠLZ[]\ÊJNÃBˆ™]\›ˆØ[\TÚ\ÜÛÛŠ^XÝYX]ÚÛØ[Ô\ŽL
+]XÚËY™[˜ÙKÛYPY˜[YÙKÐY\ÝY[
+H
+ˆ\˜][ÛˆÈL˜[™ÛJNÃBŸCBƒB™[˜Ý[ÛˆÛØ[Ñ›ÜŠ]XÚÎˆ[X™\‹Y™[˜ÙNˆ[X™\‹ÛYPY˜[YÙNˆ[X™\‹˜[™ÛNˆ
+
+HOˆ[X™\‹Z[]\ÈHLÐY\ÝY[H
+HÃBˆ™]\›ˆÚ[][]QÛØ[Ñœ›ÛSX]ÚÝÙ\Š]XÚËY™[˜ÙKÛYPY˜[YÙK˜[™ÛKZ[]\ËÐY\ÝY[
+NÃBŸCBƒB™[˜Ý[Ûˆ\]Q™\ÜÚ[™Ô›ÛÛPY\”™\Ý[
+Ø\™Y\ŽˆØ\™Y\‹ÛX’YˆÝš[™Ë™\Ý[ˆÚ[ˆˆ™˜]Èˆ›ÜÜÈŠHÃBˆÛÛœÝÛXˆHÙ]ÛXŠØ\™Y\‹ÛX’Y
+NÃBˆÛÛœÝØ\Z[ˆHØ\™Y\‹œ^Y\œË™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOHÛX‹˜Ø\Z[’Y	‰ˆ^Y\‹˜ÛX’YOOHÛX’Y
+NÃBˆÛÛœÝÚ[™ÙHH™\Ý[OOHÚ[ˆˆÈLˆH
+Ø\Z[ˆ	‰ˆ
+Ø\Z[‹›X[˜YÙ\”˜\ÜÏÈN
+HHŽÈHˆ
+CBˆˆ™\Ý[OOH™˜]ÈˆÈ
+ÛX‹™™\ÜÚ[™Ô›ÛÛU[œÚ[ÛˆÏÈLŠHHÍHÈHˆBˆˆÈ
+È
+Ø\Z[Ëœ\œÛÛ˜[]HOOH‘šY\žHˆÈˆˆ
+NÃBˆÛX‹™™\ÜÚ[™Ô›ÛÛU[œÚ[ÛˆHX]›X^
+X]›Z[ŠL
+ÛX‹™™\ÜÚ[™Ô›ÛÛU[œÚ[ÛˆÏÈLŠH
+ÈÚ[™ÙJJNÃBŸCBƒB™[˜Ý[Ûˆ\]PRPÛX•XÝXÜÊÛXŽˆÛX‹™\Ý[ˆÚ[ˆˆ™˜]Èˆ›ÜÜÈ‹ÙX\ÛÛŽˆ[X™\‹›Ý[™ˆ[X™\ŠHÃBˆÛÛœÝXÝXÜÈHÛX‹˜ZUXÝXÜÈÏÈ
+ÛX‹˜ZUXÝXÜÈHÜ™X]PRPÛX•XÝXÜÊÛX‹šYÛX‹œ™\]][ÛŠJNÃBˆXÝXÜË˜Y\][ÛÛÛÛÝÛˆHX]›X^
+XÝXÜË˜Y\][ÛÛÛÛÝÛˆHJNÃBˆXÝXÜËÚ[›\ÜÔ[ˆH™\Ý[OOHÚ[ˆˆÈˆXÝXÜËÚ[›\ÜÔ[ˆ
+ÈNÃBˆÛX‹XÝXØ[˜[Z[X\š]HHX]›Z[ŠL
+ÛX‹XÝXØ[˜[Z[X\š]HÏÈMJH
+ÈKŒMJNÃBˆÛÛœÝX[˜YÙ\ˆH
+ÛX‹œÝY™ˆÏÈ×JK™š[™
+
+\œÛÛŠHOˆ\œÛÛ‹œ›ÛHOOH‘š\œÝUX[HX[˜YÙ\ˆŠNÃBˆÛÛœÝÚ[™ÙU™\ÚÛH
+X[˜YÙ\Ë˜Xš[]HÏÈL
+HHÎÈˆˆ
+X[˜YÙ\Ë˜Xš[]HÏÈL
+HÈˆÎÃBˆYˆ
+XÝXÜËÚ[›\ÜÔ[ˆÚ[™ÙU™\ÚÛXÝXÜË˜Y\][ÛÛÛÛÝÛˆˆ
+H™]\›ˆ˜[ÙNÃBƒBˆÛÛœÝÝ[HHÛX‹™˜OËXÝXØ[Y[]HÏÈ”ÜÜÙ\ÜÚ[ÛˆŽÃBˆÛÛœÝÝZ]X›HH
+Ý[HOOH”ÜÜÙ\ÜÚ[ÛˆˆÈÈLËLÈ‹L‹LËLH‹LKMLH—CBˆˆÝ[HOOH’YÚ™\ÜÈˆÈÈLËLÈ‹L‹LËLH‹ŒËMKLˆ—CBˆˆÈMLˆ‹KLËLˆ‹L‹LËLH—JK™š[\Š
+›Ü›X][ÛŠHOˆ›Ü›X][ÛˆOOHXÝXÜË™›Ü›X][ÛŠNÃBˆYˆ
+ÝZ]X›K›[™Ý
+HXÝXÜË™›Ü›X][ÛˆHÝZ]X›VÊXÝXÜË˜Y\][ÛœÈ
+ÈÝX›TÙYY
+	ØÛX‹šYN‰ÜÙX\ÛÛŸN‰Ü›Ý[™NXÝXØ[\™\Ù]
+JH	HÝZ]X›K›[™ÝNÃBˆXÝXÜË›Y[[]HHXÝXÜËÚ[›\ÜÔ[ˆHHXÝXÜË›Y[[]HOOHØ]][Ý\ÈˆÈ]XÚÚ[™ÈˆˆXÝXÜË›Y[[]HOOH]XÚÚ[™ÈˆÈ˜[[˜ÙYˆˆ]XÚÚ[™ÈŽÃBˆXÝXÜË˜Y\][ÛœÈ
+ÏHNÃBˆXÝXÜË˜Y\][ÛÛÛÛÝÛˆHNÃBˆÛX‹XÝXØ[˜[Z[X\š]HHX]›X^
+Ì‹
+ÛX‹XÝXØ[˜[Z[X\š]HÏÈMJHH
+NÃBˆ™]\›ˆYNÃBŸCBƒB™[˜Ý[ÛˆXÝXØ[X]ÚY\ÝY[
+Ø\™Y\ŽˆØ\™Y\‹ÛX’YˆÝš[™ËÝÛ”ÝÙ\Žˆ[X™\‹ÜÜÚ][Û”ÝÙ\Žˆ[X™\ŠHÃBˆÛÛœÝÛXˆHÙ]ÛXŠØ\™Y\‹ÛX’Y
+NÃBˆÛÛœÝX[˜YÙYHZ\ÐRPÛÛ›ÛYÛXŠØ\™Y\‹ÛX’Y
+NÃBˆÛÛœÝXÝXÜÈHÛX‹˜ZUXÝXÜÈÏÈÜ™X]PRPÛX•XÝXÜÊÛX‹šYÛX‹œ™\]][ÛŠNÃBˆÛÛœÝY[[]HHX[˜YÙYÈØ\™Y\‹›Y[[]HˆXÝXÜË›Y[[]NÃBˆÛÛœÝÝ[HHX[˜YÙYÈØY™Q›ÛÝ˜[Ý[JØ\™Y\‹œÝ[JHˆXÝXÜËœÝ[HÏÈÛX‹™˜OËXÝXØ[Y[]HÏÈ”ÜÜÙ\ÜÚ[ÛˆŽÃBˆÛÛœÝ›Ü›X][ÛˆHX[˜YÙYÈØ\™Y\‹™›Ü›X][ÛˆˆXÝXÜË™›Ü›X][ÛŽÃBˆÛÛœÝ˜[Z[X\š]HHX[˜YÙYÈØ\™Y\‹XÝXØ[˜[Z[X\š]HÏÈMHˆÛX‹XÝXØ[˜[Z[X\š]HÏÈMNÃBˆÛÛœÝYÙHHÝÛ”ÝÙ\ˆHÜÜÚ][Û”ÝÙ\ŽÃBˆÛÛœÝY[[]PY\ÝY[HY[[]HOOH]XÚÚ[™ÈˆÈYÙHHÈŒÎˆLŒŽBˆˆY[[]HOOHØ]][Ý\ÈˆÈYÙHÈŒÍˆLŒNBˆˆŒÃBˆÛÛœÝÛÚ\Ú[ÛˆHX]›X^
+LŒËX]›Z[ŠK
+˜[Z[X\š]HHL
+H
+ˆŒLŠJNÃBˆ™]\›ˆY[[]PY\ÝY[
+ÈÛÚ\Ú[Ûˆ
+ÈZQ›Ü›X][Û‘š]
+Ý[K›Ü›X][ÛŠH
+ˆNÃBŸCBƒB™[˜Ý[Ûˆ\]T^Y\”™XÛÜ™
+^Y\Žˆ^Y\‹ÛX’YˆÝš[™ËÛX“˜[YNˆÝš[™ËÛÝ[žNˆÝš[™ËÙX\ÛÛŽˆ[X™\‹Ú[™ÙNˆ\X[^Y\”Ý]ÏŠHÃBˆÛÛœÝYH
+Ý]Îˆ^Y\”Ý]ÊNˆ^Y\”Ý]ÈOˆ
+ÃBˆ\X\˜[˜Ù\ÎˆÝ]Ë˜\X\˜[˜Ù\È
+È
+Ú[™ÙK˜\X\˜[˜Ù\ÈÏÈ
+KÛØ[ÎˆÝ]Ë™ÛØ[È
+È
+Ú[™ÙK™ÛØ[ÈÏÈ
+K\ÜÚ\ÝÎˆÝ]Ë˜\ÜÚ\ÝÈ
+È
+Ú[™ÙK˜\ÜÚ\ÝÈÏÈ
+KBˆÛX[”ÚY]ÎˆÝ]Ë˜ÛX[”ÚY]È
+È
+Ú[™ÙK˜ÛX[”ÚY]ÈÏÈ
+KZ[]\ÎˆÝ]Ë›Z[]\È
+È
+Ú[™ÙK›Z[]\ÈÏÈ
+KBˆJNÃBˆ^Y\‹˜Ø\™Y\”Ý]ÈHY
+^Y\‹˜Ø\™Y\”Ý]ÈÏÈ[\T^Y\”Ý]Ê
+JNÃBˆ^Y\‹œÙX\ÛÛ”Ý]ÈHY
+^Y\‹œÙX\ÛÛ”Ý]ÈÏÈ[\T^Y\”Ý]Ê
+JNÃBˆ^Y\‹˜ÛX’\ÝÜžHÏÏH×NÃBˆ]Ý\œ™[H^Y\‹˜ÛX’\ÝÜžK™š[™
+
+™XÛÜ™
+HOˆ™XÛÜ™˜ÛX’YOOHÛX’Y	‰ˆ™XÛÜ™ÔÙX\ÛÛˆOOH[
+NÃBˆYˆ
+XÝ\œ™[
+HÃBˆ^Y\‹˜ÛX’\ÝÜžK™›Ü‘XXÚ
+
+™XÛÜ™
+HOˆÈYˆ
+™XÛÜ™ÔÙX\ÛÛˆOOH[
+H™XÛÜ™ÔÙX\ÛÛˆHX]›X^
+™XÛÜ™™œ›ÛTÙX\ÛÛ‹ÙX\ÛÛˆHJNÈJNÃBˆÝ\œ™[HÈÛX’YÛX“˜[YKÛÝ[žKœ›ÛTÙX\ÛÛŽˆÙX\ÛÛ‹ÔÙX\ÛÛŽˆ[Ü]XY]™[ˆ^Y\‹œÜ]XY]™[ÏÈÜ]XY]™[›ÜYÙJ^Y\‹˜YÙJK\X\˜[˜Ù\ÎˆÛØ[Îˆ\ÜÚ\ÝÎˆÛX[”ÚY]ÎˆNÃBˆ^Y\‹˜ÛX’\ÝÜžKœ\Ú
+Ý\œ™[
+NÃBˆCBˆÝ\œ™[˜\X\˜[˜Ù\È
+ÏHÚ[™ÙK˜\X\˜[˜Ù\ÈÏÈÃBˆÝ\œ™[™ÛØ[È
+ÏHÚ[™ÙK™ÛØ[ÈÏÈÃBˆÝ\œ™[˜\ÜÚ\ÝÈ
+ÏHÚ[™ÙK˜\ÜÚ\ÝÈÏÈÃBˆÝ\œ™[˜ÛX[”ÚY]È
+ÏHÚ[™ÙK˜ÛX[”ÚY]ÈÏÈÃBŸCBƒB™[˜Ý[ÛˆÜ™Y]^Y\”Ý]\ÝXÊ^Y\Žˆ^Y\‹šY[ˆ™ÛØ[Èˆ˜\ÜÚ\ÝÈ‹ÛX’YˆÝš[™ËÛX“˜[YNˆÝš[™ËÛÝ[žNˆÝš[™ËÙX\ÛÛŽˆ[X™\ŠHÃBˆÛÛœÝÝ\œ™[H^Y\‹˜ÛX’\ÝÜžOË™š[™
+
+™XÛÜ™
+HOˆ™XÛÜ™˜ÛX’YOOHÛX’Y	‰ˆ™XÛÜ™ÔÙX\ÛÛˆOOH[
+NÃBˆYˆ
+XÝ\œ™[
+H\]T^Y\”™XÛÜ™
+^Y\‹ÛX’YÛX“˜[YKÛÝ[žKÙX\ÛÛ‹ÈÙšY[NˆHJNÃBˆ[ÙHÃBˆ^Y\‹˜Ø\™Y\”Ý]ÈÏÏH[\T^Y\”Ý]Ê
+NÃBˆ^Y\‹œÙX\ÛÛ”Ý]ÈÏÏH[\T^Y\”Ý]Ê
+NÃBˆ^Y\‹˜Ø\™Y\”Ý]ÖÙšY[H
+ÏHNÃBˆ^Y\‹œÙX\ÛÛ”Ý]ÖÙšY[H
+ÏHNÃBˆÝ\œ™[ÙšY[H
+ÏHNÃBˆCBŸCBƒB™[˜Ý[Ûˆ]SX™[
+]NˆÝš[™ÊHÃBˆ™]\›ˆ™]È]J	Ù]_ULŽŒŒ
+KÓØØ[Q]TÝš[™Ê™[‹QÐˆ‹È^NˆŒ‹YYÚ]‹[ÛˆœÚÜˆJNÃBŸCBƒB™[˜Ý[Ûˆ^T^Y\“X]ÚÛÛ˜XÝ›Û\Ù\ÊØ\™Y\ŽˆØ\™Y\‹ÛXŽˆÛX‹^Y\Žˆ^Y\‹]NˆÝš[™Ë\X\˜[˜Ù\Îˆ[X™\‹ÛØ[Îˆ[X™\‹\ÜÚ\ÝÎˆ[X™\‹ÛX[”ÚY]Îˆ[X™\ŠHÃBˆÛÛœÝ\›\ÈH^Y\‹˜ÛÛ˜XÝ\›\ÎÃBˆYˆ
+]\›\È\›\Ë˜ÛX’YOOHÛX‹šY^Y\‹˜ÛÛ˜XÝYX\œÈH
+H™]\›ŽÃBˆÛÛœÝÝ[H\X\˜[˜Ù\È
+ˆ\›\Ë˜\X\˜[˜ÙP›Û\È
+ÈÛØ[È
+ˆ\›\Ë™ÛØ[›Û\È
+È\ÜÚ\ÝÈ
+ˆ\›\Ë˜\ÜÚ\Ý›Û\È
+ÈÛX[”ÚY]È
+ˆ\›\Ë˜ÛX[”ÚY]›Û\ÎÃBˆYˆ
+Ý[H
+H™]\›ŽÃBˆÛX‹˜˜[[˜ÙHOHÝ[ÃBˆYˆ
+ÛX‹šYOOHØ\™Y\‹˜ÛX’Y
+HÃBˆÛÛœÝ\ÈHÃBˆ\X\˜[˜Ù\È
+ˆ\›\Ë˜\X\˜[˜ÙP›Û\ÈÈ˜\X\˜[˜ÙHˆˆˆ‹BˆÛØ[È
+ˆ\›\Ë™ÛØ[›Û\ÈÈ™ÛØ[Èˆˆˆ‹Bˆ\ÜÚ\ÝÈ
+ˆ\›\Ë˜\ÜÚ\Ý›Û\ÈÈ˜\ÜÚ\ÝÈˆˆˆ‹BˆÛX[”ÚY]È
+ˆ\›\Ë˜ÛX[”ÚY]›Û\ÈÈ˜ÛX[ˆÚY]ˆˆˆ‹BˆK™š[\Š›ÛÛX[ŠNÃBˆØ\™Y\‹™š[˜[˜ÙK[œÚY
+È]Nˆ]SX™[
+]JKX™[ˆÛÛ˜XÝ›Û\Ù\È0­È	Ü^Y\‹›˜[Y_H0­È	Ü\Ëš›Ú[Šˆ
+ÈŠ_X[[Ý[ˆ]Ý[JNÃBˆCBŸCBƒB™[˜Ý[Ûˆš^\™VJØ\™Y\ŽˆØ\™Y\‹ÛX’YˆÝš[™Ë^Y\œÐžPÛXÎˆX\Ýš[™Ë^Y\–×O‹^Y\œÐžRYÎˆX\Ýš[™Ë^Y\ŠHÃBˆÛÛœÝÛXˆHÙ]ÛXŠØ\™Y\‹ÛX’Y
+NÃBˆÛÛœÝØ]™YÝ\[™ÒYÈHØ\™Y\‹˜XÝ]™SX]ÚËœÝ\[™Ô^Y\’YÐžPÛXË–ØÛX’YNÃBˆYˆ
+Ø]™YÝ\[™ÒYÏË›[™Ý
+HÃBˆÛÛœÝØ]™YÝ\[™ÈHØ]™YÝ\[™ÒYË›X\
+
+Y
+HOˆ^Y\œÐžRYË™Ù]
+Y
+HÏÈØ\™Y\‹œ^Y\œË™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOHY
+JCBˆ™š[\Š
+^Y\ŠNˆ^Y\ˆ\È^Y\ˆOˆ›ÛÛX[Š^Y\ˆ	‰ˆ^Y\‹˜ÛX’YOOHÛX’Y
+JNÃBˆYˆ
+Ø]™YÝ\[™Ë›[™ÝOOHØ]™YÝ\[™ÒYË›[™Ý
+H™]\›ˆØ]™YÝ\[™ÎÃBˆCBˆYˆ
+Z\ÐRPÛÛ›ÛYÛXŠØ\™Y\‹ÛX’Y
+JHÃBˆÛÛœÝÙ[XÝYHØ\™Y\‹›[™]\›X\
+
+Y
+HOˆ^Y\œÐžRYË™Ù]
+Y
+HÏÈØ\™Y\‹œ^Y\œË™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOHY
+JK™š[\Š
+^Y\ŠNˆ^Y\ˆ\È^Y\ˆOˆ›ÛÛX[Š^Y\ˆ	‰ˆ^Y\‹˜ÛX’YOOHÛX’Y	‰ˆ^Y\‹˜YÙHHMˆ	‰ˆ
+^Y\‹š[š\žUÙYZÜÔ™[XZ[š[™ÈÏÈ
+HOOH	‰ˆ
+^Y\‹œÝ\Ü[œÚ[Û“X]Ú\Ô™[XZ[š[™ÈÏÈ
+HOOH
+JNÃBˆYˆ
+Ù[XÝY›[™ÝOOHLJH™]\›ˆÙ[XÝYÃBˆCBˆYˆ
+\ÐRPÛÛ›ÛYÛXŠØ\™Y\‹ÛX’Y
+JH™]\›ˆÙ]RSX[˜YÙ\”Ý\[™ÖJØ\™Y\‹ÛX’Y^Y\œÐžPÛXŠNÃBˆ™]\›ˆÜ™X]TÝ\[™ÖJØ\™Y\‹œ^Y\œËÛX’Y\ÓX[˜YÙYÛXŠØ\™Y\‹ÛX’Y
+HÈØ\™Y\‹™›Ü›X][ÛˆˆÛX‹˜ZUXÝXÜÏË™›Ü›X][ÛˆÏÈL‹LËLH‹^Y\œÐžPÛXË™Ù]
+ÛX’Y
+JCBˆ›X\
+
+Y
+HOˆ^Y\œÐžRYË™Ù]
+Y
+HÏÈØ\™Y\‹œ^Y\œË™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOHY
+JCBˆ™š[\Š
+^Y\ŠNˆ^Y\ˆ\È^Y\ˆOˆ›ÛÛX[Š^Y\ŠJNÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]X]Ú^TÝXœÝ]][Û“Ü[ÛœÊØ\™Y\ŽˆØ\™Y\ŠHÃBˆÛÛœÝÝ\[™ÈHš^\™VJØ\™Y\‹Ø\™Y\‹˜ÛX’Y
+NÃBˆÛÛœÝÝ\[™ÒYÈH™]ÈÙ]
+Ý\[™Ë›X\
+
+^Y\ŠHOˆ^Y\‹šY
+JNÃBˆÛÛœÝ[YÚX›HH
+^Y\Žˆ^Y\ŠHOˆ^Y\‹˜ÛX’YOOHØ\™Y\‹˜ÛX’Y	‰ˆ^Y\‹˜YÙHHMˆ	‰ˆ
+^Y\‹š[š\žUÙYZÜÔ™[XZ[š[™ÈÏÈ
+HOOH	‰ˆ
+^Y\‹œÝ\Ü[œÚ[Û“X]Ú\Ô™[XZ[š[™ÈÏÈ
+HOOHÃBˆ™]\›ˆÃBˆÝ\[™ÎˆÝ\[™Ë™š[\Š[YÚX›JK›X\
+
+ÈY˜[YKÜÚ][Û‹Ý™\˜[[Ü˜[HJHOˆ
+ÈY˜[YKÜÚ][Û‹Ý™\˜[[Ü˜[HJJKBˆ™[˜ÚˆØ\™Y\‹œ^Y\œË™š[\Š
+^Y\ŠHOˆ[YÚX›J^Y\ŠH	‰ˆ\Ý\[™ÒYËš\Ê^Y\‹šY
+JCBˆœÛÜ
+
+KŠHOˆ‹›Ý™\˜[
+È‹›[Ü˜[H
+ˆŒHK›Ý™\˜[HK›[Ü˜[H
+ˆŒ
+CBˆœÛXÙJLŠCBˆ›X\
+
+ÈY˜[YKÜÚ][Û‹Ý™\˜[[Ü˜[HJHOˆ
+ÈY˜[YKÜÚ][Û‹Ý™\˜[[Ü˜[HJJKBˆNÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]]™SX]ÚÝXœÝ]][Û“Ü[ÛœÊØ\™Y\ŽˆØ\™Y\ŠHÃBˆÛÛœÝ]™HHØ\™Y\‹˜XÝ]™SX]ÚÃBˆÛÛœÝÝ\[™ÈHš^\™VJØ\™Y\‹Ø\™Y\‹˜ÛX’Y
+NÃBˆÛÛœÝÛ‘šY[H™]ÈX\
+Ý\[™Ë›X\
+
+^Y\ŠHOˆÜ^Y\‹šY^Y\—JJNÃBˆÛÛœÝÚ]˜]ÛˆH™]ÈÙ]Ýš[™ÏŠ
+NÃBˆ›Üˆ
+ÛÛœÝÝXœÝ]][ÛˆÙˆË‹‹Š]™OË™^XÝ]YÝXœÝ]][ÛœÈÏÈ×JWKœÛÜ
+
+KŠHOˆK›Z[]HH‹›Z[]JJHÃBˆÛ‘šY[™[]JÝXœÝ]][Û‹œ^Y\“Ù™’Y
+NÃBˆÚ]˜]Û‹˜Y
+ÝXœÝ]][Û‹œ^Y\“Ù™’Y
+NÃBˆÛÛœÝ[˜ÛÛZ[™ÈHØ\™Y\‹œ^Y\œË™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOHÝXœÝ]][Û‹œ^Y\“Û’Y
+NÃBˆYˆ
+[˜ÛÛZ[™ÊHÛ‘šY[œÙ]
+[˜ÛÛZ[™ËšY[˜ÛÛZ[™ÊNÃBˆCBˆÛÛœÝ\ÛZ\ÜÙY^Y\œÈH™]ÈÙ]
+]™OË™]™[Ë™š[\Š
+]™[
+HOˆ]™[\HOOHœ™YXØ\™ˆ	‰ˆ]™[œ^Y\’Y
+K›X\
+
+]™[
+HOˆ]™[œ^Y\’Y
+HÏÈ×JNÃBˆÛÛœÝ[YÚX›HH
+^Y\Žˆ^Y\ŠHOˆ^Y\‹˜ÛX’YOOHØ\™Y\‹˜ÛX’Y	‰ˆ^Y\‹˜YÙHHMˆ	‰ˆ
+^Y\‹š[š\žUÙYZÜÔ™[XZ[š[™ÈÏÈ
+HOOH	‰ˆ
+^Y\‹œÝ\Ü[œÚ[Û“X]Ú\Ô™[XZ[š[™ÈÏÈ
+HOOH	‰ˆY\ÛZ\ÜÙY^Y\œËš\Ê^Y\‹šY
+NÃBˆÛÛœÝÝ\œ™[YÈH™]ÈÙ]
+Û‘šY[šÙ^\Ê
+JNÃBˆÛÛœÝ›Ú™XÝH
+ÈY˜[YKÜÚ][Û‹Ý™\˜[[Ü˜[HNˆ^Y\ŠHOˆ
+ÈY˜[YKÜÚ][Û‹Ý™\˜[[Ü˜[HJNÃBˆ™]\›ˆÃBˆÝ\[™ÎˆË‹‹›Û‘šY[˜[Y\Ê
+WK™š[\Š[YÚX›JK›X\
+›Ú™XÝ
+KBˆ™[˜ÚˆØ\™Y\‹œ^Y\œË™š[\Š
+^Y\ŠHOˆ[YÚX›J^Y\ŠH	‰ˆXÝ\œ™[YËš\Ê^Y\‹šY
+H	‰ˆ]Ú]˜]Û‹š\Ê^Y\‹šY
+JCBˆœÛÜ
+
+KŠHOˆ‹›Ý™\˜[
+È‹›[Ü˜[H
+ˆŒHK›Ý™\˜[HK›[Ü˜[H
+ˆŒ
+CBˆœÛXÙJN
+CBˆ›X\
+›Ú™XÝ
+KBˆNÃBŸCBƒB™^Ü[˜Ý[Ûˆ˜[Y]SX]Ú^SX[˜YÙ[Y[[ŠØ\™Y\ŽˆØ\™Y\‹[ŽˆX]Ú^SX[˜YÙ[Y[[ŠHÃBˆÛÛœÝ[ÝÙY\™XÝ]™\ÎˆÙXÛÛ™[‘\™XÝ]™V×HHÈ˜[[˜ÙY‹”˜Z\ÙHH™\ÜÈ‹”›ÝXÝHXY‹“Ý™\›ØYHÚ[™ÜÈ‹’ÙY\ÜÜÙ\ÜÚ[Ûˆ—NÃBˆÛÛœÝ[ÝÙYZ[]\ÈH™]ÈÙ]
+ÍKŒÍWJNÃBˆYˆ
+X[ÝÙY\™XÝ]™\Ëš[˜ÛY\Ê[‹œÙXÛÛ™[‘\™XÝ]™JH
+[‹˜]XÚÚ[™Ñ›ØÝ\ÈOOH[™Yš[™Y	‰ˆVÈ“Y‹“ZYH‹”šYÚ—Kš[˜ÛY\Ê[‹˜]XÚÚ[™Ñ›ØÝ\ÊJHP\œ˜^Kš\Ð\œ˜^J[‹œÝXœÝ]][ÛœÊH[‹œÝXœÝ]][ÛœË›[™ÝˆJH™]\›ˆ˜[ÙNÃBˆÛÛœÝÝ\[™ÈHš^\™VJØ\™Y\‹Ø\™Y\‹˜ÛX’Y
+NÃBˆÛÛœÝÛ‘šY[H™]ÈÙ]
+Ý\[™Ë›X\
+
+^Y\ŠHOˆ^Y\‹šY
+JNÃBˆÛÛœÝ[YÚX›HH™]ÈÙ]
+Ø\™Y\‹œ^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹˜ÛX’YOOHØ\™Y\‹˜ÛX’Y	‰ˆ^Y\‹˜YÙHHMˆ	‰ˆ
+^Y\‹š[š\žUÙYZÜÔ™[XZ[š[™ÈÏÈ
+HOOH	‰ˆ
+^Y\‹œÝ\Ü[œÚ[Û“X]Ú\Ô™[XZ[š[™ÈÏÈ
+HOOH
+K›X\
+
+^Y\ŠHOˆ^Y\‹šY
+JNÃBˆÛÛœÝÛ™[˜ÚH™]ÈÙ]
+Ë‹‹™[YÚX›WK™š[\Š
+Y
+HOˆ[Û‘šY[š\ÊY
+JJNÃBˆÛÛœÝ^Y\œÈH™]ÈX\
+Ø\™Y\‹œ^Y\œË›X\
+
+^Y\ŠHOˆÜ^Y\‹šY^Y\—JJNÃBˆÛÛœÝÚ[™ÝÜÈH™]ÈÙ][X™\Š
+NÃBˆÛÛœÝÝXœÝ]][ÛœÈHË‹‹œ[‹œÝXœÝ]][Ûœ×KœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆš\œÝ›Z[]HHÙXÛÛ™›Z[]JNÃBˆ›Üˆ
+ÛÛœÝÝXœÝ]][ÛˆÙˆÝXœÝ]][ÛœÊHÃBˆÛÛœÝÝ]ÛÚ[™ÈH^Y\œË™Ù]
+ÝXœÝ]][Û‹œ^Y\“Ù™’Y
+NÃBˆÛÛœÝ[˜ÛÛZ[™ÈH^Y\œË™Ù]
+ÝXœÝ]][Û‹œ^Y\“Û’Y
+NÃBˆYˆ
+X[ÝÙYZ[]\Ëš\ÊÝXœÝ]][Û‹›Z[]JH[Ý]ÛÚ[™ÈZ[˜ÛÛZ[™ÈÝ]ÛÚ[™ËšYOOH[˜ÛÛZ[™ËšYBˆ[Û‘šY[š\ÊÝ]ÛÚ[™ËšY
+H[Û™[˜Úš\Ê[˜ÛÛZ[™ËšY
+HÝ]ÛÚ[™ËœÜÚ][ÛˆOOH[˜ÛÛZ[™ËœÜÚ][ÛŠH™]\›ˆ˜[ÙNÃBˆÛ‘šY[™[]JÝ]ÛÚ[™ËšY
+NÃBˆÛ™[˜Ú™[]J[˜ÛÛZ[™ËšY
+NÃBˆÛ‘šY[˜Y
+[˜ÛÛZ[™ËšY
+NÃBˆÚ[™ÝÜË˜Y
+ÝXœÝ]][Û‹›Z[]JNÃBˆCBˆ™]\›ˆÚ[™ÝÜËœÚ^™HHÎÃBŸCBƒB™^Ü\HÙXÛÛ™[•XÝXØ[Y™™XÝÈHÈ]XÚÎˆ[X™\ŽÈY™[˜ÙNˆ[X™\ˆNÃBƒB™^Ü[˜Ý[ÛˆÙ]ÙXÛÛ™[‘\™XÝ]™QY™™XÝÊØ\™Y\ŽˆØ\™Y\‹\™XÝ]™NˆÙXÛÛ™[‘\™XÝ]™JNˆÙXÛÛ™[•XÝXØ[Y™™XÝÈÃBˆÛÛœÝ˜[Z[X\š]HHX]›X^
+X]›Z[ŠLØ\™Y\‹XÝXØ[˜[Z[X\š]HÏÈL
+JNÃBˆÛÛœÝ›Ý[™H
+˜[YNˆ[X™\ŠHOˆX]œ›Ý[™
+˜[YH
+ˆL
+HÈLÃBˆYˆ
+\™XÝ]™HOOH”˜Z\ÙHH™\ÜÈŠHÃBˆÛÛœÝ™\ÜÔ™XY[™\ÜÈHX]›X^
+LKX]›Z[ŠK
+
+Ø\™Y\‹œ™\ÜÚ[™Ò[[œÚ]HÏÈL
+HHL
+H
+ˆŒŠJNÃBˆ™]\›ˆÈ]XÚÎˆ›Ý[™
+H
+È
+Ø\™Y\‹œÝ[HOOH’YÚ™\ÜÈˆÈMHˆ
+H
+È™\ÜÔ™XY[™\ÜÊKY™[˜ÙNˆ›Ý[™
+H
+È™\ÜÔ™XY[™\ÜÊHNÃBˆCBˆYˆ
+\™XÝ]™HOOH”›ÝXÝHXYŠHÃBˆÛÛœÝ[™Qš]HX]›X^
+LKX]›Z[ŠK
+LH
+Ø\™Y\‹™Y™[œÚ]™S[™HÏÈL
+JH
+ˆŒMJJNÃBˆ™]\›ˆÈ]XÚÎˆLŽY™[˜ÙNˆ›Ý[™
+KŒMH
+È[™Qš]
+È
+Ø\™Y\‹›Y[[]HOOHØ]][Ý\ÈˆÈŒHˆ
+JHNÃBˆCBˆYˆ
+\™XÝ]™HOOH“Ý™\›ØYHÚ[™ÜÈŠHÃBˆÛÛœÝÚYš]H
+Ø\™Y\‹˜]XÚÚ[™ÕÚYÏÈL
+HHŒÈMHˆŒNÃBˆÛÛœÝÚ[™Ø˜XÚÑš]HØ\™Y\‹™›Ü›X][Û‹š[˜ÛY\ÊŒËHŠHÈŒˆˆÃBˆ™]\›ˆÈ]XÚÎˆ›Ý[™
+È
+ÈÚYš]
+ÈÚ[™Ø˜XÚÑš]
+KY™[˜ÙNˆLÈNÃBˆCBˆYˆ
+\™XÝ]™HOOH’ÙY\ÜÜÙ\ÜÚ[ÛˆŠHÃBˆÛÛœÝÛÛ›Ûš]H
+Ø\™Y\‹œÝ[HOOH”ÜÜÙ\ÜÚ[ÛˆˆÈMHˆ
+H
+È
+˜[Z[X\š]HHL
+H
+ˆŒNÃBˆ™]\›ˆÈ]XÚÎˆ›Ý[™
+MH
+ÈÛÛ›Ûš]
+KY™[˜ÙNˆ›Ý[™
+H
+ÈÛÛ›Ûš]
+ˆJHNÃBˆCBˆ™]\›ˆÈ]XÚÎˆY™[˜ÙNˆNÃBŸCBƒB™^Ü\HX]Ú\ÝÙ\œÈHÈÛYP]XÚÎˆ[X™\ŽÈÛYQY™[˜ÙNˆ[X™\ŽÈ]Ø^P]XÚÎˆ[X™\ŽÈ]Ø^QY™[˜ÙNˆ[X™\ˆNÃBƒB™^Ü[˜Ý[ÛˆÙ]ÙXÛÛ™[“X]Ú\ÝÙ\œÊÛYTÝÙ\Žˆ[X™\‹]Ø^TÝÙ\Žˆ[X™\‹\Ù\’\ÒÛYNˆ›ÛÛX[‹Y™™XÝÎˆÙXÛÛ™[•XÝXØ[Y™™XÝÊNˆX]Ú\ÝÙ\œÈÃBˆ™]\›ˆÃBˆÛYP]XÚÎˆÛYTÝÙ\ˆ
+È
+\Ù\’\ÒÛYHÈY™™XÝË˜]XÚÈˆ
+KBˆÛYQY™[˜ÙNˆÛYTÝÙ\ˆ
+È
+\Ù\’\ÒÛYHÈY™™XÝË™Y™[˜ÙHˆ
+KBˆ]Ø^P]XÚÎˆ]Ø^TÝÙ\ˆ
+È
+]\Ù\’\ÒÛYHÈY™™XÝË˜]XÚÈˆ
+KBˆ]Ø^QY™[˜ÙNˆ]Ø^TÝÙ\ˆ
+È
+]\Ù\’\ÒÛYHÈY™™XÝË™Y™[˜ÙHˆ
+KBˆNÃBŸCBƒB™[˜Ý[Ûˆ[\SX]ÚÝ]Ê
+NˆX]ÚÝ]ÈÃBˆÛÛœÝX[HH
+
+NˆX]ÚX[TÝ]ÈOˆ
+ÈÚÝÎˆÚÝÓÛ•\™Ù]ˆÜÜÙ\ÜÚ[ÛŽˆLÛÜ›™\œÎˆ^XÝYÛØ[ÎˆJNÃBˆ™]\›ˆÈÛYNˆX[J
+K]Ø^NˆX[J
+HNÃBŸCBƒB™[˜Ý[ÛˆØ[\TÚ\ÜÛÛŠ[X™Nˆ[X™\‹˜[™ÛNˆ
+
+HOˆ[X™\ŠHÃBˆÛÛœÝ™\ÚÛHX]™^
+SX]›X^
+[X™JJNÃBˆ]›ÙXÝHNÃBˆ]ÛÝ[HÃBˆÈÃBˆÛÝ[
+ÏHNÃBˆ›ÙXÝ
+H˜[™ÛJ
+NÃBˆHÚ[H
+›ÙXÝˆ™\ÚÛ	‰ˆÛÝ[
+NÃBˆ™]\›ˆÛÝ[HNÃBŸCBƒB™[˜Ý[Ûˆ^Y\œÓÛ”]Ú
+Ø\™Y\ŽˆØ\™Y\‹ÛX’YˆÝš[™ËZ[]Nˆ[X™\‹[ŽˆX]Ú^SX[˜YÙ[Y[[ŠHÃBˆÛÛœÝ\ÛZ\ÜÙYH™]ÈÙ]
+Ø\™Y\‹˜XÝ]™SX]ÚË™]™[Ë™š[\Š
+]™[
+HOˆ]™[\HOOHœ™YXØ\™ˆ	‰ˆ]™[˜ÛX’YOOHÛX’Y	‰ˆ]™[œ^Y\’Y
+K›X\
+
+]™[
+HOˆ]™[œ^Y\’Y
+HÏÈ×JNÃBˆÛÛœÝ^Y\œÈH™]ÈX\
+š^\™VJØ\™Y\‹ÛX’Y
+K™š[\Š
+^Y\ŠHOˆY\ÛZ\ÜÙYš\Ê^Y\‹šY
+JK›X\
+
+^Y\ŠHOˆÜ^Y\‹šY^Y\—JJNÃBˆYˆ
+\ÐRPÛÛ›ÛYÛXŠØ\™Y\‹ÛX’Y
+JHÃBˆ›Üˆ
+ÛÛœÝÝXœÝ]][ÛˆÙˆË‹‹ŠØ\™Y\‹˜XÝ]™SX]ÚË˜ZTÝXœÝ]][ÛœÈÏÈ×JWK™š[\Š
+][JHOˆ][K˜ÛX’YOOHÛX’Y
+KœÛÜ
+
+KŠHOˆK›Z[]HH‹›Z[]JJHÃBˆYˆ
+Z[]HÝXœÝ]][Û‹›Z[]H\ÛZ\ÜÙYš\ÊÝXœÝ]][Û‹œ^Y\“Ù™’Y
+JHÛÛ[YNÃBˆ^Y\œË™[]JÝXœÝ]][Û‹œ^Y\“Ù™’Y
+NÃBˆÛÛœÝ[˜ÛÛZ[™ÈHØ\™Y\‹œ^Y\œË™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOHÝXœÝ]][Û‹œ^Y\“Û’Y	‰ˆ^Y\‹˜ÛX’YOOHÛX’Y
+NÃBˆYˆ
+[˜ÛÛZ[™È	‰ˆY\ÛZ\ÜÙYš\Ê[˜ÛÛZ[™ËšY
+JH^Y\œËœÙ]
+[˜ÛÛZ[™ËšY[˜ÛÛZ[™ÊNÃBˆCBˆ™]\›ˆË‹‹œ^Y\œË˜[Y\Ê
+WNÃBˆCBˆ›Üˆ
+ÛÛœÝÝXœÝ]][ÛˆÙˆË‹‹œ[‹œÝXœÝ]][Ûœ×KœÛÜ
+
+KŠHOˆK›Z[]HH‹›Z[]JJHÃBˆYˆ
+Z[]HÝXœÝ]][Û‹›Z[]JHÛÛ[YNÃBˆYˆ
+\ÛZ\ÜÙYš\ÊÝXœÝ]][Û‹œ^Y\“Ù™’Y
+JHÛÛ[YNÃBˆ^Y\œË™[]JÝXœÝ]][Û‹œ^Y\“Ù™’Y
+NÃBˆÛÛœÝ[˜ÛÛZ[™ÈHØ\™Y\‹œ^Y\œË™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOHÝXœÝ]][Û‹œ^Y\“Û’Y
+NÃBˆYˆ
+[˜ÛÛZ[™È	‰ˆY\ÛZ\ÜÙYš\Ê[˜ÛÛZ[™ËšY
+JH^Y\œËœÙ]
+[˜ÛÛZ[™ËšY[˜ÛÛZ[™ÊNÃBˆCBˆ™]\›ˆË‹‹œ^Y\œË˜[Y\Ê
+WNÃBŸCBƒB™[˜Ý[Ûˆ^Y\‘[žSZ[]\ÊØ\™Y\ŽˆØ\™Y\‹ÛX’YˆÝš[™ËZ[]Nˆ[X™\‹[ŽˆX]Ú^SX[˜YÙ[Y[[ŠHÃBˆÛÛœÝ\ÛZ\ÜÙYH™]ÈÙ]
+Ø\™Y\‹˜XÝ]™SX]ÚË™]™[Ë™š[\Š
+]™[
+HOˆ]™[\HOOHœ™YXØ\™ˆ	‰ˆ]™[˜ÛX’YOOHÛX’Y	‰ˆ]™[œ^Y\’Y
+K›X\
+
+]™[
+HOˆ]™[œ^Y\’Y
+HÏÈ×JNÃBˆÛÛœÝ[\™Y]H™]ÈX\
+š^\™VJØ\™Y\‹ÛX’Y
+K™š[\Š
+^Y\ŠHOˆY\ÛZ\ÜÙYš\Ê^Y\‹šY
+JK›X\
+
+^Y\ŠHOˆÜ^Y\‹šYJJNÃBˆÛÛœÝÝXœÝ]][ÛœÎˆ™XYÛ›HX]Ú^TÝXœÝ]][Û–×HH\ÐRPÛÛ›ÛYÛXŠØ\™Y\‹ÛX’Y
+CBˆÈ
+Ø\™Y\‹˜XÝ]™SX]ÚË˜ZTÝXœÝ]][ÛœÈÏÈ×JK™š[\Š
+][JHOˆ][K˜ÛX’YOOHÛX’Y
+CBˆˆ[‹œÝXœÝ]][ÛœÎÃBˆ›Üˆ
+ÛÛœÝÝXœÝ]][ÛˆÙˆË‹‹œÝXœÝ]][Ûœ×KœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆš\œÝ›Z[]HHÙXÛÛ™›Z[]JJHÃBˆYˆ
+ÝXœÝ]][Û‹›Z[]HˆZ[]H\ÛZ\ÜÙYš\ÊÝXœÝ]][Û‹œ^Y\“Ù™’Y
+JHÛÛ[YNÃBˆÛÛœÝÝ]ÛÚ[™ÈH[\™Y]™Ù]
+ÝXœÝ]][Û‹œ^Y\“Ù™’Y
+NÃBˆYˆ
+Ý]ÛÚ[™ÈOOH[™Yš[™Y
+HÛÛ[YNÃBˆ[\™Y]™[]JÝXœÝ]][Û‹œ^Y\“Ù™’Y
+NÃBˆÛÛœÝ[˜ÛÛZ[™ÈHØ\™Y\‹œ^Y\œË™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOHÝXœÝ]][Û‹œ^Y\“Û’Y	‰ˆ^Y\‹˜ÛX’YOOHÛX’Y
+NÃBˆYˆ
+[˜ÛÛZ[™È	‰ˆY\ÛZ\ÜÙYš\Ê[˜ÛÛZ[™ËšY
+JH[\™Y]œÙ]
+[˜ÛÛZ[™ËšYÝXœÝ]][Û‹›Z[]JNÃBˆCBˆ™]\›ˆ[\™Y]ÃBŸCBƒB‹ÊŠˆX]Ú\Ý™[™Ý[˜[Hœ›ÛHÝ\œ™[^Y\œÉÈÝ[Z[˜H[™Z\ˆXÝX[Z[]\È^YYˆ
+‹ÃB™^Ü[˜Ý[ÛˆÙ]]™SX]Ú˜]YÝYTÝÙ\Y\ÝY[
+Ø\™Y\ŽˆØ\™Y\‹ÛX’YˆÝš[™ËZ[]Nˆ[X™\‹[ŽˆX]Ú^SX[˜YÙ[Y[[‹Ý[OÎˆ›ÛÝ˜[Ý[JHÃBˆÛÛœÝÝ\œ™[H^Y\œÓÛ”]Ú
+Ø\™Y\‹ÛX’YZ[]K[ŠNÃBˆYˆ
+XÝ\œ™[›[™Ý
+H™]\›ˆÃBˆÛÛœÝ[\™Y]H^Y\‘[žSZ[]\ÊØ\™Y\‹ÛX’YZ[]K[ŠNÃBˆÛÛœÝ˜]YÝYSØYHÙ]X]Ú˜]YÝYSØY
+Ø\™Y\‹ÛX’YÝ[JNÃBˆ™]\›ˆXÝ\œ™[œ™YXÙJ
+Ý[K^Y\ŠHOˆÝ[H
+È^Y\“X]Ú˜]YÝYT[˜[J^Y\‹X]›X^
+Z[]HH
+[\™Y]™Ù]
+^Y\‹šY
+HÏÈZ[]JJK˜]YÝYSØY
+K
+HÈÝ\œ™[›[™ÝÃBŸCBƒB™[˜Ý[ÛˆÚÛÜÙPRSX[˜YÙYX]ÚÝXœÝ]][ÛŠØ\™Y\ŽˆØ\™Y\‹ÛX’YˆÝš[™ËZ[]NˆHŒÍJNˆRSX[˜YÙYX]ÚÝXœÝ]][Ûˆ[ÃBˆÛÛœÝ]™HHØ\™Y\‹˜XÝ]™SX]ÚÃBˆÛÛœÝš^\™HH]™HÈÙ]Ø\™Y\‘š^\™JØ\™Y\‹]™K™š^\™RY
+Hˆ[ÃBˆYˆ
+[]™HYš^\™HZ\ÐRPÛÛ›ÛYÛXŠØ\™Y\‹ÛX’Y
+JH™]\›ˆ[ÃBˆÛÛœÝÛXˆHÙ]ÛXŠØ\™Y\‹ÛX’Y
+NÃBˆÛÛœÝX[˜YÙ\Xš[]HH
+ÛX‹œÝY™ˆÏÈ×JK™š[™
+
+\œÛÛŠHOˆ\œÛÛ‹œ›ÛHOOH‘š\œÝUX[HX[˜YÙ\ˆŠOË˜Xš[]HÏÈLÃBˆÛÛœÝX[QÛØ[ÈHš^\™KšÛYPÛX’YOOHÛX’YÈ]™KšÛYQÛØ[Èˆ]™K˜]Ø^QÛØ[ÎÃBˆÛÛœÝš]˜[ÛØ[ÈHš^\™KšÛYPÛX’YOOHÛX’YÈ]™K˜]Ø^QÛØ[Èˆ]™KšÛYQÛØ[ÎÃBˆÛÛœÝÛØ[Y™™\™[˜ÙHHX[QÛØ[ÈHš]˜[ÛØ[ÎÃBˆYˆ
+Z[]HOOHH	‰ˆÛØ[Y™™\™[˜ÙHH
+H™]\›ˆ[ÃBˆÛÛœÝ[›™YH
+]™K˜ZTÝXœÝ]][ÛœÈÏÈ×JK™š[\Š
+ÝXœÝ]][ÛŠHOˆÝXœÝ]][Û‹˜ÛX’YOOHÛX’Y
+NÃBˆYˆ
+[›™Y›[™ÝHH[›™YœÛÛYJ
+ÝXœÝ]][ÛŠHOˆÝXœÝ]][Û‹›Z[]HOOHZ[]JJH™]\›ˆ[ÃBˆÛÛœÝÛ‘šY[H^Y\œÓÛ”]Ú
+Ø\™Y\‹ÛX’YZ[]K]™Kœ[ŠNÃBˆÛÛœÝ\ÛZ\ÜÙYH™]ÈÙ]
+]™K™]™[Ë™š[\Š
+]™[
+HOˆ]™[\HOOHœ™YXØ\™ˆ	‰ˆ]™[˜ÛX’YOOHÛX’Y	‰ˆ]™[›Z[]HHZ[]H	‰ˆ]™[œ^Y\’Y
+K›X\
+
+]™[
+HOˆ]™[œ^Y\’Y
+JNÃBˆÛÛœÝÝ]ÛÚ[™ÒYÈH™]ÈÙ]
+[›™Y›X\
+
+ÝXœÝ]][ÛŠHOˆÝXœÝ]][Û‹œ^Y\“Ù™’Y
+JNÃBˆÛÛœÝ[˜ÛÛZ[™ÒYÈH™]ÈÙ]
+[›™Y›X\
+
+ÝXœÝ]][ÛŠHOˆÝXœÝ]][Û‹œ^Y\“Û’Y
+JNÃBˆÛÛœÝ]˜Z[X›HHØ\™Y\‹œ^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹˜ÛX’YOOHÛX’Y	‰ˆ^Y\‹˜YÙHHMˆ	‰ˆ\^Y\‹œ™]\™YBˆ	‰ˆ
+^Y\‹š[š\žUÙYZÜÔ™[XZ[š[™ÈÏÈ
+HOOH	‰ˆ
+^Y\‹œÝ\Ü[œÚ[Û“X]Ú\Ô™[XZ[š[™ÈÏÈ
+HOOHBˆ	‰ˆY\ÛZ\ÜÙYš\Ê^Y\‹šY
+H	‰ˆ[Ý]ÛÚ[™ÒYËš\Ê^Y\‹šY
+H	‰ˆZ[˜ÛÛZ[™ÒYËš\Ê^Y\‹šY
+JNÃBˆÛÛœÝ\™Y™\ÜÈH
+^Y\Žˆ^Y\ŠHOˆX]›X^
+
+LH
+^Y\‹˜ÛÛ™][ÛˆÏÈL
+JHÈŽ
+CBˆ
+ÈX]›X^
+NH
+^Y\‹˜]šX]\ÏËœÝ[Z[˜HÏÈMJJHÈÍH
+ÈZ[]HÈNÃBˆÛÛœÝ˜][™ÈH
+^Y\Žˆ^Y\ŠHOˆ]™Kœ^Y\”˜][™ÜÏË–Ü^Y\‹šYHÏÈ‹ŒŽÃBˆÛÛœÝ\™Ù[˜ÞHHÛØ[Y™™\™[˜ÙHÈZ[]HOOHHÈŽˆˆˆÛØ[Y™™\™[˜ÙHˆÈLŒMHˆÃBˆÛÛœÝ™YYH
+^Y\Žˆ^Y\ŠHOˆ\™Y™\ÜÊ^Y\ŠH
+ÈX]›X^
+‹ŒÍHH˜][™Ê^Y\ŠJH
+ˆÍCBˆ
+È
+ÛØ[Y™™\™[˜ÙH	‰ˆ^Y\‹œÜÚ][ÛˆOOH‘•ÑˆÈŒŒˆˆ
+NÃBˆÛÛœÝÝ]ÛÚ[™ÈHË‹‹›Û‘šY[K™š[\Š
+^Y\ŠHOˆ^Y\‹œÜÚ][ÛˆOOH‘ÒÈˆ	‰ˆ[Ý]ÛÚ[™ÒYËš\Ê^Y\‹šY
+H	‰ˆY\ÛZ\ÜÙYš\Ê^Y\‹šY
+JCBˆ›X\
+
+^Y\ŠHOˆ
+È^Y\‹™YYˆ™YY
+^Y\ŠHJJCBˆœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆÙXÛÛ™›™YYHš\œÝ›™YYš\œÝœ^Y\‹šY›ØØ[PÛÛ\\™JÙXÛÛ™œ^Y\‹šY
+JVÌNÃBˆYˆ
+[Ý]ÛÚ[™ÊH™]\›ˆ[ÃBˆÛÛœÝX[˜YÙ\”™XYH
+X[˜YÙ\Xš[]HHL
+H
+ˆŒÎÃBˆÛÛœÝšYÙÙ\ˆH
+Z[]HOOHÍHÈKŒŽˆZ[]HOOHŒÈKˆˆKN
+H
+È\™Ù[˜ÞHHX[˜YÙ\”™XYÃBˆYˆ
+Ý]ÛÚ[™Ë›™YYšYÙÙ\ŠH™]\›ˆ[ÃBˆÛÛœÝÝ[HHÛX‹˜ZUXÝXÜÏËœÝ[HÏÈÛX‹™˜OËXÝXØ[Y[]HÏÈ”ÜÜÙ\ÜÚ[ÛˆŽÃBˆÛÛœÝ›ÛQš]H
+^Y\Žˆ^Y\ŠHOˆ[X™\Š
+Ý[HOOH”ÜÜÙ\ÜÚ[Ûˆˆ	‰ˆÈ”^[XZÙ\ˆ‹’Û[™ÈZYšY[\ˆ‹˜[\^Z[™ÈY™[™\ˆ—Kš[˜ÛY\Ê^Y\‹œ›ÛHÏÈˆŠJCBˆ
+Ý[HOOH’YÚ™\ÜÈˆ	‰ˆÈ”™\ÜÚ[™È›ÜØ\™‹›Þ]ËX›Þ‹•Ú[™ËX˜XÚÈ—Kš[˜ÛY\Ê^Y\‹œ›ÛHÏÈˆŠJCBˆ
+Ý[HOOHÛÝ[\ˆ]XÚÈˆ	‰ˆÈ’[œÚYH›ÜØ\™‹”™\ÜÚ[™È›ÜØ\™‹•\™Ù]›ÜØ\™—Kš[˜ÛY\Ê^Y\‹œ›ÛHÏÈˆŠJJNÃBˆÛÛœÝ]X[]HH
+^Y\Žˆ^Y\ŠHOˆ^Y\‹›Ý™\˜[
+ÈÙ]^Y\ÛÛ™][Û“[ÙYšY\Š^Y\‹˜ÛÛ™][ÛˆÏÈL
+CBˆ
+È
+^Y\‹›[Ü˜[HHŒ
+H
+ˆŒH
+È
+^Y\‹œ›ÛQ˜[Z[X\š]HÏÈMJH
+ˆŒ
+È›ÛQš]
+^Y\ŠNÃBˆÛÛœÝØ[™Y]HH]˜Z[X›K™š[\Š
+^Y\ŠHOˆ^Y\‹œÜÚ][ÛˆOOHÝ]ÛÚ[™Ëœ^Y\‹œÜÚ][Ûˆ	‰ˆ[Û‘šY[œÛÛYJ
+Ý\œ™[
+HOˆÝ\œ™[šYOOH^Y\‹šY
+JCBˆœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆ]X[]JÙXÛÛ™
+HH]X[]Jš\œÝ
+Hš\œÝšY›ØØ[PÛÛ\\™JÙXÛÛ™šY
+JVÌNÃBˆYˆ
+XØ[™Y]H
+]X[]JØ[™Y]JH]X[]JÝ]ÛÚ[™Ëœ^Y\ŠHH	‰ˆÝ]ÛÚ[™Ë›™YY‹ŠJH™]\›ˆ[ÃBˆ™]\›ˆÃBˆÛX’YBˆZ[]KBˆ^Y\“Ù™’YˆÝ]ÛÚ[™Ëœ^Y\‹šYBˆ^Y\“Û’YˆØ[™Y]KšYBˆ™X\ÛÛŽˆÛØ[Y™™\™[˜ÙHÈÚ\Ú[™ÈHØ[YHˆˆÛØ[Y™™\™[˜ÙHˆÈ”›ÝXÝ[™ÈHXYˆˆ‘œ™\ÚYÜÈ‹BˆNÃBŸCBƒB™[˜Ý[ÛˆY\RSX[˜YÙ\][•[YJØ\™Y\ŽˆØ\™Y\‹ÛX’YˆÝš[™ËÜÛ™[Ý[Nˆ›ÛÝ˜[Ý[KÛØ[Y™™\™[˜ÙNˆ[X™\ŠHÃBˆYˆ
+Z\ÐRPÛÛ›ÛYÛXŠØ\™Y\‹ÛX’Y
+JH™]\›ˆ[ÃBˆÛÛœÝÛXˆHÙ]ÛXŠØ\™Y\‹ÛX’Y
+NÃBˆÛÛœÝXÝXÜÈHÛX‹˜ZUXÝXÜÈÏÈ
+ÛX‹˜ZUXÝXÜÈHÜ™X]PRPÛX•XÝXÜÊÛX‹šYÛX‹œ™\]][ÛŠJNÃBˆÛÛœÝX[˜YÙ\Xš[]HH
+ÛX‹œÝY™ˆÏÈ×JK™š[™
+
+\œÛÛŠHOˆ\œÛÛ‹œ›ÛHOOH‘š\œÝUX[HX[˜YÙ\ˆŠOË˜Xš[]HÏÈLÃBˆÛÛœÝ™Y›Ü™HHÈÝ[NˆXÝXÜËœÝ[KY[[]NˆXÝXÜË›Y[[]K™\ÜÚ[™Ò[[œÚ]NˆXÝXÜËœ™\ÜÚ[™Ò[[œÚ]HÏÈMKY™[œÚ]™S[™NˆXÝXÜË™Y™[œÚ]™S[™HÏÈLNÃBˆYˆ
+ÛØ[Y™™\™[˜ÙH
+HÃBˆÛÛœÝÛÝ[\ˆHÛÝ[\”Ý[Q›ÜŠÜÛ™[Ý[JNÃBˆYˆ
+X[˜YÙ\Xš[]HHŽ	‰ˆXÝXØ[Ý[PY˜[YÙJÛÝ[\‹ÜÛ™[Ý[JHˆXÝXØ[Ý[PY˜[YÙJXÝXÜËœÝ[KÜÛ™[Ý[JJHXÝXÜËœÝ[HHÛÝ[\ŽÃBˆXÝXÜË›Y[[]HH]XÚÚ[™ÈŽÃBˆXÝXÜËœ™\ÜÚ[™Ò[[œÚ]HHX]›Z[ŠX]›X^
+Œ‹
+XÝXÜËœ™\ÜÚ[™Ò[[œÚ]HÏÈMJH
+ÈJJNÃBˆXÝXÜË™Y™[œÚ]™S[™HHX]›Z[ŠÎX]›X^
+L‹
+XÝXÜË™Y™[œÚ]™S[™HÏÈL
+H
+ÈŠJNÃBˆH[ÙHYˆ
+ÛØ[Y™™\™[˜ÙHˆ
+HÃBˆXÝXÜË›Y[[]HHXÝXÜË›Y[[]HOOH]XÚÚ[™ÈˆÈ˜[[˜ÙYˆˆØ]][Ý\ÈŽÃBˆXÝXÜËœ™\ÜÚ[™Ò[[œÚ]HHX]›X^
+Î
+XÝXÜËœ™\ÜÚ[™Ò[[œÚ]HÏÈMJHHÊNÃBˆXÝXÜË™Y™[œÚ]™S[™HHX]›X^
+Ì‹
+XÝXÜË™Y™[œÚ]™S[™HÏÈL
+HHÊNÃBˆCBˆÛÛœÝÚ[™ÙYH™Y›Ü™KœÝ[HOOHXÝXÜËœÝ[H™Y›Ü™K›Y[[]HOOHXÝXÜË›Y[[]CBˆ™Y›Ü™Kœ™\ÜÚ[™Ò[[œÚ]HOOHXÝXÜËœ™\ÜÚ[™Ò[[œÚ]H™Y›Ü™K™Y™[œÚ]™S[™HOOHXÝXÜË™Y™[œÚ]™S[™NÃBˆYˆ
+XÚ[™ÙY
+H™]\›ˆ[ÃBˆÛX‹XÝXØ[˜[Z[X\š]HHX]›X^
+Ì
+ÛX‹XÝXØ[˜[Z[X\š]HÏÈMJHHŠNÃBˆÛÛœÝ™X\ÛÛˆHÛØ[Y™™\™[˜ÙHÈ˜Ú\Ú[™ÈHØ[YHˆˆÛØ[Y™™\™[˜ÙHˆÈœ›ÝXÝ[™ÈZ\ˆXYˆˆ˜Y\Ý[™ÈZ\ˆ\›ØXÚŽÃBˆ™]\›ˆ	ØÛX‹›˜[Y_H[\ˆZ\ˆ	ÝXÝXÜËœÝ[KÓÝÙ\Ø\ÙJ
+_H\›ØXÚ][‹][YK	Ü™X\ÛÛŸK˜ÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]X[˜YÙYX]Ú^Y\”˜][™ÜÊØ\™Y\ŽˆØ\™Y\ŠHÃBˆÛÛœÝ]™HHØ\™Y\‹˜XÝ]™SX]ÚÃBˆÛÛœÝš^\™HH]™HÈÙ]Ø\™Y\‘š^\™JØ\™Y\‹]™K™š^\™RY
+Hˆ[ÃBˆYˆ
+[]™HYš^\™JH™]\›ˆ[ÃBˆÛÛœÝ^Y\œÑ›ÜˆH
+ÛX’YˆÝš[™ÊHOˆ^Y\œÓÛ”]Ú
+Ø\™Y\‹ÛX’Y]™K›Z[]K]™Kœ[ŠCBˆ›X\
+
+^Y\ŠHOˆ
+ÈYˆ^Y\‹šY˜[YNˆ^Y\‹›˜[YKÜÚ][ÛŽˆ^Y\‹œÜÚ][Û‹˜][™ÎˆX]œ›Ý[™
+
+]™Kœ^Y\”˜][™ÜÏË–Ü^Y\‹šYHÏÈ‹ŒŠH
+ˆL
+HÈLJJNÃBˆ™]\›ˆÈÛYNˆ^Y\œÑ›ÜŠš^\™KšÛYPÛX’Y
+K]Ø^Nˆ^Y\œÑ›ÜŠš^\™K˜]Ø^PÛX’Y
+HNÃBŸCBƒB™^ÜÛÛœÝÓÔ“‘T—ÑSU‘T’QTÎˆÛÜ›™\‘[]™\žV×HHÈ’[œÝÚ[™Ú[™È‹“Ý]ÝÚ[™Ú[™È‹”ÚÜ›Ý][™H—NÃB™^ÜÛÛœÝÓÔ“‘T—Ô“ÕUS‘TÎˆÛÜ›™\”›Ý][™V×HHÈ“™X\‹\ÜÝ\‹‘˜\‹\ÜÝÝ™\›ØY‹”ØÜ™Y[ˆÛØ[ÙY\\ˆ—NÃB™^ÜÛÛœÝÓÔ“‘T—ÑQ‘SÑTÎˆÛÜ›™\‘Y™[˜ÙV×HHÈ–›Û˜[‹“X[ˆX\šÚ[™È‹’XœšY—NÃB™^ÜÛÛœÝ”‘QWÒÒPÒ×Ô“ÕUS‘TÎˆœ™YRÚXÚÔ›Ý][™V×HHÈ‘\™XÝÚÝ‹•Ú\Y[]™\žH‹”ÚÜÛÛXš[˜][Ûˆ—NÃBƒB™[˜Ý[ÛˆÙ]YXÙPØ[™Y]\ÊØ\™Y\ŽˆØ\™Y\‹ÛX’YHØ\™Y\‹˜ÛX’Y^Y\œÐžPÛXÎˆX\Ýš[™Ë^Y\–×O‹^Y\œÐžRYÎˆX\Ýš[™Ë^Y\ŠHÃBˆ™]\›ˆš^\™VJØ\™Y\‹ÛX’Y^Y\œÐžPÛX‹^Y\œÐžRY
+K™š[\Š
+^Y\ŠHOˆ^Y\‹˜YÙHHMŠNÃBŸCBƒB™[˜Ý[Ûˆ™\ÝÙ]YXÙT^Y\Š^Y\œÎˆ^Y\–×KØÛÜ™Nˆ
+^Y\Žˆ^Y\ŠHOˆ[X™\‹˜[˜XÚÔÜÚ][ÛÎˆÜÚ][ÛŠHÃBˆ™]\›ˆË‹‹œ^Y\œ×KœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆØÛÜ™JÙXÛÛ™
+HHØÛÜ™Jš\œÝ
+Hš\œÝšY›ØØ[PÛÛ\\™JÙXÛÛ™šY
+JVÌCBˆÏÈ^Y\œË™š[™
+
+^Y\ŠHOˆ^Y\‹œÜÚ][ÛˆOOH˜[˜XÚÔÜÚ][ÛŠCBˆÏÈ^Y\œÖÌNÃBŸCBƒB‹ÊŠƒBˆ
+ˆ^\Ý[™ÈØ]™\È™XÙZ]™HÙ[œÚX›H\ÜÚYÛ›Y[Èœ›ÛHZ\ˆÙ[XÝYKˆYˆH^Y\ƒBˆ
+ˆ\È™[[Ý™Yœ›ÛHHH]\‹Z\ˆ™\ÜÛœÚXš[]H[Ý™\ÈÈH™^X™\ÝÝ\\‹ƒBˆ
+‹ÃB™^Ü[˜Ý[ÛˆÙ]Ù]YXÙT[ŠØ\™Y\ŽˆØ\™Y\‹ÛX’YHØ\™Y\‹˜ÛX’Y^Y\œÐžPÛXÎˆX\Ýš[™Ë^Y\–×O‹^Y\œÐžRYÎˆX\Ýš[™Ë^Y\ŠNˆÙ]YXÙT[ˆÃBˆÛÛœÝØ[™Y]\ÈHÙ]YXÙPØ[™Y]\ÊØ\™Y\‹ÛX’Y^Y\œÐžPÛX‹^Y\œÐžRY
+NÃBˆÛÛœÝØ]™YH\ÓX[˜YÙYÛXŠØ\™Y\‹ÛX’Y
+HÈØ\™Y\‹œÙ]YXÙT[ˆˆ[™Yš[™YÃBˆÛÛœÝ\ÔÙ[XÝYH
+YˆÝš[™È[™Yš[™Y
+HOˆ›ÛÛX[ŠY	‰ˆØ[™Y]\ËœÛÛYJ
+^Y\ŠHOˆ^Y\‹šYOOHY
+JNÃBˆÛÛœÝÛÜ›™\”ØÛÜ™HH
+^Y\Žˆ^Y\ŠHOˆ
+^Y\‹˜]šX]\ÏË˜Ü›ÜÜÚ[™ÈÏÈL
+H
+ˆÈ
+È
+^Y\‹˜]šX]\ÏËœ\ÜÚ[™ÈÏÈL
+H
+ˆŒÎÃBˆÛÛœÝœ™YRÚXÚÔØÛÜ™HH
+^Y\Žˆ^Y\ŠHOˆ
+^Y\‹˜]šX]\ÏËœÚÛÝ[™ÈÏÈL
+H
+ˆŒÍH
+È
+^Y\‹˜]šX]\ÏËœ\ÜÚ[™ÈÏÈL
+H
+ˆŒÍH
+È
+^Y\‹˜]šX]\ÏË˜ÛÛ\ÜÝ\™HÏÈL
+H
+ˆŒÎÃBˆÛÛœÝ[˜[TØÛÜ™HH
+^Y\Žˆ^Y\ŠHOˆ
+^Y\‹˜]šX]\ÏË™š[š\Ú[™ÈÏÈL
+H
+ˆN
+È
+^Y\‹˜]šX]\ÏË˜ÛÛ\ÜÝ\™HÏÈL
+H
+ˆŽÃBˆÛÛœÝ›ÝÒ[”ØÛÜ™HH
+^Y\Žˆ^Y\ŠHOˆ
+^Y\‹˜]šX]\ÏËœ\ÚXØ[ÏÈL
+H
+ˆ
+È
+^Y\‹˜]šX]\ÏË˜Ü›ÜÜÚ[™ÈÏÈL
+H
+ˆŒÍH
+È
+^Y\‹˜]šX]\ÏËœÝ™[™ÝÏÈL
+H
+ˆŒNÃBˆÛÛœÝXZÙQ]HH
+]NˆÙ]YXÙQ]KØ]™Yš[X\žNˆÝš[™È[™Yš[™YØÛÜ™Nˆ
+^Y\Žˆ^Y\ŠHOˆ[X™\ŠNˆÙ]YXÙQ]P\ÜÚYÛ›Y[OˆÃBˆÛÛœÝØ]™Y˜[˜XÚÜÈHØ]™YË™]Y\ÏË–Ù]WOË™˜[˜XÚÒYÈÏÈ×NÃBˆÛÛœÝš[X\žRYH\ÔÙ[XÝY
+Ø]™Yš[X\žJHÈØ]™Yš[X\žHHˆØ]™Y˜[˜XÚÜË™š[™
+\ÔÙ[XÝY
+HÏÈ™\ÝÙ]YXÙT^Y\ŠØ[™Y]\ËØÛÜ™JOËšYÏÈˆŽÃBˆÛÛœÝÙ[XÝY˜XÚÝ\ÈHØ]™Y˜[˜XÚÜË™š[\Š
+Y
+HOˆYOOHš[X\žRY	‰ˆ\ÔÙ[XÝY
+Y
+JNÃBˆÛÛœÝ˜[šÙY˜XÚÝ\ÈHË‹‹˜Ø[™Y]\×KœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆØÛÜ™JÙXÛÛ™
+HHØÛÜ™Jš\œÝ
+Hš\œÝšY›ØØ[PÛÛ\\™JÙXÛÛ™šY
+JK›X\
+
+^Y\ŠHOˆ^Y\‹šY
+NÃBˆÛÛœÝ˜[˜XÚÒYÈHË‹‹›™]ÈÙ]
+Ë‹‹œÙ[XÝY˜XÚÝ\Ë‹‹œ˜[šÙY˜XÚÝ\Ë™š[\Š
+Y
+HOˆYOOHš[X\žRY
+WJWKœÛXÙJŠNÃBˆ™]\›ˆÈš[X\žRY˜[˜XÚÒYÈNÃBˆNÃBˆÛÛœÝYÛÜ›™\ˆHXZÙQ]J›YÛÜ›™\ˆ‹Ø]™YË™]Y\ÏË›YÛÜ›™\Ëœš[X\žRYÏÈØ]™YË˜ÛÜ›™\•ZÙ\’YÛÜ›™\”ØÛÜ™JNÃBˆÛÛœÝšYÚÛÜ›™\ˆHXZÙQ]JœšYÚÛÜ›™\ˆ‹Ø]™YË™]Y\ÏËœšYÚÛÜ›™\Ëœš[X\žRYÏÈØ]™YË˜ÛÜ›™\•ZÙ\’YÛÜ›™\”ØÛÜ™JNÃBˆÛÛœÝÛÜ›™\•\™Ù]H\ÔÙ[XÝY
+Ø]™YË˜ÛÜ›™\•\™Ù]Y
+HÈØ]™YK˜ÛÜ›™\•\™Ù]Yˆ™\ÝÙ]YXÙT^Y\ŠØ[™Y]\Ë™š[\Š
+^Y\ŠHOˆ^Y\‹œÜÚ][ÛˆOOH‘ÒÈŠK
+^Y\ŠHOˆ
+^Y\‹˜]šX]\ÏËœÝ™[™ÝÏÈL
+H
+ˆ
+È
+^Y\‹˜]šX]\ÏËœ\ÚXØ[ÏÈL
+H
+ˆŒH
+È^Y\‹›Ý™\˜[
+ˆŒˆ
+È
+^Y\‹œÜÚ][ÛˆOOH‘•Ñˆ^Y\‹œÜÚ][ÛˆOOH‘QˆˆÈMHˆ
+K‘•ÑŠOËšYÏÈˆŽÃBˆÛÛœÝœ™YRÚXÚÈHXZÙQ]J™œ™YRÚXÚÈ‹Ø]™YË™]Y\ÏË™œ™YRÚXÚÏËœš[X\žRYÏÈØ]™YË™œ™YRÚXÚÕZÙ\’Yœ™YRÚXÚÔØÛÜ™JNÃBˆÛÛœÝ[˜[HHXZÙQ]Jœ[˜[H‹Ø]™YË™]Y\ÏËœ[˜[OËœš[X\žRYÏÈØ]™YËœ[˜[UZÙ\’Y[˜[TØÛÜ™JNÃBˆÛÛœÝ›ÝÒ[ˆHXZÙQ]J›ÝÒ[ˆ‹Ø]™YË™]Y\ÏË›ÝÒ[Ëœš[X\žRY›ÝÒ[”ØÛÜ™JNÃBˆ™]\›ˆÃBˆÛÜ›™\‘[]™\žNˆÓÔ“‘T—ÑSU‘T’QTËš[˜ÛY\ÊØ]™YË˜ÛÜ›™\‘[]™\žH\ÈÛÜ›™\‘[]™\žJHÈØ]™YK˜ÛÜ›™\‘[]™\žHˆ’[œÝÚ[™Ú[™È‹BˆÛÜ›™\”›Ý][™NˆÓÔ“‘T—Ô“ÕUS‘TËš[˜ÛY\ÊØ]™YË˜ÛÜ›™\”›Ý][™H\ÈÛÜ›™\”›Ý][™JHÈØ]™YK˜ÛÜ›™\”›Ý][™Hˆ“™X\‹\ÜÝ\‹BˆÛÜ›™\•ZÙ\’YˆYÛÜ›™\‹œš[X\žRYBˆÛÜ›™\•\™Ù]YˆÛÜ›™\•\™Ù]Bˆœ™YRÚXÚÔ›Ý][™Nˆ”‘QWÒÒPÒ×Ô“ÕUS‘TËš[˜ÛY\ÊØ]™YË™œ™YRÚXÚÔ›Ý][™H\Èœ™YRÚXÚÔ›Ý][™JHÈØ]™YK™œ™YRÚXÚÔ›Ý][™Hˆ•Ú\Y[]™\žH‹Bˆœ™YRÚXÚÕZÙ\’Yˆœ™YRÚXÚËœš[X\žRYBˆ[˜[UZÙ\’Yˆ[˜[Kœš[X\žRYBˆÛÜ›™\‘Y™[˜ÙNˆÓÔ“‘T—ÑQ‘SÑTËš[˜ÛY\ÊØ]™YË˜ÛÜ›™\‘Y™[˜ÙH\ÈÛÜ›™\‘Y™[˜ÙJHÈØ]™YK˜ÛÜ›™\‘Y™[˜ÙHˆ’XœšY‹Bˆ]Y\ÎˆÈYÛÜ›™\‹šYÚÛÜ›™\‹œ™YRÚXÚË[˜[K›ÝÒ[ˆKBˆNÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]Ù]YXÙQ]T^Y\ŠØ\™Y\ŽˆØ\™Y\‹]NˆÙ]YXÙQ]KÛÝˆœš[X\žHˆ˜˜XÚÝ\LHˆ˜˜XÚÝ\Lˆ‹^Y\’YˆÝš[™ÊHÃBˆÛÛœÝØ[™Y]\ÈHÙ]YXÙPØ[™Y]\ÊØ\™Y\ŠNÃBˆYˆ
+XØ[™Y]\ËœÛÛYJ
+^Y\ŠHOˆ^Y\‹šYOOH^Y\’Y
+JH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ[ˆHÙ]Ù]YXÙT[ŠØ\™Y\ŠNÃBˆÛÛœÝ\ÜÚYÛ›Y[H[‹™]Y\ÖÙ]WNÃBˆYˆ
+ÛÝOOHœš[X\žHŠHÃBˆÛÛœÝ›Ü›Y\˜XÚÝ\H\ÜÚYÛ›Y[™˜[˜XÚÒYËš[™^ÙŠ^Y\’Y
+NÃBˆYˆ
+›Ü›Y\˜XÚÝ\H
+H\ÜÚYÛ›Y[™˜[˜XÚÒYÖÙ›Ü›Y\˜XÚÝ\HH\ÜÚYÛ›Y[œš[X\žRYÃBˆ\ÜÚYÛ›Y[œš[X\žRYH^Y\’YÃBˆH[ÙHÃBˆÛÛœÝ[™^HÛÝOOH˜˜XÚÝ\LHˆÈˆNÃBˆYˆ
+\ÜÚYÛ›Y[œš[X\žRYOOH^Y\’Y
+HÃBˆ\ÜÚYÛ›Y[œš[X\žRYH\ÜÚYÛ›Y[™˜[˜XÚÒYÖÚ[™^NÃBˆ\ÜÚYÛ›Y[™˜[˜XÚÒYÖÚ[™^HH^Y\’YÃBˆH[ÙHYˆ
+\ÜÚYÛ›Y[™˜[˜XÚÒYÖÌHH[™^HOOH^Y\’Y
+HÃBˆ\ÜÚYÛ›Y[™˜[˜XÚÒYÖÌHH[™^HH\ÜÚYÛ›Y[™˜[˜XÚÒYÖÚ[™^NÃBˆ\ÜÚYÛ›Y[™˜[˜XÚÒYÖÚ[™^HH^Y\’YÃBˆH[ÙHÃBˆ\ÜÚYÛ›Y[™˜[˜XÚÒYÖÚ[™^HH^Y\’YÃBˆCBˆCBˆ[‹˜ÛÜ›™\•ZÙ\’YH[‹™]Y\Ë›YÛÜ›™\‹œš[X\žRYÃBˆ[‹™œ™YRÚXÚÕZÙ\’YH[‹™]Y\Ë™œ™YRÚXÚËœš[X\žRYÃBˆ[‹œ[˜[UZÙ\’YH[‹™]Y\Ëœ[˜[Kœš[X\žRYÃBˆ™]\›ˆÈ‹‹˜Ø\™Y\‹Ù]YXÙT[Žˆ[‹XÝ]™UXÝXØ[Þ\Ý[RYˆ[NÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]Ù]YXÙQ]UZÙ\ŠØ\™Y\ŽˆØ\™Y\‹]NˆÙ]YXÙQ]K]˜Z[X›T^Y\’YÏÎˆÝš[™Ö×JHÃBˆÛÛœÝ\ÜÚYÛ›Y[HÙ]Ù]YXÙT[ŠØ\™Y\ŠK™]Y\ÖÙ]WNÃBˆÛÛœÝÜ™\ˆHØ\ÜÚYÛ›Y[œš[X\žRY‹‹˜\ÜÚYÛ›Y[™˜[˜XÚÒY×NÃBˆÛÛœÝ]˜Z[X›HH]˜Z[X›T^Y\’YÈÈ™]ÈÙ]
+]˜Z[X›T^Y\’YÊHˆ[ÃBˆ™]\›ˆÜ™\‹™š[™
+
+^Y\’Y
+HOˆ^Y\’Y	‰ˆ
+X]˜Z[X›H]˜Z[X›Kš\Ê^Y\’Y
+JJHÏÈˆŽÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]Ù]YXÙTÙ[XÝ[ÛŠØ\™Y\ŽˆØ\™Y\‹šY[ˆÙ^[ÙˆÙ]YXÙT[‹˜[YNˆÝš[™ÊHÃBˆÛÛœÝ[ˆHÙ]Ù]YXÙT[ŠØ\™Y\ŠNÃBˆYˆ
+šY[OOH˜ÛÜ›™\‘[]™\žHˆ	‰ˆÓÔ“‘T—ÑSU‘T’QTËš[˜ÛY\Ê˜[YH\ÈÛÜ›™\‘[]™\žJJH[‹˜ÛÜ›™\‘[]™\žHH˜[YH\ÈÛÜ›™\‘[]™\žNÃBˆ[ÙHYˆ
+šY[OOH˜ÛÜ›™\”›Ý][™Hˆ	‰ˆÓÔ“‘T—Ô“ÕUS‘TËš[˜ÛY\Ê˜[YH\ÈÛÜ›™\”›Ý][™JJH[‹˜ÛÜ›™\”›Ý][™HH˜[YH\ÈÛÜ›™\”›Ý][™NÃBˆ[ÙHYˆ
+šY[OOH˜ÛÜ›™\‘Y™[˜ÙHˆ	‰ˆÓÔ“‘T—ÑQ‘SÑTËš[˜ÛY\Ê˜[YH\ÈÛÜ›™\‘Y™[˜ÙJJH[‹˜ÛÜ›™\‘Y™[˜ÙHH˜[YH\ÈÛÜ›™\‘Y™[˜ÙNÃBˆ[ÙHYˆ
+šY[OOH™œ™YRÚXÚÔ›Ý][™Hˆ	‰ˆ”‘QWÒÒPÒ×Ô“ÕUS‘TËš[˜ÛY\Ê˜[YH\Èœ™YRÚXÚÔ›Ý][™JJH[‹™œ™YRÚXÚÔ›Ý][™HH˜[YH\Èœ™YRÚXÚÔ›Ý][™NÃBˆ[ÙHYˆ
+šY[OOH˜ÛÜ›™\•ZÙ\’Yˆ	‰ˆÙ]YXÙPØ[™Y]\ÊØ\™Y\ŠKœÛÛYJ
+^Y\ŠHOˆ^Y\‹šYOOH˜[YJJHÃBˆ[‹˜ÛÜ›™\•ZÙ\’YH˜[YNÃBˆ[‹™]Y\Ë›YÛÜ›™\‹œš[X\žRYH˜[YNÃBˆ[‹™]Y\ËœšYÚÛÜ›™\‹œš[X\žRYH˜[YNÃBˆCBˆ[ÙHYˆ
+šY[OOH˜ÛÜ›™\•\™Ù]Yˆ	‰ˆÙ]YXÙPØ[™Y]\ÊØ\™Y\ŠKœÛÛYJ
+^Y\ŠHOˆ^Y\‹šYOOH˜[YJJH[‹˜ÛÜ›™\•\™Ù]YH˜[YNÃBˆ[ÙHYˆ
+šY[OOH™œ™YRÚXÚÕZÙ\’Yˆ	‰ˆÙ]YXÙPØ[™Y]\ÊØ\™Y\ŠKœÛÛYJ
+^Y\ŠHOˆ^Y\‹šYOOH˜[YJJHÈ[‹™œ™YRÚXÚÕZÙ\’YH˜[YNÈ[‹™]Y\Ë™œ™YRÚXÚËœš[X\žRYH˜[YNÈCBˆ[ÙHYˆ
+šY[OOHœ[˜[UZÙ\’Yˆ	‰ˆÙ]YXÙPØ[™Y]\ÊØ\™Y\ŠKœÛÛYJ
+^Y\ŠHOˆ^Y\‹šYOOH˜[YJJHÈ[‹œ[˜[UZÙ\’YH˜[YNÈ[‹™]Y\Ëœ[˜[Kœš[X\žRYH˜[YNÈCBˆ[ÙH™]\›ˆØ\™Y\ŽÃBˆ™]\›ˆÈ‹‹˜Ø\™Y\‹Ù]YXÙT[Žˆ[‹XÝ]™UXÝXØ[Þ\Ý[RYˆ[NÃBŸCBƒB™^Ü\HÙ]YXÙSX]ÚY™™XÝÈHÈ]XÚÚ[™ÖÎˆ[X™\ŽÈY™[™[™ÖÎˆ[X™\ˆNÃBƒB‹ÊŠˆH›Ý][™H]X[]H™YYÈHØ[YH^XÝYYÛØ[È[Ù[\ÙYžH›ÝX]Ú[Ù\Ëˆ
+‹ÃB™^Ü[˜Ý[ÛˆÙ]Ù]YXÙSX]ÚY™™XÝÊØ\™Y\ŽˆØ\™Y\‹ÛX’YHØ\™Y\‹˜ÛX’Y^Y\œÐžPÛXÎˆX\Ýš[™Ë^Y\–×O‹^Y\œÐžRYÎˆX\Ýš[™Ë^Y\ŠNˆÙ]YXÙSX]ÚY™™XÝÈÃBˆÛÛœÝ[ˆHÙ]Ù]YXÙT[ŠØ\™Y\‹ÛX’Y^Y\œÐžPÛX‹^Y\œÐžRY
+NÃBˆÛÛœÝØ[™Y]\ÈHÙ]YXÙPØ[™Y]\ÊØ\™Y\‹ÛX’Y^Y\œÐžPÛX‹^Y\œÐžRY
+NÃBˆÛÛœÝ^Y\ˆH
+YˆÝš[™ÊHOˆØ[™Y]\Ë™š[™
+
+Ø[™Y]JHOˆØ[™Y]KšYOOHY
+NÃBˆÛÛœÝYÛÜ›™\•ZÙ\ˆH^Y\Š[‹™]Y\Ë›YÛÜ›™\‹œš[X\žRY
+NÃBˆÛÛœÝšYÚÛÜ›™\•ZÙ\ˆH^Y\Š[‹™]Y\ËœšYÚÛÜ›™\‹œš[X\žRY
+NÃBˆÛÛœÝÛÜ›™\•\™Ù]H^Y\Š[‹˜ÛÜ›™\•\™Ù]Y
+NÃBˆÛÛœÝœ™YRÚXÚÕZÙ\ˆH^Y\Š[‹™]Y\Ë™œ™YRÚXÚËœš[X\žRY
+NÃBˆÛÛœÝ[˜[UZÙ\ˆH^Y\Š[‹™]Y\Ëœ[˜[Kœš[X\žRY
+NÃBˆÛÛœÝ›ÝÒ[•ZÙ\ˆH^Y\Š[‹™]Y\Ë›ÝÒ[‹œš[X\žRY
+NÃBˆÛÛœÝÜ›ÜÜÚ[™Ô]X[]HH
+ZÙ\Žˆ^Y\ˆ[™Yš[™Y
+HOˆZÙ\Ë˜]šX]\ÃBˆÈZÙ\‹˜]šX]\Ë˜Ü›ÜÜÚ[™È
+ˆÈ
+ÈZÙ\‹˜]šX]\Ëœ\ÜÚ[™È
+ˆŒÃBˆˆLÃBˆÛÛœÝÛÜ›™\‘[]™\žHH
+Ü›ÜÜÚ[™Ô]X[]JYÛÜ›™\•ZÙ\ŠH
+ÈÜ›ÜÜÚ[™Ô]X[]JšYÚÛÜ›™\•ZÙ\ŠJHÈŽÃBˆÛÛœÝY\šX[™X]HÛÜ›™\•\™Ù]BˆÈ
+ÛÜ›™\•\™Ù]˜]šX]\ÏËœÝ™[™ÝÏÈL
+H
+ˆ
+È
+ÛÜ›™\•\™Ù]˜]šX]\ÏËœ\ÚXØ[ÏÈL
+H
+ˆŒH
+ÈÛÜ›™\•\™Ù]›Ý™\˜[
+ˆŒˆ
+È
+ÛÜ›™\•\™Ù]œÜÚ][ÛˆOOH‘•ÑˆÛÜ›™\•\™Ù]œÜÚ][ÛˆOOH‘QˆˆÈMHˆ
+CBˆˆLÃBˆÛÛœÝÛÜ›™\‘[]™\žQYÙHH[‹˜ÛÜ›™\‘[]™\žHOOH’[œÝÚ[™Ú[™ÈˆÈŒÍHˆ[‹˜ÛÜ›™\‘[]™\žHOOH”ÚÜ›Ý][™HˆÈŒNˆŒLŽÃBˆÛÛœÝÛÜ›™\”›Ý][™QYÙHH[‹˜ÛÜ›™\”›Ý][™HOOH“™X\‹\ÜÝ\ˆÈŒM
+È
+
+ÛÜ›™\•\™Ù]Ë˜]šX]\ÏËœÜÚ][Ûš[™ÈÏÈL
+HHL
+H
+ˆŒƒBˆˆ[‹˜ÛÜ›™\”›Ý][™HOOH‘˜\‹\ÜÝÝ™\›ØYˆÈŒˆ
+È
+
+ÛÜ›™\•\™Ù]Ë˜]šX]\ÏËœÝ™[™ÝÏÈL
+HHL
+H
+ˆŒƒBˆˆŒÎ
+È
+
+ÛÜ›™\•\™Ù]Ë˜]šX]\ÏËœ\ÚXØ[ÏÈL
+HHL
+H
+ˆŒŽÃBˆÛÛœÝœ™YRÚXÚÔ]X[]HHœ™YRÚXÚÕZÙ\Ë˜]šX]\ÃBˆÈ[‹™œ™YRÚXÚÔ›Ý][™HOOH‘\™XÝÚÝƒBˆÈœ™YRÚXÚÕZÙ\‹˜]šX]\ËœÚÛÝ[™È
+ˆMH
+Èœ™YRÚXÚÕZÙ\‹˜]šX]\Ë˜ÛÛ\ÜÝ\™H
+ˆCBˆˆ[‹™œ™YRÚXÚÔ›Ý][™HOOH•Ú\Y[]™\žHƒBˆÈœ™YRÚXÚÕZÙ\‹˜]šX]\Ë˜Ü›ÜÜÚ[™È
+ˆMH
+Èœ™YRÚXÚÕZÙ\‹˜]šX]\Ëœ\ÜÚ[™È
+ˆCBˆˆœ™YRÚXÚÕZÙ\‹˜]šX]\Ëœ\ÜÚ[™È
+ˆMH
+Èœ™YRÚXÚÕZÙ\‹˜]šX]\Ëš\Ú[Ûˆ
+ˆCBˆˆLÃBˆÛÛœÝœ™YRÚXÚÑYÙHH[‹™œ™YRÚXÚÔ›Ý][™HOOH‘\™XÝÚÝˆÈŒMˆŒÃBˆÛÛœÝ[˜[T]X[]HH[˜[UZÙ\Ë˜]šX]\ÈÈ
+[˜[UZÙ\‹˜]šX]\Ë™š[š\Ú[™È
+È[˜[UZÙ\‹˜]šX]\Ë˜ÛÛ\ÜÝ\™JHÈˆˆLÃBˆÛÛœÝ›ÝÒ[”]X[]HH›ÝÒ[•ZÙ\Ë˜]šX]\ÈÈ›ÝÒ[•ZÙ\‹˜]šX]\Ëœ\ÚXØ[
+ˆ
+È›ÝÒ[•ZÙ\‹˜]šX]\ËœÝ™[™Ý
+ˆŒÍH
+È›ÝÒ[•ZÙ\‹˜]šX]\Ë˜Ü›ÜÜÚ[™È
+ˆŒHˆLÃBˆÛÛœÝ]XÚÈHŒMH
+È
+ÛÜ›™\‘[]™\žHHL
+H
+ˆŒÍH
+È
+Y\šX[™X]HL
+H
+ˆŒMH
+ÈÛÜ›™\‘[]™\žQYÙH
+ÈÛÜ›™\”›Ý][™QYÙCBˆ
+È
+œ™YRÚXÚÔ]X[]HHL
+H
+ˆŒH
+Èœ™YRÚXÚÑYÙH
+È
+[˜[T]X[]HHL
+H
+ˆŒMˆ
+È
+›ÝÒ[”]X[]HHL
+H
+ˆŒLŽÃBˆÛÛœÝY™[™\œÈHØ[™Y]\Ë™š[\Š
+Ø[™Y]JHOˆØ[™Y]KœÜÚ][ÛˆOOH‘QˆˆØ[™Y]KœÜÚ][ÛˆOOH‘ÒÈŠNÃBˆÛÛœÝY™[œÚ]™T]X[]HHY™[™\œË›[™ÝBˆÈY™[™\œËœ™YXÙJ
+Ý[KØ[™Y]JHOˆÝ[H
+È
+
+Ø[™Y]K˜]šX]\ÏË™Y™[™[™ÈÏÈL
+H
+ˆMH
+È
+Ø[™Y]K˜]šX]\ÏËœÜÚ][Ûš[™ÈÏÈL
+H
+ˆJK
+HÈY™[™\œË›[™ÝBˆˆLÃBˆÛÛœÝY™[˜ÙTÚ\QYÙHH[‹˜ÛÜ›™\‘Y™[˜ÙHOOH’XœšYˆÈŒHˆ[‹˜ÛÜ›™\‘Y™[˜ÙHOOH–›Û˜[ˆÈŒÈˆŒNÃBˆ™]\›ˆÃBˆ]XÚÚ[™ÖÎˆX]œ›Ý[™
+X]›X^
+X]›Z[ŠŒ]XÚÊJH
+ˆL
+HÈLBˆY™[™[™ÖÎˆX]œ›Ý[™
+X]›X^
+X]›Z[ŠŒL‹ŒÍH
+È
+Y™[œÚ]™T]X[]HHL
+H
+ˆŒMH
+ÈY™[˜ÙTÚ\QYÙJJH
+ˆL
+HÈLBˆNÃBŸCBƒB™[˜Ý[ÛˆX[˜YÙYÛX”ÝÙ\ŠØ\™Y\ŽˆØ\™Y\‹ÛX’YˆÝš[™ËZ[]Nˆ[X™\‹[ŽˆX]Ú^SX[˜YÙ[Y[[‹\ÒÛYNˆ›ÛÛX[‹Ý[Nˆ›ÛÝ˜[Ý[JHÃBˆ]ÝÙ\ˆHÛX”ÝÙ\ŠØ\™Y\‹ÛX’Y[™Yš[™Y[™Yš[™Y\ÒÛYJNÃBˆÛÛœÝÜšYÚ[˜[Hš^\™VJØ\™Y\‹ÛX’Y
+NÃBˆÛÛœÝÝ\œ™[H^Y\œÓÛ”]Ú
+Ø\™Y\‹ÛX’YZ[]K[ŠNÃBˆÛÛœÝ]™\˜YÙHH
+^Y\œÎˆ^Y\–×JHOˆ^Y\œË›[™ÝÈ^Y\œËœ™YXÙJ
+Ý[K^Y\ŠHOˆÝ[H
+È^Y\‹›Ý™\˜[
+HÈ^Y\œË›[™ÝˆÃBˆÛÛœÝ™YØ\™ÈHØ\™Y\‹˜XÝ]™SX]ÚË™]™[Ë™š[\Š
+]™[
+HOˆ]™[\HOOHœ™YXØ\™ˆ	‰ˆ]™[˜ÛX’YOOHÛX’Y
+K›[™ÝÏÈÃBˆÝÙ\ˆ
+ÏH
+]™\˜YÙJÝ\œ™[
+HH]™\˜YÙJÜšYÚ[˜[
+JH
+ˆÍHH™YØ\™È
+ˆCBˆ
+ÈÙ]]™SX]Ú˜]YÝYTÝÙ\Y\ÝY[
+Ø\™Y\‹ÛX’YZ[]K[‹Ý[JNÃBˆÛÛœÝš^\™HHØ\™Y\‹˜XÝ]™SX]ÚÈÙ]Ø\™Y\‘š^\™JØ\™Y\‹Ø\™Y\‹˜XÝ]™SX]Ú™š^\™RY
+Hˆ[ÃBˆÛÛœÝÜÛ™[YHš^\™HÈš^\™KšÛYPÛX’YOOHÛX’YÈš^\™K˜]Ø^PÛX’Yˆš^\™KšÛYPÛX’Yˆ[ÃBˆÛÛœÝÜÛ™[ÝÙ\ˆHÜÛ™[YÈÛX”ÝÙ\ŠØ\™Y\‹ÜÛ™[Y[™Yš[™Y[™Yš[™YZ\ÒÛYJHˆÝÙ\ŽÃBˆÝÙ\ˆ
+ÏHXÝXØ[X]ÚY\ÝY[
+Ø\™Y\‹ÛX’YÝÙ\‹ÜÛ™[ÝÙ\ŠNÃBˆ™]\›ˆÝÙ\ŽÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]X[U[Ô\™›Ü›X[˜ÙPY\ÝY[
+Ø\™Y\ŽˆØ\™Y\‹[Îˆ›Û“[X›OØ\™Y\–ÈX[U[È—OŠHÃBˆÛÛœÝHHš^\™VJØ\™Y\‹Ø\™Y\‹˜ÛX’Y
+NÃBˆÛÛœÝ˜\ÜHK›[™ÝÈKœ™YXÙJ
+Ý[K^Y\ŠHOˆÝ[H
+È
+^Y\‹›X[˜YÙ\”˜\ÜÏÈN
+K
+HÈK›[™ÝˆNÃBˆ™]\›ˆX[U[Ô\™›Ü›X[˜ÙPY\ÝY[
+˜\ÜØ\™Y\‹œ™\ÜÝ\™HÏÈN[ÊNÃBŸCBƒB™[˜Ý[ÛˆÛÜX]Ú]™[Ê]™[ÎˆX]Ú]™[×JHÃBˆÛÛœÝš[Üš]HH
+\NˆX]Ú]™[\JHOˆ\HOOH™ÛØ[ˆ\HOOHžY[ÝËXØ\™ˆ\HOOHœ™YXØ\™ˆ\HOOHš[š\žHˆÈˆ\HOOHš[‹][YHˆÈHˆ\HOOHXÝXØ[XÚ[™ÙHˆÈˆˆ\HOOHœÝXœÝ]][ÛˆˆÈÈˆÃBˆ™]\›ˆ]™[ËœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆš\œÝ›Z[]HHÙXÛÛ™›Z[]Hš[Üš]Jš\œÝ\JHHš[Üš]JÙXÛÛ™\JJNÃBŸCBƒB™^Ü\H]™UÚ\™Q[žHHÃBˆ]™[ˆX]Ú]™[ÃBˆÛYQÛØ[Îˆ[X™\ŽÃBˆ]Ø^QÛØ[Îˆ[X™\ŽÃBŸNÃBƒB™^Ü\HX]Ú^S]™UÚ\™Q[žHH]™UÚ\™Q[žH	ˆÃBˆš^\™RYˆÝš[™ÎÃBˆÛYPÛX’YˆÝš[™ÎÃBˆ]Ø^PÛX’YˆÝš[™ÎÃBŸNÃBƒB‹ÊŠˆÚ]\ˆHØÚÙYš^\™H\È™XXÚY]ÈØ]™Y[][YH]™[ÛˆHÚ\™YÛØÚËˆ
+‹ÃB™^Ü[˜Ý[Ûˆ\Ó]™Qš^\™PÛÛ\]J™\Ý[ˆØÚÙYš^\™T™\Ý[Z[]Nˆ[X™\ŠHÃBˆÛÛœÝÝ\œ™[Z[]HHX]›X^
+X]™›ÛÜŠ[X™\‹š\Ñš[š]JZ[]JHÈZ[]Hˆ
+JNÃBˆÛÛœÝ[[YHH™\Ý[™]™[ÏË™š[™
+
+]™[
+HOˆ]™[\HOOH™[][YHŠNÃBˆYˆ
+[[YJH™]\›ˆÝ\œ™[Z[]HH[[YK›Z[]NÃBˆËÈÛØ]™\ÈX^H›Ý]™H[ˆ]™[ÙËˆÙY\Z\ˆÛ›ÝÛˆš[˜[ØÛÜ™HY[ƒBˆËÈ[[™YÝ[][Ûˆ[YH\È[\ÙYÈ™]ÈX]Ú™\Ý[È[Ø^\ÈØ]™H[[YKƒBˆ™]\›ˆ\™\Ý[™]™[ÏË›[™Ý	‰ˆÝ\œ™[Z[]HHLÃBŸCBƒB‹ÊŠˆ™XY[›Ý\ˆX]Ú	ÜÈØÚÙY™\Ý[Û›H\È˜\ˆ\ÈHÚ\™YX]ÚÛØÚÈ[ÝÜËˆ
+‹ÃB™^Ü[˜Ý[ÛˆÙ]]™Qš^\™TØÛÜ™J™\Ý[ˆØÚÙYš^\™T™\Ý[ÛYPÛX’YˆÝš[™Ë]Ø^PÛX’YˆÝš[™ËZ[]Nˆ[X™\ŠHÃBˆÛÛœÝÝ\œ™[Z[]HHX]›X^
+X]™›ÛÜŠ[X™\‹š\Ñš[š]JZ[]JHÈZ[]Hˆ
+JNÃBˆYˆ
+\Ó]™Qš^\™PÛÛ\]J™\Ý[Ý\œ™[Z[]JJH™]\›ˆÈÛYQÛØ[Îˆ™\Ý[šÛYQÛØ[Ë]Ø^QÛØ[Îˆ™\Ý[˜]Ø^QÛØ[ÈNÃBˆÛÛœÝš\ÚX›QÛØ[ÈH
+™\Ý[™]™[ÈÏÈ×JK™š[\Š
+]™[
+HOˆ]™[\HOOH™ÛØ[ˆ	‰ˆ]™[›Z[]HHÝ\œ™[Z[]JNÃBˆ™]\›ˆÃBˆÛYQÛØ[Îˆš\ÚX›QÛØ[Ë™š[\Š
+]™[
+HOˆ]™[˜ÛX’YOOHÛYPÛX’Y
+K›[™ÝBˆ]Ø^QÛØ[Îˆš\ÚX›QÛØ[Ë™š[\Š
+]™[
+HOˆ]™[˜ÛX’YOOH]Ø^PÛX’Y
+K›[™ÝBˆNÃBŸCBƒB‹ÊŠˆZ[HÛÛ\XÝœ›ØYØ\Ý]™[Ýš\œ›ÛHHØ]™YX]Ú]™[Ý™X[Kˆ
+‹ÃB™^Ü[˜Ý[ÛˆÙ]]™UÚ\™Q[šY\ÊX]ÚˆXÚÏXÝ]™SX[˜YÙYX]Ú›Z[]Hˆ™]™[È‹ÛYPÛX’YˆÝš[™Ë]Ø^PÛX’YˆÝš[™Ë[Z]HŠNˆ]™UÚ\™Q[žV×HÃBˆÛÛœÝØY™S[Z]HX]›X^
+X]›Z[ŠL‹[X™\‹š\Ñš[š]J[Z]
+HÈX]™›ÛÜŠ[Z]
+HˆŠJNÃBˆYˆ
+\ØY™S[Z]
+H™]\›ˆ×NÃBˆÛÛœÝ]™[š[Üš]HH
+\NˆX]Ú]™[\JHOˆ\HOOH™ÛØ[ˆ\HOOHžY[ÝËXØ\™ˆ\HOOHœ™YXØ\™ˆ\HOOHš[š\žHˆÈˆ\HOOHš[‹][YHˆÈHˆ\HOOHXÝXØ[XÚ[™ÙHˆÈˆˆ\HOOHœÝXœÝ]][ÛˆˆÈÈˆÃBˆÛÛœÝ]™[ÈHX]Ú™]™[ÃBˆ›X\
+
+]™[Ü™\ŠHOˆ
+È]™[Ü™\ˆJJCBˆ™š[\Š
+È]™[JHOˆ]™[›Z[]HHX]Ú›Z[]JCBˆœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆš\œÝ™]™[›Z[]HHÙXÛÛ™™]™[›Z[]H]™[š[Üš]Jš\œÝ™]™[\JHH]™[š[Üš]JÙXÛÛ™™]™[\JHš\œÝ›Ü™\ˆHÙXÛÛ™›Ü™\ŠNÃBˆ]ÛYQÛØ[ÈHÃBˆ]]Ø^QÛØ[ÈHÃBˆÛÛœÝØÛÜ™Yˆ]™UÚ\™Q[žV×HH×NÃBˆ›Üˆ
+ÛÛœÝÈ]™[HÙˆ]™[ÊHÃBˆYˆ
+]™[\HOOH™ÛØ[ŠHÃBˆYˆ
+]™[˜ÛX’YOOHÛYPÛX’Y
+HÛYQÛØ[È
+ÏHNÃBˆ[ÙHYˆ
+]™[˜ÛX’YOOH]Ø^PÛX’Y
+H]Ø^QÛØ[È
+ÏHNÃBˆCBˆYˆ
+]™[\HOOH™ÛØ[ˆ]™[\HOOHœ™YXØ\™ˆ]™[\HOOHš[‹][YHˆ]™[\HOOH™[][YHŠHÃBˆØÛÜ™Yœ\Ú
+È]™[ÛYQÛØ[Ë]Ø^QÛØ[ÈJNÃBˆCBˆCBˆ™]\›ˆØÛÜ™YœÛXÙJ\ØY™S[Z]
+NÃBŸCBƒB‹ÊŠˆY\™ÙHHÝ\œ™[X]Ú[™ØÚÙYØ[YK\›Ý[™]™[[Y[[™\È›ÜˆHÚ^™]Ù\Ýœ›ØYØ\Ý\]\Ëˆ
+‹ÃB™^Ü[˜Ý[ÛˆÙ]X]Ú^S]™UÚ\™Q[šY\ÊBˆX]ÚˆXÚÏXÝ]™SX[˜YÙYX]Ú›Z[]Hˆ™]™[Èˆ›Ý\‘š^\™T™\Ý[È‹BˆÝ\œ™[š^\™NˆXÚÏš^\™KšYˆšÛYPÛX’Yˆ˜]Ø^PÛX’Y‹Bˆš^\™\Îˆ\œ˜^OXÚÏš^\™KšYˆšÛYPÛX’Yˆ˜]Ø^PÛX’Yˆœ^YYˆ™]™[È‹Bˆ[Z]H‹BŠNˆX]Ú^S]™UÚ\™Q[žV×HÃBˆÛÛœÝØY™S[Z]HX]›X^
+X]›Z[ŠL‹[X™\‹š\Ñš[š]J[Z]
+HÈX]™›ÛÜŠ[Z]
+HˆŠJNÃBˆYˆ
+\ØY™S[Z]
+H™]\›ˆ×NÃBˆÛÛœÝ™\Ý[ÈH™]ÈX\
+
+X]Ú›Ý\‘š^\™T™\Ý[ÈÏÈ×JK›X\
+
+™\Ý[
+HOˆÜ™\Ý[™š^\™RY™\Ý[JJNÃBˆÛÛœÝš^\™SX\H™]ÈX\Ýš[™ËXÚÏš^\™KšYˆšÛYPÛX’Yˆ˜]Ø^PÛX’Yˆœ^YYˆ™]™[ÈŠ
+NÃBˆš^\™SX\œÙ]
+Ý\œ™[š^\™KšYÈ‹‹˜Ý\œ™[š^\™K^YYˆ˜[ÙK]™[Îˆ[™Yš[™YJNÃBˆš^\™\Ë™›Ü‘XXÚ
+
+š^\™JHOˆš^\™SX\œÙ]
+š^\™KšYš^\™JJNÃBˆÛÛœÝ]™[š[Üš]HH
+\NˆX]Ú]™[\JHOˆ\HOOH™ÛØ[ˆ\HOOHœ™YXØ\™ˆÈˆ\HOOHš[‹][YHˆÈHˆ\HOOH™[][YHˆÈˆˆÎÃBˆÛÛœÝ›ÝÜÎˆ\œ˜^OX]Ú^S]™UÚ\™Q[žH	ˆÈÜ™\Žˆ[X™\ˆOˆH×NÃBˆ›Üˆ
+ÛÛœÝš^\™HÙˆš^\™SX\˜[Y\Ê
+JHÃBˆÛÛœÝ\ÐÝ\œ™[Hš^\™KšYOOHÝ\œ™[š^\™KšYÃBˆÛÛœÝ™\Ý[H™\Ý[Ë™Ù]
+š^\™KšY
+NÃBˆÛÛœÝ]™[ÈH\ÐÝ\œ™[ÈX]Ú™]™[Èˆ™\Ý[Ë™]™[ÈÏÈ
+š^\™Kœ^YYÈš^\™K™]™[ÈÏÈ×Hˆ×JNÃBˆÛÛœÝÜ™\™YH]™[ÃBˆ›X\
+
+]™[Ü™\ŠHOˆ
+È]™[Ü™\ˆJJCBˆ™š[\Š
+È]™[JHOˆ]™[›Z[]HHX]Ú›Z[]JCBˆœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆš\œÝ™]™[›Z[]HHÙXÛÛ™™]™[›Z[]H]™[š[Üš]Jš\œÝ™]™[\JHH]™[š[Üš]JÙXÛÛ™™]™[\JHš\œÝ›Ü™\ˆHÙXÛÛ™›Ü™\ŠNÃBˆ]ÛYQÛØ[ÈHÃBˆ]]Ø^QÛØ[ÈHÃBˆ›Üˆ
+ÛÛœÝÈ]™[Ü™\ˆHÙˆÜ™\™Y
+HÃBˆYˆ
+]™[\HOOH™ÛØ[ŠHÃBˆYˆ
+]™[˜ÛX’YOOHš^\™KšÛYPÛX’Y
+HÛYQÛØ[È
+ÏHNÃBˆ[ÙHYˆ
+]™[˜ÛX’YOOHš^\™K˜]Ø^PÛX’Y
+H]Ø^QÛØ[È
+ÏHNÃBˆCBˆYˆ
+]™[\HOOH™ÛØ[ˆ]™[\HOOHœ™YXØ\™ˆ]™[\HOOHš[‹][YHˆ]™[\HOOH™[][YHŠHÃBˆ›ÝÜËœ\Ú
+Èš^\™RYˆš^\™KšYÛYPÛX’Yˆš^\™KšÛYPÛX’Y]Ø^PÛX’Yˆš^\™K˜]Ø^PÛX’Y]™[ÛYQÛØ[Ë]Ø^QÛØ[ËÜ™\ˆJNÃBˆCBˆCBˆCBˆ™]\›ˆ›ÝÜÃBˆœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆš\œÝ™]™[›Z[]HHÙXÛÛ™™]™[›Z[]Hš\œÝ™š^\™RY›ØØ[PÛÛ\\™JÙXÛÛ™™š^\™RY
+Hš\œÝ›Ü™\ˆHÙXÛÛ™›Ü™\ŠCBˆœÛXÙJ\ØY™S[Z]
+CBˆ›X\
+
+ÈÜ™\ŽˆÛÜ™\‹‹‹™[žHJHOˆ[žJNÃBŸCBƒB™^Ü[˜Ý[ÛˆÝ\X[˜YÙYX]Ú
+Ø\™Y\ŽˆØ\™Y\‹[ŽˆX]Ú^SX[˜YÙ[Y[[‹ÙYYÎˆ[X™\ŠHÃBˆYˆ
+Ø\™Y\‹˜XÝ]™SX]Ú
+H™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ™^H›Ü›X[^™PØ\™Y\ŠØ\™Y\ŠNÃBˆYˆ
+™^œ›Ý[™ˆÙ]ÙX\ÛÛ•ÙYZÐÛÝ[
+™^
+JH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝš^\™HHÙ]™^š^\™J™^
+NÃBˆYˆ
+Yš^\™H]˜[Y]SX]Ú^SX[˜YÙ[Y[[Š™^[ŠJH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ™]š[Ý\Ñ]HHÙ]Ø[[™\‘]JØ\™Y\ŠNÃBˆ™^˜Ø[[™\‘]HHš^\™K™]NÃBˆYØÛÝ][™ÐÛÛ\][Û“™]ÜÊ™^™]š[Ý\Ñ]Kš^\™K™]JNÃBˆ™^X[U[ÈH[‹X[U[ÈÏÈ™^X[U[ÎÃBˆÛÛœÝÜÛ™[HÙ]ÛXŠ™^š^\™KšÛYPÛX’YOOH™^˜ÛX’YÈš^\™K˜]Ø^PÛX’Yˆš^\™KšÛYPÛX’Y
+NÃBˆÛÛœÝÜÛ™[Ý[HHÙ[XÝRSX[˜YÙ\”Ý[JÜÛ™[ØY™Q›ÛÝ˜[Ý[J™^œÝ[JK™^œÙX\ÛÛ‹™^œ›Ý[™
+NÃBˆÛÛœÝXÝXØ[]™[ÎˆX]Ú]™[×HHÜÛ™[Ý[HOOH
+ÜÛ™[™˜OËXÝXØ[Y[]HÏÈ”ÜÜÙ\ÜÚ[ÛˆŠHÈÞÃBˆYˆ	Ùš^\™KšYKIÛÜÛ™[šYK\ØÛÝ][™Ë\[˜Z[]NˆK\NˆXÝXØ[XÚ[™ÙH‹ÛX’YˆÜÛ™[šYBˆ\ØÜš\[ÛŽˆ	ÛÜÛ™[›˜[Y_H\ÙHH	ÛÜÛ™[Ý[KÓÝÙ\Ø\ÙJ
+_H[ˆÈÛÝ[\ˆ	ÜØY™Q›ÛÝ˜[Ý[J™^œÝ[JKÓÝÙ\Ø\ÙJ
+_H›ÛÝ˜[˜BˆWHˆ×NÃBˆÛÛœÝX]ÚÙYYHÙYYÏÈ
+]K››ÝÊ
+HˆX]™›ÛÜŠX]œ˜[™ÛJ
+H
+ˆ™™™™™™™ŠJNÃBˆÛÛœÝÝ\[™Ö\ÈHÃBˆÙš^\™KšÛYPÛX’YNˆš^\™VJ™^š^\™KšÛYPÛX’Y
+KBˆÙš^\™K˜]Ø^PÛX’YNˆš^\™VJ™^š^\™K˜]Ø^PÛX’Y
+KBˆNÃBˆÛÛœÝ]™SX]ÚˆXÝ]™SX[˜YÙYX]ÚHÃBˆš^\™RYˆš^\™KšYBˆÙYYˆX]ÚÙYYBˆZ[]NˆBˆÝÜYÙSZ[]\Îˆˆ
+ÈÝX›TÙYY
+	ÛX]ÚÙYYN‰Ùš^\™KšYNœÝÜYÙX
+H	HKBˆÛYQÛØ[ÎˆBˆ]Ø^QÛØ[ÎˆBˆ]™[ÎˆXÝXØ[]™[ËBˆ^TÙ\]Y[˜ÙNˆ×KBˆ^R\ÝÜžNˆ×KBˆÝ]Îˆ[\SX]ÚÝ]Ê
+KBˆ[ŽˆÈ‹‹œÝXÝ\™YÛÛ™J[ŠK]XÚÚ[™Ñ›ØÝ\Îˆ[‹˜]XÚÚ[™Ñ›ØÝ\ÈÏÈ“ZYHˆKBˆ^XÝ]YÝXœÝ]][ÛœÎˆ×KBˆÝ\[™Ô^Y\’YÐžPÛXŽˆØš™XÝ™œ›ÛQ[šY\ÊØš™XÝ™[šY\ÊÝ\[™Ö\ÊK›X\
+
+ØÛX’Y^Y\œ×JHOˆØÛX’Y^Y\œË›X\
+
+^Y\ŠHOˆ^Y\‹šY
+WJJKBˆ^Y\”˜][™ÜÎˆØš™XÝ™œ›ÛQ[šY\ÊØš™XÝ˜[Y\ÊÝ\[™Ö\ÊK™›]
+
+K›X\
+
+^Y\ŠHOˆÜ^Y\‹šY‹Œ—JJKBˆNÃBˆËÈØÚÈH™\ÝÙˆH›Ý[™]ÚXÚË[Ù™ˆÛÈH[‹YØ[YHØÛÜ™HXÚÙ\ˆ[™]™CBˆËÈX›HÚÝÈHØ[YH™\Ý[È]Ú[™HÛÛ[Z]Y][][YKƒBˆÛÛœÝÝ\›Ý[™Hš^\™K˜ÛÛ\]][ÛˆOOH›˜][Û˜[XÝ\ˆš^\™K˜ÛÛ\]][ÛˆOOH˜ÛÛ[™[[XÝ\ˆÈš^\™K˜ÛÛ\]][Û”›Ý[™ˆ[™Yš[™YÃBˆÛÛœÝÝ\ÛÛ\]][ÛˆHš^\™K˜ÛÛ\]][ÛˆOOH›˜][Û˜[XÝ\ˆš^\™K˜ÛÛ\]][ÛˆOOH˜ÛÛ[™[[XÝ\ˆÈš^\™K˜ÛÛ\]][Ûˆˆ[™Yš[™YÃBˆÛÛœÝÛÛ\]][Û“Ý™\œšYHHÝ\›Ý[™OOH[™Yš[™Y	‰ˆÝ\ÛÛ\]][ÛˆÈÈÛÛ\]][ÛŽˆÝ\ÛÛ\]][Û‹ÛÛ\]][Û”›Ý[™ˆÝ\›Ý[™ÛÛ\]][Û“˜[YNˆš^\™K˜ÛÛ\]][Û“˜[YHHˆ[™Yš[™YÃBˆÛÛœÝ›Ý[™™]šY]ÈH^SX]Ú^JÝXÝ\™YÛÛ™J™^
+K]™SX]ÚœÙYY]™SX]Úœ[‹[™Yš[™YÛÛ\]][Û“Ý™\œšYJNÃBˆÛÛœÝ™]šY]Ñš^\™\ÈHÝ\ÛÛ\]][ÛˆOOH›˜][Û˜[XÝ\ˆÈ›Ý[™™]šY]Ë™ÛY\ÝXÐÝ\š^\™\ÈÏÈ×HˆÝ\ÛÛ\]][ÛˆOOH˜ÛÛ[™[[XÝ\ˆÈ›Ý[™™]šY]Ë˜ÛÛ[™[[š^\™\ÈÏÈ×Hˆ›Ý[™™]šY]Ë™š^\™\ÎÃBˆ]™SX]Ú›Ý\‘š^\™T™\Ý[ÈH™]šY]Ñš^\™\ÃBˆ™š[\Š
+][JHOˆ][KšYOOHš^\™KšY	‰ˆ
+Ý\›Ý[™BˆÈ][K˜ÛÛ\]][ÛˆOOHÝ\ÛÛ\]][Ûˆ	‰ˆ][K˜ÛÛ\]][Û”›Ý[™OOHÝ\›Ý[™	‰ˆ
+Ý\ÛÛ\]][ÛˆOOH˜ÛÛ[™[[XÝ\ˆ][K˜ÛÛ\]][Û“˜[YHOOHš^\™K˜ÛÛ\]][Û“˜[YJCBˆˆ][K›XYÝYRYOOHš^\™K›XYÝYRY	‰ˆ][Kœ›Ý[™OOHš^\™Kœ›Ý[™
+H	‰ˆ][Kœ^YY	‰ˆ][KšÛYQÛØ[ÈOOH[	‰ˆ][K˜]Ø^QÛØ[ÈOOH[
+CBˆ›X\
+
+][JHOˆ
+ÃBˆš^\™RYˆ][KšYBˆÛYQÛØ[Îˆ][KšÛYQÛØ[ÈKBˆ]Ø^QÛØ[Îˆ][K˜]Ø^QÛØ[ÈKBˆ]™[Îˆ
+][K™]™[ÈÏÈ×JK™š[\Š
+]™[
+HOˆ]™[\HOOH™ÛØ[ˆ]™[\HOOHœ™YXØ\™ˆ]™[\HOOHš[‹][YHˆ]™[\HOOH™[][YHŠKBˆJJNÃBˆ™^˜XÝ]™SX]ÚH]™SX]ÚÃBˆ™]\›ˆ™^ÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]X[˜YÙYX]Ú\™XÝ]™JØ\™Y\ŽˆØ\™Y\‹\™XÝ]™NˆÙXÛÛ™[‘\™XÝ]™JHÃBˆÛÛœÝ]™HHØ\™Y\‹˜XÝ]™SX]ÚÃBˆÛÛœÝ[ÝÙYˆÙXÛÛ™[‘\™XÝ]™V×HHÈ˜[[˜ÙY‹”˜Z\ÙHH™\ÜÈ‹”›ÝXÝHXY‹“Ý™\›ØYHÚ[™ÜÈ‹’ÙY\ÜÜÙ\ÜÚ[Ûˆ—NÃBˆYˆ
+[]™H]™K›Z[]HH\ÓX[˜YÙYX]ÚÛÛ\]J]™JHX[ÝÙYš[˜ÛY\Ê\™XÝ]™JH]™Kœ[‹œÙXÛÛ™[‘\™XÝ]™HOOH\™XÝ]™JH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ™^H›Ü›X[^™PØ\™Y\ŠØ\™Y\ŠNÃBˆÛÛœÝÝ]HH™^˜XÝ]™SX]ÚNÃBˆÝ]Kœ[‹œÙXÛÛ™[‘\™XÝ]™HH\™XÝ]™NÃBˆÛÛœÝš^\™HHÙ]Ø\™Y\‘š^\™J™^Ý]K™š^\™RY
+HNÃBˆYˆ
+Ý]K›Z[]HOOHJHÃBˆÝ]K™]™[ÈHÝ]K™]™[Ë™š[\Š
+]™[
+HOˆ]™[šYOOH	Ùš^\™KšYKY\™XÝ]™X
+NÃBˆYˆ
+\™XÝ]™HOOH˜[[˜ÙYŠHÃBˆÝ]K™]™[Ëœ\Ú
+ÈYˆ	Ùš^\™KšYKY\™XÝ]™XZ[]NˆK\NˆXÝXØ[XÚ[™ÙH‹ÛX’Yˆ™^˜ÛX’Y\ØÜš\[ÛŽˆ[‹][YH[œÝXÝ[Ûˆ0­È	Ù\™XÝ]™_K˜JNÃBˆCBˆH[ÙHÃBˆÛÛœÝYH	Ùš^\™KšYK[]™KY\™XÝ]™KIÜÝ]K›Z[]_XÃBˆÝ]K™]™[ÈHÝ]K™]™[Ë™š[\Š
+]™[
+HOˆ]™[šYOOHY
+NÃBˆÝ]K™]™[Ëœ\Ú
+ÈYZ[]NˆÝ]K›Z[]K\NˆXÝXØ[XÚ[™ÙH‹ÛX’Yˆ™^˜ÛX’Y\ØÜš\[ÛŽˆXÝXØ[[œÝXÝ[ÛˆÚ[™ÙY0­È	Ù\™XÝ]™_K˜JNÃBˆCBˆÛÜX]Ú]™[ÊÝ]K™]™[ÊNÃBˆ™]\›ˆ™^ÃBŸCBƒB™^Ü[˜Ý[Ûˆ\S]™SX]ÚXÝXÜÊØ\™Y\ŽˆØ\™Y\‹Ú[™Ù\Îˆ]™SX]ÚXÝXØ[Ú[™Ù\ÊHÃBˆÛÛœÝ]™HHØ\™Y\‹˜XÝ]™SX]ÚÃBˆYˆ
+[]™H\ÓX[˜YÙYX]ÚÛÛ\]J]™JJH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ™^H›Ü›X[^™PØ\™Y\ŠØ\™Y\ŠNÃBˆÛÛœÝÝ]HH™^˜XÝ]™SX]ÚNÃBˆÛÛœÝXØÙ\Yˆ]™SX]ÚXÝXØ[Ú[™Ù\ÈHßNÃBˆÛÛœÝ[Y\šXÑšY[ÈHÈœ™\ÜÚ[™Ò[[œÚ]H‹™Y™[œÚ]™S[™H‹œ\ÜÚ[™Õ[\È‹˜]XÚÚ[™ÕÚY—H\ÈÛÛœÝÃBˆ›Üˆ
+ÛÛœÝšY[Ùˆ[Y\šXÑšY[ÊHÃBˆÛÛœÝ˜[YHHÚ[™Ù\ÖÙšY[NÃBˆYˆ
+˜[YHOOH[™Yš[™Y	‰ˆ[X™\‹š\Ñš[š]J˜[YJJHXØÙ\YÙšY[HHX]›X^
+X]›Z[ŠLX]œ›Ý[™
+˜[YJJJNÃBˆCBˆYˆ
+Ú[™Ù\Ë˜]XÚÚ[™Ñ›ØÝ\È	‰ˆÈ“Y‹“ZYH‹”šYÚ—Kš[˜ÛY\ÊÚ[™Ù\Ë˜]XÚÚ[™Ñ›ØÝ\ÊJHXØÙ\Y˜]XÚÚ[™Ñ›ØÝ\ÈHÚ[™Ù\Ë˜]XÚÚ[™Ñ›ØÝ\ÎÃBˆYˆ
+Ú[™Ù\Ë›Y[[]H	‰ˆÈ]XÚÚ[™È‹˜[[˜ÙY‹Ø]][Ý\È—Kš[˜ÛY\ÊÚ[™Ù\Ë›Y[[]JJHXØÙ\Y›Y[[]HHÚ[™Ù\Ë›Y[[]NÃBˆYˆ
+Ú[™Ù\ËœÝ[H	‰ˆ“ÓÕSÔÕSTËš[˜ÛY\ÊÚ[™Ù\ËœÝ[JJHXØÙ\YœÝ[HHÚ[™Ù\ËœÝ[NÃBˆÛÛœÝÝ\œ™[›ØÝ\ÈHÝ]Kœ[‹˜]XÚÚ[™Ñ›ØÝ\ÈÏÈ“ZYHŽÃBˆÛÛœÝÚ[™ÙYH[Y\šXÑšY[ËœÛÛYJ
+šY[
+HOˆXØÙ\YÙšY[HOOH[™Yš[™Y	‰ˆXØÙ\YÙšY[HOOH
+Ø\™Y\–ÙšY[HÏÈ
+šY[OOHœ™\ÜÚ[™Ò[[œÚ]HˆÈMHˆL
+JJCBˆ
+XØÙ\Y˜]XÚÚ[™Ñ›ØÝ\ÈOOH[™Yš[™Y	‰ˆXØÙ\Y˜]XÚÚ[™Ñ›ØÝ\ÈOOHÝ\œ™[›ØÝ\ÊCBˆ
+XØÙ\Y›Y[[]HOOH[™Yš[™Y	‰ˆXØÙ\Y›Y[[]HOOHØ\™Y\‹›Y[[]JCBˆ
+XØÙ\YœÝ[HOOH[™Yš[™Y	‰ˆXØÙ\YœÝ[HOOHØ\™Y\‹œÝ[JNÃBˆYˆ
+XÚ[™ÙY
+H™]\›ˆØ\™Y\ŽÃBˆ›Üˆ
+ÛÛœÝšY[Ùˆ[Y\šXÑšY[ÊHYˆ
+XØÙ\YÙšY[HOOH[™Yš[™Y
+H™^ÙšY[HHXØÙ\YÙšY[NÃBˆYˆ
+XØÙ\Y›Y[[]JH™^›Y[[]HHXØÙ\Y›Y[[]NÃBˆYˆ
+XØÙ\YœÝ[JH™^œÝ[HHXØÙ\YœÝ[NÃBˆYˆ
+XØÙ\Y˜]XÚÚ[™Ñ›ØÝ\ÊHÝ]Kœ[‹˜]XÚÚ[™Ñ›ØÝ\ÈHXØÙ\Y˜]XÚÚ[™Ñ›ØÝ\ÎÃBˆÛÛœÝ›ØÝ\ÈHXØÙ\Y˜]XÚÚ[™Ñ›ØÝ\ÈÏÈÝ\œ™[›ØÝ\ÎÃBˆÛÛœÝ]Z[ÈHÃBˆXØÙ\YœÝ[HÈ	ØXØÙ\YœÝ[_HÝ[Xˆˆ‹BˆXØÙ\Y›Y[[]HÈ	ØXØÙ\Y›Y[[]KÓÝÙ\Ø\ÙJ
+_HY[[]Xˆˆ‹BˆXØÙ\Y˜]XÚÚ[™Ñ›ØÝ\ÈÈ	Ù›ØÝ\ËÓÝÙ\Ø\ÙJ
+_HÚ[›™[ˆˆ‹Bˆ‹‹›[Y\šXÑšY[Ë™š[\Š
+šY[
+HOˆXØÙ\YÙšY[HOOH[™Yš[™Y
+K›X\
+
+šY[
+HOˆ	ÙšY[œ™\XÙJÊÐKV—JKÙËˆ	HŠKÓÝÙ\Ø\ÙJ
+_H	ØXØÙ\YÙšY[_X
+KBˆK™š[\Š›ÛÛX[ŠKš›Ú[Šˆ0­ÈŠNÃBˆÝ]K™]™[Ëœ\Ú
+ÈYˆ	ÜÝ]K™š^\™RYK[]™K]XÝXÜËIÜÝ]K›Z[]_KIÜÝ]K™]™[Ë›[™ÝXZ[]NˆÝ]K›Z[]K\NˆXÝXØ[XÚ[™ÙH‹ÛX’Yˆ™^˜ÛX’Y\ØÜš\[ÛŽˆÝXÚ[™HY\ÝY[0­È	Ù]Z[ßK˜JNÃBˆÛÜX]Ú]™[ÊÝ]K™]™[ÊNÃBˆ™]\›ˆ™^ÃBŸCBƒB™^Ü[˜Ý[ÛˆYX[˜YÙYX]ÚÝXœÝ]][ÛŠØ\™Y\ŽˆØ\™Y\‹Z[]NˆHŒÍK^Y\“Ù™’YˆÝš[™Ë^Y\“Û’YˆÝš[™ÊHÃBˆÛÛœÝ]™HHØ\™Y\‹˜XÝ]™SX]ÚÃBˆYˆ
+[]™HZ[]HH]™K›Z[]HVÍKŒÍWKš[˜ÛY\ÊZ[]JH]™Kœ[‹œÝXœÝ]][ÛœË›[™ÝHJH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝÜ[ÛœÈHÙ]]™SX]ÚÝXœÝ]][Û“Ü[ÛœÊØ\™Y\ŠNÃBˆÛÛœÝÝ]ÛÚ[™ÈHÜ[ÛœËœÝ\[™Ë™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOH^Y\“Ù™’Y
+NÃBˆÛÛœÝ[˜ÛÛZ[™ÈHÜ[ÛœË˜™[˜Ú™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOH^Y\“Û’Y
+NÃBˆÛÛœÝ™^[ˆHÈ‹‹›]™Kœ[‹ÝXœÝ]][ÛœÎˆË‹‹›]™Kœ[‹œÝXœÝ]][ÛœËÈZ[]K^Y\“Ù™’Y^Y\“Û’YWKœÛÜ
+
+KŠHOˆK›Z[]HH‹›Z[]JHNÃBˆYˆ
+[Ý]ÛÚ[™ÈZ[˜ÛÛZ[™ÈÝ]ÛÚ[™ËœÜÚ][ÛˆOOH[˜ÛÛZ[™ËœÜÚ][Ûˆ]˜[Y]SX]Ú^SX[˜YÙ[Y[[ŠØ\™Y\‹™^[ŠJH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ™^H›Ü›X[^™PØ\™Y\ŠØ\™Y\ŠNÃBˆ™^˜XÝ]™SX]ÚKœ[ˆH™^[ŽÃBˆ™]\›ˆ™^ÃBŸCBƒB™^Ü[˜Ý[Ûˆ\S]™SX]ÚÚÝ]
+Ø\™Y\ŽˆØ\™Y\‹ÚÝ]ˆ]™SX]ÚÚÝ]\™Ù]^Y\’YÎˆÝš[™ÊHÃBˆÛÛœÝ]™HHØ\™Y\‹˜XÝ]™SX]ÚÃBˆÛÛœÝ[ÝÙYˆ]™SX]ÚÚÝ]×HHÈ‘[˜ÛÝ\˜YÙH‹”˜Z\ÙH‹‘[X[™[Ü™H‹”ÚÝÈœ\Ý˜][Ûˆ‹[™Ù\ˆ‹Ø[HÝÛˆ—NÃBˆYˆ
+[]™H\ÓX[˜YÙYX]ÚÛÛ\]J]™JHX[ÝÙYš[˜ÛY\ÊÚÝ]
+JH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ^Y\œÒ[”^HH^Y\œÓÛ”]Ú
+Ø\™Y\‹Ø\™Y\‹˜ÛX’Y]™K›Z[]K]™Kœ[ŠNÃBˆÛÛœÝ\™Ù]Y^Y\ˆH\™Ù]^Y\’YÈ^Y\œÒ[”^K™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOH\™Ù]^Y\’Y
+Hˆ[™Yš[™YÃBˆYˆ
+\™Ù]^Y\’Y	‰ˆ]\™Ù]Y^Y\ŠH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ™^H›Ü›X[^™PØ\™Y\ŠØ\™Y\ŠNÃBˆÛÛœÝÝ]HH™^˜XÝ]™SX]ÚNÃBˆÛÛœÝ[™]\YÈH™]ÈÙ]
+\™Ù]Y^Y\ˆÈÝ\™Ù]Y^Y\‹šYHˆ^Y\œÒ[”^K›X\
+
+^Y\ŠHOˆ^Y\‹šY
+JNÃBˆÛÛœÝ˜\ÙS[ÛÙHÚÝ]OOH”˜Z\ÙHˆÈÈˆÚÝ]OOH‘[˜ÛÝ\˜YÙHˆÈˆˆÚÝ]OOHØ[HÝÛˆˆÈHˆÚÝ]OOH”ÚÝÈœ\Ý˜][ÛˆˆÈLˆˆÚÝ]OOH[™Ù\ˆˆÈLÈˆLNÃBˆÛÛœÝ˜\ÙT˜\ÜHÚÝ]OOH”˜Z\ÙHˆÚÝ]OOH‘[˜ÛÝ\˜YÙHˆÈˆˆÚÝ]OOH‘[X[™[Ü™HˆÈLHˆÚÝ]OOH”ÚÝÈœ\Ý˜][ÛˆˆÈLˆˆÚÝ]OOH[™Ù\ˆˆÈLÈˆÃBˆÛÛœÝ\œÛÛ˜[]S[ÛÙˆ™XÛÜ™^Y\”\œÛÛ˜[]K\X[™XÛÜ™]™SX]ÚÚÝ][X™\ˆHÃBˆ›Ù™\ÜÚ[Û˜[ˆÈ‘[X[™[Ü™HŽˆK”ÚÝÈœ\Ý˜][ÛˆŽˆLK[™Ù\ŽˆLHKBˆ[Xš][Ý\ÎˆÈ[˜ÛÝ\˜YÙNˆK˜Z\ÙNˆK‘[X[™[Ü™HŽˆK”ÚÝÈœ\Ý˜][ÛˆŽˆLK[™Ù\ŽˆLˆKBˆ•X[KYš\œÝŽˆÈ[˜ÛÝ\˜YÙNˆ‹˜Z\ÙNˆ‹”ÚÝÈœ\Ý˜][ÛˆŽˆLK[™Ù\ŽˆL‹Ø[HÝÛˆŽˆHKBˆ™\Ù\™YˆÈ˜Z\ÙNˆK‘[X[™[Ü™HŽˆLK”ÚÝÈœ\Ý˜][ÛˆŽˆLK[™Ù\ŽˆL‹Ø[HÝÛˆŽˆHKBˆšY\žNˆÈ[˜ÛÝ\˜YÙNˆK‘[X[™[Ü™HŽˆ‹”ÚÝÈœ\Ý˜][ÛˆŽˆK[™Ù\Žˆ‹Ø[HÝÛˆŽˆLHKBˆ“˜]\˜[XY\ˆŽˆÈ[˜ÛÝ\˜YÙNˆK˜Z\ÙNˆ‹‘[X[™[Ü™HŽˆK[™Ù\ŽˆLHKBˆNÃBˆÛÛœÝ\œÛÛ˜[]T˜\Üˆ™XÛÜ™^Y\”\œÛÛ˜[]K\X[™XÛÜ™]™SX]ÚÚÝ][X™\ˆHÃBˆ›Ù™\ÜÚ[Û˜[ˆÈ‘[X[™[Ü™HŽˆK”ÚÝÈœ\Ý˜][ÛˆŽˆLK[™Ù\ŽˆLHKBˆ[Xš][Ý\ÎˆÈ˜Z\ÙNˆK‘[X[™[Ü™HŽˆK[™Ù\ŽˆLHKBˆ•X[KYš\œÝŽˆÈ[˜ÛÝ\˜YÙNˆK˜Z\ÙNˆK”ÚÝÈœ\Ý˜][ÛˆŽˆLK[™Ù\ŽˆLˆKBˆ™\Ù\™YˆÈ˜Z\ÙNˆK‘[X[™[Ü™HŽˆLK”ÚÝÈœ\Ý˜][ÛˆŽˆLK[™Ù\ŽˆLHKBˆšY\žNˆÈ‘[X[™[Ü™HŽˆK”ÚÝÈœ\Ý˜][ÛˆŽˆK[™Ù\ŽˆHKBˆ“˜]\˜[XY\ˆŽˆÈ[˜ÛÝ\˜YÙNˆK˜Z\ÙNˆ‹[™Ù\ŽˆLHKBˆNÃBˆ›Üˆ
+ÛÛœÝ^Y\ˆÙˆ™^œ^Y\œÊHÃBˆYˆ
+[[™]\YËš\Ê^Y\‹šY
+JHÛÛ[YNÃBˆÛÛœÝ\œÛÛ˜[]HH^Y\‹œ\œÛÛ˜[]HÏÈ\œÛÛ˜[]Q›Ü”^Y\Š^Y\‹šY
+NÃBˆÛÛœÝ˜\ÜH^Y\‹›X[˜YÙ\”˜\ÜÏÈNÃBˆÛÛœÝ˜\ÜY\ÝY[H˜\ÜHÍˆ	‰ˆ
+ÚÝ]OOH”˜Z\ÙHˆÚÝ]OOH‘[˜ÛÝ\˜YÙHŠHÈCBˆˆ˜\ÜÎ	‰ˆ
+ÚÝ]OOH”ÚÝÈœ\Ý˜][ÛˆˆÚÝ]OOH[™Ù\ˆŠHÈLHˆÃBˆÛÛœÝ[ÛÙH˜\ÙS[ÛÙ
+È
+\œÛÛ˜[]S[ÛÙÜ\œÛÛ˜[]WVÜÚÝ]HÏÈ
+H
+È˜\ÜY\ÝY[ÃBˆÛÛœÝ™[][ÛœÚ\Ú[™ÙHH˜\ÙT˜\Ü
+È
+\œÛÛ˜[]T˜\ÜÜ\œÛÛ˜[]WVÜÚÝ]HÏÈ
+NÃBˆ^Y\‹›[Ü˜[HHX]›X^
+LX]›Z[ŠL^Y\‹›[Ü˜[H
+È[ÛÙ
+JNÃBˆ^Y\‹›X[˜YÙ\”˜\ÜHX]›X^
+X]›Z[ŠL˜\Ü
+È™[][ÛœÚ\Ú[™ÙJJNÃBˆCBˆYˆ
+]\™Ù]Y^Y\ˆ	‰ˆÚÝ]OOHØ[HÝÛˆŠH™^œ™\ÜÔ™\ÜÝ\™HHX]›X^
+
+™^œ™\ÜÔ™\ÜÝ\™HÏÈLŠHHŠNÃBˆYˆ
+]\™Ù]Y^Y\ˆ	‰ˆ
+ÚÝ]OOH”ÚÝÈœ\Ý˜][ÛˆˆÚÝ]OOH[™Ù\ˆŠJH™^œ™\ÜÔ™\ÜÝ\™HHX]›Z[ŠL
+™^œ™\ÜÔ™\ÜÝ\™HÏÈLŠH
+È
+ÚÝ]OOH[™Ù\ˆˆÈÈˆJJNÃBˆÛÛœÝš^\™HHÙ]Ø\™Y\‘š^\™J™^Ý]K™š^\™RY
+NÃBˆÛÛœÝÛX“˜[YHHš^\™HÈÙ]ÛXŠ™^š^\™KšÛYPÛX’YOOH™^˜ÛX’YÈš^\™K˜]Ø^PÛX’Yˆš^\™KšÛYPÛX’Y
+K›˜[YHˆHÜÜÚ][ÛˆŽÃBˆÝ]K™]™[Ëœ\Ú
+ÈYˆ	ÜÝ]K™š^\™RYK\ÚÝ]IÜÝ]K›Z[]_KIÜÝ]K™]™[Ë›[™ÝXZ[]NˆÝ]K›Z[]K\NˆœÚÝ]‹ÛX’Yˆ™^˜ÛX’Y‹‹Š\™Ù]Y^Y\ˆÈÈ^Y\’Yˆ\™Ù]Y^Y\‹šY^Y\“˜[YNˆ\™Ù]Y^Y\‹›˜[YHHˆßJK\ØÜš\[ÛŽˆ\™Ù]Y^Y\ƒBˆÈ	Û™^›X[˜YÙ\ŸH\™XÝÈ8 '	ÜÚÝ]ÓÝÙ\Ø\ÙJ
+_x 'H]	Ý\™Ù]Y^Y\‹›˜[Y_KˆH[™]šYX[™\ÜÛœÙH\ÈÚ\YžHZ\ˆ\œÛÛ˜[]K˜Bˆˆ	Û™^›X[˜YÙ\ŸHÚÝ]È8 '	ÜÚÝ]ÓÝÙ\Ø\ÙJ
+_x 'Hœ›ÛHHÝXÚ[™KˆHX[H™\ÜÛ™Ë˜JNÃBˆÝ]K™]™[ËœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆš\œÝ›Z[]HHÙXÛÛ™›Z[]JNÃBˆYˆ
+Ý]K›Z[]HOOH	‰ˆš^\™JH™^›™]ÜË[œÚY
+ÃBˆYˆX]Ú\ÚÝ]IÜÝ]K™š^\™RYKIÜÝ]K™]™[Ë›[™ÝXBˆ]Nˆ]SX™[
+š^\™K™]JKBˆXY[™Nˆ\™Ù]Y^Y\ˆÈ	Û™^›X[˜YÙ\ŸHÜXZÜÈÈ	Ý\™Ù]Y^Y\‹›˜[Y_H™Y›Ü™HÚXÚÛÙ™˜ˆ	Û™^›X[˜YÙ\ŸHÚ]™\ÈHX[H[ˆX\›HY\ÜØYÙXBˆ›ÙNˆ\™Ù]Y^Y\ˆÈHX[˜YÙ\ˆ\™XÝÈH	ÜÚÝ]ÓÝÙ\Ø\ÙJ
+_HY\ÜØYÙHÈ	Ý\™Ù]Y^Y\‹›˜[Y_H™Y›Ü™H˜XÚ[™È	ØÛX“˜[Y_K˜ˆHX[˜YÙ\ˆØ[È›ÜˆHX[HÈ	ÜÚÝ]ÓÝÙ\Ø\ÙJ
+_HYØZ[œÝ	ØÛX“˜[Y_K˜Bˆ\Nˆ›X]Ú‹BˆJNÃBˆ™]\›ˆ™^ÃBŸCBƒB™^Ü[˜Ý[ÛˆY˜[˜ÙSX[˜YÙYX]Ú
+Ø\™Y\ŽˆØ\™Y\ŠHÃBˆÛÛœÝ]™HHØ\™Y\‹˜XÝ]™SX]ÚÃBˆYˆ
+[]™H\ÓX[˜YÙYX]ÚÛÛ\]J]™JJH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ™^H›Ü›X[^™PØ\™Y\ŠØ\™Y\ŠNÃBˆÛÛœÝÝ]HH™^˜XÝ]™SX]ÚNÃBˆÛÛœÝš^\™HHÙ]Ø\™Y\‘š^\™J™^Ý]K™š^\™RY
+NÃBˆYˆ
+Yš^\™Hš^\™Kœ^YY
+H™]\›ˆØ\™Y\ŽÃBˆÛÛœÝœ›ÛHHÝ]K›Z[]NÃBˆÛÛœÝÈHX]›Z[ŠÙ]X[˜YÙYX]Ú\˜][ÛŠÝ]JKœ›ÛH
+ÈMJNÃBˆÛÛœÝ\˜][ÛˆHÈHœ›ÛNÃBˆÛÛœÝÛYHHÙ]ÛXŠ™^š^\™KšÛYPÛX’Y
+NÃBˆÛÛœÝ]Ø^HHÙ]ÛXŠ™^š^\™K˜]Ø^PÛX’Y
+NÃBˆÛÛœÝ\Ù\’ÛYHHš^\™KšÛYPÛX’YOOH™^˜ÛX’YÃBˆÛÛœÝ[œÈHÝ]Kœ[ŽÃBˆÛÛœÝÛYTÝ[HH\ÐRPÛÛ›ÛYÛXŠ™^ÛYKšY
+HÈÛYK˜ZUXÝXÜÏËœÝ[HÏÈÛYK™˜OËXÝXØ[Y[]HÏÈ”ÜÜÙ\ÜÚ[ÛˆˆˆØY™Q›ÛÝ˜[Ý[J™^œÝ[JNÃBˆÛÛœÝ]Ø^TÝ[HH\ÐRPÛÛ›ÛYÛXŠ™^]Ø^KšY
+HÈ]Ø^K˜ZUXÝXÜÏËœÝ[HÏÈ]Ø^K™˜OËXÝXØ[Y[]HÏÈ”ÜÜÙ\ÜÚ[ÛˆˆˆØY™Q›ÛÝ˜[Ý[J™^œÝ[JNÃBˆËÈØÛÜ™HH\ÜØYÙH]]ÈZYÚ[ˆHÚ[™ÙH]x ,‹ÍŒ8 ,‹ÍÍx ,ˆ\Y\ÈÈCBˆËÈ›ÛÝÚ[™È\ÜØYÙK›Ý™]›ØXÝ]™[HÈHZ[]\È™Y›Ü™H]ƒBˆÛÛœÝØ[\SZ[]HH
+œ›ÛH
+ÈÊHÈŽÃBˆÛÛœÝÛYP˜\ÙTÝÙ\ˆHX[˜YÙYÛX”ÝÙ\Š™^ÛYKšYØ[\SZ[]K[œËYKÛYTÝ[JH
+ÈXÝXØ[Ý[PY˜[YÙJÛYTÝ[K]Ø^TÝ[JNÃBˆÛÛœÝ]Ø^P˜\ÙTÝÙ\ˆHX[˜YÙYÛX”ÝÙ\Š™^]Ø^KšYØ[\SZ[]K[œË˜[ÙK]Ø^TÝ[JH
+ÈXÝXØ[Ý[PY˜[YÙJ]Ø^TÝ[KÛYTÝ[JNÃBˆÛÛœÝ\Ù\‘\™XÝ]™HHœ›ÛHHHÈÙ]ÙXÛÛ™[‘\™XÝ]™QY™™XÝÊ™^[œËœÙXÛÛ™[‘\™XÝ]™JHˆÈ]XÚÎˆY™[˜ÙNˆNÃBˆÛÛœÝX]Ú\ÝÙ\œÈHÙ]ÙXÛÛ™[“X]Ú\ÝÙ\œÊÛYP˜\ÙTÝÙ\‹]Ø^P˜\ÙTÝÙ\‹\Ù\’ÛYK\Ù\‘\™XÝ]™JNÃBˆÛÛœÝÙ]YXÙQY™™XÝÈH™]ÈX\
+ÚÛYK]Ø^WK›X\
+
+ÛXŠHOˆØÛX‹šYÙ]Ù]YXÙSX]ÚY™™XÝÊ™^ÛX‹šY
+WJJNÃBˆÛÛœÝÚ[][]TÚYHH
+ÛXŽˆÛX‹]XÚÎˆ[X™\‹Y™[˜ÙNˆ[X™\‹ÛYPY˜[YÙNˆ[X™\‹Ý\[™Ð˜[ÎˆÈˆ[X™\ŽÈNˆ[X™\ˆJHOˆÃBˆÛÛœÝ˜[™ÛHH˜[™ÛQœ›ÛJÝX›TÙYY
+	ÜÝ]KœÙYYN‰Ùš^\™KšYN›]™N‰Ùœ›Û_KIÝßN‰ØÛX‹šYX
+JNÃBˆÛÛœÝ]XÚÚ[™ÑY™™XÝÈHÙ]YXÙQY™™XÝË™Ù]
+ÛX‹šY
+HNÃBˆÛÛœÝY™[™[™ÑY™™XÝÈHÙ]YXÙQY™™XÝË™Ù]
+ÛX‹šYOOHÛYKšYÈ]Ø^KšYˆÛYKšY
+HNÃBˆÛÛœÝÙ]YXÙPY\ÝY[H]XÚÚ[™ÑY™™XÝË˜]XÚÚ[™ÖÈHY™[™[™ÑY™™XÝË™Y™[™[™ÖÎÃBˆÛÛœÝ^XÝYH^XÝYX]ÚÛØ[Ô\ŽL
+]XÚËY™[˜ÙKÛYPY˜[YÙKÙ]YXÙPY\ÝY[
+H
+ˆ\˜][ÛˆÈLÃBˆÛÛœÝÛØ[ÈHÚ[][]QÛØ[Ñœ›ÛSX]ÚÝÙ\Š]XÚËY™[˜ÙKÛYPY˜[YÙK˜[™ÛK\˜][Û‹Ù]YXÙPY\ÝY[
+NÃBˆÛÛœÝ^Y\œÈH^Y\œÓÛ”]Ú
+™^ÛX‹šYË[œÊNÃBˆÛÛœÝ]™[ÎˆX]Ú]™[×HH×NÃBˆÛÛœÝ^TÙ\]Y[˜ÙNˆ]™SX]ÚXÝ[Û–×HH×NÃBˆ›Üˆ
+][™^HÈ[™^ÛØ[ÎÈ[™^
+ÏHJHÃBˆÛÛœÝZ[]HHœ›ÛH
+ÈH
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆ\˜][ÛŠNÃBˆÛÛœÝÛ‘šY[H^Y\œÓÛ”]Ú
+™^ÛX‹šYZ[]K[œÊNÃBˆÛÛœÝÙZYÚYHÛ‘šY[›X\
+
+^Y\ŠHOˆ
+È^Y\‹ÙZYÚˆ
+^Y\‹œÜÚ][ÛˆOOH‘•ÑˆÈHˆ^Y\‹œÜÚ][ÛˆOOH“RQˆÈÈˆ^Y\‹œÜÚ][ÛˆOOH‘QˆˆÈKŒHˆŒLŠH
+ˆ
+ÍH
+È^Y\‹›Ý™\˜[ÈL
+HJJNÃBˆÛÛœÝÝ[HÙZYÚYœ™YXÙJ
+Ý[K][JHOˆÝ[H
+È][KÙZYÚ
+NÃBˆ]˜]ÈH˜[™ÛJ
+H
+ˆÝ[ÃBˆ]ØÛÜ™\ˆHÙZYÚYÌOËœ^Y\ŽÃBˆ›Üˆ
+ÛÛœÝ][HÙˆÙZYÚY
+HÈ˜]ÈOH][KÙZYÚÈYˆ
+˜]ÈH
+HÈØÛÜ™\ˆH][Kœ^Y\ŽÈœ™XZÎÈHCBˆYˆ
+\ØÛÜ™\ŠHÛÛ[YNÃBˆÛÛœÝ\ÜÚ\ÝÛÛHÛ‘šY[™š[\Š
+^Y\ŠHOˆ^Y\‹šYOOHØÛÜ™\ˆKšY	‰ˆ^Y\‹œÜÚ][ÛˆOOH‘ÒÈŠNÃBˆÛÛœÝ\ÜÚ\Ý\ˆH\ÜÚ\ÝÛÛ›[™Ý	‰ˆ˜[™ÛJ
+HÌˆÈ\ÜÚ\ÝÛÛÓX]™›ÛÜŠ˜[™ÛJ
+H
+ˆ\ÜÚ\ÝÛÛ›[™Ý
+WHˆ[™Yš[™YÃBˆ]™[Ëœ\Ú
+ÈYˆ	Ùš^\™KšYKIØÛX‹šYK[]™KIÛZ[]_KYÛØ[IÚ[™^
+È_XZ[]K\Nˆ™ÛØ[‹ÛX’YˆÛX‹šY^Y\’YˆØÛÜ™\‹šY^Y\“˜[YNˆØÛÜ™\‹›˜[YK\ÜÚ\Ý^Y\’Yˆ\ÜÚ\Ý\ËšY\ÜÚ\Ý^Y\“˜[YNˆ\ÜÚ\Ý\Ë›˜[YKˆÛX‹šYOOHÛYKšYÈL
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆ
+Hˆˆ
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆ
+KNˆÈ
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆM
+K\ØÜš\[ÛŽˆ\ÜÚ\Ý\ˆÈÛØ[H	ÜØÛÜ™\‹›˜[Y_Hš[š\Ú\ÈH[Ý™HÜ™X]YžH	Ø\ÜÚ\Ý\‹›˜[Y_K˜ˆÛØ[H	ÜØÛÜ™\‹›˜[Y_Hš[™ÈH™]˜JNÃBˆCBˆÛÛœÝ\™XÝ[ÛˆHÛX‹šYOOHÛYKšYÈHˆLNÃBˆÛÛœÝÝ[HH\ÐRPÛÛ›ÛYÛXŠ™^ÛX‹šY
+HÈÛX‹˜ZUXÝXÜÏËœÝ[HÏÈÛX‹™˜OËXÝXØ[Y[]HÏÈ”ÜÜÙ\ÜÚ[ÛˆˆˆØY™Q›ÛÝ˜[Ý[J™^œÝ[JNÃBˆÛÛœÝ›ÛQÜ›Ý\ÈHÜ^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹œÜÚ][ÛˆOOH‘Qˆˆ^Y\‹œÜÚ][ÛˆOOH‘ÒÈŠK^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹œÜÚ][ÛˆOOH“RQŠK^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹œÜÚ][ÛˆOOH“RQŠK^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹œÜÚ][ÛˆOOH“RQˆ^Y\‹œÜÚ][ÛˆOOH‘•ÑŠK^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹œÜÚ][ÛˆOOH‘•ÑŠWNÃBˆÛÛœÝ›Ü›X][ÛˆH\ÐRPÛÛ›ÛYÛXŠ™^ÛX‹šY
+HÈÛX‹˜ZUXÝXÜÏË™›Ü›X][ÛˆÏÈL‹LËLHˆˆ™^™›Ü›X][ÛŽÃBˆÛÛœÝ›Ü›X][Û”Ú[ÈHÙ]X]Ú›Ü›X][Û”Ú[Ê›Ü›X][Û‹ÛX‹šYOOHÛYKšY
+NÃBˆÛÛœÝ^Y\”ÛÝÈH™]ÈX\
+^Y\œË›X\
+
+^Y\‹[™^
+HOˆÜ^Y\‹šY›Ü›X][Û”Ú[ÖÚ[™^HÏÈÈˆLNˆÌ‹›ÛNˆ^Y\‹œÜÚ][ÛˆWJJNÃBˆÛÛœÝ]XÚÚ[™Ñ›ØÝ\ÈH\ÐRPÛÛ›ÛYÛXŠ™^ÛX‹šY
+HÈ“ZYHˆˆ[œË˜]XÚÚ[™Ñ›ØÝ\ÈÏÈ“ZYHŽÃBˆÛÛœÝ›ØÝ\Ó[™HH]XÚÚ[™Ñ›ØÝ\ÈOOH“ZYHˆÈÌƒBˆˆ]XÚÚ[™Ñ›ØÝ\ÈOOH“YˆÈ
+ÛX‹šYOOHÛYKšYÈMÈˆÊCBˆˆ
+ÛX‹šYOOHÛYKšYÈÈˆMÊNÃBˆ]™]š[Ý\Ô\ÜÙ\Žˆ^Y\ˆ[™Yš[™YÃBˆ]™]š[Ý\Ô™XÙZ]™\Žˆ^Y\ˆ[™Yš[™YÃBˆ]™]š[Ý\ÐXÝ[ÛŽˆ]™SX]ÚXÝ[Ûˆ[™Yš[™YÃBˆËÈØ\œžHH˜[ÜÚ][Ûˆ™]ÙY[ˆ\ÜØYÙ\ÈÛÈHœ›ØYØ\ÝÙ\Û‰Ý™\Ù]BˆËÈ]™\žHÚYIÜÈ]XÚÈÈHÙ[™HÚ\˜ÛH]™\žHšYY[ˆZ[]\ËƒBˆ]˜[HÝ\[™Ð˜[ËžÏÈLÃBˆ]˜[HHÝ\[™Ð˜[ËžHÏÈÌŽÃBˆÛÛœÝÙ\]Y[˜ÙQÛØ[H]™[Ë™š[™
+
+]™[
+HOˆ]™[\HOOH™ÛØ[ŠNÃBˆ›Üˆ
+]Ý\HÈÝ\NÈÝ\
+ÏHJHÃBˆÛÛœÝÜ›Ý\H›ÛQÜ›Ý\ÖÜÝ\NÃBˆÛÛœÝ™Y™\œ™Y›Û\ÈHÝ\OOHÈÈ˜[\^Z[™ÈY™[™\ˆ‹”ÝÙY\\ˆÙY\\ˆ—CBˆˆÝ\OOHHÝ\OOHˆÈÝ[HOOH”ÜÜÙ\ÜÚ[ÛˆˆÈÈ”^[XZÙ\ˆ‹’Û[™ÈZYšY[\ˆ—HˆÈ›Þ]ËX›Þ‹”^[XZÙ\ˆ‹•ÚYHZYšY[\ˆ—CBˆˆÝ\OOHÈÈÈ’[œÚYH›ÜØ\™‹•ÚYHZYšY[\ˆ‹”™\ÜÚ[™È›ÜØ\™—CBˆˆÈ’[œÚYH›ÜØ\™‹•\™Ù]›ÜØ\™‹”™\ÜÚ[™È›ÜØ\™—NÃBˆÛÛœÝ™Y™\œ™Y[œÝXÝ[ÛœÈHÝ\OOHÈÈ”Ý\[ÈZYšY[‹”ÝÚ]Ú^H‹‘\ÝšX]H]ZXÚÛH—CBˆˆÝ\OOHHÝ\OOHˆÈÝ[HOOH”ÜÜÙ\ÜÚ[ÛˆˆÈÈ•ZÙH[Ü™Hš\ÚÜÈ‹”ÝÚ]Ú^H‹ÛÛYHÚÜ—HˆÝ[HOOH’YÚ™\ÜÈˆÈÈ”™\ÜÈYÙÜ™\ÜÚ]™[H‹‘Ù]›ÜØ\™‹”™\ÜÈœ›ÛHœ›Û—HˆÈ‘Ù]›ÜØ\™‹”[ˆ[ˆ™Z[™—CBˆˆÝ\OOHÈÈÈ“Ý™\›\‹”›Ø[HÚYH‹”Ý^HÚY\ˆ‹‘Ù]›ÜØ\™—CBˆˆÈ”Ý^HÙ[˜[‹”[ˆ[ˆ™Z[™‹”™\ÜÈœ›ÛHœ›Û—NÃBˆÛÛœÝ™Y™\œ™Y^Y\œÈHÜ›Ý\™š[\Š
+^Y\ŠHOˆ™Y™\œ™Y›Û\Ëš[˜ÛY\Ê^Y\‹œ›ÛHÏÈˆŠJNÃBˆÛÛœÝ[œÝXÝ[Û”^Y\œÈHÜ›Ý\™š[\Š
+^Y\ŠHOˆ™Y™\œ™Y[œÝXÝ[ÛœËš[˜ÛY\Ê™^š[™]šYX[[œÝXÝ[ÛœÏË–Ü^Y\‹šYOËš[œÝXÝ[ÛˆÏÈ˜[[˜ÙYŠJNÃBˆÛÛœÝ›ÛP[™[œÝXÝ[Û”^Y\œÈH™Y™\œ™Y^Y\œË™š[\Š
+^Y\ŠHOˆ[œÝXÝ[Û”^Y\œËœÛÛYJ
+][JHOˆ][KšYOOH^Y\‹šY
+JNÃBˆÛÛœÝÙ[XÝ[Û”ÛÛH
+›ÛP[™[œÝXÝ[Û”^Y\œË›[™ÝÈ›ÛP[™[œÝXÝ[Û”^Y\œÈˆ[œÝXÝ[Û”^Y\œË›[™ÝÈ[œÝXÝ[Û”^Y\œÈˆ™Y™\œ™Y^Y\œË›[™ÝÈ™Y™\œ™Y^Y\œÈˆÜ›Ý\
+K™š[\Š
+^Y\ŠHOˆ^Y\‹šYOOH™]š[Ý\Ô\ÜÙ\ËšY
+NÃBˆÛÛœÝØ[™Y]T\ÜÙ\ˆHÙ[XÝ[Û”ÛÛ›[™ÝÈÙ[XÝ[Û”ÛÛÓX]™›ÛÜŠ˜[™ÛJ
+H
+ˆÙ[XÝ[Û”ÛÛ›[™Ý
+WHˆÜ›Ý\™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOH™]š[Ý\Ô\ÜÙ\ËšY
+HÏÈ^Y\œÖÊÝ\
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆÊJH	HX]›X^
+^Y\œË›[™ÝJWNÃBˆÛÛœÝ\ÜÙ\ˆHÝ\OOHÈØ[™Y]T\ÜÙ\ˆˆ™]š[Ý\ÐXÝ[ÛË\HOOHœ\ÜÈˆÈ™]š[Ý\Ô™XÙZ]™\ˆÏÈØ[™Y]T\ÜÙ\ˆˆ™]š[Ý\Ô\ÜÙ\ˆÏÈØ[™Y]T\ÜÙ\ŽÃBˆYˆ
+\\ÜÙ\ŠHÛÛ[YNÃBˆÛÛœÝ\ÜÙ\’[œÝXÝ[ÛˆH™^š[™]šYX[[œÝXÝ[ÛœÏË–Ü\ÜÙ\‹šYOËš[œÝXÝ[ÛˆÏÈ˜[[˜ÙYŽÃBˆÛÛœÝ›ÛT™Y™\œÐØ\œžHHÈ›Þ]ËX›Þ‹•Ú[™ËX˜XÚÈ‹‘[X˜XÚÈ‹•ÚYHZYšY[\ˆ‹’[œÚYH›ÜØ\™—Kš[˜ÛY\Ê\ÜÙ\‹œ›ÛHÏÈˆŠNÃBˆÛÛœÝ[œÝXÝ[Û”™Y™\œÐØ\œžHHÈ“Ý™\›\‹‘Ù]›ÜØ\™‹”[ˆ[ˆ™Z[™‹”›Ø[HÚYH‹”Ý^HÚY\ˆ—Kš[˜ÛY\Ê\ÜÙ\’[œÝXÝ[ÛŠNÃBˆÛÛœÝ[œÝXÝ[Û”™Y™\œÔ\ÜÈHÈ‘\ÝšX]H]ZXÚÛH‹”Ý\[ÈZYšY[‹•ZÙH[Ü™Hš\ÚÜÈ‹”ÝÚ]Ú^H‹ÛÛYHÚÜ‹’ÛÜÚ][Ûˆ—Kš[˜ÛY\Ê\ÜÙ\’[œÝXÝ[ÛŠNÃBˆ]\Nˆ]™SX]ÚXÝ[Û–È\H—HHÝ\OOHÈœÚÝƒBˆˆ[œÝXÝ[Û”™Y™\œÐØ\œžHÈ˜Ø\œžHƒBˆˆ[œÝXÝ[Û”™Y™\œÔ\ÜÈÈœ\ÜÈƒBˆˆÝ\OOH	‰ˆÈ˜[\^Z[™ÈY™[™\ˆ‹”ÝÙY\\ˆÙY\\ˆ—Kš[˜ÛY\Ê\ÜÙ\‹œ›ÛHÏÈˆŠHÈœ\ÜÈƒBˆˆ›ÛT™Y™\œÐØ\œžHÈ˜Ø\œžHƒBˆˆÝ[HOOHÛÝ[\ˆ]XÚÈˆÈ
+Ý\OOHÝ\OOHˆÈ˜Ø\œžHˆˆœ\ÜÈŠCBˆˆÝ[HOOH’YÚ™\ÜÈˆÈ
+Ý\OOHHÝ\OOHÈÈ˜Ø\œžHˆˆœ\ÜÈŠCBˆˆÝ\OOHˆÈ˜Ø\œžHˆˆœ\ÜÈŽÃBˆYˆ
+Ý\Hˆ	‰ˆÝ\	‰ˆ™]š[Ý\ÐXÝ[ÛË\HOOH˜Ø\œžHŠH\HHœ\ÜÈŽÃBˆYˆ
+Ý\OOHÈ	‰ˆÙ\]Y[˜ÙQÛØ[	‰ˆÙ\]Y[˜ÙQÛØ[œ^Y\’YOOH\ÜÙ\‹šY
+H\HHœ\ÜÈŽÃBˆÛÛœÝ›ÛÝÚ[™ÈH›ÛQÜ›Ý\ÖÜÝ\
+ÈWHÏÈ×NÃBˆÛÛœÝ]˜Z[X›T™XÙZ]™\œÈH›ÛÝÚ[™Ë™š[\Š
+^Y\ŠHOˆ^Y\‹šYOOH\ÜÙ\‹šY	‰ˆ^Y\‹šYOOH™]š[Ý\Ô\ÜÙ\ËšY
+NÃBˆÛÛœÝÛØ[™XÙZ]™\ˆHÝ\OOHÈ	‰ˆÙ\]Y[˜ÙQÛØ[È^Y\œË™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOHÙ\]Y[˜ÙQÛØ[œ^Y\’Y	‰ˆ^Y\‹šYOOH\ÜÙ\‹šY
+Hˆ[™Yš[™YÃBˆÛÛœÝ™XÙZ]™\ˆH\HOOHœ\ÜÈˆ	‰ˆÝ\BˆÈÛØ[™XÙZ]™\ˆÏÈ
+]˜Z[X›T™XÙZ]™\œË›[™ÝÈ]˜Z[X›T™XÙZ]™\œÖÓX]™›ÛÜŠ˜[™ÛJ
+H
+ˆ]˜Z[X›T™XÙZ]™\œË›[™Ý
+WHˆ[™Yš[™Y
+CBˆˆ[™Yš[™YÃBˆÛÛœÝ\ÜÙ\”ÛÝH^Y\”ÛÝË™Ù]
+\ÜÙ\‹šY
+HÏÈÈˆLNˆÌ‹›ÛNˆ\ÜÙ\‹œÜÚ][ÛˆNÃBˆÛÛœÝÛÝ\˜ÙVHÝ\OOH	‰ˆ\Ý\[™Ð˜[È\ÜÙ\”ÛÝžˆ˜[ÃBˆÛÛœÝÛÝ\˜ÙVHHÝ\OOH	‰ˆ\Ý\[™Ð˜[È\ÜÙ\”ÛÝžHˆ˜[NÃBˆÛÛœÝ™XÙZ]™\”ÛÝH™XÙZ]™\ˆÈ^Y\”ÛÝË™Ù]
+™XÙZ]™\‹šY
+HÏÈÈˆLNˆÌ‹›ÛNˆ™XÙZ]™\‹œÜÚ][ÛˆHˆ[™Yš[™YÃBˆÛÛœÝ[œÝXÝ[Û‘\HÈ”[ˆ[ˆ™Z[™‹‘Ù]›ÜØ\™‹”Ý\[ÈZYšY[—Kš[˜ÛY\Ê\ÜÙ\’[œÝXÝ[ÛŠHÈCBˆˆ\ÜÙ\’[œÝXÝ[ÛˆOOHÛÛYHÚÜˆ\ÜÙ\’[œÝXÝ[ÛˆOOH’ÛÜÚ][ÛˆˆÈLÈˆÃBˆÛÛœÝÚ[›™[Ù™œÙ]HÈ“Ý™\›\‹”Ý^HÚY\ˆ‹”›Ø[HÚYH—Kš[˜ÛY\Ê\ÜÙ\’[œÝXÝ[ÛŠHÈ
+\ÜÙ\”ÛÝžHÌˆÈNˆ
+HˆÃBˆÛÛœÝ[™Pœ™XZÈHÝ[HOOHÛÝ[\ˆ]XÚÈˆÈH
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆÊCBˆˆÝ[HOOH’YÚ™\ÜÈˆÈH
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆÊCBˆˆˆ
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆŠNÃBˆÛÛœÝ[™QšYHÝ[HOOH”ÜÜÙ\ÜÚ[ÛˆˆÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆMJHHÈˆX]™›ÛÜŠ˜[™ÛJ
+H
+ˆŒJHHLÃBˆÛÛœÝ\™Ù]H\HOOHœÚÝˆÈ
+Ù\]Y[˜ÙQÛØ[ËžÏÈ
+\™XÝ[ÛˆˆÈMÈˆÊJCBˆˆ\HOOH˜Ø\œžHˆÈX]›X^
+ËX]›Z[ŠMËX]œ›Ý[™
+ÛÝ\˜ÙV
+È\™XÝ[Ûˆ
+ˆ
+[™Pœ™XZÈ
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆŠH
+È[œÝXÝ[Û‘\
+JJJCBˆˆX]›X^
+ËX]›Z[ŠMËX]œ›Ý[™
+
+™XÙZ]™\”ÛÝËžÏÈÛÝ\˜ÙV
+È\™XÝ[Ûˆ
+ˆ
+H
+È\™XÝ[Ûˆ
+ˆ
+[™Pœ™XZÈ
+ˆH
+È[œÝXÝ[Û‘\
+JJJNÃBˆÛÛœÝÝÚ]ÚY[™HH\ÜÙ\’[œÝXÝ[ÛˆOOH”ÝÚ]Ú^HˆÈ
+ÛÝ\˜ÙVHÌˆÈLÈˆLLÊHˆÃBˆÛÛœÝ˜\ÙU\™Ù]HH\HOOHœÚÝˆ	‰ˆÙ\]Y[˜ÙQÛØ[ÈX]œ›Ý[™
+
+Ù\]Y[˜ÙQÛØ[žHÏÈL
+H
+ˆÈL
+CBˆˆ\HOOHœÚÝˆÈX]›X^
+NKX]›Z[ŠKX]œ›Ý[™
+Ìˆ
+È[™QšY
+JJCBˆˆ\HOOH˜Ø\œžHˆÈX]›X^
+‹X]›Z[ŠNX]œ›Ý[™
+ÛÝ\˜ÙVH
+È[™QšY
+ˆˆ
+ÈÚ[›™[Ù™œÙ]
+JJCBˆˆX]›X^
+‹X]›Z[ŠNX]œ›Ý[™
+
+™XÙZ]™\”ÛÝËžHÏÈÛÝ\˜ÙVJH
+È[™QšY
+ˆH
+ÈÚ[›™[Ù™œÙ]
+ÈÝÚ]ÚY[™JJJNÃBˆÛÛœÝ\™Ù]HH\HOOHœÚÝˆÈ˜\ÙU\™Ù]HˆX]›X^
+‹X]›Z[ŠNX]œ›Ý[™
+˜\ÙU\™Ù]H
+ˆ
+È›ØÝ\Ó[™H
+ˆŠJJNÃBˆÛÛœÝZ[]HHœ›ÛH
+ÈX]›Z[Š\˜][Û‹X]›X^
+KX]˜ÙZ[
+
+Ý\
+ÈJH
+ˆ\˜][ÛˆÈJJJNÃBˆÛÛœÝ›ÛPXÝ[ÛŽˆ™XÛÜ™Ýš[™ËÈ\ÜÏÎˆÝš[™ÎÈØ\œžOÎˆÝš[™ÎÈÚÝÎˆÝš[™ÈOˆHÃBˆ˜[\^Z[™ÈY™[™\ˆŽˆÈ\ÜÎˆœÝ\È[ÈZYšY[[™™XYÈH›ÙÜ™\ÜÚ]™H\ÜÈˆKBˆ”ÝÙY\\ˆÙY\\ˆŽˆÈ\ÜÎˆ›[Ý™\È™^[Û™HY™[œÚ]™H[™H[™Ý\ÈH]XÚÈÚ]Hš]™[ˆ\ÜÈˆKBˆ‘[X˜XÚÈŽˆÈØ\œžNˆ›Ý™\›\ÈÝÛˆH›[šÈÈÚ]™HH]XÚÈÚYˆKBˆ•Ú[™ËX˜XÚÈŽˆÈØ\œžNˆœÝ\™Ù\ÈÝÛˆHÝXÚ[™HÈÝ™]ÚHY™[˜ÙHˆKBˆ’Û[™ÈZYšY[\ˆŽˆÈ\ÜÎˆÚ[œÈH˜[[™™XÞXÛ\È]›ÝYÚHÙ[™HˆKBˆ›Þ]ËX›ÞŽˆÈØ\œžNˆ™š]™\È™^[Û™ZYšY[[ÈH]XÚÚ[™È\™ˆKBˆ^[XZÙ\ŽˆÈ\ÜÎˆ\›œÈ[™\ˆ™\ÜÝ\™H[™™XYÈH[™KXœ™XZÚ[™È\ÜÈˆKBˆ•ÚYHZYšY[\ˆŽˆÈØ\œžNˆ˜Ø\œšY\ÈH˜[[ÈHÚ[›™[[™ÛÈHÚYˆKBˆ”™\ÜÚ[™È›ÜØ\™ŽˆÈÚÝˆœ™\ÜÙ\ÈÛÈHÛÜÙH˜[[™ÚÛÝÈˆKBˆ•\™Ù]›ÜØ\™ŽˆÈ\ÜÎˆšÛÈÙ™ˆHY™[™\ˆ[™^\ÈH˜[[ÈHX[[X]IÜÈ™Y]‹ÚÝˆ\Ù\ÈZ\ˆÝ™[™ÝÈÛÙ™ˆHÙ[™KX˜XÚÈ™Y›Ü™HÚÛÝ[™ÈˆKBˆ’[œÚYH›ÜØ\™ŽˆÈØ\œžNˆ˜Ý]È[œÚYHœ›ÛHH›[šÈ‹ÚÝˆ˜Ý]È[œÚYHœ›ÛHHÚ[›™[[™ÚÛÝÈXÜ›ÜÜÈÛØ[ˆKBˆNÃBˆÛÛœÝ[œÝXÝ[ÛXÝ[ÛŽˆ\X[™XÛÜ™^Y\•XÝXØ[[œÝXÝ[Û‹\X[™XÛÜ™]™SX]ÚXÝ[Û–È\H—KÝš[™ÏˆHÃBˆ‘\ÝšX]H]ZXÚÛHŽˆÈ\ÜÎˆœ™[X\Ù\ÈH]ZXÚÈ›ÜØ\™\ÜÈ™Y›Ü™HHY™[˜ÙHØ[ˆ™\Ù]ˆKBˆ’ÛÜÚ][ÛˆŽˆÈ\ÜÎˆšÙY\ÈHY™[œÚ]™HÚ\H[™™XÞXÛ\ÈÜÜÙ\ÜÚ[ÛˆˆKBˆ”Ý\[ÈZYšY[ŽˆÈ\ÜÎˆœÝ\È[ÈZYšY[[™ÛÚÜÈÈÜ]H[™\ÈˆKBˆÝ™\›\ˆÈØ\œžNˆœÝ\™Ù\È™^[Û™HÚYH^Y\ˆÛˆ[ˆÝ™\›\[™È[ˆˆKBˆ”Ý^HÚY\ˆŽˆÈØ\œžNˆšÛÈHÝXÚ[™H[™š]™\È[ÈHÚYHÚ[›™[ˆKBˆ‘Ù]›ÜØ\™ŽˆÈØ\œžNˆ˜\œÝÈ™^[Û™H˜[È›Ú[ˆH]XÚÈˆKBˆ•ZÙH[Ü™Hš\ÚÜÈŽˆÈ\ÜÎˆ˜][\ÈH[X[™[™È[™KXœ™XZÚ[™È\ÜÈˆKBˆ”ÝÚ]Ú^HŽˆÈ\ÜÎˆœÝÚ]Ú\È^HÚ]HXYÛÛ˜[\ÜÈXÜ›ÜÜÈH]ÚˆKBˆ”[ˆ[ˆ™Z[™ŽˆÈØ\œžNˆœÜš[È[ÈÜXÙH™Z[™HY™[œÚ]™H[™HˆKBˆ”Ý^HÙ[˜[ŽˆÈÚÝˆšÛÈHÙ[˜[ÜÚ][Ûˆ[™š[š\Ú\ÈH[Ý™HˆKBˆ”›Ø[HÚYHŽˆÈØ\œžNˆ™šYÈ[ÈHÚ[›™[È™XÙZ]™H[™Ø\œžH›ÜØ\™ˆKBˆÛÛYHÚÜŽˆÈ\ÜÎˆ™›ÜÈÚÜÈ[šÈ^H[™[Ý™\ÈH˜[ÛˆˆKBˆNÃBˆÛÛœÝ[œÝXÝ[Û‘\ØÜš\[ÛˆH[œÝXÝ[ÛXÝ[Û–Ü\ÜÙ\’[œÝXÝ[Û—OË–Ý\WNÃBˆÛÛœÝ›ÛQ\ØÜš\[ÛˆH›ÛPXÝ[Û–Ü\ÜÙ\‹œ›ÛHÏÈˆ—OË–Ý\WNÃBˆÛÛœÝØÛÜ™YÛØ[HÝ\OOHÈÙ\]Y[˜ÙQÛØ[ˆ[™Yš[™YÃBˆÛÛœÝ\ØÜš\[ÛˆHØÛÜ™YÛØ[È	Ü\ÜÙ\‹›˜[Y_Hš]™\ÈHÚÝÝØ\™ÈÛØ[˜Bˆˆ[œÝXÝ[Û‘\ØÜš\[ÛˆÈ	Ü\ÜÙ\‹›˜[Y_H	Ú[œÝXÝ[Û‘\ØÜš\[ÛŸK˜Bˆˆ›ÛQ\ØÜš\[ÛˆÈ	Ü\ÜÙ\‹›˜[Y_H	Ü›ÛQ\ØÜš\[ÛŸK˜Bˆˆ\HOOH˜Ø\œžHˆÈ	Ü\ÜÙ\‹›˜[Y_HØ\œšY\ÈH˜[[ÈÜXÙK˜Bˆˆ\HOOHœÚÝˆÈ	Ü\ÜÙ\‹›˜[Y_Hš]™\ÈHÚÝÝØ\™ÈÛØ[˜Bˆˆ™XÙZ]™\ˆÈ	Ü\ÜÙ\‹›˜[Y_H\ÜÙ\È›ÜØ\™È	Ü™XÙZ]™\‹›˜[Y_K˜ˆ	Ü\ÜÙ\‹›˜[Y_H[Ý™\ÈH˜[Û‹˜ÃBˆÛÛœÝXÝ[ÛŽˆ]™SX]ÚXÝ[ÛˆHÈYˆ	Ùš^\™KšYKIØÛX‹šYKXXÝ[Û‹IÙœ›Û_KIÜÝ\XZ[]KÛX’YˆÛX‹šY\K^Y\’Yˆ\ÜÙ\‹šY^Y\“˜[YNˆ\ÜÙ\‹›˜[YK‹‹Š™XÙZ]™\ˆÈÈ\™Ù]^Y\’Yˆ™XÙZ]™\‹šY\™Ù]^Y\“˜[YNˆ™XÙZ]™\‹›˜[YHHˆßJKˆÛÝ\˜ÙVNˆÛÝ\˜ÙVK\™Ù]\™Ù]K\ØÜš\[ÛˆNÃBˆ^TÙ\]Y[˜ÙKœ\Ú
+XÝ[ÛŠNÃBˆ]™[Ëœ\Ú
+ÈYˆXÝ[Û‹šYZ[]K\KÛX’YˆÛX‹šY^Y\’Yˆ\ÜÙ\‹šY^Y\“˜[YNˆ\ÜÙ\‹›˜[YKˆ\™Ù]Nˆ\™Ù]K\ØÜš\[ÛˆJNÃBˆ™]š[Ý\Ô\ÜÙ\ˆH\ÜÙ\ŽÃBˆ™]š[Ý\Ô™XÙZ]™\ˆH™XÙZ]™\ŽÃBˆ™]š[Ý\ÐXÝ[ÛˆHXÝ[ÛŽÃBˆ˜[H\™Ù]ÃBˆ˜[HH\™Ù]NÃBˆCBˆÛÛœÝØÛÜš[™ÑÛØ[ÈH]™[Ë™š[\Š
+]™[
+HOˆ]™[\HOOH™ÛØ[ŠNÃBˆYˆ
+ØÛÜš[™ÑÛØ[Ë›[™Ý	‰ˆ^TÙ\]Y[˜ÙK›[™Ý
+HÃBˆÛÛœÝÙ\]Y[˜ÙTÚÝH^TÙ\]Y[˜ÙVÜ^TÙ\]Y[˜ÙK›[™ÝHWNÃBˆÛÛœÝÙ]\H^TÙ\]Y[˜ÙVÜ^TÙ\]Y[˜ÙK›[™ÝH—NÃBˆÛÛœÝÙ\]Y[˜ÙP\ÜÚ\Ý\ˆHÙ]\Ë\HOOHœ\ÜÈˆÈ^Y\œË™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOHÙ]\œ^Y\’Y
+Hˆ[™Yš[™YÃBˆ›Üˆ
+ÛÛœÝÙÛØ[[™^ÛØ[HÙˆØÛÜš[™ÑÛØ[Ë™[šY\Ê
+JHÃBˆ]ÚÝHÙ\]Y[˜ÙTÚÝÃBˆ]\ÜÚ\Ý\ˆHÙ\]Y[˜ÙP\ÜÚ\Ý\ŽÃBˆYˆ
+ÛØ[[™^ˆ
+HÃBˆÛÛœÝØÛÜ™\ˆH^Y\œË™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOHÛØ[œ^Y\’Y
+CBˆÏÈ^Y\œÖÙÛØ[[™^	HX]›X^
+K^Y\œË›[™Ý
+WNÃBˆYˆ
+\ØÛÜ™\ŠHÛÛ[YNÃBˆÛÛœÝÛÝH^Y\”ÛÝË™Ù]
+ØÛÜ™\‹šY
+HÏÈ›Ü›X][Û”Ú[ÖÙÛØ[[™^	HX]›X^
+K›Ü›X][Û”Ú[Ë›[™Ý
+WHÏÈÈˆLNˆÌ‹›ÛNˆØÛÜ™\‹œÜÚ][ÛˆNÃBˆÛÛœÝ\™Ù]HÛØ[žÏÈ
+ÛX‹šYOOHÛYKšYÈMÈˆÊNÃBˆÛÛœÝ\™Ù]HHX]œ›Ý[™
+
+ÛØ[žHÏÈL
+H
+ˆÈL
+NÃBˆÚÝHÃBˆYˆ	Ùš^\™KšYKIØÛX‹šYKXXÝ[Û‹IÙœ›Û_KYÛØ[\ÚÝIÙÛØ[[™^XBˆZ[]NˆÛØ[›Z[]KBˆÛX’YˆÛX‹šYBˆ\NˆœÚÝ‹Bˆ^Y\’YˆØÛÜ™\‹šYBˆ^Y\“˜[YNˆØÛÜ™\‹›˜[YKBˆˆÛÝžBˆNˆÛÝžKBˆ\™Ù]Bˆ\™Ù]KBˆ\ØÜš\[ÛŽˆ	ÜØÛÜ™\‹›˜[Y_HÚÛÝÈ]ÛØ[˜BˆNÃBˆÛØ[œ^Y\’YHØÛÜ™\‹šYÃBˆÛØ[œ^Y\“˜[YHHØÛÜ™\‹›˜[YNÃBˆÛØ[žH\™Ù]ÃBˆÛØ[žHHX]œ›Ý[™
+\™Ù]H
+ˆLÈ
+NÃBˆ^TÙ\]Y[˜ÙKœ\Ú
+ÚÝ
+NÃBˆ]™[Ëœ\Ú
+È‹‹œÚÝYˆ	ÜÚÝšYKY]™[ˆ\™Ù]Nˆ\™Ù]HJNÃBˆ\ÜÚ\Ý\ˆH[™Yš[™YÃBˆCBˆÛØ[›Z[]HHÚÝ›Z[]NÃBˆÛØ[œ^Y\’YHÚÝœ^Y\’YÃBˆÛØ[œ^Y\“˜[YHHÚÝœ^Y\“˜[YNÃBˆÛØ[˜\ÜÚ\Ý^Y\’YH\ÜÚ\Ý\ËšYÃBˆÛØ[˜\ÜÚ\Ý^Y\“˜[YHH\ÜÚ\Ý\Ë›˜[YNÃBˆÛØ[žHÚÝ\™Ù]ÃBˆÛØ[žHHX]œ›Ý[™
+ÚÝ\™Ù]H
+ˆLÈ
+NÃBˆÛØ[™\ØÜš\[ÛˆH\ÜÚ\Ý\ˆÈÛØ[H	ÜÚÝœ^Y\“˜[Y_HØÛÜ™\ÈY\ˆH\ÜÈœ›ÛH	Ø\ÜÚ\Ý\‹›˜[Y_K˜ˆÛØ[H	ÜÚÝœ^Y\“˜[Y_Hš[š\Ú\ÈH[Ý™K˜ÃBˆCBˆCBˆÛÛœÝØ\™Z[]HHœ›ÛH
+ÈH
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆ\˜][ÛŠNÃBˆÛÛœÝØ\™Ø[™Y]\ÈH^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹œÜÚ][ÛˆOOH‘Qˆˆ^Y\‹œÜÚ][ÛˆOOH“RQŠNÃBˆYˆ
+Ø\™Ø[™Y]\Ë›[™Ý	‰ˆ˜[™ÛJ
+HŒLÊHÃBˆÛÛœÝ^Y\ˆHØ\™Ø[™Y]\ÖÓX]™›ÛÜŠ˜[™ÛJ
+H
+ˆØ\™Ø[™Y]\Ë›[™Ý
+WNÃBˆÛÛœÝ›ÛÚÙYX\›Y\ˆHÝ]K™]™[ËœÛÛYJ
+]™[
+HOˆ]™[\HOOHžY[ÝËXØ\™ˆ	‰ˆ]™[œ^Y\’YOOH^Y\‹šY
+NÃBˆ]™[Ëœ\Ú
+ÈYˆ	Ùš^\™KšYKIØÛX‹šYK[]™KIØØ\™Z[]_KIØ›ÛÚÙYX\›Y\ˆÈœ™YˆˆžY[ÝÈŸXZ[]NˆØ\™Z[]K\Nˆ›ÛÚÙYX\›Y\ˆÈœ™YXØ\™ˆˆžY[ÝËXØ\™‹ÛX’YˆÛX‹šY^Y\’Yˆ^Y\‹šY^Y\“˜[YNˆ^Y\‹›˜[YKˆŒ
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆŒJKNˆN
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆJK\ØÜš\[ÛŽˆ›ÛÚÙYX\›Y\ˆÈÙXÛÛ™Y[ÝÈ0­È	Ü^Y\‹›˜[Y_H\ÈÙ[Ù™‹˜ˆY[ÝÈØ\™0­È	Ü^Y\‹›˜[Y_XJNÃBˆCBˆÛÛœÝÚÝÈHÛØ[È
+ÈH
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆÊNÃBˆÛÛœÝÚÝÓÛ•\™Ù]HX]›Z[ŠÚÝËÛØ[È
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆŠJNÃBˆÛÛœÝÝ[TÜÜÙ\ÜÚ[ÛˆHÝ[HOOH”ÜÜÙ\ÜÚ[ÛˆˆÈˆÝ[HOOH’YÚ™\ÜÈˆÈˆˆLÎÃBˆÛÛœÝÜÜÙ\ÜÚ[ÛˆHX]›X^
+ÍKX]›Z[ŠKX]œ›Ý[™
+L
+È
+]XÚÈHY™[˜ÙJH
+ˆˆ
+ÈÝ[TÜÜÙ\ÜÚ[Ûˆ
+È
+˜[™ÛJ
+HHJH
+ˆŠJJNÃBˆ™]\›ˆÈÛØ[Ë^XÝYÚÝËÚÝÓÛ•\™Ù]ÛÜ›™\œÎˆX]™›ÛÜŠ˜[™ÛJ
+H
+ˆÊKÜÜÙ\ÜÚ[Û‹]™[Ë^TÙ\]Y[˜ÙK˜[™ÛHNÃBˆNÃBˆÛÛœÝ™]š[Ý\Ó]™PXÝ[ÛˆHÝ]Kœ^TÙ\]Y[˜ÙOË˜]
+LJNÃBˆÛÛœÝ™]š[Ý\Ô\ÜØYÙRYÛØ[Hœ›ÛHˆ	‰ˆÝ]K™]™[ËœÛÛYJ
+]™[
+HOˆ]™[\HOOH™ÛØ[ˆ	‰ˆ]™[›Z[]Hˆœ›ÛHHMH	‰ˆ]™[›Z[]HHœ›ÛJNÃBˆÛÛœÝ˜[]Ý\H™]š[Ý\Ô\ÜØYÙRYÛØ[BˆÈÈˆLNˆÌˆCBˆˆ™]š[Ý\Ó]™PXÝ[ÛˆÈÈˆ™]š[Ý\Ó]™PXÝ[Û‹\™Ù]Nˆ™]š[Ý\Ó]™PXÝ[Û‹\™Ù]HHˆ[™Yš[™YÃBˆÛÛœÝÛYT\š[ÙHÚ[][]TÚYJÛYKX]Ú\ÝÙ\œËšÛYP]XÚËX]Ú\ÝÙ\œË˜]Ø^QY™[˜ÙKŒN˜[]Ý\
+NÃBˆÛÛœÝÛYS\ÝXÝ[ÛˆHÛYT\š[Ùœ^TÙ\]Y[˜ÙK˜]
+LJNÃBˆÛÛœÝ˜[›Ü]Ø^HHÛYT\š[Ù™ÛØ[ÈˆÈÈˆLNˆÌˆCBˆˆÛYS\ÝXÝ[ÛˆÈÈˆÛYS\ÝXÝ[Û‹\™Ù]NˆÛYS\ÝXÝ[Û‹\™Ù]HHˆ˜[]Ý\ÃBˆÛÛœÝ]Ø^T\š[ÙHÚ[][]TÚYJ]Ø^KX]Ú\ÝÙ\œË˜]Ø^P]XÚËX]Ú\ÝÙ\œËšÛYQY™[˜ÙK˜[›Ü]Ø^JNÃBˆÝ]Kœ^Y\”˜][™ÜÈÏÏHØš™XÝ™œ›ÛQ[šY\ÊË‹‹™š^\™VJ™^ÛYKšY
+K‹‹™š^\™VJ™^]Ø^KšY
+WK›X\
+
+^Y\ŠHOˆÜ^Y\‹šY‹Œ—JJNÃBˆÛÛœÝ˜][™Ô˜[™ÛHH˜[™ÛQœ›ÛJÝX›TÙYY
+	ÜÝ]KœÙYYN‰Ùš^\™KšYNœ˜][™ÜÎ‰Ùœ›Û_KIÝßX
+JNÃBˆ›Üˆ
+ÛÛœÝØÛX‹\™›Ü›X[˜ÙWHÙˆÖÚÛYKÛYT\š[ÙKØ]Ø^K]Ø^T\š[ÙWH\ÈÛÛœÝ
+HÃBˆ›Üˆ
+ÛÛœÝ^Y\ˆÙˆ^Y\œÓÛ”]Ú
+™^ÛX‹šYË[œÊJHÃBˆÛÛœÝÝ\œ™[˜][™ÈHÝ]Kœ^Y\”˜][™ÜÖÜ^Y\‹šYHÏÈ‹ŒŽÃBˆÛÛœÝÜÚ][Û•ÙZYÚH^Y\‹œÜÚ][ÛˆOOH‘•ÑˆÈŒMHˆ^Y\‹œÜÚ][ÛˆOOH“RQˆÈŒˆ^Y\‹œÜÚ][ÛˆOOH‘QˆˆÈŒHˆŒNÃBˆÛÛœÝÚ[˜ÙR[\XÝHX]›X^
+LŒL‹X]›Z[ŠŒM‹
+\™›Ü›X[˜ÙK™^XÝYHŒŒŠH
+ˆÜÚ][Û•ÙZYÚ
+JNÃBˆÝ]Kœ^Y\”˜][™ÜÖÜ^Y\‹šYHHX]œ›Ý[™
+X]›X^
+X]›Z[ŠLÝ\œ™[˜][™È
+È
+˜][™Ô˜[™ÛJ
+HH
+H
+ˆŒŒˆ
+ÈÚ[˜ÙR[\XÝ
+JH
+ˆL
+HÈLÃBˆCBˆCBˆÝ]KšÛYQÛØ[È
+ÏHÛYT\š[Ù™ÛØ[ÎÃBˆÝ]K˜]Ø^QÛØ[È
+ÏH]Ø^T\š[Ù™ÛØ[ÎÃBˆÝ]KœÝ]ËšÛYKœÚÝÈ
+ÏHÛYT\š[ÙœÚÝÎÃBˆÝ]KœÝ]ËšÛYKœÚÝÓÛ•\™Ù]
+ÏHÛYT\š[ÙœÚÝÓÛ•\™Ù]ÃBˆÝ]KœÝ]ËšÛYK™^XÝYÛØ[ÈHX]œ›Ý[™
+
+Ý]KœÝ]ËšÛYK™^XÝYÛØ[È
+ÈÛYT\š[Ù™^XÝY
+H
+ˆL
+HÈLÃBˆÝ]KœÝ]ËšÛYK˜ÛÜ›™\œÈ
+ÏHÛYT\š[Ù˜ÛÜ›™\œÎÃBˆÝ]KœÝ]Ë˜]Ø^KœÚÝÈ
+ÏH]Ø^T\š[ÙœÚÝÎÃBˆÝ]KœÝ]Ë˜]Ø^KœÚÝÓÛ•\™Ù]
+ÏH]Ø^T\š[ÙœÚÝÓÛ•\™Ù]ÃBˆÝ]KœÝ]Ë˜]Ø^K™^XÝYÛØ[ÈHX]œ›Ý[™
+
+Ý]KœÝ]Ë˜]Ø^K™^XÝYÛØ[È
+È]Ø^T\š[Ù™^XÝY
+H
+ˆL
+HÈLÃBˆÝ]KœÝ]Ë˜]Ø^K˜ÛÜ›™\œÈ
+ÏH]Ø^T\š[Ù˜ÛÜ›™\œÎÃBˆÝ]KœÝ]ËšÛYKœÜÜÙ\ÜÚ[ÛˆHX]œ›Ý[™
+
+Ý]KœÝ]ËšÛYKœÜÜÙ\ÜÚ[Ûˆ
+ˆœ›ÛH
+ÈÛYT\š[ÙœÜÜÙ\ÜÚ[Ûˆ
+ˆ\˜][ÛŠHÈÊNÃBˆÝ]KœÝ]Ë˜]Ø^KœÜÜÙ\ÜÚ[ÛˆHLHÝ]KœÝ]ËšÛYKœÜÜÙ\ÜÚ[ÛŽÃBˆÝ]K™]™[Ëœ\Ú
+‹‹šÛYT\š[Ù™]™[Ë‹‹˜]Ø^T\š[Ù™]™[ÊNÃBˆÝ]Kœ^TÙ\]Y[˜ÙHHË‹‹šÛYT\š[Ùœ^TÙ\]Y[˜ÙK‹‹˜]Ø^T\š[Ùœ^TÙ\]Y[˜ÙWNÃBˆËÈÙ]™[ˆ[\˜[ÈØ[ˆ™H™YYYÚ[ˆHX]Ú™XXÚ\ÈHX^[][HÝÜYÙH[YKƒBˆËÈÙY\Û™H^˜HÙYÛY[ÛÈ]™\žHÛØ[[ˆH[X]Ú™[XZ[œÈ™\^XX›KƒBˆÝ]Kœ^R\ÝÜžHHË‹‹ŠÝ]Kœ^R\ÝÜžHÏÈ×JKÈœ›ÛKËXÝ[ÛœÎˆÝ]Kœ^TÙ\]Y[˜ÙK›X\
+
+XÝ[ÛŠHOˆ
+È‹‹˜XÝ[ÛˆJJHWKœÛXÙJN
+NÃBˆ›Üˆ
+ÛÛœÝ]™[ÙˆË‹‹šÛYT\š[Ù™]™[Ë‹‹˜]Ø^T\š[Ù™]™[×JHÃBˆYˆ
+]™[\HOOH™ÛØ[ˆ	‰ˆ]™[œ^Y\’Y
+HÝ]Kœ^Y\”˜][™ÜÖÙ]™[œ^Y\’YHHX]›Z[ŠLX]œ›Ý[™
+
+
+Ý]Kœ^Y\”˜][™ÜÖÙ]™[œ^Y\’YHÏÈ‹ŒŠH
+ÈÍJH
+ˆL
+HÈL
+NÃBˆYˆ
+]™[\HOOH™ÛØ[ˆ	‰ˆ]™[˜\ÜÚ\Ý^Y\’Y
+HÝ]Kœ^Y\”˜][™ÜÖÙ]™[˜\ÜÚ\Ý^Y\’YHHX]›Z[ŠLX]œ›Ý[™
+
+
+Ý]Kœ^Y\”˜][™ÜÖÙ]™[˜\ÜÚ\Ý^Y\’YHÏÈ‹ŒŠH
+ÈŒÍJH
+ˆL
+HÈL
+NÃBˆYˆ
+]™[\HOOHžY[ÝËXØ\™ˆ	‰ˆ]™[œ^Y\’Y
+HÝ]Kœ^Y\”˜][™ÜÖÙ]™[œ^Y\’YHHX]›X^
+X]œ›Ý[™
+
+
+Ý]Kœ^Y\”˜][™ÜÖÙ]™[œ^Y\’YHÏÈ‹ŒŠHHŒÊH
+ˆL
+HÈL
+NÃBˆYˆ
+]™[\HOOHœ™YXØ\™ˆ	‰ˆ]™[œ^Y\’Y
+HÝ]Kœ^Y\”˜][™ÜÖÙ]™[œ^Y\’YHHÃBˆCBˆ›Üˆ
+ÛÛœÝÝXœÝ]][ÛˆÙˆ[œËœÝXœÝ]][ÛœÊHÃBˆYˆ
+ÝXœÝ]][Û‹›Z[]HHœ›ÛHÝXœÝ]][Û‹›Z[]HˆÊHÛÛ[YNÃBˆÛÛœÝÝ]ÛÚ[™ÈH™^œ^Y\œË™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOHÝXœÝ]][Û‹œ^Y\“Ù™’Y
+NÃBˆÛÛœÝ[˜ÛÛZ[™ÈH™^œ^Y\œË™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOHÝXœÝ]][Û‹œ^Y\“Û’Y
+NÃBˆYˆ
+[Ý]ÛÚ[™ÈZ[˜ÛÛZ[™ÊHÛÛ[YNÃBˆÝ]K™^XÝ]YÝXœÝ]][ÛœËœ\Ú
+ÝXœÝ]][ÛŠNÃBˆÝ]Kœ^Y\”˜][™ÜÖÚ[˜ÛÛZ[™ËšYHÏÏH‹ŒŽÃBˆÝ]K™]™[Ëœ\Ú
+ÈYˆ	Ùš^\™KšYKIÛ™^˜ÛX’YK\ÝX‹IÜÝXœÝ]][Û‹›Z[]_KIÚ[˜ÛÛZ[™ËšYXZ[]NˆÝXœÝ]][Û‹›Z[]K\NˆœÝXœÝ]][Ûˆ‹ÛX’Yˆ™^˜ÛX’Y^Y\’Yˆ[˜ÛÛZ[™ËšY^Y\“˜[YNˆ[˜ÛÛZ[™Ë›˜[YK^Y\“Ù™’YˆÝ]ÛÚ[™ËšY\ØÜš\[ÛŽˆ	ÛÝ]ÛÚ[™Ë›˜[Y_H™\XÙYžH	Ú[˜ÛÛZ[™Ë›˜[Y_K˜JNÃBˆCBˆÝ]K›Z[]HHÎÃBˆYˆ
+ÈOOHJHÝ]K™]™[Ëœ\Ú
+ÈYˆ	Ùš^\™KšYKZ[‹][YXZ[]NˆK\Nˆš[‹][YH‹ÛX’Yˆ[\ØÜš\[ÛŽˆ’[‹][YHˆJNÃBˆYˆ
+ÈOOHH	‰ˆ[œËœÙXÛÛ™[‘\™XÝ]™HOOH˜[[˜ÙYŠHÝ]K™]™[Ëœ\Ú
+ÈYˆ	Ùš^\™KšYKY\™XÝ]™XZ[]NˆK\NˆXÝXØ[XÚ[™ÙH‹ÛX’Yˆ™^˜ÛX’Y\ØÜš\[ÛŽˆ[‹][YH[œÝXÝ[Ûˆ0­È	Ü[œËœÙXÛÛ™[‘\™XÝ]™_K˜JNÃBˆYˆ
+ÍKŒÍWKš[˜ÛY\ÊÊJHÃBˆ›Üˆ
+ÛÛœÝÝX[KÜÛ™[X[QÛØ[ËÜÛ™[ÛØ[×HÙˆÃBˆÚÛYK]Ø^KÝ]KšÛYQÛØ[ËÝ]K˜]Ø^QÛØ[×KBˆØ]Ø^KÛYKÝ]K˜]Ø^QÛØ[ËÝ]KšÛYQÛØ[×KBˆH\ÈÛÛœÝ
+HÃBˆÛÛœÝÜÛ™[Ý[HH\ÐRPÛÛ›ÛYÛXŠ™^ÜÛ™[šY
+HÈÜÛ™[˜ZUXÝXÜÏËœÝ[HÏÈÜÛ™[™˜OËXÝXØ[Y[]HÏÈ”ÜÜÙ\ÜÚ[ÛˆˆˆØY™Q›ÛÝ˜[Ý[J™^œÝ[JNÃBˆYˆ
+ÈOOHJHÃBˆÛÛœÝ\ØÜš\[ÛˆHY\RSX[˜YÙ\][•[YJ™^X[KšYÜÛ™[Ý[KX[QÛØ[ÈHÜÛ™[ÛØ[ÊNÃBˆYˆ
+\ØÜš\[ÛŠHÝ]K™]™[Ëœ\Ú
+ÈYˆ	Ùš^\™KšYKIÝX[KšYKZ[[YK]XÝXÜØZ[]NˆK\NˆXÝXØ[XÚ[™ÙH‹ÛX’YˆX[KšY\ØÜš\[ÛˆJNÃBˆCBˆÛÛœÝÝXœÝ]][ÛˆHÚÛÜÙPRSX[˜YÙYX]ÚÝXœÝ]][ÛŠ™^X[KšYÈ\ÈHŒÍJNÃBˆYˆ
+\ÝXœÝ]][ÛŠHÛÛ[YNÃBˆÝ]K˜ZTÝXœÝ]][ÛœÈÏÏH×NÃBˆÝ]K˜ZTÝXœÝ]][ÛœËœ\Ú
+ÝXœÝ]][ÛŠNÃBˆÛÛœÝÝ]ÛÚ[™ÈH™^œ^Y\œË™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOHÝXœÝ]][Û‹œ^Y\“Ù™’Y
+NÃBˆÛÛœÝ[˜ÛÛZ[™ÈH™^œ^Y\œË™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOHÝXœÝ]][Û‹œ^Y\“Û’Y
+NÃBˆYˆ
+[Ý]ÛÚ[™ÈZ[˜ÛÛZ[™ÊHÛÛ[YNÃBˆÝ]Kœ^Y\”˜][™ÜÈÏÏHßNÃBˆÝ]Kœ^Y\”˜][™ÜÖÚ[˜ÛÛZ[™ËšYHHÝ]Kœ^Y\”˜][™ÜÖÚ[˜ÛÛZ[™ËšYHÏÈ‹ŒŽÃBˆÝ]K™]™[Ëœ\Ú
+ÈYˆ	Ùš^\™KšYKIÝX[KšYKXZK\ÝX‹IÝßKIÚ[˜ÛÛZ[™ËšYXZ[]NˆË\NˆœÝXœÝ]][Ûˆ‹ÛX’YˆX[KšY^Y\’Yˆ[˜ÛÛZ[™ËšY^Y\“˜[YNˆ[˜ÛÛZ[™Ë›˜[YK^Y\“Ù™’YˆÝ]ÛÚ[™ËšY\ØÜš\[ÛŽˆ	ÛÝ]ÛÚ[™Ë›˜[Y_H™\XÙYžH	Ú[˜ÛÛZ[™Ë›˜[Y_H0­È	ÜÝXœÝ]][Û‹œ™X\ÛÛ‹ÓÝÙ\Ø\ÙJ
+_K˜JNÃBˆCBˆCBˆYˆ
+\ÓX[˜YÙYX]ÚÛÛ\]JÝ]JJHÝ]K™]™[Ëœ\Ú
+ÈYˆ	Ùš^\™KšYKY[][YXZ[]NˆË\Nˆ™[][YH‹ÛX’Yˆ[\ØÜš\[ÛŽˆ‘[][YHˆJNÃBˆÛÜX]Ú]™[ÊÝ]K™]™[ÊNÃBˆ™]\›ˆ™^ÃBŸCBƒB™[˜Ý[ÛˆÚÛÜÙPRT]ZXÚÓX]ÚÝXœÝ]][ÛœÊØ\™Y\ŽˆØ\™Y\‹ÛX’YˆÝš[™ËÝ\[™ÖNˆ^Y\–×K^Y\œÐžPÛXÎˆX\Ýš[™Ë^Y\–×OŠNˆRSX[˜YÙYX]ÚÝXœÝ]][Û–×HÃBˆÛÛœÝÛXˆHÙ]ÛXŠØ\™Y\‹ÛX’Y
+NÃBˆÛÛœÝXÝXÜÈHÛX‹˜ZUXÝXÜÈÏÈÜ™X]PRPÛX•XÝXÜÊÛX‹šYÛX‹œ™\]][ÛŠNÃBˆÛÛœÝX[˜YÙ\Xš[]HH
+ÛX‹œÝY™ˆÏÈ×JK™š[™
+
+\œÛÛŠHOˆ\œÛÛ‹œ›ÛHOOH‘š\œÝUX[HX[˜YÙ\ˆŠOË˜Xš[]HÏÈLÃBˆÛÛœÝÝ[HHXÝXÜËœÝ[HÏÈÛX‹™˜OËXÝXØ[Y[]HÏÈ”ÜÜÙ\ÜÚ[ÛˆŽÃBˆÛÛœÝÝ[P]šX]\ÈHRWÔÕSWÐU’P•UTÖÜÝ[WNÃBˆÛÛœÝÝ[T›Û\ÈHRWÔÕSWÔ“ÓTÖÜÝ[WNÃBˆÛÛœÝÛ”]ÚH™]ÈX\
+Ý\[™ÖK›X\
+
+^Y\ŠHOˆÜ^Y\‹šY^Y\—JJNÃBˆÛÛœÝ]˜Z[X›HH
+^Y\œÐžPÛXË™Ù]
+ÛX’Y
+HÏÈØ\™Y\‹œ^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹˜ÛX’YOOHÛX’Y
+JK™š[\Š
+^Y\ŠHOˆ^Y\‹˜YÙHHMˆ	‰ˆ\^Y\‹œ™]\™YBˆ	‰ˆ
+^Y\‹š[š\žUÙYZÜÔ™[XZ[š[™ÈÏÈ
+HOOH	‰ˆ
+^Y\‹œÝ\Ü[œÚ[Û“X]Ú\Ô™[XZ[š[™ÈÏÈ
+HOOH
+NÃBˆÛÛœÝÝXœÝ]][ÛœÎˆRSX[˜YÙYX]ÚÝXœÝ]][Û–×HH×NÃBˆÛÛœÝÝ]ÛÚ[™ÒYÈH™]ÈÙ]Ýš[™ÏŠ
+NÃBˆÛÛœÝ[˜ÛÛZ[™ÒYÈH™]ÈÙ]Ýš[™ÏŠ
+NÃBˆ›Üˆ
+ÛÛœÝZ[]HÙˆÍKŒÍWH\ÈÛÛœÝ
+HÃBˆYˆ
+ÝXœÝ]][ÛœË›[™ÝHÊHœ™XZÎÃBˆÛÛœÝ\™Y™\ÜÈH
+^Y\Žˆ^Y\ŠHOˆX]›X^
+
+LH
+^Y\‹˜ÛÛ™][ÛˆÏÈL
+JHÈŽ
+CBˆ
+ÈX]›X^
+NH
+^Y\‹˜]šX]\ÏËœÝ[Z[˜HÏÈMJJHÈÍH
+ÈZ[]HÈÃBˆÛÛœÝÝ]ÛÚ[™ÈHË‹‹›Û”]Ú˜[Y\Ê
+WK™š[\Š
+^Y\ŠHOˆ^Y\‹œÜÚ][ÛˆOOH‘ÒÈˆ	‰ˆ[Ý]ÛÚ[™ÒYËš\Ê^Y\‹šY
+JCBˆ›X\
+
+^Y\ŠHOˆ
+È^Y\‹™YYˆ\™Y™\ÜÊ^Y\ŠHJJCBˆœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆÙXÛÛ™›™YYHš\œÝ›™YYš\œÝœ^Y\‹šY›ØØ[PÛÛ\\™JÙXÛÛ™œ^Y\‹šY
+JVÌNÃBˆYˆ
+[Ý]ÛÚ[™ÊHÛÛ[YNÃBˆÛÛœÝX[˜YÙ\”™XYH
+X[˜YÙ\Xš[]HHL
+H
+ˆŒÎÃBˆÛÛœÝšYÙÙ\ˆH
+Z[]HOOHÍHÈKŒŽˆZ[]HOOHŒÈKˆˆKN
+HHX[˜YÙ\”™XYÃBˆYˆ
+Ý]ÛÚ[™Ë›™YYšYÙÙ\ŠHÛÛ[YNÃBˆÛÛœÝ]X[]HH
+^Y\Žˆ^Y\ŠHOˆÃBˆÛÛœÝ]šX]\ÈH^Y\‹˜]šX]\ÎÃBˆÛÛœÝXÝXØ[]™\˜YÙHHÝ[P]šX]\Ëœ™YXÙJ
+Ý[K]šX]JHOˆÝ[H
+È
+]šX]\ÏË–Ø]šX]WHÏÈL
+K
+HÈÝ[P]šX]\Ë›[™ÝÃBˆÛÛœÝ›ÛP›Û\ÈHÝ[T›Û\Ëš[˜ÛY\Ê^Y\‹œ›ÛHÏÈˆŠHÈŽ
+ÈX[˜YÙ\Xš[]H
+ˆŒLˆˆÃBˆ™]\›ˆ^Y\‹›Ý™\˜[
+ÈÙ]^Y\ÛÛ™][Û“[ÙYšY\Š^Y\‹˜ÛÛ™][ÛˆÏÈL
+CBˆ
+È
+^Y\‹›[Ü˜[HHŒ
+H
+ˆŒH
+È
+XÝXØ[]™\˜YÙHHL
+H
+ˆ
+ŒÍH
+ÈX[˜YÙ\Xš[]H
+ˆŒJCBˆ
+È›ÛP›Û\È
+È
+
+^Y\‹œ›ÛQ˜[Z[X\š]HÏÈMJHHMJH
+ˆŒNÃBˆNÃBˆÛÛœÝØ[™Y]HH]˜Z[X›K™š[\Š
+^Y\ŠHOˆ^Y\‹œÜÚ][ÛˆOOHÝ]ÛÚ[™Ëœ^Y\‹œÜÚ][ÛƒBˆ	‰ˆ[Û”]Úš\Ê^Y\‹šY
+H	‰ˆZ[˜ÛÛZ[™ÒYËš\Ê^Y\‹šY
+H	‰ˆ[Ý]ÛÚ[™ÒYËš\Ê^Y\‹šY
+JCBˆœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆ]X[]JÙXÛÛ™
+HH]X[]Jš\œÝ
+Hš\œÝšY›ØØ[PÛÛ\\™JÙXÛÛ™šY
+JVÌNÃBˆYˆ
+XØ[™Y]H
+]X[]JØ[™Y]JH]X[]JÝ]ÛÚ[™Ëœ^Y\ŠHH	‰ˆÝ]ÛÚ[™Ë›™YY‹ŠJHÛÛ[YNÃBˆÝXœÝ]][ÛœËœ\Ú
+ÈÛX’YZ[]K^Y\“Ù™’YˆÝ]ÛÚ[™Ëœ^Y\‹šY^Y\“Û’YˆØ[™Y]KšY™X\ÛÛŽˆ‘œ™\ÚYÜÈˆJNÃBˆÝ]ÛÚ[™ÒYË˜Y
+Ý]ÛÚ[™Ëœ^Y\‹šY
+NÃBˆ[˜ÛÛZ[™ÒYË˜Y
+Ø[™Y]KšY
+NÃBˆÛ”]Ú™[]JÝ]ÛÚ[™Ëœ^Y\‹šY
+NÃBˆÛ”]ÚœÙ]
+Ø[™Y]KšYØ[™Y]JNÃBˆCBˆ™]\›ˆÝXœÝ]][ÛœÎÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]ÝXœÝ]][Û“X]ÚÝÙ\Ú[™ÙJÝ\[™ÖNˆ^Y\–×KÝXœÝ]][ÛœÎˆ™XYÛ›HX]Ú^TÝXœÝ]][Û–×K^Y\œÐžRYˆX\Ýš[™Ë^Y\‹˜]YÝYS][\Y\ˆHJHÃBˆYˆ
+\Ý\[™ÖK›[™Ý\ÝXœÝ]][ÛœË›[™Ý
+H™]\›ˆÃBˆÛÛœÝ^Y\”Ý™[™ÝH
+^Y\Žˆ^Y\‹Z[]\Ô^YYˆ[X™\ŠHOˆÃBˆÛÛœÝ˜\ÙHH^Y\‹›Ý™\˜[
+ÈÙ]^Y\ÛÛ™][Û“[ÙYšY\Š^Y\‹˜ÛÛ™][ÛˆÏÈL
+CBˆ
+È
+^Y\‹›[Ü˜[HHŒ
+H
+ˆŒÍH
+È
+
+^Y\‹›X[˜YÙ\”˜\ÜÏÈN
+HHL
+H
+ˆŒNÃBˆËÈÝ[Z[˜H\ÈHX]Ú[Û™È]šX]Nˆ]\È]HY™™XÝ[ˆHÜ[š[™ÃBˆËÈÝYÙ\Ë[ˆ[˜Ü™X\Ú[™ÛHÙ\\˜]\ÈH\š[™ÈÝ\\ˆœ›ÛHœ™\ÚYÜËƒBˆ™]\›ˆ˜\ÙHH^Y\“X]Ú˜]YÝYT[˜[J^Y\‹Z[]\Ô^YY˜]YÝYS][\Y\ŠNÃBˆNÃBˆÛÛœÝ[YÜ˜]Y]™\˜YÙHH
+Ú[™Ù\Îˆ™XYÛ›HX]Ú^TÝXœÝ]][Û–×JHOˆÃBˆÛÛœÝÛ”]ÚH™]ÈX\
+Ý\[™ÖK›X\
+
+^Y\ŠHOˆÜ^Y\‹šYÈ^Y\‹Z[]\Ô^YYˆWJJNÃBˆ]Z[]PÝ\œÛÜˆHÃBˆ]ÙZYÚYÝÙ\ˆHÃBˆÛÛœÝ[YÜ˜]U[[H
+Z[]Nˆ[X™\ŠHOˆÃBˆÛÛœÝ[\ÙYHX]›X^
+Z[]HHZ[]PÝ\œÛÜŠNÃBˆYˆ
+Y[\ÙY[Û”]ÚœÚ^™JH™]\›ŽÃBˆÛÛœÝ^Y\œÈHË‹‹›Û”]Ú˜[Y\Ê
+WNÃBˆÛÛœÝ]Ý\H^Y\œËœ™YXÙJ
+Ý[K[žJHOˆÝ[H
+È^Y\”Ý™[™Ý
+[žKœ^Y\‹[žK›Z[]\Ô^YY
+K
+HÈ^Y\œË›[™ÝÃBˆÛÛœÝ][™H^Y\œËœ™YXÙJ
+Ý[K[žJHOˆÝ[H
+È^Y\”Ý™[™Ý
+[žKœ^Y\‹[žK›Z[]\Ô^YY
+È[\ÙY
+K
+HÈ^Y\œË›[™ÝÃBˆÙZYÚYÝÙ\ˆ
+ÏH
+]Ý\
+È][™
+H
+ˆH
+ˆ[\ÙYÃBˆ›Üˆ
+ÛÛœÝ[žHÙˆ^Y\œÊH[žK›Z[]\Ô^YY
+ÏH[\ÙYÃBˆZ[]PÝ\œÛÜˆHZ[]NÃBˆNÃBˆ›Üˆ
+ÛÛœÝÝXœÝ]][ÛˆÙˆË‹‹˜Ú[™Ù\×KœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆš\œÝ›Z[]HHÙXÛÛ™›Z[]JJHÃBˆÛÛœÝZ[]HHX]›X^
+Z[]PÝ\œÛÜ‹X]›Z[ŠLÝXœÝ]][Û‹›Z[]JJNÃBˆ[YÜ˜]U[[
+Z[]JNÃBˆÛÛœÝÝ]ÛÚ[™ÈHÛ”]Ú™Ù]
+ÝXœÝ]][Û‹œ^Y\“Ù™’Y
+NÃBˆÛÛœÝ[˜ÛÛZ[™ÈH^Y\œÐžRY™Ù]
+ÝXœÝ]][Û‹œ^Y\“Û’Y
+NÃBˆYˆ
+[Ý]ÛÚ[™ÈZ[˜ÛÛZ[™È[˜ÛÛZ[™Ë˜ÛX’YOOHÝ]ÛÚ[™Ëœ^Y\‹˜ÛX’Y
+HÛÛ[YNÃBˆÛ”]Ú™[]JÝ]ÛÚ[™Ëœ^Y\‹šY
+NÃBˆÛ”]ÚœÙ]
+[˜ÛÛZ[™ËšYÈ^Y\Žˆ[˜ÛÛZ[™ËZ[]\Ô^YYˆJNÃBˆCBˆ[YÜ˜]U[[
+L
+NÃBˆ™]\›ˆÙZYÚYÝÙ\ˆÈLÃBˆNÃBˆ™]\›ˆ[YÜ˜]Y]™\˜YÙJÝXœÝ]][ÛœÊHH[YÜ˜]Y]™\˜YÙJ×JNÃBŸCBƒB™[˜Ý[ÛˆÚ[][]Qš^\™Q]Z[ÊØ\™Y\ŽˆØ\™Y\‹š^\™Nˆš^\™KÙYYˆ[X™\‹X[˜YÙ[Y[[ÎˆX]Ú^SX[˜YÙ[Y[[‹]™T™\Ý[ÎˆXÝ]™SX[˜YÙYX]Ú^Y\œÐžPÛXÎˆX\Ýš[™Ë^Y\–×O‹^Y\œÐžRYÎˆX\Ýš[™Ë^Y\‹[›™YRTÝXœÝ]][ÛœÏÎˆX\Ýš[™ËRSX[˜YÙYX]ÚÝXœÝ]][Û–×OŠHÃBˆÛÛœÝÛYHHÙ]ÛXŠØ\™Y\‹š^\™KšÛYPÛX’Y
+NÃBˆÛÛœÝ]Ø^HHÙ]ÛXŠØ\™Y\‹š^\™K˜]Ø^PÛX’Y
+NÃBˆÛÛœÝÛYVHHš^\™VJØ\™Y\‹ÛYKšY^Y\œÐžPÛX‹^Y\œÐžRY
+NÃBˆÛÛœÝ]Ø^VHHš^\™VJØ\™Y\‹]Ø^KšY^Y\œÐžPÛX‹^Y\œÐžRY
+NÃBˆÛÛœÝ\Ù\’\Ô^Z[™ÈH\ÓX[˜YÙYÛXŠØ\™Y\‹š^\™KšÛYPÛX’Y
+H\ÓX[˜YÙYÛXŠØ\™Y\‹š^\™K˜]Ø^PÛX’Y
+NÃBˆÛÛœÝÝXœÝ]][ÛœÈH\Ù\’\Ô^Z[™ÈÈX[˜YÙ[Y[[ËœÝXœÝ]][ÛœÈÏÈ×Hˆ×NÃBˆÛÛœÝZTÝXœÝ]][ÛœÐžUX[HH™]ÈX\Ýš[™ËRSX[˜YÙYX]ÚÝXœÝ]][Û–×OŠ
+NÃBˆÛÛœÝÝXœÝ]][ÛœÑ›Ü•X[HH
+X[RYˆÝš[™ÊHOˆÃBˆYˆ
+Z\ÐRPÛÛ›ÛYÛXŠØ\™Y\‹X[RY
+JH™]\›ˆÝXœÝ]][ÛœÎÃBˆYˆ
+]™T™\Ý[
+H™]\›ˆ
+]™T™\Ý[˜ZTÝXœÝ]][ÛœÈÏÈ×JK™š[\Š
+ÝXœÝ]][ÛŠHOˆÝXœÝ]][Û‹˜ÛX’YOOHX[RY
+NÃBˆÛÛœÝ[›™YH[›™YRTÝXœÝ]][ÛœÏË™Ù]
+X[RY
+HÏÈZTÝXœÝ]][ÛœÐžUX[K™Ù]
+X[RY
+HÏÈ×NÃBˆZTÝXœÝ]][ÛœÐžUX[KœÙ]
+X[RY[›™Y
+NÃBˆ™]\›ˆ[›™YÃBˆNÃBˆÛÛœÝ˜[™ÛHH˜[™ÛQœ›ÛJÙYY
+NÃBˆÛÛœÝÛ‘šY[]H
+Z[]Nˆ[X™\‹Nˆ^Y\–×KX[RYˆÝš[™ÊHOˆÃBˆÛÛœÝ\ÛZ\ÜÙYH™]ÈÙ]
+]™T™\Ý[Ë™]™[Ë™š[\Š
+]™[
+HOˆ]™[\HOOHœ™YXØ\™ˆ	‰ˆ]™[˜ÛX’YOOHX[RY	‰ˆ]™[›Z[]HHZ[]H	‰ˆ]™[œ^Y\’Y
+K›X\
+
+]™[
+HOˆ]™[œ^Y\’Y
+HÏÈ×JNÃBˆÛÛœÝ^Y\œÈH™]ÈX\
+K™š[\Š
+^Y\ŠHOˆY\ÛZ\ÜÙYš\Ê^Y\‹šY
+JK›X\
+
+^Y\ŠHOˆÜ^Y\‹šY^Y\—JJNÃBˆ›Üˆ
+ÛÛœÝÝXœÝ]][ÛˆÙˆÝXœÝ]][ÛœÑ›Ü•X[JX[RY
+JHÃBˆYˆ
+Z[]HÝXœÝ]][Û‹›Z[]JHÛÛ[YNÃBˆYˆ
+\ÛZ\ÜÙYš\ÊÝXœÝ]][Û‹œ^Y\“Ù™’Y
+JHÛÛ[YNÃBˆ^Y\œË™[]JÝXœÝ]][Û‹œ^Y\“Ù™’Y
+NÃBˆÛÛœÝÝXœÝ]]HH^Y\œÐžRYË™Ù]
+ÝXœÝ]][Û‹œ^Y\“Û’Y
+HÏÈØ\™Y\‹œ^Y\œË™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOHÝXœÝ]][Û‹œ^Y\“Û’Y
+NÃBˆYˆ
+ÝXœÝ]]H	‰ˆY\ÛZ\ÜÙYš\ÊÝXœÝ]]KšY
+JH^Y\œËœÙ]
+ÝXœÝ]]KšYÝXœÝ]]JNÃBˆCBˆ™]\›ˆË‹‹œ^Y\œË˜[Y\Ê
+WNÃBˆNÃBˆÛÛœÝÛØ[Ñ›Ü”ÚYHH
+X[RYˆÝš[™ËÛØ[Îˆ[X™\ŠHOˆÃBˆÛÛœÝÛXˆHÙ]ÛXŠØ\™Y\‹X[RY
+NÃBˆÛÛœÝHHX[RYOOHÛYKšYÈÛYVHˆ]Ø^VNÃBˆÛÛœÝ]™[ÎˆX]Ú]™[×HH×NÃBˆÛÛœÝÚYTÝXœÈHÝXœÝ]][ÛœÑ›Ü•X[JX[RY
+NÃBˆÛÛœÝ\X\˜[˜Ù\ÈH™]ÈX\Ýš[™ËÈ^Y\Žˆ^Y\ŽÈZ[]\Îˆ[X™\ˆOŠ
+NÃBˆÛÛœÝX]Ú\˜][ÛˆH]™T™\Ý[È]™T™\Ý[›Z[]HˆLÃBˆ›Üˆ
+ÛÛœÝ^Y\ˆÙˆJH\X\˜[˜Ù\ËœÙ]
+^Y\‹šYÈ^Y\‹Z[]\ÎˆX]Ú\˜][ÛˆJNÃBˆÛÛœÝ\ÛZ\ÜØ[Z[]\ÈH™]ÈX\
+
+]™T™\Ý[Ë™]™[ÈÏÈ×JK™š[\Š
+]™[
+HOˆ]™[\HOOHœ™YXØ\™ˆ	‰ˆ]™[˜ÛX’YOOHX[RY	‰ˆ]™[œ^Y\’Y
+K›X\
+
+]™[
+HOˆÙ]™[œ^Y\’YK]™[›Z[]WJJNÃBˆ›Üˆ
+ÛÛœÝÜ^Y\’YZ[]WHÙˆ\ÛZ\ÜØ[Z[]\ÊHÃBˆÛÛœÝ\ÛZ\ÜÙYH\X\˜[˜Ù\Ë™Ù]
+^Y\’Y
+NÃBˆYˆ
+\ÛZ\ÜÙY
+H\ÛZ\ÜÙY›Z[]\ÈHX]›X^
+X]›Z[Š\ÛZ\ÜÙY›Z[]\ËZ[]JJNÃBˆCBˆ›Üˆ
+ÛÛœÝÝXœÝ]][ÛˆÙˆÚYTÝXœÊHÃBˆÛÛœÝÝ]ÛÚ[™ÈH\X\˜[˜Ù\Ë™Ù]
+ÝXœÝ]][Û‹œ^Y\“Ù™’Y
+NÃBˆYˆ
+
+\ÛZ\ÜØ[Z[]\Ë™Ù]
+ÝXœÝ]][Û‹œ^Y\“Ù™’Y
+HÏÈ[™š[š]JHHÝXœÝ]][Û‹›Z[]JHÛÛ[YNÃBˆÛÛœÝ[˜ÛÛZ[™ÈH^Y\œÐžRYË™Ù]
+ÝXœÝ]][Û‹œ^Y\“Û’Y
+HÏÈØ\™Y\‹œ^Y\œË™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOHÝXœÝ]][Û‹œ^Y\“Û’Y
+NÃBˆYˆ
+Ý]ÛÚ[™ÊHÝ]ÛÚ[™Ë›Z[]\ÈHÝXœÝ]][Û‹›Z[]NÃBˆYˆ
+[˜ÛÛZ[™ÊH\X\˜[˜Ù\ËœÙ]
+[˜ÛÛZ[™ËšYÈ^Y\Žˆ[˜ÛÛZ[™ËZ[]\ÎˆX]Ú\˜][ÛˆHÝXœÝ]][Û‹›Z[]HJNÃBˆÛÛœÝÝ]ÛÚ[™Ô^Y\ˆHÝ]ÛÚ[™ÏËœ^Y\ŽÃBˆÛÛœÝ™X\ÛÛˆHœ™X\ÛÛˆˆ[ˆÝXœÝ]][Ûˆ	‰ˆ\[ÙˆÝXœÝ]][Û‹œ™X\ÛÛˆOOHœÝš[™ÈˆÈ0­È	ÜÝXœÝ]][Û‹œ™X\ÛÛ‹ÓÝÙ\Ø\ÙJ
+_XˆˆŽÃBˆYˆ
+Ý]ÛÚ[™Ô^Y\ˆ	‰ˆ[˜ÛÛZ[™ÊH]™[Ëœ\Ú
+ÃBˆYˆ	Ùš^\™KšYKIÝX[RYK\ÝX‹IÜÝXœÝ]][Û‹›Z[]_KIÚ[˜ÛÛZ[™ËšYXBˆZ[]NˆÝXœÝ]][Û‹›Z[]KBˆ\NˆœÝXœÝ]][Ûˆ‹BˆÛX’YˆX[RYBˆ^Y\’Yˆ[˜ÛÛZ[™ËšYBˆ^Y\“˜[YNˆ[˜ÛÛZ[™Ë›˜[YKBˆ^Y\“Ù™’YˆÝ]ÛÚ[™Ô^Y\‹šYBˆ\ØÜš\[ÛŽˆ	ÛÝ]ÛÚ[™Ô^Y\‹›˜[Y_H™\XÙYžH	Ú[˜ÛÛZ[™Ë›˜[Y_IÜ™X\ÛÛŸK˜BˆJNÃBˆCBˆ›Üˆ
+ÛÛœÝÈ^Y\‹Z[]\ÈHÙˆ\X\˜[˜Ù\Ë˜[Y\Ê
+JHÃBˆYˆ
+Z[]\ÈH
+HÛÛ[YNÃBˆÛÛœÝX[TÝ[HH\ÐRPÛÛ›ÛYÛXŠØ\™Y\‹X[RY
+HÈÛX‹˜ZUXÝXÜÏËœÝ[HÏÈÛX‹™˜OËXÝXØ[Y[]HÏÈ”ÜÜÙ\ÜÚ[ÛˆˆˆØ\™Y\‹œÝ[NÃBˆÛÛœÝ™\ÜÒ[[œÚ]HH\ÐRPÛÛ›ÛYÛXŠØ\™Y\‹X[RY
+HÈÛX‹˜ZUXÝXÜÏËœ™\ÜÚ[™Ò[[œÚ]HÏÈMHˆØ\™Y\‹œ™\ÜÚ[™Ò[[œÚ]HÏÈMNÃBˆÛÛœÝÝ[Z[˜HHX]›X^
+X]›Z[ŠL^Y\‹˜]šX]\ÏËœÝ[Z[˜HÏÈMJJNÃBˆÛÛœÝX]ÚØYH
+Z[]\ÈÈL
+H
+ˆ
+Œ
+È
+X[TÝ[HOOH’YÚ™\ÜÈˆÈ™\ÜÒ[[œÚ]H
+ˆŒHˆ
+JH
+ˆ
+KŒHÝ[Z[˜H
+ˆŒMŠNÃBˆ^Y\‹˜ÛÛ™][ÛˆHX]›X^
+X]›Z[ŠL
+^Y\‹˜ÛÛ™][ÛˆÏÈL
+HHX]ÚØY
+JNÃBˆ\]T^Y\”™XÛÜ™
+^Y\‹ÛX‹šYÛX‹›˜[YKÛX‹˜ÛÝ[žKØ\™Y\‹œÙX\ÛÛ‹ÃBˆ\X\˜[˜Ù\ÎˆKBˆZ[]\ËBˆÛX[”ÚY]Îˆ
+X[RYOOHÛYKšYÈš^\™K˜]Ø^QÛØ[Èˆš^\™KšÛYQÛØ[ÊHOOH	‰ˆ
+^Y\‹œÜÚ][ÛˆOOH‘ÒÈˆ^Y\‹œÜÚ][ÛˆOOH‘QˆŠHÈHˆBˆJNÃBˆCBˆ›Üˆ
+][™^HÈ[™^ÛØ[ÎÈ[™^
+ÏHJHÃBˆÛÛœÝZ[]HHH
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆJNÃBˆÛÛœÝÛ‘šY[HÛ‘šY[]
+Z[]KKX[RY
+NÃBˆÛÛœÝÙZYÚYHÛ‘šY[›X\
+
+^Y\ŠHOˆ
+È^Y\‹ÙZYÚˆ
+^Y\‹œÜÚ][ÛˆOOH‘•ÑˆÈHˆ^Y\‹œÜÚ][ÛˆOOH“RQˆÈÈˆ^Y\‹œÜÚ][ÛˆOOH‘QˆˆÈKŒHˆŒLŠH
+ˆ
+ÍH
+È^Y\‹›Ý™\˜[ÈL
+HJJNÃBˆÛÛœÝÝ[HÙZYÚYœ™YXÙJ
+Ý[K][JHOˆÝ[H
+È][KÙZYÚ
+NÃBˆ]˜]ÈH˜[™ÛJ
+H
+ˆÝ[ÃBˆ]ØÛÜ™\ˆHÙZYÚYÌOËœ^Y\ŽÃBˆ›Üˆ
+ÛÛœÝ][HÙˆÙZYÚY
+HÈ˜]ÈOH][KÙZYÚÈYˆ
+˜]ÈH
+HÈØÛÜ™\ˆH][Kœ^Y\ŽÈœ™XZÎÈHCBˆYˆ
+\ØÛÜ™\ŠHÛÛ[YNÃBˆÛÛœÝ\ÜÚ\ÝÛÛHÛ‘šY[™š[\Š
+^Y\ŠHOˆ^Y\‹šYOOHØÛÜ™\ˆKšY	‰ˆ^Y\‹œÜÚ][ÛˆOOH‘ÒÈŠNÃBˆÛÛœÝ\ÜÚ\Ý\ˆH\ÜÚ\ÝÛÛ›[™Ý	‰ˆ˜[™ÛJ
+HÌˆÈ\ÜÚ\ÝÛÛÓX]™›ÛÜŠ˜[™ÛJ
+H
+ˆ\ÜÚ\ÝÛÛ›[™Ý
+WHˆ[™Yš[™YÃBˆÜ™Y]^Y\”Ý]\ÝXÊØÛÜ™\‹™ÛØ[È‹ÛX‹šYÛX‹›˜[YKÛX‹˜ÛÝ[žKØ\™Y\‹œÙX\ÛÛŠNÃBˆYˆ
+\ÜÚ\Ý\ŠHÜ™Y]^Y\”Ý]\ÝXÊ\ÜÚ\Ý\‹˜\ÜÚ\ÝÈ‹ÛX‹šYÛX‹›˜[YKÛX‹˜ÛÝ[žKØ\™Y\‹œÙX\ÛÛŠNÃBˆ]™[Ëœ\Ú
+ÃBˆYˆ	Ùš^\™KšYKIÝX[RYKYÛØ[IÚ[™^
+È_XBˆZ[]KBˆ\Nˆ™ÛØ[‹BˆÛX’YˆX[RYBˆ^Y\’YˆØÛÜ™\‹šYBˆ^Y\“˜[YNˆØÛÜ™\‹›˜[YKBˆ\ÜÚ\Ý^Y\’Yˆ\ÜÚ\Ý\ËšYBˆ\ÜÚ\Ý^Y\“˜[YNˆ\ÜÚ\Ý\Ë›˜[YKBˆˆX[RYOOHÛYKšYÈL
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆ
+Hˆˆ
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆ
+KBˆNˆ
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆLÊKBˆ\ØÜš\[ÛŽˆ\ÜÚ\Ý\ˆÈÛØ[H	ÜØÛÜ™\‹›˜[Y_Hš[š\Ú\ÈH[Ý™HÜ™X]YžH	Ø\ÜÚ\Ý\‹›˜[Y_K˜ˆÛØ[H	ÜØÛÜ™\‹›˜[Y_Hš[™ÈH™]˜BˆJNÃBˆCBˆYˆ
+K›[™Ý	‰ˆ˜[™ÛJ
+HÍÊHÃBˆÛÛœÝØ\™Z[]HH
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆÎJNÃBˆÛÛœÝØ\™Ø[™Y]\ÈHÛ‘šY[]
+Ø\™Z[]KKX[RY
+K™š[\Š
+^Y\ŠHOˆ^Y\‹œÜÚ][ÛˆOOH‘Qˆˆ^Y\‹œÜÚ][ÛˆOOH“RQŠNÃBˆÛÛœÝ^Y\ˆHØ\™Ø[™Y]\ÖÓX]™›ÛÜŠ˜[™ÛJ
+H
+ˆØ\™Ø[™Y]\Ë›[™Ý
+WNÃBˆYˆ
+^Y\ŠH]™[Ëœ\Ú
+ÈYˆ	Ùš^\™KšYKIÝX[RYK^Y[ÝØZ[]NˆØ\™Z[]K\NˆžY[ÝËXØ\™‹ÛX’YˆX[RY^Y\’Yˆ^Y\‹šY^Y\“˜[YNˆ^Y\‹›˜[YKˆŒ
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆŒJKNˆN
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆJK\ØÜš\[ÛŽˆY[ÝÈØ\™0­È	Ü^Y\‹›˜[Y_XJNÃBˆCBˆÛÛœÝÙ\ÛX[”ÚY]H
+X[RYOOHÛYKšYÈš^\™K˜]Ø^QÛØ[Èˆš^\™KšÛYQÛØ[ÊHOOHÃBˆ›Üˆ
+ÛÛœÝÈ^Y\‹Z[]\ÈHÙˆ\X\˜[˜Ù\Ë˜[Y\Ê
+JHÃBˆYˆ
+Z[]\ÈH
+HÛÛ[YNÃBˆÛÛœÝÛØ[ÔØÛÜ™YH]™[Ë™š[\Š
+]™[
+HOˆ]™[\HOOH™ÛØ[ˆ	‰ˆ]™[œ^Y\’YOOH^Y\‹šY
+K›[™ÝÃBˆÛÛœÝ\ÜÚ\ÝÓXYHH]™[Ë™š[\Š
+]™[
+HOˆ]™[\HOOH™ÛØ[ˆ	‰ˆ]™[˜\ÜÚ\Ý^Y\’YOOH^Y\‹šY
+K›[™ÝÃBˆÛÛœÝÛX[”ÚY]HÙ\ÛX[”ÚY]	‰ˆ
+^Y\‹œÜÚ][ÛˆOOH‘ÒÈˆ^Y\‹œÜÚ][ÛˆOOH‘QˆŠHÈHˆÃBˆ^T^Y\“X]ÚÛÛ˜XÝ›Û\Ù\ÊØ\™Y\‹ÛX‹^Y\‹š^\™K™]KKÛØ[ÔØÛÜ™Y\ÜÚ\ÝÓXYKÛX[”ÚY]
+NÃBˆCBˆ™]\›ˆ]™[ÎÃBˆNÃBƒBˆYˆ
+]™T™\Ý[
+HÃBˆËÈ™XÛÜ™^Y\ˆZ[]\È[™\X\˜[˜Ù\È›ÝYÚHØ[YH]\ÙYžHH]ZXÚË\Ú[HX]ÚBˆËÈ[ˆÜ™Y]ÛØ[Èœ›ÛHH^XÝ]™H[Y[[™H]›ÙXÙYHš[˜[ØÛÜ™KƒBˆÛØ[Ñ›Ü”ÚYJÛYKšY
+NÃBˆÛØ[Ñ›Ü”ÚYJ]Ø^KšY
+NÃBˆ›Üˆ
+ÛÛœÝ]™[Ùˆ]™T™\Ý[™]™[ÊHÃBˆYˆ
+]™[\HOOH™ÛØ[ˆY]™[œ^Y\’YY]™[˜ÛX’Y
+HÛÛ[YNÃBˆÛÛœÝØÛÜ™\ˆH^Y\œÐžRYË™Ù]
+]™[œ^Y\’Y
+HÏÈØ\™Y\‹œ^Y\œË™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOH]™[œ^Y\’Y
+NÃBˆÛÛœÝÛXˆHØ\™Y\‹˜ÛXœË™š[™
+
+Ø[™Y]JHOˆØ[™Y]KšYOOH]™[˜ÛX’Y
+NÃBˆYˆ
+ØÛÜ™\ˆ	‰ˆÛXŠHÜ™Y]^Y\”Ý]\ÝXÊØÛÜ™\‹™ÛØ[È‹ÛX‹šYÛX‹›˜[YKÛX‹˜ÛÝ[žKØ\™Y\‹œÙX\ÛÛŠNÃBˆÛÛœÝ\ÜÚ\Ý\ˆH]™[˜\ÜÚ\Ý^Y\’YÈ^Y\œÐžRYË™Ù]
+]™[˜\ÜÚ\Ý^Y\’Y
+HÏÈØ\™Y\‹œ^Y\œË™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOH]™[˜\ÜÚ\Ý^Y\’Y
+Hˆ[ÃBˆYˆ
+\ÜÚ\Ý\ˆ	‰ˆÛXŠHÜ™Y]^Y\”Ý]\ÝXÊ\ÜÚ\Ý\‹˜\ÜÚ\ÝÈ‹ÛX‹šYÛX‹›˜[YKÛX‹˜ÛÝ[žKØ\™Y\‹œÙX\ÛÛŠNÃBˆCBˆ™]\›ˆÈ]™[ÎˆÝXÝ\™YÛÛ™J]™T™\Ý[™]™[ÊKÝ]ÎˆÝXÝ\™YÛÛ™J]™T™\Ý[œÝ]ÊHNÃBˆCBƒBˆÛÛœÝ]™[ÈHÃBˆ‹‹™ÛØ[Ñ›Ü”ÚYJÛYKšYš^\™KšÛYQÛØ[ÈÏÈ
+KBˆ‹‹™ÛØ[Ñ›Ü”ÚYJ]Ø^KšYš^\™K˜]Ø^QÛØ[ÈÏÈ
+KBˆ‹‹Š\Ù\’\Ô^Z[™È	‰ˆX[˜YÙ[Y[[ˆ	‰ˆX[˜YÙ[Y[[‹œÙXÛÛ™[‘\™XÝ]™HOOH˜[[˜ÙYˆÈÞÈYˆ	Ùš^\™KšYKIØØ\™Y\‹˜ÛX’YKY\™XÝ]™XZ[]NˆK\NˆXÝXØ[XÚ[™ÙHˆ\ÈÛÛœÝÛX’YˆØ\™Y\‹˜ÛX’Y\ØÜš\[ÛŽˆ[‹][YH[œÝXÝ[Ûˆ0­È	ÛX[˜YÙ[Y[[‹œÙXÛÛ™[‘\™XÝ]™_K˜WHˆ×JKBˆÈYˆ	Ùš^\™KšYKZ[‹][YXZ[]NˆK\Nˆš[‹][YHˆ\ÈÛÛœÝÛX’Yˆ[\ØÜš\[ÛŽˆ’[‹][YHˆKBˆÈYˆ	Ùš^\™KšYKY[][YXZ[]NˆL\Nˆ™[][YHˆ\ÈÛÛœÝÛX’Yˆ[\ØÜš\[ÛŽˆ‘[][YHˆKBˆKœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆÃBˆYˆ
+š\œÝ›Z[]HOOHÙXÛÛ™›Z[]JH™]\›ˆš\œÝ›Z[]HHÙXÛÛ™›Z[]NÃBˆÛÛœÝš[Üš]HH
+\NˆX]Ú]™[\JHOˆ\HOOH™ÛØ[ˆ\HOOHžY[ÝËXØ\™ˆ\HOOHœ™YXØ\™ˆ\HOOHš[š\žHˆÈˆ\HOOHš[‹][YHˆÈHˆ\HOOHXÝXØ[XÚ[™ÙHˆÈˆˆ\HOOHœÝXœÝ]][ÛˆˆÈÈˆÃBˆ™]\›ˆš[Üš]Jš\œÝ\JHHš[Üš]JÙXÛÛ™\JNÃBˆJNÃBˆÛÛœÝÙ]YXÙQY™™XÝÈH™]ÈX\
+ÚÛYK]Ø^WK›X\
+
+ÛXŠHOˆØÛX‹šYÙ]Ù]YXÙSX]ÚY™™XÝÊØ\™Y\‹ÛX‹šY^Y\œÐžPÛX‹^Y\œÐžRY
+WJJNÃBˆÛÛœÝÛYTÙ]YXÙPY\ÝY[HÙ]YXÙQY™™XÝË™Ù]
+ÛYKšY
+HK˜]XÚÚ[™ÖÈHÙ]YXÙQY™™XÝË™Ù]
+]Ø^KšY
+HK™Y™[™[™ÖÎÃBˆÛÛœÝ]Ø^TÙ]YXÙPY\ÝY[HÙ]YXÙQY™™XÝË™Ù]
+]Ø^KšY
+HK˜]XÚÚ[™ÖÈHÙ]YXÙQY™™XÝË™Ù]
+ÛYKšY
+HK™Y™[™[™ÖÎÃBˆÛÛœÝÝ][™HH
+ÛØ[Îˆ[X™\‹ÐY\ÝY[ˆ[X™\ŠNˆX]ÚX[TÝ]ÈOˆÃBˆÛÛœÝÚÝÈHÛØ[È
+ÈÈ
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆJNÃBˆÛÛœÝÚÝÓÛ•\™Ù]HX]›Z[ŠÚÝËÛØ[È
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆJJNÃBˆÛÛœÝ^XÝYÛØ[ÈHX]œ›Ý[™
+X]›X^
+ŒL‹ÛØ[È
+ˆÌˆ
+ÈÚÝÓÛ•\™Ù]
+ˆŒN
+È˜[™ÛJ
+H
+ˆˆ
+ÈÐY\ÝY[
+H
+ˆL
+HÈLÃBˆ™]\›ˆÈÚÝËÚÝÓÛ•\™Ù]ÜÜÙ\ÜÚ[ÛŽˆÛÜ›™\œÎˆˆ
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆJK^XÝYÛØ[ÈNÃBˆNÃBˆÛÛœÝÛYTÝ]ÈHÝ][™Jš^\™KšÛYQÛØ[ÈÏÈÛYTÙ]YXÙPY\ÝY[
+NÃBˆÛÛœÝ]Ø^TÝ]ÈHÝ][™Jš^\™K˜]Ø^QÛØ[ÈÏÈ]Ø^TÙ]YXÙPY\ÝY[
+NÃBˆÛYTÝ]ËœÜÜÙ\ÜÚ[ÛˆHX]›X^
+ÍX]›Z[Š‹
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆLÊJJNÃBˆ]Ø^TÝ]ËœÜÜÙ\ÜÚ[ÛˆHLHÛYTÝ]ËœÜÜÙ\ÜÚ[ÛŽÃBˆ™]\›ˆÈ]™[ËÝ]ÎˆÈÛYNˆÛYTÝ]Ë]Ø^Nˆ]Ø^TÝ]ÈHNÃBŸCBƒB™^Ü[˜Ý[Ûˆ\Ý[X]TÝY][PÛÛ[Y\˜ÚX[[˜ÛÛYJÝY][NˆÝY][K™\]][ÛŽˆ[X™\ŠHÃBˆÛÛœÝ[ˆH›Ü›X[^™Q˜XÚ[]T[ŠÝY][K™˜XÚ[]T[ŠNÃBˆÛÛœÝœ›ÛYÙVZY[HÈ“›Û™HŽˆÛXˆÝ\\œÝÜ™HŽˆÎ™\Ý]\˜[ˆWÍŒ”Ý\Ü\œÈ˜\ˆŽˆ×ÍÌÛXˆ]\Ù][HŽˆ—ÍŒNÃBˆÛÛœÝÝ[™œ›ÛYÙR[˜ÛÛYHHØš™XÝ˜[Y\ÊÝY][KœÝ[™œ›ÛYÙ\ÈÏÈßJKœ™YXÙJ
+Ý[Kœ›ÛYÙJHOˆÝ[H
+Èœ›ÛYÙVZY[Ùœ›ÛYÙWK
+NÃBˆÛÛœÝ˜\ÙHH
+ÝY][K˜Ø\”\šÓ]™[ÏÈ[X™\ŠÝY][K˜Ø\”\šÊJH
+ˆL
+ˆ˜XÚ[]T™]™[YQ˜XÝÜŠ[‹˜Ø\”\šÊCBˆ
+È
+ÝY][KœÝ\\œÝÜ™S]™[ÏÈ[X™\ŠÝY][KœÝ\\œÝÜ™JJH
+ˆ
+ˆ˜XÚ[]T™]™[YQ˜XÝÜŠ[‹œÝ\\œÝÜ™JCBˆ
+È
+ÝY][Kœ™\Ý]\˜[]™[ÏÈ[X™\ŠÝY][Kœ™\Ý]\˜[
+JH
+ˆLŒ
+ˆ˜XÚ[]T™]™[YQ˜XÝÜŠ[‹œ™\Ý]\˜[
+CBˆ
+È
+ÝY][KšÝ[]™[ÏÈ[X™\ŠÝY][KšÝ[
+JH
+ˆN
+ˆ˜XÚ[]T™]™[YQ˜XÝÜŠ[‹šÝ[
+CBˆ
+È
+ÝY][K™˜[–›Û™S]™[ÏÈ
+H
+ˆL
+ˆ˜XÚ[]T™]™[YQ˜XÝÜŠ[‹™˜[–›Û™JCBˆ
+È
+ÝY][K›]\Ù][S]™[ÏÈ
+H
+ˆL
+ˆ˜XÚ[]T™]™[YQ˜XÝÜŠ[‹›]\Ù][JCBˆ
+È
+ÝY][K˜[œÜÜX“]™[ÏÈ
+H
+ˆŒ
+ˆ˜XÚ[]T™]™[YQ˜XÝÜŠ[‹˜[œÜÜXŠCBˆ
+ÈÝ[™œ›ÛYÙR[˜ÛÛYCBˆ
+È
+ÝY][K›Y›Ø\™Ó]™[ÏÈ
+H
+ˆL
+ÈÝY][K˜›Þ\È
+ˆ
+ÍL
+È™\]][Ûˆ
+ˆKŒŠNÃBˆ™]\›ˆX]œ›Ý[™
+˜\ÙH
+ˆ
+H
+È™\]][ÛˆÈL
+JNÃBŸCBƒB™^Ü\HÛX‘š[˜[˜ÚX[›Ü™XØ\ÝYX\ˆHÃBˆYX\Žˆ[X™\ŽÃBˆ[˜ÛÛYNˆ[X™\ŽÃBˆ^[™]\™Nˆ[X™\ŽÃBˆ™]ˆ[X™\ŽÃBˆÛÜÚ[™Ð˜[[˜ÙNˆ[X™\ŽÃBˆÛÜÚ[™ÑXˆ[X™\ŽÃBŸNÃBƒB™[˜Ý[ÛˆÙYZÛSX[˜YÙ[Y[^\›Û
+Ø\™Y\ŽˆØ\™Y\‹ÛXŽˆÛXŠHÃBˆÛÛœÝÛÛ˜XÝHXØ\™Y\‹[™[\ÞYY	‰ˆØ\™Y\‹›X[˜YÙ\ÛÛ˜XÝË˜ÛX’YOOHÛX‹šYÈØ\™Y\‹›X[˜YÙ\ÛÛ˜XÝˆ[ÃBˆÛÛœÝÝY™ˆH
+ÛX‹œÝY™ˆÏÈ×JK™š[\Š
+\œÛÛŠHOˆXÛÛ˜XÝ\œÛÛ‹œ›ÛHOOH‘š\œÝUX[HX[˜YÙ\ˆŠNÃBˆ™]\›ˆË‹‹œÝY™‹‹‹ŠÛX‹˜›Ø\™ÏÈ×JWKœ™YXÙJ
+Ý[K\œÛÛŠHOˆÝ[H
+È\œÛÛ‹ØYÙK
+H
+È
+ÛÛ˜XÝËÙYZÛUØYÙHÏÈ
+NÃBŸCBƒB‹ÊŠƒBˆ
+ˆ[‹^YX\ˆ[›š[™È\Ý[X]H\Ú[™ÈHØ[YHØ]KÜÛœÛÜ‹ÝY][H\ÙY\Bˆ
+ˆ^\›Û[™X™\^[Y[[\È\ÈX]Ú^Hš[˜[˜ÙKˆ]\ÜÝ[Y\ÈHÛXƒBˆ
+ˆÙY\È]ÈÝ\œ™[XYÝYHXÙKÜ]XY˜XÚ[]Y\È[™ÜÛœÛÜˆ˜[YNÈ˜[œÙ™\ƒBˆ
+ˆ\Ú[™\ÜÈ[™™]È›Üœ›ÝÚ[™È\™H^ÛYYƒBˆ
+‹ÃB™^Ü[˜Ý[ÛˆÙ]ÛX‘š[˜[˜ÚX[›Ü™XØ\Ý
+Ø\™Y\ŽˆØ\™Y\‹ÛX’YHØ\™Y\‹˜ÛX’YÜš^›ÛˆHL
+NˆÛX‘š[˜[˜ÚX[›Ü™XØ\ÝYX\–×HÃBˆÛÛœÝÛXˆHØ\™Y\‹˜ÛXœË™š[™
+
+][JHOˆ][KšYOOHÛX’Y
+HÏÈÙ]ÛXŠØ\™Y\ŠNÃBˆÛÛœÝXYÝYHHXYÝYQYš[š][ÛŠÛX‹›XYÝYRY
+NÃBˆÛÛœÝX]Ú\ÈHXYÝYKœ›Ý[™ÎÃBˆÛÛœÝÛYSX]Ú\ÈHX]™›ÛÜŠX]Ú\ÈÈŠNÃBˆÛÛœÝX›HHÙ]X›JØ\™Y\‹ÛX‹›XYÝYRY
+NÃBˆÛÛœÝÜÚ][ÛˆHX]›X^
+KX›K™š[™[™^
+
+›ÝÊHOˆ›ÝË˜ÛX’YOOHÛX‹šY
+H
+ÈJNÃBˆÛÛœÝXÛÛ›Û^HHXYÝYQXÛÛ›Û^JXYÝYKY\ŠNÃBˆÛÛœÝ™\]][Û”ØØ[HHX]›X^
+Ì‹X]›Z[ŠKŒÎN
+ÈÛX‹œ™\]][ÛˆÈLJJNÃBˆÛÛœÝY\š]Ú\™HH
+XYÝYK˜ÛXœÈHÜÚ][ÛŠHÈX]›X^
+KXYÝYK˜ÛXœÈHJNÃBˆÛÛœÝœ›ØYØ\ÝHX]œ›Ý[™
+
+XÛÛ›Û^K˜[›X[œ›ØYØ\Ý
+ÈXÛÛ›Û^K˜[›X[Y\š]
+ˆY\š]Ú\™JH
+ˆ™\]][Û”ØØ[JNÃBˆÛÛœÝÜÛœÛÜœÚ\H
+ÛX‹œÜÛœÛÜÛÛ˜XÝÈÏÈ×JK™š[\Š
+ÛÛ˜XÝ
+HOˆÛÛ˜XÝžYX\œÔ™[XZ[š[™Èˆ
+Kœ™YXÙJ
+Ý[KÛÛ˜XÝ
+HOˆÝ[H
+ÈÛÛ˜XÝ˜[›X[
+HÛX‹œÜÛœÛÜ[›X[ÃBˆÛÛœÝØ]Q\Ý[X]HH\Ý[X]SX]Ú^QØ]JÛXŠNÃBˆÛÛœÝØ]HHØ]Q\Ý[X]K™Ø]H
+ˆÛYSX]Ú\ÎÃBˆÛÛœÝÛÛ[Y\˜ÚX[H\Ý[X]TÝY][PÛÛ[Y\˜ÚX[[˜ÛÛYJÛX‹œÝY][KÛX‹œ™\]][ÛŠH
+ˆÛYSX]Ú\ÎÃBˆÛÛœÝXÝ]™SØ[œÈH
+Ø\™Y\‹œ^Y\“Ø[œÈÏÈ×JK™š[\Š
+Ø[ŠHOˆØ[‹œÝ]\ÈOOHXÝ]™Hˆ	‰ˆ
+Ø[‹œ\™[ÛX’YOOHÛX‹šYØ[‹›Ø[ÛX’YOOHÛX‹šY
+JNÃBˆÛÛœÝ[˜ÛÛZ[™ÓØ[’YÈH™]ÈÙ]
+XÝ]™SØ[œË™š[\Š
+Ø[ŠHOˆØ[‹›Ø[ÛX’YOOHÛX‹šY
+K›X\
+
+Ø[ŠHOˆØ[‹œ^Y\’Y
+JNÃBˆÛÛœÝ^Y\•ØYÙ\ÈHØ\™Y\‹œ^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹˜ÛX’YOOHÛX‹šY	‰ˆZ[˜ÛÛZ[™ÓØ[’YËš\Ê^Y\‹šY
+JKœ™YXÙJ
+Ý[K^Y\ŠHOˆÝ[H
+È^Y\‹ØYÙK
+NÃBˆÛÛœÝØ[•ØYÙ\ÈHXÝ]™SØ[œËœ™YXÙJ
+Ý[KØ[ŠHOˆÃBˆÛÛœÝ^Y\ˆHØ\™Y\‹œ^Y\œË™š[™
+
+][JHOˆ][KšYOOHØ[‹œ^Y\’Y
+NÃBˆYˆ
+\^Y\ŠH™]\›ˆÝ[NÃBˆÛÛœÝÚ\™HHØ[‹ØYÙPÛÛšX][Û”\˜Ù[ÈLÃBˆ™]\›ˆÝ[H
+È^Y\‹ØYÙH
+ˆ
+Ø[‹›Ø[ÛX’YOOHÛX‹šYÈÚ\™HˆHHÚ\™JNÃBˆK
+NÃBˆÛÛœÝÝY™•ØYÙ\ÈHÙYZÛSX[˜YÙ[Y[^\›Û
+Ø\™Y\‹ÛXŠNÃBˆÛÛœÝ[›X[^\›ÛH
+^Y\•ØYÙ\È
+ÈØ[•ØYÙ\È
+ÈÝY™•ØYÙ\ÊH
+ˆX]Ú\ÎÃBˆÛÛœÝÛÛ˜XÝY^Y\œÈHØ\™Y\‹œ^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹˜ÛX’YOOHÛX‹šY	‰ˆ^Y\‹˜ÛÛ˜XÝ\›\ÏË˜ÛX’YOOHÛX‹šY
+NÃBˆÛÛœÝÈHÛX‹œÝY][NÃBˆÛÛœÝ\ÙY\\’ÛYSX]ÚHX]œ›Ý[™
+
+Bˆ
+Ë™Ü›Ý[™ÚÙY\[™Ó]™[ÏÈ
+H
+ˆMŒ
+È
+ËœÙXÝ\š]S]™[ÏÈ
+H
+ˆLŒBˆ
+È
+Ë˜[œÜÜX“]™[ÏÈ
+H
+ˆL
+È
+Ë˜Ø\”\šÓ]™[ÏÈ[X™\ŠË˜Ø\”\šÊJH
+ˆÌBˆ
+ÈËœ]Ú]X[]H
+ˆÌBˆ
+H
+ˆ
+Ë[™\™›ÛÜ’X][™ÈÈKŒNˆJJNÃBˆÛÛœÝ[›X[\ÙY\H\ÙY\\’ÛYSX]Ú
+ˆÛYSX]Ú\ÎÃBˆÛÛœÝÝ\[™ÖYX\ˆH[X™\ŠÙ]Ø[[™\‘]JØ\™Y\ŠKœÛXÙJ
+JH
+Œˆ
+ÈØ\™Y\‹œÙX\ÛÛˆHJNÃBˆÛÛœÝYX\œÈHX]›X^
+KX]›Z[ŠLX]™›ÛÜŠÜš^›ÛŠJJNÃBˆ]˜[[˜ÙHHÛX‹˜˜[[˜ÙNÃBˆ]XHÛX‹™XÃBˆÛÛœÝØÚY[Y˜[œÙ™\Ø\Ú™]ÙY[ˆH
+ÛX’YˆÝš[™ËYX\”Ý\ˆÝš[™ËYX\‘[™ˆÝš[™ËÚYNˆ˜^Y\ˆˆœÙ[\ˆŠHOˆ
+Ø\™Y\‹˜[œÙ™\’[œÝ[Y[ÈÏÈ×JCBˆ™š[\Š
+[ŠHOˆ
+ÚYHOOH˜^Y\ˆˆÈ[‹˜^Y\ÛX’Yˆ[‹œÙ[\ÛX’Y
+HOOHÛX’Y
+CBˆœ™YXÙJ
+Ý[K[ŠHOˆÃBˆ]YQ]HH[‹›™^YQ]NÃBˆ]™[XZ[š[™ÈH[‹š[œÝ[Y[Ô™[XZ[š[™ÎÃBˆ]^[Y[ÈHÃBˆÚ[H
+™[XZ[š[™Èˆ	‰ˆYQ]HHYX\‘[™
+HÃBˆYˆ
+YQ]HHYX\”Ý\
+H^[Y[È
+ÏH™[XZ[š[™ÈOOHHÈ[‹™š[˜[[œÝ[Y[[[Ý[ˆ[‹š[œÝ[Y[[[Ý[ÃBˆ™[XZ[š[™ÈOHNÃBˆYQ]HHYØ[[™\‘^\ÊYQ]KÌ
+NÃBˆCBˆ™]\›ˆÝ[H
+È^[Y[ÎÃBˆK
+NÃBˆ™]\›ˆ\œ˜^K™œ›ÛJÈ[™ÝˆYX\œÈK
+Ë[™^
+HOˆÃBˆÛÛœÝ[™›][ÛˆHX]œÝÊKŒ‹[™^
+NÃBˆÛÛœÝØYÙR[™›][ÛˆHX]œÝÊKŒË[™^
+NÃBˆÛÛœÝYX\”Ý\H[™^OOHÈÙ]Ø[[™\‘]JØ\™Y\ŠHˆ	ÜÝ\[™ÖYX\ˆ
+È[™^KLKLXÃBˆÛÛœÝYX\‘[™H	ÜÝ\[™ÖYX\ˆ
+È[™^KLL‹LÌXÃBˆÛÛœÝØÚY[Y˜[œÙ™\’[˜ÛÛYHHØÚY[Y˜[œÙ™\Ø\Ú™]ÙY[ŠÛX‹šYYX\”Ý\YX\‘[™œÙ[\ˆŠNÃBˆÛÛœÝ[˜ÛÛYHHX]œ›Ý[™
+
+œ›ØYØ\Ý
+ÈÜÛœÛÜœÚ\
+ÈØ]H
+ÈÛÛ[Y\˜ÚX[
+H
+ˆ[™›][ÛŠH
+ÈØÚY[Y˜[œÙ™\’[˜ÛÛYNÃBˆ]™\^[Y[HÃBˆ›Üˆ
+]X]ÚHÈX]ÚX]Ú\È	‰ˆXˆÈX]Ú
+ÏHJHÃBˆÛÛœÝ^[Y[HX]›Z[ŠXX]œ›Ý[™
+XÈ
+JNÃBˆ™\^[Y[
+ÏH^[Y[ÃBˆXOH^[Y[ÃBˆCBˆÛÛœÝØÚY[Y˜[œÙ™\œÈHØÚY[Y˜[œÙ™\Ø\Ú™]ÙY[ŠÛX‹šYYX\”Ý\YX\‘[™˜^Y\ˆŠNÃBˆÛÛœÝÛÛ˜XÝÛÛ[Z]Y[ÈHÛÛ˜XÝY^Y\œËœ™YXÙJ
+Ý[K^Y\ŠHOˆÃBˆÛÛœÝ\›\ÈH^Y\‹˜ÛÛ˜XÝ\›\ÈNÃBˆYˆ
+[™^H^Y\‹˜ÛÛ˜XÝYX\œÊH™]\›ˆÝ[NÃBˆÛÛœÝ^XÝY\X\˜[˜ÙTÚ\™HH
+È›ÜÜXÝˆŒ‹›Ý][ÛŽˆ‹‘š\œÝX[HŽˆ[\Ü[ˆÎÝ\ŽˆŽHH\ÈÛÛœÝ
+VÜ^Y\‹˜ÛÛ˜XÝ›ÛHÏÈ”›Ý][Ûˆ—HÏÈŽÃBˆÛÛœÝ^XÝY\X\˜[˜Ù\ÈHX]Ú\È
+ˆ^XÝY\X\˜[˜ÙTÚ\™NÃBˆÛÛœÝ^XÝYÛØ[Ô\\X\˜[˜ÙHH^Y\‹œÜÚ][ÛˆOOH‘•ÑˆÈˆˆ^Y\‹œÜÚ][ÛˆOOH“RQˆÈŒMˆˆ^Y\‹œÜÚ][ÛˆOOH‘QˆˆÈŒHˆŒLŽÃBˆÛÛœÝ^XÝY\ÜÚ\ÝÔ\\X\˜[˜ÙHH^Y\‹œÜÚ][ÛˆOOH“RQˆÈŒŒˆˆ^Y\‹œÜÚ][ÛˆOOH‘•ÑˆÈŒNˆ^Y\‹œÜÚ][ÛˆOOH‘QˆˆÈŒÈˆŒMNÃBˆÛÛœÝ^XÝYÛX[”ÚY]Ô\\X\˜[˜ÙHH^Y\‹œÜÚ][ÛˆOOH‘ÒÈˆÈŒŽˆ^Y\‹œÜÚ][ÛˆOOH‘QˆˆÈŒŒˆˆÃBˆÛÛœÝX]Ú›Û\Ñ\Ý[X]HH^XÝY\X\˜[˜Ù\È
+ˆ
+Bˆ\›\Ë˜\X\˜[˜ÙP›Û\È
+È^XÝYÛØ[Ô\\X\˜[˜ÙH
+ˆ\›\Ë™ÛØ[›Û\ÃBˆ
+È^XÝY\ÜÚ\ÝÔ\\X\˜[˜ÙH
+ˆ\›\Ë˜\ÜÚ\Ý›Û\È
+È^XÝYÛX[”ÚY]Ô\\X\˜[˜ÙH
+ˆ\›\Ë˜ÛX[”ÚY]›Û\ÃBˆ
+NÃBˆÛÛœÝÞX[T^[Y[H\›\Ë›ÞX[TZY›ÝYÚÙX\ÛÛˆØ\™Y\‹œÙX\ÛÛˆ
+È[™^È\›\Ë›ÞX[P›Û\ÈˆÃBˆ™]\›ˆÝ[H
+ÈX]Ú›Û\Ñ\Ý[X]H
+ÈÞX[T^[Y[ÃBˆK
+NÃBˆÛÛœÝ^XÚ]ØYÙTš\ÙPY\ÝY[HÛÛ˜XÝY^Y\œËœ™YXÙJ
+Ý[K^Y\ŠHOˆÃBˆÛÛœÝ\›\ÈH^Y\‹˜ÛÛ˜XÝ\›\ÈNÃBˆYˆ
+[™^H[™^H^Y\‹˜ÛÛ˜XÝYX\œÈ\›\Ë˜[›X[ØYÙTš\ÙT\˜Ù[H
+H™]\›ˆÝ[NÃBˆÛÛœÝYX\œÕÚ]š\ÙHHX]›Z[Š[™^X]›X^
+^Y\‹˜ÛÛ˜XÝYX\œÈHJJNÃBˆ™]\›ˆÝ[H
+È^Y\‹ØYÙH
+ˆX]Ú\È
+ˆ
+X]œÝÊH
+È\›\Ë˜[›X[ØYÙTš\ÙT\˜Ù[ÈLYX\œÕÚ]š\ÙJHHØYÙR[™›][ÛŠNÃBˆK
+NÃBˆÛÛœÝ^[™]\™HHX]œ›Ý[™
+
+[›X[^\›Û
+ˆØYÙR[™›][ÛŠH
+È^XÚ]ØYÙTš\ÙPY\ÝY[
+ÈÛÛ˜XÝÛÛ[Z]Y[È
+È
+[›X[\ÙY\
+ˆ[™›][ÛŠH
+È™\^[Y[
+ÈØÚY[Y˜[œÙ™\œÊNÃBˆÛÛœÝ™]H[˜ÛÛYHH^[™]\™NÃBˆ˜[[˜ÙH
+ÏH™]ÃBˆ™]\›ˆÈYX\ŽˆÝ\[™ÖYX\ˆ
+È[™^[˜ÛÛYK^[™]\™K™]ÛÜÚ[™Ð˜[[˜ÙNˆ˜[[˜ÙKÛÜÚ[™ÑXˆXNÃBˆJNÃBŸCBƒB™^Ü\HÜ]XYÝXØÙ\ÜÚ[Û”ØÙ[˜\š[ÈHYÜ™YY\›\ÈˆŒÉH[›X[Ü›ÝÝŽÃB™^Ü\HÜ]XYÝXØÙ\ÜÚ[Û”ÙX\ÛÛˆHÃBˆÙX\ÛÛŽˆ[X™\ŽÃBˆYX\Žˆ[X™\ŽÃBˆÙ[š[Ü”Ü]XYˆ[X™\ŽÃBˆXØY[^P\œš]˜[ÎˆÈ^Y\’YˆÝš[™ÎÈYÙNˆ[X™\ŽÈÜÚ][ÛŽˆÜÚ][ÛŽÈÝ™\˜[ˆ[X™\ŽÈÝ[X[ˆ[X™\ˆV×NÃBˆ^\š[™ÐÛÛ˜XÝÎˆÈ^Y\’YˆÝš[™ÎÈYÙNˆ[X™\ŽÈÜÚ][ÛŽˆÜÚ][ÛŽÈÝ™\˜[ˆ[X™\ˆV×NÃBˆYÙZ[™ÐÛÜ™NˆÈ^Y\’YˆÝš[™ÎÈYÙNˆ[X™\ŽÈÜÚ][ÛŽˆÜÚ][ÛŽÈÝ™\˜[ˆ[X™\ŽÈÛÛ˜XÝYX\œÔ™[XZ[š[™Îˆ[X™\ˆV×NÃBˆÙYZÛUØYÙ\Îˆ[X™\ŽÃBˆ[›X[ØYÙ\Îˆ[X™\ŽÃBˆ^XÝYX]Ú›Û\Ù\Îˆ[X™\ŽÃBˆÞX[T^[Y[Îˆ[X™\ŽÃBˆ˜[œÙ™\’[œÝ[Y[Îˆ[X™\ŽÃBˆÛ›ÝÛÛÛ[Z]Y[Îˆ[X™\ŽÃBŸNÃBƒB‹ÊŠƒBˆ
+ˆš]™K\ÙX\ÛÛˆÜ]XY\[›š[™ÈšY]Ëˆ]›Ü™XØ\ÝÈÛ›HXÝ]™H^Y\ˆÛÛ˜XÝÃBˆ
+ˆ[™[™XYKXYÜ™YY˜[œÙ™\ˆØÚY[\ÎÈXØY[^H˜][™ÜÈ[™™[™]Ø[È\™H›ÝBˆ
+ˆ[™[Yˆ]\™HØYÙ\È\ÙHXXÚÚYÛ™Yš\ÙHÚ[HHÛÛ˜XÝ\ÈXÝ]™KÜƒBˆ
+ˆHÙ[XÝX›H›]ÉH[›š[™È\ÜÝ[\[Û‹ƒBˆ
+‹ÃB™^Ü[˜Ý[ÛˆÙ]Ü]XYÝXØÙ\ÜÚ[Û”[ŠØ\™Y\ŽˆØ\™Y\‹ÛX’YHØ\™Y\‹˜ÛX’YÜš^›ÛˆHKØÙ[˜\š[ÎˆÜ]XYÝXØÙ\ÜÚ[Û”ØÙ[˜\š[ÈHYÜ™YY\›\ÈŠNˆÜ]XYÝXØÙ\ÜÚ[Û”ÙX\ÛÛ–×HÃBˆÛÛœÝÛXˆHØ\™Y\‹˜ÛXœË™š[™
+
+][JHOˆ][KšYOOHÛX’Y
+HÏÈÙ]ÛXŠØ\™Y\ŠNÃBˆÛÛœÝYX\œÈHX]›X^
+KX]›Z[ŠKX]™›ÛÜŠÜš^›ÛŠJJNÃBˆÛÛœÝ›ÜÝ\ˆHØ\™Y\‹œ^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹˜ÛX’YOOHÛX‹šY	‰ˆ\^Y\‹œ™]\™Y
+NÃBˆÛÛœÝ[˜ÛÛZ[™ÓØ[œÈH
+Ø\™Y\‹œ^Y\“Ø[œÈÏÈ×JK™š[\Š
+Ø[ŠHOˆØ[‹œÝ]\ÈOOHXÝ]™Hˆ	‰ˆØ[‹›Ø[ÛX’YOOHÛX‹šY
+NÃBˆÛÛœÝ˜[œÙ™\”[œÈH
+Ø\™Y\‹˜[œÙ™\’[œÝ[Y[ÈÏÈ×JK™š[\Š
+[ŠHOˆ[‹˜^Y\ÛX’YOOHÛX‹šY	‰ˆ[‹š[œÝ[Y[Ô™[XZ[š[™Èˆ
+NÃBˆ™]\›ˆ\œ˜^K™œ›ÛJÈ[™ÝˆYX\œÈK
+ËÙ™œÙ]
+HOˆÃBˆÛÛœÝÙX\ÛÛˆHØ\™Y\‹œÙX\ÛÛˆ
+ÈÙ™œÙ]ÃBˆÛÛœÝÝ\YX\ˆHŒˆ
+ÈÙX\ÛÛˆHNÃBˆÛÛœÝÙX\ÛÛ”Ý\H	ÜÝ\YX\ŸKLËLXÃBˆÛÛœÝÙX\ÛÛ‘[™H	ÜÝ\YX\ˆ
+È_KL‹LÌÃBˆÛÛœÝÛÛ˜XÝY^Y\œÈH›ÜÝ\‹™š[\Š
+^Y\ŠHOˆ^Y\‹˜ÛÛ˜XÝYX\œÈˆÙ™œÙ]
+NÃBˆÛÛœÝÙYZÛUØYÙ\ÈHÛÛ˜XÝY^Y\œËœ™YXÙJ
+Ý[K^Y\ŠHOˆÃBˆÛÛœÝ\›\ÈH^Y\‹˜ÛÛ˜XÝ\›\ÏË˜ÛX’YOOHÛX‹šYÈ^Y\‹˜ÛÛ˜XÝ\›\Èˆ[ÃBˆÛÛœÝ][\Y\ˆHØÙ[˜\š[ÈOOHŒÉH[›X[Ü›ÝÝƒBˆÈX]œÝÊKŒËÙ™œÙ]
+CBˆˆ\›\ÃBˆÈX]œÝÊH
+È\›\Ë˜[›X[ØYÙTš\ÙT\˜Ù[ÈLX]›Z[ŠÙ™œÙ]X]›X^
+^Y\‹˜ÛÛ˜XÝYX\œÈHJJJCBˆˆX]œÝÊKŒËÙ™œÙ]
+NÃBˆÛÛœÝØ[ˆHÙ™œÙ]OOHÈ
+Ø\™Y\‹œ^Y\“Ø[œÈÏÈ×JK™š[™
+
+][JHOˆ][Kœ^Y\’YOOH^Y\‹šY	‰ˆ][KœÝ]\ÈOOHXÝ]™HŠHˆ[™Yš[™YÃBˆÛÛœÝÚ\™HHØ[Ëœ\™[ÛX’YOOHÛX‹šYÈ
+LHØ[‹ØYÙPÛÛšX][Û”\˜Ù[
+HÈLˆNÃBˆ™]\›ˆÝ[H
+È^Y\‹ØYÙH
+ˆ][\Y\ˆ
+ˆÚ\™NÃBˆK
+H
+È
+Ù™œÙ]OOHÈ[˜ÛÛZ[™ÓØ[œËœ™YXÙJ
+Ý[KØ[ŠHOˆÃBˆÛÛœÝ^Y\ˆHØ\™Y\‹œ^Y\œË™š[™
+
+][JHOˆ][KšYOOHØ[‹œ^Y\’Y
+NÃBˆ™]\›ˆÝ[H
+È
+^Y\Ë˜ÛÛ˜XÝYX\œÈÈ^Y\‹ØYÙH
+ˆØ[‹ØYÙPÛÛšX][Û”\˜Ù[ÈLˆ
+NÃBˆK
+Hˆ
+NÃBˆÛÛœÝ^XÝY\X\˜[˜Ù\ÔÚ\™HH
+^Y\Žˆ^Y\ŠHOˆ
+È›ÜÜXÝˆŒ‹›Ý][ÛŽˆ‹‘š\œÝX[HŽˆ[\Ü[ˆÎÝ\ŽˆŽHH\ÈÛÛœÝ
+VÜ^Y\‹˜ÛÛ˜XÝ›ÛHÏÈ”›Ý][Ûˆ—HÏÈŽÃBˆÛÛœÝXÝ]™U\›\ÈHÛÛ˜XÝY^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹˜ÛÛ˜XÝ\›\ÏË˜ÛX’YOOHÛX‹šY
+NÃBˆÛÛœÝ^XÝYX]Ú›Û\Ù\ÈHXÝ]™U\›\Ëœ™YXÙJ
+Ý[K^Y\ŠHOˆÃBˆÛÛœÝ\›\ÈH^Y\‹˜ÛÛ˜XÝ\›\ÈNÃBˆÛÛœÝ\X\˜[˜Ù\ÈHXYÝYQYš[š][ÛŠÛX‹›XYÝYRY
+Kœ›Ý[™È
+ˆ^XÝY\X\˜[˜Ù\ÔÚ\™J^Y\ŠNÃBˆÛÛœÝÛØ[˜]HH^Y\‹œÜÚ][ÛˆOOH‘•ÑˆÈˆˆ^Y\‹œÜÚ][ÛˆOOH“RQˆÈŒMˆˆ^Y\‹œÜÚ][ÛˆOOH‘QˆˆÈŒHˆŒLŽÃBˆÛÛœÝ\ÜÚ\Ý˜]HH^Y\‹œÜÚ][ÛˆOOH“RQˆÈŒŒˆˆ^Y\‹œÜÚ][ÛˆOOH‘•ÑˆÈŒNˆ^Y\‹œÜÚ][ÛˆOOH‘QˆˆÈŒÈˆŒMNÃBˆÛÛœÝÛX[”ÚY]˜]HH^Y\‹œÜÚ][ÛˆOOH‘ÒÈˆÈŒŽˆ^Y\‹œÜÚ][ÛˆOOH‘QˆˆÈŒŒˆˆÃBˆ™]\›ˆÝ[H
+È\X\˜[˜Ù\È
+ˆ
+\›\Ë˜\X\˜[˜ÙP›Û\È
+ÈÛØ[˜]H
+ˆ\›\Ë™ÛØ[›Û\È
+È\ÜÚ\Ý˜]H
+ˆ\›\Ë˜\ÜÚ\Ý›Û\È
+ÈÛX[”ÚY]˜]H
+ˆ\›\Ë˜ÛX[”ÚY]›Û\ÊNÃBˆK
+NÃBˆÛÛœÝÞX[T^[Y[ÈHXÝ]™U\›\Ëœ™YXÙJ
+Ý[K^Y\ŠHOˆ^Y\‹˜ÛÛ˜XÝ\›\ÈK›ÞX[TZY›ÝYÚÙX\ÛÛˆÙX\ÛÛˆÈÝ[H
+È^Y\‹˜ÛÛ˜XÝ\›\ÈK›ÞX[P›Û\ÈˆÝ[K
+NÃBˆÛÛœÝ˜[œÙ™\’[œÝ[Y[ÈH˜[œÙ™\”[œËœ™YXÙJ
+Ý[K[ŠHOˆÃBˆ]YQ]HH[‹›™^YQ]NÃBˆ]™[XZ[š[™ÈH[‹š[œÝ[Y[Ô™[XZ[š[™ÎÃBˆ][[Ý[HÃBˆÚ[H
+™[XZ[š[™Èˆ	‰ˆYQ]HHÙX\ÛÛ‘[™
+HÃBˆYˆ
+YQ]HHÙX\ÛÛ”Ý\Ù™œÙ]OOH	‰ˆYQ]HÙX\ÛÛ”Ý\
+H[[Ý[
+ÏH™[XZ[š[™ÈOOHHÈ[‹™š[˜[[œÝ[Y[[[Ý[ˆ[‹š[œÝ[Y[[[Ý[ÃBˆ™[XZ[š[™ÈOHNÃBˆYQ]HHYØ[[™\‘^\ÊYQ]KÌ
+NÃBˆCBˆ™]\›ˆÝ[H
+È[[Ý[ÃBˆK
+NÃBˆÛÛœÝXØY[^P\œš]˜[ÈHØ\™Y\‹œ^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹˜ÛX’YOOHÛX‹šY	‰ˆ\^Y\‹œ™]\™Y	‰ˆ^Y\‹˜YÙHMˆ	‰ˆ^Y\‹˜YÙH
+ÈÙ™œÙ]HMˆ	‰ˆ^Y\‹˜YÙH
+ÈÙ™œÙ]ŒJCBˆ›X\
+
+^Y\ŠHOˆ
+È^Y\’Yˆ^Y\‹šYYÙNˆ^Y\‹˜YÙH
+ÈÙ™œÙ]ÜÚ][ÛŽˆ^Y\‹œÜÚ][Û‹Ý™\˜[ˆ^Y\‹›Ý™\˜[Ý[X[ˆ^Y\‹œÝ[X[JJCBˆœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆÙXÛÛ™œÝ[X[Hš\œÝœÝ[X[š\œÝ˜YÙHHÙXÛÛ™˜YÙJNÃBˆÛÛœÝ^\š[™ÐÛÛ˜XÝÈH›ÜÝ\‹™š[\Š
+^Y\ŠHOˆ^Y\‹˜YÙH
+ÈÙ™œÙ]HMˆ	‰ˆ^Y\‹˜ÛÛ˜XÝYX\œÈHÙ™œÙ]HH	‰ˆ^Y\‹˜ÛÛ˜XÝYX\œÈHÙ™œÙ]H
+CBˆ›X\
+
+^Y\ŠHOˆ
+È^Y\’Yˆ^Y\‹šYYÙNˆ^Y\‹˜YÙH
+ÈÙ™œÙ]ÜÚ][ÛŽˆ^Y\‹œÜÚ][Û‹Ý™\˜[ˆ^Y\‹›Ý™\˜[JJCBˆœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆš\œÝ˜YÙHHÙXÛÛ™˜YÙHÙXÛÛ™›Ý™\˜[Hš\œÝ›Ý™\˜[
+NÃBˆÛÛœÝYÙZ[™ÐÛÜ™HHÛÛ˜XÝY^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹˜YÙH
+ÈÙ™œÙ]HÌŠCBˆ›X\
+
+^Y\ŠHOˆ
+È^Y\’Yˆ^Y\‹šYYÙNˆ^Y\‹˜YÙH
+ÈÙ™œÙ]ÜÚ][ÛŽˆ^Y\‹œÜÚ][Û‹Ý™\˜[ˆ^Y\‹›Ý™\˜[ÛÛ˜XÝYX\œÔ™[XZ[š[™Îˆ^Y\‹˜ÛÛ˜XÝYX\œÈHÙ™œÙ]JJCBˆœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆÙXÛÛ™˜YÙHHš\œÝ˜YÙHÙXÛÛ™›Ý™\˜[Hš\œÝ›Ý™\˜[
+NÃBˆÛÛœÝ[›X[ØYÙ\ÈHX]œ›Ý[™
+ÙYZÛUØYÙ\È
+ˆLŠNÃBˆÛÛœÝ^XÝY›Û\ÐØ\ÚHX]œ›Ý[™
+^XÝYX]Ú›Û\Ù\ÊNÃBˆÛÛœÝÞX[PØ\ÚHX]œ›Ý[™
+ÞX[T^[Y[ÊNÃBˆ™]\›ˆÃBˆÙX\ÛÛ‹BˆYX\ŽˆÝ\YX\‹BˆÙ[š[Ü”Ü]XYˆÛÛ˜XÝY^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹˜YÙH
+ÈÙ™œÙ]HMŠK›[™Ý
+È
+Ù™œÙ]OOHÈ[˜ÛÛZ[™ÓØ[œË›[™Ýˆ
+KBˆXØY[^P\œš]˜[ËBˆ^\š[™ÐÛÛ˜XÝËBˆYÙZ[™ÐÛÜ™KBˆÙYZÛUØYÙ\ÎˆX]œ›Ý[™
+ÙYZÛUØYÙ\ÊKBˆ[›X[ØYÙ\ËBˆ^XÝYX]Ú›Û\Ù\Îˆ^XÝY›Û\ÐØ\ÚBˆÞX[T^[Y[ÎˆÞX[PØ\ÚBˆ˜[œÙ™\’[œÝ[Y[ËBˆÛ›ÝÛÛÛ[Z]Y[Îˆ[›X[ØYÙ\È
+È^XÝY›Û\ÐØ\Ú
+ÈÞX[PØ\Ú
+È˜[œÙ™\’[œÝ[Y[ËBˆNÃBˆJNÃBŸCBƒB™^Ü[˜Ý[Ûˆ^SX]Ú^JØ\™Y\ŽˆØ\™Y\‹ÙYYÎˆ[X™\‹X[˜YÙ[Y[[ÎˆX]Ú^SX[˜YÙ[Y[[‹]™T™\Ý[ÎˆXÝ]™SX[˜YÙYX]ÚÛÛ\]][Û“Ý™\œšYOÎˆÈÛÛ\]][ÛŽˆ›˜][Û˜[XÝ\ˆ˜ÛÛ[™[[XÝ\ŽÈÛÛ\]][Û”›Ý[™ˆ[X™\ŽÈÛÛ\]][Û“˜[YOÎˆÝš[™ÈJNˆØ\™Y\ˆÃBˆYˆ
+Ø\™Y\‹˜XÝ]™SX]Ú	‰ˆZ\ÓX[˜YÙYX]ÚÛÛ\]JØ\™Y\‹˜XÝ]™SX]Ú
+JH™]\›ˆØ\™Y\ŽÃBˆYˆ
+Ø\™Y\‹œ›Ý[™ˆÙ]ÙX\ÛÛ•ÙYZÐÛÝ[
+Ø\™Y\ŠJH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ™^ˆØ\™Y\ˆH›Ü›X[^™PØ\™Y\ŠØ\™Y\ŠNÃBˆÛÛœÝXÝ]™Qš^\™HH
+]™T™\Ý[Ë™š^\™RYÏÈØ\™Y\‹˜XÝ]™SX]ÚË™š^\™RY
+HÈÙ]Ø\™Y\‘š^\™JØ\™Y\‹]™T™\Ý[Ë™š^\™RYÏÈØ\™Y\‹˜XÝ]™SX]ÚK™š^\™RY
+Hˆ[ÃBˆÛÛœÝÝ\ÛÛ\]][ÛˆHÛÛ\]][Û“Ý™\œšYOË˜ÛÛ\]][ÛƒBˆÏÈ
+XÝ]™Qš^\™OË˜ÛÛ\]][ÛˆOOH›˜][Û˜[XÝ\ˆXÝ]™Qš^\™OË˜ÛÛ\]][ÛˆOOH˜ÛÛ[™[[XÝ\ˆÈXÝ]™Qš^\™K˜ÛÛ\]][Ûˆˆ[™Yš[™Y
+NÃBˆÛÛœÝÝ\›Ý[™HÛÛ\]][Û“Ý™\œšYOË˜ÛÛ\]][Û”›Ý[™BˆÏÈ
+XÝ]™Qš^\™OË˜ÛÛ\]][ÛˆOOH›˜][Û˜[XÝ\ˆXÝ]™Qš^\™OË˜ÛÛ\]][ÛˆOOH˜ÛÛ[™[[XÝ\ˆÈXÝ]™Qš^\™K˜ÛÛ\]][Û”›Ý[™ˆ[™Yš[™Y
+NÃBˆÛÛœÝÝ\ÛÛ\]][Û“˜[YHHÛÛ\]][Û“Ý™\œšYOË˜ÛÛ\]][Û“˜[YHÏÈXÝ]™Qš^\™OË˜ÛÛ\]][Û“˜[YNÃBˆÛÛœÝÝ\X]Ú^HHÝ\›Ý[™OOH[™Yš[™YÃBˆÛÛœÝÛY\ÝXÐÝ\X]Ú^HHÝ\X]Ú^H	‰ˆÝ\ÛÛ\]][ÛˆOOH›˜][Û˜[XÝ\ŽÃBˆÛÛœÝÛÛ[™[[Ý\X]Ú^HHÝ\X]Ú^H	‰ˆÝ\ÛÛ\]][ÛˆOOH˜ÛÛ[™[[XÝ\ŽÃBˆÛÛœÝX[˜YÙYÛX’YH™^[™[\ÞYYÈ[ˆ™^˜ÛX’YÃBˆÛÛœÝ^Y\œÐžRYH™]ÈX\
+™^œ^Y\œË›X\
+
+^Y\ŠHOˆÜ^Y\‹šY^Y\—JJNÃBˆÛÛœÝ^Y\œÐžPÛXˆH™]ÈX\Ýš[™Ë^Y\–×OŠ
+NÃBˆ›Üˆ
+ÛÛœÝ^Y\ˆÙˆ™^œ^Y\œÊHÃBˆYˆ
+\^Y\‹˜ÛX’Y
+HÛÛ[YNÃBˆÛÛœÝ›ÜÝ\ˆH^Y\œÐžPÛX‹™Ù]
+^Y\‹˜ÛX’Y
+HÏÈ×NÃBˆ›ÜÝ\‹œ\Ú
+^Y\ŠNÃBˆ^Y\œÐžPÛX‹œÙ]
+^Y\‹˜ÛX’Y›ÜÝ\ŠNÃBˆCBˆÛÛœÝ[š\šY\Ð]›Ý[™Ý\H™]ÈÙ]
+™^œ^Y\œË™š[\Š
+^Y\ŠHOˆ
+^Y\‹š[š\žUÙYZÜÔ™[XZ[š[™ÈÏÈ
+Hˆ
+K›X\
+
+^Y\ŠHOˆ^Y\‹šY
+JNÃBˆÛÛœÝÝ\Ü[œÚ[ÛœÐ]›Ý[™Ý\H™]ÈÙ]
+™^œ^Y\œË™š[\Š
+^Y\ŠHOˆ
+^Y\‹œÝ\Ü[œÚ[Û“X]Ú\Ô™[XZ[š[™ÈÏÈ
+Hˆ
+K›X\
+
+^Y\ŠHOˆ^Y\‹šY
+JNÃBˆÛÛœÝš^\™\ÈHÛY\ÝXÐÝ\X]Ú^CBˆÈ
+™^™ÛY\ÝXÐÝ\š^\™\ÈÏÈ×JK™š[\Š
+š^\™JHOˆš^\™K˜ÛÛ\]][Û”›Ý[™OOHÝ\›Ý[™	‰ˆYš^\™Kœ^YY
+CBˆˆÛÛ[™[[Ý\X]Ú^CBˆÈ
+™^˜ÛÛ[™[[š^\™\ÈÏÈ×JK™š[\Š
+š^\™JHOˆš^\™K˜ÛÛ\]][Û”›Ý[™OOHÝ\›Ý[™	‰ˆYš^\™Kœ^YY	‰ˆ
+Ý\ÛÛ\]][Û“˜[YHÈš^\™K˜ÛÛ\]][Û“˜[YHOOHÝ\ÛÛ\]][Û“˜[YHˆ
+™^˜ÛÛ[™[[ÛÛ\]][ÛœÈÏÈ×JK™š[™
+
+ÛÛ\]][ÛŠHOˆÛÛ\]][Û‹›˜[YHOOHš^\™K˜ÛÛ\]][Û“˜[YJOËœØÛÜHOOH›XYÝYKXÝ\ˆ	‰ˆ
+™^˜ÛÛ[™[[ÛÛ\]][ÛœÈÏÈ×JK™š[™
+
+ÛÛ\]][ÛŠHOˆÛÛ\]][Û‹›˜[YHOOHš^\™K˜ÛÛ\]][Û“˜[YJOËœØÛÜHOOH›ÝÙ\‹[XYÝYKXÝ\ŠJCBˆˆ™^™š^\™\Ë™š[\Š
+š^\™JHOˆš^\™Kœ›Ý[™OOH™^œ›Ý[™	‰ˆYš^\™Kœ^YY	‰ˆš^\™K˜ÛÛ\]][ÛˆOOH›˜][Û˜[XÝ\ŠNÃBˆYˆ
+Yš^\™\Ë›[™Ý
+H™]\›ˆ™^ÃBˆYˆ
+ÛÛ[™[[Ý\X]Ú^JHYÛÛ[™[[ÛÛ\]][Û”Ü]XYÊ™^œ^Y\œË™^˜ÛÛ[™[[ÛÛ\]][ÛœÈÏÈ×K™^˜ÛXœËË‹‹›™]ÈÙ]
+š^\™\Ë™›]X\
+
+š^\™JHOˆÙš^\™KšÛYPÛX’Yš^\™K˜]Ø^PÛX’YJJWJNÃBˆÙ]U˜[œÙ™\’[œÝ[Y[Ê™^š^\™\ÖÌK™]JNÃBˆÛÛœÝÚ[][][Û”ÙYYHÙYYÏÈ
+]K››ÝÊ
+HˆX]™›ÛÜŠX]œ˜[™ÛJ
+H
+ˆ™™™™™™™ŠJNÃBˆÛÛœÝ˜[™ÛHH˜[™ÛQœ›ÛJÚ[][][Û”ÙYY
+NÃBˆÛÛœÝ\Ù\‘š^\™HHX[˜YÙYÛX’YÈš^\™\Ë™š[™
+
+š^\™JHOˆš^\™KšÛYPÛX’YOOHX[˜YÙYÛX’Yš^\™K˜]Ø^PÛX’YOOHX[˜YÙYÛX’Y
+Hˆ[™Yš[™YÃBˆÛÛœÝ\YY[ˆH[™^›ÝÛ™\œÚ\Ø\™Y\ˆ	‰ˆX[˜YÙ[Y[[ˆ	‰ˆ\Ù\‘š^\™H	‰ˆ˜[Y]SX]Ú^SX[˜YÙ[Y[[Š™^X[˜YÙ[Y[[ŠHÈX[˜YÙ[Y[[ˆˆ[™Yš[™YÃBˆÛÛœÝ™\\˜][ÛˆHÙ]X]Ú™\\˜][ÛŠ™^
+NÃBˆÛÛœÝ\Ù\“ÜÛ™[H\Ù\‘š^\™HÈÙ]ÛXŠ™^\Ù\‘š^\™KšÛYPÛX’YOOH™^˜ÛX’YÈ\Ù\‘š^\™K˜]Ø^PÛX’Yˆ\Ù\‘š^\™KšÛYPÛX’Y
+Hˆ[ÃBˆÛÛœÝ\Ù\”Ý\[™ÖHH\Ù\‘š^\™HÈš^\™VJ™^™^˜ÛX’Y^Y\œÐžPÛX‹^Y\œÐžRY
+Hˆ×NÃBˆÛÛœÝ\Ù\“X]Ú\XÚ\[ÈH™]ÈÙ]
+\Ù\”Ý\[™ÖK›X\
+
+^Y\ŠHOˆ^Y\‹šY
+JNÃBˆÛÛœÝX][™Ô^Y\œÈH\Ù\”Ý\[™ÖK™š[\Š
+^Y\ŠHOˆ
+^Y\‹˜Ø\™Y\”Ý]ÏË˜\X\˜[˜Ù\ÈÏÈ
+HOOH
+NÃBˆÛÛœÝ\X\˜[˜ÙSZ[\ÝÛ™\ÈH\Ù\”Ý\[™ÖK™š[\Š
+^Y\ŠHOˆÍKNKNNKŽNWKš[˜ÛY\Ê^Y\‹˜Ø\™Y\”Ý]ÏË˜\X\˜[˜Ù\ÈÏÈ
+JK›X\
+
+^Y\ŠHOˆ
+È˜[YNˆ^Y\‹›˜[YKZ[\ÝÛ™Nˆ
+^Y\‹˜Ø\™Y\”Ý]ÏË˜\X\˜[˜Ù\ÈÏÈ
+H
+ÈHJJNÃBˆÛÛœÝ›Ý\ÎˆÝš[™Ö×HH×NÃBˆÛÛœÝRT™\Ý[ÎˆÈÛX’YˆÝš[™ÎÈ™\Ý[ˆÚ[ˆˆ™˜]Èˆ›ÜÜÈŽÈ]NˆÝš[™ÎÈÝ\[™Ô^Y\’YÎˆÝš[™Ö×HV×HH×NÃBˆ]\Ù\‘ÛØ[ÈHÃBˆ]ÜÛ™[ÛØ[ÈHÃBˆ›Üˆ
+ÛÛœÝš^\™HÙˆš^\™\ÊHÃBˆÛÛœÝÛYHHÙ]ÛXŠ™^š^\™KšÛYPÛX’Y
+NÃBˆÛÛœÝ]Ø^HHÙ]ÛXŠ™^š^\™K˜]Ø^PÛX’Y
+NÃBˆÛÛœÝÛYSX[˜YÙYH\ÓX[˜YÙYÛXŠ™^ÛYKšY
+NÃBˆÛÛœÝ]Ø^SX[˜YÙYH\ÓX[˜YÙYÛXŠ™^]Ø^KšY
+NÃBˆÛÛœÝÛYP˜\ÙTÝ[HHÛYSX[˜YÙYÈØY™Q›ÛÝ˜[Ý[J™^œÝ[JHˆÛYK™˜OËXÝXØ[Y[]HÏÈ”ÜÜÙ\ÜÚ[ÛˆŽÃBˆÛÛœÝ]Ø^P˜\ÙTÝ[HH]Ø^SX[˜YÙYÈØY™Q›ÛÝ˜[Ý[J™^œÝ[JHˆ]Ø^K™˜OËXÝXØ[Y[]HÏÈ”ÜÜÙ\ÜÚ[ÛˆŽÃBˆÛÛœÝÛYTÝ[HHÛYSX[˜YÙYÈØY™Q›ÛÝ˜[Ý[J™^œÝ[JHˆÙ[XÝRSX[˜YÙ\”Ý[JÛYK]Ø^P˜\ÙTÝ[K™^œÙX\ÛÛ‹™^œ›Ý[™
+NÃBˆÛÛœÝ]Ø^TÝ[HH]Ø^SX[˜YÙYÈØY™Q›ÛÝ˜[Ý[J™^œÝ[JHˆÙ[XÝRSX[˜YÙ\”Ý[J]Ø^KÛYP˜\ÙTÝ[K™^œÙX\ÛÛ‹™^œ›Ý[™
+NÃBˆÛÛœÝ\Ù\•[ÈHš^\™KšYOOH\Ù\‘š^\™OËšYÈ\YY[ËX[U[Èˆ[™Yš[™YÃBˆÛÛœÝÛYVHHš^\™VJ™^ÛYKšY^Y\œÐžPÛX‹^Y\œÐžRY
+NÃBˆÛÛœÝ]Ø^VHHš^\™VJ™^]Ø^KšY^Y\œÐžPÛX‹^Y\œÐžRY
+NÃBˆÛÛœÝ]ZXÚÐRTÝXœÝ]][ÛœÈH™]ÈX\Ýš[™ËRSX[˜YÙYX]ÚÝXœÝ]][Û–×OŠ
+NÃBˆYˆ
+š^\™KšYOOH]™T™\Ý[Ë™š^\™RY
+HÃBˆYˆ
+\ÐRPÛÛ›ÛYÛXŠ™^ÛYKšY
+JH]ZXÚÐRTÝXœÝ]][ÛœËœÙ]
+ÛYKšYÚÛÜÙPRT]ZXÚÓX]ÚÝXœÝ]][ÛœÊ™^ÛYKšYÛYVK^Y\œÐžPÛXŠJNÃBˆYˆ
+\ÐRPÛÛ›ÛYÛXŠ™^]Ø^KšY
+JH]ZXÚÐRTÝXœÝ]][ÛœËœÙ]
+]Ø^KšYÚÛÜÙPRT]ZXÚÓX]ÚÝXœÝ]][ÛœÊ™^]Ø^KšY]Ø^VK^Y\œÐžPÛXŠJNÃBˆCBˆÛÛœÝÛYT[›™YÝXœÝ]][ÛœÈHÛYSX[˜YÙY	‰ˆš^\™KšYOOH\Ù\‘š^\™OËšY	‰ˆ[]™T™\Ý[BˆÈ\YY[ËœÝXœÝ]][ÛœÈÏÈ×CBˆˆ]ZXÚÐRTÝXœÝ]][ÛœË™Ù]
+ÛYKšY
+HÏÈ×NÃBˆÛÛœÝ]Ø^T[›™YÝXœÝ]][ÛœÈH]Ø^SX[˜YÙY	‰ˆš^\™KšYOOH\Ù\‘š^\™OËšY	‰ˆ[]™T™\Ý[BˆÈ\YY[ËœÝXœÝ]][ÛœÈÏÈ×CBˆˆ]ZXÚÐRTÝXœÝ]][ÛœË™Ù]
+]Ø^KšY
+HÏÈ×NÃBˆÛÛœÝÛYTÝXœÝ]][Û”ÝÙ\ˆHÙ]ÝXœÝ]][Û“X]ÚÝÙ\Ú[™ÙJÛYVKÛYT[›™YÝXœÝ]][ÛœË^Y\œÐžRYÙ]X]Ú˜]YÝYSØY
+™^ÛYKšYÛYTÝ[JJNÃBˆÛÛœÝ]Ø^TÝXœÝ]][Û”ÝÙ\ˆHÙ]ÝXœÝ]][Û“X]ÚÝÙ\Ú[™ÙJ]Ø^VK]Ø^T[›™YÝXœÝ]][ÛœË^Y\œÐžRYÙ]X]Ú˜]YÝYSØY
+™^]Ø^KšY]Ø^TÝ[JJNÃBˆÛÛœÝÛYP˜\ÙTÝÙ\ˆHÛX”ÝÙ\Š™^ÛYKšY^Y\œÐžPÛX‹^Y\œÐžRYYKÛYSX[˜YÙYÈ\Ù\•[Èˆ[™Yš[™Y
+NÃBˆÛÛœÝ]Ø^P˜\ÙTÝÙ\ˆHÛX”ÝÙ\Š™^]Ø^KšY^Y\œÐžPÛX‹^Y\œÐžRY˜[ÙK]Ø^SX[˜YÙYÈ\Ù\•[Èˆ[™Yš[™Y
+NÃBˆÛÛœÝÛYTÝÙ\•Ú]ÝXœÈHÛYP˜\ÙTÝÙ\ˆ
+ÈÛYTÝXœÝ]][Û”ÝÙ\ŽÃBˆÛÛœÝ]Ø^TÝÙ\•Ú]ÝXœÈH]Ø^P˜\ÙTÝÙ\ˆ
+È]Ø^TÝXœÝ]][Û”ÝÙ\ŽÃBˆ]ÛYTÝÙ\ˆHÛYTÝÙ\•Ú]ÝXœÈ
+ÈXÝXØ[X]ÚY\ÝY[
+™^ÛYKšYÛYTÝÙ\•Ú]ÝXœË]Ø^TÝÙ\•Ú]ÝXœÊNÃBˆ]]Ø^TÝÙ\ˆH]Ø^TÝÙ\•Ú]ÝXœÈ
+ÈXÝXØ[X]ÚY\ÝY[
+™^]Ø^KšY]Ø^TÝÙ\•Ú]ÝXœËÛYTÝÙ\•Ú]ÝXœÊNÃBˆÛYTÝÙ\ˆ
+ÏHXÝXØ[Ý[PY˜[YÙJÛYTÝ[K]Ø^TÝ[JNÃBˆ]Ø^TÝÙ\ˆ
+ÏHXÝXØ[Ý[PY˜[YÙJ]Ø^TÝ[KÛYTÝ[JNÃBˆÛÛœÝØÚÙY›Ý[™™\Ý[Hš^\™KšYOOH\Ù\‘š^\™OËšYÈ]™T™\Ý[Ë›Ý\‘š^\™T™\Ý[ÏË™š[™
+
+™\Ý[
+HOˆ™\Ý[™š^\™RYOOHš^\™KšY
+Hˆ[™Yš[™YÃBˆÛÛœÝÙ]YXÙQY™™XÝÈH™]ÈX\
+ÚÛYK]Ø^WK›X\
+
+ÛXŠHOˆØÛX‹šYÙ]Ù]YXÙSX]ÚY™™XÝÊ™^ÛX‹šY^Y\œÐžPÛX‹^Y\œÐžRY
+WJJNÃBˆÛÛœÝÛYTÙ]YXÙVÈHÙ]YXÙQY™™XÝË™Ù]
+ÛYKšY
+HK˜]XÚÚ[™ÖÈHÙ]YXÙQY™™XÝË™Ù]
+]Ø^KšY
+HK™Y™[™[™ÖÎÃBˆÛÛœÝ]Ø^TÙ]YXÙVÈHÙ]YXÙQY™™XÝË™Ù]
+]Ø^KšY
+HK˜]XÚÚ[™ÖÈHÙ]YXÙQY™™XÝË™Ù]
+ÛYKšY
+HK™Y™[™[™ÖÎÃBˆÛÛœÝ[•[YPY\ÝY[ÎˆÈÛX’YˆÝš[™ÎÈ\ØÜš\[ÛŽˆÝš[™ÈV×HH×NÃBˆYˆ
+ØÚÙY›Ý[™™\Ý[
+HÃBˆš^\™KšÛYQÛØ[ÈHØÚÙY›Ý[™™\Ý[šÛYQÛØ[ÎÃBˆš^\™K˜]Ø^QÛØ[ÈHØÚÙY›Ý[™™\Ý[˜]Ø^QÛØ[ÎÃBˆH[ÙHYˆ
+š^\™KšYOOH\Ù\‘š^\™OËšY	‰ˆ]™T™\Ý[Ë™š^\™RYOOHš^\™KšY	‰ˆ\ÓX[˜YÙYX]ÚÛÛ\]J]™T™\Ý[
+JHÃBˆš^\™KšÛYQÛØ[ÈH]™T™\Ý[šÛYQÛØ[ÎÃBˆš^\™K˜]Ø^QÛØ[ÈH]™T™\Ý[˜]Ø^QÛØ[ÎÃBˆH[ÙHÃBˆÛÛœÝš\œÝ[’ÛYQÛØ[ÈHÛØ[Ñ›ÜŠÛYTÝÙ\‹]Ø^TÝÙ\‹ŒN˜[™ÛKKÛYTÙ]YXÙVÊNÃBˆÛÛœÝš\œÝ[]Ø^QÛØ[ÈHÛØ[Ñ›ÜŠ]Ø^TÝÙ\‹ÛYTÝÙ\‹˜[™ÛKK]Ø^TÙ]YXÙVÊNÃBˆ›Üˆ
+ÛÛœÝÝX[KÜÛ™[ÜÛ™[Ý[KÛØ[Y™™\™[˜ÙWHÙˆÃBˆÚÛYK]Ø^K]Ø^TÝ[Kš\œÝ[’ÛYQÛØ[ÈHš\œÝ[]Ø^QÛØ[×KBˆØ]Ø^KÛYKÛYTÝ[Kš\œÝ[]Ø^QÛØ[ÈHš\œÝ[’ÛYQÛØ[×KBˆH\ÈÛÛœÝ
+HÃBˆYˆ
+Z\ÐRPÛÛ›ÛYÛXŠ™^X[KšY
+JHÛÛ[YNÃBˆÛÛœÝ\ØÜš\[ÛˆHY\RSX[˜YÙ\][•[YJ™^X[KšYÜÛ™[Ý[KÛØ[Y™™\™[˜ÙJNÃBˆYˆ
+\ØÜš\[ÛŠH[•[YPY\ÝY[Ëœ\Ú
+ÈÛX’YˆX[KšY\ØÜš\[ÛˆJNÃBˆCBˆÛÛœÝÛYTÙXÛÛ™Ý[HH\ÐRPÛÛ›ÛYÛXŠ™^ÛYKšY
+CBˆÈÛYK˜ZUXÝXÜÏËœÝ[HÏÈÛYK™˜OËXÝXØ[Y[]HÏÈÛYTÝ[CBˆˆØY™Q›ÛÝ˜[Ý[J™^œÝ[JNÃBˆÛÛœÝ]Ø^TÙXÛÛ™Ý[HH\ÐRPÛÛ›ÛYÛXŠ™^]Ø^KšY
+CBˆÈ]Ø^K˜ZUXÝXÜÏËœÝ[HÏÈ]Ø^K™˜OËXÝXØ[Y[]HÏÈ]Ø^TÝ[CBˆˆØY™Q›ÛÝ˜[Ý[J™^œÝ[JNÃBˆÛÛœÝÛYTÙXÛÛ™˜\ÙHHÛX”ÝÙ\Š™^ÛYKšY^Y\œÐžPÛX‹^Y\œÐžRYYKÛYSX[˜YÙYÈ\Ù\•[Èˆ[™Yš[™Y
+H
+ÈÛYTÝXœÝ]][Û”ÝÙ\ŽÃBˆÛÛœÝ]Ø^TÙXÛÛ™˜\ÙHHÛX”ÝÙ\Š™^]Ø^KšY^Y\œÐžPÛX‹^Y\œÐžRY˜[ÙK]Ø^SX[˜YÙYÈ\Ù\•[Èˆ[™Yš[™Y
+H
+È]Ø^TÝXœÝ]][Û”ÝÙ\ŽÃBˆ]ÛYTÙXÛÛ™ÝÙ\ˆHÛYTÙXÛÛ™˜\ÙH
+ÈXÝXØ[X]ÚY\ÝY[
+™^ÛYKšYÛYTÙXÛÛ™˜\ÙK]Ø^TÙXÛÛ™˜\ÙJNÃBˆ]]Ø^TÙXÛÛ™ÝÙ\ˆH]Ø^TÙXÛÛ™˜\ÙH
+ÈXÝXØ[X]ÚY\ÝY[
+™^]Ø^KšY]Ø^TÙXÛÛ™˜\ÙKÛYTÙXÛÛ™˜\ÙJNÃBˆÛYTÙXÛÛ™ÝÙ\ˆ
+ÏHXÝXØ[Ý[PY˜[YÙJÛYTÙXÛÛ™Ý[K]Ø^TÙXÛÛ™Ý[JNÃBˆ]Ø^TÙXÛÛ™ÝÙ\ˆ
+ÏHXÝXØ[Ý[PY˜[YÙJ]Ø^TÙXÛÛ™Ý[KÛYTÙXÛÛ™Ý[JNÃBˆÛÛœÝ\™XÝ]™QY™™XÝÈHš^\™KšYOOH\Ù\‘š^\™OËšY	‰ˆ\YY[ËœÙXÛÛ™[‘\™XÝ]™CBˆÈÙ]ÙXÛÛ™[‘\™XÝ]™QY™™XÝÊ™^\YY[‹œÙXÛÛ™[‘\™XÝ]™JCBˆˆÈ]XÚÎˆY™[˜ÙNˆNÃBˆÛÛœÝÙXÛÛ™[”ÝÙ\œÈHÙ]ÙXÛÛ™[“X]Ú\ÝÙ\œÊÛYTÙXÛÛ™ÝÙ\‹]Ø^TÙXÛÛ™ÝÙ\‹š^\™KšÛYPÛX’YOOH™^˜ÛX’Y\™XÝ]™QY™™XÝÊNÃBˆš^\™KšÛYQÛØ[ÈHš\œÝ[’ÛYQÛØ[ÃBˆ
+ÈÛØ[Ñ›ÜŠÙXÛÛ™[”ÝÙ\œËšÛYP]XÚËÙXÛÛ™[”ÝÙ\œË˜]Ø^QY™[˜ÙKŒN˜[™ÛKKÛYTÙ]YXÙVÊNÃBˆš^\™K˜]Ø^QÛØ[ÈHš\œÝ[]Ø^QÛØ[ÃBˆ
+ÈÛØ[Ñ›ÜŠÙXÛÛ™[”ÝÙ\œË˜]Ø^P]XÚËÙXÛÛ™[”ÝÙ\œËšÛYQY™[˜ÙK˜[™ÛKK]Ø^TÙ]YXÙVÊNÃBˆCBˆš^\™Kœ^YYHYNÃBˆYˆ
+Ý\X]Ú^H	‰ˆš^\™KšÛYQÛØ[ÈOOHš^\™K˜]Ø^QÛØ[ÊHÃBˆÛÛœÝÚÛÝÝ]H˜[™ÛQœ›ÛJÝX›TÙYY
+	ÜÚ[][][Û”ÙYYN‰Ùš^\™KšYNœÚÛÝÝ]
+JNÃBˆ]ÛYT[˜[Y\ÈHÃBˆ]]Ø^T[˜[Y\ÈHÃBˆÛÛœÝÚXÚÈH
+ÛX’YˆÝš[™ÊHOˆÃBˆÛÛœÝZÙ\œÈHš^\™VJ™^ÛX’Y^Y\œÐžPÛX‹^Y\œÐžRY
+NÃBˆÛÛœÝ]X[]HHZÙ\œË›[™ÝÈZÙ\œËœ™YXÙJ
+Ý[K^Y\ŠHOˆÝ[H
+È
+
+^Y\‹˜]šX]\ÏË™š[š\Ú[™ÈÏÈL
+H
+ˆH
+È
+^Y\‹˜]šX]\ÏË˜ÛÛ\ÜÝ\™HÏÈL
+H
+ˆMJK
+HÈZÙ\œË›[™ÝˆLÃBˆ™]\›ˆÚÛÝÝ]
+
+HŽH
+È
+]X[]HHL
+H
+ˆŒNÃBˆNÃBˆ›Üˆ
+]][\HÈ][\NÈ][\
+ÏHJHÃBˆYˆ
+ÚXÚÊš^\™KšÛYPÛX’Y
+JHÛYT[˜[Y\È
+ÏHNÃBˆYˆ
+ÚXÚÊš^\™K˜]Ø^PÛX’Y
+JH]Ø^T[˜[Y\È
+ÏHNÃBˆCBˆ]ÝY[‘X]HÃBˆÚ[H
+ÛYT[˜[Y\ÈOOH]Ø^T[˜[Y\È	‰ˆÝY[‘X]L
+HÃBˆYˆ
+ÚXÚÊš^\™KšÛYPÛX’Y
+JHÛYT[˜[Y\È
+ÏHNÃBˆYˆ
+ÚXÚÊš^\™K˜]Ø^PÛX’Y
+JH]Ø^T[˜[Y\È
+ÏHNÃBˆÝY[‘X]
+ÏHNÃBˆCBˆYˆ
+ÛYT[˜[Y\ÈOOH]Ø^T[˜[Y\ÊHÃBˆYˆ
+ÚÛÝÝ]
+
+HJHÛYT[˜[Y\È
+ÏHNÃBˆ[ÙH]Ø^T[˜[Y\È
+ÏHNÃBˆCBˆš^\™KšÛYT[˜[Y\ÈHÛYT[˜[Y\ÎÃBˆš^\™K˜]Ø^T[˜[Y\ÈH]Ø^T[˜[Y\ÎÃBˆš^\™KÚ[›™\ÛX’YHÛYT[˜[Y\Èˆ]Ø^T[˜[Y\ÈÈš^\™KšÛYPÛX’Yˆš^\™K˜]Ø^PÛX’YÃBˆH[ÙHYˆ
+Ý\X]Ú^JHš^\™KÚ[›™\ÛX’YHš^\™KšÛYQÛØ[ÈHˆš^\™K˜]Ø^QÛØ[ÈHÈš^\™KšÛYPÛX’Yˆš^\™K˜]Ø^PÛX’YÃBˆÛÛœÝÛYTÝ\[™Ô^Y\’YÈHš^\™VJ™^ÛYKšY^Y\œÐžPÛX‹^Y\œÐžRY
+K›X\
+
+^Y\ŠHOˆ^Y\‹šY
+NÃBˆÛÛœÝ]Ø^TÝ\[™Ô^Y\’YÈHš^\™VJ™^]Ø^KšY^Y\œÐžPÛX‹^Y\œÐžRY
+K›X\
+
+^Y\ŠHOˆ^Y\‹šY
+NÃBˆÛÛœÝ]Z[ÈHÚ[][]Qš^\™Q]Z[Ê™^š^\™KÝX›TÙYY
+	ÜÚ[][][Û”ÙYYN‰Ùš^\™KšYN›X]Ú\™\Ü
+Kš^\™KšYOOH\Ù\‘š^\™OËšYÈ
+]™T™\Ý[Ë™š^\™RYOOHš^\™KšYÈ]™T™\Ý[œ[ˆˆ\YY[ŠHˆ[™Yš[™Yš^\™KšYOOH\Ù\‘š^\™OËšY	‰ˆ]™T™\Ý[Ë™š^\™RYOOHš^\™KšYÈ]™T™\Ý[ˆ[™Yš[™Y^Y\œÐžPÛX‹^Y\œÐžRY]ZXÚÐRTÝXœÝ]][ÛœÊNÃBˆYˆ
+š^\™KšYOOH\Ù\‘š^\™OËšY
+HÃBˆ›Üˆ
+ÛÛœÝ]™[Ùˆ]Z[Ë™]™[ÊHYˆ
+]™[\HOOHœÝXœÝ]][Ûˆˆ	‰ˆ]™[œ^Y\’Y
+H\Ù\“X]Ú\XÚ\[Ë˜Y
+]™[œ^Y\’Y
+NÃBˆCBˆÛÛœÝÝ\Ü[œÚ[Û“›ÝXÙ\Õ\ÓX]ÚH™]ÈÙ]Ýš[™ÏŠ
+NÃBˆ›Üˆ
+ÛÛœÝ]™[Ùˆ]Z[Ë™]™[ÊHÃBˆYˆ
+
+]™[\HOOHžY[ÝËXØ\™ˆ	‰ˆ]™[\HOOHœ™YXØ\™ŠHY]™[œ^Y\’Y
+HÛÛ[YNÃBˆÛÛœÝ^Y\ˆH^Y\œÐžRY™Ù]
+]™[œ^Y\’Y
+NÃBˆYˆ
+\^Y\ŠHÛÛ[YNÃBˆÛÛœÝÙXÛÛ™Y[ÝÈH]™[\HOOHœ™YXØ\™ŽÃBˆYˆ
+]™[\HOOHžY[ÝËXØ\™ˆÙXÛÛ™Y[ÝÊHÃBˆÛÛœÝ™]š[Ý\ÈH^Y\‹žY[ÝÐØ\™Õ\ÔÙX\ÛÛˆÏÈÃBˆÛÛœÝÝ\œ™[H™]š[Ý\È
+ÈNÃBˆ^Y\‹žY[ÝÐØ\™Õ\ÔÙX\ÛÛˆHÝ\œ™[ÃBˆÛÛœÝ™\ÚÛHÞÈØ\™ÎˆMKX]Ú\ÎˆÈKÈØ\™ÎˆLX]Ú\ÎˆˆKÈØ\™ÎˆKX]Ú\ÎˆHWK™š[™
+
+][JHOˆ™]š[Ý\È][K˜Ø\™È	‰ˆÝ\œ™[H][K˜Ø\™ÊNÃBˆYˆ
+™\ÚÛ
+HÃBˆ^Y\‹œÝ\Ü[œÚ[Û“X]Ú\Ô™[XZ[š[™ÈHX]›X^
+^Y\‹œÝ\Ü[œÚ[Û“X]Ú\Ô™[XZ[š[™ÈÏÈ™\ÚÛ›X]Ú\ÊNÃBˆ]™[™\ØÜš\[ÛˆH	Ù]™[™\ØÜš\[ÛŸH0­È	ØÝ\œ™[H›ÛÚÚ[™ÜÈ\ÈÙX\ÛÛŽÈ	Ý™\ÚÛ›X]Ú\ßK[X]ÚÝ\Ü[œÚ[Û‹˜ÃBˆYˆ
+\ÓX[˜YÙYÛXŠ™^^Y\‹˜ÛX’YÏÈˆŠJHÃBˆ™^›™]ÜË[œÚY
+ÈYˆÝ\Ü[œÚ[Û‹IÛ™^œÙX\ÛÛŸKIÛ™^œ›Ý[™KIÜ^Y\‹šYX]Nˆ]SX™[
+š^\™K™]JKXY[™Nˆ	Ü^Y\‹›˜[Y_HÝ\Ü[™YY\ˆ	ØÝ\œ™[H›ÛÚÚ[™ÜØ›ÙNˆ	Ü^Y\‹›˜[Y_H™XÙZ]™\ÈH	Ý™\ÚÛ›X]Ú\ßK[X]ÚÝ\Ü[œÚ[ÛˆY\ˆ™XXÚ[™ÈH	ØÝ\œ™[KX›ÛÚÚ[™È\ØÚ\[˜\žH™\ÚÛˆH˜[ˆ\ÈØ]™YÈHÜ]XY[™Ù[XÝ[ÛˆÚ[^ÛYHH^Y\ˆ[[Ù\™Y˜\Nˆ›X]ÚˆJNÃBˆÝ\Ü[œÚ[Û“›ÝXÙ\Õ\ÓX]Ú˜Y
+^Y\‹šY
+NÃBˆCBˆH[ÙHYˆ
+]™[\HOOHžY[ÝËXØ\™ŠHÃBˆ]™[™\ØÜš\[ÛˆH	Ù]™[™\ØÜš\[ÛŸH0­È	ØÝ\œ™[H›ÛÚÚ[™ÉØÝ\œ™[OOHHÈˆˆˆœÈŸH\ÈÙX\ÛÛ‹˜ÃBˆCBˆCBˆYˆ
+ÙXÛÛ™Y[ÝÊHÃBˆ^Y\‹œÝ\Ü[œÚ[Û“X]Ú\Ô™[XZ[š[™ÈHX]›X^
+^Y\‹œÝ\Ü[œÚ[Û“X]Ú\Ô™[XZ[š[™ÈÏÈJNÃBˆ]™[™\ØÜš\[ÛˆH	Ù]™[™\ØÜš\[ÛŸH0­ÈÝ\Ü[™Y›ÜˆH™^X]Ú˜ÃBˆYˆ
+\ÓX[˜YÙYÛXŠ™^^Y\‹˜ÛX’YÏÈˆŠH	‰ˆ\Ý\Ü[œÚ[Û“›ÝXÙ\Õ\ÓX]Úš\Ê^Y\‹šY
+JH™^›™]ÜË[œÚY
+ÈYˆ™YXØ\™IÛ™^œÙX\ÛÛŸKIÛ™^œ›Ý[™KIÜ^Y\‹šYX]Nˆ]SX™[
+š^\™K™]JKXY[™Nˆ	Ü^Y\‹›˜[Y_HÙ[Ù™ˆ[™Ý\Ü[™Y›ÙNˆ	Ü^Y\‹›˜[Y_HÙY\È™YY\ˆHÙXÛÛ™Y[ÝÈØ\™[™Ú[Z\ÜÈH™^XYÝYHš^\™K˜\Nˆ›X]ÚˆJNÃBˆCBˆCBˆÛÛœÝ[š\žQ]™[ÎˆX]Ú]™[×HH×NÃBˆ›Üˆ
+ÛÛœÝX[HÙˆÚÛYK]Ø^WJHÃBˆÛÛœÝ]˜Z[X›HHš^\™VJ™^X[KšY^Y\œÐžPÛX‹^Y\œÐžRY
+NÃBˆYˆ
+X]˜Z[X›K›[™Ý
+HÛÛ[YNÃBˆÛÛœÝ]™\˜YÙPÛÛ™][ÛˆH]˜Z[X›Kœ™YXÙJ
+Ý[K^Y\ŠHOˆÝ[H
+È
+^Y\‹˜ÛÛ™][ÛˆÏÈL
+K
+HÈ]˜Z[X›K›[™ÝÃBˆÛÛœÝÝ[HH\ÓX[˜YÙYÛXŠ™^X[KšY
+HÈ™^œÝ[HˆX[K˜ZUXÝXÜÏËœÝ[HÏÈX[K™˜OËXÝXØ[Y[]HÏÈ”ÜÜÙ\ÜÚ[ÛˆŽÃBˆÛÛœÝ[[œÚ]HH\ÓX[˜YÙYÛXŠ™^X[KšY
+HÈ™^œ™\ÜÚ[™Ò[[œÚ]HÏÈMHˆMNÃBˆÛÛœÝÝ[™\™ÈHÙ]ÛX”›Ù™\ÜÚ[Û˜[Ý[™\™Ê™^X[KšY^Y\œÐžPÛXŠNÃBˆÛÛœÝ]™\˜YÙT›Ù™\ÜÚ[Û˜[\ÛHH]˜Z[X›Kœ™YXÙJ
+Ý[K^Y\ŠHOˆÝ[H
+È
+^Y\‹œ›Ù™\ÜÚ[Û˜[\ÛHÏÈ›Ù™\ÜÚ[Û˜[\ÛQ›Ü”^Y\Š^Y\‹šY^Y\‹œ\œÛÛ˜[]JJK
+HÈ]˜Z[X›K›[™ÝÃBˆÛÛœÝ›Ù™\ÜÚ[Û˜[\ÛTš\ÚÈHHH
+]™\˜YÙT›Ù™\ÜÚ[Û˜[\ÛHHŒ
+H
+ˆŒMÃBˆÛÛœÝ[š\žPÚ[˜ÙHHX]›Z[ŠŒM‹
+ŒH
+ÈX]›X^
+ÎH]™\˜YÙPÛÛ™][ÛŠH
+ˆŒH
+È
+Ý[HOOH’YÚ™\ÜÈˆÈX]›X^
+[[œÚ]HHL
+H
+ˆŒÍHˆ
+JH
+ˆÝ[™\™Ëš[š\žTš\ÚÓ[ÙYšY\ˆ
+ˆ›Ù™\ÜÚ[Û˜[\ÛTš\ÚÊNÃBˆYˆ
+˜[™ÛJ
+HH[š\žPÚ[˜ÙJHÛÛ[YNÃBˆÛÛœÝÙZYÚY^Y\œÈH]˜Z[X›K›X\
+
+^Y\ŠHOˆ
+È^Y\‹ÙZYÚˆX]›X^
+ŒKH
+È
+ÍHH
+^Y\‹˜ÛÛ™][ÛˆÏÈL
+JH
+ˆŒLˆ
+È
+MHH
+^Y\‹˜]šX]\ÏËœÝ[Z[˜HÏÈMJJH
+ˆŒ
+È
+ŒH
+^Y\‹œ›Ù™\ÜÚ[Û˜[\ÛHÏÈMJJH
+ˆŒÊHJJNÃBˆÛÛœÝÝ[ÙZYÚHÙZYÚY^Y\œËœ™YXÙJ
+Ý[K][JHOˆÝ[H
+È][KÙZYÚ
+NÃBˆ][š\žQ˜]ÈH˜[™ÛJ
+H
+ˆÝ[ÙZYÚÃBˆ]^Y\ˆHÙZYÚY^Y\œÖÌKœ^Y\ŽÃBˆ›Üˆ
+ÛÛœÝ][HÙˆÙZYÚY^Y\œÊHÈ[š\žQ˜]ÈOH][KÙZYÚÈYˆ
+[š\žQ˜]ÈH
+HÈ^Y\ˆH][Kœ^Y\ŽÈœ™XZÎÈHCBˆÛÛœÝ[š\žHHÈš[\Ýš[™ÈÝ˜Z[ˆ‹˜[šÛHÜ˜Z[ˆ‹˜Ø[ˆÝ˜Z[ˆ‹™Ü›Ú[ˆ[š\žH‹šÛ™YHÛ›ØÚÈ—VÓX]™›ÛÜŠ˜[™ÛJ
+H
+ˆJWNÃBˆÛÛœÝÙYZÜÈH˜[™ÛJ
+HŒNÈˆ
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆJHˆH
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆ
+NÃBˆÛÛœÝZ[]HHLˆ
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆÌÊNÃBˆ^Y\‹š[š\žHH[š\žNÃBˆ^Y\‹š[š\žUÙYZÜÔ™[XZ[š[™ÈHÙYZÜÎÃBˆ^Y\‹˜Ø\™Y\’[š\žUÙYZÜÈH
+^Y\‹˜Ø\™Y\’[š\žUÙYZÜÈÏÈ
+H
+ÈÙYZÜÎÃBˆ[š\žQ]™[Ëœ\Ú
+ÈYˆ	Ùš^\™KšYKIÝX[KšYKZ[š\žKIÜ^Y\‹šYXZ[]K\Nˆš[š\žH‹ÛX’YˆX[KšY^Y\’Yˆ^Y\‹šY^Y\“˜[YNˆ^Y\‹›˜[YKˆÍH
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆÌ
+KNˆŒˆ
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆMŠK\ØÜš\[ÛŽˆ	Ü^Y\‹›˜[Y_HÝY™™\œÈH	Ú[š\ž_NÈ^XÝYÝ]›Üˆ	ÝÙYZÜßHÙYZÉÝÙYZÜÈOOHHÈˆˆˆœÈŸK˜JNÃBˆYˆ
+\ÓX[˜YÙYÛXŠ™^X[KšY
+H
+™^›ÝÛ™\œÚ\Ø\™Y\ˆ	‰ˆX[KšYOOH™^˜ÛX’Y
+JHÃBˆ›Ý\Ëœ\Ú
+	Ü^Y\‹›˜[Y_HÝY™™\œÈH	Ú[š\ž_NÈHYYXØ[X[H^XÝ	ÝÙYZÜßHÙYZÉÝÙYZÜÈOOHHÈˆˆˆœÈŸHÝ]˜
+NÃBˆ™^›™]ÜË[œÚY
+ÈYˆ	Ùš^\™KšYKIÜ^Y\‹šYKZ[š\žK[™]ÜØ]Nˆ]SX™[
+š^\™K™]JKXY[™Nˆ	Ü^Y\‹›˜[Y_H[YÝ]]	ÝX[K›˜[Y_X›ÙNˆHYYXØ[X[HXYÛ›ÜÙHH	Ú[š\ž_KˆH^Y\ˆ\È^XÝYÈZ\ÜÈ	ÝÙYZÜßHÙYZÉÝÙYZÜÈOOHHÈˆˆˆœÈŸK˜\Nˆ›X]Ú‹\™Ù[ˆÙYZÜÈHHJNÃBˆCBˆCBˆÛÛœÝXÝXØ[]™[ÎˆX]Ú]™[×HH[•[YPY\ÝY[Ë›X\
+
+ÈÛX’Y\ØÜš\[ÛˆJHOˆ
+ÃBˆYˆ	Ùš^\™KšYKIØÛX’YK\]ZXÚËZ[[YXZ[]NˆK\NˆXÝXØ[XÚ[™ÙH‹ÛX’Y\ØÜš\[Û‹BˆJJNÃBˆ›Üˆ
+ÛÛœÝÝX[KÝ[KÜÛ™[Ý[WHÙˆÖÚÛYKÛYTÝ[K]Ø^TÝ[WKØ]Ø^K]Ø^TÝ[KÛYTÝ[WWH\ÈÛÛœÝ
+HÃBˆÛÛœÝY[]HHX[K™˜OËXÝXØ[Y[]HÏÈ”ÜÜÙ\ÜÚ[ÛˆŽÃBˆYˆ
+\ÓX[˜YÙYÛXŠ™^X[KšY
+HÝ[HOOHY[]H]™T™\Ý[Ë™]™[ËœÛÛYJ
+]™[
+HOˆ]™[šYOOH	Ùš^\™KšYKIÝX[KšYK\ØÛÝ][™Ë\[˜
+JHÛÛ[YNÃBˆXÝXØ[]™[Ëœ\Ú
+ÈYˆ	Ùš^\™KšYKIÝX[KšYK\ØÛÝ][™Ë\[˜Z[]NˆK\NˆXÝXØ[XÚ[™ÙH‹ÛX’YˆX[KšY\ØÜš\[ÛŽˆ	ÝX[K›˜[Y_H\ÙHH	ÜÝ[KÓÝÙ\Ø\ÙJ
+_H[ˆÈÛÝ[\ˆ	ÛÜÛ™[Ý[KÓÝÙ\Ø\ÙJ
+_H›ÛÝ˜[˜JNÃBˆCBˆš^\™K™]™[ÈHË‹‹™]Z[Ë™]™[Ë‹‹š[š\žQ]™[Ë‹‹XÝXØ[]™[×KœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆš\œÝ›Z[]HHÙXÛÛ™›Z[]JNÃBˆš^\™KœÝ]ÈH]Z[ËœÝ]ÎÃBˆš^\™KšÛYTÝ\[™Ô^Y\’YÈHË‹‹›™]ÈÙ]
+ÛYTÝ\[™Ô^Y\’YÊWKœÛXÙJLJNÃBˆš^\™K˜]Ø^TÝ\[™Ô^Y\’YÈHË‹‹›™]ÈÙ]
+]Ø^TÝ\[™Ô^Y\’YÊWKœÛXÙJLJNÃBˆYˆ
+š^\™K˜ÛÛ\]][ÛˆOOH›˜][Û˜[XÝ\ˆš^\™K˜ÛÛ\]][ÛˆOOH˜ÛÛ[™[[XÝ\ŠHÃBˆÛÛœÝ\XÚ\[Ñ›ÜˆH
+ÛX’YˆÝš[™ËÝ\\œÎˆÝš[™Ö×JHOˆË‹‹›™]ÈÙ]
+ÃBˆ‹‹œÝ\\œËBˆ‹‹™š^\™K™]™[ÈK™š[\Š
+]™[
+HOˆ]™[˜ÛX’YOOHÛX’Y
+K™›]X\
+
+]™[
+HOˆÙ]™[œ^Y\’Y]™[˜\ÜÚ\Ý^Y\’YJK™š[\Š
+Y
+NˆY\ÈÝš[™ÈOˆ›ÛÛX[ŠY
+JKBˆJWNÃBˆš^\™KšÛYT^Y\’YÈH\XÚ\[Ñ›ÜŠÛYKšYÛYTÝ\[™Ô^Y\’YÊNÃBˆš^\™K˜]Ø^T^Y\’YÈH\XÚ\[Ñ›ÜŠ]Ø^KšY]Ø^TÝ\[™Ô^Y\’YÊNÃBˆCBˆÛÛœÝÛYSÝ]ÛÛYHHš^\™KšÛYQÛØ[Èˆš^\™K˜]Ø^QÛØ[ÈÈÚ[ˆˆˆš^\™KšÛYQÛØ[ÈOOHš^\™K˜]Ø^QÛØ[ÈÈ™˜]Èˆˆ›ÜÜÈŽÃBˆÛÛœÝ]Ø^SÝ]ÛÛYHHÛYSÝ]ÛÛYHOOHÚ[ˆˆÈ›ÜÜÈˆˆÛYSÝ]ÛÛYHOOH›ÜÜÈˆÈÚ[ˆˆˆ™˜]ÈŽÃBˆYˆ
+ZÛYSX[˜YÙY
+HRT™\Ý[Ëœ\Ú
+ÈÛX’YˆÛYKšY™\Ý[ˆÛYSÝ]ÛÛYK]Nˆš^\™K™]KÝ\[™Ô^Y\’YÎˆÛYTÝ\[™Ô^Y\’YÈJNÃBˆYˆ
+X]Ø^SX[˜YÙY
+HRT™\Ý[Ëœ\Ú
+ÈÛX’Yˆ]Ø^KšY™\Ý[ˆ]Ø^SÝ]ÛÛYK]Nˆš^\™K™]KÝ\[™Ô^Y\’YÎˆ]Ø^TÝ\[™Ô^Y\’YÈJNÃBˆYˆ
+ZÛYSX[˜YÙY
+H™XÛÜ™ÛX”Ý[T™\Ý[
+ÛYKÛYTÝ[KÛYSÝ]ÛÛYJNÃBˆYˆ
+X]Ø^SX[˜YÙY
+H™XÛÜ™ÛX”Ý[T™\Ý[
+]Ø^K]Ø^TÝ[K]Ø^SÝ]ÛÛYJNÃBˆÛÛœÝÛYPY\YHÛYSX[˜YÙYÈ˜[ÙHˆ\]PRPÛX•XÝXÜÊÛYKÛYSÝ]ÛÛYK™^œÙX\ÛÛ‹™^œ›Ý[™
+NÃBˆÛÛœÝ]Ø^PY\YH]Ø^SX[˜YÙYÈ˜[ÙHˆ\]PRPÛX•XÝXÜÊ]Ø^K]Ø^SÝ]ÛÛYK™^œÙX\ÛÛ‹™^œ›Ý[™
+NÃBˆ›Üˆ
+ÛÛœÝÝX[KY\YHÙˆÖÚÛYKÛYPY\YKØ]Ø^K]Ø^PY\YWH\ÈÛÛœÝ
+HÃBˆYˆ
+XY\YX[Kœ™\]][ÛˆŽ
+HÛÛ[YNÃBˆ™^›™]ÜË[œÚY
+ÈYˆZK]XÝXÜËIÛ™^œÙX\ÛÛŸKIÛ™^œ›Ý[™KIÝX[KšYX]Nˆ]SX™[
+š^\™K™]JKXY[™Nˆ	ÝX[K›˜[Y_HÚ[™ÙHZ\ˆXÝXØ[\›ØXÚ›ÙNˆ	ÝX[K›˜[Y_H[Ý™HÈ	ÝX[K˜ZUXÝXÜÏË™›Ü›X][ÛŸHÚ]H	ÝX[K˜ZUXÝXÜÏË›Y[[]KÓÝÙ\Ø\ÙJ
+_HY[[]HY\ˆHY™šXÝ[[‹ˆHX[˜YÙ\ˆ\È\ÚÚ[™ÈHÜ]XYÈX\›ˆH™]š\ÙYÞ\Ý[H]ZXÚÛK˜\Nˆ˜ÛXˆˆJNÃBˆCBˆYˆ
+š^\™KšYOOH\Ù\‘š^\™OËšY
+HÃBˆ\Ù\‘ÛØ[ÈHš^\™KšÛYPÛX’YOOH™^˜ÛX’YÈš^\™KšÛYQÛØ[Èˆš^\™K˜]Ø^QÛØ[ÎÃBˆÜÛ™[ÛØ[ÈHš^\™KšÛYPÛX’YOOH™^˜ÛX’YÈš^\™K˜]Ø^QÛØ[Èˆš^\™KšÛYQÛØ[ÎÃBˆYˆ
+™^œ›Ý[™OOHÙ]Ý\œ™[XYÝYJ™^
+Kœ›Ý[™ÈH
+HÃBˆÛÛœÝ^\š[™ÐÛÛ˜XÝÈH™^œ^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹˜ÛX’YOOH™^˜ÛX’Y	‰ˆ^Y\‹˜YÙHHMˆ	‰ˆ^Y\‹˜ÛÛ˜XÝYX\œÈOOHJNÃBˆYˆ
+^\š[™ÐÛÛ˜XÝË›[™Ý
+HÃBˆÛÛœÝ˜[Y\ÈH^\š[™ÐÛÛ˜XÝËœÛXÙJ
+K›X\
+
+^Y\ŠHOˆ^Y\‹›˜[YJKš›Ú[Š‹ŠNÃBˆ›Ý\Ëœ\Ú
+ÛÛ˜XÝXY[™Nˆ	Û˜[Y\ßIÙ^\š[™ÐÛÛ˜XÝË›[™ÝˆÈ[™	Ù^\š[™ÐÛÛ˜XÝË›[™ÝHHÝ\œØˆˆŸHØ[ˆX]™H]ÙX\ÛÛˆ[™[›\ÜÈ™]È\›\È\™HYÜ™YY˜
+NÃBˆ™^›™]ÜË[œÚY
+ÈYˆÛÛ˜XÝ]Ø]ÚIÛ™^œÙX\ÛÛŸKIÛ™^˜ÛX’YX]Nˆ]SX™[
+š^\™K™]JKXY[™Nˆ	Ù^\š[™ÐÛÛ˜XÝË›[™ÝHÛÛ˜XÝÈ[\ˆZ\ˆš[˜[YX\˜›ÙNˆ	Û˜[Y\ßIÙ^\š[™ÐÛÛ˜XÝË›[™ÝˆÈ[™	Ù^\š[™ÐÛÛ˜XÝË›[™ÝHHÝ\œØˆˆŸHØ[ˆ™YÛÝX]HÚ]Ý\ˆÛXœÈ\ÈHÙX\ÛÛˆ[™ËˆÜ[ˆÛÛ˜XÝ[ÜÈ™Y›Ü™HHš[˜[X]Ú^K˜\Nˆ˜[œÙ™\ˆˆJNÃBˆCBˆCBˆ›Ý\Ëœ\Ú
+\Ù\‘ÛØ[ÈˆÜÛ™[ÛØ[ÈÈ•H™\ÜÚ[™È›ÛÛHX]™\ÈÚ]™YHÚ[Ëˆˆˆ\Ù\‘ÛØ[ÈOOHÜÛ™[ÛØ[ÈÈH\™YX\›™YÚ[ÙY\ÈHÙX\ÛÛˆ[Ýš[™Ëˆˆˆ•HÜ]XYÚ[™H\ÚÙYÈ™\ÜÛ™™^ÙYZËˆŠNÃBˆ›Ý\Ëœ\Ú
+	ÚÛYK›˜[Y_H	Ùš^\™KšÛYQÛØ[ßx $ÉÙš^\™K˜]Ø^QÛØ[ßH	Ø]Ø^K›˜[Y_X
+NÃBˆYˆ
+™\\˜][ÛËœ[ŠH›Ý\Ëœ\Ú
+™\\˜][Û‹™™YY˜XÚÊNÃBˆYˆ
+\YY[ËœÙXÛÛ™[‘\™XÝ]™H	‰ˆ\YY[‹œÙXÛÛ™[‘\™XÝ]™HOOH˜[[˜ÙYŠH›Ý\Ëœ\Ú
+[‹][YH[œÝXÝ[Ûˆ\YYˆ	Ø\YY[‹œÙXÛÛ™[‘\™XÝ]™_K˜
+NÃBˆYˆ
+\YY[ËœÝXœÝ]][ÛœË›[™Ý
+H›Ý\Ëœ\Ú
+ÝXœÝ]][Ûˆ[ˆÛÛ\]Yˆ	Ø\YY[‹œÝXœÝ]][ÛœË›[™ÝHÚ[™ÙIØ\YY[‹œÝXœÝ]][ÛœË›[™ÝOOHHÈˆˆˆœÈŸKÚ]X]ÚZ[]\È[™]™[È™XÛÜ™Y˜
+NÃBˆYˆ
+\Ù\“ÜÛ™[	‰ˆ
+Ù]ÛXŠ™^
+Kœš]˜[ÈÏÈ×JKš[˜ÛY\Ê\Ù\“ÜÛ™[šY
+JH›Ý\Ëœ\Ú
+\˜žHÛÛ^ˆ	Ý\Ù\“ÜÛ™[›˜[Y_H\™HÛ™HÙˆ	ÙÙ]ÛXŠ™^
+K›˜[Y_IÜÈ\ÝX›\ÚYš]˜[Ë˜
+NÃBˆYˆ
+X][™Ô^Y\œË›[™Ý
+H›Ý\Ëœ\Ú
+š\œÝ]X[HX]	ÙX][™Ô^Y\œË›[™ÝOOHHÈˆˆˆœÈŸH›Üˆ	ÙX][™Ô^Y\œËœÛXÙJÊK›X\
+
+^Y\ŠHOˆ^Y\‹›˜[YJKš›Ú[Š‹Š_IÙX][™Ô^Y\œË›[™ÝˆÈÈ[™	ÙX][™Ô^Y\œË›[™ÝHßH[Ü™XˆˆŸK˜
+NÃBˆÛÛœÝØÛÜ™\œÈH]Z[Ë™]™[Ë™š[\Š
+]™[
+HOˆ]™[\HOOH™ÛØ[ˆ	‰ˆ]™[˜ÛX’YOOH™^˜ÛX’Y
+K›X\
+
+]™[
+HOˆ]™[œ^Y\“˜[YJK™š[\Š
+˜[YJNˆ˜[YH\ÈÝš[™ÈOˆ›ÛÛX[Š˜[YJJNÃBˆYˆ
+ØÛÜ™\œË›[™Ý
+H›Ý\Ëœ\Ú
+ØÛÜ™\œÎˆ	ÜØÛÜ™\œËš›Ú[Š‹Š_K˜
+NÃBˆÛÛœÝ›Ü›Y\ÛX”ØÛÜ™\ˆH]Z[Ë™]™[Ë™š[™
+
+]™[
+HOˆ]™[\HOOH™ÛØ[ˆ	‰ˆ]™[˜ÛX’YOOH™^˜ÛX’Y	‰ˆ]™[œ^Y\’Y	‰ˆ™^œ^Y\œË™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOH]™[œ^Y\’Y
+OË˜ÛX’\ÝÜžOËœÛÛYJ
+™XÛÜ™
+HOˆ™XÛÜ™˜ÛX’YOOH\Ù\“ÜÛ™[ËšY	‰ˆ™XÛÜ™ÔÙX\ÛÛˆOOH[
+JNÃBˆYˆ
+›Ü›Y\ÛX”ØÛÜ™\Ëœ^Y\“˜[YH	‰ˆ\Ù\“ÜÛ™[
+H›Ý\Ëœ\Ú
+	Ù›Ü›Y\ÛX”ØÛÜ™\‹œ^Y\“˜[Y_HØÛÜ™\ÈYØZ[œÝH›Ü›Y\ˆÛX‹	Ý\Ù\“ÜÛ™[›˜[Y_K˜
+NÃBˆYˆ
+\X\˜[˜ÙSZ[\ÝÛ™\Ë›[™Ý
+H›Ý\Ëœ\Ú
+	Ø\X\˜[˜ÙSZ[\ÝÛ™\ËœÛXÙJŠK›X\
+
+][JHOˆ	Ú][K›˜[Y_H™XXÚ\È	Ú][K›Z[\ÝÛ™_Hš\œÝ]X[H\X\˜[˜Ù\Ø
+Kš›Ú[Šˆ0­ÈŠ_K˜
+NÃBˆCBˆCBˆÛÛœÝÝ]ÛÛYHH\Ù\‘ÛØ[ÈˆÜÛ™[ÛØ[ÈÈÚ[ˆˆˆ\Ù\‘ÛØ[ÈOOHÜÛ™[ÛØ[ÈÈ™˜]Èˆˆ›ÜÜÈŽÃBˆYˆ
+\Ù\‘š^\™JH™XÛÜ™X[˜YÙ\Ø\™Y\“X]Ú
+™^Ý]ÛÛYJNÃBˆYˆ
+\Ù\‘š^\™H	‰ˆ[™^›ÝÛ™\œÚ\Ø\™Y\ŠH\]TÜ]XYY\“X]Ú™\Ý[
+^Y\œÐžPÛX‹™Ù]
+™^˜ÛX’Y
+HÏÈ×KÝ]ÛÛYK\Ù\”Ý\[™ÖK›X\
+
+^Y\ŠHOˆ^Y\‹šY
+K™^X[U[ÈÏÈ‘[˜ÛÝ\˜YÚ[™ÈŠNÃBˆ›Üˆ
+ÛÛœÝX]Ú™\Ý[ÙˆRT™\Ý[ÊHÃBˆÛÛœÝÛXˆHÙ]ÛXŠ™^X]Ú™\Ý[˜ÛX’Y
+NÃBˆ\]PRSX[˜YÙ\Y\”™\Ý[
+™^ÛX‹X]Ú™\Ý[œ™\Ý[™^œÙX\ÛÛ‹™^œ›Ý[™X]Ú™\Ý[™]K^Y\œÐžPÛX‹™Ù]
+ÛX‹šY
+HÏÈ×KX]Ú™\Ý[œÝ\[™Ô^Y\’YÊNÃBˆÚ[™ÙTÝ\Ü\\›Ý˜[
+ÛX‹›X[˜YÙ\ˆ‹Ý\Ü\“X]Ú™\ÜÛœÙJÛX‹œ™\]][Û‹X]Ú™\Ý[œ™\Ý[
+JNÃBˆCBˆYˆ
+\Ù\‘š^\™JHÚ[™ÙTÝ\Ü\\›Ý˜[
+Ù]ÛXŠ™^X[˜YÙYÛX’YJK›X[˜YÙ\ˆ‹Ý\Ü\“X]Ú™\ÜÛœÙJÙ]ÛXŠ™^X[˜YÙYÛX’YJKœ™\]][Û‹Ý]ÛÛYJJNÃBˆYˆ
+X[˜YÙYÛX’Y
+HÃBˆÛÛœÝ\Ù\ÛXˆHÙ]ÛXŠ™^X[˜YÙYÛX’Y
+NÃBˆÛÛœÝX]Ú^TÝ[Qš]H˜TÝ[Qš]
+\Ù\ÛX‹™˜HÏÈÜ™X]PÛX‘J\Ù\ÛX‹šY\Ù\ÛX‹›˜[YK\Ù\ÛX‹œ™\]][ÛŠK™^œÝ[JNÃBˆYˆ
+\Ù\‘š^\™H	‰ˆ[™^›ÝÛ™\œÚ\Ø\™Y\ŠH™XÛÜ™ÛX”Ý[T™\Ý[
+\Ù\ÛX‹™^œÝ[KÝ]ÛÛYJNÃBˆYˆ
+\Ù\‘š^\™H	‰ˆ[™^›ÝÛ™\œÚ\Ø\™Y\ˆ	‰ˆÝ]ÛÛYHOOHÚ[ˆŠHÃBˆ\Ù\ÛX‹˜›Ø\™\ÝHX]›Z[ŠL\Ù\ÛX‹˜›Ø\™\Ý
+ÈÊNÃBˆ\Ù\ÛX‹œÝ\Ü\ÛÛ™šY[˜ÙHHX]›Z[ŠL\Ù\ÛX‹œÝ\Ü\ÛÛ™šY[˜ÙH
+È
+NÃBˆ™^›X[˜YÙ\”™\]][ÛˆHX]›Z[ŠL™^›X[˜YÙ\”™\]][Ûˆ
+ÈŠNÃBˆ™^Ú[›\ÜÔ[ˆHÃBˆH[ÙHYˆ
+\Ù\‘š^\™H	‰ˆ[™^›ÝÛ™\œÚ\Ø\™Y\ˆ	‰ˆÝ]ÛÛYHOOH™˜]ÈŠHÃBˆ\Ù\ÛX‹˜›Ø\™\ÝHX]›Z[ŠL\Ù\ÛX‹˜›Ø\™\Ý
+ÈJNÃBˆ\Ù\ÛX‹œÝ\Ü\ÛÛ™šY[˜ÙHHX]›Z[ŠL\Ù\ÛX‹œÝ\Ü\ÛÛ™šY[˜ÙH
+ÈJNÃBˆ™^Ú[›\ÜÔ[ˆH
+™^Ú[›\ÜÔ[ˆÏÈ
+H
+ÈNÃBˆH[ÙHYˆ
+\Ù\‘š^\™H	‰ˆ[™^›ÝÛ™\œÚ\Ø\™Y\ŠHÃBˆ\Ù\ÛX‹˜›Ø\™\ÝHX]›X^
+\Ù\ÛX‹˜›Ø\™\ÝH
+NÃBˆÛÛœÝ˜HH\Ù\ÛX‹™˜HÏÈÜ™X]PÛX‘J\Ù\ÛX‹šY\Ù\ÛX‹›˜[YK\Ù\ÛX‹œ™\]][ÛŠNÃBˆÛÛœÝÝ\Ü\˜XÚÛ\ÚHX]Ú^TÝ[Qš]H	‰ˆÝ\Ü\”Ý[PY™š[š]J˜K™^œÝ[JHLBˆÈ˜KšY[]TÝ™[™ÝHÈˆˆCBˆˆÃBˆÛÛœÝÝ\Ü\”ÚY[HÙ]™\ÜÛœÚXš[]QY™™XÝÊ™^
+KœÝ\Ü\ÛÛ™šY[˜ÙTÚY[ÃBˆ\Ù\ÛX‹œÝ\Ü\ÛÛ™šY[˜ÙHHX]›X^
+\Ù\ÛX‹œÝ\Ü\ÛÛ™šY[˜ÙHHÈHÝ\Ü\˜XÚÛ\Ú
+ÈÝ\Ü\”ÚY[
+NÃBˆ™^›X[˜YÙ\”™\]][ÛˆHX]›X^
+™^›X[˜YÙ\”™\]][ÛˆHJNÃBˆ™^Ú[›\ÜÔ[ˆH
+™^Ú[›\ÜÔ[ˆÏÈ
+H
+ÈNÃBˆCBˆYˆ
+\Ù\‘š^\™H	‰ˆ[™^›ÝÛ™\œÚ\Ø\™Y\ŠHÃBˆÛÛœÝXY\œÈHÙ]XY\œÚ\[˜[ZXÜÊ™^
+NÃBˆÛÛœÝØ\Z[”Ý\ÜH
+XY\œË˜Ø\Z[Ë›X[˜YÙ\”˜\ÜÏÈN
+HHŽÈHˆÃBˆÛÛœÝ™\Ý[[œÚ[ÛˆHÝ]ÛÛYHOOHÚ[ˆˆÈLÈHØ\Z[”Ý\ÜˆÝ]ÛÛYHOOH™˜]ÈˆÈHˆ
+È
+XY\œË˜Ø\Z[Ëœ\œÛÛ˜[]HOOH‘šY\žHˆÈˆˆ
+H
+ÈX]›Z[ŠX]™›ÛÜŠ
+™^Ú[›\ÜÔ[ˆÏÈ
+HÈÊJNÃBˆ\Ù\ÛX‹™™\ÜÚ[™Ô›ÛÛU[œÚ[ÛˆHX]›X^
+X]›Z[ŠL
+\Ù\ÛX‹™™\ÜÚ[™Ô›ÛÛU[œÚ[ÛˆÏÈLŠH
+È™\Ý[[œÚ[ÛŠJNÃBˆYˆ
+\Ù\ÛX‹™™\ÜÚ[™Ô›ÛÛU[œÚ[ÛˆH
+H›Ý\Ëœ\Ú
+‘œ\Ý˜][Ûˆ\ÈÜ™XY[™È›ÝYÚH™\ÜÚ[™È›ÛÛNÈHÝ›Û™È™\ÜÛœÙH\È™YYYÈ™\ÝÜ™H[š]KˆŠNÃBˆ[ÙHYˆ
+XY\œË›X]Ú[\XÝHJH›Ý\Ëœ\Ú
+•HØ\Z[‰ÜÈXY\œÚ\[™Ý›Û™È^Y\ˆÛÛ›™XÝ[ÛœÈ[YHÝ\[™ÈH^H\ÈH[š]ˆŠNÃBˆ\]SX[˜YÙ\”›ÛZ\Ù\ÐY\“X]Ú
+™^Ý]ÛÛYK\Ù\”Ý\[™ÖJNÃBˆCBƒBˆÛÛœÝ\Ù\’ÛYHH›ÛÛX[Š\Ù\‘š^\™H	‰ˆ\Ù\‘š^\™KšÛYPÛX’YOOH™^˜ÛX’Y
+NÃBˆÛÛœÝØ]Q\Ý[X]HH\Ý[X]SX]Ú^QØ]J\Ù\ÛXŠNÃBˆÛÛœÝØ]HH\Ù\’ÛYHÈØ]Q\Ý[X]K™Ø]HˆÃBˆÛÛœÝXÝ]™SØ[œÈHÙ]XÝ]™T^Y\“Ø[œÊ™^™^˜ÛX’Y
+NÃBˆÛÛœÝ[˜ÛÛZ[™ÓØ[’YÈH™]ÈÙ]
+XÝ]™SØ[œË™š[\Š
+Ø[ŠHOˆØ[‹›Ø[ÛX’YOOH™^˜ÛX’Y
+K›X\
+
+Ø[ŠHOˆØ[‹œ^Y\’Y
+JNÃBˆÛÛœÝ^Y\•ØYÙ\ÈH™^œ^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹˜ÛX’YOOH™^˜ÛX’Y	‰ˆZ[˜ÛÛZ[™ÓØ[’YËš\Ê^Y\‹šY
+JKœ™YXÙJ
+Ý[K^Y\ŠHOˆÝ[H
+È^Y\‹ØYÙK
+NÃBˆÛÛœÝØ[•ØYÙ\ÈHXÝ]™SØ[œËœ™YXÙJ
+Ý[KØ[ŠHOˆÃBˆÛÛœÝØ[”^Y\ˆH™^œ^Y\œË™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOHØ[‹œ^Y\’Y
+NÃBˆYˆ
+[Ø[”^Y\ŠH™]\›ˆÝ[NÃBˆÛÛœÝÛÛšX][ÛˆHØ[‹ØYÙPÛÛšX][Û”\˜Ù[ÈLÃBˆ™]\›ˆÝ[H
+ÈØ[”^Y\‹ØYÙH
+ˆ
+Ø[‹›Ø[ÛX’YOOH™^˜ÛX’YÈÛÛšX][ÛˆˆHHÛÛšX][ÛŠNÃBˆK
+NÃBˆÛÛœÝÝY™•ØYÙ\ÈHÙYZÛSX[˜YÙ[Y[^\›Û
+™^\Ù\ÛXŠNÃBˆÛÛœÝØYÙ\ÈH^Y\•ØYÙ\È
+ÈØ[•ØYÙ\È
+ÈÝY™•ØYÙ\ÎÃBˆÛÛœÝÛÛ˜XÝY[›X[H\Ù\ÛX‹œÜÛœÛÜÛÛ˜XÝÈKœ™YXÙJ
+Ý[KÛÛ˜XÝ
+HOˆÝ[H
+ÈÛÛ˜XÝ˜[›X[
+NÃBˆÛÛœÝÜÛœÛÜˆHX]œ›Ý[™
+
+ÛÛ˜XÝY[›X[\Ù\ÛX‹œÜÛœÛÜ[›X[
+HÈÙ]Ý\œ™[XYÝYJ™^
+Kœ›Ý[™ÊNÃBˆÛÛœÝÛÛ[Y\˜ÚX[[˜ÛÛYHH\Ù\’ÛYHÈ\Ý[X]TÝY][PÛÛ[Y\˜ÚX[[˜ÛÛYJ\Ù\ÛX‹œÝY][K\Ù\ÛX‹œ™\]][ÛŠHˆÃBˆÛÛœÝÜ›Ý[™Õ\ÙY\H\Ù\’ÛYHÈX]œ›Ý[™
+
+\Ù\ÛX‹œÝY][K™Ü›Ý[™ÚÙY\[™Ó]™[H
+ˆMŒ
+È\Ù\ÛX‹œÝY][KœÙXÝ\š]S]™[H
+ˆLŒ
+È\Ù\ÛX‹œÝY][K˜[œÜÜX“]™[H
+ˆL
+È\Ù\ÛX‹œÝY][K˜Ø\”\šÓ]™[H
+ˆÌ
+È\Ù\ÛX‹œÝY][Kœ]Ú]X[]H
+ˆÌ
+H
+ˆ
+\Ù\ÛX‹œÝY][K[™\™›ÛÜ’X][™ÈÈKŒNˆJJHˆÃBˆÛÛœÝ™\^[Y[HX]›Z[Š\Ù\ÛX‹™XX]œ›Ý[™
+\Ù\ÛX‹™XÈ
+JNÃBˆÛÛœÝ™]HØ]H
+ÈÜÛœÛÜˆ
+ÈÛÛ[Y\˜ÚX[[˜ÛÛYHHØYÙ\ÈH™\^[Y[HÜ›Ý[™Õ\ÙY\ÃBˆ\Ù\ÛX‹™XOH™\^[Y[ÃBˆ\Ù\ÛX‹˜˜[[˜ÙH
+ÏH™]ÃBˆ\Ù\ÛX‹˜[œÙ™\YÙ]HX]›X^
+\Ù\ÛX‹˜[œÙ™\YÙ]
+ÈX]œ›Ý[™
+™]
+ˆŒMJJNÃBˆÛÛœÝÛÜ›]HHš^\™\ÖÌOË™]HÏÈŒH[ŒˆŽÃBˆ™^™š[˜[˜ÙK[œÚY
+È]Nˆ]SX™[
+\Ù\‘š^\™OË™]HÏÈÛÜ›]JKX™[ˆ\Ù\‘š^\™HÈ	Ý\Ù\’ÛYHÈ‘Ø]KÛÛ[Y\˜ÚX[	ˆÜÛœÛÜˆˆˆ]Ø^HX]Ú^HŸH0­ÈØYÙ\È0­È\ÙY\ˆ•ÛÜ›ÙYZÈ0­ÈÜÛœÛÜœÚ\0­ÈØYÙ\È0­È\ÙY\‹[[Ý[ˆ™]JNÃBˆYˆ
+\Ù\’ÛYJHÃBˆ\Ù\ÛX‹œÝY][Kœ]ÚÛÛ™][ÛˆHX]›X^
+ÍK
+\Ù\ÛX‹œÝY][Kœ]ÚÛÛ™][ÛˆÏÈŠHH
+\Ù\ÛX‹œÝY][K[™\™›ÛÜ’X][™ÈÈHˆŠH
+ÈX]™›ÛÜŠ\Ù\ÛX‹œÝY][K™Ü›Ý[™ÚÙY\[™Ó]™[HÈŠJNÃBˆYˆ
+\Ù\ÛX‹œÝY][Kœ]ÚÛÛ™][ÛˆMJH›Ý\Ëœ\Ú
+•HÜ›Ý[™ÈX[H™\ÜÈH\™Y]Úˆ™[^Z[™ÈÜˆ˜Z\Ú[™ÈHXZ[[˜[˜ÙH]™[Ú[[ˆŠNÃBˆCBˆÛÛœÝ™\ÜÛœÚXš[]QY™™XÝÈHÙ]™\ÜÛœÚXš[]QY™™XÝÊ™^
+NÃBˆÛÛœÝ\Ù\ÛX”Ý[™\™ÈHÙ]ÛX”›Ù™\ÜÚ[Û˜[Ý[™\™Ê™^\Ù\ÛX‹šY
+NÃBˆÛÛœÝ\Ù\“ØØ[]Ø^\ÈHÙ]ØØ[›ÛÝ˜[]Ø^QY™™XÝÊ\Ù\ÛX‹™^œÙX\ÛÛŠNÃBˆ›Üˆ
+ÛÛœÝ^Y\ˆÙˆ™^œ^Y\œË™š[\Š
+][JHOˆ][K˜ÛX’YOOH™^˜ÛX’Y
+JHÃBˆYˆ
+\Ù\‘š^\™JHÃBˆÛÛœÝ›ÛT˜XÝXÙHH
+\Ù\“X]Ú\XÚ\[Ëš\Ê^Y\‹šY
+HÈKŒMHˆ
+H
+È
+^Y\‹˜Z[š[™Ñ›ØÝ\ÈOOH•XÝXØ[ˆÈˆˆ
+NÃBˆYˆ
+›ÛT˜XÝXÙHˆ
+H^Y\‹œ›ÛQ˜[Z[X\š]HHX]›Z[ŠL
+^Y\‹œ›ÛQ˜[Z[X\š]HÏÈMJH
+È›ÛT˜XÝXÙJNÃBˆÛÛœÝ[œÝXÝ[Û”[ˆH™^š[™]šYX[[œÝXÝ[ÛœÏË–Ü^Y\‹šYNÃBˆYˆ
+[œÝXÝ[Û”[ˆ	‰ˆ[œÝXÝ[Û”[‹š[œÝXÝ[ÛˆOOH˜[[˜ÙYˆ	‰ˆ›ÛT˜XÝXÙHˆ
+H[œÝXÝ[Û”[‹™˜[Z[X\š]HHX]›Z[ŠL[œÝXÝ[Û”[‹™˜[Z[X\š]H
+È›ÛT˜XÝXÙJNÃBˆCBˆÛÛœÝXÚšXØ[[ˆHÈ•XÚšXØ[‹•XÝXØ[‹”\ÚXØ[‹‘š[š\Ú[™È‹‘ÛØ[ÙY\[™È‹‘[™[Y[[È—Kš[˜ÛY\Ê^Y\‹˜Z[š[™Ñ›ØÝ\ÊNÃBˆÛÛœÝXØY[^Q\™XÝÜˆH™\ÜÛœÚXš[]PXš[]J™^˜XØY[^Q]™[ÜY[ŠNÃBˆÛÛœÝ[Ý]ÛØXÚ[™ÈH^Y\‹˜YÙHŒHÈX]›X^
+LŒKX]›Z[ŠŒMK
+XØY[^Q\™XÝÜˆHL
+H
+ˆŒMJJHˆÃBˆÛÛœÝ˜Z[š[™ÑÜ›Ý[™›Û\ÈHX]›Z[ŠŒË
+\Ù\ÛX‹œÝY][K˜Z[š[™ÐÙ[™S]™[ÏÈ
+H
+ˆŒÈ
+È
+\Ù\ÛX‹œÝY][K˜Z[š[™Ô]Ú\Ó]™[ÏÈ
+H
+ˆŒˆ
+È\Ù\ÛX‹˜Z[š[™Ó]™[
+ˆŒŠNÃBˆÛÛœÝ^Y\”›Ù™\ÜÚ[Û˜[\ÛHH^Y\‹œ›Ù™\ÜÚ[Û˜[\ÛHÏÈ›Ù™\ÜÚ[Û˜[\ÛQ›Ü”^Y\Š^Y\‹šY^Y\‹œ\œÛÛ˜[]JNÃBˆÛÛœÝ›Ù™\ÜÚ[Û˜[\ÛQ˜XÝÜˆHŽH
+È^Y\”›Ù™\ÜÚ[Û˜[\ÛHÈLÃBˆÛÛœÝ˜Z[š[™Ð›ÛÜÝH^Y\‹˜Z[š[™Ñ›ØÝ\ÈOOH”™\ÝˆÈˆX]›X^
+
+XÚšXØ[[ˆÈŒÍHˆŒLŠH
+È[Ý]ÛØXÚ[™È
+È˜Z[š[™ÑÜ›Ý[™›Û\È
+È™\ÜÛœÚXš[]QY™™XÝË˜Z[š[™Ð›Û\ÊH
+ˆ\Ù\ÛX”Ý[™\™Ë˜Z[š[™Ó][\Y\ˆ
+ˆ›Ù™\ÜÚ[Û˜[\ÛQ˜XÝÜŽÃBˆÛÛœÝ˜Z[š[™Õ\™Ù]ÈHRS’S‘×ÐU’P•UWÕT‘ÑUÖÜ^Y\‹˜Z[š[™Ñ›ØÝ\×HÏÈ×NÃBˆÛÛœÝYÙU˜Z[š[™Ñ˜XÝÜˆH^Y\‹˜YÙHLÈÈHˆ^Y\‹˜YÙHNÈKŒMHˆ^Y\‹˜YÙHÈHˆ^Y\‹˜YÙHŽHÈŒˆˆÃBˆÛÛœÝ˜XÚ[]Q˜XÝÜˆHH
+ÈX]›Z[Š
+\Ù\ÛX‹œÝY][K˜Z[š[™ÐÙ[™S]™[ÏÈ
+H
+ˆŒH
+È
+\Ù\ÛX‹œÝY][K˜Z[š[™Ô]Ú\Ó]™[ÏÈ
+H
+ˆŒˆ
+È\Ù\ÛX‹˜Z[š[™Ó]™[
+ˆŒMJNÃBˆÛÛœÝÛØXÚ[™Ñ˜XÝÜˆH^Y\‹˜YÙHŒCBˆÈX]›X^
+Ž‹X]›Z[ŠKŒNH
+È
+XØY[^Q\™XÝÜˆHL
+H
+ˆŒÊJCBˆˆX]›X^
+ŽKX]›Z[ŠKŒNH
+È™\ÜÛœÚXš[]QY™™XÝË˜Z[š[™Ð›Û\È
+ˆŠJNÃBˆYˆ
+^Y\‹˜Z[š[™Ñ›ØÝ\ÈOOH”™\Ýˆ	‰ˆYÙU˜Z[š[™Ñ˜XÝÜˆˆ	‰ˆ˜Z[š[™Õ\™Ù]Ë›[™Ý
+HÃBˆ^Y\‹˜]šX]QÜ›ÝÝÏÏHßNÃBˆ^Y\‹˜]šX]U˜Z[š[™Ô›ÙÜ™\ÜÈÏÏHßNÃBˆÛÛœÝ˜\Ù[[™HH›Ùš[P]šX]\Ê^Y\‹šY^Y\‹›Ý™\˜[^Y\‹œÜÚ][Û‹^Y\‹˜]šX]QÜ›ÝÝ
+NÃBˆÛÛœÝØØ[Ü›ÝÝH^Y\‹˜YÙHHMHÈ\Ù\“ØØ[]Ø^\Ë™X\›QÜ›ÝÝ][\Y\ˆˆNÃBˆÛÛœÝ›ÙÜ™\ÜÔ\”Ù\ÜÚ[ÛˆH
+U’P•UWÕRS’S‘×ÔUVÜ^Y\‹˜Z[š[™Ñ›ØÝ\×HÏÈŒLŠH
+ˆYÙU˜Z[š[™Ñ˜XÝÜˆ
+ˆ˜XÚ[]Q˜XÝÜˆ
+ˆÛØXÚ[™Ñ˜XÝÜˆ
+ˆ\Ù\ÛX”Ý[™\™Ë˜Z[š[™Ó][\Y\ˆ
+ˆ›Ù™\ÜÚ[Û˜[\ÛQ˜XÝÜˆ
+ˆØØ[Ü›ÝÝÃBˆ›Üˆ
+ÛÛœÝÙ^HÙˆ˜Z[š[™Õ\™Ù]ÊHÃBˆYˆ
+˜\Ù[[™VÚÙ^WHHNJHÛÛ[YNÃBˆÛÛœÝ›ÙÜ™\ÜÈH
+^Y\‹˜]šX]U˜Z[š[™Ô›ÙÜ™\ÜÖÚÙ^WHÏÈ
+H
+È›ÙÜ™\ÜÔ\”Ù\ÜÚ[ÛŽÃBˆÛÛœÝX\›™YHX]™›ÛÜŠ›ÙÜ™\ÜÊNÃBˆYˆ
+X\›™Yˆ
+HÃBˆÛÛœÝ[˜Ü™X\ÙHHX]›Z[ŠX\›™YNHH˜\Ù[[™VÚÙ^WJNÃBˆ^Y\‹˜]šX]QÜ›ÝÝÚÙ^WHH
+^Y\‹˜]šX]QÜ›ÝÝÚÙ^WHÏÈ
+H
+È[˜Ü™X\ÙNÃBˆ^Y\‹˜]šX]U˜Z[š[™Ô›ÙÜ™\ÜÖÚÙ^WHH[˜Ü™X\ÙHX\›™YÈˆ›ÙÜ™\ÜÈHX\›™YÃBˆH[ÙH^Y\‹˜]šX]U˜Z[š[™Ô›ÙÜ™\ÜÖÚÙ^WHH›ÙÜ™\ÜÎÃBˆCBˆCBˆYˆ
+^Y\‹˜YÙHŽH	‰ˆ^Y\‹›Ý™\˜[^Y\‹œÝ[X[	‰ˆ˜[™ÛJ
+H˜Z[š[™Ð›ÛÜÝ
+H^Y\‹›Ý™\˜[
+ÏHNÃBˆ^Y\‹˜]šX]\ÈH›Ùš[P]šX]\Ê^Y\‹šY^Y\‹›Ý™\˜[^Y\‹œÜÚ][Û‹^Y\‹˜]šX]QÜ›ÝÝ
+NÃBˆ^Y\‹˜[YHHØ[Ý[]T^Y\“X\šÙ]˜[YJ^Y\‹›Ý™\˜[^Y\‹œÝ[X[^Y\‹˜YÙJNÃBˆCBˆYˆ
+\Ù\ÛX‹œÝY][Kœ›Ú™XÝ
+HÃBˆ\Ù\ÛX‹œÝY][Kœ›Ú™XÝÙYZÜÓYOHNÃBˆYˆ
+\Ù\ÛX‹œÝY][Kœ›Ú™XÝÙYZÜÓYH
+HÃBˆÛÛœÝ›Ú™XÝH\Ù\ÛX‹œÝY][Kœ›Ú™XÝÃBˆÛÛœÝ\]\ÈH›Ú™XÝ\Ü˜Y\ÎÃBˆØš™XÝ˜\ÜÚYÛŠ\Ù\ÛX‹œÝY][K\]\ÊNÃBˆ\Ù\ÛX‹œÝY][Kœ›Ú™XÝH[ÃBˆ™^›™]ÜË[œÚY
+ÈYˆZ[IÑ]K››ÝÊ
+_X]Nˆ]SX™[
+\Ù\‘š^\™OË™]HÏÈÛÜ›]JKXY[™Nˆ	Ü›Ú™XÝ›˜[Y_HÛÛ\]H]	Ý\Ù\ÛX‹œÝY][K›˜[Y_X›ÙNˆ”Ý\Ü\œÈÙ]Z\ˆš\œÝÛÚÈ\›Ý[™Hš[š\ÚYÜ›Ý[™ˆ‹\NˆœÝY][HˆJNÃBˆCBˆCBˆYˆ
+\Ù\‘š^\™H	‰ˆ[™^›ÝÛ™\œÚ\Ø\™Y\ŠHÃBˆ™^XÝXØ[˜[Z[X\š]HHX]›Z[ŠL
+™^XÝXØ[˜[Z[X\š]HÏÈMJH
+ÈK
+NÃBˆÛÛœÝXÝ]™TÞ\Ý[HH™^XÝXØ[Þ\Ý[\ÏË™š[™
+
+Þ\Ý[JHOˆÞ\Ý[KšYOOH™^˜XÝ]™UXÝXØ[Þ\Ý[RY
+NÃBˆYˆ
+XÝ]™TÞ\Ý[JHXÝ]™TÞ\Ý[KXÝXØ[˜[Z[X\š]HH™^XÝXØ[˜[Z[X\š]NÃBˆCBˆYˆ
+\Ù\‘š^\™JH™^›X]Ú™\\˜][ÛˆH[™Yš[™YÃBˆYˆ
+\Ù\‘š^\™H	‰ˆ[™^›ÝÛ™\œÚ\Ø\™Y\ŠHÃBˆÛÛœÝX›HHÙ]X›J™^\Ù\ÛX‹›XYÝYRY
+NÃBˆÛÛœÝÜÚ][ÛˆHX›K™š[™[™^
+
+›ÝÊHOˆ›ÝË˜ÛX’YOOH™^˜ÛX’Y
+H
+ÈNÃBˆÛÛœÝ^XÝ][Û“][\Y\ˆHŽˆ
+È\Ù\ÛX‹œ™\]][ÛˆÈLÃBˆÛÛœÝ™\ÜÐÚ[™ÙHHÝ]ÛÛYHOOHÚ[ˆˆÈNˆÝ]ÛÛYHOOH™˜]ÈˆÈˆLŽÃBˆ™^œ™\ÜÔ™\ÜÝ\™HHX]›X^
+X]›Z[ŠL
+™^œ™\ÜÔ™\ÜÝ\™HÏÈLŠH
+È™\ÜÐÚ[™ÙH
+ˆ^XÝ][Û“][\Y\ŠJNÃBˆÛÛœÝÚYÛ˜[ÈHÙ]›Ø\™™\ÜÝ\™TÚYÛ˜[Ê™^
+NÃBˆÛÛœÝ™\Ý[™\ÜÝ\™HH
+Ý]ÛÛYHOOHÚ[ˆˆÈMËHˆÝ]ÛÛYHOOH™˜]ÈˆÈˆˆJH
+ˆ^XÝ][Û“][\Y\ŽÃBˆÛÛœÝÝ\Ü[™Ô™\ÜÝ\™HHÚYÛ˜[Ë™›Ü›H
+ÈÚYÛ˜[Ëœ™\ÜÈ
+ˆŒˆ
+ÈÚYÛ˜[ËœÝ\Ü\œÈ
+ˆH
+ÈÚYÛ˜[Ëœ^Y\œÈ
+ˆÈ
+ÈÚYÛ˜[Ë™™\ÜÚ[™Ô›ÛÛH
+ˆMH
+ÈÚYÛ˜[Ë˜›Ø\™
+ˆMH
+ÈÚYÛ˜[Ë™^XÝ][ÛœÈ
+ˆŽÃBˆ™^œ™\ÜÝ\™HHX]›X^
+X]›Z[ŠL
+™^œ™\ÜÝ\™HÏÈN
+H
+È™\Ý[™\ÜÝ\™H
+ÈÝ\Ü[™Ô™\ÜÝ\™JJNÃBˆYˆ
+ÚYÛ˜[Ëœ^Y\œÈHÊH›Ý\Ëœ\Ú
+”Ù[š[Üˆ^Y\œÉÈ˜\ÜÚ]HX[˜YÙ\ˆ\ÈÝË™YXÚ[™ÈHX[IÜÈ™[YYˆ[™[˜Ü™X\Ú[™È›Ø\™ÛÛ˜Ù\›‹ˆŠNÃBˆYˆ
+Ý]ÛÛYHOOHÚ[ˆˆ	‰ˆ
+™^œ™\ÜÔ™\ÜÝ\™HÏÈ
+HHM
+HÃBˆ™^›™]ÜË[œÚY
+ÈYˆ™\ÜËIÑ]K››ÝÊ
+_X]Nˆ]SX™[
+\Ù\‘š^\™K™]JKXY[™Nˆ™\Ý[Èœš[™ÈÚ\œ\ˆØÜ][žH]	Ý\Ù\ÛX‹›˜[Y_X›ÙNˆ”Ý\Ü\œÈ[™ØØ[™\Ü\œÈ\™H\ÚÚ[™ÈÚ]\ˆHÝ\œ™[[ˆØ[ˆ[]™\ˆHÛX‰ÜÈÙX\ÛÛˆ\™Ù]ˆ‹\Nˆœ™\ÜÈ‹\™Ù[ˆ
+™^œ™\ÜÔ™\ÜÝ\™HÏÈ
+HHÌJNÃBˆCBˆÛÛœÝÜÛ™[HÙ]ÛXŠ™^\Ù\‘š^\™KšÛYPÛX’YOOH™^˜ÛX’YÈ\Ù\‘š^\™K˜]Ø^PÛX’Yˆ\Ù\‘š^\™KšÛYPÛX’Y
+NÃBˆÛÛœÝØÛÜ™HH	Ý\Ù\‘ÛØ[ßx $ÉÛÜÛ™[ÛØ[ßXÃBˆÛÛœÝXY[™HH	Ý\Ù\ÛX‹›˜[Y_H	Ý\Ù\‘ÛØ[ÈˆÜÛ™[ÛØ[ÈÈ˜˜XÚÈ[[Û™ÈHÚ[›™\œÈˆˆ\Ù\‘ÛØ[ÈOOHÜÛ™[ÛØ[ÈÈœÚ\™HHÚ[ÈˆˆœÝY™™\ˆHÙ]˜XÚÈŸXÃBˆ™^›\Ý™\ÜHÈš^\™RYˆ\Ù\‘š^\™KšY™\Ý[ˆØÛÜ™KXY[™K›Ý\ÈNÃBˆ™^›™]ÜË[œÚY
+ÈYˆX]ÚIÑ]K››ÝÊ
+_X]Nˆ]SX™[
+\Ù\‘š^\™K™]JKXY[™K›ÙNˆ	Ý\Ù\‘ÛØ[ÈˆÜÛ™[ÛØ[ÈÈ•šXÝÜžHYÈˆˆ\Ù\‘ÛØ[ÈOOHÜÛ™[ÛØ[ÈÈ•H˜]ÈX]™\Èˆˆ•HY™X]X]™\ÈŸHHÛXˆ	ÜÜÚ][ÛˆOOHHÈÜÙˆHX›Hˆˆ[ˆ	ÜÜÚ][ÛŸIÜÜÚ][ÛˆOOHˆÈ›™ˆˆÜÚ][ÛˆOOHÈÈœ™ˆˆŸHXÙXK˜\Nˆ›X]ÚˆJNÃBˆ™^›™]ÜÈH™^›™]ÜËœÛXÙJŽ
+NÃBˆYˆ
+
+™^œ™\ÜÝ\™HÏÈ
+HHš]˜]P›Ø\™Û\˜[˜ÙJ\Ù\ÛXŠJHÃBˆ™^[™[\ÞYYHYNÃBˆ[™X[˜YÙ\Ø\™Y\\Ú[Y[
+™^‘\ÛZ\ÜÙY‹™^œ›Ý[™
+NÃBˆ™^›X[˜YÙ\ÛÛ˜XÝH[ÃBˆ™^›™]ÜË[œÚY
+ÈYˆØXÚÙYIÑ]K››ÝÊ
+_X]Nˆ]SX™[
+\Ù\‘š^\™K™]JKXY[™Nˆ	Û™^›X[˜YÙ\ŸHX]™\È	Ý\Ù\ÛX‹›˜[Y_X›ÙNˆY\ˆ™]šY]Ú[™ÈHÛX‰ÜÈ™\Ý[ËYYXHØÜ][žKÝ\Ü\ˆÛÛ™šY[˜ÙH[™™\ÜÚ[™Ë\›ÛÛH[ÛÙH›Ø\™\È[™YHX[˜YÙ\‰ÜÈ[\™Kˆ‹\Nˆ˜ÛXˆ‹\™Ù[ˆYHJNÃBˆCBˆH[ÙHYˆ
+\Ù\‘š^\™H	‰ˆ™^›ÝÛ™\œÚ\Ø\™Y\ŠHÃBˆÛÛœÝX›HHÙ]X›J™^\Ù\ÛX‹›XYÝYRY
+NÃBˆÛÛœÝÜÚ][ÛˆHX›K™š[™[™^
+
+›ÝÊHOˆ›ÝË˜ÛX’YOOH™^˜ÛX’Y
+H
+ÈNÃBˆÛÛœÝÜÛ™[HÙ]ÛXŠ™^\Ù\‘š^\™KšÛYPÛX’YOOH™^˜ÛX’YÈ\Ù\‘š^\™K˜]Ø^PÛX’Yˆ\Ù\‘š^\™KšÛYPÛX’Y
+NÃBˆÛÛœÝ™\Ý[X™[HÝ]ÛÛYHOOHÚ[ˆˆÈÚ[ˆˆˆÝ]ÛÛYHOOH™˜]ÈˆÈ™˜]Èˆˆ™Y™X]ŽÃBˆÛÛœÝXY[™HH	Ý\Ù\ÛX‹›˜[Y_H	ÛÝ]ÛÛYHOOHÚ[ˆˆÈ˜ÛZ[HHÚ[ˆˆˆÝ]ÛÛYHOOH™˜]ÈˆÈœÚ\™HHÚ[ÈˆˆœÝY™™\ˆHY™X]ŸXÃBˆÛÛœÝX[˜YÙ\ˆH\Ù\ÛX‹œÝY™Ë™š[™
+
+\œÛÛŠHOˆ\œÛÛ‹œ›ÛHOOH‘š\œÝUX[HX[˜YÙ\ˆŠOË›˜[YHÏÈHØ\™]ZÙ\ˆÝY™ˆŽÃBˆÛÛœÝ™\Ü›Ý\ÈHØ	ÛX[˜YÙ\ŸHYHš\œÝX[HYØZ[œÝ	ÛÜÛ™[›˜[Y_K˜	Ý\Ù\ÛX‹›˜[Y_H\™H	ÜÜÚ][ÛˆOOHHÈÜÙˆHX›Hˆˆ	ÜÜÚ][ÛŸIÜÜÚ][ÛˆOOHˆÈ›™ˆˆÜÚ][ÛˆOOHÈÈœ™ˆˆŸH[ˆHXYÝYXK˜‹‹››Ý\×NÃBˆ™^›\Ý™\ÜHÈš^\™RYˆ\Ù\‘š^\™KšY™\Ý[ˆ	Ý\Ù\‘ÛØ[ßx $ÉÛÜÛ™[ÛØ[ßXXY[™K›Ý\Îˆ™\Ü›Ý\ÈNÃBˆ™^›™]ÜË[œÚY
+ÈYˆÝÛ™\‹[X]ÚIÛ™^œÙX\ÛÛŸKIÛ™^œ›Ý[™KIÝ\Ù\‘š^\™KšYX]Nˆ]SX™[
+\Ù\‘š^\™K™]JKXY[™K›ÙNˆ	ÛX[˜YÙ\ŸHX[˜YÙYHX]ÚˆHÛXˆ	Ü™\Ý[X™[OOH™Y™X]ˆÈ›ÜÝˆˆ™\Ý[X™[OOH™˜]ÈˆÈ™™]ÈˆˆÛÛˆŸH	Ý\Ù\‘ÛØ[ßx $ÉÛÜÛ™[ÛØ[ßH[™Ú]	ÜÜÚ][ÛˆOOHHÈÜˆˆ[ˆ	ÜÜÚ][ÛŸIÜÜÚ][ÛˆOOHˆÈ›™ˆˆÜÚ][ÛˆOOHÈÈœ™ˆˆŸHXÙXK˜\Nˆ›X]Ú‹ÛÝ\˜ÙNˆÛXˆ™\Ü‹™[XXš[]NˆL™[]YÛX’YÎˆÝ\Ù\ÛX‹šYÜÛ™[šYHJNÃBˆ™^›™]ÜÈH™^›™]ÜËœÛXÙJŽ
+NÃBˆH[ÙHÃBˆ™^›\Ý™\ÜH[ÃBˆCBˆH[ÙHÃBˆÛÛœÝš^\™\ÐžPÛXˆH™]ÈX\Ýš[™Ëš^\™V×OŠ
+NÃBˆ›Üˆ
+ÛÛœÝš^\™HÙˆš^\™\ÊHÃBˆ›Üˆ
+ÛÛœÝÛX’YÙˆÙš^\™KšÛYPÛX’Yš^\™K˜]Ø^PÛX’YJHÃBˆÛÛœÝÛX‘š^\™\ÈHš^\™\ÐžPÛX‹™Ù]
+ÛX’Y
+HÏÈ×NÃBˆÛX‘š^\™\Ëœ\Ú
+š^\™JNÃBˆš^\™\ÐžPÛX‹œÙ]
+ÛX’YÛX‘š^\™\ÊNÃBˆCBˆCBˆ›Üˆ
+ÛÛœÝØÛX’YÛX‘š^\™\×HÙˆš^\™\ÐžPÛXŠHÃBˆÛÛœÝÛXˆHÙ]ÛXŠ™^ÛX’Y
+NÃBˆÛÛœÝÛYQš^\™HHÛX‘š^\™\Ë™š[™
+
+š^\™JHOˆš^\™KšÛYPÛX’YOOHÛX’Y
+NÃBˆÛÛœÝØ[œÈHÙ]XÝ]™T^Y\“Ø[œÊ™^ÛX’Y
+NÃBˆÛÛœÝØ[”^Y\’YÈH™]ÈÙ]
+Ø[œË™š[\Š
+Ø[ŠHOˆØ[‹›Ø[ÛX’YOOHÛX’Y
+K›X\
+
+Ø[ŠHOˆØ[‹œ^Y\’Y
+JNÃBˆÛÛœÝ^Y\•ØYÙ\ÈH^Y\œÐžPÛX‹™Ù]
+ÛX’Y
+OË™š[\Š
+^Y\ŠHOˆ[Ø[”^Y\’YËš\Ê^Y\‹šY
+JKœ™YXÙJ
+Ý[K^Y\ŠHOˆÝ[H
+È^Y\‹ØYÙK
+HÏÈÃBˆÛÛœÝØ[•ØYÙ\ÈHØ[œËœ™YXÙJ
+Ý[KØ[ŠHOˆÃBˆÛÛœÝ^Y\ˆH^Y\œÐžRY™Ù]
+Ø[‹œ^Y\’Y
+NÃBˆYˆ
+\^Y\ŠH™]\›ˆÝ[NÃBˆ™]\›ˆÝ[H
+È^Y\‹ØYÙH
+ˆ
+Ø[‹›Ø[ÛX’YOOHÛX’YÈØ[‹ØYÙPÛÛšX][Û”\˜Ù[ˆLHØ[‹ØYÙPÛÛšX][Û”\˜Ù[
+HÈLÃBˆK
+NÃBˆÛÛœÝÜÛœÛÜ[›X[H
+ÛX‹œÜÛœÛÜÛÛ˜XÝÈÏÈ×JKœ™YXÙJ
+Ý[KÛÛ˜XÝ
+HOˆÝ[H
+ÈÛÛ˜XÝ˜[›X[
+HÛX‹œÜÛœÛÜ[›X[ÃBˆÛÛœÝÜÛœÛÜ’[˜ÛÛYHHX]œ›Ý[™
+ÜÛœÛÜ[›X[ÈXYÝYQYš[š][ÛŠÛX‹›XYÝYRY
+Kœ›Ý[™ÊNÃBˆÛÛœÝØ]R[˜ÛÛYHHÛYQš^\™HÈ\Ý[X]SX]Ú^QØ]JÛXŠK™Ø]HˆÃBˆÛÛœÝÛÛ[Y\˜ÚX[[˜ÛÛYHHÛYQš^\™HÈ\Ý[X]TÝY][PÛÛ[Y\˜ÚX[[˜ÛÛYJÛX‹œÝY][KÛX‹œ™\]][ÛŠHˆÃBˆÛÛœÝÜ›Ý[™Õ\ÙY\HÛYQš^\™HÈX]œ›Ý[™
+
+
+ÛX‹œÝY][K™Ü›Ý[™ÚÙY\[™Ó]™[ÏÈJH
+ˆMŒ
+È
+ÛX‹œÝY][KœÙXÝ\š]S]™[ÏÈJH
+ˆLŒ
+È
+ÛX‹œÝY][K˜[œÜÜX“]™[ÏÈ
+H
+ˆL
+È
+ÛX‹œÝY][K˜Ø\”\šÓ]™[ÏÈ
+H
+ˆÌ
+ÈÛX‹œÝY][Kœ]Ú]X[]H
+ˆÌ
+H
+ˆ
+ÛX‹œÝY][K[™\™›ÛÜ’X][™ÈÈKŒNˆJJHˆÃBˆÛÛœÝ™\^[Y[HX]›Z[ŠÛX‹™XX]œ›Ý[™
+ÛX‹™XÈ
+JNÃBˆÛÛœÝ™]HØ]R[˜ÛÛYH
+ÈÜÛœÛÜ’[˜ÛÛYH
+ÈÛÛ[Y\˜ÚX[[˜ÛÛYHH^Y\•ØYÙ\ÈHØ[•ØYÙ\ÈHÙYZÛSX[˜YÙ[Y[^\›Û
+™^ÛXŠHH™\^[Y[HÜ›Ý[™Õ\ÙY\ÃBˆÛX‹™XOH™\^[Y[ÃBˆÛX‹˜˜[[˜ÙH
+ÏH™]ÃBˆÛX‹˜[œÙ™\YÙ]HX]›X^
+ÛX‹˜[œÙ™\YÙ]
+ÈX]œ›Ý[™
+™]
+ˆŒMJJNÃBˆYˆ
+ÛYQš^\™JHÛX‹œÝY][Kœ]ÚÛÛ™][ÛˆHX]›X^
+ÍK
+ÛX‹œÝY][Kœ]ÚÛÛ™][ÛˆÏÈŠHH
+ÛX‹œÝY][K[™\™›ÛÜ’X][™ÈÈHˆŠH
+ÈX]™›ÛÜŠ
+ÛX‹œÝY][K™Ü›Ý[™ÚÙY\[™Ó]™[ÏÈJHÈŠJNÃBˆCBˆ™^›\Ý™\ÜH[ÃBˆCBˆYˆ
+X[˜YÙYÛX’Y
+H™Yœ™\ÚÛX›Ø\™YÙ[™J™^
+NÃBˆ›Üˆ
+ÛÛœÝ^Y\ˆÙˆ™^œ^Y\œÊHÃBˆYˆ
+Z[š\šY\Ð]›Ý[™Ý\š\Ê^Y\‹šY
+H
+^Y\‹š[š\žUÙYZÜÔ™[XZ[š[™ÈÏÈ
+HH
+HÛÛ[YNÃBˆ^Y\‹š[š\žUÙYZÜÔ™[XZ[š[™ÈHX]›X^
+^Y\‹š[š\žUÙYZÜÔ™[XZ[š[™ÈHHJNÃBˆYˆ
+^Y\‹š[š\žUÙYZÜÔ™[XZ[š[™ÈOOH
+H^Y\‹š[š\žHH[ÃBˆCBˆÛÛœÝÛXœÕ]^YYH™]ÈÙ]
+š^\™\Ë™›]X\
+
+š^\™JHOˆÙš^\™KšÛYPÛX’Yš^\™K˜]Ø^PÛX’YJJNÃBˆÛÛœÝÝ[™\™ÐžT^YYÛXˆH™]ÈX\
+Ë‹‹˜ÛXœÕ]^YYK›X\
+
+ÛX’Y
+HOˆØÛX’YÙ]ÛX”›Ù™\ÜÚ[Û˜[Ý[™\™Ê™^ÛX’Y^Y\œÐžPÛXŠWJJNÃBˆ›Üˆ
+ÛÛœÝ^Y\ˆÙˆ™^œ^Y\œÊHÃBˆYˆ
+\^Y\‹˜ÛX’YXÛXœÕ]^YYš\Ê^Y\‹˜ÛX’Y
+JHÛÛ[YNÃBˆÛÛœÝÝ[™\™ÈHÝ[™\™ÐžT^YYÛX‹™Ù]
+^Y\‹˜ÛX’Y
+HNÃBˆÛÛœÝ›Ù™\ÜÚ[Û˜[™XÛÝ™\žHHX]œ›Ý[™
+
+
+^Y\‹œ›Ù™\ÜÚ[Û˜[\ÛHÏÈ›Ù™\ÜÚ[Û˜[\ÛQ›Ü”^Y\Š^Y\‹šY^Y\‹œ\œÛÛ˜[]JJHHŒ
+HÈJNÃBˆÛÛœÝ™XÛÝ™\žHHX]›X^
+K
+^Y\‹š[š\žUÙYZÜÔ™[XZ[š[™ÈÏÈ
+HˆÈLˆ^Y\‹˜Z[š[™Ñ›ØÝ\ÈOOH”™\ÝˆÈˆMŠH
+ÈÝ[™\™Ëœ™XÛÝ™\žPY\ÝY[
+È›Ù™\ÜÚ[Û˜[™XÛÝ™\žNÃBˆ^Y\‹˜ÛÛ™][ÛˆHX]›Z[ŠL
+^Y\‹˜ÛÛ™][ÛˆÏÈL
+H
+È™XÛÝ™\žJNÃBˆCBˆ›Üˆ
+ÛÛœÝ^Y\ˆÙˆ™^œ^Y\œÊHÃBˆÛÛœÝÙ\™YÛX’YH^Y\‹˜ÛX’YÃBˆYˆ
+\Ý\Ü[œÚ[ÛœÐ]›Ý[™Ý\š\Ê^Y\‹šY
+H\Ù\™YÛX’YXÛXœÕ]^YYš\ÊÙ\™YÛX’Y
+H
+^Y\‹œÝ\Ü[œÚ[Û“X]Ú\Ô™[XZ[š[™ÈÏÈ
+HH
+HÛÛ[YNÃBˆ^Y\‹œÝ\Ü[œÚ[Û“X]Ú\Ô™[XZ[š[™ÈHX]›X^
+^Y\‹œÝ\Ü[œÚ[Û“X]Ú\Ô™[XZ[š[™ÈHHJNÃBˆYˆ
+^Y\‹œÝ\Ü[œÚ[Û“X]Ú\Ô™[XZ[š[™ÈOOH	‰ˆÙ\™YÛX’YOOH™^˜ÛX’Y
+H™^›™]ÜË[œÚY
+ÈYˆÝ\Ü[œÚ[Û‹\Ù\™YIÛ™^œÙX\ÛÛŸKIÛ™^œ›Ý[™KIÜ^Y\‹šYX]Nˆ]SX™[
+š^\™\Ë™š[™
+
+š^\™JHOˆš^\™KšÛYPÛX’YOOHÙ\™YÛX’Yš^\™K˜]Ø^PÛX’YOOHÙ\™YÛX’Y
+OË™]HÏÈÙ]Ø[[™\‘]J™^
+JKXY[™Nˆ	Ü^Y\‹›˜[Y_H™]\›œÈœ›ÛHÝ\Ü[œÚ[Û˜›ÙNˆ	Ü^Y\‹›˜[Y_H\ÈÙ\™YHÝ\Ü[œÚ[Ûˆ[™\È]˜Z[X›H›ÜˆÙ[XÝ[ÛˆYØZ[‹˜\Nˆ›X]ÚˆJNÃBˆCBˆYˆ
+XÝ\X]Ú^H	‰ˆ™^œ›Ý[™OOHŒÊHÚ[][]PRUÚ[\•˜[œÙ™\•Ú[™ÝÊ™^
+NÃBˆ™^˜Ø[[™\‘]HH\Ù\‘š^\™OË™]HÏÈš^\™\ÖÌOË™]HÏÈ™^˜Ø[[™\‘]NÃBˆX^X™QÙ[™\˜]R[˜ÛÛZ[™Õ˜[œÙ™\šY
+™^™^˜Ø[[™\‘]KÚ[][][Û”ÙYY
+NÃBˆYˆ
+ÛY\ÝXÐÝ\X]Ú^H	‰ˆÝ\›Ý[™OOH[™Yš[™Y
+HÃBˆÛÛœÝ^YYÝ\š^\™\ÈHš^\™\Ë™š[\Š
+š^\™JHOˆš^\™Kœ^YY
+NÃBˆYˆ
+^YYÝ\š^\™\Ë›[™Ý	‰ˆ[™^›™]ÜËœÛÛYJ
+][JHOˆ][KšYOOHÝ\\›Ý[™IÛ™^œÙX\ÛÛŸKIØÝ\›Ý[™X
+JHÃBˆÛÛœÝÚÛÝÝ]ÈH^YYÝ\š^\™\Ë™š[\Š
+š^\™JHOˆš^\™KšÛYT[˜[Y\ÈOOH[™Yš[™Y
+K›[™ÝÃBˆÛÛœÝ›ÝX›HHË‹‹œ^YYÝ\š^\™\×KœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆX]˜XœÊ
+ÙXÛÛ™šÛYQÛØ[ÈÏÈ
+HH
+ÙXÛÛ™˜]Ø^QÛØ[ÈÏÈ
+JHHX]˜XœÊ
+š\œÝšÛYQÛØ[ÈÏÈ
+HH
+š\œÝ˜]Ø^QÛØ[ÈÏÈ
+JJVÌNÃBˆ™^›™]ÜË[œÚY
+ÃBˆYˆÝ\\›Ý[™IÛ™^œÙX\ÛÛŸKIØÝ\›Ý[™XBˆ]Nˆ]SX™[
+š^\™\ÖÌOË™]HÏÈ™^˜Ø[[™\‘]HÏÈÙ]Ø[[™\‘]J™^
+JKBˆXY[™Nˆ	Û™^™ÛY\ÝXÐÝ\Ë›˜[YHÏÈ“˜][Û˜[Ý\ŸH›Ý[™	ØÝ\›Ý[™H\ÈÛÛ\]XBˆ›ÙNˆ	Ü^YYÝ\š^\™\Ë›[™ÝHY\È\™HXÚYY	ÜÚÛÝÝ]ÈÈ[˜ÛY[™È	ÜÚÛÝÝ]ßH[˜[HÚÛÝ[Ý]	ÜÚÛÝÝ]ÈOOHHÈˆˆˆœÈŸXˆˆŸK‰Û›ÝX›HÈHÚY\ÝX\™Ú[ˆØ\È	ÙÙ]ÛXŠ™^›ÝX›KšÛYQÛØ[ÈHˆ›ÝX›K˜]Ø^QÛØ[ÈHÈ›ÝX›KšÛYPÛX’Yˆ›ÝX›K˜]Ø^PÛX’Y
+K›˜[Y_IÜÈ	ÓX]˜XœÊ
+›ÝX›KšÛYQÛØ[ÈÏÈ
+HH
+›ÝX›K˜]Ø^QÛØ[ÈÏÈ
+J_KYÛØ[Ú[‹˜ˆˆŸXBˆ\Nˆ›X]Ú‹BˆÛÝ\˜ÙNˆ™^™ÛY\ÝXÐÝ\Ë›˜[YKBˆ™[XXš[]NˆLBˆ™[]YÛX’YÎˆ›ÝX›HÈÛ›ÝX›KšÛYPÛX’Y›ÝX›K˜]Ø^PÛX’YHˆ[™Yš[™YBˆJNÃBˆCBˆY˜[˜ÙQÛY\ÝXÐÝ\›Ý[™
+™^Ý\›Ý[™
+NÃBˆH[ÙHYˆ
+ÛÛ[™[[Ý\X]Ú^H	‰ˆÝ\›Ý[™OOH[™Yš[™Y
+HÃBˆÛÛœÝ^YYÛÛ[™[[š^\™\ÈHš^\™\Ë™š[\Š
+š^\™JHOˆš^\™Kœ^YY
+NÃBˆÛÛœÝÛÛ\]][Û“˜[YHHš^\™\Ë™š[™
+
+š^\™JHOˆš^\™K˜ÛÛ\]][ÛˆOOH˜ÛÛ[™[[XÝ\ŠOË˜ÛÛ\]][Û“˜[YHÏÈÛÛ[™[[Ý\ŽÃBˆYˆ
+^YYÛÛ[™[[š^\™\Ë›[™Ý	‰ˆ[™^›™]ÜËœÛÛYJ
+][JHOˆ][KšYOOHÛÛ[™[[\›Ý[™IÛ™^œÙX\ÛÛŸKIØÛÛ\]][Û“˜[Y_KIØÝ\›Ý[™X
+JHÃBˆÛÛœÝÚÛÝÝ]ÈH^YYÛÛ[™[[š^\™\Ë™š[\Š
+š^\™JHOˆš^\™KšÛYT[˜[Y\ÈOOH[™Yš[™Y
+K›[™ÝÃBˆ™^›™]ÜË[œÚY
+ÃBˆYˆÛÛ[™[[\›Ý[™IÛ™^œÙX\ÛÛŸKIØÛÛ\]][Û“˜[Y_KIØÝ\›Ý[™XBˆ]Nˆ]SX™[
+š^\™\ÖÌOË™]HÏÈ™^˜Ø[[™\‘]HÏÈÙ]Ø[[™\‘]J™^
+JKBˆXY[™Nˆ	ØÛÛ\]][Û“˜[Y_H0­È	ÐÓÓ•S‘S•SÔÕQÑWÓSQTÖÓX]›X^
+Ý\›Ý[™HJW_H™\Ý[ØBˆ›ÙNˆ	Ü^YYÛÛ[™[[š^\™\Ë›[™ÝHY\È[ˆH	ØÛÛ\]][Û“˜[Y_HÙ\™HÛÛ\]Y	ÜÚÛÝÝ]ÈÈÚ]	ÜÚÛÝÝ]ßHXÚYYžH[˜[Y\ØˆˆŸKˆÚ[›™\œÈY˜[˜ÙHÈH™^ÝYÙK˜Bˆ\Nˆ›X]Ú‹BˆÛÝ\˜ÙNˆÛÛ\]][Û“˜[YKBˆ™[XXš[]NˆLBˆJNÃBˆCBˆY˜[˜ÙPÛÛ[™[[›Ý[™
+™^Ý\›Ý[™
+NÃBˆH[ÙH™^œ›Ý[™
+ÏHNÃBˆÙ]QYT^Y\“Ø[œÊ™^
+NÃBˆ™^˜XÝ]™SX]ÚH[ÃBˆ™]\›ˆ™^ÃBŸCBƒB™^Ü[˜Ý[Ûˆš[š\ÚX[˜YÙYX]Ú
+Ø\™Y\ŽˆØ\™Y\ŠHÃBˆÛÛœÝ]™HHØ\™Y\‹˜XÝ]™SX]ÚÃBˆYˆ
+[]™HZ\ÓX[˜YÙYX]ÚÛÛ\]J]™JJH™]\›ˆØ\™Y\ŽÃBˆ™]\›ˆ^SX]Ú^JØ\™Y\‹]™KœÙYY]™Kœ[‹]™JNÃBŸCBƒB™[˜Ý[Ûˆ^[Ù™•Ú[›™\ŠØ\™Y\ŽˆØ\™Y\‹XYÝYRYˆXYÝYRYX›Nˆ™]\›•\O\[ÙˆÙ]X›O‹XÙ\Îˆ[X™\–×JHÃBˆÛÛœÝØ[™Y]\ÈHX›K™š[\Š
+Ë[™^
+HOˆXÙ\Ëš[˜ÛY\Ê[™^
+ÈJJNÃBˆ™]\›ˆØ[™Y]\ËœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆÃBˆÛÛœÝ˜][™ÈH
+ÛX’YˆÝš[™Ë›ÝÎˆ
+\[ÙˆØ[™Y]\ÊVÛ[X™\—JHOˆÃBˆÛÛœÝÛXˆHÙ]ÛXŠØ\™Y\‹ÛX’Y
+NÃBˆÛÛœÝÛØ[Y™™\™[˜ÙHH›ÝË™ÛØ[Ñ›ÜˆH›ÝË™ÛØ[ÐYØZ[œÝÃBˆÛÛœÝÙX\ÛÛ•YPœ™XZÈHÝX›TÙYY
+	ØØ\™Y\‹œÙX\ÛÛŸN‰ÛXYÝYRYN‰ØÛX’YX
+H	HLÈLÃBˆ™]\›ˆ›ÝËœÚ[È
+ÈÛX‹œ™\]][Ûˆ
+ˆ
+ÈÛØ[Y™™\™[˜ÙH
+ˆŒ
+ÈÙX\ÛÛ•YPœ™XZÈ
+ˆÎÃBˆNÃBˆ™]\›ˆ˜][™ÊÙXÛÛ™˜ÛX’YÙXÛÛ™
+HH˜][™Êš\œÝ˜ÛX’Yš\œÝ
+NÃBˆJVÌOË˜ÛX’YÃBŸCBƒB™[˜Ý[ÛˆXZÙT™YÚ[Û˜[[˜[
+Ø\™Y\ŽˆØ\™Y\‹XYÝYRYˆ›˜][Û˜[[›Üˆ›˜][Û˜[\ÛÝ]‹ÙX\ÛÛŽˆ[X™\‹[™^ˆ[X™\‹™YÚ[Û˜[ÛÛH˜[ÙJNˆÈÛXŽˆÛXŽÈ^Y\œÎˆ^Y\–×HHÃBˆÛÛœÝ›ÜHXYÝYRYOOH›˜][Û˜[[›ÜŽÃBˆÛÛœÝ™YÚ[Û˜[XYÝYRYH›ÜÈœ™YÚ[Û˜[[›Üˆˆœ™YÚ[Û˜[\ÛÝ]ŽÃBˆÛÛœÝ[˜[[™^H[™^
+È
+™YÚ[Û˜[ÛÛÈˆ
+NÃBˆÛÛœÝ˜\Ù\ÈH›ÜBˆÈÈ“[ÜÜÙšY[‹Ø[\œÚ]È‹\Ú˜[šÈ‹”›ÛÚÙ™[‹œ˜XÚÙ[˜žH‹‘™[œšYÙH‹’Ú\šÜÝXY‹‘Ü™^Z]™[ˆ‹“[ÛˆÜ›ÜÜÈ‹\›™]ÜœH‹’\Ù™[‹”Ý]™[^H™XXÚ‹’Ù[[Ý]‹•Ü™[˜›Ü›ÝYÚ‹•Ú]Ù[‹[\ˆ™XÚÈ—CBˆˆÈ‘™\››ZYÚ‹Ü˜[›Y\™H‹]™\Ûˆ‹’^™[ÚXÚÈ‹‘[\ÝXY‹”ÛÝ]Y\™H‹™[Ü‹‘ÛÜœÙYšY[‹‘[˜ÛÛX™H‹”›ÜÙ[[™È‹”Ü[X™\ˆ‹•Ú[ÝÈÜ›ÜÜÈ‹“X\›[ˆ]X^H‹’]™[œÝÝÈ‹“X[ÝÈÝÛˆ‹œšX\˜žH—NÃBˆÛÛœÝ˜\ÙPÚ]HH˜\Ù\ÖÊÙX\ÛÛˆ
+ˆÈ
+È[˜[[™^
+H	H˜\Ù\Ë›[™ÝNÃBˆÛÛœÝÚ]HHÙX\ÛÛˆˆHÈ	Ø˜\ÙPÚ]_H	ÖÈ”šYÙH‹Ü›ÜÜÈ‹”]X^H‹‘ÝÛˆ‹‘Ø]H‹”™XXÚ—VÊ
+ÙX\ÛÛˆHŠH
+ˆH
+È[˜[[™^
+H	H—_Xˆ˜\ÙPÚ]NÃBˆÛÛœÝYH	Ü™YÚ[Û˜[ÛÛÈœ™YÚ[Û˜[\ÛÛˆˆ™™YY\ˆŸKIÛ›ÜÈ›ˆˆˆœÈŸKIÜÙX\ÛÛŸKIÚ[™^
+È_XÃBˆÛÛœÝÝY™š^HÈ]]XÈ‹•ÝÛˆ‹”›Ý™\œÈ‹•[š]Y‹Ú]H‹[š[Ûˆ‹›Ü›ÝYÚ‹•Ø[™\™\œÈ‹ÛÝ[H‹’\˜›Ý\ˆ‹”˜[™Ù\œÈ‹•˜[H‹”˜Z[Ø^H‹”Ù[š^—VÊ
+ÙX\ÛÛˆ
+È[˜[[™^
+H
+ˆÊH	HMNÃBˆÛÛœÝ˜[YHH	ØÚ]_H	ÜÝY™š^XÃBˆÛÛœÝ[\]HHØ\™Y\‹˜ÛXœË™š[™
+
+ÛXŠHOˆÛX‹›XYÝYRYOOHXYÝYRY
+HNÃBˆÛÛœÝÛÛÜœÈHÖÈˆÍ˜Lˆ‹ˆÙNYLÍˆ—KÈˆÎXØˆ‹ˆÙMØØÍH—KÈˆÌÍYŽÈ‹ˆÙY™NY—KÈˆÍ˜ÍMŽˆ‹ˆÙNYˆ—WVÊÙX\ÛÛˆ
+È[™^
+H	HH\ÈÜÝš[™ËÝš[™×NÃBˆÛÛœÝ™YÚ[ÛˆH›ÜÈÈ“›ÜÙ\Ý‹–[ÜšÜÚ\™H‹“›ÜX\Ý‹“›ÜZY[™È—VÚ[™^	HHˆÈ”ÛÝ]X\Ý‹”ÛÝ]ÛØ\Ý‹“Û™Ûˆ‹”ÛÝ]Ù\Ý—VÚ[™^	HNÃBˆÛÛœÝÜÛœÛÜˆH	ØÚ]_HÛÛ[][š]H\ÝÃBˆÛÛœÝÝY™”Ý\HTÑWÐÓP—ÔÕQ‘—ÐÓÕS•
+ÈX]›X^
+ÙX\ÛÛˆHŠH
+ˆMˆ
+È
+›ÜÈˆ
+H
+È[˜[[™^
+ˆLŽÃBˆÛÛœÝ\œÛÛ›™[HÜ™X]PÛX”\œÛÛ›™[
+Y˜[YKÝY™”Ý\
+NÃBˆÛÛœÝÛXŽˆÛXˆHÃBˆ‹‹œÝXÝ\™YÛÛ™J[\]JKBˆYBˆÚÜ˜[YNˆYBˆ˜[YKBˆÚ]KBˆXYÝYRYˆ™YÚ[Û˜[ÛÛÈ™YÚ[Û˜[XYÝYRYˆXYÝYRYBˆ™YÚ[Û‹BˆÛÝ[žNˆ‘[™Û[™‹BˆÛÛÜœËBˆ™\]][ÛŽˆŒˆ
+È
+[™^	HÊKBˆ\™Ù]ÜÚ][ÛŽˆMËBˆ›Ý[™YYX\ŽˆNL
+È
+
+ÙX\ÛÛˆ
+ˆH
+È[™^
+ˆLÊH	HL
+KBˆšXÚÛ˜[YNˆ›ÜÈH]Y[ˆˆˆHÜ˜Ú\™Y[ˆ‹Bˆš[Îˆ	Û˜[Y_H™\™\Ù[	ØÚ]_H[™HÝ\œ›Ý[™[™ÈÛÛ[][š]Y\Ëˆ›Ý[™Y[ˆ	ÌNL
+È
+
+ÙX\ÛÛˆ
+ˆH
+È[˜[[™^
+ˆLÊH	HL
+_KHÛXˆ	Ü™YÚ[Û˜[ÛÛÈ™[\ˆH™YÚ[Û˜[\˜[ZYY\ˆYX\œÈÙˆ›Û[Y\‹[Y›ÛÝ˜[ˆˆ™X\›™Y›Û[Ý[Ûˆ›ÝYÚH™YÚ[Û˜[\˜[ZYŸKˆØØ[\™\ˆ	ÜÜÛœÛÜŸH›ÝÈ[È[HZÙHH™^Ý\[ˆ	Ü™YÚ[ÛŸK˜Bˆš]˜[Îˆ×KBˆ\ÝÜžNˆÞÈYX\ŽˆNL
+È
+
+ÙX\ÛÛˆ
+ˆH
+È[˜[[™^
+ˆLÊH	HL
+K]NˆÛXˆ›Ý[™Y‹]Z[ˆ	Û˜[Y_H\™H\ÝX›\ÚYÈ™\™\Ù[	ØÚ]_K˜KÈYX\ŽˆŒˆ
+ÈÙX\ÛÛ‹]Nˆ™YÚ[Û˜[ÛÛÈ”™YÚ[Û˜[XYÝYH[žHˆˆH™YÚ[Û˜[œ™XZÝ›ÝYÚ‹]Z[ˆ™YÚ[Û˜[ÛÛÈ	Û˜[Y_H›Ú[ˆH™YÚ[Û˜[\˜[ZY[™™YÚ[ˆZ\ˆš\œÝ[XYÝYHØ[\ZYÛ‹˜ˆ	Û˜[Y_HÚ[ˆ›Û[Ý[Ûˆœ›ÛHH™YÚ[Û˜[XYÝY\È[™›Ú[ˆH˜][Û˜[XYÝYH\˜[ZY˜WKBˆ˜[[˜ÙNˆLÌBˆ˜[œÙ™\YÙ]ˆLWÌBˆØYÙPYÙ]ˆÌ—ÌBˆXˆBˆ›Ø\™\Ýˆ‹BˆÝ\Ü\ÛÛ™šY[˜ÙNˆ‹BˆÜÛœÛÜ‹BˆÜÛœÛÜ[›X[ˆLWÌBˆÜÛœÛÜ“Ù™™\Žˆ[BˆÜÛœÛÜÛÛ˜XÝÎˆÞÈYˆ™YY\‹\ÜÛœÛÜ‹IÚYXÛÛ\[žNˆÜÛœÛÜ‹ÛÝˆœÚ\‹[›X[ˆLWÌYX\œÔ™[XZ[š[™ÎˆKÚYÛ™YÙX\ÛÛŽˆÙX\ÛÛˆWKBˆÜÛœÛÜ“Ù™™\œÎˆ×KBˆXØY[^S]™[ˆKBˆ˜Z[š[™Ó]™[ˆKBˆØÛÝ]]™[ˆKBˆZUXÝXÜÎˆÜ™X]PRPÛX•XÝXÜÊYŒŠKBˆÝÛ™\•ÙX[ˆBˆÝY™Žˆ\œÛÛ›™[œÝY™‹Bˆ›Ø\™ˆ\œÛÛ›™[˜›Ø\™Bˆ˜YÙNˆÜ™X]PÛX˜YÙJYÛÛÜœËNL
+È
+
+ÙX\ÛÛˆ
+ˆH
+È[˜[[™^
+ˆLÊH	HL
+JKBˆÝY][NˆÃBˆ‹‹œÝXÝ\™YÛÛ™J[\]KœÝY][JK˜[YNˆ	ØÚ]_H\šØØ\XÚ]NˆWÌL
+È[˜[[™^
+ˆMKY\œÎˆKÝ[™[™ÎˆYK›ÛÙŽˆ“Ü[ˆÚÞH‹ÛÜ›™\œÎˆ˜[ÙKÙX]Îˆ˜[ÙK›Þ\Îˆ‹›ÛÙYÚÎˆ‹]Ú]X[]Nˆ‹˜Z[˜YÙNˆKBˆÝ[™Y\œÎˆÈ›ÜˆKX\ÝˆKÛÝ]ˆKÙ\ÝˆHKÛÜ›™\”Ý[™ÎˆÈ›ÜÙ\Ýˆ˜[ÙK›ÜX\Ýˆ˜[ÙKÛÝ]Ù\Ýˆ˜[ÙKÛÝ]X\Ýˆ˜[ÙHKÚ]TÙ][™ÎˆÙ]ÝY][TÚ]TÙ][™ÊYÚ]K‘[™Û[™ŠKXÜ]Z\™Y[™ˆ×K›Ú™XÝˆ[BˆKBˆNÃBˆÛÛœÝÜÚ][ÛœÎˆÜÚ][Û–×HHÈ‘ÒÈ‹‘ÒÈ‹‘Qˆ‹‘Qˆ‹‘Qˆ‹‘Qˆ‹‘Qˆ‹“RQ‹“RQ‹“RQ‹“RQ‹“RQ‹‘•Ñ‹‘•Ñ‹‘•Ñ‹‘•Ñ‹‘•Ñ‹“RQ—NÃBˆÛÛœÝ˜[™ÛHH˜[™ÛQœ›ÛJÝX›TÙYY
+Y
+JNÃBˆÛÛœÝ^Y\œÈHÜÚ][ÛœË›X\
+
+ÜÚ][Û‹^Y\’[™^
+HOˆÜ™X]T^Y\Š	ÚYKIÔÝš[™Ê^Y\’[™^
+ÈJKœYÝ\
+‹ŒŠ_XYÜÚ][Û‹Ì˜[™ÛK‘[™Û[™‹ŽN
+JNÃBˆ™]\›ˆÈÛX‹^Y\œÈNÃBŸCBƒB™[˜Ý[Ûˆ\Q[™Û\Ú›Û[Ý[ÛœÐ[™™[YØ][ÛœÊØ\™Y\ŽˆØ\™Y\ŠHÃBˆÛÛœÝ›Ü›Y\“XYÝY\ÈH™]ÈX\
+Ø\™Y\‹˜ÛXœË›X\
+
+ÛXŠHOˆØÛX‹šYÛX‹›XYÝYRYJJNÃBˆÛÛœÝX›\ÈH™]ÈX\XYÝYRY™]\›•\O\[ÙˆÙ]X›OŠ
+NÃBˆ›Üˆ
+ÛÛœÝXYÝYHÙˆS‘ÓTÒÓPQÕQTÊHX›\ËœÙ]
+XYÝYKšYÙ]X›JØ\™Y\‹XYÝYKšY
+JNÃBˆÛÛœÝYÐ]H
+XYÝYRYˆXYÝYRYXÙ\Îˆ[X™\–×JHOˆXÙ\Ë›X\
+
+XÙJHOˆX›\Ë™Ù]
+XYÝYRY
+OË–ÜXÙHHWOË˜ÛX’Y
+K™š[\Š
+Y
+NˆY\ÈÝš[™ÈOˆ›ÛÛX[ŠY
+JNÃBˆÛÛœÝ^SÙ™ˆH
+XYÝYRYˆXYÝYRYXÙ\Îˆ[X™\–×JHOˆÃBˆÛÛœÝÚ[›™\ˆH^[Ù™•Ú[›™\ŠØ\™Y\‹XYÝYRYX›\Ë™Ù]
+XYÝYRY
+HÏÈ×KXÙ\ÊNÃBˆ™]\›ˆÚ[›™\ˆÈÝÚ[›™\—Hˆ×NÃBˆNÃBˆÛÛœÝ›Û[ÝYH™]ÈX\XYÝYRYÝš[™Ö×OŠÃBˆÈœ™[ZY\ˆ‹Ë‹‹šYÐ]
+˜Ú[\[ÛœÚ\‹ÌK—JK‹‹œ^SÙ™Š˜Ú[\[ÛœÚ\‹ÌËK‹ËJWWKBˆÈ˜Ú[\[ÛœÚ\‹Ë‹‹šYÐ]
+›XYÝYK[Û™H‹ÌK—JK‹‹œ^SÙ™Š›XYÝYK[Û™H‹ÌËK—JWWKBˆÈ›XYÝYK[Û™H‹Ë‹‹šYÐ]
+›XYÝYK]ÛÈ‹ÌK‹×JK‹‹œ^SÙ™Š›XYÝYK]ÛÈ‹ÍK‹×JWWKBˆÈ›XYÝYK]ÛÈ‹Ë‹‹šYÐ]
+›˜][Û˜[‹ÌWJK‹‹œ^SÙ™Š›˜][Û˜[‹Ì‹ËK‹×JWWKBˆÈ›˜][Û˜[‹Ë‹‹šYÐ]
+›˜][Û˜[[›Ü‹ÌWJK‹‹œ^SÙ™Š›˜][Û˜[[›Ü‹Ì‹ËK‹×JK‹‹šYÐ]
+›˜][Û˜[\ÛÝ]‹ÌWJK‹‹œ^SÙ™Š›˜][Û˜[\ÛÝ]‹Ì‹ËK‹×JWWKBˆÈ›˜][Û˜[[›Ü‹×WKBˆÈ›˜][Û˜[\ÛÝ]‹×WKBˆJNÃBˆÛÛœÝ™[YØ]YH™]ÈX\XYÝYRYÝš[™Ö×OŠÃBˆÈœ™[ZY\ˆ‹YÐ]
+œ™[ZY\ˆ‹ÌNNKŒJWKBˆÈ˜Ú[\[ÛœÚ\‹YÐ]
+˜Ú[\[ÛœÚ\‹ÌŒ‹ŒËJWKBˆÈ›XYÝYK[Û™H‹YÐ]
+›XYÝYK[Û™H‹ÌŒKŒ‹ŒËJWKBˆÈ›XYÝYK]ÛÈ‹YÐ]
+›XYÝYK]ÛÈ‹ÌŒËJWKBˆÈ›˜][Û˜[‹YÐ]
+›˜][Û˜[‹ÌŒKŒ‹ŒËJWKBˆÈ›˜][Û˜[[›Ü‹YÐ]
+›˜][Û˜[[›Ü‹ÌŒKŒ‹ŒËJWKBˆÈ›˜][Û˜[\ÛÝ]‹YÐ]
+›˜][Û˜[\ÛÝ]‹ÌŒKŒ‹ŒËJWKBˆJNÃBƒBˆ›Üˆ
+ÛÛœÝÛXYÝYRYY×HÙˆ›Û[ÝY
+HÃBˆ›Üˆ
+ÛÛœÝÛX’YÙˆYÊHÙ]ÛXŠØ\™Y\‹ÛX’Y
+K›XYÝYRYHXYÝYRYÃBˆCBˆ›Üˆ
+ÛÛœÝÛXYÝYR[™^XYÝYWHÙˆS‘ÓTÒÓPQÕQTË™[šY\Ê
+JHÃBˆYˆ
+XYÝYR[™^
+HÃBˆÛÛœÝÝÛˆH™[YØ]Y™Ù]
+XYÝYKšY
+HÏÈ×NÃBˆ›Üˆ
+ÛÛœÝÛX’YÙˆÝÛŠHÙ]ÛXŠØ\™Y\‹ÛX’Y
+K›XYÝYRYHS‘ÓTÒÓPQÕQTÖÛXYÝYR[™^
+ÈWKšYÃBˆCBˆCBƒBˆÛÛœÝ˜][Û˜[™[YØ]YH™[YØ]Y™Ù]
+›˜][Û˜[ŠHÏÈ×NÃBˆÛÛœÝÙ[ÙÜ˜\XØ[S›ÜH˜][Û˜[™[YØ]Y›X\
+
+Y
+HOˆÙ]ÛXŠØ\™Y\‹Y
+JK™š[\Š
+ÛXŠHOˆÛ›Ü[ÜšßZY[™ÚK\Ý
+ÛX‹œ™YÚ[ÛŠJK›X\
+
+ÛXŠHOˆÛX‹šY
+NÃBˆÛÛœÝ›Ü›Ý[™HË‹‹™Ù[ÙÜ˜\XØ[S›ÜœÛXÙJŠK‹‹›˜][Û˜[™[YØ]Y™š[\Š
+Y
+HOˆYÙ[ÙÜ˜\XØ[S›Üš[˜ÛY\ÊY
+JKœÛXÙJX]›X^
+ˆHÙ[ÙÜ˜\XØ[S›Ü›[™Ý
+JWNÃBˆÛÛœÝÛÝ]›Ý[™H˜][Û˜[™[YØ]Y™š[\Š
+Y
+HOˆ[›Ü›Ý[™š[˜ÛY\ÊY
+JKœÛXÙJŠNÃBˆ›Üˆ
+ÛÛœÝÛX’YÙˆ›Ü›Ý[™
+HÙ]ÛXŠØ\™Y\‹ÛX’Y
+K›XYÝYRYH›˜][Û˜[[›ÜŽÃBˆ›Üˆ
+ÛÛœÝÛX’YÙˆÛÝ]›Ý[™
+HÙ]ÛXŠØ\™Y\‹ÛX’Y
+K›XYÝYRYH›˜][Û˜[\ÛÝ]ŽÃBƒBˆÛÛœÝ™\XÙ[Y[YÎˆÝš[™Ö×HH×NÃBˆÛÛœÝ™YY\”›Û[ÝYH™]ÈX\XYÝYRYÝš[™Ö×OŠ
+NÃBˆ›Üˆ
+ÛÛœÝXYÝYRYÙˆÈ›˜][Û˜[[›Ü‹›˜][Û˜[\ÛÝ]—H\ÈÛÛœÝ
+HÃBˆÛÛœÝ™YÚ[Û˜[XYÝYRYHXYÝYRYOOH›˜][Û˜[[›ÜˆÈœ™YÚ[Û˜[[›Üˆˆœ™YÚ[Û˜[\ÛÝ]ŽÃBˆ›Üˆ
+ÛÛœÝÛX’YÙˆ™[YØ]Y™Ù]
+XYÝYRY
+HÏÈ×JHÙ]ÛXŠØ\™Y\‹ÛX’Y
+K›XYÝYRYH™YÚ[Û˜[XYÝYRYÃBƒBˆËÈ›Û[ÝHÛˆH™YY\ˆX›H[™™\[š\Ú]È]X[H™YÚ[Û˜[šY[BˆËÈY\ˆH›Ý\ˆ™\ÝÛXœÈ[Ý™H\[™HÚ^]Y\ˆÚY\È›ÜÝÛ‹ƒBˆÛÛœÝ™YÚ[Û˜[X›TÜÚ][ÛˆH™]ÈX\
+Ù]X›JØ\™Y\‹™YÚ[Û˜[XYÝYRY
+K›X\
+
+›ÝË[™^
+HOˆÜ›ÝË˜ÛX’Y[™^JJNÃBˆÛÛœÝ™YÚ[Û˜[Ø[™Y]\ÈHØ\™Y\‹˜ÛXœÃBˆ™š[\Š
+ÛXŠHOˆ›Ü›Y\“XYÝY\Ë™Ù]
+ÛX‹šY
+HOOH™YÚ[Û˜[XYÝYRY	‰ˆÛX‹›XYÝYRYOOH™YÚ[Û˜[XYÝYRY
+CBˆ›X\
+
+ÛXŠHOˆÃBˆÛÛœÝÙ[š[ÜœÈHØ\™Y\‹œ^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹˜ÛX’YOOHÛX‹šY	‰ˆ^Y\‹˜YÙHHN	‰ˆ\^Y\‹œ™]\™Y
+NÃBˆÛÛœÝÜ]XYÝ™[™ÝHÙ[š[ÜœË›[™ÝÈÙ[š[ÜœËœ™YXÙJ
+Ý[^Y\ŠHOˆÝ[
+È^Y\‹›Ý™\˜[
+HÈÙ[š[ÜœË›[™ÝˆÃBˆ™]\›ˆÈÛX‹ØÛÜ™NˆÛX‹œ™\]][Ûˆ
+ˆˆ
+ÈÜ]XYÝ™[™ÝX›TÜÚ][ÛŽˆ™YÚ[Û˜[X›TÜÚ][Û‹™Ù]
+ÛX‹šY
+HÏÈ[X™\‹“PVÔÐQ‘WÒS•QÑTˆNÃBˆJCBˆœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆš\œÝX›TÜÚ][ÛˆHÙXÛÛ™X›TÜÚ][ÛˆÙXÛÛ™œØÛÜ™HHš\œÝœØÛÜ™Hš\œÝ˜ÛX‹›˜[YK›ØØ[PÛÛ\\™JÙXÛÛ™˜ÛX‹›˜[YJHš\œÝ˜ÛX‹šY›ØØ[PÛÛ\\™JÙXÛÛ™˜ÛX‹šY
+JNÃBˆÛÛœÝ›Û[ÝYœ›ÛT™YÚ[ÛˆH™YÚ[Û˜[Ø[™Y]\ËœÛXÙJ
+K›X\
+
+ÈÛXˆJHOˆÛX‹šY
+NÃBˆ›Üˆ
+ÛÛœÝÛX’YÙˆ›Û[ÝYœ›ÛT™YÚ[ÛŠHÙ]ÛXŠØ\™Y\‹ÛX’Y
+K›XYÝYRYHXYÝYRYÃBƒBˆÛÛœÝ˜XØ[˜ÚY\ÈHX]›X^
+H›Û[ÝYœ›ÛT™YÚ[Û‹›[™Ý
+NÃBˆÛÛœÝ›Û[ÝYÜ”™\XÙYHË‹‹œ›Û[ÝYœ›ÛT™YÚ[Û—NÃBˆ›Üˆ
+][™^HÈ[™^˜XØ[˜ÚY\ÎÈ[™^
+ÏHJHÃBˆÛÛœÝ[˜[HXZÙT™YÚ[Û˜[[˜[
+Ø\™Y\‹XYÝYRYØ\™Y\‹œÙX\ÛÛˆ
+ÈK›Û[ÝYœ›ÛT™YÚ[Û‹›[™Ý
+È[™^
+NÃBˆØ\™Y\‹˜ÛXœËœ\Ú
+[˜[˜ÛXŠNÃBˆØ\™Y\‹œ^Y\œËœ\Ú
+‹‹™[˜[œ^Y\œÊNÃBˆ›Üˆ
+ÛÛœÝ\œÛÛˆÙˆË‹‹Š[˜[˜ÛX‹œÝY™ˆÏÈ×JK‹‹Š[˜[˜ÛX‹˜›Ø\™ÏÈ×JWJHØ\™Y\‹œÝY™Ú[™Ù\ÈVÜ\œÛÛ‹šYHH[˜[˜ÛX‹šYÃBˆ™\XÙ[Y[YËœ\Ú
+[˜[˜ÛX‹›˜[YJNÃBˆ›Û[ÝYÜ”™\XÙYœ\Ú
+[˜[˜ÛX‹šY
+NÃBˆCBˆÛÛœÝÝ\œ™[™YY\”Ú^™HHØ\™Y\‹˜ÛXœË™š[\Š
+ÛXŠHOˆÛX‹›XYÝYRYOOH™YÚ[Û˜[XYÝYRY
+K›[™ÝÃBˆÛÛœÝ™YY\•˜XØ[˜ÚY\ÈHX]›X^
+XYÝYQYš[š][ÛŠ™YÚ[Û˜[XYÝYRY
+K˜ÛXœÈHÝ\œ™[™YY\”Ú^™JNÃBˆ›Üˆ
+][™^HÈ[™^™YY\•˜XØ[˜ÚY\ÎÈ[™^
+ÏHJHÃBˆÛÛœÝ[˜[HXZÙT™YÚ[Û˜[[˜[
+Ø\™Y\‹XYÝYRYØ\™Y\‹œÙX\ÛÛˆ
+ÈK[™^YJNÃBˆØ\™Y\‹˜ÛXœËœ\Ú
+[˜[˜ÛXŠNÃBˆØ\™Y\‹œ^Y\œËœ\Ú
+‹‹™[˜[œ^Y\œÊNÃBˆ›Üˆ
+ÛÛœÝ\œÛÛˆÙˆË‹‹Š[˜[˜ÛX‹œÝY™ˆÏÈ×JK‹‹Š[˜[˜ÛX‹˜›Ø\™ÏÈ×JWJHØ\™Y\‹œÝY™Ú[™Ù\ÈVÜ\œÛÛ‹šYHH[˜[˜ÛX‹šYÃBˆ™\XÙ[Y[YËœ\Ú
+[˜[˜ÛX‹›˜[YJNÃBˆCBˆ™YY\”›Û[ÝYœÙ]
+XYÝYRY›Û[ÝYÜ”™\XÙY
+NÃBˆCBˆ›Üˆ
+ÛÛœÝÛXˆÙˆØ\™Y\‹˜ÛXœÊHÃBˆÛÛœÝÛXYÝYRYH›Ü›Y\“XYÝY\Ë™Ù]
+ÛX‹šY
+NÃBˆYˆ
+[ÛXYÝYRYÛXYÝYRYOOHÛX‹›XYÝYRY
+HÛÛ[YNÃBˆÛÛœÝÛXYÝYHHÛXYÝYRYœÝ\ÕÚ]
+œ™YÚ[Û˜[HŠHÈ”™YÚ[Û˜[Ý\ÈˆˆXYÝYQYš[š][ÛŠÛXYÝYRY
+K›˜[YNÃBˆÛÛœÝ™]ÓXYÝYHHÛX‹›XYÝYRYœÝ\ÕÚ]
+œ™YÚ[Û˜[HŠHÈ”™YÚ[Û˜[Ý\ÈˆˆXYÝYQYš[š][ÛŠÛX‹›XYÝYRY
+K›˜[YNÃBˆÛÛœÝÛY\ˆHÛXYÝYRYœÝ\ÕÚ]
+œ™YÚ[Û˜[HŠHÈÈˆXYÝYQYš[š][ÛŠÛXYÝYRY
+KY\ŽÃBˆÛÛœÝ™]ÕY\ˆHÛX‹›XYÝYRYœÝ\ÕÚ]
+œ™YÚ[Û˜[HŠHÈÈˆXYÝYQYš[š][ÛŠÛX‹›XYÝYRY
+KY\ŽÃBˆÛÛœÝ›Û[ÝY\H™]ÕY\ˆÛY\ŽÃBˆÛÛœÝYX\ˆHŒˆ
+ÈØ\™Y\‹œÙX\ÛÛˆHNÃBˆÛX‹š\ÝÜžHÏÏH×NÃBˆÛX‹š\ÝÜžKœ\Ú
+ÈYX\‹]Nˆ›Û[ÝY\È”›Û[Ý[ÛˆÛÛˆˆˆ”™[YØ][ÛˆÛÛ™š\›YY‹]Z[ˆ	ØÛX‹›˜[Y_H[Ý™Hœ›ÛHH	ÛÛXYÝY_HÈH	Û™]ÓXYÝY_H›ÜˆH	ÞYX\ˆ
+È_x $ÉÔÝš[™ÊYX\ˆ
+ÈŠKœÛXÙJLŠ_HÙX\ÛÛ‹˜JNÃBˆCBˆ™]\›ˆÈ›Û[ÝY™[YØ]Y™\XÙ[Y[YË™YY\”›Û[ÝYNÃBŸCBƒB™[˜Ý[Ûˆ\UÛÜ››Û[Ý[ÛœÐ[™™[YØ][ÛœÊØ\™Y\ŽˆØ\™Y\ŠHÃBˆÛÛœÝÛÝ[žHHÙ]ÛXŠØ\™Y\ŠK˜ÛÝ[žNÃBˆYˆ
+XÛÝ[žHÛÝ[žHOOH‘[™Û[™ŠH™]\›ˆ[ÃBˆÛÛœÝÜHÓÔ“ÓPQÕQTË™š[™
+
+XYÝYJHOˆXYÝYK˜ÛÝ[žHOOHÛÝ[žH	‰ˆXYÝYKY\ˆOOHJNÃBˆÛÛœÝÙXÛÛ™HÓÔ“ÓPQÕQTË™š[™
+
+XYÝYJHOˆXYÝYK˜ÛÝ[žHOOHÛÝ[žH	‰ˆXYÝYKY\ˆOOHŠNÃBˆYˆ
+]Ü\ÙXÛÛ™
+H™]\›ˆ[ÃBˆÛÛœÝÜX[\ÈHØ\™Y\‹˜ÛXœË™š[\Š
+ÛXŠHOˆÛX‹›XYÝYRYOOHÜšY
+NÃBˆÛÛœÝÙXÛÛ™X[\ÈHØ\™Y\‹˜ÛXœË™š[\Š
+ÛXŠHOˆÛX‹›XYÝYRYOOHÙXÛÛ™šY
+NÃBˆYˆ
+ÜX[\Ë›[™ÝOOHÜ˜ÛXœÈÙXÛÛ™X[\Ë›[™ÝOOHÙXÛÛ™˜ÛXœÊH™]\›ˆ[ÃBƒBˆÛÛœÝ›Û[ÝYYÈHÙ]X›JØ\™Y\‹ÙXÛÛ™šY
+KœÛXÙJÙXÛÛ™œ›Û[Ý[Û”XÙ\ÊK›X\
+
+›ÝÊHOˆ›ÝË˜ÛX’Y
+NÃBˆÛÛœÝ™[YØ]YYÈHÙ]X›JØ\™Y\‹ÜšY
+KœÛXÙJ]Üœ™[YØ][Û”XÙ\ÊK›X\
+
+›ÝÊHOˆ›ÝË˜ÛX’Y
+NÃBˆ›Üˆ
+ÛÛœÝYÙˆ›Û[ÝYYÊHÙ]ÛXŠØ\™Y\‹Y
+K›XYÝYRYHÜšYÃBˆ›Üˆ
+ÛÛœÝYÙˆ™[YØ]YYÊHÙ]ÛXŠØ\™Y\‹Y
+K›XYÝYRYHÙXÛÛ™šYÃBƒBˆÛÛœÝYX\ˆHŒˆ
+ÈØ\™Y\‹œÙX\ÛÛˆHNÃBˆ›Üˆ
+ÛÛœÝYÙˆË‹‹œ›Û[ÝYYË‹‹œ™[YØ]YY×JHÃBˆÛÛœÝÛXˆHÙ]ÛXŠØ\™Y\‹Y
+NÃBˆÛX‹š\ÝÜžHÏÏH×NÃBˆÛÛœÝ›Û[ÝYH›Û[ÝYYËš[˜ÛY\ÊY
+NÃBˆÛX‹š\ÝÜžKœ\Ú
+ÃBˆYX\‹Bˆ]Nˆ›Û[ÝYÈ”›Û[Ý[ÛˆÛÛˆˆˆ”™[YØ][ÛˆÛÛ™š\›YY‹Bˆ]Z[ˆ›Û[ÝYBˆÈ	ØÛX‹›˜[Y_Hš[š\Ú[ˆH›Û[Ý[ÛˆXÙH[ˆH	ÜÙXÛÛ™›˜[Y_H[™[Ý™HÈH	ÝÜ›˜[Y_H›Üˆ	ÞYX\ˆ
+È_x $ÉÔÝš[™ÊYX\ˆ
+ÈŠKœÛXÙJLŠ_K˜Bˆˆ	ØÛX‹›˜[Y_Hš[š\Ú[ˆH™[YØ][ÛˆXÙH[ˆH	ÝÜ›˜[Y_H[™[Ý™HÈH	ÜÙXÛÛ™›˜[Y_H›Üˆ	ÞYX\ˆ
+È_x $ÉÔÝš[™ÊYX\ˆ
+ÈŠKœÛXÙJLŠ_K˜BˆJNÃBˆCBˆ™]\›ˆÈÛÝ[žK›Û[ÝYYË™[YØ]YYÈNÃBŸCBƒB˜ÛÛœÝ‘SRQT—ÓPQÕQWÑSUWÔÔS‘H—ÌÌÌÃB˜ÛÛœÝ‘SRQT—ÓPQÕQWÑSUWÕÑRQÒÈHÌKŒM‹KŒKKŒKKŽMŽNÃBƒB™[˜Ý[Ûˆ™[ZY\“XYÝYUÜÚ^
+Ø\™Y\ŽˆØ\™Y\ŠHÃBˆ™]\›ˆØ\™Y\‹˜ÛXœË™š[\Š
+ÛXŠHOˆÛX‹›XYÝYRYOOHœ™[ZY\ˆŠCBˆœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆÙXÛÛ™œ™\]][ÛˆHš\œÝœ™\]][Ûˆš\œÝšY›ØØ[PÛÛ\\™JÙXÛÛ™šY
+JCBˆœÛXÙJŠNÃBŸCBƒB™[˜Ý[Ûˆ[™™[ZY\“XYÝYSÝÛ™\œÊØ\™Y\ŽˆØ\™Y\ŠHÃBˆÛÛœÝÜÚ^H™[ZY\“XYÝYUÜÚ^
+Ø\™Y\ŠNÃBˆÛÛœÝÙZYÚÝ[H‘SRQT—ÓPQÕQWÑSUWÕÑRQÒËœ™YXÙJ
+Ý[KÙZYÚ
+HOˆÝ[H
+ÈÙZYÚ
+NÃBˆÛÛœÝ[ØØ][ÛœÈH™]ÈX\Ýš[™Ë[X™\Š
+NÃBˆÜÚ^™›Ü‘XXÚ
+
+ÛX‹[™^
+HOˆÃBˆÛÛœÝ[ØØ][ÛˆHX]œ›Ý[™
+‘SRQT—ÓPQÕQWÑSUWÔÔS‘
+ˆ‘SRQT—ÓPQÕQWÑSUWÕÑRQÒÖÚ[™^HÈÙZYÚÝ[
+NÃBˆ[ØØ][ÛœËœÙ]
+ÛX‹šY[ØØ][ÛŠNÃBˆÛX‹›ÝÛ™\•ÙX[HX]›X^
+ÛX‹›ÝÛ™\•ÙX[ÏÈÌNMKL‹KËWVÚ[™^H
+ˆWÌÌÌ
+NÃBˆÛX‹˜˜[[˜ÙH
+ÏH[ØØ][ÛŽÃBˆÛX‹˜[œÙ™\YÙ]
+ÏH[ØØ][ÛŽÃBˆYˆ
+\ÓX[˜YÙYÛXŠØ\™Y\‹ÛX‹šY
+JHÃBˆØ\™Y\‹™š[˜[˜ÙK[œÚY
+È]NˆŒH[‹X™[ˆ”™[ZY\ˆXYÝYHÝÛ™\œÚ\˜[œÙ™\ˆ[™‹[[Ý[ˆ[ØØ][ÛˆJNÃBˆCBˆJNÃBˆ›Üˆ
+ÛÛœÝÛXˆÙˆØ\™Y\‹˜ÛXœË™š[\Š
+][JHOˆ][K›XYÝYRYOOHœ™[ZY\ˆˆ	‰ˆX[ØØ][ÛœËš\Ê][KšY
+JJHÃBˆÛÛœÝ[™\ÝY[HŒ—ÌÌ
+ÈX]œ›Ý[™
+ÛX‹œ™\]][Ûˆ
+ˆÌ
+NÃBˆÛX‹›ÝÛ™\•ÙX[HX]›X^
+ÛX‹›ÝÛ™\•ÙX[ÏÈWÌÌÌ
+NÃBˆÛX‹˜˜[[˜ÙH
+ÏH[™\ÝY[ÃBˆÛX‹˜[œÙ™\YÙ]
+ÏH[™\ÝY[ÃBˆCBˆ™]\›ˆ[ØØ][ÛœÎÃBŸCBƒB™[˜Ý[ÛˆÙXZÙ\ÝÙ[š[Ü”ÜÚ][ÛŠØ\™Y\ŽˆØ\™Y\‹ÛXŽˆÛXŠHÃBˆÛÛœÝÛÝÎˆ™XÛÜ™ÜÚ][Û‹[X™\ˆHÈÒÎˆKQŽˆRQˆ•ÑˆˆNÃBˆÛÛœÝÙ[š[ÜˆHØ\™Y\‹œ^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹˜ÛX’YOOHÛX‹šY	‰ˆ^Y\‹˜YÙHHN	‰ˆ
+^Y\‹š[š\žUÙYZÜÔ™[XZ[š[™ÈÏÈ
+HOOH
+NÃBˆ™]\›ˆ
+Øš™XÝšÙ^\ÊÛÝÊH\ÈÜÚ][Û–×JKœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆÃBˆÛÛœÝÝ™[™ÝH
+ÜÚ][ÛŽˆÜÚ][ÛŠHOˆÃBˆÛÛœÝ^Y\œÈHÙ[š[Ü‹™š[\Š
+^Y\ŠHOˆ^Y\‹œÜÚ][ÛˆOOHÜÚ][ÛŠKœÛÜ
+
+KŠHOˆ‹›Ý™\˜[HK›Ý™\˜[
+KœÛXÙJÛÝÖÜÜÚ][Û—JNÃBˆ™]\›ˆ^Y\œËœ™YXÙJ
+Ý[K^Y\ŠHOˆÝ[H
+È^Y\‹›Ý™\˜[
+HÈÛÝÖÜÜÚ][Û—NÃBˆNÃBˆ™]\›ˆÝ™[™Ý
+š\œÝ
+HHÝ™[™Ý
+ÙXÛÛ™
+NÃBˆJVÌNÃBŸCBƒB™[˜Ý[Ûˆ[]U˜[œÙ™\‘™YJ^Y\ŽˆÈ˜[YNˆ[X™\ˆK™[XZ[š[™ÐYÙ]ˆ[X™\‹ÛÝÓYˆ[X™\ŠHÃBˆÛÛœÝX\šÙ]šXÙHHX]œ›Ý[™
+^Y\‹˜[YH
+ˆÌÈWÌÌ
+H
+ˆWÌÌÃBˆÛÛœÝ™\Ù\™Q›Ü“]\ˆHX]›X^
+ÛÝÓYHJH
+ˆ—ÌÌÃBˆ™]\›ˆX]›Z[ŠX\šÙ]šXÙKX]›X^
+™[XZ[š[™ÐYÙ]H™\Ù\™Q›Ü“]\ŠJNÃBŸCBƒB™[˜Ý[ÛˆÚ[\•˜[œÙ™\‘™YJ^Y\ŽˆÈ˜[YNˆ[X™\ˆKY\Žˆ[X™\ŠHÃBˆÛÛœÝ][\Y\œÈHÌL‹K‹KKKÍKMKNÃBˆ™]\›ˆX]œ›Ý[™
+^Y\‹˜[YH
+ˆ
+][\Y\œÖÓX]›X^
+KX]›Z[ŠËY\ŠJHHWHÏÈ
+HÈWÌ
+H
+ˆWÌÃBŸCBƒB™[˜Ý[Ûˆš[™ÛÜ›™XÜZ]Y[\™Ù]
+BˆØ\™Y\ŽˆØ\™Y\‹BˆÛXŽˆÛX‹Bˆ˜[™ÛNˆ
+
+HOˆ[X™\‹Bˆ\ÙY^Y\’YÎˆÙ]Ýš[™Ï‹Bˆ™Y™\œ™YÜÚ][ÛŽˆÜÚ][Û‹BˆZ[š[][SÝ™\˜[ˆ[X™\‹BˆX^[][SÝ™\˜[ˆ[X™\‹BˆX^[][Q™YNˆ[X™\‹BˆšXÙNˆ
+^Y\Žˆ›Û“[X›O™]\›•\O\[ÙˆÙ]ÛÜ›^Y\‘]Z[ÏŠHOˆ[X™\‹BŠHÃBˆÛÛœÝ^\Ý[™ÒYÈH™]ÈÙ]
+Ø\™Y\‹œ^Y\œË›X\
+
+^Y\ŠHOˆ^Y\‹šY
+JNÃBˆÛÛœÝÜ[ÛœÎˆÈ^Y\Žˆ›Û“[X›O™]\›•\O\[ÙˆÙ]ÛÜ›^Y\‘]Z[ÏŽÈ™YNˆ[X™\ŽÈØÛÜ™Nˆ[X™\ˆV×HH×NÃBˆ›Üˆ
+]][\HÈ][\ŒŒÈ][\
+ÏHJHÃBˆÛÛœÝÛÜ›[™^HX]™›ÛÜŠ˜[™ÛJ
+H
+ˆÓÔ“Ñ’T”ÕÕPSWÐÓÕS•
+NÃBˆÛÛœÝØ[™Y]HHÙ]ÛÜ›^Y\‘]Z[ÊÛÜ›IÔÝš[™ÊÛÜ›[™^
+ÈJKœYÝ\
+KŒŠ_X
+NÃBˆYˆ
+XØ[™Y]HØ[™Y]K˜YÙHNØ[™Y]K˜YÙHˆÌHØ[™Y]K›Ý™\˜[Z[š[][SÝ™\˜[Ø[™Y]K›Ý™\˜[ˆX^[][SÝ™\˜[
+HÛÛ[YNÃBˆYˆ
+XØ[™Y]K˜ÛX’YØ[™Y]K˜ÛX’YOOHÛX‹šY
+\ÓX[˜YÙYÛXŠØ\™Y\‹Ø[™Y]K˜ÛX’Y
+H	‰ˆØ[™Y]K˜ÛX’YOOHØ\™Y\‹˜ÛX’Y
+H^\Ý[™ÒYËš\ÊØ[™Y]KšY
+H\ÙY^Y\’YËš\ÊØ[™Y]KšY
+JHÛÛ[YNÃBˆÛÛœÝ™YHHšXÙJØ[™Y]JNÃBˆYˆ
+™YHH™YHˆX^[][Q™YJHÛÛ[YNÃBˆÛÛœÝÙ[\ˆHØ\™Y\‹˜ÛXœË™š[™
+
+][JHOˆ][KšYOOHØ[™Y]K˜ÛX’Y
+NÃBˆYˆ
+Ù[\ˆ	‰ˆ\ÓX[˜YÙYÛXŠØ\™Y\‹Ù[\‹šY
+JHÛÛ[YNÃBˆÛÛœÝÜÚ][Û‘š]HØ[™Y]KœÜÚ][ÛˆOOH™Y™\œ™YÜÚ][ÛˆÈHˆÃBˆÛÛœÝ\™Ù]Ý™\˜[HZ[š[][SÝ™\˜[
+ÈX]›Z[ŠKX]œ›Ý[™
+
+X^[][SÝ™\˜[HZ[š[][SÝ™\˜[
+H
+ˆJJNÃBˆÛÛœÝ˜][™Ñš]HX]˜XœÊØ[™Y]K›Ý™\˜[H\™Ù]Ý™\˜[
+NÃBˆÛÛœÝØÛÜ™HHÜÚ][Û‘š]
+ˆNH˜][™Ñš]
+ˆ‹ŒÈHX]›X^
+Ø[™Y]K˜YÙHHŠH
+ˆH
+È˜[™ÛJ
+H
+ˆKŒŽÃBˆÜ[ÛœËœ\Ú
+È^Y\ŽˆØ[™Y]K™YKØÛÜ™HJNÃBˆCBˆÜ[ÛœËœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆÙXÛÛ™œØÛÜ™HHš\œÝœØÛÜ™Hš\œÝ™™YHHÙXÛÛ™™™YHš\œÝœ^Y\‹šY›ØØ[PÛÛ\\™JÙXÛÛ™œ^Y\‹šY
+JNÃBˆ™]\›ˆÜ[ÛœÖÌHÏÈ[ÃBŸCBƒB™[˜Ý[ÛˆÛÛ\]PRU˜[œÙ™\ŠØ\™Y\ŽˆØ\™Y\‹ÛXŽˆÛX‹ÛÝ\˜ÙNˆ›Û“[X›O™]\›•\O\[ÙˆÙ]ÛÜ›^Y\‘]Z[Ï‹™YNˆ[X™\‹]NˆÝš[™ÊHÃBˆÛÛœÝ^Y\ˆHÛÜ›^Y\•Ô^Y\ŠÛÝ\˜ÙJNÃBˆÛÛœÝÙ[\ˆHÛÝ\˜ÙK˜ÛX’YÈØ\™Y\‹˜ÛXœË™š[™
+
+][JHOˆ][KšYOOHÛÝ\˜ÙK˜ÛX’Y
+Hˆ[ÃBˆÛÛœÝœ›ÛPÛX’YHÙ[\ËšYÏÈÛÝ\˜ÙK˜ÛX’YÃBˆÛÛœÝœ›ÛPÛX“˜[YHHÙ[\Ë›˜[YHÏÈÛÝ\˜ÙK˜ÛX“˜[YNÃBˆYˆ
+Ù[\ŠHÃBˆÙ[\‹˜˜[[˜ÙH
+ÏH™YNÃBˆÙ[\‹˜[œÙ™\YÙ]
+ÏHX]œ›Ý[™
+™YH
+ˆŒJNÃBˆCBˆÛX‹˜˜[[˜ÙHOH™YNÃBˆÛX‹˜[œÙ™\YÙ]HX]›X^
+ÛX‹˜[œÙ™\YÙ]H™YJNÃBˆ^Y\‹˜ÛX’\ÝÜžHÏÏH×NÃBˆ^Y\‹˜ÛX’\ÝÜžK™›Ü‘XXÚ
+
+™XÛÜ™
+HOˆÈYˆ
+™XÛÜ™ÔÙX\ÛÛˆOOH[
+H™XÛÜ™ÔÙX\ÛÛˆHX]›X^
+KØ\™Y\‹œÙX\ÛÛˆHJNÈJNÃBˆ^Y\‹˜ÛX’YHÛX‹šYÃBˆ^Y\‹˜ÛÛ˜XÝYX\œÈHÃBˆ^Y\‹˜ÛÛ˜XÝ›ÛHH^Y\‹›Ý™\˜[HÎÈ”Ý\ˆˆˆ’[\Ü[ŽÃBˆ^Y\‹ØYÙHHX]›X^
+^Y\‹ØYÙKX]œ›Ý[™
+
+^Y\‹›Ý™\˜[
+ˆWÌÍL
+È
+^Y\‹›Ý™\˜[HÎÈL—ÌˆÌ
+JHÈWÌ
+H
+ˆWÌ
+NÃBˆ^Y\‹˜[YHH™YNÃBˆ^Y\‹›[Ü˜[HHX]›Z[ŠLX]›X^
+Ì^Y\‹›[Ü˜[JJNÃBˆ^Y\‹›X[˜YÙ\”˜\ÜHÌÃBˆ^Y\‹œÜ]XY]™[H‘š\œÝX[HŽÃBˆ^Y\‹˜ÛX’\ÝÜžKœ\Ú
+ÈÛX’YˆÛX‹šYÛX“˜[YNˆÛX‹›˜[YKÛÝ[žNˆÛX‹˜ÛÝ[žKœ›ÛTÙX\ÛÛŽˆØ\™Y\‹œÙX\ÛÛ‹ÔÙX\ÛÛŽˆ[Ü]XY]™[ˆ‘š\œÝX[H‹\X\˜[˜Ù\ÎˆÛØ[Îˆ\ÜÚ\ÝÎˆÛX[”ÚY]ÎˆJNÃBˆØ\™Y\‹œ^Y\œËœ\Ú
+^Y\ŠNÃBˆÛÛœÝ™XÛÜ™ˆ˜[œÙ™\”™XÛÜ™HÈYˆZK]˜[œÙ™\‹\ÉØØ\™Y\‹œÙX\ÛÛŸKIØÛX‹šYKIÜ^Y\‹šYXÙX\ÛÛŽˆØ\™Y\‹œÙX\ÛÛ‹^Y\’Yˆ^Y\‹šY^Y\“˜[YNˆ^Y\‹›˜[YKœ›ÛPÛX’Yœ›ÛPÛX“˜[YKÐÛX’YˆÛX‹šYÐÛX“˜[YNˆÛX‹›˜[YK™YK]HNÃBˆØ\™Y\‹˜[œÙ™\’\ÝÜžHKœ\Ú
+™XÛÜ™
+NÃBˆØ\™Y\‹›™]ÜË[œÚY
+ÈYˆ™XÛÜ™šY]KXY[™Nˆ	Ü^Y\‹›˜[Y_H›Ú[œÈ	ØÛX‹›˜[Y_X›ÙNˆ	Ùœ›ÛPÛX“˜[Y_H™XÙZ]™H	Ù›Ü›X][Û™^J™YJ_H\È	ØÛX‹›˜[Y_HYH	Ü^Y\‹›Ý™\˜[K\˜]Y	Ü^Y\‹œÜÚ][ÛŸHÈZ\ˆš\œÝX[K˜\Nˆ˜[œÙ™\ˆˆJNÃBˆ™]\›ˆ™XÛÜ™ÃBŸCBƒB™[˜Ý[Ûˆ™[X\ÙPRQœš[™ÙT^Y\ŠØ\™Y\ŽˆØ\™Y\‹ÛXŽˆÛX‹™Y™\œ™YÜÚ][ÛŽˆÜÚ][ÛŠHÃBˆÛÛœÝØ[™Y^Y\’YÈH™]ÈÙ]
+
+Ø\™Y\‹œ^Y\“Ø[œÈÏÈ×JK™š[\Š
+Ø[ŠHOˆØ[‹œÝ]\ÈOOHXÝ]™HŠK›X\
+
+Ø[ŠHOˆØ[‹œ^Y\’Y
+JNÃBˆÛÛœÝØ[™Y]\ÈHØ\™Y\‹œ^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹˜ÛX’YOOHÛX‹šY	‰ˆ^Y\‹˜YÙHHNBˆ	‰ˆ^Y\‹šYOOHÛX‹˜Ø\Z[’Y	‰ˆ^Y\‹šYOOHÛX‹šXÙPØ\Z[’Y	‰ˆ[Ø[™Y^Y\’YËš\Ê^Y\‹šY
+JNÃBˆØ[™Y]\ËœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆÃBˆÛÛœÝØÛÜ™HH
+^Y\Žˆ^Y\ŠHOˆ^Y\‹›Ý™\˜[HX]›X^
+^Y\‹˜YÙHHŽ
+H
+ˆÈH^Y\‹ØYÙHÈLÌ
+È
+^Y\‹œÜÚ][ÛˆOOH™Y™\œ™YÜÚ][ÛˆÈLŒˆ
+NÃBˆ™]\›ˆØÛÜ™Jš\œÝ
+HHØÛÜ™JÙXÛÛ™
+Hš\œÝšY›ØØ[PÛÛ\\™JÙXÛÛ™šY
+NÃBˆJNÃBˆÛÛœÝ^Y\ˆHØ[™Y]\ÖÌNÃBˆYˆ
+\^Y\ŠH™]\›ˆ[ÃBˆ^Y\‹˜ÛX’\ÝÜžHÏÏH×NÃBˆ^Y\‹˜ÛX’\ÝÜžK™›Ü‘XXÚ
+
+™XÛÜ™
+HOˆÈYˆ
+™XÛÜ™˜ÛX’YOOHÛX‹šY	‰ˆ™XÛÜ™ÔÙX\ÛÛˆOOH[
+H™XÛÜ™ÔÙX\ÛÛˆHX]›X^
+KØ\™Y\‹œÙX\ÛÛˆHJNÈJNÃBˆ^Y\‹˜ÛX’\ÝÜžKœ\Ú
+ÈÛX’Yˆ[ÛX“˜[YNˆ‘œ™YHYÙ[‹ÛÝ[žNˆ^Y\‹˜ÛÝ[žHÏÈÛX‹˜ÛÝ[žKœ›ÛTÙX\ÛÛŽˆØ\™Y\‹œÙX\ÛÛ‹ÔÙX\ÛÛŽˆ[Ü]XY]™[ˆ^Y\‹œÜ]XY]™[ÏÈ‘š\œÝX[H‹\X\˜[˜Ù\ÎˆÛØ[Îˆ\ÜÚ\ÝÎˆÛX[”ÚY]ÎˆJNÃBˆ^Y\‹˜ÛX’YH[ÃBˆ^Y\‹˜ÛÛ˜XÝYX\œÈHÃBˆ^Y\‹ØYÙHHÃBˆ^Y\‹˜ÛÛ˜XÝ›ÛHH”›Ý][ÛˆŽÃBˆ^Y\‹›[Ü˜[HHX]›Z[ŠÌ^Y\‹›[Ü˜[JNÃBˆ^Y\‹›X[˜YÙ\”˜\ÜHLÃBˆØ\™Y\‹›™]ÜË[œÚY
+ÈYˆZK\™[X\ÙK\ÉØØ\™Y\‹œÙX\ÛÛŸKIØÛX‹šYKIÜ^Y\‹šYX]NˆŒH[‹XY[™Nˆ	Ü^Y\‹›˜[Y_HX]™\È	ØÛX‹›˜[Y_X›ÙNˆ	ØÛX‹›˜[Y_H™[X\ÙHH	Ü^Y\‹œÜÚ][Û‹ÓÝÙ\Ø\ÙJ
+_H\ÈHX[˜YÙ\ˆ™\Ú\\ÈHÙ[š[ÜˆÜ]XY›ÜˆH™]ÈÙX\ÛÛ‹˜\Nˆ˜[œÙ™\ˆˆJNÃBˆ™]\›ˆ^Y\ŽÃBŸCBƒB™[˜Ý[Ûˆš[PRQ[]TÜ]XY
+Ø\™Y\ŽˆØ\™Y\‹ÛXŽˆÛX‹\™Ù]Ú^™HHŒJHÃBˆ]Ù[š[ÜÛÝ[HØ\™Y\‹œ^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹˜ÛX’YOOHÛX‹šY	‰ˆ^Y\‹˜YÙHHN
+K›[™ÝÃBˆÚ[H
+Ù[š[ÜÛÝ[ˆ\™Ù]Ú^™JHÃBˆÛÛœÝ™[X\ÙYH™[X\ÙPRQœš[™ÙT^Y\ŠØ\™Y\‹ÛX‹ÙXZÙ\ÝÙ[š[Ü”ÜÚ][ÛŠØ\™Y\‹ÛXŠJNÃBˆYˆ
+\™[X\ÙY
+Hœ™XZÎÃBˆÙ[š[ÜÛÝ[OHNÃBˆCBŸCBƒB™[˜Ý[Ûˆ[”Ý[[Y\•˜[œÙ™\•Ú[™ÝÊØ\™Y\ŽˆØ\™Y\ŠHÃBˆØ\™Y\‹˜[œÙ™\’\ÝÜžHÏÏH×NÃBˆÛÛœÝ[ØØ][ÛœÈH[™™[ZY\“XYÝYSÝÛ™\œÊØ\™Y\ŠNÃBˆÛÛœÝ[]RYÈH™]ÈÙ]
+[ØØ][ÛœËšÙ^\Ê
+JNÃBˆÛÛœÝÚYÛ™Y^Y\œÈH™]ÈÙ]
+Ø\™Y\‹œ^Y\œË›X\
+
+^Y\ŠHOˆ^Y\‹šY
+JNÃBˆ]Ý[Ü[™HÃBˆ]ÜÚ^ÚYÛš[™ÜÈHÃBˆ›Üˆ
+ÛÛœÝÛXˆÙˆ™[ZY\“XYÝYUÜÚ^
+Ø\™Y\ŠJHÃBˆYˆ
+\ÓX[˜YÙYÛXŠØ\™Y\‹ÛX‹šY
+JHÛÛ[YNÃBˆš[PRQ[]TÜ]XY
+Ø\™Y\‹ÛXŠNÃBˆ]™[XZ[š[™ÈHX]›Z[Š[ØØ][ÛœË™Ù]
+ÛX‹šY
+HÏÈÛX‹˜[œÙ™\YÙ]ÛX‹˜˜[[˜ÙJNÃBˆÛÛœÝ˜[™ÛHH˜[™ÛQœ›ÛJÝX›TÙYY
+	ØØ\™Y\‹šYN‰ØØ\™Y\‹œÙX\ÛÛŸN‰ØÛX‹šYN™[]K\Ý[[Y\‹[X\šÙ]
+JNÃBˆ›Üˆ
+]ÛÝHÈÛÝÈ	‰ˆ™[XZ[š[™ÈH—ÌÌÈÛÝ
+ÏHJHÃBˆÛÛœÝÜÚ][ÛˆHÙXZÙ\ÝÙ[š[Ü”ÜÚ][ÛŠØ\™Y\‹ÛXŠNÃBˆÛÛœÝ\™Ù]Hš[™ÛÜ›™XÜZ]Y[\™Ù]
+Ø\™Y\‹ÛX‹˜[™ÛKÚYÛ™Y^Y\œËÜÚ][Û‹Ì‹K™[XZ[š[™Ë
+^Y\ŠHOˆ[]U˜[œÙ™\‘™YJ^Y\‹™[XZ[š[™ËÈHÛÝ
+JNÃBˆYˆ
+]\™Ù]
+Hœ™XZÎÃBˆÛÛœÝ™XÛÜ™HÛÛ\]PRU˜[œÙ™\ŠØ\™Y\‹ÛX‹\™Ù]œ^Y\‹\™Ù]™™YKŒH[ŠNÃBˆÚYÛ™Y^Y\œË˜Y
+\™Ù]œ^Y\‹šY
+NÃBˆ™[XZ[š[™ÈOH™XÛÜ™™™YNÃBˆÝ[Ü[™
+ÏH™XÛÜ™™™YNÃBˆÜÚ^ÚYÛš[™ÜÈ
+ÏHNÃBˆCBˆCBˆÚ[][]PRU˜[œÙ™\•Ú[™ÝÊØ\™Y\‹[]RYÊNÃBˆ™Yœ™\Ú^Y\”™[][ÛœÚ\ÊØ\™Y\ŠNÃBˆYˆ
+ÜÚ^ÚYÛš[™ÜÊHÃBˆØ\™Y\‹›™]ÜË[œÚY
+ÈYˆ[]K]Ú[™ÝË\ÉØØ\™Y\‹œÙX\ÛÛŸX]NˆŒH[‹XY[™Nˆ”™[ZY\ˆXYÝYIÜÈXY[™ÈÛXœÈ™\Ú\HHX\šÙ]‹›ÙNˆHXY[™ÈÚ^ÛXœÈ]™HÝÛ™\‹X˜XÚÙY[™ÈÝ[[™È	Ù›Ü›X][Û™^J‘SRQT—ÓPQÕQWÑSUWÔÔS‘
+_KˆZ\ˆRH™XÜZ]Y[\ÈÛÛ[Z]Y	Ù›Ü›X][Û™^JÝ[Ü[™
+_HXÜ›ÜÜÈ	ÝÜÚ^ÚYÛš[™ÜßHÝ[[Y\ˆÚYÛš[™ÜÎÈ[žH™[XZ[š[™È[ØØ][ÛˆÝ^\È]˜Z[X›HÈHÛXœË˜\Nˆ˜[œÙ™\ˆˆJNÃBˆCBŸCBƒB™[˜Ý[ÛˆÚ[][]PRUÚ[\•˜[œÙ™\•Ú[™ÝÊØ\™Y\ŽˆØ\™Y\ŠHÃBˆØ\™Y\‹Ú[\•˜[œÙ™\”ÙX\ÛÛœÈÏÏH×NÃBˆYˆ
+Ø\™Y\‹Ú[\•˜[œÙ™\”ÙX\ÛÛœËš[˜ÛY\ÊØ\™Y\‹œÙX\ÛÛŠJH™]\›ŽÃBˆØ\™Y\‹Ú[\•˜[œÙ™\”ÙX\ÛÛœËœ\Ú
+Ø\™Y\‹œÙX\ÛÛŠNÃBˆÛÛœÝ™\ØÝYQ[™ÈHÍ—ÌÌÌÌ×ÌŒÌWÎÌÌLÌLÌNÃBˆÛÛœÝ\ÙY^Y\œÈH™]ÈÙ]
+Ø\™Y\‹œ^Y\œË›X\
+
+^Y\ŠHOˆ^Y\‹šY
+JNÃBˆ]ÚYÛš[™ÐÛÝ[HÃBˆ]Ü[™HÃBˆ›Üˆ
+ÛÛœÝXYÝYHÙˆS‘ÓTÒÓPQÕQTÊHÃBˆYˆ
+[XYÝYKœ™[YØ][Û”XÙ\ÊHÛÛ[YNÃBˆÛÛœÝX›HHÙ]X›JØ\™Y\‹XYÝYKšY
+NÃBˆÛÛœÝ™X][™YHX›KœÛXÙJSX]›Z[ŠXYÝYKœ™[YØ][Û”XÙ\È
+ÈKX›K›[™Ý
+JNÃBˆ›Üˆ
+ÛÛœÝ›ÝÈÙˆ™X][™Y
+HÃBˆÛÛœÝÛXˆHØ\™Y\‹˜ÛXœË™š[™
+
+][JHOˆ][KšYOOH›ÝË˜ÛX’Y
+NÃBˆYˆ
+XÛXŠHÛÛ[YNÃBˆÛÛœÝY\ˆHXYÝYKY\ŽÃBˆÛÛœÝ™\ØÝYHH™\ØÝYQ[™ÖÝY\ˆHWHÏÈLÌÃBˆÛX‹˜˜[[˜ÙH
+ÏH™\ØÝYNÃBˆÛX‹˜[œÙ™\YÙ]
+ÏH™\ØÝYNÃBˆYˆ
+\ÓX[˜YÙYÛXŠØ\™Y\‹ÛX‹šY
+JHØ\™Y\‹™š[˜[˜ÙK[œÚY
+È]NˆŒH˜[ˆ‹X™[ˆ’˜[X\žHÝ\š]˜[˜[œÙ™\ˆ[™‹[[Ý[ˆ™\ØÝYHJNÃBˆYˆ
+\ÓX[˜YÙYÛXŠØ\™Y\‹ÛX‹šY
+JHÛÛ[YNÃBˆÛÛœÝÜÚ][ÛˆHÙXZÙ\ÝÙ[š[Ü”ÜÚ][ÛŠØ\™Y\‹ÛXŠNÃBˆÛÛœÝ˜\ÙU\™Ù]HX]›X^
+X]›Z[ŠÍ‹ÛX‹œ™\]][Ûˆ
+È
+Y\ˆHˆÈHˆLŠJJNÃBˆÛÛœÝ˜[™ÛHH˜[™ÛQœ›ÛJÝX›TÙYY
+	ØØ\™Y\‹šYN‰ØØ\™Y\‹œÙX\ÛÛŸN‰ØÛX‹šYNÚ[\‹\™\ØÝYX
+JNÃBˆÛÛœÝ\™Ù]Hš[™ÛÜ›™XÜZ]Y[\™Ù]
+Ø\™Y\‹ÛX‹˜[™ÛK\ÙY^Y\œËÜÚ][Û‹X]›X^
+Î˜\ÙU\™Ù]H
+KX]›Z[ŠK˜\ÙU\™Ù]
+ÈJKX]›Z[Š™\ØÝYKÛX‹˜˜[[˜ÙKÛX‹˜[œÙ™\YÙ]
+K
+^Y\ŠHOˆÚ[\•˜[œÙ™\‘™YJ^Y\‹Y\ŠJNÃBˆYˆ
+]\™Ù]
+HÛÛ[YNÃBˆÛÛœÝ™XÛÜ™HÛÛ\]PRU˜[œÙ™\ŠØ\™Y\‹ÛX‹\™Ù]œ^Y\‹\™Ù]™™YKŒH˜[ˆŠNÃBˆ\ÙY^Y\œË˜Y
+\™Ù]œ^Y\‹šY
+NÃBˆÚYÛš[™ÐÛÝ[
+ÏHNÃBˆÜ[™
+ÏH™XÛÜ™™™YNÃBˆCBˆCBˆYˆ
+ÚYÛš[™ÐÛÝ[
+HÃBˆØ\™Y\‹›™]ÜË[œÚY
+ÈYˆÚ[\‹]Ú[™ÝË\ÉØØ\™Y\‹œÙX\ÛÛŸX]NˆŒH˜[ˆ‹XY[™Nˆ”™[YØ][Û‹]™X][™YÛXœÈ[Ý™HX\›H‹›ÙNˆ	ÜÚYÛš[™ÐÛÝ[HÛXœÈ[ˆ[™Ù\ˆÙˆ›Ü[™ÈÝÛˆY\™Ù]Y™Z[™›Ü˜Ù[Y[ËÜ[™[™È	Ù›Ü›X][Û™^JÜ[™
+_Kˆ˜[X\žH™[XZ[œÈ˜\ˆ]ZY]\ˆ[ˆHÝ[[Y\ˆÚ[™ÝË˜\Nˆ˜[œÙ™\ˆˆJNÃBˆCBŸCBƒB™[˜Ý[ÛˆÚ[][]PRU˜[œÙ™\•Ú[™ÝÊØ\™Y\ŽˆØ\™Y\‹ÛXœÕÚ]Ý[[Y\\Ú[™\ÜÈH™]ÈÙ]Ýš[™ÏŠ
+JHÃBˆØ\™Y\‹˜[œÙ™\’\ÝÜžHÏÏH×NÃBˆÛÛœÝ˜YYÛXœÈH™]ÈÙ]Ýš[™ÏŠ
+NÃBˆÛÛœÝÜÚ][Û”ÛÝÎˆ™XÛÜ™ÜÚ][Û‹[X™\ˆHÈÒÎˆKQŽˆRQˆ•ÑˆˆNÃBˆÛÛœÝÙ[š[Ü”^Y\œÐžPÛXˆH™]ÈX\Ýš[™Ë^Y\–×OŠ
+NÃBˆ›Üˆ
+ÛÛœÝ^Y\ˆÙˆØ\™Y\‹œ^Y\œÊHÃBˆYˆ
+^Y\‹˜YÙHN\^Y\‹˜ÛX’Y
+HÛÛ[YNÃBˆÛÛœÝ›ÜÝ\ˆHÙ[š[Ü”^Y\œÐžPÛX‹™Ù]
+^Y\‹˜ÛX’Y
+HÏÈ×NÃBˆ›ÜÝ\‹œ\Ú
+^Y\ŠNÃBˆÙ[š[Ü”^Y\œÐžPÛX‹œÙ]
+^Y\‹˜ÛX’Y›ÜÝ\ŠNÃBˆCBˆÛÛœÝXÝ]™SØ[”^Y\’YÈH™]ÈÙ]
+
+Ø\™Y\‹œ^Y\“Ø[œÈÏÈ×JK™š[\Š
+Ø[ŠHOˆØ[‹œÝ]\ÈOOHXÝ]™HŠK›X\
+
+Ø[ŠHOˆØ[‹œ^Y\’Y
+JNÃBˆÛÛœÝX[TÝ™[™ÝH
+ÛXŽˆÛX‹ÜÚ][ÛŽˆÜÚ][ÛŠHOˆÃBˆÛÛœÝ^Y\œÈH
+Ù[š[Ü”^Y\œÐžPÛX‹™Ù]
+ÛX‹šY
+HÏÈ×JK™š[\Š
+^Y\ŠHOˆ^Y\‹œÜÚ][ÛˆOOHÜÚ][ÛŠKœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆÙXÛÛ™›Ý™\˜[Hš\œÝ›Ý™\˜[
+KœÛXÙJÜÚ][Û”ÛÝÖÜÜÚ][Û—JNÃBˆ™]\›ˆ^Y\œË›[™ÝÈ^Y\œËœ™YXÙJ
+Ý[K^Y\ŠHOˆÝ[H
+È^Y\‹›Ý™\˜[
+HÈÜÚ][Û”ÛÝÖÜÜÚ][Û—HˆÃBˆNÃBƒBˆ›Üˆ
+ÛÛœÝÛXˆÙˆØ\™Y\‹˜ÛXœÊHÃBˆYˆ
+\ÓX[˜YÙYÛXŠØ\™Y\‹ÛX‹šY
+H˜YYÛXœËš\ÊÛX‹šY
+HÛXœÕÚ]Ý[[Y\\Ú[™\ÜËš\ÊÛX‹šY
+JHÛÛ[YNÃBˆÛÛœÝ›ÜÝ\ˆHÙ[š[Ü”^Y\œÐžPÛX‹™Ù]
+ÛX‹šY
+HÏÈ×NÃBˆÛÛœÝ˜[™ÛHH˜[™ÛQœ›ÛJÝX›TÙYY
+	ØØ\™Y\‹šYN‰ØØ\™Y\‹œÙX\ÛÛŸN‰ØÛX‹šYNœ™XÜZ]Y[
+JNÃBˆYˆ
+›ÜÝ\‹›[™ÝHŒH
+›ÜÝ\‹›[™ÝHM	‰ˆ˜[™ÛJ
+HˆŒŒŠJHÛÛ[YNÃBˆÛÛœÝÙXZÙ\ÝÜÚ][ÛˆH
+Øš™XÝšÙ^\ÊÜÚ][Û”ÛÝÊH\ÈÜÚ][Û–×JKœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆX[TÝ™[™Ý
+ÛX‹š\œÝ
+HHX[TÝ™[™Ý
+ÛX‹ÙXÛÛ™
+JVÌNÃBˆÛÛœÝÙYZÛUØYÙ\ÈH›ÜÝ\‹œ™YXÙJ
+Ý[K^Y\ŠHOˆÝ[H
+È^Y\‹ØYÙK
+NÃBˆÛÛœÝØYÙT›ÛÛHHX]›X^
+ÛX‹ØYÙPYÙ]
+ˆKHHÙYZÛUØYÙ\ÊNÃBˆÛÛœÝÙ[\œÈH™]ÈÙ]
+Ø\™Y\‹˜ÛXœË™š[\Š
+Ù[\ŠHOˆÙ[\‹šYOOHÛX‹šY	‰ˆZ\ÓX[˜YÙYÛXŠØ\™Y\‹Ù[\‹šY
+H	‰ˆ]˜YYÛXœËš\ÊÙ[\‹šY
+H	‰ˆ
+Ù[š[Ü”^Y\œÐžPÛX‹™Ù]
+Ù[\‹šY
+OË›[™ÝÏÈ
+HˆMÊK›X\
+
+Ù[\ŠHOˆÙ[\‹šY
+JNÃBˆÛÛœÝ]˜Z[X›HHØ\™Y\‹œ^Y\œË™š[\Š
+^Y\ŠHOˆÃBˆYˆ
+^Y\‹œ™]\™Y^Y\‹˜YÙHN
+^Y\‹˜ÛX’Y	‰ˆ\ÓX[˜YÙYÛXŠØ\™Y\‹^Y\‹˜ÛX’Y
+JH^Y\‹˜ÛX’YOOHÛX‹šYXÝ]™SØ[”^Y\’YËš\Ê^Y\‹šY
+JH™]\›ˆ˜[ÙNÃBˆÛÛœÝÙ[\ˆH^Y\‹˜ÛX’Y	‰ˆÙ[\œËš\Ê^Y\‹˜ÛX’Y
+NÃBˆÛÛœÝœ™YPYÙ[H^Y\‹˜ÛX’YOOH[^Y\‹˜ÛÛ˜XÝYX\œÈOOHÃBˆYˆ
+Yœ™YPYÙ[	‰ˆ\Ù[\ŠH™]\›ˆ˜[ÙNÃBˆÛÛœÝ™YHHÙ[\ˆ	‰ˆ^Y\‹˜ÛÛ˜XÝYX\œÈˆÈX]œ›Ý[™
+^Y\‹˜[YH
+ˆŒŽ
+HˆÃBˆ™]\›ˆ^Y\‹ØYÙHHØYÙT›ÛÛH	‰ˆ™YHHÛX‹˜[œÙ™\YÙ]	‰ˆ^Y\‹›Ý™\˜[HÛX‹œ™\]][Ûˆ
+ÈMNÃBˆJNÃBˆÛÛœÝ^XÝ™YYH]˜Z[X›K™š[\Š
+^Y\ŠHOˆ^Y\‹œÜÚ][ÛˆOOHÙXZÙ\ÝÜÚ][ÛŠNÃBˆÛÛœÝÚÜ\ÝH
+^XÝ™YY›[™ÝÈ^XÝ™YYˆ]˜Z[X›JKœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆÙXÛÛ™›Ý™\˜[
+ÈÙXÛÛ™œÝ[X[
+ˆŒLˆH
+š\œÝ›Ý™\˜[
+Èš\œÝœÝ[X[
+ˆŒLŠJNÃBˆÛÛœÝÚYÛš[™ÈHÚÜ\ÝÌNÃBˆYˆ
+\ÚYÛš[™ÊHÛÛ[YNÃBƒBˆÛÛœÝÙ[\ˆHÚYÛš[™Ë˜ÛX’YÈØ\™Y\‹˜ÛXœË™š[™
+
+[žJHOˆ[žKšYOOHÚYÛš[™Ë˜ÛX’Y
+HÏÈ[ˆ[ÃBˆÛÛœÝ™YHHÙ[\ˆ	‰ˆÚYÛš[™Ë˜ÛÛ˜XÝYX\œÈˆÈX]œ›Ý[™
+ÚYÛš[™Ë˜[YH
+ˆŒŽ
+HˆÃBˆÛÛœÝœ›ÛPÛX’YHÙ[\ËšYÏÈ[ÃBˆÛÛœÝœ›ÛPÛX“˜[YHHÙ[\Ë›˜[YHÏÈ‘œ™YHYÙ[ŽÃBˆYˆ
+Ù[\ˆ	‰ˆ™YHˆ
+HÃBˆÙ[\‹˜˜[[˜ÙH
+ÏH™YNÃBˆÙ[\‹˜[œÙ™\YÙ]
+ÏHX]œ›Ý[™
+™YH
+ˆŒLŠNÃBˆÛX‹˜˜[[˜ÙHOH™YNÃBˆÛX‹˜[œÙ™\YÙ]HX]›X^
+ÛX‹˜[œÙ™\YÙ]H™YJNÃBˆ˜YYÛXœË˜Y
+Ù[\‹šY
+NÃBˆCBˆÚYÛš[™Ë˜ÛX’\ÝÜžHÏÏH×NÃBˆÚYÛš[™Ë˜ÛX’\ÝÜžK™›Ü‘XXÚ
+
+™XÛÜ™
+HOˆÈYˆ
+™XÛÜ™ÔÙX\ÛÛˆOOH[
+H™XÛÜ™ÔÙX\ÛÛˆHØ\™Y\‹œÙX\ÛÛˆHNÈJNÃBˆÚYÛš[™Ë˜ÛX’YHÛX‹šYÃBˆÚYÛš[™Ë˜ÛÛ˜XÝYX\œÈHˆ
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆÊNÃBˆÚYÛš[™ËØYÙHHX]›Z[ŠX]›X^
+ÚYÛš[™ËØYÙKX]œ›Ý[™
+ÚYÛš[™Ë›Ý™\˜[
+ˆÌ
+JKX]›X^
+LØYÙT›ÛÛJJNÃBˆÚYÛš[™Ë›[Ü˜[HHX]›Z[ŠX]›X^
+ÚYÛš[™Ë›[Ü˜[KŽ
+JNÃBˆÚYÛš[™Ë˜ÛX’\ÝÜžKœ\Ú
+ÈÛX’YˆÛX‹šYÛX“˜[YNˆÛX‹›˜[YKÛÝ[žNˆÛX‹˜ÛÝ[žKœ›ÛTÙX\ÛÛŽˆØ\™Y\‹œÙX\ÛÛ‹ÔÙX\ÛÛŽˆ[Ü]XY]™[ˆÚYÛš[™ËœÜ]XY]™[ÏÈÜ]XY]™[›ÜYÙJÚYÛš[™Ë˜YÙJK\X\˜[˜Ù\ÎˆÛØ[Îˆ\ÜÚ\ÝÎˆÛX[”ÚY]ÎˆJNÃBˆÛÛœÝ˜[œÙ™\Žˆ˜[œÙ™\”™XÛÜ™HÈYˆZK]˜[œÙ™\‹\ÉØØ\™Y\‹œÙX\ÛÛŸKIØÛX‹šYKIÜÚYÛš[™ËšYXÙX\ÛÛŽˆØ\™Y\‹œÙX\ÛÛ‹^Y\’YˆÚYÛš[™ËšY^Y\“˜[YNˆÚYÛš[™Ë›˜[YKœ›ÛPÛX’Yœ›ÛPÛX“˜[YKÐÛX’YˆÛX‹šYÐÛX“˜[YNˆÛX‹›˜[YK™YK]NˆŒH[ˆNÃBˆØ\™Y\‹˜[œÙ™\’\ÝÜžKœ\Ú
+˜[œÙ™\ŠNÃBˆ˜YYÛXœË˜Y
+ÛX‹šY
+NÃBˆØ\™Y\‹›™]ÜË[œÚY
+ÈYˆ˜[œÙ™\‹šY]Nˆ˜[œÙ™\‹™]KXY[™Nˆ	ÜÚYÛš[™Ë›˜[Y_H›Ú[œÈ	ØÛX‹›˜[Y_X›ÙNˆ	Ùœ›ÛPÛX’YÈ	Ùœ›ÛPÛX“˜[Y_HYÜ™YHH	Ù›Ü›X][Û™^J™YJ_H™YXˆ•Hœ™YHYÙ[ÚYÛœÈŸH\È	ØÛX‹›˜[Y_HÝ™[™Ý[ˆZ\ˆ	ÝÙXZÙ\ÝÜÚ][Û‹ÓÝÙ\Ø\ÙJ
+_HÜ[ÛœË˜\Nˆ˜[œÙ™\ˆˆJNÃBˆCBƒBˆËÈÙY\RHÜ]XYÈšXX›HY\ˆÛÛ˜XÝË™]\™[Y[È[™›Û[Ý[Ûˆ[Ý™[Y[ƒBˆËÈÚ]Ý][ˆY\]X]Hœ™YKXYÙ[Û\ÜË]™\žH[˜][™YÛXˆÛÝÛH[\Y\ÃBˆËÈ[™H[X[ˆ^Y\ˆ[™È\Ú[›š[™ÈžHY˜][Y\ˆH™]ÈÙX\ÛÛœËƒBˆÛÛœÝ›ÜÝ\•\™Ù]Îˆ™XÛÜ™ÜÚ][Û‹[X™\ˆHÈÒÎˆ‹QŽˆKRQˆ‹•ÑˆHNÃBˆ]Ù[™\˜]YÚYÛš[™ÜÈHÃBˆ›Üˆ
+ÛÛœÝÛXˆÙˆØ\™Y\‹˜ÛXœÊHÃBˆYˆ
+\ÓX[˜YÙYÛXŠØ\™Y\‹ÛX‹šY
+JHÛÛ[YNÃBˆÛÛœÝ›ÜÝ\ˆHØ\™Y\‹œ^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹˜ÛX’YOOHÛX‹šY	‰ˆ^Y\‹˜YÙHHN
+NÃBˆÛÛœÝÛÝ[ÈHØš™XÝ™œ›ÛQ[šY\Ê
+Øš™XÝšÙ^\Ê›ÜÝ\•\™Ù]ÊH\ÈÜÚ][Û–×JK›X\
+
+ÜÚ][ÛŠHOˆÜÜÚ][Û‹›ÜÝ\‹™š[\Š
+^Y\ŠHOˆ^Y\‹œÜÚ][ÛˆOOHÜÚ][ÛŠK›[™ÝJJH\È™XÛÜ™ÜÚ][Û‹[X™\ŽÃBˆÛÛœÝ˜XØ[˜ÚY\ÈHX]›X^
+NH›ÜÝ\‹›[™Ý
+NÃBˆYˆ
+]˜XØ[˜ÚY\ÊHÛÛ[YNÃBˆÛÛœÝ˜[™ÛHH˜[™ÛQœ›ÛJÝX›TÙYY
+	ØØ\™Y\‹šYN‰ØØ\™Y\‹œÙX\ÛÛŸN‰ØÛX‹šYN˜XØY[^KYœ™YKXYÙ[Ø
+JNÃBˆÛÛœÝY\ˆHXYÝYQYš[š][ÛŠÛX‹›XYÝYRY
+KY\ŽÃBˆÛÛœÝXÛÛ›Û^HHXYÝYQXÛÛ›Û^JY\ŠNÃBˆÛÛœÝ˜\ÙHH^Y\”˜][™Ð˜\ÙJÛX‹œ™\]][Û‹Y\ŠNÃBˆ]ÙYZÛT^Y\•ØYÙ\ÈH›ÜÝ\‹œ™YXÙJ
+Ý[K^Y\ŠHOˆÝ[H
+È^Y\‹ØYÙK
+NÃBˆ›Üˆ
+]ÛÝHÈÛÝ˜XØ[˜ÚY\ÎÈÛÝ
+ÏHJHÃBˆÛÛœÝÜÚ][ÛˆH
+Øš™XÝšÙ^\Ê›ÜÝ\•\™Ù]ÊH\ÈÜÚ][Û–×JKœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆ
+ÛÝ[ÖÙš\œÝHH›ÜÝ\•\™Ù]ÖÙš\œÝJHH
+ÛÝ[ÖÜÙXÛÛ™HH›ÜÝ\•\™Ù]ÖÜÙXÛÛ™JJVÌNÃBˆÛÛœÝ^Y\’YH™YÙ[‹\ÉØØ\™Y\‹œÙX\ÛÛŸKIØÛX‹šYKIÜÛÝ
+È_XÃBˆÛÛœÝ^Y\ˆHÜ™X]T^Y\Š^Y\’YÛX‹šYÜÚ][Û‹˜\ÙHHK˜[™ÛKÛX‹˜ÛÝ[žKÛY\ÝXÓ˜][Û˜[]TÚ\™JÛX‹˜ÛÝ[žKY\‹ÛX‹œ™\]][ÛŠJNÃBˆ^Y\‹˜YÙHHN
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆLÊNÃBˆ^Y\‹˜ÛÛ˜XÝYX\œÈHˆ
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆÊNÃBˆ^Y\‹ØYÙHHX]œ›Ý[™
+^Y\‹ØYÙH
+ˆXÛÛ›Û^Kœ^Y\•ØYÙS][\Y\ˆÈL
+H
+ˆLÃBˆÛÛœÝ™[XZ[š[™ÕØYÙT›ÛÛHHX]›X^
+ŒÛX‹ØYÙPYÙ]
+ˆŽMˆHÙYZÛT^Y\•ØYÙ\ÊNÃBˆ^Y\‹ØYÙHHX]›Z[Š^Y\‹ØYÙKX]›X^
+ŒX]œ›Ý[™
+™[XZ[š[™ÕØYÙT›ÛÛHÈX]›X^
+K˜XØ[˜ÚY\ÈHÛÝ
+HÈL
+H
+ˆL
+JNÃBˆ^Y\‹˜[YHHØ[Ý[]T^Y\“X\šÙ]˜[YJ^Y\‹›Ý™\˜[^Y\‹œÝ[X[^Y\‹˜YÙJNÃBˆ^Y\‹˜ÛX’\ÝÜžHHÞÈÛX’YˆÛX‹šYÛX“˜[YNˆÛX‹›˜[YKÛÝ[žNˆÛX‹˜ÛÝ[žKœ›ÛTÙX\ÛÛŽˆØ\™Y\‹œÙX\ÛÛ‹ÔÙX\ÛÛŽˆ[Ü]XY]™[ˆ‘š\œÝX[H‹\X\˜[˜Ù\ÎˆÛØ[Îˆ\ÜÚ\ÝÎˆÛX[”ÚY]ÎˆWNÃBˆ^Y\‹›[Ü˜[HH
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆN
+NÃBˆ™Yœ™\Ú^Y\”›Ùš[J^Y\‹Ø\™Y\‹œÙX\ÛÛŠNÃBˆØ\™Y\‹œ^Y\œËœ\Ú
+^Y\ŠNÃBˆÛÝ[ÖÜÜÚ][Û—H
+ÏHNÃBˆÙYZÛT^Y\•ØYÙ\È
+ÏH^Y\‹ØYÙNÃBˆÙ[™\˜]YÚYÛš[™ÜÈ
+ÏHNÃBˆØ\™Y\‹˜[œÙ™\’\ÝÜžKœ\Ú
+ÈYˆZKYœ™YKXYÙ[\ÉØØ\™Y\‹œÙX\ÛÛŸKIØÛX‹šYKIÜÛÝ
+È_XÙX\ÛÛŽˆØ\™Y\‹œÙX\ÛÛ‹^Y\’Yˆ^Y\‹šY^Y\“˜[YNˆ^Y\‹›˜[YKœ›ÛPÛX’Yˆ[œ›ÛPÛX“˜[YNˆ‘œ™YHYÙ[‹ÐÛX’YˆÛX‹šYÐÛX“˜[YNˆÛX‹›˜[YK™YNˆ]NˆŒH[ˆJNÃBˆCBˆCBˆYˆ
+Ù[™\˜]YÚYÛš[™ÜÊHØ\™Y\‹›™]ÜË[œÚY
+ÈYˆZK\™XÜZ]Y[\ÉØØ\™Y\‹œÙX\ÛÛŸX]NˆŒH[‹XY[™NˆÛXœÈ™\[š\ÚZ\ˆš\œÝ]X[HÜ]XYÈ‹›ÙNˆ	ÙÙ[™\˜]YÚYÛš[™ÜßHœ™YHYÙ[È›Ú[ˆÛXœÈXÜ›ÜÜÈHXYÝY\È\ÈX[\È™\XÙH^Y\œÈÚÈ™]\™YÜˆY]H[™ÙˆZ\ˆÛÛ˜XÝË˜\Nˆ˜[œÙ™\ˆˆJNÃBŸCBƒB™[˜Ý[ÛˆÙX\ÛÛ”\™›Ü›X[˜ÙTØÛÜ™J^Y\Žˆ^Y\ŠHÃBˆÛÛœÝÝ]ÈH^Y\‹œÙX\ÛÛ”Ý]ÈÏÈ[\T^Y\”Ý]Ê
+NÃBˆ™]\›ˆÝ]Ë™ÛØ[È
+ˆH
+ÈÝ]Ë˜\ÜÚ\ÝÈ
+ˆÈ
+ÈÝ]Ë˜ÛX[”ÚY]È
+ˆˆ
+ÈÝ]Ë˜\X\˜[˜Ù\È
+ÈX]œ›Ý[™
+^Y\‹›Ý™\˜[
+ˆŒMJNÃBŸCBƒB™[˜Ý[Ûˆ™]\™[Y[Ú[˜ÙJYÙNˆ[X™\‹Ø\™Y\’[š\žUÙYZÜÎˆ[X™\ŠHÃBˆÛÛœÝYÙPÚ[˜ÙHHYÙHÌÈÈˆYÙHOOHÌÈÈŒˆYÙHOOHÍÈŒŒˆˆYÙHOOHÍHÈˆˆYÙHOOHÍˆÈŽˆYÙHOOHÍÈÈŽˆYÙHOOHÎÈŽLÈˆYÙHOOHÎHÈŽNˆNÃBˆÛÛœÝ[š\žPÚ[˜ÙHHYÙHHH	‰ˆØ\™Y\’[š\žUÙYZÜÈHCBˆÈX]›Z[ŠYÙHÌÈÈŒNˆŒ‹
+Ø\™Y\’[š\žUÙYZÜÈH
+H
+ˆŒÊCBˆˆÃBˆ™]\›ˆX]›Z[ŠKYÙPÚ[˜ÙH
+È[š\žPÚ[˜ÙJNÃBŸCBƒB™[˜Ý[Ûˆ[Ý™Q^\™Y™]\˜[œÑÝÛŠØ\™Y\ŽˆØ\™Y\ŠHÃBˆØ\™Y\‹˜[œÙ™\’\ÝÜžHÏÏH×NÃBˆ›Üˆ
+ÛÛœÝ^Y\ˆÙˆØ\™Y\‹œ^Y\œÊHÃBˆYˆ
+^Y\‹œ™]\™Y^Y\‹˜YÙHÍ^Y\‹˜ÛÛ˜XÝYX\œÈˆ\^Y\‹˜ÛX’Y\ÓX[˜YÙYÛXŠØ\™Y\‹^Y\‹˜ÛX’Y
+JHÛÛ[YNÃBˆÛÛœÝ™]š[Ý\ÐÛXˆHØ\™Y\‹˜ÛXœË™š[™
+
+ÛXŠHOˆÛX‹šYOOH^Y\‹˜ÛX’Y
+NÃBˆYˆ
+\™]š[Ý\ÐÛXŠHÛÛ[YNÃBˆÛÛœÝ™]š[Ý\ÕY\ˆHXYÝYQYš[š][ÛŠ™]š[Ý\ÐÛX‹›XYÝYRY
+KY\ŽÃBˆÛÛœÝ\Ý[˜][ÛˆHØ\™Y\‹˜ÛXœÃBˆ™š[\Š
+ÛXŠHOˆÛX‹šYOOH™]š[Ý\ÐÛX‹šY	‰ˆXYÝYQYš[š][ÛŠÛX‹›XYÝYRY
+KY\ˆˆ™]š[Ý\ÕY\ŠCBˆ™š[\Š
+ÛXŠHOˆØ\™Y\‹œ^Y\œË™š[\Š
+Ü]XYY[X™\ŠHOˆÜ]XYY[X™\‹˜ÛX’YOOHÛX‹šY	‰ˆÜ]XYY[X™\‹˜YÙHHN
+K›[™Ý
+CBˆœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆÃBˆÛÛœÝš\œÝY\ˆHXYÝYQYš[š][ÛŠš\œÝ›XYÝYRY
+KY\ŽÃBˆÛÛœÝÙXÛÛ™Y\ˆHXYÝYQYš[š][ÛŠÙXÛÛ™›XYÝYRY
+KY\ŽÃBˆÛÛœÝš\œÝÛÝ[žT[˜[HHš\œÝ˜ÛÝ[žHOOH™]š[Ý\ÐÛX‹˜ÛÝ[žHÈˆLÃBˆÛÛœÝÙXÛÛ™ÛÝ[žT[˜[HHÙXÛÛ™˜ÛÝ[žHOOH™]š[Ý\ÐÛX‹˜ÛÝ[žHÈˆLÃBˆ™]\›ˆš\œÝY\ˆHÙXÛÛ™Y\ˆš\œÝÛÝ[žT[˜[HHÙXÛÛ™ÛÝ[žT[˜[HÙXÛÛ™œ™\]][ÛˆHš\œÝœ™\]][Ûˆš\œÝšY›ØØ[PÛÛ\\™JÙXÛÛ™šY
+NÃBˆJVÌNÃBˆYˆ
+Y\Ý[˜][ÛŠHÛÛ[YNÃBˆ^Y\‹˜ÛX’\ÝÜžHÏÏH×NÃBˆ^Y\‹˜ÛX’\ÝÜžK™›Ü‘XXÚ
+
+™XÛÜ™
+HOˆÈYˆ
+™XÛÜ™˜ÛX’YOOH™]š[Ý\ÐÛX‹šY	‰ˆ™XÛÜ™ÔÙX\ÛÛˆOOH[
+H™XÛÜ™ÔÙX\ÛÛˆHØ\™Y\‹œÙX\ÛÛˆHNÈJNÃBˆ^Y\‹˜ÛX’YH\Ý[˜][Û‹šYÃBˆ^Y\‹˜ÛÛ˜XÝYX\œÈHNÃBˆ[]H^Y\‹˜ÛÛ˜XÝ\›\ÎÃBˆ^Y\‹˜ÛÛ˜XÝ›ÛHH”›Ý][ÛˆŽÃBˆ^Y\‹œÜ]XY]™[H‘š\œÝX[HŽÃBˆ^Y\‹ØYÙHHX]›Z[Š^Y\‹ØYÙKX]›X^
+ÌX]œ›Ý[™
+^Y\‹›Ý™\˜[
+ˆŒˆÈL
+H
+ˆL
+JNÃBˆ^Y\‹›[Ü˜[HHX]›Z[ŠÍ‹X]›X^
+^Y\‹›[Ü˜[JJNÃBˆ^Y\‹›X[˜YÙ\”˜\ÜHNÃBˆ^Y\‹˜ÛX’\ÝÜžKœ\Ú
+ÈÛX’Yˆ\Ý[˜][Û‹šYÛX“˜[YNˆ\Ý[˜][Û‹›˜[YKÛÝ[žNˆ\Ý[˜][Û‹˜ÛÝ[žKœ›ÛTÙX\ÛÛŽˆØ\™Y\‹œÙX\ÛÛ‹ÔÙX\ÛÛŽˆ[Ü]XY]™[ˆ‘š\œÝX[H‹\X\˜[˜Ù\ÎˆÛØ[Îˆ\ÜÚ\ÝÎˆÛX[”ÚY]ÎˆJNÃBˆÛÛœÝ™XÛÜ™ˆ˜[œÙ™\”™XÛÜ™HÈYˆ™]\˜[‹[[Ý™K\ÉØØ\™Y\‹œÙX\ÛÛŸKIÜ^Y\‹šYXÙX\ÛÛŽˆØ\™Y\‹œÙX\ÛÛ‹^Y\’Yˆ^Y\‹šY^Y\“˜[YNˆ^Y\‹›˜[YKœ›ÛPÛX’Yˆ™]š[Ý\ÐÛX‹šYœ›ÛPÛX“˜[YNˆ™]š[Ý\ÐÛX‹›˜[YKÐÛX’Yˆ\Ý[˜][Û‹šYÐÛX“˜[YNˆ\Ý[˜][Û‹›˜[YK™YNˆ]NˆŒH[ˆNÃBˆØ\™Y\‹˜[œÙ™\’\ÝÜžKœ\Ú
+™XÛÜ™
+NÃBˆØ\™Y\‹›™]ÜË[œÚY
+ÈYˆ™XÛÜ™šY]Nˆ™XÛÜ™™]KXY[™Nˆ	Ü^Y\‹›˜[Y_H[Ý™\ÈÝÛˆH]š\Ú[Û˜›ÙNˆH	Ü^Y\‹˜YÙ_K^YX\‹[ÛX]™\È	Ü™]š[Ý\ÐÛX‹›˜[Y_H›Üˆ	Ù\Ý[˜][Û‹›˜[Y_HÛˆHÛ™K^YX\ˆX[ÙY\[™ÈZ\ˆ^Z[™ÈØ\™Y\ˆÛÚ[™È]HÝÙ\ˆ]™[˜\Nˆ˜[œÙ™\ˆ‹™[]Y^Y\’YÎˆÜ^Y\‹šYK™[]YÛX’YÎˆÜ™]š[Ý\ÐÛX‹šY\Ý[˜][Û‹šYHJNÃBˆCBŸCBƒB™^Ü[˜Ý[ÛˆØ[Ý[]TÙX\ÛÛ]Ø\™ÊØ\™Y\ŽˆØ\™Y\‹ÙX\ÛÛˆHØ\™Y\‹œÙX\ÛÛŠNˆÙX\ÛÛ]Ø\™×HÃBˆÛÛœÝÛXžRYH™]ÈX\
+Ø\™Y\‹˜ÛXœË›X\
+
+ÛXŠHOˆØÛX‹šYÛX—JJNÃBˆÛÛœÝ[YÚX›HHØ\™Y\‹œ^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹˜YÙHHMˆ	‰ˆ^Y\‹˜ÛX’Y	‰ˆÛXžRYš\Ê^Y\‹˜ÛX’Y
+H	‰ˆ
+^Y\‹œÙX\ÛÛ”Ý]ÏË˜\X\˜[˜Ù\ÈÏÈ
+HHL
+NÃBˆÛÛœÝ]Ø\™ÎˆÙX\ÛÛ]Ø\™×HH×NÃBˆÛÛœÝY]Ø\™H
+]Ø\™ˆÙX\ÛÛ]Ø\™˜[YKXYÝYRYˆÝš[™ËXYÝYS˜[YNˆÝš[™Ë^Y\Žˆ^Y\ŠHOˆÃBˆÛÛœÝÛXˆHÛXžRY™Ù]
+^Y\‹˜ÛX’YJHNÃBˆÛÛœÝÝ]ÈH^Y\‹œÙX\ÛÛ”Ý]ÈÏÈ[\T^Y\”Ý]Ê
+NÃBˆ]Ø\™Ëœ\Ú
+ÃBˆYˆ	ÜÙX\ÛÛŸKIÛXYÝYRYKIØ]Ø\™ÓÝÙ\Ø\ÙJ
+Kœ™\XÙP[
+ˆ‹‹HŠ_KIÜ^Y\‹šYXBˆÙX\ÛÛ‹Bˆ]Ø\™BˆXYÝYRYBˆXYÝYS˜[YKBˆ^Y\’Yˆ^Y\‹šYBˆ^Y\“˜[YNˆ^Y\‹›˜[YKBˆÛX’YˆÛX‹šYBˆÛX“˜[YNˆÛX‹›˜[YKBˆ\X\˜[˜Ù\ÎˆÝ]Ë˜\X\˜[˜Ù\ËBˆÛØ[ÎˆÝ]Ë™ÛØ[ËBˆ\ÜÚ\ÝÎˆÝ]Ë˜\ÜÚ\ÝËBˆÛX[”ÚY]ÎˆÝ]Ë˜ÛX[”ÚY]ËBˆ\™›Ü›X[˜ÙTØÛÜ™NˆÙX\ÛÛ”\™›Ü›X[˜ÙTØÛÜ™J^Y\ŠKBˆJNÃBˆNÃBˆÛÛœÝ™\Ý\™›Ü›X[˜ÙHH
+^Y\œÎˆ^Y\–×JHOˆË‹‹œ^Y\œ×KœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆÙX\ÛÛ”\™›Ü›X[˜ÙTØÛÜ™JÙXÛÛ™
+HHÙX\ÛÛ”\™›Ü›X[˜ÙTØÛÜ™Jš\œÝ
+H
+ÙXÛÛ™œÙX\ÛÛ”Ý]ÏË™ÛØ[ÈÏÈ
+HH
+š\œÝœÙX\ÛÛ”Ý]ÏË™ÛØ[ÈÏÈ
+H
+ÙXÛÛ™œÙX\ÛÛ”Ý]ÏË˜\ÜÚ\ÝÈÏÈ
+HH
+š\œÝœÙX\ÛÛ”Ý]ÏË˜\ÜÚ\ÝÈÏÈ
+Hš\œÝ›˜[YK›ØØ[PÛÛ\\™JÙXÛÛ™›˜[YJHš\œÝšY›ØØ[PÛÛ\\™JÙXÛÛ™šY
+JVÌNÃBƒBˆ›Üˆ
+ÛÛœÝXYÝYRYÙˆË‹‹›™]ÈÙ]
+Ø\™Y\‹˜ÛXœË›X\
+
+ÛXŠHOˆÛX‹›XYÝYRY
+JWKœÛÜ
+
+JHÃBˆÛÛœÝXYÝYPÛXœÈH™]ÈÙ]
+Ø\™Y\‹˜ÛXœË™š[\Š
+ÛXŠHOˆÛX‹›XYÝYRYOOHXYÝYRY
+K›X\
+
+ÛXŠHOˆÛX‹šY
+JNÃBˆÛÛœÝXYÝYT^Y\œÈH[YÚX›K™š[\Š
+^Y\ŠHOˆ^Y\‹˜ÛX’Y	‰ˆXYÝYPÛXœËš\Ê^Y\‹˜ÛX’Y
+JNÃBˆYˆ
+[XYÝYT^Y\œË›[™Ý
+HÛÛ[YNÃBˆÛÛœÝXYÝYS˜[YHHXYÝYQYš[š][ÛŠXYÝYRY
+K›˜[YNÃBˆÛÛœÝ^Y\“Ù•TÙX\ÛÛˆH™\Ý\™›Ü›X[˜ÙJXYÝYT^Y\œÊNÃBˆYˆ
+^Y\“Ù•TÙX\ÛÛŠHY]Ø\™
+”^Y\ˆÙˆHÙX\ÛÛˆ‹XYÝYRYXYÝYS˜[YK^Y\“Ù•TÙX\ÛÛŠNÃBˆÛÛœÝÜØÛÜ™\ˆHË‹‹›XYÝYT^Y\œ×K™š[\Š
+^Y\ŠHOˆ
+^Y\‹œÙX\ÛÛ”Ý]ÏË™ÛØ[ÈÏÈ
+Hˆ
+KœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆ
+ÙXÛÛ™œÙX\ÛÛ”Ý]ÏË™ÛØ[ÈÏÈ
+HH
+š\œÝœÙX\ÛÛ”Ý]ÏË™ÛØ[ÈÏÈ
+H
+ÙXÛÛ™œÙX\ÛÛ”Ý]ÏË˜\ÜÚ\ÝÈÏÈ
+HH
+š\œÝœÙX\ÛÛ”Ý]ÏË˜\ÜÚ\ÝÈÏÈ
+H
+ÙXÛÛ™œÙX\ÛÛ”Ý]ÏË˜\X\˜[˜Ù\ÈÏÈ
+HH
+š\œÝœÙX\ÛÛ”Ý]ÏË˜\X\˜[˜Ù\ÈÏÈ
+Hš\œÝ›˜[YK›ØØ[PÛÛ\\™JÙXÛÛ™›˜[YJJVÌNÃBˆYˆ
+ÜØÛÜ™\ŠHY]Ø\™
+•ÜØÛÜ™\ˆ‹XYÝYRYXYÝYS˜[YKÜØÛÜ™\ŠNÃBˆÛÛœÝ[Ý[™Ô^Y\ˆH™\Ý\™›Ü›X[˜ÙJXYÝYT^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹˜YÙHHŒJJNÃBˆYˆ
+[Ý[™Ô^Y\ŠHY]Ø\™
+–[Ý[™È^Y\ˆÙˆHÙX\ÛÛˆ‹XYÝYRYXYÝYS˜[YK[Ý[™Ô^Y\ŠNÃBˆCBˆÛÛœÝÛÜ›Ú[›™\ˆH™\Ý\™›Ü›X[˜ÙJ[YÚX›JNÃBˆYˆ
+ÛÜ›Ú[›™\ŠHY]Ø\™
+•ÛÜ›^Y\ˆÙˆHYX\ˆ‹˜Ø\™Y\‹]ÛÜ›‹XÝ]™HØ\™Y\ˆXYÝY\È‹ÛÜ›Ú[›™\ŠNÃBˆ™]\›ˆ]Ø\™ÎÃBŸCBƒB™^Ü[˜Ý[Ûˆ™YÚ[“™^ÙX\ÛÛŠØ\™Y\ŽˆØ\™Y\ŠNˆØ\™Y\ˆÃBˆYˆ
+Z\ÔÙX\ÛÛÛÛ\]JØ\™Y\ŠJH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ™^ˆØ\™Y\ˆHÝXÝ\™YÛÛ™JØ\™Y\ŠNÃBˆÛÛœÝX[˜YÙYÛX’YH™^[™[\ÞYYÈ[ˆ™^˜ÛX’YÃBˆÛÛœÝš[š\ÚYÙX\ÛÛˆH™^œÙX\ÛÛŽÃBˆÛÛœÝÙX\ÛÛ]Ø\™ÈHØ[Ý[]TÙX\ÛÛ]Ø\™Ê™^š[š\ÚYÙX\ÛÛŠNÃBˆ™^˜]Ø\™\ÝÜžHHË‹‹Š™^˜]Ø\™\ÝÜžHÏÈ×JK‹‹œÙX\ÛÛ]Ø\™×NÃBˆÛÛœÝX›HHÙ]X›J™^Ù]ÛXŠ™^
+K›XYÝYRY
+NÃBˆÛÛœÝÛXYÝYHHÙ]Ý\œ™[XYÝYJ™^
+NÃBˆÛÛœÝ›ÝÈHX›K™š[™
+
+[žJHOˆ[žK˜ÛX’YOOH™^˜ÛX’Y
+HNÃBˆÛÛœÝš[˜[ÜÚ][ÛˆHX›K™š[™[™^
+
+[žJHOˆ[žK˜ÛX’YOOH™^˜ÛX’Y
+H
+ÈNÃBˆÛÛœÝš[˜[X›\ÈH™]ÈX\
+Ë‹‹›™]ÈÙ]
+™^˜ÛXœË›X\
+
+ÛXŠHOˆÛX‹›XYÝYRY
+JWK›X\
+
+XYÝYRY
+HOˆÛXYÝYRYÙ]X›J™^XYÝYRY
+WJJNÃBˆ›Üˆ
+ÛÛœÝÝ\Ü\ÛXˆÙˆ™^˜ÛXœÊHÃBˆÛÛœÝXYÝYUX›HHš[˜[X›\Ë™Ù]
+Ý\Ü\ÛX‹›XYÝYRY
+HÏÈ×NÃBˆÛÛœÝÜÚ][ÛˆHXYÝYUX›K™š[™[™^
+
+[žJHOˆ[žK˜ÛX’YOOHÝ\Ü\ÛX‹šY
+H
+ÈNÃBˆY˜[˜ÙTÝ\Ü\‘Ù[™\˜][ÛœÊÝ\Ü\ÛX‹ÜÚ][Ûˆˆ	‰ˆÜÚ][ÛˆHÝ\Ü\ÛX‹\™Ù]ÜÚ][ÛŠNÃBˆCBˆ™]šY]ÓÝÛ™\œÚ\ÙX\ÛÛŠ™^š[š\ÚYÙX\ÛÛ‹š[˜[X›\ÊNÃBˆYˆ
+X[˜YÙYÛX’Y
+H™^›X]Ú\˜Ú]™HHË‹‹Š™^›X]Ú\˜Ú]™HÏÈ×JK‹‹›™^™š^\™\Ë™š[\Š
+š^\™JHOˆš^\™Kœ^YY	‰ˆ
+š^\™KšÛYPÛX’YOOHX[˜YÙYÛX’Yš^\™K˜]Ø^PÛX’YOOHX[˜YÙYÛX’Y
+JK‹‹Š™^™ÛY\ÝXÐÝ\š^\™\ÈÏÈ×JK™š[\Š
+š^\™JHOˆš^\™Kœ^YY	‰ˆ
+š^\™KšÛYPÛX’YOOHX[˜YÙYÛX’Yš^\™K˜]Ø^PÛX’YOOHX[˜YÙYÛX’Y
+JK‹‹Š™^˜ÛÛ[™[[š^\™\ÈÏÈ×JK™š[\Š
+š^\™JHOˆš^\™Kœ^YY	‰ˆ
+š^\™KšÛYPÛX’YOOHX[˜YÙYÛX’Yš^\™K˜]Ø^PÛX’YOOHX[˜YÙYÛX’Y
+JWNÃBˆYˆ
+X[˜YÙYÛX’Y
+H™^š\ÝÜžK[œÚY
+ÃBˆÙX\ÛÛŽˆ™^œÙX\ÛÛ‹BˆÛXŽˆÙ]ÛXŠ™^
+K›˜[YKBˆÛX’Yˆ™^˜ÛX’YBˆXYÝYRYˆÛXYÝYKšYBˆXYÝYS˜[YNˆÛXYÝYK›˜[YKBˆÜÚ][ÛŽˆš[˜[ÜÚ][Û‹BˆÚ[Îˆ›ÝËœÚ[ËBˆÚ[œÎˆ›ÝËÚ[œËBˆ˜]ÜÎˆ›ÝË™˜]ÜËBˆÜÜÙ\Îˆ›ÝË›ÜÜÙ\ËBˆÛØ[Ñ›ÜŽˆ›ÝË™ÛØ[Ñ›Ü‹BˆÛØ[ÐYØZ[œÝˆ›ÝË™ÛØ[ÐYØZ[œÝBˆJNÃBˆÛÛœÝX[˜YÙ\\Ú[Y[HXÝ]™SX[˜YÙ\Ø\™Y\\Ú[Y[
+™^
+NÃBˆYˆ
+X[˜YÙ\\Ú[Y[
+HX[˜YÙ\\Ú[Y[œÙX\ÛÛœËœ\Ú
+ÃBˆÙX\ÛÛŽˆš[š\ÚYÙX\ÛÛ‹BˆXYÝYRYˆÛXYÝYKšYBˆXYÝYS˜[YNˆÛXYÝYK›˜[YKBˆÜÚ][ÛŽˆš[˜[ÜÚ][Û‹BˆÛXÛÝ[ˆÛXYÝYK˜ÛXœËBˆÚ[Îˆ›ÝËœÚ[ËBˆÚ[œÎˆ›ÝËÚ[œËBˆ˜]ÜÎˆ›ÝË™˜]ÜËBˆÜÜÙ\Îˆ›ÝË›ÜÜÙ\ËBˆÚ[\[ÛŽˆš[˜[ÜÚ][ÛˆOOHKBˆ›Û[ÝYˆ˜[ÙKBˆ™[YØ]Yˆ˜[ÙKBˆ™XÛÜ™˜XÚÙYˆYKBˆJNÃBˆÛÛœÝ™]š[Ý\ÓXYÝYPžPÛXˆH™]ÈX\
+™^˜ÛXœË›X\
+
+ÛXŠHOˆØÛX‹šYÛX‹›XYÝYRYJJNÃBˆÛÛœÝ™]š[Ý\ÓXYÝYUY\žPÛXˆH™]ÈX\
+™^˜ÛXœË›X\
+
+ÛXŠHOˆØÛX‹šYXYÝYQYš[š][ÛŠÛX‹›XYÝYRY
+KY\—JJNÃBˆ\Q[™Û\Ú›Û[Ý[ÛœÐ[™™[YØ][ÛœÊ™^
+NÃBˆÛÛœÝÛÜ›[Ý™[Y[H\UÛÜ››Û[Ý[ÛœÐ[™™[YØ][ÛœÊ™^
+NÃBˆÛÛœÝXÝ]™UÛÜ›ÛÝ[šY\ÈH™]ÈÙ]
+™^˜ÛXœÃBˆ™š[\Š
+ÛXŠHOˆÛX‹˜ÛÝ[žHOOH‘[™Û[™ˆ	‰ˆÓÔ“ÓPQÕQTËœÛÛYJ
+XYÝYJHOˆXYÝYKšYOOHÛX‹›XYÝYRY
+JCBˆ›X\
+
+ÛXŠHOˆÛX‹˜ÛÝ[žJJNÃBˆÛÛœÝ˜XÚÙÜ›Ý[™ÛÜ›ÙX\ÛÛˆHÚ[][]P˜XÚÙÜ›Ý[™ÛÜ›ÙX\ÛÛŠš[š\ÚYÙX\ÛÛ‹XÝ]™UÛÜ›ÛÝ[šY\Ë™^ÛÜ›XYÝYSÝ™\œšY\ÈÏÈßJNÃBˆ™^ÛÜ›XYÝYSÝ™\œšY\ÈH˜XÚÙÜ›Ý[™ÛÜ›ÙX\ÛÛ‹›Ý™\œšY\ÎÃBˆ™^ÛÜ›XYÝYR\ÝÜžHHË‹‹Š™^ÛÜ›XYÝYR\ÝÜžHÏÈ×JK™š[\Š
+Ý[[X\žJHOˆJÝ[[X\žKœÙX\ÛÛˆOOHš[š\ÚYÙX\ÛÛˆ	‰ˆXXÝ]™UÛÜ›ÛÝ[šY\Ëš\ÊÓÔ“ÐÓÕS•’QTÖÜÝ[[X\žK˜ÛÝ[žR[™^OË˜ÛÝ[žHÏÈˆŠJJK‹‹˜˜XÚÙÜ›Ý[™ÛÜ›ÙX\ÛÛ‹œÝ[[X\šY\×NÃBˆ™^›XYÝYR\ÝÜžHÏÏH×NÃBˆÛÛœÝXÝ]™SXYÝYQYš[š][ÛœÈHË‹‹‘S‘ÓTÒÓPQÕQTË‹‹‘S‘ÓTÒÔ‘QÒSÓSÑ‘QQT”Ë‹‹•ÓÔ“ÓPQÕQT×CBˆ™š[\Š
+XYÝYJHOˆš[˜[X›\Ëš\ÊXYÝYKšY
+H	‰ˆ
+š[˜[X›\Ë™Ù]
+XYÝYKšY
+OË›[™ÝÏÈ
+Hˆ
+NÃBˆ›Üˆ
+ÛÛœÝXYÝYHÙˆXÝ]™SXYÝYQYš[š][ÛœÊHÃBˆÛÛœÝÛXœÒ[‘š[š\ÚYXYÝYHHš[˜[X›\Ë™Ù]
+XYÝYKšY
+HÏÈ×NÃBˆÛÛœÝ›Û[ÝYÛX’YÈHÛXœÒ[‘š[š\ÚYXYÝYCBˆ™š[\Š
+›ÝÊHOˆ™]š[Ý\ÓXYÝYPžPÛX‹™Ù]
+›ÝË˜ÛX’Y
+HOOHXYÝYKšY	‰ˆXYÝYQYš[š][ÛŠÙ]ÛXŠ™^›ÝË˜ÛX’Y
+K›XYÝYRY
+KY\ˆXYÝYKY\ŠCBˆ›X\
+
+›ÝÊHOˆ›ÝË˜ÛX’Y
+NÃBˆÛÛœÝ™[YØ]YÛX’YÈHÛXœÒ[‘š[š\ÚYXYÝYCBˆ™š[\Š
+›ÝÊHOˆ™]š[Ý\ÓXYÝYPžPÛX‹™Ù]
+›ÝË˜ÛX’Y
+HOOHXYÝYKšY	‰ˆXYÝYQYš[š][ÛŠÙ]ÛXŠ™^›ÝË˜ÛX’Y
+K›XYÝYRY
+KY\ˆˆXYÝYKY\ŠCBˆ›X\
+
+›ÝÊHOˆ›ÝË˜ÛX’Y
+NÃBˆÛÛœÝ›Û[ÝYH™]ÈÙ]
+›Û[ÝYÛX’YÊNÃBˆÛÛœÝ™[YØ]YH™]ÈÙ]
+™[YØ]YÛX’YÊNÃBˆÛÛœÝ\˜Ú]™YX›HH
+š[˜[X›\Ë™Ù]
+XYÝYKšY
+HÏÈ×JK›X\
+
+›ÝË[™^
+NˆÛX\˜Ú]™TÙX\ÛÛˆOˆ
+ÃBˆÙX\ÛÛŽˆš[š\ÚYÙX\ÛÛ‹BˆÛXŽˆ›ÝË˜ÛX‹BˆÛX’Yˆ›ÝË˜ÛX’YBˆXYÝYRYˆXYÝYKšYBˆXYÝYS˜[YNˆXYÝYK›˜[YKBˆÜÚ][ÛŽˆ[™^
+ÈKBˆÚ[Îˆ›ÝËœÚ[ËBˆÚ[œÎˆ›ÝËÚ[œËBˆ˜]ÜÎˆ›ÝË™˜]ÜËBˆÜÜÙ\Îˆ›ÝË›ÜÜÙ\ËBˆ^YYˆ›ÝËœ^YYBˆÛØ[Ñ›ÜŽˆ›ÝË™ÛØ[Ñ›Ü‹BˆÛØ[ÐYØZ[œÝˆ›ÝË™ÛØ[ÐYØZ[œÝBˆ›Û[ÝYˆ›Û[ÝYš\Ê›ÝË˜ÛX’Y
+KBˆ™[YØ]Yˆ™[YØ]Yš\Ê›ÝË˜ÛX’Y
+KBˆJJNÃBˆÛÛœÝX›R[™^žPÛX’YH™]ÈX\
+\˜Ú]™YX›K™›]X\
+
+›ÝË[™^
+HOˆ›ÝË˜ÛX’YÈÖÜ›ÝË˜ÛX’Y[™^H\ÈÛÛœÝHˆ×JJNÃBˆÛÛœÝ™\Ý[ÈH™^™š^\™\ÃBˆ™š[\Š
+š^\™JHOˆš^\™K›XYÝYRYOOHXYÝYKšY	‰ˆš^\™Kœ^YY	‰ˆš^\™KšÛYQÛØ[ÈOOH[	‰ˆš^\™K˜]Ø^QÛØ[ÈOOH[
+CBˆ™›]X\
+
+š^\™JNˆXYÝYTÙX\ÛÛ”™\Ý[×HOˆÃBˆÛÛœÝÛYPÛX’[™^HX›R[™^žPÛX’Y™Ù]
+š^\™KšÛYPÛX’Y
+NÃBˆÛÛœÝ]Ø^PÛX’[™^HX›R[™^žPÛX’Y™Ù]
+š^\™K˜]Ø^PÛX’Y
+NÃBˆ™]\›ˆÛYPÛX’[™^OOH[™Yš[™Y]Ø^PÛX’[™^OOH[™Yš[™YÈ×HˆÖÙš^\™Kœ›Ý[™ÛYPÛX’[™^]Ø^PÛX’[™^š^\™KšÛYQÛØ[ÈKš^\™K˜]Ø^QÛØ[ÈWWNÃBˆJCBˆœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆš\œÝÌHHÙXÛÛ™ÌHš\œÝÌWHHÙXÛÛ™ÌWHš\œÝÌ—HHÙXÛÛ™Ì—JNÃBˆ™^›XYÝYR\ÝÜžKœ\Ú
+ÈÙX\ÛÛŽˆš[š\ÚYÙX\ÛÛ‹XYÝYRYˆXYÝYKšYXYÝYS˜[YNˆXYÝYK›˜[YKÛÝ[žNˆXYÝYK˜ÛÝ[žKX›Nˆ\˜Ú]™YX›K™\Ý[Ë™XÛÜ™Îˆ\š]™SXYÝYTÙX\ÛÛ”™XÛÜ™›ÛÚÊ\˜Ú]™YX›K™\Ý[ÊK›Û[ÝYÛX’YÎˆË‹‹œ›Û[ÝYÛX’Y×K™[YØ]YÛX’YÎˆË‹‹œ™[YØ]YÛX’Y×HJNÃBˆCBˆÛÛœÝ™]\™[Y[˜[™ÛHH˜[™ÛQœ›ÛJÝX›TÙYY
+	Û™^šYN‰Û™^œÙX\ÛÛˆ
+È_Nœ™]\™[Y[Ø
+JNÃBˆ™^š[\›˜][Û˜[\˜Ú]™HHË‹‹Š™^š[\›˜][Û˜[\˜Ú]™HÏÈ×JK‹‹Š™^š[\›˜][Û˜[š^\™\ÈÏÈ×JK™š[\Š
+š^\™JHOˆš^\™Kœ^YY
+WNÃBˆ™^œÙX\ÛÛˆ
+ÏHNÃBˆ™^œ›Ý[™HNÃBˆ™^˜Ø[[™\‘]HH	ÌŒˆ
+È™^œÙX\ÛÛˆH_KLËLXÃBˆ›Üˆ
+ÛÛœÝ]Ø^PÛXˆÙˆ™^˜ÛXœÊHÃBˆÛÛœÝ[›X[]Ø^PÛÜÝHÙ]ØØ[›ÛÝ˜[]Ø^QY™™XÝÊ]Ø^PÛXŠK˜[›X[ÛÜÝÃBˆYˆ
+[›X[]Ø^PÛÜÝH
+HÛÛ[YNÃBˆYˆ
+]Ø^PÛX‹˜˜[[˜ÙHH[›X[]Ø^PÛÜÝ
+HÃBˆ]Ø^PÛX‹˜˜[[˜ÙHOH[›X[]Ø^PÛÜÝÃBˆ]Ø^PÛX‹›ØØ[]Ø^\Ñ[™YÙX\ÛÛˆH™^œÙX\ÛÛŽÃBˆYˆ
+\ÓX[˜YÙYÛXŠ™^]Ø^PÛX‹šY
+JH™^™š[˜[˜ÙK[œÚY
+È]NˆŒH[‹X™[ˆ“ØØ[›ÛÝ˜[›ÙÜ˜[[YH[]™\žH‹[[Ý[ˆX[›X[]Ø^PÛÜÝJNÃBˆH[ÙHÃBˆ[]H]Ø^PÛX‹›ØØ[]Ø^\Ñ[™YÙX\ÛÛŽÃBˆYˆ
+\ÓX[˜YÙYÛXŠ™^]Ø^PÛX‹šY
+JH™^›™]ÜË[œÚY
+ÈYˆ]Ø^\Ë\]\ÙY\ÉÛ™^œÙX\ÛÛŸX]NˆŒH[‹XY[™Nˆ“ØØ[[Ý]›ÙÜ˜[[Y\È™YY™[™]ÙY[™[™È‹›ÙNˆHÛXˆÛÝ[›ÝÛÝ™\ˆ	Ù›Ü›X][Û™^J[›X[]Ø^PÛÜÝ
+_H[ˆ[›X[[]™\žHÛÜÝËˆØÚÛÛY™š[X]H[™ÛÛ[][š]H]Ø^\È\™H]\ÙY›Üˆ\ÈÙX\ÛÛŽÈ[™H›ÙÜ˜[[YH\Ü˜YHÚ[ˆš[˜[˜Ù\È[ÝÈÈ™\Ý\[K˜\Nˆ˜ÛXˆ‹\™Ù[ˆYHJNÃBˆCBˆCBˆY˜[˜ÙTÝY™“Y[ÜœÚ\
+™^
+NÃBˆYˆ
+™^›X[˜YÙ\“X]™OËœÝ]\ÈOOH˜XÝ]™HŠH™^›X[˜YÙ\“X]™HHÈ‹‹›™^›X[˜YÙ\“X]™KÝ]\Îˆ˜ÛÛ\]Y‹Y\ÜØYÙNˆ–[Ý\ˆX]™H\È[™Y\ÈH™]ÈÙX\ÛÛˆ™YÚ[œËˆˆNÃBˆÙ]QYT^Y\“Ø[œÊ™^
+NÃBˆÛÛœÝ\Ù\ÛÛ˜XÝ\\\™\ÎˆÝš[™Ö×HH×NÃBˆÛÛœÝ™]\™Y˜[Y\ÎˆÝš[™Ö×HH×NÃBˆÛÛœÝ™]ÛT™]\™Yˆ^Y\–×HH×NÃBˆÛÛœÝZT^\›ÛH™]ÈX\Ýš[™Ë[X™\Š
+NÃBˆÛÛœÝ^Y\œÐžPÛX‘›Ü‘]™[ÜY[H™]ÈX\Ýš[™Ë^Y\–×OŠ
+NÃBˆ›Üˆ
+ÛÛœÝ^Y\ˆÙˆ™^œ^Y\œÊHÃBˆYˆ
+\^Y\‹˜ÛX’Y
+HÛÛ[YNÃBˆÛÛœÝ›ÜÝ\ˆH^Y\œÐžPÛX‘›Ü‘]™[ÜY[™Ù]
+^Y\‹˜ÛX’Y
+HÏÈ×NÃBˆ›ÜÝ\‹œ\Ú
+^Y\ŠNÃBˆ^Y\œÐžPÛX‘›Ü‘]™[ÜY[œÙ]
+^Y\‹˜ÛX’Y›ÜÝ\ŠNÃBˆYˆ
+^Y\‹˜YÙHHN
+HZT^\›ÛœÙ]
+^Y\‹˜ÛX’Y
+ZT^\›Û™Ù]
+^Y\‹˜ÛX’Y
+HÏÈ
+H
+È^Y\‹ØYÙJNÃBˆCBˆÛÛœÝÝ[™\™ÐžQ]™[ÜY[ÛXˆH™]ÈX\
+™^˜ÛXœË›X\
+
+ÛXŠHOˆØÛX‹šYÙ]ÛX”›Ù™\ÜÚ[Û˜[Ý[™\™Ê™^ÛX‹šY^Y\œÐžPÛX‘›Ü‘]™[ÜY[
+WJJNÃBˆÛÛœÝØØ[]Ø^QY™™XÝÐžQ]™[ÜY[ÛXˆH™]ÈX\
+™^˜ÛXœË›X\
+
+ÛXŠHOˆØÛX‹šYÙ]ØØ[›ÛÝ˜[]Ø^QY™™XÝÊÛX‹™^œÙX\ÛÛŠWJJNÃBˆ›Üˆ
+ÛÛœÝ^Y\ˆÙˆ™^œ^Y\œÊHÃBˆ^Y\‹˜YÙH
+ÏHNÃBˆ^Y\‹›XY\œÚ\HXY\œÚ\›Ü”^Y\Š^Y\‹šY^Y\‹˜YÙK^Y\‹œ\œÛÛ˜[]JNÃBˆÛÛœÝYÙS]™[HÜ]XY]™[›ÜYÙJ^Y\‹˜YÙJNÃBˆÛÛœÝ]Ø^SÜ™\ŽˆÜ]XY]™[×HHÈ‘›Ý[™][Ûˆ‹XØY[^H‹•LMˆ‹•LN‹”™\Ù\™\È‹‘š\œÝX[H—NÃBˆYˆ
+\^Y\‹œÜ]XY]™[]Ø^SÜ™\‹š[™^ÙŠYÙS]™[
+Hˆ]Ø^SÜ™\‹š[™^ÙŠ^Y\‹œÜ]XY]™[
+JH^Y\‹œÜ]XY]™[HYÙS]™[ÃBˆYˆ
+^Y\‹˜ÛX’Y	‰ˆZ\ÓX[˜YÙYÛXŠ™^^Y\‹˜ÛX’Y
+H	‰ˆ^Y\‹˜YÙHHN	‰ˆ^Y\‹˜ÛÛ˜XÝYX\œÈHJHÃBˆÛÛœÝÛXˆH™^˜ÛXœË™š[™
+
+][JHOˆ][KšYOOH^Y\‹˜ÛX’Y
+NÃBˆÛÛœÝ^\›ÛHZT^\›Û™Ù]
+^Y\‹˜ÛX’Y
+HÏÈÃBˆÛÛœÝ˜\ÜH^Y\‹›X[˜YÙ\”˜\ÜÏÈNÃBˆÛÛœÝ[Xš][Û‘Ø\HX]›X^
+^Y\‹›Ý™\˜[HX]œ›Ý[™
+
+ÛXËœ™\]][ÛˆÏÈ
+H
+ˆŠJNÃBˆÛÛœÝYÙTš\ÚÈHX]›X^
+^Y\‹˜YÙHHÌ
+H
+ˆŒŽÃBˆÛÛœÝ™[™]Ø[Ú[˜ÙHHX]›X^
+ŒNX]›Z[ŠŽMKÍƒBˆ
+È
+
+ÛXË˜›Ø\™\ÝÏÈL
+HHL
+H
+ˆŒÃBˆ
+È
+^Y\‹›[Ü˜[HHŒ
+H
+ˆŒƒBˆ
+È
+˜\ÜHMJH
+ˆŒƒBˆH[Xš][Û‘Ø\
+ˆŒMBˆHYÙTš\ÚÃBˆHX]›X^
+^\›ÛH
+ÛXËØYÙPYÙ]ÏÈ
+JH
+ˆŒŠJNÃBˆÛÛœÝ™[™]Ø[˜[™ÛHH˜[™ÛQœ›ÛJÝX›TÙYY
+	Û™^šYN‰Û™^œÙX\ÛÛŸNœ™[™]Ø[‰Ü^Y\‹šYX
+JNÃBˆÛÛœÝ™]\˜[”™[™]Ø[[Z]H^Y\‹˜YÙHHÍÈˆ^Y\‹˜YÙHHÌÈÈˆNÃBˆYˆ
+™[™]Ø[˜[™ÛJ
+HX]›Z[Š™[™]Ø[Ú[˜ÙK™]\˜[”™[™]Ø[[Z]
+JH^Y\‹˜ÛÛ˜XÝYX\œÈHˆ
+ÈX]™›ÛÜŠ™[™]Ø[˜[™ÛJ
+H
+ˆÊNÃBˆCBˆÛÛœÝÛÛ˜XÝ\›\ÈH^Y\‹˜ÛÛ˜XÝ\›\ÎÃBˆÛÛœÝÛÛ˜XÝÛXˆHÛÛ˜XÝ\›\ÈÈ™^˜ÛXœË™š[™
+
+ÛXŠHOˆÛX‹šYOOHÛÛ˜XÝ\›\Ë˜ÛX’Y
+Hˆ[ÃBˆYˆ
+ÛÛ˜XÝ\›\È	‰ˆÛÛ˜XÝÛXˆ	‰ˆ^Y\‹˜ÛÛ˜XÝYX\œÈˆ
+HÃBˆYˆ
+^Y\‹˜ÛÛ˜XÝYX\œÈˆH	‰ˆÛÛ˜XÝ\›\Ë˜[›X[ØYÙTš\ÙT\˜Ù[ˆ
+HÃBˆ^Y\‹ØYÙHHX]œ›Ý[™
+^Y\‹ØYÙH
+ˆ
+H
+ÈÛÛ˜XÝ\›\Ë˜[›X[ØYÙTš\ÙT\˜Ù[ÈL
+HÈL
+H
+ˆLÃBˆCBˆÛÛœÝ™]š[Ý\ÕY\ˆH™]š[Ý\ÓXYÝYUY\žPÛX‹™Ù]
+ÛÛ˜XÝÛX‹šY
+NÃBˆÛÛœÝ™]ÕY\ˆHXYÝYQYš[š][ÛŠÛÛ˜XÝÛX‹›XYÝYRY
+KY\ŽÃBˆYˆ
+™]š[Ý\ÕY\ˆOOH[™Yš[™Y	‰ˆ™]ÕY\ˆˆ™]š[Ý\ÕY\ˆ	‰ˆÛÛ˜XÝ\›\Ëœ™[YØ][Û•ØYÙQ›Ü\˜Ù[ˆ
+HÃBˆÛÛœÝ™]š[Ý\ÕØYÙHH^Y\‹ØYÙNÃBˆ^Y\‹ØYÙHHX]œ›Ý[™
+^Y\‹ØYÙH
+ˆ
+HHÛÛ˜XÝ\›\Ëœ™[YØ][Û•ØYÙQ›Ü\˜Ù[ÈL
+HÈL
+H
+ˆLÃBˆYˆ
+\ÓX[˜YÙYÛXŠ™^ÛÛ˜XÝÛX‹šY
+H	‰ˆ^Y\‹ØYÙH™]š[Ý\ÕØYÙJH™^›™]ÜË[œÚY
+ÈYˆÛÛ˜XÝ\™[YØ][Û‹XÛ]\ÙKIÛ™^œÙX\ÛÛŸKIÜ^Y\‹šYX]NˆŒH[‹XY[™Nˆ	Ü^Y\‹›˜[Y_IÜÈ™[YØ][ÛˆÛ]\ÙHZÙ\ÈY™™XÝ›ÙNˆH^Y\‰ÜÈÙYZÛHØYÙH˜[Èœ›ÛH	Ù›Ü›X][Û™^J™]š[Ý\ÕØYÙKYJ_HÈ	Ù›Ü›X][Û™^J^Y\‹ØYÙKYJ_H[™\ˆHYÜ™YY	ØÛÛ˜XÝ\›\Ëœ™[YØ][Û•ØYÙQ›Ü\˜Ù[IH™YXÝ[Û‹˜\Nˆ˜ÛXˆˆJNÃBˆCBˆYˆ
+ÛÛ˜XÝ\›\Ë›ÞX[P›Û\Èˆ	‰ˆÛÛ˜XÝ\›\Ë›ÞX[TZY›ÝYÚÙX\ÛÛˆš[š\ÚYÙX\ÛÛŠHÃBˆÛÛ˜XÝÛX‹˜˜[[˜ÙHOHÛÛ˜XÝ\›\Ë›ÞX[P›Û\ÎÃBˆÛÛ˜XÝ\›\Ë›ÞX[TZY›ÝYÚÙX\ÛÛˆHš[š\ÚYÙX\ÛÛŽÃBˆYˆ
+\ÓX[˜YÙYÛXŠ™^ÛÛ˜XÝÛX‹šY
+JH™^™š[˜[˜ÙK[œÚY
+È]NˆŒH[‹X™[ˆÞX[H^[Y[0­È	Ü^Y\‹›˜[Y_X[[Ý[ˆXÛÛ˜XÝ\›\Ë›ÞX[P›Û\ÈJNÃBˆCBˆCBˆ^Y\‹˜ÛÛ˜XÝYX\œÈHX]›X^
+^Y\‹˜ÛÛ˜XÝYX\œÈHJNÃBˆ^Y\‹žY[ÝÐØ\™Õ\ÔÙX\ÛÛˆHÃBˆ^Y\‹œÙX\ÛÛ”Ý]ÈH[\T^Y\”Ý]Ê
+NÃBˆÛÛœÝ]™[ÜY[˜[™ÛHH˜[™ÛQœ›ÛJÝX›TÙYY
+	Û™^šYN‰Û™^œÙX\ÛÛŸN™]™[ÜY[‰Ü^Y\‹šYX
+JNÃBˆÛÛœÝ]™[ÜY[ÛXˆH^Y\‹˜ÛX’YÈ™^˜ÛXœË™š[™
+
+ÛXŠHOˆÛX‹šYOOH^Y\‹˜ÛX’Y
+Hˆ[ÃBˆÛÛœÝÛØXÚ\ÈH
+]™[ÜY[ÛXËœÝY™ˆÏÈ×JK™š[\Š
+\œÛÛŠHOˆÈ‘š\œÝUX[HX[˜YÙ\ˆ‹\ÜÚ\Ý[X[˜YÙ\ˆ‹‘š\œÝUX[HÛØXÚ‹‘š]™\ÜÈÛØXÚ‹‘ÛØ[ÙY\[™ÈÛØXÚ—Kš[˜ÛY\Ê\œÛÛ‹œ›ÛJJNÃBˆÛÛœÝÛØXÚXš[]HHÛØXÚ\Ë›[™ÝÈÛØXÚ\Ëœ™YXÙJ
+Ý[K\œÛÛŠHOˆÝ[H
+È\œÛÛ‹˜Xš[]K
+HÈÛØXÚ\Ë›[™ÝˆNÃBˆÛÛœÝYÙQÜ›ÝÝH^Y\‹˜YÙHHLˆÈÎˆ^Y\‹˜YÙHHMÈÈÌˆˆ^Y\‹˜YÙHHŒˆÈMˆˆ^Y\‹˜YÙHHHÈŒÍˆ^Y\‹˜YÙHHŽÈŒMˆÃBˆÛÛœÝ›ØÝ\ÑÜ›ÝÝH^Y\‹˜Z[š[™Ñ›ØÝ\ÈOOH”™\ÝˆÈLŒMHˆÈ•XÚšXØ[‹•XÝXØ[‹”\ÚXØ[‹‘š[š\Ú[™È‹‘ÛØ[ÙY\[™È‹‘[™[Y[[È—Kš[˜ÛY\Ê^Y\‹˜Z[š[™Ñ›ØÝ\ÊHÈŒHˆÃBˆÛÛœÝ[›X[Ý[\™HHÝ[™\™ÐžQ]™[ÜY[ÛX‹™Ù]
+]™[ÜY[ÛXËšYÏÈˆŠNÃBˆÛÛœÝ[›X[›Ù™\ÜÚ[Û˜[\ÛHHŽH
+È
+^Y\‹œ›Ù™\ÜÚ[Û˜[\ÛHÏÈ›Ù™\ÜÚ[Û˜[\ÛQ›Ü”^Y\Š^Y\‹šY^Y\‹œ\œÛÛ˜[]JJHÈLÃBˆÛÛœÝØØ[]Ø^QÜ›ÝÝH^Y\‹˜YÙHHMHÈ
+ØØ[]Ø^QY™™XÝÐžQ]™[ÜY[ÛX‹™Ù]
+]™[ÜY[ÛXËšYÏÈˆŠOË™X\›QÜ›ÝÝ][\Y\ˆÏÈJHˆNÃBˆÛÛœÝ[›X[]™[ÜY[Ú[˜ÙHHX]›X^
+X]›Z[ŠŽM
+YÙQÜ›ÝÝ
+È
+ÛØXÚXš[]HHL
+H
+ˆŒˆ
+È
+
+]™[ÜY[ÛXË˜Z[š[™Ó]™[ÏÈJHHJH
+ˆŒH
+È›ØÝ\ÑÜ›ÝÝ
+H
+ˆ
+[›X[Ý[\™OË˜Z[š[™Ó][\Y\ˆÏÈJH
+ˆ[›X[›Ù™\ÜÚ[Û˜[\ÛH
+ˆØØ[]Ø^QÜ›ÝÝ
+JNÃBˆYˆ
+^Y\‹˜YÙHHŽ	‰ˆ^Y\‹›Ý™\˜[^Y\‹œÝ[X[	‰ˆ]™[ÜY[˜[™ÛJ
+H[›X[]™[ÜY[Ú[˜ÙJH^Y\‹›Ý™\˜[
+ÏHNÃBˆYˆ
+^Y\‹˜YÙHHŽJH^Y\‹›Ý™\˜[HX]›X^
+ÍK^Y\‹›Ý™\˜[H
+^Y\‹˜YÙHHÍHÈˆˆJJNÃBˆÛÛœÝ™]\™[Y[š\ÚÈH™]\™[Y[Ú[˜ÙJ^Y\‹˜YÙK^Y\‹˜Ø\™Y\’[š\žUÙYZÜÈÏÈ
+NÃBˆYˆ
+™]\™[Y[š\ÚÈˆ	‰ˆ™]\™[Y[˜[™ÛJ
+H™]\™[Y[š\ÚÊHÃBˆÛÛœÝ\ÝÛX’YH^Y\‹˜ÛX’YÏÈ^Y\‹˜ÛX’\ÝÜžOË™š[\Š
+™XÛÜ™
+HOˆ™XÛÜ™˜ÛX’Y
+K˜]
+LJOË˜ÛX’YÏÈ[ÃBˆ^Y\‹˜ÛX’\ÝÜžOË™›Ü‘XXÚ
+
+™XÛÜ™
+HOˆÈYˆ
+™XÛÜ™˜ÛX’YOOH^Y\‹˜ÛX’Y	‰ˆ™XÛÜ™ÔÙX\ÛÛˆOOH[
+H™XÛÜ™ÔÙX\ÛÛˆH™^œÙX\ÛÛˆHNÈJNÃBˆYˆ
+\ÝÛX’Y
+H^Y\‹œ™]\™Yœ›ÛPÛX’YH\ÝÛX’YÃBˆ^Y\‹˜ÛX’YH[ÃBˆ^Y\‹œ™]\™YHYNÃBˆ[]H^Y\‹˜ÛÛ˜XÝ\›\ÎÃBˆ™]\™Y˜[Y\Ëœ\Ú
+^Y\‹›˜[YJNÃBˆ™]ÛT™]\™Yœ\Ú
+^Y\ŠNÃBˆ™^œ™]\™Y^Y\’YÈÏÏH×NÃBˆ™^œ™]\™Y^Y\’YËœ\Ú
+^Y\‹šY
+NÃBˆH[ÙHYˆ
+^Y\‹˜YÙHHN	‰ˆ^Y\‹˜ÛX’Y	‰ˆ^Y\‹˜ÛÛ˜XÝYX\œÈOOH	‰ˆJ^Y\‹˜YÙHHÍ	‰ˆZ\ÓX[˜YÙYÛXŠ™^^Y\‹˜ÛX’Y
+JJHÃBˆÛÛœÝ™]š[Ý\ÐÛX’YH^Y\‹˜ÛX’YÃBˆ^Y\‹˜ÛX’\ÝÜžOË™›Ü‘XXÚ
+
+™XÛÜ™
+HOˆÈYˆ
+™XÛÜ™˜ÛX’YOOH^Y\‹˜ÛX’Y	‰ˆ™XÛÜ™ÔÙX\ÛÛˆOOH[
+H™XÛÜ™ÔÙX\ÛÛˆH™^œÙX\ÛÛˆHNÈJNÃBˆ^Y\‹˜ÛX’YH[ÃBˆ[]H^Y\‹˜ÛÛ˜XÝ\›\ÎÃBˆYˆ
+\ÓX[˜YÙYÛXŠ™^™]š[Ý\ÐÛX’Y
+JH\Ù\ÛÛ˜XÝ\\\™\Ëœ\Ú
+^Y\‹›˜[YJNÃBˆCBˆ^Y\‹˜]šX]\ÈH›Ùš[P]šX]\Ê^Y\‹šY^Y\‹›Ý™\˜[^Y\‹œÜÚ][Û‹^Y\‹˜]šX]QÜ›ÝÝ
+NÃBˆYˆ
+^Y\‹˜YÙHŒJHÃBˆÛÛœÝ]\ÝH^Y\‹˜XØY[^R\ÝÜžOË˜]
+LJNÃBˆYˆ
+]\Ý	‰ˆ]\ÝœÜ]XY]™[OOHYÙS]™[
+H^Y\‹˜XØY[^R\ÝÜžHKœ\Ú
+ÈÙX\ÛÛŽˆ™^œÙX\ÛÛ‹YÙNˆ^Y\‹˜YÙKÜ]XY]™[ˆYÙS]™[XØY[^S]™[ˆÙ]ÛXŠ™^^Y\‹˜ÛX’YÏÈ™^˜ÛX’Y
+K˜XØY[^S]™[JNÃBˆCBˆCBˆ[Ý™Q^\™Y™]\˜[œÑÝÛŠ™^
+NÃBˆ›Üˆ
+ÛÛœÝ^Y\ˆÙˆ™^œ^Y\œÊHÃBˆYˆ
+^Y\‹œ™]\™Y^Y\‹˜YÙHÍ^Y\‹˜ÛÛ˜XÝYX\œÈˆ\^Y\‹˜ÛX’Y\ÓX[˜YÙYÛXŠ™^^Y\‹˜ÛX’Y
+JHÛÛ[YNÃBˆÛÛœÝ™]š[Ý\ÐÛX’YH^Y\‹˜ÛX’YÃBˆ^Y\‹˜ÛX’\ÝÜžOË™›Ü‘XXÚ
+
+™XÛÜ™
+HOˆÈYˆ
+™XÛÜ™˜ÛX’YOOH™]š[Ý\ÐÛX’Y	‰ˆ™XÛÜ™ÔÙX\ÛÛˆOOH[
+H™XÛÜ™ÔÙX\ÛÛˆH™^œÙX\ÛÛˆHNÈJNÃBˆ^Y\‹˜ÛX’YH[ÃBˆ^Y\‹ØYÙHHÃBˆ[]H^Y\‹˜ÛÛ˜XÝ\›\ÎÃBˆCBˆÛÛœÝ›Ü›Y\”^Y\\Ú[Y[ÎˆÈ^Y\’YˆÝš[™ÎÈ˜[YNˆÝš[™ÎÈÛX’YˆÝš[™ÎÈ›ÛNˆÝY™”›ÛHV×HH×NÃBˆÛÛœÝÛØXÚ\ÐžT™]\š[™ÐÛXˆH™]ÈX\Ýš[™Ë^Y\–×OŠ
+NÃBˆ›Üˆ
+ÛÛœÝ^Y\ˆÙˆ™]ÛT™]\™Y
+HÃBˆÛÛœÝÛX’YH^Y\‹œ™]\™Yœ›ÛPÛX’YÃBˆYˆ
+XÛX’Y
+^Y\‹˜Ø\™Y\”Ý]ÏË˜\X\˜[˜Ù\ÈÏÈ
+HÌ
+^Y\‹›XY\œÚ\ÏÈ
+HÌ
+HÛÛ[YNÃBˆÛÛœÝØ[™Y]\ÈHÛØXÚ\ÐžT™]\š[™ÐÛX‹™Ù]
+ÛX’Y
+HÏÈ×NÃBˆØ[™Y]\Ëœ\Ú
+^Y\ŠNÃBˆÛØXÚ\ÐžT™]\š[™ÐÛX‹œÙ]
+ÛX’YØ[™Y]\ÊNÃBˆCBˆ›Üˆ
+ÛÛœÝØÛX’YØ[™Y]\×HÙˆÛØXÚ\ÐžT™]\š[™ÐÛXŠHÃBˆÛÛœÝ™]\š[™ÐÛXˆH™^˜ÛXœË™š[™
+
+][JHOˆ][KšYOOHÛX’Y
+NÃBˆYˆ
+\™]\š[™ÐÛXŠHÛÛ[YNÃBˆÛÛœÝØ[™Y]HHØ[™Y]\ËœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆÙXÛÛ™›Ý™\˜[Hš\œÝ›Ý™\˜[
+ÙXÛÛ™›XY\œÚ\ÏÈ
+HH
+š\œÝ›XY\œÚ\ÏÈ
+JVÌNÃBˆÛÛœÝ[™XYP\Ú[YH
+™]\š[™ÐÛX‹œÝY™ˆÏÈ×JKœÛÛYJ
+Y[X™\ŠHOˆY[X™\‹™›Ü›Y\”^Y\’YOOHØ[™Y]KšY
+NÃBˆYˆ
+XØ[™Y]H[™XYP\Ú[Y
+HÛÛ[YNÃBˆÛÛœÝX[˜YÙ\Ú[˜ÙHHÝX›TÙYY
+	ØØ[™Y]KšYN™›Ü›Y\‹[X[˜YÙ\‹\›Ý]X
+H	HLÃBˆÛÛœÝ™XÛÛY\ÓX[˜YÙ\ˆHXØ\™Y\‹›ÝÛ™\œÚ\Ø\™Y\ˆ	‰ˆZ\ÓX[˜YÙYÛXŠ™^™]\š[™ÐÛX‹šY
+CBˆ	‰ˆØ[™Y]K˜YÙHHˆ	‰ˆØ[™Y]K›Ý™\˜[H	‰ˆ
+Ø[™Y]K›XY\œÚ\ÏÈ
+HHH	‰ˆX[˜YÙ\Ú[˜ÙHÃBˆÛÛœÝ\ÜÚ\Ý[Ú[˜ÙHHÝX›TÙYY
+	ØØ[™Y]KšYN˜\ÜÚ\Ý[XÛØXÚ\›Ý]X
+H	HLÃBˆÛÛœÝ›ÛNˆÝY™”›ÛHH™XÛÛY\ÓX[˜YÙ\ˆÈ‘š\œÝUX[HX[˜YÙ\ˆˆˆØ[™Y]KœÜÚ][ÛˆOOH‘ÒÈˆÈ‘ÛØ[ÙY\[™ÈÛØXÚˆˆ\ÜÚ\Ý[Ú[˜ÙHM	‰ˆ
+Ø[™Y]K›XY\œÚ\ÏÈ
+HHÎÈ\ÜÚ\Ý[X[˜YÙ\ˆˆˆ‘š\œÝUX[HÛØXÚŽÃBˆYˆ
+›ÛHOOH‘š\œÝUX[HX[˜YÙ\ˆˆ	‰ˆ
+™]\š[™ÐÛX‹œÝY™ˆÏÈ×JK›[™ÝHLŠHÛÛ[YNÃBˆÛÛœÝ›ØÝ\ÈH›ÛHOOH‘š\œÝUX[HX[˜YÙ\ˆˆÈ‘š\œÝ]X[HXY\œÚ\[™XÝXØ[™\\˜][Ûˆˆˆ›ÛHOOH\ÜÚ\Ý[X[˜YÙ\ˆˆÈ”^Y\ˆXY\œÚ\[™X]Ú™\\˜][ÛˆˆˆØ[™Y]KœÜÚ][ÛˆOOH‘ÒÈˆÈ‘ÛØ[ÙY\\ˆ\ÝšX][Ûˆ[™ÚÝÝÜ[™ÈƒBˆˆØ[™Y]KœÜÚ][ÛˆOOH‘QˆˆÈ‘Y™[œÚ]™HÜ™Ø[š\Ø][ÛˆƒBˆˆØ[™Y]KœÜÚ][ÛˆOOH“RQˆÈ”\ÜÚ[™È]\›œÈ[™ZYšY[^HƒBˆˆ‘š[š\Ú[™È[™]XÚÚ[™È[Ý™[Y[ŽÃBˆÛÛœÝXš[]HHX]›X^
+KX]›Z[ŠX]œ›Ý[™
+Î
+ÈØ[™Y]K›Ý™\˜[
+ˆŒÌˆ
+È
+Ø[™Y]K›XY\œÚ\ÏÈL
+H
+ˆŒŠJJNÃBˆÛÛœÝY[ÜˆH›ÛHOOH‘š\œÝUX[HX[˜YÙ\ˆˆÈ[ˆÚÛÜÙTÝY™“Y[ÜŠ™]\š[™ÐÛX‹œÝY™ˆÏÈ×K›ÛJNÃBˆÛÛœÝXÝXØ[YXHH\ÓX[˜YÙYÛXŠ™^™]\š[™ÐÛX‹šY
+HÈØY™Q›ÛÝ˜[Ý[J™^œÝ[JHˆ™]\š[™ÐÛX‹˜ZUXÝXÜÏËœÝ[HÏÈ™]\š[™ÐÛX‹™˜OËXÝXØ[Y[]HÏÈ”ÜÜÙ\ÜÚ[ÛˆŽÃBˆÛÛœÝ\Ú[YNˆÝY™“Y[X™\ˆHÃBˆYˆ›Ü›Y\‹\^Y\‹\ÝY™‹IØØ[™Y]KšYXBˆ›Ü›Y\”^Y\’YˆØ[™Y]KšYBˆ‹‹ŠY[ÜˆÈÈY[Ü”ÝY™’YˆY[Ü‹šYY[ÜœÚ\Ý\YÙX\ÛÛŽˆ™^œÙX\ÛÛ‹Y[ÜœÚ\›ÙÜ™\ÜÎˆY[ÜœÚ\YXNˆXÝXØ[YXHHˆßJKBˆ˜[YNˆØ[™Y]K›˜[YKBˆ›ÛKBˆYÙNˆØ[™Y]K˜YÙKBˆ˜][Û˜[]NˆØ[™Y]K›˜][Û˜[]HÏÈ™]\š[™ÐÛX‹˜ÛÝ[žKBˆ™YÚ[ÛŽˆ™]\š[™ÐÛX‹œ™YÚ[Û‹Bˆ^\šY[˜ÙNˆX]›X^
+ËØ[™Y]K˜YÙHHN
+KBˆXš[]KBˆØYÙNˆX]œ›Ý[™
+
+L
+ÈXš[]H
+ˆLˆ
+È™]\š[™ÐÛX‹œ™\]][Ûˆ
+ˆ
+HÈL
+H
+ˆLBˆ›ØÝ\ËBˆÛX’Yˆ™]\š[™ÐÛX‹šYBˆÛX“˜[YNˆ™]\š[™ÐÛX‹›˜[YKBˆNÃBˆ™]\š[™ÐÛX‹œÝY™ˆÏÏH×NÃBˆYˆ
+›ÛHOOH‘š\œÝUX[HX[˜YÙ\ˆŠHÃBˆÛÛœÝÝ]ÛÚ[™ÈH™]\š[™ÐÛX‹œÝY™‹™š[™
+
+Y[X™\ŠHOˆY[X™\‹œ›ÛHOOH‘š\œÝUX[HX[˜YÙ\ˆŠNÃBˆ™]\š[™ÐÛX‹œÝY™ˆH™]\š[™ÐÛX‹œÝY™‹™š[\Š
+Y[X™\ŠHOˆY[X™\‹œ›ÛHOOH‘š\œÝUX[HX[˜YÙ\ˆŠNÃBˆYˆ
+Ý]ÛÚ[™ÊHÃBˆ™^œÝY™Ú[™Ù\ÈÏÏHßNÃBˆ™^œÝY™Ú[™Ù\ÖÛÝ]ÛÚ[™ËšYHH[ÃBˆCBˆ™]\š[™ÐÛX‹œÝY™‹œ\Ú
+\Ú[YJNÃBˆ™^œÝY™Ú[™Ù\ÈÏÏHßNÃBˆ™^œÝY™Ú[™Ù\ÖØ\Ú[YKšYHH™]\š[™ÐÛX‹šYÃBˆÛÛœÝ\Ú[Y[ˆRSX[˜YÙ\Ú[™ÙHHÃBˆYˆ›Ü›Y\‹\^Y\‹[X[˜YÙ\‹IÛ™^œÙX\ÛÛŸKIÜ™]\š[™ÐÛX‹šYKIØØ[™Y]KšYXBˆÛX’Yˆ™]\š[™ÐÛX‹šYBˆÛX“˜[YNˆ™]\š[™ÐÛX‹›˜[YKBˆÝ]ÛÚ[™ÓX[˜YÙ\’YˆÝ]ÛÚ[™ÏËšYÏÈ˜XØ[[X[˜YÙ\‹\ÜÝ‹BˆÝ]ÛÚ[™ÓX[˜YÙ\“˜[YNˆÝ]ÛÚ[™ÏË›˜[YHÏÈ•˜XØ[ÜÝ‹Bˆ[˜ÛÛZ[™ÓX[˜YÙ\’Yˆ\Ú[YKšYBˆ[˜ÛÛZ[™ÓX[˜YÙ\“˜[YNˆ\Ú[YK›˜[YKBˆÙX\ÛÛŽˆ™^œÙX\ÛÛ‹Bˆ›Ý[™ˆ™^œ›Ý[™Bˆ™X\ÛÛŽˆHÛXˆ\Ú[È›Ü›Y\ˆ^Y\ˆ	ØØ[™Y]K›˜[Y_HY\ˆ™]\™[Y[BˆNÃBˆ™^›X[˜YÙ\’\ÝÜžHÏÏH×NÃBˆ™^›X[˜YÙ\’\ÝÜžK[œÚY
+\Ú[Y[
+NÃBˆ™]\š[™ÐÛX‹˜ZUXÝXÜÈÏÏHÜ™X]PRPÛX•XÝXÜÊ™]\š[™ÐÛX‹šY™]\š[™ÐÛX‹œ™\]][ÛŠNÃBˆ™]\š[™ÐÛX‹˜ZUXÝXÜË›X[˜YÙ\”™\ÜÝ\™HHŒÃBˆ™]\š[™ÐÛX‹˜ZUXÝXÜËÚ[›\ÜÔ[ˆHÃBˆ™]\š[™ÐÛX‹˜ZUXÝXÜË˜Y\][ÛÛÛÛÝÛˆHŽÃBˆ™^›™]ÜË[œÚY
+ÃBˆYˆ\Ú[Y[šYBˆ]NˆŒH[‹BˆXY[™Nˆ	ØØ[™Y]K›˜[Y_H\Ú[Y]	Ü™]\š[™ÐÛX‹›˜[Y_XBˆ›ÙNˆH›Ü›Y\ˆ	Ü™]\š[™ÐÛX‹›˜[Y_H^Y\ˆ[Ý™\ÈÝ˜ZYÚ[ÈX[˜YÙ[Y[Y\ˆ™]\™[Y[œš[™Ú[™È	ØØ[™Y]K›Ý™\˜[H^Z[™ÈXš[]K	ØØ[™Y]K›XY\œÚ\IHXY\œÚ\[™HÝ›Û™ÈÛÛ›™XÝ[ÛˆÚ]HÛX‹˜Bˆ\Nˆ˜ÛXˆ‹BˆJNÃBˆ[œÝ\™PÛX”™\ÜÛœÚXš[]Y\Ê™]\š[™ÐÛXŠNÃBˆH[ÙH™]\š[™ÐÛX‹œÝY™‹œ\Ú
+\Ú[YJNÃBˆ›Ü›Y\”^Y\\Ú[Y[Ëœ\Ú
+È^Y\’YˆØ[™Y]KšY˜[YNˆØ[™Y]K›˜[YKÛX’Yˆ™]\š[™ÐÛX‹šY›ÛHJNÃBˆCBˆÛÛœÝX[˜YÙYÛXˆHÙ]ÛXŠ™^
+NÃBˆÛÛœÝ\Ù\‘›Ü›Y\”^Y\\Ú[Y[ÈHX[˜YÙYÛX’YÈ›Ü›Y\”^Y\\Ú[Y[Ë™š[\Š
+\Ú[Y[
+HOˆ\Ú[Y[˜ÛX’YOOHX[˜YÙYÛX‹šY
+Hˆ×NÃBˆ›Üˆ
+ÛÛœÝ\Ú[Y[Ùˆ\Ù\‘›Ü›Y\”^Y\\Ú[Y[ÊHÃBˆÛÛœÝ›Ü›Y\”^Y\ˆH™]ÛT™]\™Y™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOH\Ú[Y[œ^Y\’Y
+NÃBˆ™^›™]ÜË[œÚY
+ÃBˆYˆ›Ü›Y\‹\^Y\‹\ÝY™‹IÛ™^œÙX\ÛÛŸKIØ\Ú[Y[œ^Y\’YXBˆ]NˆŒH[‹BˆXY[™Nˆ	Ø\Ú[Y[›˜[Y_H™YÚ[œÈHÛØXÚ[™ÈØ\™Y\ˆ]	ÛX[˜YÙYÛX‹›˜[Y_XBˆ›ÙNˆY\ˆ™]\š[™Èœ›ÛH^Z[™ËH›Ü›Y\ˆ	ÛX[˜YÙYÛX‹›˜[Y_H^Y\ˆ›Ú[œÈH›ÛÝ˜[ÝY™ˆ\È	Ø\Ú[Y[œ›ÛKÓÝÙ\Ø\ÙJ
+_Kœš[™Ú[™È	ÓX]›X^
+Ë
+›Ü›Y\”^Y\Ë˜YÙHÏÈŒJHHN
+_HYX\œÈ[ˆHØ[YK˜Bˆ\Nˆ˜ÛXˆ‹BˆJNÃBˆCBˆÛÛœÝ[Ý]ÛXˆHÙ]ÛXŠ™^
+NÃBˆÛÛœÝ[Ý]˜[Z[PØXÚHHÜ™X]V[Ý]˜[Z[PØXÚJ™^
+NÃBˆÛÛœÝXØY[^HH[Ý]ÛX‹˜XØY[^S]™[ÃBˆÛÛœÝ˜Y][Û”Ý[X[›Û\ÈH[Ý]ÛX‹™˜OË˜XØY[^U˜Y][ÛˆOOH‘[]H›ÙXÝ[ÛˆˆÈˆ[Ý]ÛX‹™˜OË˜XØY[^U˜Y][ÛˆOOH•XÚšXØ[]Ø^HˆÈÈˆŽÃBˆÛÛœÝ]Ø^TÝ[X[›Û\ÈH[Ý]ÛX‹™˜OËœ™XÜZ]Y[ÛXÞHOOHXØY[^H]Ø^HˆÈˆˆÃBˆÛÛœÝ[YØ]YXØY[^P›Û\ÈHÙ]™\ÜÛœÚXš[]QY™™XÝÊ™^
+K˜XØY[^TÝ[X[›Û\ÎÃBˆÛÛœÝ˜[™ÛHH˜[™ÛQœ›ÛJŒÈ
+È™^œÙX\ÛÛˆ
+ˆL
+NÃBˆÛÛœÝ\Ù\”]Ø^QY™™XÝÈHÙ]ØØ[›ÛÝ˜[]Ø^QY™™XÝÊ[Ý]ÛX‹™^œÙX\ÛÛŠNÃBˆÛÛœÝ™]\™[Y[ÐžPÛXˆH™]ÈX\Ýš[™Ë[X™\Š
+NÃBˆ›Üˆ
+ÛÛœÝ^Y\ˆÙˆ™]ÛT™]\™Y
+HÃBˆYˆ
+\^Y\‹œ™]\™Yœ›ÛPÛX’Y
+HÛÛ[YNÃBˆ™]\™[Y[ÐžPÛX‹œÙ]
+^Y\‹œ™]\™Yœ›ÛPÛX’Y
+™]\™[Y[ÐžPÛX‹™Ù]
+^Y\‹œ™]\™Yœ›ÛPÛX’Y
+HÏÈ
+H
+ÈJNÃBˆCBˆÛÛœÝš]™VYX\“Û[ZÙHH
+ÛX’YˆÝš[™ÊHOˆH
+ÈX]›Z[Š™]\™[Y[ÐžPÛX‹™Ù]
+ÛX’Y
+HÏÈ
+NÃBˆÛÛœÝ[Ý]ÛÝ[HX[˜YÙYÛX’YÈ
+ÈXØY[^H
+È
+[Ý]ÛX‹œÝY][K˜XØY[^PØ[\\Ó]™[ÏÈ
+H
+È
+[Ý]ÛX‹œÝY][Kž[Ý]ÝY][S]™[ÏÈ
+H
+È\Ù\”]Ø^QY™™XÝËš[ZÙT^Y\œÈ
+ÈX]›Z[Š™]\™[Y[ÐžPÛX‹™Ù]
+[Ý]ÛX‹šY
+HÏÈ
+HˆÃBˆÛÛœÝÜÚ][ÛœÎˆÜÚ][Û–×HHÈ‘ÒÈ‹‘Qˆ‹“RQ‹‘•Ñ—NÃBˆÛÛœÝ\Ù\XØY[^T]X[]HHX]›X^
+LËX]›Z[ŠK
+XØY[^HHŠH
+ˆKH
+È
+[Ý]ÛX‹œÝY][K˜XØY[^PØ[\\Ó]™[ÏÈ
+H
+ˆJJNÃBˆ›Üˆ
+][™^HÈ[™^[Ý]ÛÝ[È[™^
+ÏHJHÃBˆÛÛœÝ[Ý]HÜ™X]T^Y\ŠIÛ™^œÙX\ÛÛŸKIÚ[™^
+È_X™^˜ÛX’YÜÚ][ÛœÖÚ[™^	HÜÚ][ÛœË›[™ÝKÈ
+ÈXØY[^H
+ˆKK˜[™ÛK[Ý]ÛX‹˜ÛÝ[žKŽMÊNÃBˆ[Ý]˜YÙHH[™^š]™VYX\“Û[ZÙJ[Ý]ÛX‹šY
+HÈHˆˆ
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆLŠNÃBˆ[Ý]›XY\œÚ\HXY\œÚ\›Ü”^Y\Š[Ý]šY[Ý]˜YÙK[Ý]œ\œÛÛ˜[]JNÃBˆ[Ý]›Ý™\˜[HX]›X^
+NX]›Z[ŠŒ‹X]œ›Ý[™
+Lˆ
+È[Ý]˜YÙH
+ˆKMH
+È˜[™ÛJ
+H
+ˆÈ
+È\Ù\XØY[^T]X[]JJJNÃBˆ[Ý]œÝ[X[HX]›Z[ŠLK[Ý]›Ý™\˜[
+ÈŒ
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆN
+H
+È˜Y][Û”Ý[X[›Û\È
+È]Ø^TÝ[X[›Û\È
+È[YØ]YXØY[^P›Û\È
+ÈX]œ›Ý[™
+\Ù\”]Ø^QY™™XÝËœÝ[X[›Û\ÊJNÃBˆ[Ý]ØYÙHHÃBˆ[Ý]˜[YHHÃBˆ[Ý]œÜ]XY]™[HÜ]XY]™[›ÜYÙJ[Ý]˜YÙJNÃBˆ[Ý]›X[˜YÙ\”˜\ÜHMNÃBˆ[Ý]˜ÛÛ˜XÝYX\œÈH[Ý]˜YÙHHMˆÈˆˆÃBˆ™Yœ™\Ú^Y\”›Ùš[J[Ý]™^œÙX\ÛÛŠNÃBˆ[šÖ[Ý]›ÛÝ˜[˜[Z[J™^[Ý]ÛX‹[Ý][Ý]˜[Z[PØXÚJNÃBˆ™^œ^Y\œËœ\Ú
+[Ý]
+NÃBˆCBˆ]ZV[Ý][ZÙ\ÈHÃBˆ›Üˆ
+ÛÛœÝXØY[^PÛXˆÙˆ™^˜ÛXœË™š[\Š
+][JHOˆ][KšYOOHX[˜YÙYÛX’Y
+JHÃBˆÛÛœÝ[ZÙT˜[™ÛHH˜[™ÛQœ›ÛJÝX›TÙYY
+	Û™^šYN‰Û™^œÙX\ÛÛŸNž[Ý]Z[ZÙN‰ØXØY[^PÛX‹šYX
+JNÃBˆÛÛœÝ™]\™[Y[™\XÙ[Y[ÈHX]›Z[Š™]\™[Y[ÐžPÛX‹™Ù]
+XØY[^PÛX‹šY
+HÏÈ
+NÃBˆÛÛœÝ[ZÙPÛÝ[H
+ÈX]™›ÛÜŠXØY[^PÛX‹˜XØY[^S]™[ÈŠH
+È
+XØY[^PÛX‹œÝY][K˜XØY[^PØ[\\Ó]™[ÏÈ
+H
+È™]\™[Y[™\XÙ[Y[ÎÃBˆÛÛœÝXØY[^T]X[]HHX]›X^
+LËX]›Z[ŠK
+XØY[^PÛX‹˜XØY[^S]™[HŠH
+ˆKH
+È
+XØY[^PÛX‹œÝY][K˜XØY[^PØ[\\Ó]™[ÏÈ
+H
+ˆJJNÃBˆÛÛœÝ˜Y][Û›Û\ÈHXØY[^PÛX‹™˜OË˜XØY[^U˜Y][ÛˆOOH‘[]H›ÙXÝ[ÛˆˆÈˆXØY[^PÛX‹™˜OË˜XØY[^U˜Y][ÛˆOOH•XÚšXØ[]Ø^HˆÈÈˆŽÃBˆÛÛœÝ]Ø^P›Û\ÈHXØY[^PÛX‹™˜OËœ™XÜZ]Y[ÛXÞHOOHXØY[^H]Ø^HˆÈˆˆÃBˆ›Üˆ
+][™^HÈ[™^[ZÙPÛÝ[È[™^
+ÏHJHÃBˆÛÛœÝYÙHH[™^š]™VYX\“Û[ZÙJXØY[^PÛX‹šY
+HÈHˆˆ
+ÈX]™›ÛÜŠ[ZÙT˜[™ÛJ
+H
+ˆLŠNÃBˆÛÛœÝÜÚ][ÛˆHÜÚ][ÛœÖÓX]™›ÛÜŠ[ZÙT˜[™ÛJ
+H
+ˆÜÚ][ÛœË›[™Ý
+WNÃBˆÛÛœÝ[Ý]HÜ™X]T^Y\ŠZK^IÛ™^œÙX\ÛÛŸKIØXØY[^PÛX‹šYKIÚ[™^
+È_XXØY[^PÛX‹šYÜÚ][Û‹Í
+ÈYÙH
+ˆÈ
+ÈXØY[^T]X[]K[ZÙT˜[™ÛKXØY[^PÛX‹˜ÛÝ[žKŽMÊNÃBˆ[Ý]˜YÙHHYÙNÃBˆ[Ý]›XY\œÚ\HXY\œÚ\›Ü”^Y\Š[Ý]šYYÙK[Ý]œ\œÛÛ˜[]JNÃBˆ[Ý]›Ý™\˜[HX]›X^
+NX]›Z[ŠŒ‹X]œ›Ý[™
+Lˆ
+ÈYÙH
+ˆKMH
+È[ZÙT˜[™ÛJ
+H
+ˆÈ
+ÈXØY[^T]X[]JJJNÃBˆ[Ý]œÝ[X[HX]›Z[ŠLK[Ý]›Ý™\˜[
+ÈŒ
+ÈX]™›ÛÜŠ[ZÙT˜[™ÛJ
+H
+ˆN
+H
+È˜Y][Û›Û\È
+È]Ø^P›Û\ÊNÃBˆ[Ý]ØYÙHHÃBˆ[Ý]˜[YHHÃBˆ[Ý]˜ÛÛ˜XÝYX\œÈHYÙHHMˆÈˆˆÃBˆ[Ý]œÜ]XY]™[HÜ]XY]™[›ÜYÙJYÙJNÃBˆ[Ý]›X[˜YÙ\”˜\ÜHMNÃBˆ™Yœ™\Ú^Y\”›Ùš[J[Ý]™^œÙX\ÛÛŠNÃBˆ[šÖ[Ý]›ÛÝ˜[˜[Z[J™^XØY[^PÛX‹[Ý][Ý]˜[Z[PØXÚJNÃBˆ™^œ^Y\œËœ\Ú
+[Ý]
+NÃBˆZV[Ý][ZÙ\È
+ÏHNÃBˆCBˆCBˆYˆ
+ZV[Ý][ZÙ\ÊH™^›™]ÜË[œÚY
+ÈYˆÛÜ›^[Ý]Z[ZÙK\ÉÛ™^œÙX\ÛÛŸX]NˆŒH[‹XY[™NˆH™]ÈÙ[™\˜][Ûˆ[\œÈHXØY[ZY\È‹›ÙNˆ	ØZV[Ý][ZÙ\ßH[Ý[™È^Y\œÈ›Ú[ˆXØY[^H]Ø^\ÈXÜ›ÜÜÈHXÝ]™HXYÝY\Ëˆ[Ý]]X[]H™Y›XÝÈXXÚÛX‰ÜÈ]™[ÜY[˜XÚ[]Y\Ë˜\Nˆ˜ÛXˆˆJNÃBˆ›Üˆ
+][™^HÈ[™^MŽÈ[™^
+ÏHJHÃBˆÛÛœÝYÙHHH
+È[™^ÃBˆÛÛœÝ›ÜÜXÝHÜ™X]T^Y\ŠØÛÝ]IÛ™^œÙX\ÛÛŸKIÚ[™^
+È_XØÛÝ]IÛ™^œÙX\ÛÛŸXÜÚ][ÛœÖÊ™^œÙX\ÛÛˆ
+È[™^
+H	HÜÚ][ÛœË›[™ÝKÍH
+ÈYÙH
+ˆK˜[™ÛK[Ý]ÛX‹˜ÛÝ[žKŽM
+NÃBˆ›ÜÜXÝ˜YÙHHYÙNÃBˆ›ÜÜXÝ›XY\œÚ\HXY\œÚ\›Ü”^Y\Š›ÜÜXÝšY›ÜÜXÝ˜YÙK›ÜÜXÝœ\œÛÛ˜[]JNÃBˆ›ÜÜXÝ›Ý™\˜[HX]›X^
+M‹X]œ›Ý[™
+MH
+ÈYÙH
+ˆKÈ
+È˜[™ÛJ
+H
+ˆ
+JNÃBˆ›ÜÜXÝœÝ[X[HX]›Z[ŠLK›ÜÜXÝ›Ý™\˜[
+È
+ÈX]™›ÛÜŠ˜[™ÛJ
+H
+ˆŒ
+JNÃBˆ›ÜÜXÝØYÙHHÃBˆ›ÜÜXÝ˜[YHHÃBˆ›ÜÜXÝ˜ÛÛ˜XÝYX\œÈHÃBˆ›ÜÜXÝ˜ÛX’YH[ÃBˆ›ÜÜXÝœÜ]XY]™[HÜ]XY]™[›ÜYÙJYÙJNÃBˆ™Yœ™\Ú^Y\”›Ùš[J›ÜÜXÝ™^œÙX\ÛÛŠNÃBˆ™^œ^Y\œËœ\Ú
+›ÜÜXÝ
+NÃBˆCBˆÛÛœÝÛXˆHÙ]ÛXŠ™^
+NÃBˆYˆ
+™]\™Y˜[Y\Ë›[™Ý
+HÃBˆ™^›™]ÜË[œÚY
+ÈYˆ™]\™[Y[Ë\ÉÛ™^œÙX\ÛÛŸKIÛ™^˜ÛX’YX]NˆŒH[‹XY[™Nˆ	Ü™]\™Y˜[Y\Ë›[™ÝH^Y\‰Ü™]\™Y˜[Y\Ë›[™ÝOOHHÈˆˆˆœÈŸH™]\™Hœ›ÛHHØ[YX›ÙNˆ	Ü™]\™Y˜[Y\ËœÛXÙJJKš›Ú[Š‹Š_IÜ™]\™Y˜[Y\Ë›[™ÝˆHÈ[™	Ü™]\™Y˜[Y\Ë›[™ÝH_H[Ü™XˆˆŸHØ[[YHÛˆZ\ˆ^Z[™ÈØ\™Y\œËˆZ\ˆ™XÛÜ™È™[XZ[ˆ[ˆH\˜Ú]™NÈ^H\™H›ÈÛ™Ù\ˆ]˜Z[X›HÈÚYÛ‹˜\Nˆ˜ÛXˆ‹ÛÝ\˜ÙNˆØ\™Y\ˆ™XÛÜ™È‹™[XXš[]NˆLJNÃBˆCBˆYˆ
+\Ù\ÛÛ˜XÝ\\\™\Ë›[™Ý
+HÃBˆÛÛœÝ˜[Y\ÈH\Ù\ÛÛ˜XÝ\\\™\ËœÛXÙJJKš›Ú[Š‹ŠNÃBˆ™^›™]ÜË[œÚY
+ÈYˆÛÛ˜XÝËY^\™YIÛ™^œÙX\ÛÛŸKIØÛX‹šYX]NˆŒH[‹XY[™Nˆ	Ý\Ù\ÛÛ˜XÝ\\\™\Ë›[™ÝH^Y\ˆÛÛ˜XÝ	Ý\Ù\ÛÛ˜XÝ\\\™\Ë›[™ÝOOHHÈˆˆˆœÈŸH^\™H]	ØÛX‹›˜[Y_X›ÙNˆ	Û˜[Y\ßIÝ\Ù\ÛÛ˜XÝ\\\™\Ë›[™ÝˆHÈ[™	Ý\Ù\ÛÛ˜XÝ\\\™\Ë›[™ÝH_HÝ\œØˆˆŸHX]™H\Èœ™YHYÙ[ÈY\ˆZ\ˆX[È[ˆÝ]ˆ™[™]Ø[È™YYÈ™HYÜ™YY™Y›Ü™HHÙX\ÛÛˆ[™Ë˜\Nˆ˜[œÙ™\ˆˆJNÃBˆCBˆ›Üˆ
+ÛÛœÝÛÛ˜XÝÙˆÛX‹œÜÛœÛÜÛÛ˜XÝÈÏÈ×JHÛÛ˜XÝžYX\œÔ™[XZ[š[™ÈOHNÃBˆÛX‹œÜÛœÛÜÛÛ˜XÝÈH
+ÛX‹œÜÛœÛÜÛÛ˜XÝÈÏÈ×JK™š[\Š
+ÛÛ˜XÝ
+HOˆÛÛ˜XÝžYX\œÔ™[XZ[š[™Èˆ
+NÃBˆÛÛœÝÚ\ÛÛ˜XÝHÛX‹œÜÛœÛÜÛÛ˜XÝË™š[™
+
+ÛÛ˜XÝ
+HOˆÛÛ˜XÝœÛÝOOHœÚ\ŠNÃBˆYˆ
+Ú\ÛÛ˜XÝ
+HÈÛX‹œÜÛœÛÜˆHÚ\ÛÛ˜XÝ˜ÛÛ\[žNÈÛX‹œÜÛœÛÜ[›X[HÚ\ÛÛ˜XÝ˜[›X[ÈCBˆÛÛœÝÜ[™[™Ñ˜XÝÜˆHÛX‹™˜OËœÜ[™[™ÔÛXÞHOOH›Û[Xš][ÛˆˆÈKŒMˆÛX‹™˜OËœÜ[™[™ÔÛXÞHOOH”Ý\ÝZ[˜X›HÜ›ÝÝˆÈŽˆNÃBˆ›Üˆ
+ÛÛœÝXYÝYRYÙˆ™]ÈÙ]
+™^˜ÛXœË›X\
+
+][JHOˆ][K›XYÝYRY
+JJHÃBˆÛÛœÝXYÝYHHXYÝYQYš[š][ÛŠXYÝYRY
+NÃBˆÛÛœÝX›Q›Ü“XYÝYHHÙ]X›J™^XYÝYRY
+NÃBˆ›Üˆ
+ÛÛœÝXYÝYPÛXˆÙˆ™^˜ÛXœË™š[\Š
+][JHOˆ][K›XYÝYRYOOHXYÝYRY
+JHÃBˆÛÛœÝXÙHHX]›X^
+KX›Q›Ü“XYÝYK™š[™[™^
+
+][JHOˆ][K˜ÛX’YOOHXYÝYPÛX‹šY
+H
+ÈJNÃBˆÛÛœÝXÛÛ›Û^HHXYÝYQXÛÛ›Û^JXYÝYKY\ŠNÃBˆÛÛœÝ™\]][Û”ØØ[HHX]›X^
+Ì‹X]›Z[ŠKŒÎN
+ÈXYÝYPÛX‹œ™\]][ÛˆÈLJJNÃBˆÛÛœÝY\š]Ú\™HH
+XYÝYK˜ÛXœÈHXÙJHÈX]›X^
+KXYÝYK˜ÛXœÈHJNÃBˆÛÛœÝ\ÝšX][ÛˆHX]œ›Ý[™
+
+XÛÛ›Û^K˜[›X[œ›ØYØ\Ý
+ÈXÛÛ›Û^K˜[›X[Y\š]
+ˆY\š]Ú\™JH
+ˆ™\]][Û”ØØ[JNÃBˆXYÝYPÛX‹˜˜[[˜ÙH
+ÏH\ÝšX][ÛŽÃBˆXYÝYPÛX‹˜[œÙ™\YÙ]
+ÏHX]œ›Ý[™
+
+\ÝšX][Ûˆ
+ˆŒM
+ÈXYÝYPÛX‹œ™\]][Ûˆ
+ˆNÌ
+H
+ˆ
+\ÓX[˜YÙYÛXŠ™^XYÝYPÛX‹šY
+HÈÜ[™[™Ñ˜XÝÜˆˆJJNÃBˆXYÝYPÛX‹ØYÙPYÙ]HX]œ›Ý[™
+XÛÛ›Û^KÙYZÛUØYÙPYÙ]
+ˆ™\]][Û”ØØ[HÈLÌ
+H
+ˆLÌÃBˆYˆ
+\ÓX[˜YÙYÛXŠ™^XYÝYPÛX‹šY
+JHÃBˆ™^™š[˜[˜ÙK[œÚY
+È]NˆŒH[‹X™[ˆ	ÛXYÝYK›˜[Y_Hœ›ØYØ\Ý	ˆY\š]\ÝšX][Ûˆ0­È	ÜXÙ_IÜXÙHOOHHÈœÝˆˆXÙHOOHˆÈ›™ˆˆXÙHOOHÈÈœ™ˆˆŸX[[Ý[ˆ\ÝšX][ÛˆJNÃBˆCBˆCBˆCBˆYˆ
+X[˜YÙYÛX’Y
+HÛX‹˜›Ø\™\ÝHX]›Z[ŠLX]›X^
+ÛX‹˜›Ø\™\Ý
+È
+š[˜[ÜÚ][ÛˆHÛX‹\™Ù]ÜÚ][ÛˆÈHˆMJJJNÃBˆÛÛœÝXÚÙ]šXÙT˜][ÈH
+ÛX‹XÚÙ]šXÙHÏÈÙ]Ý[™\™XÚÙ]šXÙJÛX‹œ™\]][ÛŠJHÈÙ]Ý[™\™XÚÙ]šXÙJÛX‹œ™\]][ÛŠNÃBˆÛÛœÝY™›Ü™Xš[]QY™™XÝHXÚÙ]šXÙT˜][ÈˆKŒÈÈLˆˆXÚÙ]šXÙT˜][ÈŽˆÈHˆÃBˆYˆ
+X[˜YÙYÛX’Y
+HÃBˆÛX‹œÝ\Ü\ÛÛ™šY[˜ÙHHX]›Z[ŠLX]›X^
+MKÛX‹œÝ\Ü\ÛÛ™šY[˜ÙH
+È
+š[˜[ÜÚ][ÛˆHÛX‹\™Ù]ÜÚ][ÛˆÈˆˆMÊH
+ÈY™›Ü™Xš[]QY™™XÝ
+JNÃBˆ™^œ™\ÜÝ\™HHX]›X^
+L
+™^œ™\ÜÝ\™HÏÈN
+HH
+š[˜[ÜÚ][ÛˆHÛX‹\™Ù]ÜÚ][ÛˆÈˆN
+JNÃBˆ™^œ™\ÜÔ™\ÜÝ\™HHX]›X^
+
+™^œ™\ÜÔ™\ÜÝ\™HÏÈLŠHHN
+NÃBˆ™^Ú[›\ÜÔ[ˆHÃBˆYˆ
+™^šÚ]ÛÛXÝ[Û”ÙX\ÛÛˆOOH™^œÙX\ÛÛŠH™^šÚ]\ÚYÛ”™XYHH˜[ÙNÃBˆCBˆ[”Ý[[Y\•˜[œÙ™\•Ú[™ÝÊ™^
+NÃBˆ™Yœ™\Ú^Y\”™[][ÛœÚ\Ê™^
+NÃBˆYˆ
+X[˜YÙYÛX’Y
+HÙ]TÙX\ÛÛ”›ÛZ\Ù\Ê™^š[š\ÚYÙX\ÛÛ‹š[˜[ÜÚ][ÛŠNÃBˆ™]šY]ÐÛX”›Ú™XÝ
+™^š[˜[ÜÚ][Û‹š[š\ÚYÙX\ÛÛŠNÃBˆ™^™š^\™\ÈHÙ[™\˜]PØ\™Y\‘š^\™\Ê™^œÙX\ÛÛ‹™^˜ÛXœÊNÃBˆÛÛœÝÛY\ÝXÐÝ\HÜ™X]QÛY\ÝXÐÝ\ÙX\ÛÛŠ™^œÙX\ÛÛ‹™^˜ÛXœËÙ]ÛXŠ™^
+K˜ÛÝ[žJNÃBˆ™^™ÛY\ÝXÐÝ\HÛY\ÝXÐÝ\˜Ý\ÃBˆ™^™ÛY\ÝXÐÝ\š^\™\ÈHÛY\ÝXÐÝ\™š^\™\ÎÃBˆÛÛœÝÛÛ[™[[HÜ™X]PÛÛ[™[[ÛÛ\]][ÛœÊ™^œÙX\ÛÛ‹™^˜ÛXœË™^›XYÝYR\ÝÜžJNÃBˆ™^˜ÛÛ[™[[ÛÛ\]][ÛœÈHÛÛ[™[[˜ÛÛ\]][ÛœÎÃBˆ™^˜ÛÛ[™[[š^\™\ÈHÛÛ[™[[™š^\™\ÎÃBˆ™^š[\›˜][Û˜[š^\™\ÈHÙ[™\˜]R[\›˜][Û˜[š^\™\Ê™^œÙX\ÛÛŠNÃBˆYˆ
+X[˜YÙYÛX’Y
+H™^›[™]\HÜ™X]TÝ\[™ÖJ™^œ^Y\œËX[˜YÙYÛX’Y™^™›Ü›X][ÛŠNÃBˆ™^›\Ý™\ÜH[ÃBˆÛÛœÝ™]ÓXYÝYHHÙ]Ý\œ™[XYÝYJ™^
+NÃBˆYˆ
+X[˜YÙ\\Ú[Y[
+HX[˜YÙ\\Ú[Y[›XYÝYRYH™]ÓXYÝYKšYÃBˆÛÛœÝX[˜YÙ\”ÙX\ÛÛˆHX[˜YÙ\\Ú[Y[ËœÙX\ÛÛœË™š[™
+
+™\Ý[
+HOˆ™\Ý[œÙX\ÛÛˆOOHš[š\ÚYÙX\ÛÛŠNÃBˆYˆ
+X[˜YÙ\”ÙX\ÛÛŠHÃBˆX[˜YÙ\”ÙX\ÛÛ‹œ›Û[ÝYH™]ÓXYÝYKY\ˆÛXYÝYKY\ŽÃBˆX[˜YÙ\”ÙX\ÛÛ‹œ™[YØ]YH™]ÓXYÝYKY\ˆˆÛXYÝYKY\ŽÃBˆCBˆÛÛœÝX[˜YÙ\ÛÛ˜XÝH™^›X[˜YÙ\ÛÛ˜XÝÃBˆYˆ
+X[˜YÙYÛX’Y	‰ˆX[˜YÙ\ÛÛ˜XÝË˜ÛX’YOOHX[˜YÙYÛX’Y
+HÃBˆYˆ
+X[˜YÙ\ÛÛ˜XÝ™[™ÙX\ÛÛˆHš[š\ÚYÙX\ÛÛŠHÃBˆÛÛœÝ›Ø\™Ø]\ÙšYYHÛX‹˜›Ø\™\ÝHH	‰ˆ
+™^œ™\ÜÝ\™HÏÈN
+Hš]˜]P›Ø\™Û\˜[˜ÙJÛXŠH
+ˆÌŽÃBˆÛÛœÝ\™Ù]XÚY]™YHš[˜[ÜÚ][ÛˆHX[˜YÙ\ÛÛ˜XÝ\™Ù]ÜÚ][ÛŽÃBˆYˆ
+\™Ù]XÚY]™Y	‰ˆ›Ø\™Ø]\ÙšYY
+HÃBˆÛÛœÝ™[™]ÙYÛÛ˜XÝˆX[˜YÙ\ÛÛ˜XÝHÃBˆ‹‹›X[˜YÙ\ÛÛ˜XÝBˆÙYZÛUØYÙNˆX]›X^
+X[˜YÙ\ÛÛ˜XÝÙYZÛUØYÙH
+ÈLX]œ›Ý[™
+X[˜YÙ\ÛÛ˜XÝÙYZÛUØYÙH
+ˆKŒÈL
+H
+ˆL
+KBˆÝ\ÙX\ÛÛŽˆ™^œÙX\ÛÛ‹Bˆ[™ÙX\ÛÛŽˆ™^œÙX\ÛÛˆ
+ÈKBˆ\™Ù]ÜÚ][ÛŽˆÛX‹\™Ù]ÜÚ][Û‹BˆNÃBˆ™^›X[˜YÙ\ÛÛ˜XÝH™[™]ÙYÛÛ˜XÝÃBˆYˆ
+X[˜YÙ\\Ú[Y[
+HX[˜YÙ\\Ú[Y[˜ÛÛ˜XÝHÈ‹‹œ™[™]ÙYÛÛ˜XÝNÃBˆ™^›™]ÜË[œÚY
+ÃBˆYˆX[˜YÙ\‹XÛÛ˜XÝ\™[™]ÙYIÛ™^œÙX\ÛÛŸKIØÛX‹šYXBˆ]NˆŒH[‹BˆXY[™Nˆ	ØÛX‹›˜[Y_H™[™]È	Û™^›X[˜YÙ\Ÿx &\ÈÛÛ˜XÝBˆ›ÙNˆH›Ø\™^[™HX[˜YÙ\¸ &\ÈX[›ÝYÚÙX\ÛÛˆ	Ü™[™]ÙYÛÛ˜XÝ™[™ÙX\ÛÛŸHY\ˆHÙX\ÛÛˆ\™Ù]Ø\ÈXÚY]™YˆÙYZÛH^Hš\Ù\ÈÈ	Ù›Ü›X][Û™^J™[™]ÙYÛÛ˜XÝÙYZÛUØYÙJ_H[™H™]ÈØš™XÝ]™H\ÈHÜIÜ™[™]ÙYÛÛ˜XÝ\™Ù]ÜÚ][ÛŸHš[š\Ú˜Bˆ\Nˆ˜ÛXˆ‹BˆJNÃBˆH[ÙHÃBˆ™^[™[\ÞYYHYNÃBˆ™^›X[˜YÙ\ÛÛ˜XÝH[ÃBˆ[™X[˜YÙ\Ø\™Y\\Ú[Y[
+™^ÛÛ˜XÝ^\™Y‹ÛXYÝYKœ›Ý[™Ëš[š\ÚYÙX\ÛÛŠNÃBˆ™^›™]ÜË[œÚY
+ÃBˆYˆX[˜YÙ\‹XÛÛ˜XÝY^\™YIÙš[š\ÚYÙX\ÛÛŸKIØÛX‹šYXBˆ]NˆŒH[‹BˆXY[™Nˆ	ØÛX‹›˜[Y_HÈ›Ý™[™]È	Û™^›X[˜YÙ\Ÿx &\ÈÛÛ˜XÝBˆ›ÙNˆHX[\È[™YY\ˆ	ØÛX‹›˜[Y_Hš[š\ÚY	Ùš[˜[ÜÚ][ÛŸHÙˆ	ÛÛXYÝYK˜ÛXœßHÛXœËˆH›Ø\™XÚYY]HÙX\ÛÛˆ\™Ù]\Ý[™Ý™\˜[™\ÜÝ\™HY›Ý\ÝYžHH™]ÈÛÛ˜XÝˆ[ÝH]\Ý\H›Üˆ[›Ý\ˆ›ÛH™Y›Ü™HY˜[˜Ú[™ÈHØ[[™\‹˜Bˆ\Nˆ˜ÛXˆ‹Bˆ\™Ù[ˆYKBˆJNÃBˆCBˆH[ÙHYˆ
+X[˜YÙ\ÛÛ˜XÝ™[™ÙX\ÛÛˆOOHš[š\ÚYÙX\ÛÛˆ
+ÈJHÃBˆ™^›™]ÜË[œÚY
+ÃBˆYˆX[˜YÙ\‹XÛÛ˜XÝ[Û™K^YX\‹IÛ™^œÙX\ÛÛŸKIØÛX‹šYXBˆ]NˆŒH[‹BˆXY[™NˆÛ™HÙX\ÛÛˆYÛˆ	Û™^›X[˜YÙ\Ÿx &\È	ØÛX‹›˜[Y_HÛÛ˜XÝBˆ›ÙNˆHÝ\œ™[X[[œÈ›ÝYÚÙX\ÛÛˆ	ÛX[˜YÙ\ÛÛ˜XÝ™[™ÙX\ÛÛŸKˆ›Ø\™ÛÛ™šY[˜ÙH[™HÙX\ÛÛˆ\™Ù]Ú[Ú\H™[™]Ø[\ØÝ\ÜÚ[ÛœË˜Bˆ\Nˆ˜ÛXˆ‹BˆJNÃBˆCBˆCBˆÛÛœÝÛX“[Ý™[Y[H™]ÓXYÝYKšYOOHÛXYÝYKšYÈ•HÛXˆÛÈ]ÈXÙH[ˆH\˜[ZYˆˆˆ	ÛÛXYÝYK›˜[Y_H8¡¤ˆ	Û™]ÓXYÝYK›˜[Y_H\ÈÛÛ™š\›YY˜ÃBˆÛÛœÝÛÜ›[Ý™[Y[›ÝHHÛÜ›[Ý™[Y[BˆÈ	ÝÛÜ›[Ý™[Y[œ›Û[ÝYYË›[™ÝHÛXœÈX\›ˆ›Û[Ý[Ûˆ[È	ÕÓÔ“ÓPQÕQTË™š[™
+
+XYÝYJHOˆXYÝYK˜ÛÝ[žHOOHÛÜ›[Ý™[Y[˜ÛÝ[žH	‰ˆXYÝYKY\ˆOOHJOË›˜[Y_NÈ	ÝÛÜ›[Ý™[Y[œ™[YØ]YYË›[™ÝH[Ý™HÝÛˆÈ	ÕÓÔ“ÓPQÕQTË™š[™
+
+XYÝYJHOˆXYÝYK˜ÛÝ[žHOOHÛÜ›[Ý™[Y[˜ÛÝ[žH	‰ˆXYÝYKY\ˆOOHŠOË›˜[Y_K˜BˆˆˆŽÃBˆÛÛœÝ˜XÚÙÜ›Ý[™ÛÜ››ÝHH˜XÚÙÜ›Ý[™ÛÜ›ÙX\ÛÛ‹œÝ[[X\šY\Ë›[™ÝBˆÈ	Ø˜XÚÙÜ›Ý[™ÛÜ›ÙX\ÛÛ‹œÝ[[X\šY\Ë›[™ÝHÝ\ˆ˜][Û˜[XYÝY\ÈÛÛ\]YZ\ˆÙX\ÛÛœË™\ÛÛš[™È	Ø˜XÚÙÜ›Ý[™ÛÜ›ÙX\ÛÛ‹›X]Ú\ËÓØØ[TÝš[™Ê™[‹QÐˆŠ_Hš^\™\È[™Z\ˆ›Û[Ý[Ûˆ›Ý]\Ë˜BˆˆˆŽÃBˆ™^›™]ÜË[œÚY
+ÈYˆÙX\ÛÛ‹IÛ™^œÙX\ÛÛŸX]NˆŒH[‹XY[™Nˆ™K\ÙX\ÛÛˆ™YÚ[œÈ0­È	ÌŒˆ
+È™^œÙX\ÛÛˆH_KÉÔÝš[™ÊŒÈ
+È™^œÙX\ÛÛˆHJKœÛXÙJLŠ_X›ÙNˆX[˜YÙYÛX’YÈH™]ÈØ[\ZYÛˆ™YÚ[œËˆ	ØÛX“[Ý™[Y[H	ÝÛÜ›[Ý™[Y[›Ý_H	Ø˜XÚÙÜ›Ý[™ÛÜ››Ý_H	Þ[Ý]ÛÝ[H™]ÈXØY[^H^Y\œÈ›Ú[ˆH]Ø^K˜ˆH™]ÈØ[\ZYÛˆ™YÚ[œÈXÜ›ÜÜÈH›ÛÝ˜[ÛÜ›ˆ	ÝÛÜ›[Ý™[Y[›Ý_H	Ø˜XÚÙÜ›Ý[™ÛÜ››Ý_HÛXœÈ™\\™HZ\ˆÜ]XYËXØY[ZY\È[™š[˜[˜Ù\È›ÜˆHÙX\ÛÛˆZXY˜\Nˆ˜ÛXˆˆJNÃBˆ›Üˆ
+ÛÛœÝ]Ø\™ÙˆÙX\ÛÛ]Ø\™ÊHÃBˆ™^›™]ÜË[œÚY
+ÃBˆYˆÙX\ÛÛ‹X]Ø\™IØ]Ø\™šYXBˆ]NˆŒH[‹BˆXY[™Nˆ	Ø]Ø\™œ^Y\“˜[Y_H˜[YY	Ø]Ø\™˜]Ø\™XBˆ›ÙNˆ]Ø\™›XYÝYRYOOH˜Ø\™Y\‹]ÛÜ›ƒBˆÈ	Ø]Ø\™œ^Y\“˜[Y_HÙˆ	Ø]Ø\™˜ÛX“˜[Y_HÚ[œÈH	Ø]Ø\™˜]Ø\™ÓÝÙ\Ø\ÙJ
+_HY\ˆ	Ø]Ø\™˜\X\˜[˜Ù\ßH\X\˜[˜Ù\Ë	Ø]Ø\™™ÛØ[ßHÛØ[È[™	Ø]Ø\™˜\ÜÚ\ÝßH\ÜÚ\ÝËˆH]Ø\™\ÈYÙYXÜ›ÜÜÈHXÝ]™HØ\™Y\ˆXYÝY\Ë˜Bˆˆ	Ø]Ø\™œ^Y\“˜[Y_HÙˆ	Ø]Ø\™˜ÛX“˜[Y_HÚ[œÈ	Ø]Ø\™›XYÝYS˜[Y_IÜÈ	Ø]Ø\™˜]Ø\™ÓÝÙ\Ø\ÙJ
+_KÚ]	Ø]Ø\™˜\X\˜[˜Ù\ßH\X\˜[˜Ù\Ë	Ø]Ø\™™ÛØ[ßHÛØ[È[™	Ø]Ø\™˜\ÜÚ\ÝßH\ÜÚ\ÝË˜Bˆ\Nˆ˜]Ø\™‹BˆÛÝ\˜ÙNˆ]Ø\™›XYÝYRYOOH˜Ø\™Y\‹]ÛÜ›ˆÈ•ÛÜ››ÛÝ˜[™]šY]Èˆˆ•HXYÝYHØ^™]H‹Bˆ™[XXš[]NˆNBˆJNÃBˆCBˆYˆ
+X[˜YÙYÛX’Y
+H™Yœ™\ÚÛX›Ø\™YÙ[™J™^
+NÃBˆ™]\›ˆ›Ü›X[^™PØ\™Y\Š™^
+NÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]^Y\”Ù[XÝ[ÛŠØ\™Y\ŽˆØ\™Y\‹^Y\’YˆÝš[™ÊHÃBˆÛÛœÝ[˜ÛÛZ[™ÈHØ\™Y\‹œ^Y\œË™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOH^Y\’Y
+NÃBˆYˆ
+[˜ÛÛZ[™ÏË˜ÛX’YOOHØ\™Y\‹˜ÛX’Y[˜ÛÛZ[™Ë˜YÙHMŠH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ™^HÝXÝ\™YÛÛ™JØ\™Y\ŠNÃBˆÛÛœÝÙ[XÝYH™^›[™]\š[˜ÛY\Ê^Y\’Y
+NÃBˆYˆ
+Ù[XÝY
+H™^›[™]\H™^›[™]\™š[\Š
+Y
+HOˆYOOH^Y\’Y
+NÃBˆ[ÙHYˆ
+
+™^œ^Y\œË™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOH^Y\’Y
+OËš[š\žUÙYZÜÔ™[XZ[š[™ÈÏÈ
+Hˆ
+™^œ^Y\œË™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOH^Y\’Y
+OËœÝ\Ü[œÚ[Û“X]Ú\Ô™[XZ[š[™ÈÏÈ
+Hˆ
+H™]\›ˆØ\™Y\ŽÃBˆ[ÙHYˆ
+™^›[™]\›[™ÝLJH™^›[™]\œ\Ú
+^Y\’Y
+NÃBˆ[ÙHÃBˆÛÛœÝÛÝÈHÙ]›Ü›X][Û”ÛÝÊ™^™›Ü›X][ÛŠNÃBˆÛÛœÝØ[YTÜÚ][Û”ÛÝH™^›[™]\™š[™[™^
+
+Ù[XÝYY[™^
+HOˆÛÝÖÚ[™^HOOH[˜ÛÛZ[™ËœÜÚ][Ûˆ	‰ˆÙ[XÝYYOOH^Y\’Y
+NÃBˆ™^›[™]\ÜØ[YTÜÚ][Û”ÛÝHÈØ[YTÜÚ][Û”ÛÝˆ™^›[™]\›[™ÝHWHH^Y\’YÃBˆCBˆ™^˜XÝ]™UXÝXØ[Þ\Ý[RYH[ÃBˆ™]\›ˆ™^ÃBŸCBƒB™^Ü[˜Ý[ÛˆY]^Y\]šX]JØ\™Y\ŽˆØ\™Y\‹^Y\’YˆÝš[™Ë]šX]Nˆ^Y\]šX]RÙ^K˜[YNˆ[X™\ŠHÃBˆÛÛœÝ^Y\ˆHØ\™Y\‹œ^Y\œË™š[™
+
+][JHOˆ][KšYOOH^Y\’Y
+NÃBˆYˆ
+\^Y\ˆS[X™\‹š\Ñš[š]J˜[YJJH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ]šX]\ÈH^Y\‹˜]šX]\ÈÏÈ›Ùš[P]šX]\Ê^Y\‹šY^Y\‹›Ý™\˜[^Y\‹œÜÚ][ÛŠNÃBˆÛÛœÝ˜][™ÈHX]›X^
+X]›Z[ŠLX]œ›Ý[™
+˜[YJJJNÃBˆYˆ
+]šX]\ÖØ]šX]WHOOH˜][™ÊH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ™^HÝXÝ\™YÛÛ™JØ\™Y\ŠNÃBˆÛÛœÝY]Y^Y\ˆH™^œ^Y\œË™š[™
+
+][JHOˆ][KšYOOH^Y\’Y
+NÃBˆYˆ
+YY]Y^Y\ŠH™]\›ˆØ\™Y\ŽÃBˆY]Y^Y\‹˜]šX]\ÈHÈ‹‹˜]šX]\ËØ]šX]WNˆ˜][™ÈNÃBˆ™]\›ˆ™^ÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]^Y\’[“[™]\ÛÝ
+Ø\™Y\ŽˆØ\™Y\‹ÛÝ[™^ˆ[X™\‹^Y\’YˆÝš[™ÊHÃBˆYˆ
+S[X™\‹š\Ò[YÙ\ŠÛÝ[™^
+HÛÝ[™^ÛÝ[™^HLJH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ[˜ÛÛZ[™ÈHØ\™Y\‹œ^Y\œË™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOH^Y\’Y	‰ˆ^Y\‹˜ÛX’YOOHØ\™Y\‹˜ÛX’Y	‰ˆ^Y\‹˜YÙHHMŠNÃBˆYˆ
+Z[˜ÛÛZ[™È
+[˜ÛÛZ[™Ëš[š\žUÙYZÜÔ™[XZ[š[™ÈÏÈ
+Hˆ
+[˜ÛÛZ[™ËœÝ\Ü[œÚ[Û“X]Ú\Ô™[XZ[š[™ÈÏÈ
+Hˆ
+H™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ™^HÝXÝ\™YÛÛ™JØ\™Y\ŠNÃBˆÛÛœÝÝ\œ™[[™^H™^›[™]\š[™^ÙŠ^Y\’Y
+NÃBˆYˆ
+Ý\œ™[[™^OOHÛÝ[™^
+H™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ\ÜXÙYH™^›[™]\ÜÛÝ[™^NÃBˆ™^›[™]\ÜÛÝ[™^HH^Y\’YÃBˆYˆ
+Ý\œ™[[™^H
+H™^›[™]\ØÝ\œ™[[™^HH\ÜXÙYÃBˆ™^˜XÝ]™UXÝXØ[Þ\Ý[RYH[ÃBˆ™]\›ˆ™^ÃBŸCBƒB™^Ü[˜Ý[Ûˆ^T^Y\ŠØ\™Y\ŽˆØ\™Y\‹^Y\’YˆÝš[™ËÙ™™\Žˆ[X™\‹\›\ÏÎˆ^Y\•˜[œÙ™\“Ù™™\ŠHÃBˆYˆ
+Ø\™Y\‹œ™]\™Y^Y\’YÏËš[˜ÛY\Ê^Y\’Y
+HØ\™Y\‹œ^Y\œËœÛÛYJ
+][JHOˆ][KšYOOH^Y\’Y	‰ˆ][Kœ™]\™Y
+JH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ™^ˆØ\™Y\ˆHÝXÝ\™YÛÛ™JØ\™Y\ŠNÃBˆ]^Y\ˆH™^œ^Y\œË™š[™
+
+][JHOˆ][KšYOOH^Y\’Y
+NÃBˆÛÛœÝÛXˆHÙ]ÛXŠ™^
+NÃBˆÛÛœÝ™\ÜHÙ]ØÛÝ][™Ô™\Ü
+Ø\™Y\‹^Y\’Y
+NÃBˆÛÛœÝ›Û\ÈH\›\ÏËœÚYÛš[™Ð›Û\ÈÏÈÃBˆÛÛœÝ\œ›Û\˜Ù[H\›\ÏË\œ›Û\˜Ù[ÏÈLÃBˆÛÛœÝ[œÝ[Y[ÈH\›\ÏËš[œÝ[Y[ÈÏÈÃBˆÛÛœÝ\œ›Û™YHHX]œ›Ý[™
+Ù™™\ˆ
+ˆ\œ›Û\˜Ù[ÈL
+NÃBˆÛÛœÝY™\œ™Y™YHHÙ™™\ˆH\œ›Û™YNÃBˆYˆ
+\™\ÜS[X™\‹š\Ñš[š]JÙ™™\ŠHÙ™™\ˆÙ™™\ˆˆÛX‹˜[œÙ™\YÙ]S[X™\‹š\Ñš[š]J›Û\ÊH›Û\È\œ›Û™YH
+È›Û\ÈˆÛX‹˜˜[[˜ÙCBˆS[X™\‹š\Ò[YÙ\Š\œ›Û\˜Ù[
+H\œ›Û\˜Ù[\œ›Û\˜Ù[ˆLS[X™\‹š\Ò[YÙ\Š[œÝ[Y[ÊH[œÝ[Y[È[œÝ[Y[ÈˆLƒBˆ
+Y™\œ™Y™YHˆ	‰ˆ
+[œÝ[Y[ÈHX]™›ÛÜŠY™\œ™Y™YHÈ[œÝ[Y[ÊHJJH
+[œÝ[Y[Èˆ	‰ˆY™\œ™Y™YHOOH
+CBˆ
+\›\È	‰ˆ
+\›\Ë™™YHOOHÙ™™\ˆS[X™\‹š\Ñš[š]J\›\ËÙYZÛUØYÙJH\›\ËÙYZÛUØYÙHLS[X™\‹š\Ò[YÙ\Š\›\ËžYX\œÊH\›\ËžYX\œÈH\›\ËžYX\œÈˆHVÈ”›ÜÜXÝ‹”›Ý][Ûˆ‹‘š\œÝX[H‹’[\Ü[‹”Ý\ˆ—Kš[˜ÛY\Ê\›\ËœÜ]XY›ÛJJJJH™]\›ˆØ\™Y\ŽÃBˆYˆ
+\^Y\ŠHÃBˆÛÛœÝÛÜ›^Y\ˆHÙ]ÛÜ›^Y\‘]Z[Ê^Y\’Y
+NÃBˆYˆ
+]ÛÜ›^Y\ˆÛÜ›^Y\‹˜YÙHN
+H™]\›ˆØ\™Y\ŽÃBˆ^Y\ˆHÛÜ›^Y\•Ô^Y\ŠÛÜ›^Y\ŠNÃBˆ™^œ^Y\œËœ\Ú
+^Y\ŠNÃBˆCBˆYˆ
+^Y\‹˜YÙHN^Y\‹˜ÛX’YOOH™^˜ÛX’Y
+™^œ^Y\“Ø[œÈÏÈ×JKœÛÛYJ
+Ø[ŠHOˆØ[‹œ^Y\’YOOH^Y\’Y	‰ˆØ[‹œÝ]\ÈOOHXÝ]™HŠJH™]\›ˆØ\™Y\ŽÃBˆYˆ
+^Y\‹˜ÛX’YOOH[	‰ˆ]\›\È	‰ˆÙ™™\ˆ^Y\‹˜[YH
+ˆÌŠH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ™]š[Ý\ÐÛXˆH^Y\‹˜ÛX’YÈ™^˜ÛXœË™š[™
+
+][JHOˆ][KšYOOH^Y\ˆK˜ÛX’Y
+HÏÈ[ˆ[ÃBˆYˆ
+
+^Y\‹˜ÛX’YOOH[	‰ˆ\™]š[Ý\ÐÛXŠH
+^Y\‹˜ÛX’YOOH[	‰ˆÙ™™\ˆOOH
+JH™]\›ˆØ\™Y\ŽÃBˆYˆ
+™]š[Ý\ÐÛXŠHÃBˆYˆ
+™]š[Ý\ÐÛX‹˜Ø\Z[’YOOH^Y\‹šY
+HÃBˆ™]š[Ý\ÐÛX‹˜Ø\Z[’YH™]š[Ý\ÐÛX‹šXÙPØ\Z[’Y	‰ˆ™]š[Ý\ÐÛX‹šXÙPØ\Z[’YOOH^Y\‹šYÈ™]š[Ý\ÐÛX‹šXÙPØ\Z[’Yˆ[š]X[XY\Š™]š[Ý\ÐÛX‹šY™^œ^Y\œË^Y\‹šY
+OËšYÃBˆ™]š[Ý\ÐÛX‹™™\ÜÚ[™Ô›ÛÛU[œÚ[ÛˆHX]›Z[ŠL
+™]š[Ý\ÐÛX‹™™\ÜÚ[™Ô›ÛÛU[œÚ[ÛˆÏÈLŠH
+ÈL
+NÃBˆ™]š[Ý\ÐÛX‹šXÙPØ\Z[’YH[š]X[XY\Š™]š[Ý\ÐÛX‹šY™^œ^Y\œË™]š[Ý\ÐÛX‹˜Ø\Z[’Y
+OËšYÃBˆ™^›™]ÜË[œÚY
+ÈYˆØ\Z[‹Y^]IÛ™^œÙX\ÛÛŸKIÜ^Y\‹šYX]Nˆ•Ù^H‹XY[™Nˆ	Ü™]š[Ý\ÐÛX‹›˜[Y_HÜÙHZ\ˆØ\Z[˜›ÙNˆ	Ü^Y\‹›˜[Y_IÜÈ\\\™HX]™\ÈHÛXˆÈÙ]HH™]ÈXY\œÚ\Ü›Ý\˜\Nˆ˜[œÙ™\ˆˆJNÃBˆH[ÙHYˆ
+™]š[Ý\ÐÛX‹šXÙPØ\Z[’YOOH^Y\‹šY
+HÃBˆ™]š[Ý\ÐÛX‹šXÙPØ\Z[’YH[š]X[XY\Š™]š[Ý\ÐÛX‹šY™^œ^Y\œË™]š[Ý\ÐÛX‹˜Ø\Z[’Y
+OËšYÃBˆ™]š[Ý\ÐÛX‹™™\ÜÚ[™Ô›ÛÛU[œÚ[ÛˆHX]›Z[ŠL
+™]š[Ý\ÐÛX‹™™\ÜÚ[™Ô›ÛÛU[œÚ[ÛˆÏÈLŠH
+È
+NÃBˆCBˆ™]š[Ý\ÐÛX‹˜˜[[˜ÙH
+ÏH\œ›Û™YNÃBˆ™]š[Ý\ÐÛX‹˜[œÙ™\YÙ]
+ÏH\œ›Û™YH
+ˆŒNÃBˆCBˆÛX‹˜˜[[˜ÙHOH\œ›Û™YH
+È›Û\ÎÃBˆÛX‹˜[œÙ™\YÙ]OHÙ™™\ŽÃBˆ^Y\‹˜ÛX’YHÛX‹šYÃBˆ[]H^Y\‹˜ÛÛ˜XÝ\›\ÎÃBˆ™Yœ™\Ú^Y\”™[][ÛœÚ\Ê™^
+NÃBˆ^Y\‹˜ÛÛ˜XÝYX\œÈH\›\ÏËžYX\œÈÏÈÎÃBˆ^Y\‹ØYÙHH\›\ÏËÙYZÛUØYÙHÏÈX]›X^
+^Y\‹ØYÙKX]œ›Ý[™
+^Y\‹›Ý™\˜[
+ˆ
+JNÃBˆ^Y\‹˜ÛÛ˜XÝ›ÛHH\›\ÏËœÜ]XY›ÛHÏÈY˜][ÛÛ˜XÝÜ]XY›ÛJ^Y\ŠNÃBˆ^Y\‹›[Ü˜[HHŽÃBˆ^Y\‹›X[˜YÙ\”˜\ÜHX]›X^
+‹^Y\‹›X[˜YÙ\”˜\ÜÏÈN
+NÃBˆ^Y\‹˜ÛX’\ÝÜžHÏÏH×NÃBˆ^Y\‹˜ÛX’\ÝÜžK™›Ü‘XXÚ
+
+™XÛÜ™
+HOˆÈYˆ
+™XÛÜ™ÔÙX\ÛÛˆOOH[
+H™XÛÜ™ÔÙX\ÛÛˆH™^œÙX\ÛÛŽÈJNÃBˆ^Y\‹˜ÛX’\ÝÜžKœ\Ú
+ÈÛX’YˆÛX‹šYÛX“˜[YNˆÛX‹›˜[YKÛÝ[žNˆÛX‹˜ÛÝ[žKœ›ÛTÙX\ÛÛŽˆ™^œÙX\ÛÛ‹ÔÙX\ÛÛŽˆ[Ü]XY]™[ˆ^Y\‹œÜ]XY]™[ÏÈÜ]XY]™[›ÜYÙJ^Y\‹˜YÙJK\X\˜[˜Ù\ÎˆÛØ[Îˆ\ÜÚ\ÝÎˆÛX[”ÚY]ÎˆJNÃBˆYˆ
+\œ›Û™YHˆ
+H™^™š[˜[˜ÙK[œÚY
+È]Nˆ•Ù^H‹X™[ˆ˜[œÙ™\ˆ™YH0­È	Ü^Y\‹›˜[Y_X[[Ý[ˆ]\œ›Û™YHJNÃBˆYˆ
+›Û\Èˆ
+H™^™š[˜[˜ÙK[œÚY
+È]Nˆ•Ù^H‹X™[ˆÚYÛš[™È›Û\È0­È	Ü^Y\‹›˜[Y_X[[Ý[ˆX›Û\ÈJNÃBˆÛÛœÝ˜[œÙ™\Žˆ˜[œÙ™\”™XÛÜ™HÃBˆYˆX[˜YÙ\‹]˜[œÙ™\‹\ÉÛ™^œÙX\ÛÛŸK\‰Û™^œ›Ý[™KIÜ^Y\‹šYXBˆÙX\ÛÛŽˆ™^œÙX\ÛÛ‹Bˆ^Y\’Yˆ^Y\‹šYBˆ^Y\“˜[YNˆ^Y\‹›˜[YKBˆœ›ÛPÛX’Yˆ™]š[Ý\ÐÛXËšYÏÈ[Bˆœ›ÛPÛX“˜[YNˆ™]š[Ý\ÐÛXË›˜[YHÏÈ‘œ™YHYÙ[‹BˆÐÛX’YˆÛX‹šYBˆÐÛX“˜[YNˆÛX‹›˜[YKBˆ™YNˆÙ™™\‹Bˆ\œ›Û™YKBˆY™\œ™Y™YKBˆ[œÝ[Y[ÎˆY™\œ™Y™YHˆÈ[œÝ[Y[ÈˆBˆ]Nˆ•Ù^H‹BˆNÃBˆ™^˜[œÙ™\’\ÝÜžHÏÏH×NÃBˆ™^˜[œÙ™\’\ÝÜžKœ\Ú
+˜[œÙ™\ŠNÃBˆÛÛœÝÛÛ\]YšX[HÙ]^Y\•šX[
+™^^Y\‹šY
+NÃBˆYˆ
+ÛÛ\]YšX[ËœÝ]\ÈOOHÛÛ\]HŠHÛÛ\]YšX[œÝ]\ÈH”ÚYÛ™YŽÃBˆYˆ
+™]š[Ý\ÐÛXˆ	‰ˆY™\œ™Y™YHˆ
+HÃBˆÛÛœÝ™YÝ[\’[œÝ[Y[HX]™›ÛÜŠY™\œ™Y™YHÈ[œÝ[Y[ÊNÃBˆ™^˜[œÙ™\’[œÝ[Y[ÈÏÏH×NÃBˆ™^˜[œÙ™\’[œÝ[Y[Ëœ\Ú
+ÃBˆYˆ˜[œÙ™\‹šYBˆ^Y\’Yˆ^Y\‹šYBˆ^Y\“˜[YNˆ^Y\‹›˜[YKBˆ^Y\ÛX’YˆÛX‹šYBˆÙ[\ÛX’Yˆ™]š[Ý\ÐÛX‹šYBˆ[œÝ[Y[[[Ý[ˆ™YÝ[\’[œÝ[Y[Bˆš[˜[[œÝ[Y[[[Ý[ˆY™\œ™Y™YHH™YÝ[\’[œÝ[Y[
+ˆ
+[œÝ[Y[ÈHJKBˆ[œÝ[Y[Ô™[XZ[š[™Îˆ[œÝ[Y[ËBˆ™^YQ]NˆYØ[[™\‘^\ÊÙ]Ø[[™\‘]J™^
+KÌ
+KBˆJNÃBˆCBˆÛÛœÝ™YQ]Z[ÈHY™\œ™Y™YHˆÈ	Ù›Ü›X][Û™^J\œ›Û™YJ_H\œ›Û[™	Ú[œÝ[Y[ßH[ÛH[œÝ[Y[ÈÝ[[™È	Ù›Ü›X][Û™^JY™\œ™Y™YJ_XˆH	Ù›Ü›X][Û™^JÙ™™\Š_H™YXÃBˆ™^›™]ÜË[œÚY
+ÈYˆ˜[œÙ™\‹šY]Nˆ•Ù^H‹XY[™Nˆ	Ü^Y\‹›˜[Y_H›Ú[œÈ	ØÛX‹›˜[Y_X›ÙNˆ	Ü™]š[Ý\ÐÛXˆÈ	Ü™]š[Ý\ÐÛX‹›˜[Y_HYÜ™YH	Ù™YQ]Z[ßXˆ•Hœ™YHYÙ[ÚYÛœÈŸKˆH^Y\ˆYÜ™Y\ÈH	Ü^Y\‹˜ÛÛ˜XÝYX\œßK^YX\ˆX[]	Ù›Ü›X][Û™^J^Y\‹ØYÙKYJ_H\ˆÙYZÈ\ÈH	Ü^Y\‹˜ÛÛ˜XÝ›ÛKÓÝÙ\Ø\ÙJ
+_K˜\Nˆ˜[œÙ™\ˆˆJNÃBˆ™^›™]ÜÈH™^›™]ÜËœÛXÙJŽ
+NÃBˆ™]\›ˆ™^ÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]ÛÛ˜XÝ[X[™
+Ø\™Y\ŽˆØ\™Y\‹^Y\’YˆÝš[™ÊNˆ^Y\ÛÛ˜XÝ[X[™[ÃBˆÛÛœÝ^Y\ˆHØ\™Y\‹œ^Y\œË™š[™
+
+][JHOˆ][KšYOOH^Y\’Y	‰ˆ][K˜ÛX’YOOHØ\™Y\‹˜ÛX’Y	‰ˆ][K˜YÙHHMˆ	‰ˆJØ\™Y\‹œ^Y\“Ø[œÈÏÈ×JKœÛÛYJ
+Ø[ŠHOˆØ[‹œ^Y\’YOOH][KšY	‰ˆØ[‹œÝ]\ÈOOHXÝ]™HŠJNÃBˆYˆ
+\^Y\ŠH™]\›ˆ[ÃBˆÛÛœÝ›ÛHH^Y\‹˜ÛÛ˜XÝ›ÛHÏÈY˜][ÛÛ˜XÝÜ]XY›ÛJ^Y\ŠNÃBˆÛÛœÝÜ›ÝÝ™[Z][HHX]›X^
+^Y\‹œÝ[X[H^Y\‹›Ý™\˜[
+H
+ˆ
+^Y\‹˜YÙHÈLÈˆŠNÃBˆÛÛœÝ\œÛÛ˜[]T™[Z][HH^Y\‹œ\œÛÛ˜[]HOOH[Xš][Ý\ÈˆÈKŒLˆˆ^Y\‹œ\œÛÛ˜[]HOOH“˜]\˜[XY\ˆˆÈKŒÈˆ^Y\‹œ\œÛÛ˜[]HOOH•X[KYš\œÝˆÈŽMÈˆNÃBˆÛÛœÝÛÛ˜XÝ™[Z][HH^Y\‹˜ÛÛ˜XÝYX\œÈHHÈKŒHˆ^Y\‹˜ÛÛ˜XÝYX\œÈOOHˆÈKŒˆNÃBˆÛÛœÝ™[][ÛœÚ\™[Z][HH
+^Y\‹›X[˜YÙ\”˜\ÜÏÈN
+HÍHÈKŒÈˆ^Y\‹›[Ü˜[HÈKŒˆNÃBˆÛÛœÝYÙQ˜XÝÜˆH^Y\‹˜YÙHˆÌˆÈŽLˆˆ^Y\‹˜YÙHŒHÈKŒHˆNÃBˆÛÛœÝØYÙP˜\ÙHHX]›X^
+^Y\‹ØYÙK^Y\‹›Ý™\˜[
+ˆ
+ÈÜ›ÝÝ™[Z][JNÃBˆÛÛœÝÙYZÛUØYÙHHX]›X^
+^Y\‹ØYÙKX]œ›Ý[™
+ØYÙP˜\ÙH
+ˆ\œÛÛ˜[]T™[Z][H
+ˆÛÛ˜XÝ™[Z][H
+ˆ™[][ÛœÚ\™[Z][H
+ˆYÙQ˜XÝÜˆÈL
+H
+ˆL
+NÃBˆÛÛœÝYX\œÈH^Y\‹˜YÙHHŒÈˆ^Y\‹˜YÙHHHÈ
+^Y\‹œ\œÛÛ˜[]HOOH[Xš][Ý\ÈˆÈˆÊHˆ^Y\‹˜YÙHHÌÈˆˆNÃBˆÛÛœÝÚYÛš[™Ð›Û\ÈHX]œ›Ý[™
+ÙYZÛUØYÙH
+ˆ
+^Y\‹œ\œÛÛ˜[]HOOH[Xš][Ý\ÈˆÈˆ^Y\‹œ\œÛÛ˜[]HOOH“˜]\˜[XY\ˆˆÈHˆÊHÈL
+H
+ˆLÃBˆÛÛœÝYÙ[™YHHX]œ›Ý[™
+ÙYZÛUØYÙH
+ˆˆÈL
+H
+ˆLÃBˆÛÛœÝ\X\˜[˜ÙP›Û\ÈHX]œ›Ý[™
+ÙYZÛUØYÙH
+ˆŒMÈL
+H
+ˆLÃBˆÛÛœÝÛØ[›Û\ÈHX]œ›Ý[™
+ÙYZÛUØYÙH
+ˆ
+^Y\‹œÜÚ][ÛˆOOH‘•ÑˆÈˆˆ^Y\‹œÜÚ][ÛˆOOH“RQˆÈŒÈˆŒŠHÈL
+H
+ˆLÃBˆÛÛœÝ\ÜÚ\Ý›Û\ÈHX]œ›Ý[™
+ÙYZÛUØYÙH
+ˆ
+^Y\‹œÜÚ][ÛˆOOH“RQˆÈŒŽˆŒŠHÈL
+H
+ˆLÃBˆÛÛœÝÛX[”ÚY]›Û\ÈH^Y\‹œÜÚ][ÛˆOOH‘ÒÈˆ^Y\‹œÜÚ][ÛˆOOH‘QˆˆÈX]œ›Ý[™
+ÙYZÛUØYÙH
+ˆŒŒˆÈL
+H
+ˆLˆÃBˆÛÛœÝÞX[P›Û\ÈHYX\œÈˆHÈX]œ›Ý[™
+ÙYZÛUØYÙH
+ˆÊHˆÃBˆÛÛœÝ[›X[ØYÙTš\ÙT\˜Ù[HYX\œÈˆHÈÈˆÃBˆÛÛœÝ™X\ÛÛˆH^Y\‹œ\œÛÛ˜[]HOOH[Xš][Ý\ÈƒBˆÈ[Xš][Ûˆ˜Z\Ù\ÈHØYÙH[™Ü]XY\Ý]\È^XÝ][ÛœËˆƒBˆˆ^Y\‹œ\œÛÛ˜[]HOOH“˜]\˜[XY\ˆƒBˆÈ•H^Y\ˆ˜[Y\ÈXY\œÚ\Ý]\È[™HÙXÝ\™H›ÛKˆƒBˆˆ^Y\‹˜YÙHHŒCBˆÈH[Ý[™È^Y\ˆ˜[Y\ÈHÛ™Ù\ˆ]™[ÜY[]Ø^KˆƒBˆˆ^Y\‹˜YÙHˆÌCBˆÈ]\ÈÝYÙHÙˆZ\ˆØ\™Y\‹H^Y\ˆ™Y™\œÈHÚÜ\ˆÛÛ[Z]Y[ˆƒBˆˆ‘›Ü›KÝ\œ™[ØYÙ\È[™H›ÛZ\ÙYÜ]XY›ÛHÚ\HH™\]Y\ÝˆŽÃBˆ™]\›ˆÈÙYZÛUØYÙKYX\œËÜ]XY›ÛNˆ›ÛKÚYÛš[™Ð›Û\ËYÙ[™YK\X\˜[˜ÙP›Û\ËÛØ[›Û\Ë\ÜÚ\Ý›Û\ËÛX[”ÚY]›Û\ËÞX[P›Û\Ë[›X[ØYÙTš\ÙT\˜Ù[™[YØ][Û•ØYÙQ›Ü\˜Ù[ˆ™[X\ÙPÛ]\ÙNˆ™X\ÛÛˆNÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]˜[œÙ™\”^Y\ŠØ\™Y\ŽˆØ\™Y\‹^Y\’YˆÝš[™ÊNˆ^Y\ˆ[ÃBˆÛÛœÝØ\™Y\”^Y\ˆHØ\™Y\‹œ^Y\œË™š[™
+
+][JHOˆ][KšYOOH^Y\’Y
+NÃBˆYˆ
+Ø\™Y\”^Y\ŠH™]\›ˆØ\™Y\”^Y\ŽÃBˆÛÛœÝÛÜ›^Y\ˆHÙ]ÛÜ›^Y\‘]Z[Ê^Y\’Y
+NÃBˆ™]\›ˆÛÜ›^Y\ˆÈÛÜ›^Y\•Ô^Y\ŠÛÜ›^Y\ŠHˆ[ÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]XÝ]™T^Y\“Ø[œÊØ\™Y\ŽˆØ\™Y\‹ÛX’YHØ\™Y\‹˜ÛX’Y
+HÃBˆ™]\›ˆ
+Ø\™Y\‹œ^Y\“Ø[œÈÏÈ×JK™š[\Š
+Ø[ŠHOˆØ[‹œÝ]\ÈOOHXÝ]™Hˆ	‰ˆ
+Ø[‹œ\™[ÛX’YOOHÛX’YØ[‹›Ø[ÛX’YOOHÛX’Y
+JNÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]Ø[‘\Ý[˜][Û“Ü[ÛœÊØ\™Y\ŽˆØ\™Y\‹^Y\’YˆÝš[™ÊHÃBˆÛÛœÝ^Y\ˆHØ\™Y\‹œ^Y\œË™š[™
+
+][JHOˆ][KšYOOH^Y\’Y
+NÃBˆYˆ
+\^Y\ˆ^Y\‹˜ÛX’YOOHØ\™Y\‹˜ÛX’Y^Y\‹˜YÙHMˆ^Y\‹˜ÛÛ˜XÝYX\œÈHØ\™Y\‹›[™]\š[˜ÛY\Ê^Y\’Y
+JH™]\›ˆ×NÃBˆÛÛœÝ\™[HØ\™Y\‹˜ÛXœË™š[™
+
+ÛXŠHOˆÛX‹šYOOH^Y\‹˜ÛX’Y
+NÃBˆYˆ
+\\™[\™[˜Ø\Z[’YOOH^Y\’Y
+Ø\™Y\‹œ^Y\“Ø[œÈÏÈ×JKœÛÛYJ
+Ø[ŠHOˆØ[‹œ^Y\’YOOH^Y\’Y	‰ˆØ[‹œÝ]\ÈOOHXÝ]™HŠJH™]\›ˆ×NÃBˆ™]\›ˆØ\™Y\‹˜ÛXœË™š[\Š
+ÛXŠHOˆÛX‹šYOOH\™[šY	‰ˆØ\™Y\‹œ^Y\œË™š[\Š
+][JHOˆ][K˜ÛX’YOOHÛX‹šY	‰ˆ][K˜YÙHHN
+K›[™ÝÎ
+CBˆœÛÜ
+
+KŠHOˆ‹œ™\]][ÛˆHKœ™\]][ÛˆK›˜[YK›ØØ[PÛÛ\\™J‹›˜[YJJCBˆ›X\
+
+ÛXŠHOˆ
+ÈYˆÛX‹šY˜[YNˆÛX‹›˜[YKXYÝYNˆXYÝYQYš[š][ÛŠÛX‹›XYÝYRY
+K›˜[YK™\]][ÛŽˆÛX‹œ™\]][Û‹Ü]XYÚ^™NˆØ\™Y\‹œ^Y\œË™š[\Š
+^Y\’][JHOˆ^Y\’][K˜ÛX’YOOHÛX‹šY	‰ˆ^Y\’][K˜YÙHHN
+K›[™ÝJJNÃBŸCBƒB™[˜Ý[ÛˆÛÜÙPÛX”™XÛÜ™
+^Y\Žˆ^Y\‹ÛX’YˆÝš[™ËÙX\ÛÛŽˆ[X™\ŠHÃBˆ^Y\‹˜ÛX’\ÝÜžHÏÏH×NÃBˆ^Y\‹˜ÛX’\ÝÜžK™›Ü‘XXÚ
+
+™XÛÜ™
+HOˆÃBˆYˆ
+™XÛÜ™˜ÛX’YOOHÛX’Y	‰ˆ™XÛÜ™ÔÙX\ÛÛˆOOH[
+H™XÛÜ™ÔÙX\ÛÛˆHX]›X^
+™XÛÜ™™œ›ÛTÙX\ÛÛ‹ÙX\ÛÛŠNÃBˆJNÃBŸCBƒB™^Ü[˜Ý[Ûˆ™YÛÝX]T^Y\“Ø[ŠØ\™Y\ŽˆØ\™Y\‹^Y\’YˆÝš[™ËÙ™™\Žˆ^Y\“Ø[“Ù™™\ŠNˆ^Y\“Ø[“™YÛÝX][ÛˆÃBˆÛÛœÝ^Y\ˆHØ\™Y\‹œ^Y\œË™š[™
+
+][JHOˆ][KšYOOH^Y\’Y
+NÃBˆÛÛœÝ\™[H^Y\Ë˜ÛX’YÈØ\™Y\‹˜ÛXœË™š[™
+
+ÛXŠHOˆÛX‹šYOOH^Y\‹˜ÛX’Y
+Hˆ[ÃBˆÛÛœÝ›Üœ›ÝÙ\ˆHØ\™Y\‹˜ÛXœË™š[™
+
+ÛXŠHOˆÛX‹šYOOHÙ™™\‹›Ø[ÛX’Y
+NÃBˆÛÛœÝ\Ó[™\ˆH›ÛÛX[Š\™[	‰ˆ\™[šYOOHØ\™Y\‹˜ÛX’Y
+NÃBˆÛÛœÝ\Ð›Üœ›ÝÙ\ˆHÙ™™\‹›Ø[ÛX’YOOHØ\™Y\‹˜ÛX’YÃBˆÛÛœÝXÝ]™SØ[ˆH
+Ø\™Y\‹œ^Y\“Ø[œÈÏÈ×JKœÛÛYJ
+Ø[ŠHOˆØ[‹œ^Y\’YOOH^Y\’Y	‰ˆØ[‹œÝ]\ÈOOHXÝ]™HŠNÃBˆYˆ
+\^Y\ˆ\\™[X›Üœ›ÝÙ\ˆ
+Z\Ó[™\ˆ	‰ˆZ\Ð›Üœ›ÝÙ\ŠH\™[šYOOH›Üœ›ÝÙ\‹šY^Y\‹˜YÙHMˆ^Y\‹˜ÛÛ˜XÝYX\œÈHXÝ]™SØ[ƒBˆS[X™\‹š\Ñš[š]JÙ™™\‹›Ø[‘™YJHÙ™™\‹›Ø[‘™YHS[X™\‹š\Ñš[š]JÙ™™\‹ØYÙPÛÛšX][Û”\˜Ù[
+HÙ™™\‹ØYÙPÛÛšX][Û”\˜Ù[Ù™™\‹ØYÙPÛÛšX][Û”\˜Ù[ˆLBˆS[X™\‹š\Ò[YÙ\ŠÙ™™\‹™\˜][Û”›Ý[™ÊHÙ™™\‹™\˜][Û”›Ý[™ÈHS[X™\‹š\Ò[YÙ\ŠÙ™™\‹›Ø[‘™YJJHÃBˆ™]\›ˆÈØ\™Y\‹Ý]\Îˆœ™Z™XÝY‹Y\ÜØYÙNˆHØ[ˆ™YYÈ[ˆ[YÚX›HÛÛ˜XÝY^Y\‹H˜[YÛX‹ØYÙHÚ\™K™YH[™\˜][Û‹ˆˆNÃBˆCBˆYˆ
+\Ó[™\ˆ	‰ˆ
+Ø\™Y\‹›[™]\š[˜ÛY\Ê^Y\’Y
+H\™[˜Ø\Z[’YOOH^Y\’Y^Y\‹˜YÙHMŠJHÃBˆ™]\›ˆÈØ\™Y\‹Ý]\Îˆœ™Z™XÝY‹Y\ÜØYÙNˆ”™[[Ý™H\È^Y\ˆœ›ÛHHÝ\[™ÈH[™XY\œÚ\Ü›Ý\™Y›Ü™HÙ™™\š[™È[HÝ]È^Y\œÈ[™\ˆMˆØ[››Ý™HØ[™YˆˆNÃBˆCBˆYˆ
+\Ð›Üœ›ÝÙ\ˆ	‰ˆYÙ]ØÛÝ][™Ô™\Ü
+Ø\™Y\‹^Y\’Y
+JHÃBˆ™]\›ˆÈØ\™Y\‹Ý]\Îˆœ™Z™XÝY‹Y\ÜØYÙNˆÛÛ[Z\ÜÚ[ÛˆHØÛÝ][™È™\Ü™Y›Ü™H\ØÝ\ÜÚ[™ÈHØ[ˆ›Üˆ\È^Y\‹ˆˆNÃBˆCBˆYˆ
+\Ð›Üœ›ÝÙ\ˆ	‰ˆ^Y\‹˜ÛX’YOOHØ\™Y\‹˜ÛX’Y
+HÃBˆ™]\›ˆÈØ\™Y\‹Ý]\Îˆœ™Z™XÝY‹Y\ÜØYÙNˆ•\È^Y\ˆ\È[™XYH™YÚ\Ý\™YÚ][Ý\ˆÛX‹ˆˆNÃBˆCBˆÛÛœÝXYÝYHHXYÝYQYš[š][ÛŠÙ]ÛXŠØ\™Y\ŠK›XYÝYRY
+NÃBˆÛÛœÝ™[XZ[š[™Ô›Ý[™ÈHX]›X^
+KXYÝYKœ›Ý[™ÈHØ\™Y\‹œ›Ý[™
+ÈJNÃBˆYˆ
+Ù™™\‹™\˜][Û”›Ý[™Èˆ™[XZ[š[™Ô›Ý[™ÈØ\™Y\‹œ›Ý[™ˆXYÝYKœ›Ý[™ÊHÃBˆ™]\›ˆÈØ\™Y\‹Ý]\Îˆœ™Z™XÝY‹Y\ÜØYÙNˆ•HØ[ˆ\˜][Ûˆ]\Ý[™™Y›Ü™H\ÈÙX\ÛÛ‰ÜÈš[˜[XYÝYHX]ÚˆˆNÃBˆCBˆÛÛœÝ™\]Y\ÝY™YHHX]›X^
+WÌX]œ›Ý[™
+^Y\‹˜[YH
+ˆŒLˆÈWÌ
+H
+ˆWÌ
+NÃBˆÛÛœÝ™\]Y\ÝYÚ\™HH^Y\‹˜YÙHHŒHÈÍHˆLÃBˆÛÛœÝÛÝ[\“Ù™™\Žˆ^Y\“Ø[“Ù™™\ˆHÃBˆØ[ÛX’YˆÙ™™\‹›Ø[ÛX’YBˆØ[‘™YNˆ™\]Y\ÝY™YKBˆØYÙPÛÛšX][Û”\˜Ù[ˆX]›X^
+™\]Y\ÝYÚ\™KÙ™™\‹ØYÙPÛÛšX][Û”\˜Ù[
+KBˆ\˜][Û”›Ý[™ÎˆX]›Z[ŠÙ™™\‹™\˜][Û”›Ý[™Ë™[XZ[š[™Ô›Ý[™ÊKBˆNÃBˆÛÛœÝ™YSÚØ^HHÙ™™\‹›Ø[‘™YHH™\]Y\ÝY™YNÃBˆÛÛœÝÚ\™SÚØ^HHÙ™™\‹ØYÙPÛÛšX][Û”\˜Ù[H™\]Y\ÝYÚ\™NÃBˆYˆ
+Y™YSÚØ^H\Ú\™SÚØ^JHÃBˆYˆ
+Ù™™\‹›Ø[‘™YHH™\]Y\ÝY™YH
+ˆMH	‰ˆÙ™™\‹ØYÙPÛÛšX][Û”\˜Ù[H™\]Y\ÝYÚ\™H
+ˆMJHÃBˆ™]\›ˆÈØ\™Y\‹Ý]\Îˆ˜ÛÝ[\™Y‹ÛÝ[\“Ù™™\‹Y\ÜØYÙNˆ	Ü\™[›˜[Y_HØ[H	Ù›Ü›X][Û™^J™\]Y\ÝY™YJ_HØ[ˆ™YH[™]X\Ý	Ü™\]Y\ÝYÚ\™_IHÙˆH^Y\‰ÜÈØYÙ\Ë˜NÃBˆCBˆ™]\›ˆÈØ\™Y\‹Ý]\Îˆœ™Z™XÝY‹Y\ÜØYÙNˆ	Ü\™[›˜[Y_H™Z™XÝHØ[ˆ\›\ËˆZ\ˆZ[š[][H\È	Ù›Ü›X][Û™^J™\]Y\ÝY™YJ_HÚ]H	Ü™\]Y\ÝYÚ\™_IHØYÙHÛÛšX][Û‹˜NÃBˆCBˆÛÛœÝ\Ù\ÛXˆHÙ]ÛXŠØ\™Y\ŠNÃBˆYˆ
+\Ð›Üœ›ÝÙ\ˆ	‰ˆ
+Ù™™\‹›Ø[‘™YHˆ\Ù\ÛX‹˜[œÙ™\YÙ]Ù™™\‹›Ø[‘™YHˆ\Ù\ÛX‹˜˜[[˜ÙJJHÃBˆ™]\›ˆÈØ\™Y\‹Ý]\Îˆœ™Z™XÝY‹Y\ÜØYÙNˆ•HØ[ˆ™YH\ÈX›Ý™HHÛX‰ÜÈ]˜Z[X›H˜[œÙ™\ˆYÙ]ÜˆØ\Ú˜[[˜ÙKˆˆNÃBˆCBˆYˆ
+\Ó[™\ˆ	‰ˆ
+Ù™™\‹›Ø[‘™YHˆ›Üœ›ÝÙ\‹˜[œÙ™\YÙ]Ù™™\‹›Ø[‘™YHˆ›Üœ›ÝÙ\‹˜˜[[˜ÙJJHÃBˆ™]\›ˆÈØ\™Y\‹Ý]\Îˆœ™Z™XÝY‹Y\ÜØYÙNˆ	Ø›Üœ›ÝÙ\‹›˜[Y_HØ[››ÝÛÝ™\ˆHØ[ˆ™YHœ›ÛH]ÈÝ\œ™[[™Ë˜NÃBˆCBˆÛÛœÝ™^ˆØ\™Y\ˆHÝXÝ\™YÛÛ™JØ\™Y\ŠNÃBˆÛÛœÝØ[”^Y\ˆH™^œ^Y\œË™š[™
+
+][JHOˆ][KšYOOH^Y\’Y
+HNÃBˆÛÛœÝ™^\™[H™^˜ÛXœË™š[™
+
+ÛXŠHOˆÛX‹šYOOH\™[šY
+HNÃBˆÛÛœÝ™^›Üœ›ÝÙ\ˆH™^˜ÛXœË™š[™
+
+ÛXŠHOˆÛX‹šYOOH›Üœ›ÝÙ\‹šY
+HNÃBˆÛÜÙPÛX”™XÛÜ™
+Ø[”^Y\‹™^\™[šY™^œÙX\ÛÛŠNÃBˆØ[”^Y\‹˜ÛX’YH™^›Üœ›ÝÙ\‹šYÃBˆØ[”^Y\‹˜ÛX’\ÝÜžHKœ\Ú
+ÈÛX’Yˆ™^›Üœ›ÝÙ\‹šYÛX“˜[YNˆ™^›Üœ›ÝÙ\‹›˜[YKÛÝ[žNˆ™^›Üœ›ÝÙ\‹˜ÛÝ[žKœ›ÛTÙX\ÛÛŽˆ™^œÙX\ÛÛ‹ÔÙX\ÛÛŽˆ[Ü]XY]™[ˆØ[”^Y\‹œÜ]XY]™[ÏÈÜ]XY]™[›ÜYÙJØ[”^Y\‹˜YÙJK\X\˜[˜Ù\ÎˆÛØ[Îˆ\ÜÚ\ÝÎˆÛX[”ÚY]ÎˆJNÃBˆÛÛœÝØ[’YHØ[‹IÛ™^šYK\ÉÛ™^œÙX\ÛÛŸK\‰Û™^œ›Ý[™KIÜ^Y\’YKIÊ™^œ^Y\“Ø[œÈÏÈ×JK›[™Ý
+È_XÃBˆÛÛœÝØ[Žˆ^Y\“Ø[ˆHÃBˆYˆØ[’Y^Y\’Y^Y\“˜[YNˆØ[”^Y\‹›˜[YKBˆ\™[ÛX’Yˆ™^\™[šY\™[ÛX“˜[YNˆ™^\™[›˜[YKØ[ÛX’Yˆ™^›Üœ›ÝÙ\‹šYØ[ÛX“˜[YNˆ™^›Üœ›ÝÙ\‹›˜[YKBˆÝ\ÙX\ÛÛŽˆ™^œÙX\ÛÛ‹Ý\›Ý[™ˆ™^œ›Ý[™[™ÙX\ÛÛŽˆ™^œÙX\ÛÛ‹[™›Ý[™ˆ™^œ›Ý[™
+ÈÙ™™\‹™\˜][Û”›Ý[™ÈHKBˆØ[‘™YNˆÙ™™\‹›Ø[‘™YKØYÙPÛÛšX][Û”\˜Ù[ˆÙ™™\‹ØYÙPÛÛšX][Û”\˜Ù[Ý]\ÎˆXÝ]™H‹BˆÝ\\X\˜[˜Ù\ÎˆØ[”^Y\‹œÙX\ÛÛ”Ý]ÏË˜\X\˜[˜Ù\ÈÏÈÝ\ÛØ[ÎˆØ[”^Y\‹œÙX\ÛÛ”Ý]ÏË™ÛØ[ÈÏÈBˆNÃBˆ™^œ^Y\“Ø[œÈÏÏH×NÃBˆ™^œ^Y\“Ø[œËœ\Ú
+Ø[ŠNÃBˆ™^\™[˜˜[[˜ÙH
+ÏHÙ™™\‹›Ø[‘™YNÃBˆ™^\™[˜[œÙ™\YÙ]
+ÏHX]œ›Ý[™
+Ù™™\‹›Ø[‘™YH
+ˆŒJNÃBˆ™^›Üœ›ÝÙ\‹˜˜[[˜ÙHOHÙ™™\‹›Ø[‘™YNÃBˆ™^›Üœ›ÝÙ\‹˜[œÙ™\YÙ]HX]›X^
+™^›Üœ›ÝÙ\‹˜[œÙ™\YÙ]HÙ™™\‹›Ø[‘™YJNÃBˆ™^™š[˜[˜ÙK[œÚY
+È]Nˆ•Ù^H‹X™[ˆØ[ˆ™YH0­È	ÛØ[”^Y\‹›˜[Y_X[[Ý[ˆ\Ó[™\ˆÈÙ™™\‹›Ø[‘™YHˆ[Ù™™\‹›Ø[‘™YHJNÃBˆ™Yœ™\Ú^Y\”™[][ÛœÚ\Ê™^
+NÃBˆ™^›™]ÜË[œÚY
+ÈYˆØ[’Y]Nˆ•Ù^H‹XY[™Nˆ	ÛØ[”^Y\‹›˜[Y_H›Ú[œÈ	Û™^›Üœ›ÝÙ\‹›˜[Y_HÛˆØ[˜›ÙNˆ	Û™^\™[›˜[Y_HYÜ™YHH	ÛØ[‹™[™›Ý[™HØ[‹œÝ\›Ý[™
+È_K[X]Ú^HØ[ˆÚ]H	ÛÙ™™\‹›Ø[‘™YHÈ›Ü›X][Û™^JÙ™™\‹›Ø[‘™YJH
+Èˆ™YHˆˆ››È™YHŸKˆ	Û™^›Üœ›ÝÙ\‹›˜[Y_HÛÝ™\ˆ	ÛÙ™™\‹ØYÙPÛÛšX][Û”\˜Ù[IHÙˆH^Y\‰ÜÈØYÙ\Ë˜\Nˆ˜[œÙ™\ˆˆJNÃBˆ™^›™]ÜÈH™^›™]ÜËœÛXÙJŽ
+NÃBˆ™]\›ˆÈØ\™Y\Žˆ™^Ý]\Îˆ˜XØÙ\Y‹Y\ÜØYÙNˆ	ÛØ[”^Y\‹›˜[Y_H›Ú[œÈ	Û™^›Üœ›ÝÙ\‹›˜[Y_HÛˆØ[ˆ[[X]Ú^H	ÛØ[‹™[™›Ý[™K˜NÃBŸCBƒB™[˜Ý[ÛˆÛÜÙT^Y\“Ø[ŠØ\™Y\ŽˆØ\™Y\‹Ø[Žˆ^Y\“Ø[‹™X\ÛÛŽˆÛÛ\]Yˆ”™XØ[Yˆ”™]\›™Yˆ”™[X\ÙYŠHÃBˆÛÛœÝ^Y\ˆHØ\™Y\‹œ^Y\œË™š[™
+
+][JHOˆ][KšYOOHØ[‹œ^Y\’Y
+NÃBˆYˆ
+\^Y\ŠH™]\›ŽÃBˆÛÛœÝ\™[HØ\™Y\‹˜ÛXœË™š[™
+
+ÛXŠHOˆÛX‹šYOOHØ[‹œ\™[ÛX’Y
+NÃBˆÛÛœÝØ[ÛXˆHØ\™Y\‹˜ÛXœË™š[™
+
+ÛXŠHOˆÛX‹šYOOHØ[‹›Ø[ÛX’Y
+NÃBˆÛÛœÝÝ]ÈH^Y\‹œÙX\ÛÛ”Ý]ÈÏÈ[\T^Y\”Ý]Ê
+NÃBˆØ[‹˜\X\˜[˜Ù\ÈHX]›X^
+Ý]Ë˜\X\˜[˜Ù\ÈH
+Ø[‹œÝ\\X\˜[˜Ù\ÈÏÈ
+JNÃBˆØ[‹™ÛØ[ÈHX]›X^
+Ý]Ë™ÛØ[ÈH
+Ø[‹œÝ\ÛØ[ÈÏÈ
+JNÃBˆØ[‹œÝ]\ÈH™X\ÛÛŽÃBˆØ[‹œ™]\›”ÙX\ÛÛˆHØ\™Y\‹œÙX\ÛÛŽÃBˆØ[‹œ™]\›”™X\ÛÛˆH™X\ÛÛˆOOHÛÛ\]YˆÈYÜ™YYØ[ˆ\š[Ù[™Yˆˆ™X\ÛÛˆOOH”™XØ[YˆÈ”™XØ[YžH\™[ÛXˆˆˆ™X\ÛÛˆOOH”™[X\ÙYˆÈ”\™[ÛXˆÛÛ˜XÝ[™Yˆˆ”™]\›™YX\›HžH›Üœ›ÝÚ[™ÈÛXˆŽÃBˆÛÜÙPÛX”™XÛÜ™
+^Y\‹Ø[‹›Ø[ÛX’Y™X\ÛÛˆOOHÛÛ\]YˆÈØ[‹™[™ÙX\ÛÛˆˆØ\™Y\‹œÙX\ÛÛŠNÃBˆÛÛœÝ›Üœ›ÝÙ\ˆHØ\™Y\‹˜ÛXœË™š[™
+
+ÛXŠHOˆÛX‹šYOOHØ[‹›Ø[ÛX’Y
+NÃBˆYˆ
+›Üœ›ÝÙ\Ë˜Ø\Z[’YOOH^Y\‹šY
+H›Üœ›ÝÙ\‹˜Ø\Z[’YH[š]X[XY\ŠØ[ÛXËšYÏÈˆ‹Ø\™Y\‹œ^Y\œË^Y\‹šY
+OËšYÃBˆYˆ
+›Üœ›ÝÙ\ËšXÙPØ\Z[’YOOH^Y\‹šY
+H›Üœ›ÝÙ\‹šXÙPØ\Z[’YH[š]X[XY\ŠØ[ÛXËšYÏÈˆ‹Ø\™Y\‹œ^Y\œË›Üœ›ÝÙ\‹˜Ø\Z[’Y
+OËšYÃBˆ^Y\‹˜ÛX’YH™X\ÛÛˆOOH”™[X\ÙYˆ\\™[^Y\‹˜ÛÛ˜XÝYX\œÈHÈ[ˆ\™[šYÃBˆYˆ
+^Y\‹˜ÛX’Y	‰ˆ\™[
+HÃBˆ^Y\‹˜ÛX’\ÝÜžHKœ\Ú
+ÈÛX’Yˆ\™[šYÛX“˜[YNˆ\™[›˜[YKÛÝ[žNˆ\™[˜ÛÝ[žKœ›ÛTÙX\ÛÛŽˆØ\™Y\‹œÙX\ÛÛ‹ÔÙX\ÛÛŽˆ[Ü]XY]™[ˆ^Y\‹œÜ]XY]™[ÏÈÜ]XY]™[›ÜYÙJ^Y\‹˜YÙJK\X\˜[˜Ù\ÎˆÛØ[Îˆ\ÜÚ\ÝÎˆÛX[”ÚY]ÎˆJNÃBˆCBˆYˆ
+Ø\™Y\‹˜ÛX’YOOHØ[‹›Ø[ÛX’Y
+HØ\™Y\‹›[™]\HÜ™X]TÝ\[™ÖJØ\™Y\‹œ^Y\œËØ\™Y\‹˜ÛX’YØ\™Y\‹™›Ü›X][ÛŠNÃBˆØ\™Y\‹›™]ÜË[œÚY
+ÈYˆ	ÛØ[‹šYKIÜ™X\ÛÛ‹ÓÝÙ\Ø\ÙJ
+_K\ÉØØ\™Y\‹œÙX\ÛÛŸK\‰ØØ\™Y\‹œ›Ý[™X]Nˆ•Ù^H‹XY[™Nˆ™X\ÛÛˆOOHÛÛ\]YˆÈ	Ü^Y\‹›˜[Y_H™]\›œÈœ›ÛHØ[˜ˆ	Ü^Y\‹›˜[Y_IÜÈØ[ˆ[™Ø›ÙNˆ™X\ÛÛˆOOH”™[X\ÙYˆÈ	Ü^Y\‹›˜[Y_H™XÛÛY\ÈHœ™YHYÙ[Y\ˆZ\ˆ\™[ÛXˆÛÛ˜XÝ^\™\Ë˜ˆ	Ü^Y\‹›˜[Y_H™]\›œÈÈ	Ü\™[Ë›˜[YHÏÈ™œ™YHYÙ[˜ÞHŸHY\ˆ	ÛØ[‹˜\X\˜[˜Ù\ßH\X\˜[˜Ù\È[™	ÛØ[‹™ÛØ[ßHÛØ[È›Üˆ	ÛØ[ÛXË›˜[YHÏÈØ[‹›Ø[ÛX“˜[Y_K˜\Nˆ˜[œÙ™\ˆˆJNÃBˆØ\™Y\‹›™]ÜÈHØ\™Y\‹›™]ÜËœÛXÙJŽ
+NÃBŸCBƒB™^Ü[˜Ý[Ûˆ[™^Y\“Ø[ŠØ\™Y\ŽˆØ\™Y\‹Ø[’YˆÝš[™ÊHÃBˆÛÛœÝ™^ˆØ\™Y\ˆHÝXÝ\™YÛÛ™JØ\™Y\ŠNÃBˆÛÛœÝØ[ˆH
+™^œ^Y\“Ø[œÈÏÈ×JK™š[™
+
+][JHOˆ][KšYOOHØ[’Y	‰ˆ][KœÝ]\ÈOOHXÝ]™HŠNÃBˆYˆ
+[Ø[ˆ
+Ø[‹œ\™[ÛX’YOOH™^˜ÛX’Y	‰ˆØ[‹›Ø[ÛX’YOOH™^˜ÛX’Y
+JH™]\›ˆØ\™Y\ŽÃBˆÛÜÙT^Y\“Ø[Š™^Ø[‹Ø[‹œ\™[ÛX’YOOH™^˜ÛX’YÈ”™XØ[Yˆˆ”™]\›™YŠNÃBˆ™Yœ™\Ú^Y\”™[][ÛœÚ\Ê™^
+NÃBˆ™]\›ˆ™^ÃBŸCBƒB™[˜Ý[ÛˆÙ]QYT^Y\“Ø[œÊØ\™Y\ŽˆØ\™Y\ŠHÃBˆ›Üˆ
+ÛÛœÝØ[ˆÙˆØ\™Y\‹œ^Y\“Ø[œÈÏÈ×JHÃBˆYˆ
+Ø[‹œÝ]\ÈOOHXÝ]™HˆØ[‹™[™ÙX\ÛÛˆˆØ\™Y\‹œÙX\ÛÛˆ
+Ø[‹™[™ÙX\ÛÛˆOOHØ\™Y\‹œÙX\ÛÛˆ	‰ˆØ\™Y\‹œ›Ý[™HØ[‹™[™›Ý[™
+JHÛÛ[YNÃBˆÛÛœÝ^Y\ˆHØ\™Y\‹œ^Y\œË™š[™
+
+][JHOˆ][KšYOOHØ[‹œ^Y\’Y
+NÃBˆÛÜÙT^Y\“Ø[ŠØ\™Y\‹Ø[‹\^Y\ˆ^Y\‹˜YÙHHÍˆ^Y\‹˜ÛÛ˜XÝYX\œÈHÈ”™[X\ÙYˆˆÛÛ\]YŠNÃBˆCBˆ™Yœ™\Ú^Y\”™[][ÛœÚ\ÊØ\™Y\ŠNÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]˜[œÙ™\‘[X[™
+Ø\™Y\ŽˆØ\™Y\‹^Y\’YˆÝš[™ÊNˆ^Y\•˜[œÙ™\‘[X[™[ÃBˆYˆ
+YÙ]ØÛÝ][™Ô™\Ü
+Ø\™Y\‹^Y\’Y
+H
+Ø\™Y\‹œ^Y\“Ø[œÈÏÈ×JKœÛÛYJ
+Ø[ŠHOˆØ[‹œ^Y\’YOOH^Y\’Y	‰ˆØ[‹œÝ]\ÈOOHXÝ]™HŠJH™]\›ˆ[ÃBˆÛÛœÝ^Y\ˆHÙ]˜[œÙ™\”^Y\ŠØ\™Y\‹^Y\’Y
+NÃBˆYˆ
+\^Y\ˆ^Y\‹˜YÙHN^Y\‹˜ÛX’YOOHØ\™Y\‹˜ÛX’Y
+H™]\›ˆ[ÃBˆÛÛœÝÙ[\ˆH^Y\‹˜ÛX’YÈØ\™Y\‹˜ÛXœË™š[™
+
+ÛXŠHOˆÛX‹šYOOH^Y\‹˜ÛX’Y
+Hˆ[ÃBˆYˆ
+^Y\‹˜ÛX’Y	‰ˆ\Ù[\ŠH™]\›ˆ[ÃBˆÛÛœÝ^\š[™Ñ\ØÛÝ[H^Y\‹˜ÛÛ˜XÝYX\œÈHHÈÌˆˆ^Y\‹˜ÛÛ˜XÝYX\œÈOOHˆÈŽˆ^Y\‹˜ÛÛ˜XÝYX\œÈHÈŽNˆŽLNÃBˆÛÛœÝ™]\˜[‘\ØÛÝ[H^Y\‹˜YÙHHÌHÈÎˆNÃBˆÛÛœÝš[˜[˜ÚX[™\ÜÝ\™HHÙ[\ˆ	‰ˆÙ[\‹˜˜[[˜ÙHÍLÌÈŽˆNÃBˆÛÛœÝÝ\”™[Z][HHÙ[\ˆ	‰ˆ^Y\‹›Ý™\˜[HÙ[\‹œ™\]][Ûˆ
+ÈNÈKŒHˆNÃBˆÛÛœÝ™YHHÙ[\ˆÈX]›X^
+LÌX]œ›Ý[™
+^Y\‹˜[YH
+ˆ^\š[™Ñ\ØÛÝ[
+ˆ™]\˜[‘\ØÛÝ[
+ˆš[˜[˜ÚX[™\ÜÝ\™H
+ˆÝ\”™[Z][HÈWÌ
+H
+ˆWÌ
+HˆÃBˆÛÛœÝÜ›ÝÝ™[Z][HHX]›X^
+^Y\‹œÝ[X[H^Y\‹›Ý™\˜[
+H
+ˆ
+^Y\‹˜YÙHÈLÈˆŠNÃBˆÛÛœÝ\œÛÛ˜[]T™[Z][HH^Y\‹œ\œÛÛ˜[]HOOH[Xš][Ý\ÈˆÈKŒLˆˆ^Y\‹œ\œÛÛ˜[]HOOH“˜]\˜[XY\ˆˆÈKŒÈˆ^Y\‹œ\œÛÛ˜[]HOOH•X[KYš\œÝˆÈŽMÈˆNÃBˆÛÛœÝÙYZÛUØYÙHHX]›X^
+^Y\‹ØYÙKX]œ›Ý[™
+X]›X^
+^Y\‹›Ý™\˜[
+ˆ
+ÈÜ›ÝÝ™[Z][K^Y\‹ØYÙJH
+ˆ\œÛÛ˜[]T™[Z][HÈL
+H
+ˆL
+NÃBˆÛÛœÝYX\œÈH^Y\‹˜YÙHHŒÈˆ^Y\‹˜YÙHHHÈÈˆ^Y\‹˜YÙHHÌÈˆˆNÃBˆÛÛœÝ›ÛHH^Y\‹˜ÛÛ˜XÝ›ÛHÏÈY˜][ÛÛ˜XÝÜ]XY›ÛJ^Y\ŠNÃBˆÛÛœÝÚYÛš[™Ð›Û\ÈHX]œ›Ý[™
+ÙYZÛUØYÙH
+ˆ
+^Y\‹œ\œÛÛ˜[]HOOH[Xš][Ý\ÈˆÈˆJHÈL
+H
+ˆLÃBˆÛÛœÝ™X\ÛÛˆHÙ[\ƒBˆÈÙ[\‹›˜[YH
+Èˆ˜[YHH^Y\ˆ]ˆ
+È›Ü›X][Û™^J™YJH
+È
+^Y\‹˜ÛÛ˜XÝYX\œÈHHÈˆ™XØ]\ÙHHÝ\œ™[X[\È™X\š[™È^\žHˆˆ^Y\‹˜ÛÛ˜XÝYX\œÈHÈˆÚ]Ù]™\˜[YX\œÈYÛˆHÝ\œ™[X[ˆˆˆŠH
+È‹ˆH^Y\ˆØ[ÈHˆ
+ÈYX\œÈ
+È‹^YX\ˆX[\Èˆ
+È›ÛKÓÝÙ\Ø\ÙJ
+H
+È‹ˆƒBˆˆ•Hœ™YHYÙ[\ÈÛÚÚ[™È›ÜˆHˆ
+ÈYX\œÈ
+È‹^YX\ˆX[\Èˆ
+È›ÛKÓÝÙ\Ø\ÙJ
+H
+È‹Ú]HÚYÛš[™È›Û\ÈÈÛÛ\]HH[Ý™KˆŽÃBˆ™]\›ˆÈ™YKÙYZÛUØYÙKYX\œËÜ]XY›ÛNˆ›ÛKÚYÛš[™Ð›Û\ËÙ[\ÛX“˜[YNˆÙ[\Ë›˜[YHÏÈ‘œ™YHYÙ[‹™X\ÛÛˆNÃBŸCBƒB™^Ü[˜Ý[Ûˆ™YÛÝX]U˜[œÙ™\“Ù™™\ŠØ\™Y\ŽˆØ\™Y\‹^Y\’YˆÝš[™ËÙ™™\Žˆ^Y\•˜[œÙ™\“Ù™™\ŠNˆ^Y\•˜[œÙ™\“™YÛÝX][ÛˆÃBˆÛÛœÝ^Y\ˆHÙ]˜[œÙ™\”^Y\ŠØ\™Y\‹^Y\’Y
+NÃBˆÛÛœÝ[X[™HÙ]˜[œÙ™\‘[X[™
+Ø\™Y\‹^Y\’Y
+NÃBˆYˆ
+\^Y\ˆY[X[™VÈ”›ÜÜXÝ‹”›Ý][Ûˆ‹‘š\œÝX[H‹’[\Ü[‹”Ý\ˆ—Kš[˜ÛY\ÊÙ™™\‹œÜ]XY›ÛJCBˆS[X™\‹š\Ñš[š]JÙ™™\‹™™YJHÙ™™\‹™™YHS[X™\‹š\Ñš[š]JÙ™™\‹ÙYZÛUØYÙJHÙ™™\‹ÙYZÛUØYÙHLBˆS[X™\‹š\Ò[YÙ\ŠÙ™™\‹žYX\œÊHÙ™™\‹žYX\œÈHÙ™™\‹žYX\œÈˆHS[X™\‹š\Ñš[š]JÙ™™\‹œÚYÛš[™Ð›Û\ÊHÙ™™\‹œÚYÛš[™Ð›Û\ÈBˆ
+Ù™™\‹\œ›Û\˜Ù[OOH[™Yš[™Y	‰ˆ
+S[X™\‹š\Ò[YÙ\ŠÙ™™\‹\œ›Û\˜Ù[
+HÙ™™\‹\œ›Û\˜Ù[Ù™™\‹\œ›Û\˜Ù[ˆL
+JCBˆ
+Ù™™\‹š[œÝ[Y[ÈOOH[™Yš[™Y	‰ˆ
+S[X™\‹š\Ò[YÙ\ŠÙ™™\‹š[œÝ[Y[ÊHÙ™™\‹š[œÝ[Y[ÈÙ™™\‹š[œÝ[Y[ÈˆLŠJJHÃBˆ™]\›ˆÈØ\™Y\‹Ý]\Îˆœ™Z™XÝY‹Y\ÜØYÙNˆ•\ÈšY™YYÈH˜[Y˜[œÙ™\ˆ™YKØYÙKÛ™K]ËYš]™K^YX\ˆÛÛ˜XÝÜ]XY›ÛH[™ÚYÛš[™È›Û\ËˆˆNÃBˆCBˆÛÛœÝÛXˆHÙ]ÛXŠØ\™Y\ŠNÃBˆÛÛœÝ\œ›Û™YHHX]œ›Ý[™
+Ù™™\‹™™YH
+ˆ
+Ù™™\‹\œ›Û\˜Ù[ÏÈL
+HÈL
+NÃBˆÛÛœÝY™\œ™Y™YHHÙ™™\‹™™YHH\œ›Û™YNÃBˆÛÛœÝ[œÝ[Y[ÛÝ[HÙ™™\‹š[œÝ[Y[ÈÏÈÃBˆYˆ
+
+Y™\œ™Y™YHˆ	‰ˆ
+[œÝ[Y[ÛÝ[HX]™›ÛÜŠY™\œ™Y™YHÈ[œÝ[Y[ÛÝ[
+HJJH
+[œÝ[Y[ÛÝ[ˆ	‰ˆY™\œ™Y™YHOOH
+JHÃBˆ™]\›ˆÈØ\™Y\‹Ý]\Îˆœ™Z™XÝY‹Y\ÜØYÙNˆ”Ù]H˜[Y[ÛH^[Y[ÛÝ[›ÜˆHY™\œ™Y\ÙˆH™YKˆˆNÃBˆCBˆYˆ
+Ù™™\‹™™YHˆÛX‹˜[œÙ™\YÙ]
+H™]\›ˆÈØ\™Y\‹Ý]\Îˆœ™Z™XÝY‹Y\ÜØYÙNˆ•H˜[œÙ™\ˆ™YH\ÈX›Ý™HHÛX‰ÜÈ™[XZ[š[™È˜[œÙ™\ˆYÙ]ˆˆNÃBˆYˆ
+\œ›Û™YH
+ÈÙ™™\‹œÚYÛš[™Ð›Û\ÈˆÛX‹˜˜[[˜ÙJH™]\›ˆÈØ\™Y\‹Ý]\Îˆœ™Z™XÝY‹Y\ÜØYÙNˆ•HÛXˆØ[››ÝÛÝ™\ˆH\œ›Û™YH[™ÚYÛš[™È›Û\Èœ›ÛH]ÈÝ\œ™[˜[[˜ÙKˆˆNÃBƒBˆÛÛœÝÙ[\ˆH^Y\‹˜ÛX’YÈØ\™Y\‹˜ÛXœË™š[™
+
+][JHOˆ][KšYOOH^Y\‹˜ÛX’Y
+Hˆ[ÃBˆYˆ
+\Ù[\ˆ	‰ˆÙ™™\‹™™YHˆ
+H™]\›ˆÈØ\™Y\‹Ý]\Îˆœ™Z™XÝY‹Y\ÜØYÙNˆHœ™YHYÙ[\È›ÈÙ[[™ÈÛX‹ÛÈH˜[œÙ™\ˆ™YH]\Ý™H™\›ËˆˆNÃBˆYˆ
+Ù[\ˆ	‰ˆÙ™™\‹™™YH[X[™™™YJHÃBˆYˆ
+Ù™™\‹™™YHH[X[™™™YH
+ˆŒŠHÃBˆÛÛœÝÛÝ[\“Ù™™\ˆHÈ‹‹›Ù™™\‹™YNˆ[X[™™™YHNÃBˆ™]\›ˆÈØ\™Y\‹Ý]\Îˆ˜ÛÝ[\™Y‹ÛÝ[\“Ù™™\‹Y\ÜØYÙNˆÙ[\‹›˜[YH
+Èˆ™Z™XÝHÜ[š[™ÈšY[™ÛÝ[\ˆ]ˆ
+È›Ü›X][Û™^J[X[™™™YJH
+È‹ˆˆNÃBˆCBˆ™]\›ˆÈØ\™Y\‹Ý]\Îˆœ™Z™XÝY‹Y\ÜØYÙNˆÙ[\‹›˜[YH
+Èˆ\›ˆÝÛˆHšYˆZ\ˆÝ\œ™[˜[X][Ûˆ\Èˆ
+È›Ü›X][Û™^J[X[™™™YJH
+È‹ˆˆNÃBˆCBƒBˆÛÛœÝY™™XÝ]™T^HHÙ™™\‹ÙYZÛUØYÙH
+ÈÙ™™\‹œÚYÛš[™Ð›Û\ÈÈX]›X^
+L‹Ù™™\‹žYX\œÈ
+ˆLŠNÃBˆÛÛœÝ^T˜][ÈHY™™XÝ]™T^HÈX]›X^
+K[X[™ÙYZÛUØYÙJNÃBˆÛÛœÝ›ÛQØ\HÓÓ•PÕÔ“ÓWÓU‘SÛÙ™™\‹œÜ]XY›ÛWHHÓÓ•PÕÔ“ÓWÓU‘SÙ[X[™œÜ]XY›ÛWNÃBˆÛÛœÝ\›QØ\HÙ™™\‹žYX\œÈH[X[™žYX\œÎÃBˆÛÛœÝ^TØÛÜ™HHX]›X^
+MMKX]›Z[ŠŒ‹
+^T˜][ÈHJH
+ˆL
+JNÃBˆÛÛœÝ›ÛTØÛÜ™HH›ÛQØ\HÈ›ÛQØ\
+ˆHˆ›ÛQØ\
+ˆMÃBˆÛÛœÝ\›TØÛÜ™HH\›QØ\HÈX]›Z[Š\›QØ\
+ˆŠHˆ\›QØ\
+ˆNÃBˆÛÛœÝ\œÛÛ˜[]TØÛÜ™HH^Y\‹œ\œÛÛ˜[]HOOH•X[KYš\œÝˆÈˆ^Y\‹œ\œÛÛ˜[]HOOH”›Ù™\ÜÚ[Û˜[ˆÈÈˆ^Y\‹œ\œÛÛ˜[]HOOH“˜]\˜[XY\ˆˆÈˆˆ^Y\‹œ\œÛÛ˜[]HOOH[Xš][Ý\ÈˆÈMHˆ^Y\‹œ\œÛÛ˜[]HOOH‘šY\žHˆÈLˆˆÃBˆÛÛœÝÚ[[™Û™\ÜÈHX]›X^
+X]›Z[ŠLX]œ›Ý[™
+Ž
+È^TØÛÜ™H
+È›ÛTØÛÜ™H
+È\›TØÛÜ™H
+È\œÛÛ˜[]TØÛÜ™JJJNÃBˆYˆ
+^T˜][ÈŽÚ[[™Û™\ÜÈŒ
+HÃBˆYˆ
+^T˜][ÈMH	‰ˆ›ÛQØ\LJH™]\›ˆÈØ\™Y\‹Ý]\Îˆœ™Z™XÝY‹Y\ÜØYÙNˆ^Y\‹›˜[YH
+Èˆ[™Z\ˆ™\™\Ù[]]™H™Z™XÝH\œÛÛ˜[\›\ËˆˆNÃBˆÛÛœÝÛÝ[\“Ù™™\Žˆ^Y\•˜[œÙ™\“Ù™™\ˆHÃBˆ‹‹›Ù™™\‹BˆÙYZÛUØYÙNˆX]›X^
+[X[™ÙYZÛUØYÙKÙ™™\‹ÙYZÛUØYÙJKBˆYX\œÎˆ\›QØ\È[X[™žYX\œÈˆÙ™™\‹žYX\œËBˆÜ]XY›ÛNˆ›ÛQØ\È[X[™œÜ]XY›ÛHˆÙ™™\‹œÜ]XY›ÛKBˆÚYÛš[™Ð›Û\ÎˆX]›X^
+[X[™œÚYÛš[™Ð›Û\ËÙ™™\‹œÚYÛš[™Ð›Û\ÊKBˆNÃBˆ™]\›ˆÈØ\™Y\‹Ý]\Îˆ˜ÛÝ[\™Y‹ÛÝ[\“Ù™™\‹Y\ÜØYÙNˆ^Y\‹›˜[YH
+È‰ÜÈ™\™\Ù[]]™HÛÝ[\ˆÚ][\›Ý™Y^KÛÛ˜XÝ[™ÝÜˆÜ]XYÝ]\ËˆˆNÃBˆCBƒBˆÛÛœÝ™^H^T^Y\ŠØ\™Y\‹^Y\’YÙ™™\‹™™YKÙ™™\ŠNÃBˆYˆ
+™^OOHØ\™Y\ŠH™]\›ˆÈØ\™Y\‹Ý]\Îˆœ™Z™XÝY‹Y\ÜØYÙNˆ•H˜[œÙ™\ˆÛÝ[›Ý™HÛÛ\]YÚ]HÛX‰ÜÈ]˜Z[X›H[™ËˆˆNÃBˆ™]\›ˆÈØ\™Y\Žˆ™^Ý]\Îˆ˜XØÙ\Y‹Y\ÜØYÙNˆ^Y\‹›˜[YH
+ÈˆYÜ™Y\ÈH[Ý™HÈˆ
+ÈÛX‹›˜[YH
+ÈˆÛˆHˆ
+ÈÙ™™\‹žYX\œÈ
+È‹^YX\ˆX[ˆˆNÃBŸCBƒB™^Ü[˜Ý[ÛˆØ[“Ü[ÛÛ˜XÝ[ÜÊØ\™Y\ŽˆØ\™Y\‹^Y\’YˆÝš[™ÊHÃBˆÛÛœÝ^Y\ˆHØ\™Y\‹œ^Y\œË™š[™
+
+][JHOˆ][KšYOOH^Y\’Y	‰ˆ][K˜ÛX’YOOHØ\™Y\‹˜ÛX’Y
+NÃBˆ™]\›ˆ›ÛÛX[Š^Y\ˆ	‰ˆ^Y\‹˜YÙHHMˆ	‰ˆJ^Y\‹›\ÝÛÛ˜XÝ[ÔÙX\ÛÛˆOOHØ\™Y\‹œÙX\ÛÛˆ	‰ˆØ\™Y\‹œ›Ý[™H
+^Y\‹›\ÝÛÛ˜XÝ[Ô›Ý[™ÏÈØ\™Y\‹œ›Ý[™
+HÊJNÃBŸCBƒB™[˜Ý[ÛˆXZÙT^Y\ÛÛ˜XÝ\›\ÊÛX’YˆÝš[™ËÙX\ÛÛŽˆ[X™\‹Ù™™\Žˆ^Y\ÛÛ˜XÝÙ™™\ŠNˆ^Y\ÛÛ˜XÝ\›\ÈÃBˆ™]\›ˆÃBˆÛX’YBˆÚYÛ™YÙX\ÛÛŽˆÙX\ÛÛ‹BˆÞX[TZY›ÝYÚÙX\ÛÛŽˆÙX\ÛÛˆHKBˆYÙ[™YNˆÙ™™\‹˜YÙ[™YHÏÈBˆ\X\˜[˜ÙP›Û\ÎˆÙ™™\‹˜\X\˜[˜ÙP›Û\ÈÏÈBˆÛØ[›Û\ÎˆÙ™™\‹™ÛØ[›Û\ÈÏÈBˆ\ÜÚ\Ý›Û\ÎˆÙ™™\‹˜\ÜÚ\Ý›Û\ÈÏÈBˆÛX[”ÚY]›Û\ÎˆÙ™™\‹˜ÛX[”ÚY]›Û\ÈÏÈBˆÞX[P›Û\ÎˆÙ™™\‹›ÞX[P›Û\ÈÏÈBˆ[›X[ØYÙTš\ÙT\˜Ù[ˆÙ™™\‹˜[›X[ØYÙTš\ÙT\˜Ù[ÏÈBˆ™[YØ][Û•ØYÙQ›Ü\˜Ù[ˆÙ™™\‹œ™[YØ][Û•ØYÙQ›Ü\˜Ù[ÏÈBˆ™[X\ÙPÛ]\ÙNˆÙ™™\‹œ™[X\ÙPÛ]\ÙHÏÈBˆNÃBŸCBƒB™^Ü[˜Ý[Ûˆ™YÛÝX]T^Y\ÛÛ˜XÝ
+Ø\™Y\ŽˆØ\™Y\‹^Y\’YˆÝš[™ËÙ™™\Žˆ^Y\ÛÛ˜XÝÙ™™\ŠNˆ^Y\ÛÛ˜XÝ™YÛÝX][ÛˆÃBˆÛÛœÝ^Y\ˆHØ\™Y\‹œ^Y\œË™š[™
+
+][JHOˆ][KšYOOH^Y\’Y	‰ˆ][K˜ÛX’YOOHØ\™Y\‹˜ÛX’Y	‰ˆ][K˜YÙHHMŠNÃBˆÛÛœÝ[X[™HÙ]ÛÛ˜XÝ[X[™
+Ø\™Y\‹^Y\’Y
+NÃBˆÛÛœÝ[Û™^U\›\ÈHÛÙ™™\‹˜YÙ[™YHÏÈÙ™™\‹˜\X\˜[˜ÙP›Û\ÈÏÈÙ™™\‹™ÛØ[›Û\ÈÏÈÙ™™\‹˜\ÜÚ\Ý›Û\ÈÏÈÙ™™\‹˜ÛX[”ÚY]›Û\ÈÏÈÙ™™\‹›ÞX[P›Û\ÈÏÈÙ™™\‹œ™[X\ÙPÛ]\ÙHÏÈNÃBˆYˆ
+\^Y\ˆY[X[™VÈ”›ÜÜXÝ‹”›Ý][Ûˆ‹‘š\œÝX[H‹’[\Ü[‹”Ý\ˆ—Kš[˜ÛY\ÊÙ™™\‹œÜ]XY›ÛJCBˆS[X™\‹š\Ñš[š]JÙ™™\‹ÙYZÛUØYÙJHÙ™™\‹ÙYZÛUØYÙHLS[X™\‹š\Ò[YÙ\ŠÙ™™\‹žYX\œÊHÙ™™\‹žYX\œÈHÙ™™\‹žYX\œÈˆCBˆS[X™\‹š\Ñš[š]JÙ™™\‹œÚYÛš[™Ð›Û\ÊHÙ™™\‹œÚYÛš[™Ð›Û\È[Û™^U\›\ËœÛÛYJ
+[[Ý[
+HOˆS[X™\‹š\ÔØY™R[YÙ\Š[[Ý[
+H[[Ý[[[Ý[ˆLÌÌ
+CBˆS[X™\‹š\Ò[YÙ\ŠÙ™™\‹˜[›X[ØYÙTš\ÙT\˜Ù[ÏÈ
+H
+Ù™™\‹˜[›X[ØYÙTš\ÙT\˜Ù[ÏÈ
+H
+Ù™™\‹˜[›X[ØYÙTš\ÙT\˜Ù[ÏÈ
+HˆMCBˆS[X™\‹š\Ò[YÙ\ŠÙ™™\‹œ™[YØ][Û•ØYÙQ›Ü\˜Ù[ÏÈ
+H
+Ù™™\‹œ™[YØ][Û•ØYÙQ›Ü\˜Ù[ÏÈ
+H
+Ù™™\‹œ™[YØ][Û•ØYÙQ›Ü\˜Ù[ÏÈ
+HˆL
+HÃBˆ™]\›ˆÈØ\™Y\‹XØÙ\Yˆ˜[ÙKÚ[[™Û™\ÜÎˆY\ÜØYÙNˆ•HÙ™™\ˆ™YYÈ˜[YØYÙ\ËÛÛ˜XÝ\›\Ë›Û\Ù\È[™™YHÛ]\Ù\ËˆˆNÃBˆCBˆYˆ
+XØ[“Ü[ÛÛ˜XÝ[ÜÊØ\™Y\‹^Y\’Y
+JHÃBˆ™]\›ˆÈØ\™Y\‹XØÙ\Yˆ˜[ÙKÚ[[™Û™\ÜÎˆY\ÜØYÙNˆ	Ü^Y\‹›˜[Y_H\È\ÚÙY›Üˆ[YHY\ˆH\ÝYY][™Ëˆ™]\›ˆY\ˆ™YHX]Ú^\Ë˜NÃBˆCBˆÛÛœÝÛXˆHÙ]ÛXŠØ\™Y\ŠNÃBˆÛÛœÝ[[YYX]Q™Y\ÈHÙ™™\‹œÚYÛš[™Ð›Û\È
+È
+Ù™™\‹˜YÙ[™YHÏÈ
+NÃBˆYˆ
+[[YYX]Q™Y\ÈˆÛX‹˜˜[[˜ÙJHÃBˆ™]\›ˆÈØ\™Y\‹XØÙ\Yˆ˜[ÙKÚ[[™Û™\ÜÎˆY\ÜØYÙNˆHÛXˆØ[››ÝÛÝ™\ˆH	Ù›Ü›X][Û™^J[[YYX]Q™Y\ËYJ_HÚYÛš[™È[™YÙ[™Y\Èœ›ÛH]ÈÝ\œ™[˜[[˜ÙK˜NÃBˆCBƒBˆÛÛœÝY™™XÝ]™UÙYZÛT^HHÙ™™\‹ÙYZÛUØYÙH
+ÈÙ™™\‹œÚYÛš[™Ð›Û\ÈÈX]›X^
+L‹Ù™™\‹žYX\œÈ
+ˆLŠNÃBˆÛÛœÝ^T˜][ÈHY™™XÝ]™UÙYZÛT^HÈX]›X^
+K[X[™ÙYZÛUØYÙJNÃBˆÛÛœÝ›ÛQØ\HÓÓ•PÕÔ“ÓWÓU‘SÛÙ™™\‹œÜ]XY›ÛWHHÓÓ•PÕÔ“ÓWÓU‘SÙ[X[™œÜ]XY›ÛWNÃBˆÛÛœÝ\›QØ\HÙ™™\‹žYX\œÈH[X[™žYX\œÎÃBˆÛÛœÝ^TØÛÜ™HHX]›X^
+MMKX]›Z[ŠŒ‹
+^T˜][ÈHJH
+ˆL
+JNÃBˆÛÛœÝ›ÛTØÛÜ™HH›ÛQØ\HÈ›ÛQØ\
+ˆLˆ›ÛQØ\
+ˆMNÃBˆÛÛœÝ\›TØÛÜ™HH\›QØ\HÈX]›Z[Š\›QØ\
+ˆ
+^Y\‹˜YÙHˆÌHÈLÈˆŠJHˆ\›QØ\
+ˆNÃBˆÛÛœÝ˜\ÜØÛÜ™HH
+
+^Y\‹›X[˜YÙ\”˜\ÜÏÈN
+HHMJH
+ˆŒNÃBˆÛÛœÝ™[][ÛœÚ\\ÝÜžTØÛÜ™HH
+Ù]^Y\”™[][ÛœÚ\Y[[ÜžJØ\™Y\‹^Y\’Y
+K\ÝHL
+H
+ˆŒMÃBˆÛÛœÝ\œÛÛ˜[]TØÛÜ™HH^Y\‹œ\œÛÛ˜[]HOOH•X[KYš\œÝˆÈˆ^Y\‹œ\œÛÛ˜[]HOOH”›Ù™\ÜÚ[Û˜[ˆÈÈˆ^Y\‹œ\œÛÛ˜[]HOOH“˜]\˜[XY\ˆˆÈˆˆ^Y\‹œ\œÛÛ˜[]HOOH[Xš][Ý\ÈˆÈMHˆ^Y\‹œ\œÛÛ˜[]HOOH‘šY\žHˆÈLˆˆÃBˆÛÛœÝYÙ[ØÛÜ™HHX]›X^
+NX]›Z[Š
+
+Ù™™\‹˜YÙ[™YHÏÈ
+HH[X[™˜YÙ[™YHJHÈX]›X^
+K[X[™˜YÙ[™YHJH
+ˆ
+JNÃBˆÛÛœÝÛ]\ÙTØÛÜ™HHX]›X^
+NX]›Z[Š
+Ù™™\‹˜[›X[ØYÙTš\ÙT\˜Ù[ÏÈ
+H
+ˆÈ
+È
+Ù™™\‹œ™[X\ÙPÛ]\ÙHÈÈˆ
+HH
+Ù™™\‹œ™[YØ][Û•ØYÙQ›Ü\˜Ù[ÏÈ
+H
+ˆŒŠJNÃBˆÛÛœÝÚ[[™Û™\ÜÈHX]›X^
+X]›Z[ŠLX]œ›Ý[™
+È
+È^TØÛÜ™H
+È›ÛTØÛÜ™H
+È\›TØÛÜ™H
+È˜\ÜØÛÜ™H
+È™[][ÛœÚ\\ÝÜžTØÛÜ™H
+È\œÛÛ˜[]TØÛÜ™H
+ÈYÙ[ØÛÜ™H
+ÈÛ]\ÙTØÛÜ™JJJNÃBˆÛÛœÝXØÙ\YH^T˜][ÈHŽ	‰ˆÚ[[™Û™\ÜÈHŒÃBˆÛÛœÝ™^HÝXÝ\™YÛÛ™JØ\™Y\ŠNÃBˆÛÛœÝ™^^Y\ˆH™^œ^Y\œË™š[™
+
+][JHOˆ][KšYOOH^Y\’Y
+HNÃBˆÛÛœÝ™^ÛXˆHÙ]ÛXŠ™^
+NÃBˆYˆ
+XØÙ\Y
+HÃBˆ™^^Y\‹ØYÙHHX]œ›Ý[™
+Ù™™\‹ÙYZÛUØYÙHÈL
+H
+ˆLÃBˆ™^^Y\‹˜ÛÛ˜XÝYX\œÈHÙ™™\‹žYX\œÎÃBˆ™^^Y\‹˜ÛÛ˜XÝ›ÛHHÙ™™\‹œÜ]XY›ÛNÃBˆ™^^Y\‹˜ÛÛ˜XÝ\›\ÈHXZÙT^Y\ÛÛ˜XÝ\›\Ê™^ÛX‹šY™^œÙX\ÛÛ‹Ù™™\ŠNÃBˆ™^^Y\‹›[Ü˜[HHX]›Z[ŠL™^^Y\‹›[Ü˜[H
+ÈJNÃBˆ™^^Y\‹›X[˜YÙ\”˜\ÜHX]›Z[ŠL
+™^^Y\‹›X[˜YÙ\”˜\ÜÏÈN
+H
+ÈŠNÃBˆ[]H™^^Y\‹›\ÝÛÛ˜XÝ[ÔÙX\ÛÛŽÃBˆ[]H™^^Y\‹›\ÝÛÛ˜XÝ[Ô›Ý[™ÃBˆ™^ÛX‹˜˜[[˜ÙHOH[[YYX]Q™Y\ÎÃBˆYˆ
+Ù™™\‹œÚYÛš[™Ð›Û\Èˆ
+H™^™š[˜[˜ÙK[œÚY
+È]Nˆ•Ù^H‹X™[ˆÛÛ˜XÝÚYÛš[™È›Û\È0­È	Û™^^Y\‹›˜[Y_X[[Ý[ˆ[Ù™™\‹œÚYÛš[™Ð›Û\ÈJNÃBˆYˆ
+
+Ù™™\‹˜YÙ[™YHÏÈ
+Hˆ
+H™^™š[˜[˜ÙK[œÚY
+È]Nˆ•Ù^H‹X™[ˆYÙ[™YH0­È	Û™^^Y\‹›˜[Y_X[[Ý[ˆJÙ™™\‹˜YÙ[™YHÏÈ
+HJNÃBˆÛÛœÝ\›\ÈH™^^Y\‹˜ÛÛ˜XÝ\›\ÎÃBˆÛÛœÝ›Û\Õ^HÃBˆ\›\Ë˜\X\˜[˜ÙP›Û\ÈÈ	Ù›Ü›X][Û™^J\›\Ë˜\X\˜[˜ÙP›Û\ËYJ_H\ˆ\X\˜[˜ÙXˆˆ‹Bˆ\›\Ë™ÛØ[›Û\ÈÈ	Ù›Ü›X][Û™^J\›\Ë™ÛØ[›Û\ËYJ_H\ˆÛØ[ˆˆ‹Bˆ\›\Ë˜\ÜÚ\Ý›Û\ÈÈ	Ù›Ü›X][Û™^J\›\Ë˜\ÜÚ\Ý›Û\ËYJ_H\ˆ\ÜÚ\Ýˆˆ‹Bˆ\›\Ë˜ÛX[”ÚY]›Û\ÈÈ	Ù›Ü›X][Û™^J\›\Ë˜ÛX[”ÚY]›Û\ËYJ_H\ˆÛX[ˆÚY]ˆˆ‹BˆK™š[\Š›ÛÛX[ŠKš›Ú[Š‹ŠNÃBˆ™^›™]ÜË[œÚY
+ÈYˆ^Y\‹XÛÛ˜XÝIÜ^Y\’YKIÛ™^œÙX\ÛÛŸKIÛ™^œ›Ý[™X]Nˆ•Ù^H‹XY[™Nˆ	Û™^^Y\‹›˜[Y_HÛÛ[Z]ÈÈ	Û™^ÛX‹›˜[Y_X›ÙNˆ	Û™^^Y\‹›˜[Y_HÚYÛœÈ›Üˆ	ÛÙ™™\‹žYX\œßHYX\‰ÛÙ™™\‹žYX\œÈOOHHÈˆˆˆœÈŸHÛˆ	Ù›Ü›X][Û™^J™^^Y\‹ØYÙKYJ_H\ˆÙYZÈ\ÈH	ÛÙ™™\‹œÜ]XY›ÛKÓÝÙ\Ø\ÙJ
+_KˆHÚYÛš[™È›Û\È\È	Ù›Ü›X][Û™^JÙ™™\‹œÚYÛš[™Ð›Û\ËYJ_NÈHYÙ[™XÙZ]™\È	Ù›Ü›X][Û™^JÙ™™\‹˜YÙ[™YHÏÈYJ_Kˆ	Ø›Û\Õ^È\™›Ü›X[˜ÙH›Û\Ù\Îˆ	Ø›Û\Õ^K˜ˆ“›È\™›Ü›X[˜ÙH›Û\Ù\È\™H]XÚYˆŸH	Ý\›\Ë˜[›X[ØYÙTš\ÙT\˜Ù[ÈØYÙ\Èš\ÙHžH	Ý\›\Ë˜[›X[ØYÙTš\ÙT\˜Ù[IHXXÚÙX\ÛÛ‹˜ˆ•\™H\È›ÈØÚY[Y[›X[ØYÙHš\ÙKˆŸH	Ý\›\Ëœ™[X\ÙPÛ]\ÙHÈH^Y\ˆ\ÈH	Ù›Ü›X][Û™^J\›\Ëœ™[X\ÙPÛ]\ÙKYJ_H™[X\ÙHÛ]\ÙK˜ˆ•\™H\È›È™[X\ÙHÛ]\ÙKˆŸX\Nˆ˜ÛXˆˆJNÃBˆY™[][ÛœÚ\Y[[ÜžQ]™[
+™^ÈÝXš™XÝ\Nˆ”^Y\ˆ‹ÝXš™XÝYˆ™^^Y\‹šYÝXš™XÝ˜[YNˆ™^^Y\‹›˜[YK[\˜XÝ[ÛŽˆÛÛ˜XÝ‹Ý]ÛÛYNˆXØÙ\Y‹\Ý[Nˆ‹]Z[ˆ	Û™^^Y\‹›˜[Y_HXØÙ\YH	ÛÙ™™\‹žYX\œßK^YX\ˆ	ÛÙ™™\‹œÜ]XY›ÛKÓÝÙ\Ø\ÙJ
+_HÛÛ˜XÝY\ˆ™YÛÝX][ÛœÈÚ]	Û™^›X[˜YÙ\ŸK˜JNÃBˆ™^›™]ÜÈH™^›™]ÜËœÛXÙJŽ
+NÃBˆ™]\›ˆÈØ\™Y\Žˆ™^XØÙ\YˆYKÚ[[™Û™\ÜËY\ÜØYÙNˆ	Ü^Y\‹›˜[Y_HXØÙ\È	ÛÙ™™\‹žYX\œßHYX\‰ÛÙ™™\‹žYX\œÈOOHHÈˆˆˆœÈŸH]	Ù›Ü›X][Û™^J™^^Y\‹ØYÙKYJ_H\ˆÙYZÈ\ÈH	ÛÙ™™\‹œÜ]XY›ÛKÓÝÙ\Ø\ÙJ
+_K˜NÃBˆCBƒBˆ™^^Y\‹›[Ü˜[HHX]›X^
+MK™^^Y\‹›[Ü˜[HH
+Ú[[™Û™\ÜÈÈˆŠJNÃBˆ™^^Y\‹›X[˜YÙ\”˜\ÜHX]›X^
+
+™^^Y\‹›X[˜YÙ\”˜\ÜÏÈN
+HH
+Ú[[™Û™\ÜÈÈHˆÊJNÃBˆ™^^Y\‹›\ÝÛÛ˜XÝ[ÔÙX\ÛÛˆH™^œÙX\ÛÛŽÃBˆ™^^Y\‹›\ÝÛÛ˜XÝ[Ô›Ý[™H™^œ›Ý[™ÃBˆÛÛœÝ™X\ÛÛˆH›ÛQØ\BˆÈ^HØ[]X\ÝH	Ù[X[™œÜ]XY›ÛKÓÝÙ\Ø\ÙJ
+_HÜ]XY›ÛK˜BˆˆÙ™™\‹žYX\œÈ[X[™žYX\œÃBˆÈ^HØ[HÛÛ˜XÝÛÜÙ\ˆÈ	Ù[X[™žYX\œßHYX\œË˜Bˆˆ
+Ù™™\‹˜YÙ[™YHÏÈ
+H[X[™˜YÙ[™YHCBˆÈZ\ˆ™\™\Ù[]]™HØ[È[ˆYÙ[™YHÙˆ	Ù›Ü›X][Û™^J[X[™˜YÙ[™YHKYJ_K˜Bˆˆ^H\™HÙYZÚ[™È]X\Ý	Ù›Ü›X][Û™^J[X[™ÙYZÛUØYÙKYJ_H\ˆÙYZËÚ]H	Ù›Ü›X][Û™^J[X[™œÚYÛš[™Ð›Û\ËYJ_HÚYÛš[™È›Û\Ë˜ÃBˆ™^›™]ÜË[œÚY
+ÈYˆÛÛ˜XÝ][ÜËIÜ^Y\’YKIÛ™^œÙX\ÛÛŸKIÛ™^œ›Ý[™X]Nˆ•Ù^H‹XY[™NˆÛÛ˜XÝ[ÜÈÝ[Ú]	Ü^Y\‹›˜[Y_X›ÙNˆ	Ü^Y\‹›˜[Y_H\È\›™YÝÛˆHÝ\œ™[›ÜÜØ[ˆ	Ü™X\ÛÛŸHH^Y\ˆØ[È[YH™Y›Ü™H[›Ý\ˆYY][™Ë˜\Nˆœ™\ÜÈˆJNÃBˆY™[][ÛœÚ\Y[[ÜžQ]™[
+™^ÈÝXš™XÝ\Nˆ”^Y\ˆ‹ÝXš™XÝYˆ™^^Y\‹šYÝXš™XÝ˜[YNˆ™^^Y\‹›˜[YK[\˜XÝ[ÛŽˆÛÛ˜XÝ‹Ý]ÛÛYNˆ”™Z™XÝY‹\Ý[NˆLË]Z[ˆ	Û™^^Y\‹›˜[Y_H™Z™XÝYHÛÛ˜XÝÙ™™\ˆœ›ÛH	Û™^›X[˜YÙ\ŸKˆ	Ü™X\ÛÛŸXJNÃBˆ™^›™]ÜÈH™^›™]ÜËœÛXÙJŽ
+NÃBˆ™]\›ˆÈØ\™Y\Žˆ™^XØÙ\Yˆ˜[ÙKÚ[[™Û™\ÜËY\ÜØYÙNˆ	Ü^Y\‹›˜[Y_H\›œÈÝÛˆHÙ™™\‹ˆ	Ü™X\ÛÛŸHØZ]™YHX]Ú^\È™Y›Ü™H™[Ü[š[™È[ÜË˜NÃBŸCBƒB™^Ü[˜Ý[Ûˆ™[™]ÐÛÛ˜XÝ
+Ø\™Y\ŽˆØ\™Y\‹^Y\’YˆÝš[™ÊHÃBˆÛÛœÝ[X[™HÙ]ÛÛ˜XÝ[X[™
+Ø\™Y\‹^Y\’Y
+NÃBˆYˆ
+Y[X[™
+H™]\›ˆØ\™Y\ŽÃBˆ™]\›ˆ™YÛÝX]T^Y\ÛÛ˜XÝ
+Ø\™Y\‹^Y\’Y[X[™
+K˜Ø\™Y\ŽÃBŸCBƒB™^Ü[˜Ý[ÛˆÜÛœÛÜ”›ÜÜØ[
+Ø\™Y\ŽˆØ\™Y\ŠHÃBˆÛÛœÝ™^HÝXÝ\™YÛÛ™JØ\™Y\ŠNÃBˆÛÛœÝÛXˆHÙ]ÛXŠ™^
+NÃBˆÛÛœÝÛÛ\[šY\ÈHÈ“[Üœ›ÝÈÛÜšÜÈ‹“[Y[ˆ[Øš[H‹Ü›ÝÛÙ[[œÝ\˜[˜ÙH‹“›ÜÝ\ˆ[™\™ÞH‹\Ý\›Ûˆ[ÝÜœÈ‹›YZ]™[ˆ˜[šÈ‹ÛÜ\›[™H˜]™[‹‘]™\™Ü™Y[ˆ›ÛÙÈ‹‘›Ý[™žHÛÝY‹‘Ü˜[š]H[XÛÛH‹’\˜›Üˆ	ˆX]‹’[š\\ˆ]]XÈ‹’Ù\Ý™[ÜÜÝÙX\ˆ‹“\šÜÜ\ˆÝ[È‹“Y\šYX[ˆ[Øš[]H‹”™YÛÛÙœ™]Ú[™È—NÃBˆÛÛœÝÛÝÎˆÜÛœÛÜ”ÛÝ×HHÈœÚ\‹œÝY][H‹˜›Ø\™È‹˜Z[š[™È‹˜XØY[^H—NÃBˆÛÛœÝÙYYH™^œÙX\ÛÛˆ
+ˆLH
+È™^œ›Ý[™
+ˆÈ
+È™^›™]ÜË›[™ÝÃBˆÛÛœÝÛÛ[Y\˜ÚX[\YHÙ]™\ÜÛœÚXš[]QY™™XÝÊ™^
+K˜ÛÛ[Y\˜ÚX[\YÃBˆÛX‹œÜÛœÛÜ“Ù™™\œÈH\œ˜^K™œ›ÛJÈ[™ÝˆHK
+Ë[™^
+HOˆÃBˆÛÛœÝÛÝHÛÝÖÚ[™^NÃBˆÛÛœÝÛÛ\[žHHÛÛ\[šY\ÖÊÙYY
+È[™^
+ˆÊH	HÛÛ\[šY\Ë›[™ÝNÃBˆÛÛœÝ][\Y\ˆHÛÝOOHœÚ\ˆÈNˆÛÝOOHœÝY][HˆÈMLˆÛÝOOH˜›Ø\™ÈˆÈLˆLÃBˆÛÛœÝ[›X[HX]œ›Ý[™
+
+ÛX‹œ™\]][Ûˆ
+ˆ
+][\Y\ˆ
+È™^œÙX\ÛÛˆ
+ˆN
+H
+ˆ
+Žˆ
+È[™^
+ˆŒ
+H
+ˆ
+H
+ÈÛÛ[Y\˜ÚX[\Y
+JHÈL
+H
+ˆLÃBˆÛÛœÝYX\œÈHH
+È
+
+ÙYY
+È[™^
+H	H
+NÃBˆ™]\›ˆÈYˆÙ™™\‹IÛ™^œÙX\ÛÛŸKIÜÙYYKIÚ[™^XÛÛ\[žKÛÝ[›X[YX\œËÚYÛš[™Ð›Û\ÎˆX]œ›Ý[™
+[›X[
+ˆ
+ŒLˆ
+È
+[™^	HÊH
+ˆŒ
+JHNÃBˆJNÃBˆÛÛœÝXYHÛX‹œÜÛœÛÜ“Ù™™\œÖÌNÃBˆÛX‹œÜÛœÛÜ“Ù™™\ˆHÈ˜[YNˆXY˜ÛÛ\[žK[›X[ˆXY˜[›X[NÃBˆ™]\›ˆ™^ÃBŸCBƒB™^Ü[˜Ý[ÛˆXØÙ\ÜÛœÛÜŠØ\™Y\ŽˆØ\™Y\‹Ù™™\’YÎˆÝš[™ÊHÃBˆÛÛœÝ™^HÝXÝ\™YÛÛ™JØ\™Y\ŠNÃBˆÛÛœÝÛXˆHÙ]ÛXŠ™^
+NÃBˆÛÛœÝÙ™™\ˆHÛX‹œÜÛœÛÜ“Ù™™\œÏË™š[™
+
+][JHOˆ][KšYOOHÙ™™\’Y
+HÏÈÛX‹œÜÛœÛÜ“Ù™™\œÏË–ÌNÃBˆYˆ
+[Ù™™\ˆ	‰ˆXÛX‹œÜÛœÛÜ“Ù™™\ŠH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝXØÙ\YHÙ™™\ˆÏÈÈYˆYØXÞKIÑ]K››ÝÊ
+_XÛÛ\[žNˆÛX‹œÜÛœÛÜ“Ù™™\ˆK›˜[YKÛÝˆœÚ\ˆ\ÈÜÛœÛÜ”ÛÝ[›X[ˆÛX‹œÜÛœÛÜ“Ù™™\ˆK˜[›X[YX\œÎˆ‹ÚYÛš[™Ð›Û\ÎˆNÃBˆÛX‹œÜÛœÛÜÛÛ˜XÝÈH
+ÛX‹œÜÛœÛÜÛÛ˜XÝÈÏÈ×JK™š[\Š
+ÛÛ˜XÝ
+HOˆÛÛ˜XÝœÛÝOOHXØÙ\YœÛÝ
+NÃBˆÛX‹œÜÛœÛÜÛÛ˜XÝËœ\Ú
+ÈYˆÛÛ˜XÝIØXØÙ\YšYXÛÛ\[žNˆXØÙ\Y˜ÛÛ\[žKÛÝˆXØÙ\YœÛÝ[›X[ˆXØÙ\Y˜[›X[YX\œÔ™[XZ[š[™ÎˆXØÙ\YžYX\œËÚYÛ™YÙX\ÛÛŽˆ™^œÙX\ÛÛˆJNÃBˆYˆ
+XØÙ\YœÛÝOOHœÚ\ŠHÃBˆÛX‹œÜÛœÛÜˆHXØÙ\Y˜ÛÛ\[žNÃBˆÛX‹œÜÛœÛÜ[›X[HXØÙ\Y˜[›X[ÃBˆCBˆÛX‹˜˜[[˜ÙH
+ÏHXØÙ\YœÚYÛš[™Ð›Û\ÎÃBˆ™^™š[˜[˜ÙK[œÚY
+È]Nˆ•Ù^H‹X™[ˆ	ØXØÙ\YœÛÝHÜÛœÛÜœÚ\ÚYÛš[™È›Û\È0­È	ØXØÙ\Y˜ÛÛ\[ž_X[[Ý[ˆXØÙ\YœÚYÛš[™Ð›Û\ÈJNÃBˆÛX‹œÜÛœÛÜ“Ù™™\œÈH
+ÛX‹œÜÛœÛÜ“Ù™™\œÈÏÈ×JK™š[\Š
+][JHOˆ][KšYOOHXØÙ\YšY
+NÃBˆÛX‹œÜÛœÛÜ“Ù™™\ˆH[ÃBˆ™]\›ˆ™^ÃBŸCBƒB™[˜Ý[Ûˆ\Ð›Ø\™›ÛJ›ÛNˆÝY™”›ÛJHÃBˆ™]\›ˆ›ÛHOOHÚZ\œ\œÛÛˆˆ›ÛHOOH”ÜÜ[™È\™XÝÜˆˆ›ÛHOOH‘š[˜[˜ÙH\™XÝÜˆˆ›ÛHOOH”Ý\Ü\ˆ\™XÝÜˆŽÃBŸCBƒB™[˜Ý[Ûˆ™\ÜÛœÚXš[]T[ÜJÛXŽˆÛXŠHÃBˆ™]\›ˆË‹‹ŠÛX‹œÝY™ˆÏÈ×JK‹‹ŠÛX‹˜›Ø\™ÏÈ×JWNÃBŸCBƒB™[˜Ý[ÛˆY˜][ÛX”™\ÜÛœÚXš[]Y\ÊÝY™ŽˆÝY™“Y[X™\–×HH×K›Ø\™ˆÝY™“Y[X™\–×HH×JNˆÛX”™\ÜÛœÚXš[]Y\ÈÃBˆÛÛœÝ[ÜHHË‹‹œÝY™‹‹‹˜›Ø\™NÃBˆ™]\›ˆØš™XÝ™œ›ÛQ[šY\ÊÓP—Ô‘TÔÓ”ÒP’SUWÑQ’S’USÓ”Ë›X\
+
+Yš[š][ÛŠHOˆÃBˆÛÛœÝ™\ÝH[ÜK™š[\Š
+\œÛÛŠHOˆYš[š][Û‹œ›Û\Ëš[˜ÛY\Ê\œÛÛ‹œ›ÛJJKœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆÙXÛÛ™˜Xš[]HHš\œÝ˜Xš[]JVÌNÃBˆ™]\›ˆÙYš[š][Û‹šY™\ÝËšYÏÈ[NÃBˆJJH\ÈÛX”™\ÜÛœÚXš[]Y\ÎÃBŸCBƒB™[˜Ý[Ûˆ[œÝ\™PÛX”™\ÜÛœÚXš[]Y\ÊÛXŽˆÛXŠHÃBˆÛÛœÝ[ÜHH™\ÜÛœÚXš[]T[ÜJÛXŠNÃBˆYˆ
+XÛX‹œ™\ÜÛœÚXš[]Y\È\[ÙˆÛX‹œ™\ÜÛœÚXš[]Y\ÈOOH›Øš™XÝˆ\œ˜^Kš\Ð\œ˜^JÛX‹œ™\ÜÛœÚXš[]Y\ÊJHÃBˆÛX‹œ™\ÜÛœÚXš[]Y\ÈHY˜][ÛX”™\ÜÛœÚXš[]Y\ÊÛX‹œÝY™‹ÛX‹˜›Ø\™
+NÃBˆCBˆ›Üˆ
+ÛÛœÝYš[š][ÛˆÙˆÓP—Ô‘TÔÓ”ÒP’SUWÑQ’S’USÓ”ÊHÃBˆYˆ
+SØš™XÝœ›ÝÝ\Kš\ÓÝÛ”›Ü\K˜Ø[
+ÛX‹œ™\ÜÛœÚXš[]Y\ËYš[š][Û‹šY
+JHÃBˆÛÛœÝ™\XÙ[Y[H[ÜK™š[\Š
+\œÛÛŠHOˆYš[š][Û‹œ›Û\Ëš[˜ÛY\Ê\œÛÛ‹œ›ÛJJKœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆÙXÛÛ™˜Xš[]HHš\œÝ˜Xš[]JVÌNÃBˆÛX‹œ™\ÜÛœÚXš[]Y\ÖÙYš[š][Û‹šYHH™\XÙ[Y[ËšYÏÈ[ÃBˆÛÛ[YNÃBˆCBˆÛÛœÝÝ\œ™[YHÛX‹œ™\ÜÛœÚXš[]Y\ÖÙYš[š][Û‹šYNÃBˆYˆ
+Ý\œ™[YOOH[
+HÛÛ[YNÃBˆÛÛœÝÝ\œ™[H[ÜK™š[™
+
+\œÛÛŠHOˆ\œÛÛ‹šYOOHÝ\œ™[Y	‰ˆYš[š][Û‹œ›Û\Ëš[˜ÛY\Ê\œÛÛ‹œ›ÛJJNÃBˆYˆ
+Ý\œ™[
+HÛÛ[YNÃBˆÛÛœÝ™\XÙ[Y[H[ÜK™š[\Š
+\œÛÛŠHOˆYš[š][Û‹œ›Û\Ëš[˜ÛY\Ê\œÛÛ‹œ›ÛJJKœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆÙXÛÛ™˜Xš[]HHš\œÝ˜Xš[]JVÌNÃBˆÛX‹œ™\ÜÛœÚXš[]Y\ÖÙYš[š][Û‹šYHH™\XÙ[Y[ËšYÏÈ[ÃBˆCBŸCBƒB™[˜Ý[Ûˆ™\ÜÛœÚXš[]SY[X™\ŠÛXŽˆÛX‹\™XNˆ™\ÜÛœÚXš[]P\™XJHÃBˆÛÛœÝYš[š][ÛˆHÓP—Ô‘TÔÓ”ÒP’SUWÑQ’S’USÓ”Ë™š[™
+
+][JHOˆ][KšYOOH\™XJHNÃBˆ™]\›ˆ™\ÜÛœÚXš[]T[ÜJÛXŠK™š[™
+
+\œÛÛŠHOˆ\œÛÛ‹šYOOHÛX‹œ™\ÜÛœÚXš[]Y\ÏË–Ø\™XWH	‰ˆYš[š][Û‹œ›Û\Ëš[˜ÛY\Ê\œÛÛ‹œ›ÛJJHÏÈ[ÃBŸCBƒB™[˜Ý[Ûˆ™\ÜÛœÚXš[]PXš[]JØ\™Y\ŽˆØ\™Y\‹\™XNˆ™\ÜÛœÚXš[]P\™XJHÃBˆÛÛœÝÛXˆHÙ]ÛXŠØ\™Y\ŠNÃBˆÛÛœÝ\œÛÛˆH™\ÜÛœÚXš[]SY[X™\ŠÛX‹\™XJNÃBˆYˆ
+\\œÛÛŠH™]\›ˆLÃBˆÛÛœÝÛÜšÛØYHØš™XÝ˜[Y\ÊÛX‹œ™\ÜÛœÚXš[]Y\ÈÏÈßJK™š[\Š
+\œÛÛ’Y
+HOˆ\œÛÛ’YOOH\œÛÛ‹šY
+K›[™ÝÃBˆ™]\›ˆX]›X^
+Œ\œÛÛ‹˜Xš[]HHX]›X^
+ÛÜšÛØYHJH
+ˆÊNÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]™\ÜÛœÚXš[]SÜ[ÛœÊØ\™Y\ŽˆØ\™Y\‹\™XNˆ™\ÜÛœÚXš[]P\™XJHÃBˆÛÛœÝYš[š][ÛˆHÓP—Ô‘TÔÓ”ÒP’SUWÑQ’S’USÓ”Ë™š[™
+
+][JHOˆ][KšYOOH\™XJHNÃBˆ™]\›ˆ™\ÜÛœÚXš[]T[ÜJÙ]ÛXŠØ\™Y\ŠJK™š[\Š
+\œÛÛŠHOˆYš[š][Û‹œ›Û\Ëš[˜ÛY\Ê\œÛÛ‹œ›ÛJJKœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆÙXÛÛ™˜Xš[]HHš\œÝ˜Xš[]JNÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]ÛX”™\ÜÛœÚXš[]Y\ÊØ\™Y\ŽˆØ\™Y\ŠHÃBˆÛÛœÝÛXˆHÙ]ÛXŠØ\™Y\ŠNÃBˆÛÛœÝYš[š][ÛœÈHÓP—Ô‘TÔÓ”ÒP’SUWÑQ’S’USÓ”ÎÃBˆ™]\›ˆYš[š][ÛœË›X\
+
+Yš[š][ÛŠHOˆÃBˆÛÛœÝ\ÜÚYÛ™YH™\ÜÛœÚXš[]SY[X™\ŠÛX‹Yš[š][Û‹šY
+NÃBˆÛÛœÝXš[]HH™\ÜÛœÚXš[]PXš[]JØ\™Y\‹Yš[š][Û‹šY
+NÃBˆÛÛœÝY™™XÝHYš[š][Û‹šYOOH›X]Ú™\\˜][ÛˆˆÈ\ÜÚ\Ý[[œÚYÚ	ØXš[]_KÌLBˆˆYš[š][Û‹šYOOH™š\œÝX[U˜Z[š[™ÈˆÈ	ÙÙ]™\ÜÛœÚXš[]U˜Z[š[™Ð›Û\ÊXš[]JHHÈŠÈˆˆˆŸIÊÙ]™\ÜÛœÚXš[]U˜Z[š[™Ð›Û\ÊXš[]JH
+ˆL
+KÑš^Y
+J_IHÙYZÛH]™[ÜY[Ú[˜ÙXBˆˆYš[š][Û‹šYOOH˜XØY[^Q]™[ÜY[ˆÈ
+ÉÓX]›X^
+X]œ›Ý[™
+
+Xš[]HHL
+H
+ˆŒ
+J_H[ZÙHÝ[X[BˆˆYš[š][Û‹šYOOHœØÛÝ][™ÈˆÈ	ÓX]œ›Ý[™
+X]›X^
+X]›Z[ŠŒ‹
+Xš[]HHL
+H
+ˆŒÊJH
+ˆL
+_IH™\Ü\ØÛÝ[BˆˆYš[š][Û‹šYOOH˜ÛÛ[Y\˜ÚX[ˆÈ	ÓX]œ›Ý[™
+X]›X^
+X]›Z[ŠŒL‹
+Xš[]HHL
+H
+ˆŒJJH
+ˆL
+_IHÜÛœÛÜˆ\YBˆˆ	ÓX]›X^
+X]›Z[Š‹X]™›ÛÜŠ
+Xš[]HHL
+HÈŒ
+JJ_HÛÛ™šY[˜ÙH›ÝXÝYY\ˆHY™X]ÃBˆ™]\›ˆÈ‹‹™Yš[š][Û‹Ü[ÛœÎˆÙ]™\ÜÛœÚXš[]SÜ[ÛœÊØ\™Y\‹Yš[š][Û‹šY
+K\ÜÚYÛ™YY™™XÝ]™PXš[]NˆXš[]KY™™XÝNÃBˆJNÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]™\ÜÛœÚXš[]QY™™XÝÊØ\™Y\ŽˆØ\™Y\ŠHÃBˆÛÛœÝXš[]HH
+\™XNˆ™\ÜÛœÚXš[]P\™XJHOˆ™\ÜÛœÚXš[]PXš[]JØ\™Y\‹\™XJNÃBˆ™]\›ˆÃBˆX]Ú[œÚYÚˆXš[]J›X]Ú™\\˜][ÛˆŠKBˆ˜Z[š[™Ð›Û\ÎˆÙ]™\ÜÛœÚXš[]U˜Z[š[™Ð›Û\ÊXš[]J™š\œÝX[U˜Z[š[™ÈŠJKBˆXØY[^TÝ[X[›Û\ÎˆX]›X^
+X]›Z[ŠKX]œ›Ý[™
+
+Xš[]J˜XØY[^Q]™[ÜY[ŠHHL
+H
+ˆŒ
+JJKBˆØÛÝ][™Ñ\ØÛÝ[ˆX]›X^
+X]›Z[ŠŒ‹
+Xš[]JœØÛÝ][™ÈŠHHL
+H
+ˆŒÊJKBˆÛÛ[Y\˜ÚX[\YˆX]›X^
+X]›Z[ŠŒL‹
+Xš[]J˜ÛÛ[Y\˜ÚX[ŠHHL
+H
+ˆŒJJKBˆÝ\Ü\ÛÛ™šY[˜ÙTÚY[ˆX]›X^
+X]›Z[Š‹X]™›ÛÜŠ
+Xš[]JœÝ\Ü\œÈŠHHL
+HÈŒ
+JJKBˆNÃBŸCBƒB™[˜Ý[ÛˆÙ]™\ÜÛœÚXš[]U˜Z[š[™Ð›Û\ÊXš[]Nˆ[X™\ŠHÃBˆ™]\›ˆX]›X^
+LŒKX]›Z[ŠŒL‹
+Xš[]HHL
+H
+ˆŒJJNÃBŸCBƒB˜ÛÛœÝ“Ò‘PÕÔ“ÓWÐSQÓ“QS•ˆ™XÛÜ™ÛX”›Ú™XÝÚ[™\X[™XÛÜ™ÝY™”›ÛK[X™\ˆHÃBˆXYÝYNˆÈÚZ\œ\œÛÛŽˆL‹”ÜÜ[™È\™XÝÜˆŽˆN‘š[˜[˜ÙH\™XÝÜˆŽˆN”Ý\Ü\ˆ\™XÝÜˆŽˆHKBˆXØY[^NˆÈÚZ\œ\œÛÛŽˆ”ÜÜ[™È\™XÝÜˆŽˆL‹‘š[˜[˜ÙH\™XÝÜˆŽˆL‹”Ý\Ü\ˆ\™XÝÜˆŽˆNKBˆÝY][NˆÈÚZ\œ\œÛÛŽˆL‹”ÜÜ[™È\™XÝÜˆŽˆË‘š[˜[˜ÙH\™XÝÜˆŽˆM”Ý\Ü\ˆ\™XÝÜˆŽˆLˆKBˆš[˜[˜Ù\ÎˆÈÚZ\œ\œÛÛŽˆ”ÜÜ[™È\™XÝÜˆŽˆM‘š[˜[˜ÙH\™XÝÜˆŽˆŒ‹”Ý\Ü\ˆ\™XÝÜˆŽˆKBŸNÃBƒB\H›Ø\™YÙ[™P›Y\š[HÃBˆ]NˆÝš[™ÎÃBˆÜÛœÛÜ”›ÛNˆÝY™”›ÛNÃBˆÚÚXÙ\ÎˆÈYˆ›Ø\™YÙ[™PÚÚXÙRYÈX™[ˆÝš[™ÎÈ[YÛ›Y[ˆ\X[™XÛÜ™ÝY™”›ÛK[X™\ˆV×NÃBŸNÃBƒB˜ÛÛœÝ“ÐT‘ÐQÑS‘WÐ“QT’S•Îˆ™XÛÜ™›Ø\™YÙ[™RÚ[™›Ø\™YÙ[™P›Y\š[ˆHÃBˆ™\Ý[ÎˆÃBˆ]Nˆ”™\Ý[È[™HÛX‰ÜÈ\™XÝ[Ûˆ‹BˆÜÛœÛÜ”›ÛNˆÚZ\œ\œÛÛˆ‹BˆÚÚXÙ\ÎˆÃBˆÈYˆœX›XËX˜XÚÚ[™È‹X™[ˆ˜XÚÈHX[˜YÙ\ˆX›XÛH‹[YÛ›Y[ˆÈÚZ\œ\œÛÛŽˆ”Ý\Ü\ˆ\™XÝÜˆŽˆ‘š[˜[˜ÙH\™XÝÜˆŽˆK”ÜÜ[™È\™XÝÜˆŽˆˆHKBˆÈYˆXÝXØ[\™]šY]È‹X™[ˆÛÛ[Z\ÜÚ[ÛˆHXÝXØ[™]šY]È‹[YÛ›Y[ˆÈ”ÜÜ[™È\™XÝÜˆŽˆL‹ÚZ\œ\œÛÛŽˆL‹‘š[˜[˜ÙH\™XÝÜˆŽˆË”Ý\Ü\ˆ\™XÝÜˆŽˆHHKBˆKBˆKBˆš[˜[˜ÙNˆÃBˆ]NˆØ\Ú›ÝÈ[™Ü[™[™ÈÛÛ›ÛÈ‹BˆÜÛœÛÜ”›ÛNˆ‘š[˜[˜ÙH\™XÝÜˆ‹BˆÚÚXÙ\ÎˆÃBˆÈYˆ˜Ø\ÚXÛÛ›ÛÈ‹X™[ˆ“[Ý™H˜[œÙ™\ˆ[™È[È™\Ù\™\È‹[YÛ›Y[ˆÈ‘š[˜[˜ÙH\™XÝÜˆŽˆMÚZ\œ\œÛÛŽˆË”ÜÜ[™È\™XÝÜˆŽˆLË”Ý\Ü\ˆ\™XÝÜˆŽˆHHKBˆÈYˆÛÜšÚ[™ËXØ\][‹X™[ˆ•ZÙHHÚÜ]\›HÛÜšÚ[™ËXØ\][Ø[ˆ‹[YÛ›Y[ˆÈ‘š[˜[˜ÙH\™XÝÜˆŽˆNÚZ\œ\œÛÛŽˆË”ÜÜ[™È\™XÝÜˆŽˆ”Ý\Ü\ˆ\™XÝÜˆŽˆHHKBˆKBˆKBˆÝ\Ü\œÎˆÃBˆ]Nˆ”Ý\Ü\ˆÛÛ™šY[˜ÙH[™ÛÛ[][š]HÛÛXÝ‹BˆÜÛœÛÜ”›ÛNˆ”Ý\Ü\ˆ\™XÝÜˆ‹BˆÚÚXÙ\ÎˆÃBˆÈYˆœÝ\Ü\‹Y›Ü[H‹X™[ˆ’ÛHÝ\Ü\ˆ\Ý[š[™È›Ü[H‹[YÛ›Y[ˆÈ”Ý\Ü\ˆ\™XÝÜˆŽˆL‹ÚZ\œ\œÛÛŽˆË‘š[˜[˜ÙH\™XÝÜˆŽˆ‹”ÜÜ[™È\™XÝÜˆŽˆHHKBˆÈYˆ˜ÛÛ[][š]KY^H‹X™[ˆ‘[™HÛÛ[][š]HÜ[ˆ^H‹[YÛ›Y[ˆÈ”Ý\Ü\ˆ\™XÝÜˆŽˆÚZ\œ\œÛÛŽˆ‘š[˜[˜ÙH\™XÝÜˆŽˆMK”ÜÜ[™È\™XÝÜˆŽˆˆHKBˆKBˆKBˆ™™\ÜÚ[™Ë\›ÛÛHŽˆÃBˆ]Nˆ‘™\ÜÚ[™Ë\›ÛÛHÛÛ™šY[˜ÙH‹BˆÜÛœÛÜ”›ÛNˆ”ÜÜ[™È\™XÝÜˆ‹BˆÚÚXÙ\ÎˆÃBˆÈYˆ˜Ø\Z[œËXÛÝ[˜Ú[‹X™[ˆ“]HØ\Z[ˆXYHÜ]XYÛÝ[˜Ú[‹[YÛ›Y[ˆÈ”Ý\Ü\ˆ\™XÝÜˆŽˆ”ÜÜ[™È\™XÝÜˆŽˆKÚZ\œ\œÛÛŽˆK‘š[˜[˜ÙH\™XÝÜˆŽˆHKBˆÈYˆ›X[˜YÙ\‹\Ý[™\™È‹X™[ˆ”Ù]™]ÈÝ[™\™ÈÚ]HX[˜YÙ\ˆ‹[YÛ›Y[ˆÈ”ÜÜ[™È\™XÝÜˆŽˆÚZ\œ\œÛÛŽˆ‘š[˜[˜ÙH\™XÝÜˆŽˆK”Ý\Ü\ˆ\™XÝÜˆŽˆMHHKBˆKBˆKBˆXØY[^NˆÃBˆ]Nˆ–[Ý]]™[ÜY[[™\ÝY[‹BˆÜÛœÛÜ”›ÛNˆ”ÜÜ[™È\™XÝÜˆ‹BˆÚÚXÙ\ÎˆÃBˆÈYˆ˜XØY[^KY^[œÚ[Ûˆ‹X™[ˆ‘^[™XØY[^H›Ýš\Ú[Ûˆ‹[YÛ›Y[ˆÈ”ÜÜ[™È\™XÝÜˆŽˆLK”Ý\Ü\ˆ\™XÝÜˆŽˆÚZ\œ\œÛÛŽˆ‹‘š[˜[˜ÙH\™XÝÜˆŽˆMÈHKBˆÈYˆ˜ÛØXÚZ[™\ÝY[‹X™[ˆ’[™\Ý[ˆš\œÝ]X[H[™[Ý]ÛØXÚ[™È‹[YÛ›Y[ˆÈ”ÜÜ[™È\™XÝÜˆŽˆÚZ\œ\œÛÛŽˆ‹”Ý\Ü\ˆ\™XÝÜˆŽˆ‘š[˜[˜ÙH\™XÝÜˆŽˆLÈHKBˆKBˆKBŸNÃBƒB˜ÛÛœÝQÑS‘WÐÒÒPÑWÑURSÎˆ™XÛÜ™›Ø\™YÙ[™PÚÚXÙRYÝš[™ÏˆHÃBˆ˜Ø\ÚXÛÛ›ÛÈŽˆ”™YXÙHH˜[œÙ™\ˆYÙ][™[Ý™HHØ[YH[[Ý[[ÈHÛXˆ˜[[˜ÙKˆ›È™]ÈX\ÈÜ™X]Yˆ‹BˆÛÜšÚ[™ËXØ\][Žˆœš[™È[ˆÚÜ]\›HØ\Ú›ÜˆÜ\˜][ÛœËÚ[H™XÛÜ™[™ÈHØ[YH[[Ý[\È™]ÈXˆ‹BˆœÝ\Ü\‹Y›Ü[HŽˆ“\Ý[ˆÈÝ\Ü\ˆÛÛ˜Ù\›œÈ[™™XZ[ÛÛ™šY[˜ÙHÚ]Ý]HXZ›Üˆ]™[ÛÜÝˆ‹Bˆ˜ÛÛ[][š]KY^HŽˆ”^H›ÜˆHÛX‹ZÜÝYÛÛ[][š]H]™[ÈXZÙHHÝ›Û™Ù\ˆX›XÈÛÛ[Z]Y[ˆ‹Bˆ˜Ø\Z[œËXÛÝ[˜Ú[Žˆ‘Ú]™HÙ[š[Üˆ^Y\œÈH\™XÝ›ÛH[ˆ™\Z\š[™È[š]H[™Z\ˆ™[][ÛœÚ\Ú]HX[˜YÙ\‹ˆ‹Bˆ›X[˜YÙ\‹\Ý[™\™ÈŽˆ•HX[˜YÙ\ˆXYÈHÝY™‹\Ý\ÜY™\Ù]ˆ^Y\œÈ™[ÝÈHÛX‰ÜÈ›Ù™\ÜÚ[Û˜[Ý[™\™™XÙZ]™H\™Ù]YY[Üš[™ÎÈ˜\ÜX^H\Ú[H^XÝ][ÛœÈÚ[™ÙKˆ‹BˆœX›XËX˜XÚÚ[™ÈŽˆ”X›XÈÝ\ÜÝXYY\ÈH›Ø\™^Y\œÈ[™Ý\Ü\œÈÚ[H™\Ý[È\™HØÜ][š\ÙYˆ‹BˆXÝXØ[\™]šY]ÈŽˆ‘Ú]™HHÜÜ[™È\\Y[]]Üš]HÈ™]šY]ÈHÞ\Ý[NÈXÝXØ[˜[Z[X\š]H[\›Ý™\Ë]HX›XÈ˜XÚÚ[™È\ÈÛÛÛ\‹ˆ‹Bˆ˜XØY[^KY^[œÚ[ÛˆŽˆ”^H›ÜˆÛ™HXØY[^H]™[›ÝË[\›Ýš[™È]\™H]™[ÜY[[™[Ý][ZÙH]X[]Kˆ‹Bˆ˜ÛØXÚZ[™\ÝY[Žˆ”^H›ÜˆÛ™H˜Z[š[™È]™[›ÝË[\›Ýš[™È^Y\ˆ]™[ÜY[XÜ›ÜÜÈHÛX‹ˆ‹BŸNÃBƒB™[˜Ý[Ûˆ›Ø\™YÙ[™PÚÚXÙPÛÜÝ
+Ø\™Y\ŽˆØ\™Y\‹ÚÚXÙRYˆ›Ø\™YÙ[™PÚÚXÙRY
+HÃBˆÛÛœÝÛXˆHÙ]ÛXŠØ\™Y\ŠNÃBˆYˆ
+ÚÚXÙRYOOHÛÜšÚ[™ËXØ\][ŠHÃBˆÛÛœÝÙYZÛUØYÙ\ÈHØ\™Y\‹œ^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹˜ÛX’YOOHÛX‹šY
+Kœ™YXÙJ
+Ý[K^Y\ŠHOˆÝ[H
+È^Y\‹ØYÙK
+CBˆ
+ÈÙYZÛSX[˜YÙ[Y[^\›Û
+Ø\™Y\‹ÛXŠNÃBˆ™]\›ˆX]›X^
+LÌÙYZÛUØYÙ\È
+ˆLŠNÃBˆCBˆYˆ
+ÚÚXÙRYOOH˜ÛÛ[][š]KY^HŠH™]\›ˆX]›X^
+L—ÌX]œ›Ý[™
+ÛX‹œ™\]][Ûˆ
+ˆL
+JNÃBˆYˆ
+ÚÚXÙRYOOH˜XØY[^KY^[œÚ[ÛˆŠH™]\›ˆÙ]ÛX‘˜XÚ[]U\Ü˜YPÛÜÝ
+ÛX‹˜XØY[^S]™[˜XØY[^S]™[ŠNÃBˆYˆ
+ÚÚXÙRYOOH˜ÛØXÚZ[™\ÝY[ŠH™]\›ˆÙ]ÛX‘˜XÚ[]U\Ü˜YPÛÜÝ
+ÛX‹˜Z[š[™Ó]™[˜Z[š[™Ó]™[ŠNÃBˆ™]\›ˆÃBŸCBƒB™[˜Ý[Ûˆ\Ð›Ø\™YÙ[™Q^[œÙJÚÚXÙRYˆ›Ø\™YÙ[™PÚÚXÙRY
+HÃBˆ™]\›ˆÚÚXÙRYOOH˜ÛÛ[][š]KY^HˆÚÚXÙRYOOH˜XØY[^KY^[œÚ[ÛˆˆÚÚXÙRYOOH˜ÛØXÚZ[™\ÝY[ŽÃBŸCBƒB™[˜Ý[Ûˆ›Ø\™YÙ[™U›Ý\ÊØ\™Y\ŽˆØ\™Y\‹ÚÚXÙRYˆ›Ø\™YÙ[™PÚÚXÙRY
+Nˆ›Ø\™›Ú™XÝ›ÝV×HÃBˆÛÛœÝÛXˆHÙ]ÛXŠØ\™Y\ŠNÃBˆÛÛœÝ›Y\š[HØš™XÝ˜[Y\Ê“ÐT‘ÐQÑS‘WÐ“QT’S•ÊK™›]X\
+
+][JHOˆ][K˜ÚÚXÙ\ÊK™š[™
+
+ÚÚXÙJHOˆÚÚXÙKšYOOHÚÚXÙRY
+NÃBˆYˆ
+X›Y\š[
+H™]\›ˆ×NÃBˆ™]\›ˆ
+ÛX‹˜›Ø\™ÏÈ×JK›X\
+
+\œÛÛŠHOˆÃBˆÛÛœÝ›ÛP[YÛ›Y[H›Y\š[˜[YÛ›Y[Ü\œÛÛ‹œ›ÛWHÏÈÃBˆÛÛœÝØÛÜ™HHX]›X^
+X]›Z[ŠLX]œ›Ý[™
+
+È
+ÛX‹˜›Ø\™\ÝHL
+H
+ˆŒN
+È
+\œÛÛ‹˜Xš[]HHL
+H
+ˆŒˆ
+È›ÛP[YÛ›Y[
+JJNÃBˆ™]\›ˆÈY[X™\’Yˆ\œÛÛ‹šY˜[YNˆ\œÛÛ‹›˜[YK›ÛNˆ\œÛÛ‹œ›ÛKØÛÜ™K›ÝNˆØÛÜ™HHLÈ‘›ÜˆˆˆYØZ[œÝˆNÃBˆJNÃBŸCBƒB™[˜Ý[Ûˆ™Yœ™\ÚÛX›Ø\™YÙ[™JØ\™Y\ŽˆØ\™Y\ŠHÃBˆYˆ
+Ø\™Y\‹[™[\ÞYY
+H™]\›ŽÃBˆÛÛœÝÛXˆHÙ]ÛXŠØ\™Y\ŠNÃBˆÛX‹˜›Ø\™YÙ[™HÏÏH×NÃBˆÛÛœÝÝ\œ™[ÙX\ÛÛ’][\ÈHÛX‹˜›Ø\™YÙ[™K™š[\Š
+][JHOˆ][KœÙX\ÛÛˆOOHØ\™Y\‹œÙX\ÛÛŠNÃBˆYˆ
+Ý\œ™[ÙX\ÛÛ’][\ËœÛÛYJ
+][JHOˆ][KœÝ]\ÈOOH“Ü[ˆŠHÝ\œ™[ÙX\ÛÛ’][\Ë›[™ÝHŠH™]\›ŽÃBƒBˆÛÛœÝš\œÝX[HHØ\™Y\‹œ^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹˜ÛX’YOOHÛX‹šY	‰ˆ^Y\‹˜YÙHHMŠNÃBˆÛÛœÝ]™\˜YÙT˜\ÜHš\œÝX[K›[™ÝÈš\œÝX[Kœ™YXÙJ
+Ý[K^Y\ŠHOˆÝ[H
+È
+^Y\‹›X[˜YÙ\”˜\ÜÏÈN
+K
+HÈš\œÝX[K›[™ÝˆNÃBˆÛÛœÝØ[™Y]\ÎˆÈÚ[™ˆ›Ø\™YÙ[™RÚ[™È™X\ÛÛŽˆÝš[™ÈV×HH×NÃBˆÛÛœÝX[\HX]›X^
+ÌÌÛX‹œ™\]][Ûˆ
+ˆLÌ
+NÃBˆYˆ
+ÛX‹˜˜[[˜ÙHÛX‹™XˆX[\
+HØ[™Y]\Ëœ\Ú
+ÈÚ[™ˆ™š[˜[˜ÙH‹™X\ÛÛŽˆÛX‹˜˜[[˜ÙHÈHÛXˆ˜[[˜ÙH\È	Ù›Ü›X][Û™^JÛX‹˜˜[[˜ÙKYJ_H[™Ü\˜][™ÈÛÜÝÈ™YYH™\ÜÛœÙK˜ˆÛXˆX\È™XXÚY	Ù›Ü›X][Û™^JÛX‹™XYJ_NÈ\™XÝÜœÈØ[H[ˆÈ›ÝXÝØ\Ú›ÝË˜JNÃBˆYˆ
+
+ÛX‹™™\ÜÚ[™Ô›ÛÛU[œÚ[ÛˆÏÈ
+HH]™\˜YÙT˜\ÜH
+HØ[™Y]\Ëœ\Ú
+ÈÚ[™ˆ™™\ÜÚ[™Ë\›ÛÛH‹™X\ÛÛŽˆ
+ÛX‹™™\ÜÚ[™Ô›ÛÛU[œÚ[ÛˆÏÈ
+HHÈ™\ÜÚ[™Ë\›ÛÛH[œÚ[Ûˆ\È	ÓX]œ›Ý[™
+ÛX‹™™\ÜÚ[™Ô›ÛÛU[œÚ[ÛˆÏÈ
+_HÝ]ÙˆL˜ˆš\œÝ]X[H˜\ÜÚ]HX[˜YÙ\ˆ\È˜[[ˆÈ	ÓX]œ›Ý[™
+]™\˜YÙT˜\Ü
+_HÝ]ÙˆL˜JNÃBˆYˆ
+ÛX‹œÝ\Ü\ÛÛ™šY[˜ÙHHJHØ[™Y]\Ëœ\Ú
+ÈÚ[™ˆœÝ\Ü\œÈ‹™X\ÛÛŽˆÝ\Ü\ˆÛÛ™šY[˜ÙH\È˜[[ˆÈ	ØÛX‹œÝ\Ü\ÛÛ™šY[˜Ù_HÝ]ÙˆL˜JNÃBˆYˆ
+
+Ø\™Y\‹œ™\ÜÝ\™HÏÈ
+HHˆ
+Ø\™Y\‹Ú[›\ÜÔ[ˆÏÈ
+HH
+Ø\™Y\‹œ™\ÜÔ™\ÜÝ\™HÏÈ
+HHN
+HØ[™Y]\Ëœ\Ú
+ÈÚ[™ˆœ™\Ý[È‹™X\ÛÛŽˆX[˜YÙ\šX[™\ÜÝ\™H\È	ÊØ\™Y\‹œ™\ÜÝ\™HÏÈ
+KÑš^Y
+J_NÈ›Ü›K™\ÜÈØÜ][žH[™HÙX\ÛÛˆ\™Ù]\™HÛˆHYÙ[™K˜JNÃBˆYˆ
+ÛX‹˜XØY[^S]™[Hˆ	‰ˆØ\™Y\‹œÙX\ÛÛˆHÈ	‰ˆØ\™Y\‹œÙX\ÛÛˆ	HÈOOH
+HØ[™Y]\Ëœ\Ú
+ÈÚ[™ˆ˜XØY[^H‹™X\ÛÛŽˆHXØY[^H\È]™[	ØÛX‹˜XØY[^S]™[NÈ\™XÝÜœÈØ[È™]šY]ÈH™^Ý\[ˆH[Ý]]Ø^K˜JNÃBƒBˆÛÛœÝØ[™Y]HHØ[™Y]\Ë™š[™
+
+ÈÚ[™JHOˆXÝ\œ™[ÙX\ÛÛ’][\ËœÛÛYJ
+][JHOˆ][KšÚ[™OOHÚ[™
+JNÃBˆYˆ
+XØ[™Y]JH™]\›ŽÃBˆÛÛœÝ›Y\š[H“ÐT‘ÐQÑS‘WÐ“QT’S•ÖØØ[™Y]KšÚ[™NÃBˆÛÛœÝÜÛœÛÜˆH
+ÛX‹˜›Ø\™ÏÈ×JK™š[™
+
+\œÛÛŠHOˆ\œÛÛ‹œ›ÛHOOH›Y\š[œÜÛœÛÜ”›ÛJHÏÈ
+ÛX‹˜›Ø\™ÏÈ×JK™š[™
+
+\œÛÛŠHOˆ\œÛÛ‹œ›ÛHOOHÚZ\œ\œÛÛˆŠNÃBˆÛÛœÝÚÚXÙ\Îˆ›Ø\™YÙ[™PÚÚXÙV×HH›Y\š[˜ÚÚXÙ\Ë›X\
+
+ÈYX™[JHOˆÃBˆÛÛœÝÛÜÝH›Ø\™YÙ[™PÚÚXÙPÛÜÝ
+Ø\™Y\‹Y
+NÃBˆÛÛœÝÛÜÝ^HÛÜÝÈYOOHÛÜšÚ[™ËXØ\][ˆÈØ[ˆ[[Ý[ˆ	Ù›Ü›X][Û™^JÛÜÝYJ_K˜ˆÛÜÝˆ	Ù›Ü›X][Û™^JÛÜÝYJ_K˜ˆˆŽÃBˆ™]\›ˆÈYX™[]Z[ˆ	ÐQÑS‘WÐÒÒPÑWÑURSÖÚY_IØÛÜÝ^XÛÜÝ›Ý\Îˆ›Ø\™YÙ[™U›Ý\ÊØ\™Y\‹Y
+HNÃBˆJNÃBˆÛÛœÝYÙ[™NˆÛX›Ø\™YÙ[™HHÃBˆYˆ	ØÛX‹šYKXYÙ[™KIØØ\™Y\‹œÙX\ÛÛŸKIØØ[™Y]KšÚ[™XBˆÛX’YˆÛX‹šYBˆÙX\ÛÛŽˆØ\™Y\‹œÙX\ÛÛ‹Bˆ›Ý[™ˆØ\™Y\‹œ›Ý[™BˆÚ[™ˆØ[™Y]KšÚ[™Bˆ]Nˆ›Y\š[]KBˆœšYYŽˆ•H›Ø\™\È]\È\ÜÝYHÈHXÚ\Ú[Û‹ˆÚÛÜÙHH™\ÜÛœÙH[™H™XÛÜ™Y\™XÝÜˆ›Ý\ÈÚ[Ú\HH\ÝY\ÝY[ˆ‹Bˆ™X\ÛÛŽˆØ[™Y]Kœ™X\ÛÛ‹BˆÜÛœÛÜ“˜[YNˆÜÛœÛÜË›˜[YHÏÈ›Ø\™ÚZ\ˆ‹BˆÜÛœÛÜ”›ÛNˆÜÛœÛÜËœ›ÛHÏÈ›Y\š[œÜÛœÛÜ”›ÛKBˆÚÚXÙ\ËBˆÝ]\Îˆ“Ü[ˆ‹BˆNÃBˆÛX‹˜›Ø\™YÙ[™HHË‹‹˜ÛX‹˜›Ø\™YÙ[™KYÙ[™WKœÛXÙJM
+NÃBˆØ\™Y\‹›™]ÜË[œÚY
+ÈYˆYÙ[™KšY]Nˆ›Ø\™YY][™È‹XY[™Nˆ	ØYÙ[™KœÜÛœÛÜ“˜[Y_HØ[ÈH›Ø\™YY][™Ø›ÙNˆ	ØYÙ[™K]_Nˆ	ØYÙ[™Kœ™X\ÛÛŸX\Nˆ˜ÛXˆˆJNÃBˆØ\™Y\‹›™]ÜÈHØ\™Y\‹›™]ÜËœÛXÙJŽ
+NÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]Ý\œ™[›Ø\™YÙ[™JØ\™Y\ŽˆØ\™Y\ŠHÃBˆ™]\›ˆ
+Ù]ÛXŠØ\™Y\ŠK˜›Ø\™YÙ[™HÏÈ×JK™š[\Š
+][JHOˆ][KœÙX\ÛÛˆOOHØ\™Y\‹œÙX\ÛÛŠNÃBŸCBƒB™^Ü[˜Ý[Ûˆ™\ÛÛ™P›Ø\™YÙ[™JØ\™Y\ŽˆØ\™Y\‹YÙ[™RYˆÝš[™ËÚÚXÙRYˆ›Ø\™YÙ[™PÚÚXÙRY
+HÃBˆÛÛœÝÛXˆHÙ]ÛXŠØ\™Y\ŠNÃBˆÛÛœÝYÙ[™HH
+ÛX‹˜›Ø\™YÙ[™HÏÈ×JK™š[™
+
+][JHOˆ][KšYOOHYÙ[™RY	‰ˆ][K˜ÛX’YOOHÛX‹šY	‰ˆ][KœÝ]\ÈOOH“Ü[ˆŠNÃBˆÛÛœÝÚÚXÙHHYÙ[™OË˜ÚÚXÙ\Ë™š[™
+
+][JHOˆ][KšYOOHÚÚXÙRY
+NÃBˆYˆ
+XYÙ[™HXÚÚXÙHXYÙ[™K˜ÚÚXÙ\ËœÛÛYJ
+][JHOˆ][KšYOOHÚÚXÙRY
+JH™]\›ˆØ\™Y\ŽÃBˆYˆ
+\Ð›Ø\™YÙ[™Q^[œÙJÚÚXÙRY
+H	‰ˆÚÚXÙK˜ÛÜÝˆÛX‹˜˜[[˜ÙJH™]\›ˆØ\™Y\ŽÃBƒBˆÛÛœÝ™^HÝXÝ\™YÛÛ™JØ\™Y\ŠNÃBˆÛÛœÝ™^ÛXˆHÙ]ÛXŠ™^
+NÃBˆÛÛœÝ™^YÙ[™HH™^ÛX‹˜›Ø\™YÙ[™HK™š[™
+
+][JHOˆ][KšYOOHYÙ[™RY
+HNÃBˆÛÛœÝ™^ÚÚXÙHH™^YÙ[™K˜ÚÚXÙ\Ë™š[™
+
+][JHOˆ][KšYOOHÚÚXÙRY
+HNÃBˆÛÛœÝš\œÝX[HH™^œ^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹˜ÛX’YOOH™^ÛX‹šY	‰ˆ^Y\‹˜YÙHHMŠNÃBˆ]™\ÛÛ][ÛˆH•H›Ø\™™XÛÜ™ÈHXÚ\Ú[Û‹ˆŽÃBˆYˆ
+ÚÚXÙRYOOH˜Ø\ÚXÛÛ›ÛÈŠHÃBˆÛÛœÝ™\Ù\™HHX]›Z[Š™^ÛX‹˜[œÙ™\YÙ]X]›X^
+LÌX]œ›Ý[™
+™^ÛX‹˜[œÙ™\YÙ]
+ˆŒJJJNÃBˆ™^ÛX‹˜[œÙ™\YÙ]OH™\Ù\™NÃBˆ™^ÛX‹˜˜[[˜ÙH
+ÏH™\Ù\™NÃBˆ™^™š[˜[˜ÙK[œÚY
+È]Nˆ›Ø\™YY][™È‹X™[ˆ•˜[œÙ™\ˆ™\Ù\™H[Ý™YÈØ\Ú‹[[Ý[ˆ™\Ù\™HJNÃBˆ™\ÛÛ][ÛˆH	Ù›Ü›X][Û™^J™\Ù\™KYJ_H[Ý™Yœ›ÛHH˜[œÙ™\ˆYÙ][ÈØ\Ú™\Ù\™\Ë˜ÃBˆH[ÙHYˆ
+ÚÚXÙRYOOHÛÜšÚ[™ËXØ\][ŠHÃBˆ™^ÛX‹˜˜[[˜ÙH
+ÏHÚÚXÙK˜ÛÜÝÃBˆ™^ÛX‹™X
+ÏHÚÚXÙK˜ÛÜÝÃBˆ™^ÛX‹˜[œÙ™\YÙ]
+ÏHX]œ›Ý[™
+ÚÚXÙK˜ÛÜÝ
+ˆŒÍJNÃBˆ™^ÛX‹˜›Ø\™\ÝHX]›X^
+™^ÛX‹˜›Ø\™\ÝHÊNÃBˆ™^™š[˜[˜ÙK[œÚY
+È]Nˆ›Ø\™YY][™È‹X™[ˆ•ÛÜšÚ[™ËXØ\][Ø[ˆ‹[[Ý[ˆÚÚXÙK˜ÛÜÝJNÃBˆ™\ÛÛ][ÛˆH	Ù›Ü›X][Û™^JÚÚXÙK˜ÛÜÝYJ_H™XÙZ]™Y\ÈÛÜšÚ[™ÈØ\][ÈHØ[YH[[Ý[\ÈYYÈÛXˆX˜ÃBˆH[ÙHYˆ
+ÚÚXÙRYOOHœÝ\Ü\‹Y›Ü[HŠHÃBˆ™^ÛX‹œÝ\Ü\ÛÛ™šY[˜ÙHHX]›Z[ŠL™^ÛX‹œÝ\Ü\ÛÛ™šY[˜ÙH
+ÈJNÃBˆÚ[™ÙTÝ\Ü\\›Ý˜[
+™^ÛX‹›ÝÛ™\œÚ\‹‹JNÃBˆ™^ÛX‹˜›Ø\™\ÝHX]›Z[ŠL™^ÛX‹˜›Ø\™\Ý
+ÈJNÃBˆ™\ÛÛ][ÛˆH”Ý\Ü\ˆÛÛ™šY[˜ÙHš\Ù\ÈY\ˆH›Ø\™X\œÈÛÛ˜Ù\›œÈ\™XÝKˆŽÃBˆH[ÙHYˆ
+ÚÚXÙRYOOH˜ÛÛ[][š]KY^HŠHÃBˆ™^ÛX‹˜˜[[˜ÙHOHÚÚXÙK˜ÛÜÝÃBˆ™^ÛX‹œÝ\Ü\ÛÛ™šY[˜ÙHHX]›Z[ŠL™^ÛX‹œÝ\Ü\ÛÛ™šY[˜ÙH
+ÈJNÃBˆÚ[™ÙTÝ\Ü\\›Ý˜[
+™^ÛX‹›ÝÛ™\œÚ\‹ËÈ™˜[Z[Y\È‹[™\‹L\È—JNÃBˆ™^ÛX‹˜›Ø\™\ÝHX]›Z[ŠL™^ÛX‹˜›Ø\™\Ý
+ÈJNÃBˆ™^™š[˜[˜ÙK[œÚY
+È]Nˆ›Ø\™YY][™È‹X™[ˆÛÛ[][š]HÜ[ˆ^H‹[[Ý[ˆXÚÚXÙK˜ÛÜÝJNÃBˆ™\ÛÛ][ÛˆHHÛXˆ[™ÈHÛÛ[][š]HÜ[ˆ^H›Üˆ	Ù›Ü›X][Û™^JÚÚXÙK˜ÛÜÝYJ_NÈÝ\Ü\ˆÛÛ™šY[˜ÙHš\Ù\Ë˜ÃBˆH[ÙHYˆ
+ÚÚXÙRYOOH˜Ø\Z[œËXÛÝ[˜Ú[ŠHÃBˆ™^ÛX‹™™\ÜÚ[™Ô›ÛÛU[œÚ[ÛˆHX]›X^
+
+™^ÛX‹™™\ÜÚ[™Ô›ÛÛU[œÚ[ÛˆÏÈLŠHHM
+NÃBˆ›Üˆ
+ÛÛœÝ^Y\ˆÙˆš\œÝX[JHÈ^Y\‹›[Ü˜[HHX]›Z[ŠL^Y\‹›[Ü˜[H
+ÈÊNÈ^Y\‹›X[˜YÙ\”˜\ÜHX]›Z[ŠL
+^Y\‹›X[˜YÙ\”˜\ÜÏÈN
+H
+ÈŠNÈCBˆÛÛœÝØ\Z[ˆH™^œ^Y\œË™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOH™^ÛX‹˜Ø\Z[’Y
+NÃBˆYˆ
+Ø\Z[ŠHØ\Z[‹›X[˜YÙ\”˜\ÜHX]›Z[ŠL
+Ø\Z[‹›X[˜YÙ\”˜\ÜÏÈN
+H
+ÈÊNÃBˆ™\ÛÛ][ÛˆH•HØ\Z[‰ÜÈÛÝ[˜Ú[ÝÙ\œÈ[œÚ[Ûˆ[™™\ÝÜ™\È\ÝXÜ›ÜÜÈHš\œÝX[KˆŽÃBˆH[ÙHYˆ
+ÚÚXÙRYOOH›X[˜YÙ\‹\Ý[™\™ÈŠHÃBˆ™^ÛX‹™™\ÜÚ[™Ô›ÛÛU[œÚ[ÛˆHX]›X^
+
+™^ÛX‹™™\ÜÚ[™Ô›ÛÛU[œÚ[ÛˆÏÈLŠHHJNÃBˆ™^XÝXØ[˜[Z[X\š]HHX]›Z[ŠL
+™^XÝXØ[˜[Z[X\š]HÏÈMJH
+È
+NÃBˆ]Y[Ü™Y^Y\œÈHÃBˆ›Üˆ
+ÛÛœÝ^Y\ˆÙˆš\œÝX[JHÃBˆÛÛœÝÝ\œ™[›Ù™\ÜÚ[Û˜[\ÛHH^Y\‹œ›Ù™\ÜÚ[Û˜[\ÛHÏÈ›Ù™\ÜÚ[Û˜[\ÛQ›Ü”^Y\Š^Y\‹šY^Y\‹œ\œÛÛ˜[]JNÃBˆÛÛœÝ[\›Ý™[Y[HÝ\œ™[›Ù™\ÜÚ[Û˜[\ÛHMHÈÈˆÝ\œ™[›Ù™\ÜÚ[Û˜[\ÛHÌÈHˆÃBˆYˆ
+[\›Ý™[Y[ˆ
+HÃBˆ^Y\‹œ›Ù™\ÜÚ[Û˜[\ÛHHX]›Z[ŠNKÝ\œ™[›Ù™\ÜÚ[Û˜[\ÛH
+È[\›Ý™[Y[
+NÃBˆY[Ü™Y^Y\œÈ
+ÏHNÃBˆCBˆ^Y\‹›X[˜YÙ\”˜\ÜHX]›X^
+
+^Y\‹›X[˜YÙ\”˜\ÜÏÈN
+HHŠNÃBˆCBˆ™\ÛÛ][ÛˆH	ÛY[Ü™Y^Y\œßH^Y\‰ÛY[Ü™Y^Y\œÈOOHHÈˆ™XÙZ]™\ÈˆˆœÈ™XÙZ]™HŸH\™Ù]Y›Ù™\ÜÚ[Û˜[Y[Üš[™ËˆXÝXØ[˜[Z[X\š]H[\›Ý™\ÎÈ˜\Ü\ÈÚ[H^XÝ][ÛœÈ™\Ù]˜ÃBˆH[ÙHYˆ
+ÚÚXÙRYOOHœX›XËX˜XÚÚ[™ÈŠHÃBˆ™^ÛX‹˜›Ø\™\ÝHX]›Z[ŠL™^ÛX‹˜›Ø\™\Ý
+È
+NÃBˆ™^ÛX‹œÝ\Ü\ÛÛ™šY[˜ÙHHX]›Z[ŠL™^ÛX‹œÝ\Ü\ÛÛ™šY[˜ÙH
+ÈŠNÃBˆÚ[™ÙTÝ\Ü\\›Ý˜[
+™^ÛX‹›X[˜YÙ\ˆ‹KJNÃBˆ™^œ™\ÜÔ™\ÜÝ\™HHX]›X^
+
+™^œ™\ÜÔ™\ÜÝ\™HÏÈLŠHHJNÃBˆ™^œ™\ÜÝ\™HHX]›X^
+
+™^œ™\ÜÝ\™HÏÈN
+HH
+NÃBˆ›Üˆ
+ÛÛœÝ^Y\ˆÙˆš\œÝX[JHÈ^Y\‹›[Ü˜[HHX]›Z[ŠL^Y\‹›[Ü˜[H
+ÈŠNÈ^Y\‹›X[˜YÙ\”˜\ÜHX]›Z[ŠL
+^Y\‹›X[˜YÙ\”˜\ÜÏÈN
+H
+ÈÊNÈCBˆ™\ÛÛ][ÛˆH•HX›XÈÝ][Y[ÝXYY\ÈHX[˜YÙ\‹^Y\œÈ[™Ý\Ü\œËˆŽÃBˆH[ÙHYˆ
+ÚÚXÙRYOOHXÝXØ[\™]šY]ÈŠHÃBˆ™^XÝXØ[˜[Z[X\š]HHX]›Z[ŠL
+™^XÝXØ[˜[Z[X\š]HÏÈMJH
+ÈÊNÃBˆ™^œ™\ÜÝ\™HHX]›Z[ŠL
+™^œ™\ÜÝ\™HÏÈN
+H
+ÈŠNÃBˆ›Üˆ
+ÛÛœÝ^Y\ˆÙˆš\œÝX[JH^Y\‹›[Ü˜[HHX]›X^
+^Y\‹›[Ü˜[HHŠNÃBˆ™\ÛÛ][ÛˆH•HÜÜ[™È\\Y[Ý\ÈHXÝXØ[™]šY]ÎÈ˜[Z[X\š]H[\›Ý™\È\ÈHÜ]XYXØÙ\ÈHÚÜ]\›HÚ[[™ÙKˆŽÃBˆH[ÙHYˆ
+ÚÚXÙRYOOH˜XØY[^KY^[œÚ[ÛˆŠHÃBˆYˆ
+™^ÛX‹˜XØY[^S]™[HŒ
+H™]\›ˆØ\™Y\ŽÃBˆ™^ÛX‹˜XØY[^S]™[
+ÏHNÃBˆ™^ÛX‹˜˜[[˜ÙHOHÚÚXÙK˜ÛÜÝÃBˆ™^™š[˜[˜ÙK[œÚY
+È]Nˆ›Ø\™YY][™È‹X™[ˆ›Ø\™X\›Ý™YXØY[^H^[œÚ[Ûˆ‹[[Ý[ˆXÚÚXÙK˜ÛÜÝJNÃBˆ™\ÛÛ][ÛˆHXØY[^H›Ýš\Ú[Ûˆš\Ù\ÈÈ]™[	Û™^ÛX‹˜XØY[^S]™[K˜ÃBˆH[ÙHYˆ
+ÚÚXÙRYOOH˜ÛØXÚZ[™\ÝY[ŠHÃBˆYˆ
+™^ÛX‹˜Z[š[™Ó]™[HŒ
+H™]\›ˆØ\™Y\ŽÃBˆ™^ÛX‹˜Z[š[™Ó]™[
+ÏHNÃBˆ™^ÛX‹˜˜[[˜ÙHOHÚÚXÙK˜ÛÜÝÃBˆ™^™š[˜[˜ÙK[œÚY
+È]Nˆ›Ø\™YY][™È‹X™[ˆ›Ø\™X\›Ý™YÛØXÚ[™È[™\ÝY[‹[[Ý[ˆXÚÚXÙK˜ÛÜÝJNÃBˆ™\ÛÛ][ÛˆH˜Z[š[™È[™ÛØXÚ[™È›Ýš\Ú[Ûˆš\Ù\ÈÈ]™[	Û™^ÛX‹˜Z[š[™Ó]™[K˜ÃBˆCBƒBˆÛÛœÝ›Ý\Ñ›ÜˆH™^ÚÚXÙK›Ý\Ë™š[\Š
+›ÝJHOˆ›ÝK›ÝHOOH‘›ÜˆŠK›[™ÝÃBˆÛÛœÝ›Ý\ÐYØZ[œÝH™^ÚÚXÙK›Ý\Ë›[™ÝH›Ý\Ñ›ÜŽÃBˆÛÛœÝ›Ø\™˜XÚÙYH›Ý\Ñ›Üˆˆ›Ý\ÐYØZ[œÝ
+›Ý\Ñ›ÜˆOOH›Ý\ÐYØZ[œÝ	‰ˆ™^ÚÚXÙK›Ý\Ë™š[™
+
+›ÝJHOˆ›ÝKœ›ÛHOOHÚZ\œ\œÛÛˆŠOË›ÝHOOH‘›ÜˆŠNÃBˆ™^ÛX‹˜›Ø\™\ÝHX]›X^
+X]›Z[ŠL™^ÛX‹˜›Ø\™\Ý
+È
+›Ø\™˜XÚÙYÈˆˆLŠJJNÃBˆ™^YÙ[™KœÝ]\ÈH”™\ÛÛ™YŽÃBˆ™^YÙ[™KœÙ[XÝYÚÚXÙHHÚÚXÙRYÃBˆ™^YÙ[™Kœ™\ÛÛ][ÛˆH™\ÛÛ][ÛŽÃBˆ™^YÙ[™Kœ™\ÛÛ™Y›Ý[™H™^œ›Ý[™ÃBˆ™^›™]ÜË[œÚY
+ÈYˆ	ØYÙ[™RYK\™\ÛÛ™Y]Nˆ›Ø\™YY][™È‹XY[™Nˆ	Û™^YÙ[™K]_H0­ÈXÚ\Ú[Ûˆ™XÛÜ™Y›ÙNˆ	Û™^ÚÚXÙK›X™[Nˆ	Ü™\ÛÛ][ÛŸH\™XÝÜˆ›ÝNˆ	Ý›Ý\Ñ›ÜŸH›Ü‹	Ý›Ý\ÐYØZ[œÝHYØZ[œÝ˜\Nˆ˜ÛXˆˆJNÃBˆ™^›™]ÜÈH™^›™]ÜËœÛXÙJŽ
+NÃBˆ™]\›ˆ™^ÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]ÛX”›Ú™XÝ›ÙÜ™\ÜÊ›Ú™XÝˆÛX”›Ú™XÝ
+HÃBˆÛÛœÝÜ[ˆH›Ú™XÝ\™Ù]H›Ú™XÝ˜˜\Ù[[™NÃBˆYˆ
+Ü[ˆH
+H™]\›ˆ›Ú™XÝ˜Ý\œ™[H›Ú™XÝ\™Ù]ÈLˆÃBˆ™]\›ˆX]›X^
+X]›Z[ŠLX]œ›Ý[™
+
+
+›Ú™XÝ˜Ý\œ™[H›Ú™XÝ˜˜\Ù[[™JHÈÜ[ŠH
+ˆL
+JJNÃBŸCBƒB™^Ü[˜Ý[Ûˆ›ÜÜÙPÛX”›Ú™XÝ
+Ø\™Y\ŽˆØ\™Y\‹Ú[™ˆÛX”›Ú™XÝÚ[™\˜][ÛŽˆ[X™\ŠHÃBˆYˆ
+VÌËWKš[˜ÛY\Ê\˜][ÛŠJH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ›Y\š[HÓP—Ô“Ò‘PÕÐ“QT’S•Ë™š[™
+
+][JHOˆ][KšYOOHÚ[™
+NÃBˆÛÛœÝÝ\œ™[ÛXˆHÙ]ÛXŠØ\™Y\ŠNÃBˆYˆ
+X›Y\š[Ý\œ™[ÛX‹œ›Ú™XÝËœÝ]\ÈOOHXÝ]™HŠH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝÙYZÛUØYÙ\ÈHØ\™Y\‹œ^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹˜ÛX’YOOHÝ\œ™[ÛX‹šY
+Kœ™YXÙJ
+Ý[^Y\ŠHOˆÝ[
+È^Y\‹ØYÙK
+CBˆ
+ÈÙYZÛSX[˜YÙ[Y[^\›Û
+Ø\™Y\‹Ý\œ™[ÛXŠNÃBˆÛÛœÝ˜\Ù[[™HHÚ[™OOH›XYÝYHˆÈBˆˆÚ[™OOH˜XØY[^HˆÈÝ\œ™[ÛX‹˜XØY[^S]™[BˆˆÚ[™OOHœÝY][HˆÈÝ\œ™[ÛX‹œÝY][K˜Ø\XÚ]CBˆˆÝ\œ™[ÛX‹˜˜[[˜ÙNÃBˆÛÛœÝ\™Ù]HÚ[™OOH›XYÝYHˆÈX]›X^
+KX]˜ÙZ[
+\˜][Ûˆ
+ˆŠJCBˆˆÚ[™OOH˜XØY[^HˆÈX]›Z[ŠŒ˜\Ù[[™H
+ÈX]›X^
+KX]˜ÙZ[
+\˜][ÛˆÈÊJJCBˆˆÚ[™OOHœÝY][HˆÈ˜\Ù[[™H
+ÈX]›X^
+—ÍLX]œ›Ý[™
+˜\Ù[[™H
+ˆŒLŠJCBˆˆ˜\Ù[[™H
+ÈX]›X^
+ÍLÌX]œ›Ý[™
+ÙYZÛUØYÙ\È
+ˆLˆ
+ˆ\˜][Ûˆ
+ˆŒ
+JNÃBˆYˆ
+\™Ù]H˜\Ù[[™JH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝY]šXÓX™[HÚ[™OOH›XYÝYHˆÈYY]HÜ	ØÝ\œ™[ÛX‹\™Ù]ÜÚ][ÛŸH\™Ù]BˆˆÚ[™OOH˜XØY[^HˆÈXØY[^H]™[ƒBˆˆÚ[™OOHœÝY][HˆÈ”ÝY][HØ\XÚ]HƒBˆˆÛXˆ˜[[˜ÙHŽÃBˆÛÛœÝ[š]HÚ[™OOH›XYÝYHˆÈ\™Ù]š[š\Ú\ÈƒBˆˆÚ[™OOH˜XØY[^HˆÈ˜XØY[^H]™[ÈƒBˆˆÚ[™OOHœÝY][HˆÈ˜Y][Û˜[ÙX]ÈƒBˆˆ˜Ø\ÚÜ›ÝÝŽÃBˆÛÛœÝœšYYˆHÚ[™OOH›XYÝYHˆÈš[š\Ú[ˆHÜ	ØÝ\œ™[ÛX‹\™Ù]ÜÚ][ÛŸH[ˆ]X\Ý	Ý\™Ù]HÙˆH™^	Ù\˜][ÛŸHÙX\ÛÛœË˜BˆˆÚ[™OOH˜XØY[^HˆÈ˜Z\ÙHHXØY[^Hœ›ÛH]™[	Ø˜\Ù[[™_HÈ]™[	Ý\™Ù]HÚ][ˆ	Ù\˜][ÛŸHÙX\ÛÛœË˜BˆˆÚ[™OOHœÝY][HˆÈ^[™HÝY][Hœ›ÛH	Ø˜\Ù[[™KÓØØ[TÝš[™Ê™[‹QÐˆŠ_HÈ	Ý\™Ù]ÓØØ[TÝš[™Ê™[‹QÐˆŠ_HÙX]ÈÚ][ˆ	Ù\˜][ÛŸHÙX\ÛÛœË˜BˆˆÜ›ÝÈHÛXˆ˜[[˜ÙHžH	Ù›Ü›X][Û™^J\™Ù]H˜\Ù[[™KYJ_HÚ][ˆ	Ù\˜][ÛŸHÙX\ÛÛœË˜ÃBˆÛÛœÝ›Ý\Îˆ›Ø\™›Ú™XÝ›ÝV×HH
+Ý\œ™[ÛX‹˜›Ø\™ÏÈ×JK›X\
+
+\œÛÛŠHOˆÃBˆÛÛœÝ[YÛ›Y[H“Ò‘PÕÔ“ÓWÐSQÓ“QS•ÚÚ[™VÜ\œÛÛ‹œ›ÛWHÏÈÃBˆÛÛœÝØÛÜ™HHX]›X^
+X]›Z[ŠLX]œ›Ý[™
+H
+È
+Ý\œ™[ÛX‹˜›Ø\™\ÝHL
+H
+ˆˆ
+È
+\œÛÛ‹˜Xš[]HHL
+H
+ˆŒˆ
+È[YÛ›Y[
+JJNÃBˆ™]\›ˆÈY[X™\’Yˆ\œÛÛ‹šY˜[YNˆ\œÛÛ‹›˜[YK›ÛNˆ\œÛÛ‹œ›ÛKØÛÜ™K›ÝNˆØÛÜ™HHLÈ‘›ÜˆˆˆYØZ[œÝˆNÃBˆJNÃBˆÛÛœÝ›Ü•›Ý\ÈH›Ý\Ë™š[\Š
+›ÝJHOˆ›ÝK›ÝHOOH‘›ÜˆŠK›[™ÝÃBˆÛÛœÝYØZ[œÝ›Ý\ÈH›Ý\Ë›[™ÝH›Ü•›Ý\ÎÃBˆÛÛœÝÚZ\•›ÝHH›Ý\Ë™š[™
+
+›ÝJHOˆ›ÝKœ›ÛHOOHÚZ\œ\œÛÛˆŠNÃBˆÛÛœÝ\›Ý™YH›Ü•›Ý\ÈˆYØZ[œÝ›Ý\È
+›Ü•›Ý\ÈOOHYØZ[œÝ›Ý\È	‰ˆÚZ\•›ÝOË›ÝHOOH‘›ÜˆŠNÃBˆÛÛœÝ™^HÝXÝ\™YÛÛ™JØ\™Y\ŠNÃBˆÛÛœÝÛXˆHÙ]ÛXŠ™^
+NÃBˆYˆ
+ÛX‹œ›Ú™XÝ
+HÛX‹œ›Ú™XÝ\ÝÜžHHØÛX‹œ›Ú™XÝ‹‹ŠÛX‹œ›Ú™XÝ\ÝÜžHÏÈ×JWKœÛXÙJŒ
+NÃBˆÛÛœÝ›Ú™XÝˆÛX”›Ú™XÝHÃBˆYˆ	ØÛX‹šYK\›Ú™XÝIØØ\™Y\‹œÙX\ÛÛŸKIØØ\™Y\‹œ›Ý[™KIÊÛX‹œ›Ú™XÝ\ÝÜžHÏÈ×JK›[™Ý
+È_XBˆÚ[™Bˆ]Nˆ›Y\š[]KBˆœšYY‹BˆY]šXÓX™[Bˆ[š]BˆÝ\ÙX\ÛÛŽˆØ\™Y\‹œÙX\ÛÛ‹Bˆ\˜][Û‹BˆÙX\ÛÛœÔ™]šY]ÙYˆBˆÙX\ÛÛœÔ™[XZ[š[™Îˆ\˜][Û‹Bˆ˜\Ù[[™KBˆ\™Ù]BˆÝ\œ™[ˆ˜\Ù[[™KBˆ‹‹ŠÚ[™OOH›XYÝYHˆÈÈ\™Ù]ÜÚ][ÛŽˆÛX‹\™Ù]ÜÚ][ÛˆHˆßJKBˆÝ]\Îˆ\›Ý™YÈXÝ]™Hˆˆ”™Z™XÝY‹Bˆ›Ý\ËBˆNÃBˆÛX‹œ›Ú™XÝH›Ú™XÝÃBˆYˆ
+\›Ý™Y
+HÛX‹˜›Ø\™\ÝHX]›Z[ŠLÛX‹˜›Ø\™\Ý
+ÈŠNÃBˆ™^›™]ÜË[œÚY
+ÃBˆYˆÛX‹\›Ú™XÝ]›ÝKIÜ›Ú™XÝšYXBˆ]Nˆ•Ù^H‹BˆXY[™Nˆ\›Ý™YÈ›Ø\™\›Ý™\È	Ü›Ú™XÝ]KÓÝÙ\Ø\ÙJ
+_Xˆ›Ø\™™Z™XÝÈ	Ü›Ú™XÝ]KÓÝÙ\Ø\ÙJ
+_XBˆ›ÙNˆ	Ù›Ü•›Ý\ßH›Üˆ0­È	ØYØZ[œÝ›Ý\ßHYØZ[œÝˆ	Ü›Ú™XÝ˜œšYYŸXBˆ\Nˆ˜ÛXˆ‹BˆJNÃBˆ™^›™]ÜÈH™^›™]ÜËœÛXÙJŽ
+NÃBˆ™]\›ˆ™^ÃBŸCBƒB™[˜Ý[Ûˆ™]šY]ÐÛX”›Ú™XÝ
+Ø\™Y\ŽˆØ\™Y\‹š[˜[ÜÚ][ÛŽˆ[X™\‹š[š\ÚYÙX\ÛÛŽˆ[X™\ŠHÃBˆÛÛœÝÛXˆHÙ]ÛXŠØ\™Y\ŠNÃBˆÛÛœÝ›Ú™XÝHÛX‹œ›Ú™XÝÃBˆYˆ
+\›Ú™XÝ›Ú™XÝœÝ]\ÈOOHXÝ]™HŠH™]\›ŽÃBˆÛÛœÝÝ\œ™[H›Ú™XÝšÚ[™OOH›XYÝYHƒBˆÈ›Ú™XÝ˜Ý\œ™[
+È
+š[˜[ÜÚ][ÛˆH
+›Ú™XÝ\™Ù]ÜÚ][ÛˆÏÈÛX‹\™Ù]ÜÚ][ÛŠHÈHˆ
+CBˆˆ›Ú™XÝšÚ[™OOH˜XØY[^HƒBˆÈÛX‹˜XØY[^S]™[Bˆˆ›Ú™XÝšÚ[™OOHœÝY][HƒBˆÈÛX‹œÝY][K˜Ø\XÚ]CBˆˆÛX‹˜˜[[˜ÙNÃBˆÛÛœÝÙX\ÛÛœÔ™]šY]ÙYH›Ú™XÝœÙX\ÛÛœÔ™]šY]ÙY
+ÈNÃBˆÛÛœÝÙX\ÛÛœÔ™[XZ[š[™ÈHX]›X^
+›Ú™XÝ™\˜][ÛˆHÙX\ÛÛœÔ™]šY]ÙY
+NÃBˆÛÛœÝÛÛ\]YHÝ\œ™[H›Ú™XÝ\™Ù]ÃBˆÛÛœÝZ\ÜÙYHXÛÛ\]Y	‰ˆÙX\ÛÛœÔ™[XZ[š[™ÈOOHÃBˆÛÛœÝÝ]\ÎˆÛX”›Ú™XÝÝ]\ÈHÛÛ\]YÈÛÛ\]YˆˆZ\ÜÙYÈ“Z\ÜÙYˆˆXÝ]™HŽÃBˆÛX‹œ›Ú™XÝHÈ‹‹œ›Ú™XÝÝ\œ™[ÙX\ÛÛœÔ™]šY]ÙYÙX\ÛÛœÔ™[XZ[š[™ËÝ]\ÈNÃBˆÛÛœÝ›ÙÜ™\ÜÓX™[H›Ú™XÝšÚ[™OOH›XYÝYHƒBˆÈ	ØÝ\œ™[HÙˆ	Ü›Ú™XÝ\™Ù]H\™Ù]š[š\Ú\ØBˆˆ›Ú™XÝšÚ[™OOH˜XØY[^HƒBˆÈXØY[^H]™[	ØÝ\œ™[HÙˆ	Ü›Ú™XÝ\™Ù]XBˆˆ›Ú™XÝšÚ[™OOHœÝY][HƒBˆÈ	ØÝ\œ™[ÓØØ[TÝš[™Ê™[‹QÐˆŠ_HÙˆ	Ü›Ú™XÝ\™Ù]ÓØØ[TÝš[™Ê™[‹QÐˆŠ_HÙX]ØBˆˆ	Ù›Ü›X][Û™^JÝ\œ™[YJ_HÙˆ	Ù›Ü›X][Û™^J›Ú™XÝ\™Ù]YJ_XÃBˆYˆ
+ÛÛ\]Y
+HÃBˆÛX‹˜›Ø\™\ÝHX]›Z[ŠLÛX‹˜›Ø\™\Ý
+ÈŠNÃBˆØ\™Y\‹œ™\ÜÝ\™HHX]›X^
+
+Ø\™Y\‹œ™\ÜÝ\™HÏÈN
+HHJNÃBˆH[ÙHYˆ
+Z\ÜÙY
+HÃBˆÛX‹˜›Ø\™\ÝHX]›X^
+ÛX‹˜›Ø\™\ÝHÊNÃBˆØ\™Y\‹œ™\ÜÝ\™HHX]›Z[ŠL
+Ø\™Y\‹œ™\ÜÝ\™HÏÈN
+H
+ÈŠNÃBˆCBˆÛÛœÝXY[™HHÛÛ\]YÈ	Ü›Ú™XÝ]_H[]™\™Y]	ØÛX‹›˜[Y_XBˆˆZ\ÜÙYÈ	ØÛX‹›˜[Y_H˜[ÚÜÙˆH	Ü›Ú™XÝ]KÓÝÙ\Ø\ÙJ
+_H[˜Bˆˆ	Ü›Ú™XÝ]_H™]šY]ÙY0­È	ØÛX‹›˜[Y_XÃBˆÛÛœÝÝ]ÛÛYHHÛÛ\]YÈ•H›Ø\™™XÛÜ™ÈH[ˆ\ÈXÚY]™YˆƒBˆˆZ\ÜÙYÈ•HXY[™H\È\ÜÙYÈH›Ø\™™XÛÜ™ÈH[ˆ\ÈZ\ÜÙYˆƒBˆˆ	ÜÙX\ÛÛœÔ™[XZ[š[™ßHÙX\ÛÛ‰ÜÙX\ÛÛœÔ™[XZ[š[™ÈOOHHÈˆˆˆœÈŸH™[XZ[‹˜ÃBˆØ\™Y\‹›™]ÜË[œÚY
+ÈYˆÛX‹\›Ú™XÝ\™]šY]ËIÜ›Ú™XÝšYKIÙš[š\ÚYÙX\ÛÛŸX]NˆŒH[‹XY[™K›ÙNˆ	Ü›ÙÜ™\ÜÓX™[Kˆ	ÛÝ]ÛÛY_X\Nˆ˜ÛXˆˆJNÃBˆØ\™Y\‹›™]ÜÈHØ\™Y\‹›™]ÜËœÛXÙJŽ
+NÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]ÛX”™\ÜÛœÚXš[]JØ\™Y\ŽˆØ\™Y\‹\™XNˆ™\ÜÛœÚXš[]P\™XKÝY™’YˆÝš[™È[
+HÃBˆÛÛœÝYš[š][ÛˆHÓP—Ô‘TÔÓ”ÒP’SUWÑQ’S’USÓ”Ë™š[™
+
+][JHOˆ][KšYOOH\™XJNÃBˆÛÛœÝÛXˆHÙ]ÛXŠØ\™Y\ŠNÃBˆÛÛœÝ\œÛÛˆHÝY™’YÈ™\ÜÛœÚXš[]T[ÜJÛXŠK™š[™
+
+Y[X™\ŠHOˆY[X™\‹šYOOHÝY™’Y	‰ˆYš[š][ÛËœ›Û\Ëš[˜ÛY\ÊY[X™\‹œ›ÛJJHˆ[ÃBˆYˆ
+YYš[š][Ûˆ
+ÝY™’Y	‰ˆ\\œÛÛŠJH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ™^HÝXÝ\™YÛÛ™JØ\™Y\ŠNÃBˆÛÛœÝ™^ÛXˆHÙ]ÛXŠ™^
+NÃBˆ[œÝ\™PÛX”™\ÜÛœÚXš[]Y\Ê™^ÛXŠNÃBˆ™^ÛX‹œ™\ÜÛœÚXš[]Y\ÈVØ\™XWHH\œÛÛËšYÏÈ[ÃBˆ™^›™]ÜË[œÚY
+ÈYˆ™\ÜÛœÚXš[]KIØ\™X_KIØØ\™Y\‹œÙX\ÛÛŸKIØØ\™Y\‹œ›Ý[™KIØØ\™Y\‹›™]ÜË›[™ÝKIÜÝY™’YÏÈ›X[˜YÙ\ˆŸX]Nˆ•Ù^H‹XY[™Nˆ\œÛÛˆÈ	Ü\œÛÛ‹›˜[Y_HZÙ\È™\ÜÛœÚXš[]H›Üˆ	ÙYš[š][Û‹]KÓÝÙ\Ø\ÙJ
+_Xˆ	ÙYš[š][Û‹]_H]Y\È™]\›ˆÈHX[˜YÙ\˜›ÙNˆ\œÛÛˆÈ	Ü\œÛÛ‹œ›Û_H0­È	Ü\œÛÛ‹˜Xš[]_HXš[]H0­È	ÙYš[š][Û‹˜œšYYŸK˜ˆHX[˜YÙ\ˆÚ[[™H	ÙYš[š][Û‹˜œšYY‹ÓÝÙ\Ø\ÙJ
+_H\™XÝK˜\Nˆ˜ÛXˆˆJNÃBˆ™^›™]ÜÈH™^›™]ÜËœÛXÙJŽ
+NÃBˆ™]\›ˆ™^ÃBŸCBƒB™^Ü[˜Ý[Ûˆ\™TÝY™ŠØ\™Y\ŽˆØ\™Y\‹ÝY™’YˆÝš[™ÊHÃBˆÛÛœÝØ[™Y]HHÙ]ÛÜ›ÝY™žRY
+ÝY™’Y
+NÃBˆYˆ
+XØ[™Y]JH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ\ÜÚYÛ›Y[HØš™XÝœ›ÝÝ\Kš\ÓÝÛ”›Ü\K˜Ø[
+Ø\™Y\‹œÝY™Ú[™Ù\ÈÏÈßKÝY™’Y
+HÈØ\™Y\‹œÝY™Ú[™Ù\ÏË–ÜÝY™’YHˆØ[™Y]K˜ÛX’YÃBˆYˆ
+\ÜÚYÛ›Y[OOH[
+H™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ™^H›Ü›X[^™PØ\™Y\ŠØ\™Y\ŠNÃBˆÛÛœÝÛXˆHÙ]ÛXŠ™^
+NÃBˆÛÛœÝ›ÜÝ\ˆH\Ð›Ø\™›ÛJØ[™Y]Kœ›ÛJHÈ
+ÛX‹˜›Ø\™ÏÏH×JHˆ
+ÛX‹œÝY™ˆÏÏH×JNÃBˆÛÛœÝ™YXÙ\ÜÛÜˆH›ÜÝ\‹™š[™
+
+\œÛÛŠHOˆ\œÛÛ‹œ›ÛHOOHØ[™Y]Kœ›ÛJNÃBˆÛÛœÝÚYÛš[™Ñ™YHHX]›X^
+—ÌØ[™Y]KØYÙH
+ˆ
+NÃBˆYˆ
+ÛX‹˜˜[[˜ÙHÚYÛš[™Ñ™YJH™]\›ˆØ\™Y\ŽÃBˆYˆ
+™YXÙ\ÜÛÜŠHÃBˆ›ÜÝ\‹œÜXÙJ›ÜÝ\‹š[™^ÙŠ™YXÙ\ÜÛÜŠKJNÃBˆ™^œÝY™Ú[™Ù\ÈVÜ™YXÙ\ÜÛÜ‹šYHH[ÃBˆCBˆÛÛœÝÚYÛ™YˆÝY™“Y[X™\ˆHÈ‹‹˜Ø[™Y]KÛX’YˆÛX‹šYÛX“˜[YNˆÛX‹›˜[YHNÃBˆ›ÜÝ\‹œ\Ú
+ÚYÛ™Y
+NÃBˆ[œÝ\™PÛX”™\ÜÛœÚXš[]Y\ÊÛXŠNÃBˆ™^œÝY™Ú[™Ù\ÈVØØ[™Y]KšYHHÛX‹šYÃBˆÛX‹˜˜[[˜ÙHOHÚYÛš[™Ñ™YNÃBˆYˆ
+Ø[™Y]Kœ›ÛHOOHÚZ\œ\œÛÛˆŠHÛX‹˜›Ø\™\ÝHX]›Z[ŠLÛX‹˜›Ø\™\Ý
+ÈX]œ›Ý[™
+
+Ø[™Y]K˜Xš[]HH
+™YXÙ\ÜÛÜË˜Xš[]HÏÈL
+JH
+ˆŒ
+JNÃBˆ™^™š[˜[˜ÙK[œÚY
+È]Nˆ•Ù^H‹X™[ˆÝY™ˆ\Ú[Y[0­È	ØØ[™Y]K›˜[Y_H0­È	ØØ[™Y]Kœ›Û_X[[Ý[ˆ\ÚYÛš[™Ñ™YHJNÃBˆ™^›™]ÜË[œÚY
+ÈYˆÝY™‹Z\™KIØØ[™Y]KšYKIÛ™^œÙX\ÛÛŸKIÛ™^œ›Ý[™X]Nˆ•Ù^H‹XY[™Nˆ	ØØ[™Y]K›˜[Y_H\Ú[Y	ØØ[™Y]Kœ›ÛKÓÝÙ\Ø\ÙJ
+_H]	ØÛX‹›˜[Y_X›ÙNˆ	ØØ[™Y]K›˜[Y_H›Ú[œÈœ›ÛH	ØØ[™Y]Kœ™YÚ[ÛŸHÚ]	ØØ[™Y]K™^\šY[˜Ù_HYX\œÈ[ˆ›ÛÝ˜[[™H›ØÝ\ÈÛˆ	ØØ[™Y]K™›ØÝ\ËÓÝÙ\Ø\ÙJ
+_K˜\Nˆ˜ÛXˆˆJNÃBˆ™^›™]ÜÈH™^›™]ÜËœÛXÙJŽ
+NÃBˆ™]\›ˆ™^ÃBŸCBƒB™^Ü[˜Ý[Ûˆ™[X\ÙTÝY™ŠØ\™Y\ŽˆØ\™Y\‹ÝY™’YˆÝš[™ÊHÃBˆÛÛœÝ™^H›Ü›X[^™PØ\™Y\ŠØ\™Y\ŠNÃBˆÛÛœÝÛXˆHÙ]ÛXŠ™^
+NÃBˆÛÛœÝÛÛXÝ[ÛˆHØÛX‹œÝY™ˆÏÈ×KÛX‹˜›Ø\™ÏÈ×WK™š[™
+
+[ÜJHOˆ[ÜKœÛÛYJ
+\œÛÛŠHOˆ\œÛÛ‹šYOOHÝY™’Y
+JNÃBˆÛÛœÝY[X™\ˆHÛÛXÝ[ÛË™š[™
+
+\œÛÛŠHOˆ\œÛÛ‹šYOOHÝY™’Y
+NÃBˆYˆ
+XÛÛXÝ[Ûˆ[Y[X™\ŠH™]\›ˆØ\™Y\ŽÃBˆÛÛXÝ[Û‹œÜXÙJÛÛXÝ[Û‹š[™^ÙŠY[X™\ŠKJNÃBˆ[œÝ\™PÛX”™\ÜÛœÚXš[]Y\ÊÛXŠNÃBˆ™^œÝY™Ú[™Ù\ÈVÜÝY™’YHH[ÃBˆÛÛœÝÙ]™\˜[˜ÙHHX]œ›Ý[™
+Y[X™\‹ØYÙH
+ˆ
+NÃBˆÛX‹˜˜[[˜ÙHOHÙ]™\˜[˜ÙNÃBˆYˆ
+\Ð›Ø\™›ÛJY[X™\‹œ›ÛJJHÛX‹˜›Ø\™\ÝHX]›X^
+ÛX‹˜›Ø\™\ÝH
+Y[X™\‹œ›ÛHOOHÚZ\œ\œÛÛˆˆÈˆŠJNÃBˆ™^™š[˜[˜ÙK[œÚY
+È]Nˆ•Ù^H‹X™[ˆÝY™ˆÛÛ˜XÝ[™Y0­È	ÛY[X™\‹›˜[Y_H0­È	ÛY[X™\‹œ›Û_X[[Ý[ˆ\Ù]™\˜[˜ÙHJNÃBˆ™^›™]ÜË[œÚY
+ÈYˆÝY™‹\™[X\ÙKIÛY[X™\‹šYKIÛ™^œÙX\ÛÛŸKIÛ™^œ›Ý[™X]Nˆ•Ù^H‹XY[™Nˆ	ÛY[X™\‹›˜[Y_HX]™\È	ØÛX‹›˜[Y_X›ÙNˆ•HÛXˆ™]šY]ÜÈ[YØ]Y™\ÜÛœÚXš[]Y\È[™™X\ÜÚYÛœÈ[HÈ[YÚX›HÝY™ˆÚ\™HÜÜÚX›Kˆ‹\Nˆ˜ÛXˆˆJNÃBˆ™^›™]ÜÈH™^›™]ÜËœÛXÙJŽ
+NÃBˆ™]\›ˆ™^ÃBŸCBƒB™^Ü[˜Ý[Ûˆ][˜ÚÚ]ÛÛXÝ[ÛŠØ\™Y\ŽˆØ\™Y\ŠHÃBˆÛÛœÝ™^H›Ü›X[^™PØ\™Y\ŠØ\™Y\ŠNÃBˆÛÛœÝÛXˆHÙ]ÛXŠ™^
+NÃBˆYˆ
+™^œ›Ý[™HÙ]ÙX\ÛÛ•ÙYZÐÛÝ[
+™^
+H™^šÚ]ÛÛXÝ[Û”ÙX\ÛÛˆOOH™^œÙX\ÛÛˆ[™^šÚ]\ÚYÛ”™XYJH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ]\›ÛÝ[HØš™XÝ˜[Y\Ê™^šÚ]]\›œÈJK™š[\Š
+]\›ŠHOˆ]\›ˆOOH”ÛÛYŠK›[™ÝÃBˆÛÛœÝÚ]˜\šX[ÎˆÚ]˜\šX[×HHÈšÛYH‹˜]Ø^H‹\™—NÃBˆÛÛœÝ]Z[ÈH™^šÚ]\ÚYÛ‘]Z[ÈNÃBˆÛÛœÝ\Ý[˜ÝÜ[ÛœÈH
+šY[ˆ˜ÛÛ\ˆˆœÛY]™\ÈˆœÚÜÈˆœÛØÚÜÈŠHOˆ™]ÈÙ]
+Ú]˜\šX[Ë›X\
+
+˜\šX[
+HOˆšY[OOHœÚÜÈˆšY[OOHœÛØÚÜÈˆÈ]Z[ÖÝ˜\šX[VÙšY[KÓÝÙ\Ø\ÙJ
+Hˆ]Z[ÖÝ˜\šX[VÙšY[JJKœÚ^™NÃBˆÛÛœÝ\ÚYÛ•˜\šY]HHÈ˜ÛÛ\ˆ‹œÛY]™\È‹œÚÜÈ‹œÛØÚÜÈ—Kœ™YXÙJ
+ØÛÜ™KšY[
+HOˆØÛÜ™H
+ÈX]›X^
+\Ý[˜ÝÜ[ÛœÊšY[\È˜ÛÛ\ˆˆœÛY]™\ÈˆœÚÜÈˆœÛØÚÜÈŠHHJK
+NÃBˆÛÛœÝ\X[HX]›Z[ŠKŒH
+È\ÚYÛ•˜\šY]H
+ˆŒÊNÃBˆÛÛœÝ™]™[YHHX]œ›Ý[™
+ÛX‹œ™\]][Ûˆ
+ˆ
+ML
+È]\›ÛÝ[
+ˆNL
+H
+ˆ
+ÍH
+ÈÛX‹œÝ\Ü\ÛÛ™šY[˜ÙHÈŒ
+H
+ˆ\X[
+NÃBˆÛX‹˜˜[[˜ÙH
+ÏH™]™[YNÃBˆ™^šÚ]ÛÛXÝ[Û”ÙX\ÛÛˆH™^œÙX\ÛÛŽÃBˆ™^šÚ]\ÚYÛ”™XYHHYNÃBˆ™^™š[˜[˜ÙK[œÚY
+È]Nˆ‘[™ÙˆÙX\ÛÛˆ‹X™[ˆ“™]ÈÚ]ÛÛXÝ[ÛˆØ[\È‹[[Ý[ˆ™]™[YHJNÃBˆ™^›™]ÜË[œÚY
+ÈYˆÚ]ËIÛ™^œÙX\ÛÛŸX]Nˆ‘[™ÙˆÙX\ÛÛˆ‹XY[™Nˆ	ØÛX‹›˜[Y_H][˜Ú™^ÙX\ÛÛ‰ÜÈÚ]ÛÛXÝ[Û˜›ÙNˆH™]ÈÛYK]Ø^H[™\™Ú\ÈÙ[™\˜]H	Ù›Ü›X][Û™^J™]™[YJ_H[ˆ][˜ÚØ[\Ë˜\Nˆ˜ÛXˆˆJNÃBˆ™]\›ˆ™^ÃBŸCBƒB™^Ü[˜Ý[ÛˆÝX›Z]Ú]\ÚYÛœÕÐ›Ø\™
+Ø\™Y\ŽˆØ\™Y\ŠHÃBˆÛÛœÝ™^H›Ü›X[^™PØ\™Y\ŠØ\™Y\ŠNÃBˆYˆ
+™^œ›Ý[™HÙ]ÙX\ÛÛ•ÙYZÐÛÝ[
+™^
+H™^šÚ]ÛÛXÝ[Û”ÙX\ÛÛˆOOH™^œÙX\ÛÛˆ™^šÚ]\ÚYÛ”™XYJH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝÛXˆHÙ]ÛXŠ™^
+NÃBˆYˆ
+ÛX‹˜›Ø\™\ÝÌ
+H™]\›ˆØ\™Y\ŽÃBˆ™^šÚ]\ÚYÛ”™XYHHYNÃBˆÛÛœÝ™^ÙX\ÛÛ–YX\ˆHŒˆ
+È™^œÙX\ÛÛŽÃBˆ™^›™]ÜË[œÚY
+ÃBˆYˆÚ]X\›Ý™YIÛ™^œÙX\ÛÛŸXBˆ]Nˆ‘[™ÙˆÙX\ÛÛˆ‹BˆXY[™Nˆ	ØÛX‹›˜[Y_H›Ø\™\›Ý™\ÈH™]ÈÚ]ÛÛXÝ[Û˜Bˆ›ÙNˆH›Ø\™ÚYÛœÈÙ™ˆHÛYK]Ø^H[™\™Ú]\ÚYÛœÈ›ÜˆH	Û™^ÙX\ÛÛ–YX\ŸKÉÔÝš[™Ê™^ÙX\ÛÛ–YX\ˆ
+ÈJKœÛXÙJLŠ_HÙX\ÛÛ‹ˆHX[˜YÙ\ˆØ[ˆ›ÝÈ™[X\ÙH[HÈHÛXˆÝ\\œÝÜ™K˜Bˆ\Nˆ˜ÛXˆ‹BˆJNÃBˆ™]\›ˆ™^ÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]XØY[^T^Y\œÊØ\™Y\ŽˆØ\™Y\ŠHÃBˆ™]\›ˆØ\™Y\‹œ^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹˜ÛX’YOOHØ\™Y\‹˜ÛX’Y	‰ˆ^Y\‹˜YÙHŒJKœÛÜ
+
+KŠHOˆK˜YÙHH‹˜YÙH‹œÝ[X[HKœÝ[X[
+NÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ][Ý]Ø[™Y]\ÊØ\™Y\ŽˆØ\™Y\ŠHÃBˆ™]\›ˆØ\™Y\‹œ^Y\œË™š[\Š
+^Y\ŠHOˆ\^Y\‹œ™]\™Y	‰ˆ^Y\‹˜ÛX’YOOH[	‰ˆ^Y\‹˜YÙHN
+KœÛÜ
+
+KŠHOˆK˜YÙHH‹˜YÙH‹œÝ[X[HKœÝ[X[
+NÃBŸCBƒB™^Ü[˜Ý[Ûˆ]™[ÜØØ[›ÛÝ˜[›ÙÜ˜[[YJØ\™Y\ŽˆØ\™Y\‹YˆØØ[›ÛÝ˜[›ÙÜ˜[[YRY
+HÃBˆÛÛœÝ™^H›Ü›X[^™PØ\™Y\ŠØ\™Y\ŠNÃBˆÛÛœÝÛXˆHÙ]ÛXŠ™^
+NÃBˆÛÛœÝ›ÙÜ˜[[YHHÐÐSÑ“ÓÕSÔ“ÑÔSSQTË™š[™
+
+[žJHOˆ[žKšYOOHY
+NÃBˆÛÛœÝ]™[HÙ]ØØ[›ÛÝ˜[›ÙÜ˜[[YS]™[
+ÛX‹Y
+NÃBˆYˆ
+\›ÙÜ˜[[YH]™[HÊH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝÝ[ÛÜÝHÙ]ØØ[›ÛÝ˜[›ÙÜ˜[[YR[™\ÝY[ÛÜÝ
+ÛX‹Y™^œÙX\ÛÛŠNÃBˆYˆ
+ÛX‹˜˜[[˜ÙHÝ[ÛÜÝ
+H™]\›ˆØ\™Y\ŽÃBˆÛX‹›ØØ[]™[ÜY[ÏÏHßNÃBˆÛX‹›ØØ[]™[ÜY[ÚYHH]™[
+ÈNÃBˆÛX‹›ØØ[]Ø^\Ñ[™YÙX\ÛÛˆH™^œÙX\ÛÛŽÃBˆÛX‹˜˜[[˜ÙHOHÝ[ÛÜÝÃBˆÛX‹˜›Ø\™\ÝHX]›Z[ŠLÛX‹˜›Ø\™\Ý
+ÈJNÃBˆÛX‹œÝ\Ü\ÛÛ™šY[˜ÙHHX]›Z[ŠLÛX‹œÝ\Ü\ÛÛ™šY[˜ÙH
+ÈJNÃBˆ™^™š[˜[˜ÙK[œÚY
+È]Nˆ•Ù^H‹X™[ˆ	Ü›ÙÜ˜[[YKœÚÜ˜[Y_H0­È]™[	Û]™[
+È_H[™š\œÝ^YX\ˆ[]™\žX[[Ý[ˆ]Ý[ÛÜÝJNÃBˆ™^›™]ÜË[œÚY
+ÈYˆØØ[\]Ø^KIÛ™^œÙX\ÛÛŸKIÚYKIÛ]™[
+È_X]Nˆ•Ù^H‹XY[™Nˆ	ØÛX‹›˜[Y_H^[™Z\ˆØØ[›ÛÝ˜[]Ø^X›ÙNˆ	Ü›ÙÜ˜[[YKœÚÜ˜[Y_H™XXÚ\È]™[	Û]™[
+È_KˆHÛXˆ[™\ÝÈ[ˆØØ[]™[ÜY[[™[™ÈH›ÙÜ˜[[YIÜÈš\œÝYX\ˆÙˆ[]™\žK˜\Nˆ˜ÛXˆˆJNÃBˆ™]\›ˆ™^ÃBŸCBƒB™^Ü[˜Ý[Ûˆ[™ØØ[›ÛÝ˜[]Ø^\ÊØ\™Y\ŽˆØ\™Y\ŠHÃBˆÛÛœÝ™^H›Ü›X[^™PØ\™Y\ŠØ\™Y\ŠNÃBˆÛÛœÝÛXˆHÙ]ÛXŠ™^
+NÃBˆÛÛœÝ[›X[ÛÜÝHÙ]ØØ[›ÛÝ˜[]Ø^QY™™XÝÊÛXŠK˜[›X[ÛÜÝÃBˆYˆ
+X[›X[ÛÜÝÛX‹›ØØ[]Ø^\Ñ[™YÙX\ÛÛˆOOH™^œÙX\ÛÛˆÛX‹˜˜[[˜ÙH[›X[ÛÜÝ
+H™]\›ˆØ\™Y\ŽÃBˆÛX‹˜˜[[˜ÙHOH[›X[ÛÜÝÃBˆÛX‹›ØØ[]Ø^\Ñ[™YÙX\ÛÛˆH™^œÙX\ÛÛŽÃBˆ™^™š[˜[˜ÙK[œÚY
+È]Nˆ•Ù^H‹X™[ˆ“ØØ[›ÛÝ˜[›ÙÜ˜[[YH[]™\žH‹[[Ý[ˆX[›X[ÛÜÝJNÃBˆ™^›™]ÜË[œÚY
+ÈYˆ]Ø^\Ë\™Y[™YIÛ™^œÙX\ÛÛŸX]Nˆ•Ù^H‹XY[™NˆÛÛ[][š]H›ÛÝ˜[›ÙÜ˜[[Y\È™]\›ˆ‹›ÙNˆ	ØÛX‹›˜[Y_HÛÛ[Z]È	Ù›Ü›X][Û™^J[›X[ÛÜÝ
+_HÈ™\Ý\ØØ[[Ý][]™\žH›ÜˆH™\ÝÙˆHÙX\ÛÛ‹˜\Nˆ˜ÛXˆˆJNÃBˆ™]\›ˆ™^ÃBŸCBƒB™[˜Ý[ÛˆÛÜ›^Y\•Ô^Y\Š^Y\Žˆ›Û“[X›O™]\›•\O\[ÙˆÙ]ÛÜ›^Y\‘]Z[ÏŠNˆ^Y\ˆÃBˆÛÛœÝ\œÛÛ˜[]HH\œÛÛ˜[]Q›Ü”^Y\Š^Y\‹šY
+NÃBˆ™]\›ˆÃBˆYˆ^Y\‹šYBˆ˜[YNˆ^Y\‹›˜[YKBˆ˜[YSØØ[U™\œÚ[ÛŽˆKBˆYÙNˆ^Y\‹˜YÙKBˆÜÚ][ÛŽˆ^Y\‹œÜÚ][Û‹BˆÝ™\˜[ˆ^Y\‹›Ý™\˜[BˆÝ[X[ˆ^Y\‹œÝ[X[BˆØYÙNˆ^Y\‹ØYÙKBˆ˜[YNˆ^Y\‹˜[YKBˆÛÛ˜XÝYX\œÎˆ^Y\‹˜ÛÛ˜XÝYX\œËBˆ[Ü˜[Nˆ^Y\‹›[Ü˜[KBˆÛX’Yˆ^Y\‹˜ÛX’YBˆ˜Z[š[™Ñ›ØÝ\Îˆ^Y\‹˜Z[š[™Ñ›ØÝ\ËBˆ˜][Û˜[]Nˆ^Y\‹›˜][Û˜[]KBˆÛÝ[žNˆ^Y\‹˜ÛÝ[žKBˆÜ]XY]™[ˆ^Y\‹œÜ]XY]™[BˆX[˜YÙ\”˜\Üˆ^Y\‹›X[˜YÙ\”˜\ÜBˆ›ÛNˆ^Y\‹œ›ÛKBˆ]SÙš\ˆ^Y\‹™]SÙš\Bˆš\XÙNˆ^Y\‹˜š\XÙKBˆÛX’\ÝÜžNˆ^Y\‹˜ÛX’\ÝÜžKBˆXØY[^R\ÝÜžNˆ^Y\‹˜XØY[^R\ÝÜžKBˆØ\™Y\”Ý]Îˆ^Y\‹˜Ø\™Y\”Ý]ËBˆÙX\ÛÛ”Ý]Îˆ^Y\‹œÙX\ÛÛ”Ý]ËBˆ]šX]\Îˆ^Y\‹˜]šX]\ËBˆ\œÛÛ˜[]KBˆ›Ù™\ÜÚ[Û˜[\ÛNˆ›Ù™\ÜÚ[Û˜[\ÛQ›Ü”^Y\Š^Y\‹šY\œÛÛ˜[]JKBˆXY\œÚ\ˆXY\œÚ\›Ü”^Y\Š^Y\‹šY^Y\‹˜YÙK\œÛÛ˜[]JKBˆNÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]ØÛÝ][™Ð\ÜÚYÛ›Y[
+Ø\™Y\ŽˆØ\™Y\‹^Y\’YˆÝš[™ÊHÃBˆ™]\›ˆ
+Ø\™Y\‹œØÛÝ][™Ð\ÜÚYÛ›Y[ÈÏÈ×JK™š[™
+
+\ÜÚYÛ›Y[
+HOˆ\ÜÚYÛ›Y[œ^Y\’YOOH^Y\’Y	‰ˆ\ÜÚYÛ›Y[›X[˜YÙ\’YOOHØ\™Y\‹šY	‰ˆ\ÜÚYÛ›Y[˜ÛX’YOOHØ\™Y\‹˜ÛX’Y
+HÏÈ[ÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]ØÛÝ][™Ñ^\Ô™[XZ[š[™ÊØ\™Y\ŽˆØ\™Y\‹^Y\’YˆÝš[™ÊHÃBˆÛÛœÝ\ÜÚYÛ›Y[HÙ]ØÛÝ][™Ð\ÜÚYÛ›Y[
+Ø\™Y\‹^Y\’Y
+NÃBˆYˆ
+X\ÜÚYÛ›Y[
+H™]\›ˆÃBˆÛÛœÝÝ\œ™[H™]È]J	ÙÙ]Ø[[™\‘]JØ\™Y\Š_ULŽŒŒŒ˜
+K™Ù][YJ
+NÃBˆÛÛœÝ]˜Z[X›HH™]È]J	Ø\ÜÚYÛ›Y[˜]˜Z[X›Q]_ULŽŒŒŒ˜
+K™Ù][YJ
+NÃBˆ™]\›ˆX]›X^
+X]˜ÙZ[
+
+]˜Z[X›HHÝ\œ™[
+HÈ—ÍÌ
+JNÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]ØÛÝ][™Ô™\Ü
+Ø\™Y\ŽˆØ\™Y\‹^Y\’YˆÝš[™ÊHÃBˆÛÛœÝ™\ÜH
+Ø\™Y\‹œØÛÝ][™Ô™\ÜÈÏÈ×JK™š[™
+
+][JHOˆ][Kœ^Y\’YOOH^Y\’Y	‰ˆ
+][K›X[˜YÙ\’YOOHØ\™Y\‹šY][K˜ÛX’YOOHØ\™Y\‹˜ÛX’Y
+JHÏÈ[ÃBˆ™]\›ˆ™\Ü	‰ˆ
+\™\Ü˜]˜Z[X›Q]HÙ]Ø[[™\‘]JØ\™Y\ŠHH™\Ü˜]˜Z[X›Q]JHÈ™\Üˆ[ÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]^Y\•šX[
+Ø\™Y\ŽˆØ\™Y\‹^Y\’YˆÝš[™ÊHÃBˆ™]\›ˆ
+Ø\™Y\‹œ^Y\•šX[ÈÏÈ×JK™š[™
+
+šX[
+HOˆšX[œ^Y\’YOOH^Y\’Y	‰ˆšX[›X[˜YÙ\’YOOHØ\™Y\‹šY	‰ˆšX[˜ÛX’YOOHØ\™Y\‹˜ÛX’Y
+HÏÈ[ÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]^Y\•šX[^\Ô™[XZ[š[™ÊØ\™Y\ŽˆØ\™Y\‹šX[ˆ^Y\•šX[
+HÃBˆYˆ
+šX[œÝ]\ÈOOH’[ˆ›ÙÜ™\ÜÈŠH™]\›ˆÃBˆÛÛœÝÝ\œ™[H™]È]J	ÙÙ]Ø[[™\‘]JØ\™Y\Š_ULŽŒŒŒ˜
+K™Ù][YJ
+NÃBˆÛÛœÝ]˜Z[X›HH™]È]J	ÝšX[˜]˜Z[X›Q]_ULŽŒŒŒ˜
+K™Ù][YJ
+NÃBˆ™]\›ˆX]›X^
+X]˜ÙZ[
+
+]˜Z[X›HHÝ\œ™[
+HÈ—ÍÌ
+JNÃBŸCBƒB™^Ü[˜Ý[ÛˆÝ\^Y\•šX[
+Ø\™Y\ŽˆØ\™Y\‹^Y\’YˆÝš[™ÊHÃBˆYˆ
+Ø\™Y\‹[™[\ÞYYØ\™Y\‹›ÝÛ™\œÚ\Ø\™Y\ˆÙ]ØÛÝ][™Ô™\Ü
+Ø\™Y\‹^Y\’Y
+HÙ]^Y\•šX[
+Ø\™Y\‹^Y\’Y
+OËœÝ]\ÈOOH’[ˆ›ÙÜ™\ÜÈŠH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝÛÝ\˜ÙHHØ\™Y\‹œ^Y\œË™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOH^Y\’Y
+HÏÈÙ]ÛÜ›^Y\‘]Z[Ê^Y\’Y
+NÃBˆYˆ
+\ÛÝ\˜ÙHÛÝ\˜ÙKœ™]\™YÛÝ\˜ÙK˜YÙHHÛÝ\˜ÙK˜YÙHˆŒÛÝ\˜ÙK˜ÛX’YOOH[Ø\™Y\‹œ™]\™Y^Y\’YÏËš[˜ÛY\Ê^Y\’Y
+JH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ™^H›Ü›X[^™PØ\™Y\ŠØ\™Y\ŠNÃBˆÛÛœÝÛXˆHÙ]ÛXŠ™^
+NÃBˆÛÛœÝšX[^\ÈHÛÝ\˜ÙK˜YÙHNÈÈˆLÃBˆÛÛœÝšX[ÛÜÝHÛÝ\˜ÙK˜YÙHNÈÍLˆ—ÌÃBˆYˆ
+ÛX‹˜˜[[˜ÙHšX[ÛÜÝ
+H™]\›ˆØ\™Y\ŽÃBˆYˆ
+[™^œ^Y\œËœÛÛYJ
+^Y\ŠHOˆ^Y\‹šYOOH^Y\’Y
+JH™^œ^Y\œËœ\Ú
+ÛÜ›^Y\•Ô^Y\ŠÙ]ÛÜ›^Y\‘]Z[Ê^Y\’Y
+HJJNÃBˆ™^œ^Y\•šX[ÈÏÏH×NÃBˆÛÛœÝÝ\]HHÙ]Ø[[™\‘]J™^
+NÃBˆÛÛœÝ]˜Z[X›Q]HHYØ[[™\‘^\ÊÝ\]KšX[^\ÊNÃBˆÛÛœÝšX[ˆ^Y\•šX[HÃBˆYˆšX[IÛ™^šYKIÜ^Y\’YKIÜÝ\]_XBˆ^Y\’YBˆ^Y\“˜[YNˆÛÝ\˜ÙK›˜[YKBˆYÙNˆÛÝ\˜ÙK˜YÙKBˆX[˜YÙ\’Yˆ™^šYBˆÛX’YˆÛX‹šYBˆÝ\]KBˆ]˜Z[X›Q]KBˆÝ]\Îˆ’[ˆ›ÙÜ™\ÜÈ‹BˆNÃBˆ™^œ^Y\•šX[Ë[œÚY
+šX[
+NÃBˆ™^œ^Y\•šX[ÈH™^œ^Y\•šX[ËœÛXÙJ
+NÃBˆÛX‹˜˜[[˜ÙHOHšX[ÛÜÝÃBˆ™^™š[˜[˜ÙK[œÚY
+È]Nˆ]SX™[
+Ý\]JKX™[ˆ^Y\ˆšX[0­È	ÜÛÝ\˜ÙK›˜[Y_X[[Ý[ˆ]šX[ÛÜÝJNÃBˆ™^›™]ÜË[œÚY
+ÃBˆYˆšX[šYBˆ]Nˆ]SX™[
+Ý\]JKBˆXY[™Nˆ	ÜÛÝ\˜ÙK›˜[Y_H\œš]™\ÈÛˆšX[Bˆ›ÙNˆ	ÜÛÝ\˜ÙK˜YÙ_K^YX\‹[Û	ÜÛÝ\˜ÙK›˜][Û˜[]HÏÈœ›ÜÜXÝŸH›Ú[œÈ	ØÛX‹›˜[Y_H›ÜˆH	ÝšX[^\ßKY^H\ÜÙ\ÜÛY[ˆÛØXÚ\È[™ØÛÝ]ÈÚ[š[H[ˆXš[]KÝ[X[[™˜[X][Ûˆ™\ÜÛˆ	Ù]SX™[
+]˜Z[X›Q]J_K˜Bˆ\Nˆ˜ÛXˆ‹Bˆ[˜›ÞØ]YÛÜžNˆ”ØÛÝ][™È‹Bˆ[˜›Þ›Ý]Nˆ˜[œÙ™\œÈ‹Bˆ™[]Y^Y\’YÎˆÜ^Y\’YKBˆ™[]YÛX’YÎˆØÛX‹šYKBˆJNÃBˆ™]\›ˆ™^ÃBŸCBƒB™[˜Ý[ÛˆÛÛ\]QYTØÛÝ][™Ð\ÜÚYÛ›Y[ÊØ\™Y\ŽˆØ\™Y\‹›ÝYÚ]NˆÝš[™ÊHÃBˆÛÛœÝ[™[™ÈHØ\™Y\‹œØÛÝ][™Ð\ÜÚYÛ›Y[ÈÏÈ×NÃBˆÛÛœÝÛÛ\]YˆØÛÝ][™Ð\ÜÚYÛ›Y[×HH×NÃBˆ›Üˆ
+][™^H[™[™Ë›[™ÝHNÈ[™^HÈ[™^OHJHÃBˆÛÛœÝ\ÜÚYÛ›Y[H[™[™ÖÚ[™^NÃBˆYˆ
+\ÜÚYÛ›Y[˜]˜Z[X›Q]Hˆ›ÝYÚ]JHÛÛ[YNÃBˆÛÛœÝ^Y\ˆHØ\™Y\‹œ^Y\œË™š[™
+
+][JHOˆ][KšYOOH\ÜÚYÛ›Y[œ^Y\’Y
+HÏÈÙ]ÛÜ›^Y\‘]Z[Ê\ÜÚYÛ›Y[œ^Y\’Y
+NÃBˆ[™[™ËœÜXÙJ[™^JNÃBˆYˆ
+\^Y\ˆ
+Ø\™Y\‹œØÛÝ][™Ô™\ÜÈÏÈ×JKœÛÛYJ
+™\Ü
+HOˆ™\Üœ^Y\’YOOH\ÜÚYÛ›Y[œ^Y\’Y	‰ˆ™\Ü›X[˜YÙ\’YOOH\ÜÚYÛ›Y[›X[˜YÙ\’Y	‰ˆ™\Ü˜ÛX’YOOH\ÜÚYÛ›Y[˜ÛX’Y
+JHÛÛ[YNÃBˆØ\™Y\‹œØÛÝ][™Ô™\ÜÈÏÏH×NÃBˆØ\™Y\‹œØÛÝ][™Ô™\ÜËœ\Ú
+ÃBˆYˆ\ÜÚYÛ›Y[šYBˆ^Y\’Yˆ^Y\‹šYBˆX[˜YÙ\’Yˆ\ÜÚYÛ›Y[›X[˜YÙ\’YBˆÛX’Yˆ\ÜÚYÛ›Y[˜ÛX’YBˆÝ\œ™[Xš[]Nˆ^Y\‹›Ý™\˜[BˆÝ[X[ˆ^Y\‹œÝ[X[BˆX\šÙ]˜[YNˆ^Y\‹˜[YKBˆÙX\ÛÛŽˆ\ÜÚYÛ›Y[œÙX\ÛÛ‹Bˆ›Ý[™ˆ\ÜÚYÛ›Y[œ›Ý[™Bˆ]˜Z[X›Q]Nˆ\ÜÚYÛ›Y[˜]˜Z[X›Q]KBˆJNÃBˆØ\™Y\‹›™]ÜË[œÚY
+ÃBˆYˆØÛÝ]XÛÛ\]KIØ\ÜÚYÛ›Y[šYXBˆ]Nˆ]SX™[
+\ÜÚYÛ›Y[˜]˜Z[X›Q]JKBˆXY[™Nˆ	Ü^Y\‹›˜[Y_HØÛÝ][™È\ÜÙ\ÜÛY[ÛÛ\]XBˆ›ÙNˆHš]™KY^H\ÜÙ\ÜÛY[\Èš[Y[ˆ	ØØ\™Y\‹›X[˜YÙ\ŸIÜÈX[˜YÙ\ˆš[H[™	ÙÙ]ÛXŠØ\™Y\‹\ÜÚYÛ›Y[˜ÛX’Y
+K›˜[Y_IÜÈÛXˆØÛÝ][™Èš[KˆXš[]KÝ[X[[™˜[X][Ûˆ\™H›ÝÈ]˜Z[X›K˜Bˆ\Nˆ˜ÛXˆ‹BˆJNÃBˆÛÛ\]Yœ\Ú
+\ÜÚYÛ›Y[
+NÃBˆCBˆ›Üˆ
+ÛÛœÝšX[ÙˆØ\™Y\‹œ^Y\•šX[ÈÏÈ×JHÃBˆYˆ
+šX[œÝ]\ÈOOH’[ˆ›ÙÜ™\ÜÈˆšX[˜]˜Z[X›Q]Hˆ›ÝYÚ]JHÛÛ[YNÃBˆÛÛœÝ^Y\ˆHØ\™Y\‹œ^Y\œË™š[™
+
+][JHOˆ][KšYOOHšX[œ^Y\’Y
+NÃBˆYˆ
+\^Y\ˆ^Y\‹œ™]\™Y
+HÛÛ[YNÃBˆšX[œÝ]\ÈHÛÛ\]HŽÃBˆØ\™Y\‹œØÛÝ][™Ô™\ÜÈÏÏH×NÃBˆYˆ
+XØ\™Y\‹œØÛÝ][™Ô™\ÜËœÛÛYJ
+™\Ü
+HOˆ™\Üœ^Y\’YOOH^Y\‹šY	‰ˆ™\Ü›X[˜YÙ\’YOOHšX[›X[˜YÙ\’Y	‰ˆ™\Ü˜ÛX’YOOHšX[˜ÛX’Y
+JHÃBˆØ\™Y\‹œØÛÝ][™Ô™\ÜËœ\Ú
+ÃBˆYˆšX[šYBˆ^Y\’Yˆ^Y\‹šYBˆX[˜YÙ\’YˆšX[›X[˜YÙ\’YBˆÛX’YˆšX[˜ÛX’YBˆÝ\œ™[Xš[]Nˆ^Y\‹›Ý™\˜[BˆÝ[X[ˆ^Y\‹œÝ[X[BˆX\šÙ]˜[YNˆ^Y\‹˜[YKBˆÙX\ÛÛŽˆØ\™Y\‹œÙX\ÛÛ‹Bˆ›Ý[™ˆØ\™Y\‹œ›Ý[™Bˆ]˜Z[X›Q]NˆšX[˜]˜Z[X›Q]KBˆJNÃBˆCBˆØ\™Y\‹›™]ÜË[œÚY
+ÃBˆYˆšX[XÛÛ\]KIÝšX[šYXBˆ]Nˆ]SX™[
+šX[˜]˜Z[X›Q]JKBˆXY[™Nˆ	Ü^Y\‹›˜[Y_HšX[™\Ü\È™XYXBˆ›ÙNˆH	ÝšX[˜YÙ_K^YX\‹[Û	ÜÈšX[\ÜÙ\ÜÛY[\Èš[Y[ˆHÛXˆ[™X[˜YÙ\ˆØÛÝ][™È™XÛÜ™ËˆÛØXÚ\È™\Ü	Ü^Y\‹›Ý™\˜[HÝ\œ™[Xš[]K	Ü^Y\‹œÝ[X[HÝ[X[[™H	Ù›Ü›X][Û™^J^Y\‹˜[YJ_H˜[X][Û‹ˆHÛXˆØ[ˆ›ÝÈÙ™™\ˆH[Ý]™YÚ\Ý˜][ÛˆÜˆÛÛ˜XÝ˜Bˆ\Nˆ˜ÛXˆ‹Bˆ[˜›ÞØ]YÛÜžNˆ”ØÛÝ][™È‹Bˆ[˜›Þ›Ý]Nˆ˜[œÙ™\œÈ‹Bˆ™[]Y^Y\’YÎˆÜ^Y\‹šYKBˆ™[]YÛX’YÎˆÝšX[˜ÛX’YKBˆJNÃBˆCBˆ›Üˆ
+ÛÛœÝ\ÜÚYÛ›Y[ÙˆØ\™Y\‹˜\™XTØÛÝ][™Ð\ÜÚYÛ›Y[ÈÏÈ×JHÃBˆYˆ
+\ÜÚYÛ›Y[œÝ]\ÈOOH’[ˆ›ÙÜ™\ÜÈˆ\ÜÚYÛ›Y[˜]˜Z[X›Q]Hˆ›ÝYÚ]JHÛÛ[YNÃBˆÛÛœÝXYÝYHH\ÜÚYÛ›Y[œØÛÜHOOH›XYÝYHƒBˆÈË‹‹‘S‘ÓTÒÓPQÕQTË‹‹•ÓÔ“ÓPQÕQT×K™š[™
+
+][JHOˆ][KšYOOH\ÜÚYÛ›Y[\™Ù]Y
+CBˆˆ[ÃBˆÛÛœÝ™YÚ[Û”\ÈH\ÜÚYÛ›Y[\™Ù]YœÜ]
+ŽŽˆŠNÃBˆÛÛœÝÜš]\šXHH\ÜÚYÛ›Y[œØÛÜHOOH˜XØY[^HƒBˆÈÈÛX’Yˆ\ÜÚYÛ›Y[\™Ù]YCBˆˆ\ÜÚYÛ›Y[œØÛÜHOOHœ™YÚ[ÛˆƒBˆÈÈÛÝ[žNˆ™YÚ[Û”\ÖÌK™YÚ[ÛŽˆ™YÚ[Û”\ÖÌWHCBˆˆ\ÜÚYÛ›Y[œØÛÜHOOH˜ÛÛ[™[ƒBˆÈÈÛÛ[™[ˆ\ÜÚYÛ›Y[\™Ù]Y\ÈÛÜ›ÛÛ[™[CBˆˆ\ÜÚYÛ›Y[œØÛÜHOOH›˜][ÛˆƒBˆÈÈÛÝ[žNˆ\ÜÚYÛ›Y[\™Ù]YCBˆˆÈXYÝYS˜[YNˆXYÝYOË›˜[YHÏÈ\ÜÚYÛ›Y[\™Ù]X™[NÃBˆÛÛœÝÜ›Ý\H\ÜÚYÛ›Y[œØÛÜHOOH˜XØY[^HˆÈXØY[^Hˆˆ[^Y\œÈŽÃBˆÛÛœÝYÙT˜[™ÙHHT‘PWÔÐÓÕUS‘×ÐQÑWÐS‘ÖØ\ÜÚYÛ›Y[˜YÙP˜[™ÏÈ[žHYÙH—HÏÈßNÃBˆÛÛœÝZ[š[][PYÙHHX]›X^
+\ÜÚYÛ›Y[œØÛÜHOOH˜XØY[^HˆÈHˆYÙT˜[™ÙK›Z[YÙHÏÈ
+H[™Yš[™YÃBˆÛÛœÝXY[Z]HÙ]\™XTØÛÝ][™ÓXY[Z]
+Ø\™Y\‹\ÜÚYÛ›Y[œØÛÝ]Xš[]HÏÈL\ÜÚYÛ›Y[œØÛÝ]™YÚ[Û˜[^\\ÙHÏÈ
+NÃBˆÛÛœÝ›ÛPœšYYˆH\ÜÚYÛ›Y[XÝXØ[›ÛH	‰ˆ\ÜÚYÛ›Y[XÝXØ[›ÛHOOH[žHƒBˆÈ\ÜÚYÛ›Y[XÝXØ[›ÛCBˆˆ\ÜÚYÛ›Y[œ^Y\”ÜÚ][Ûˆ	‰ˆ\ÜÚYÛ›Y[œ^Y\”ÜÚ][ÛˆOOH[žHˆÈ	Ø\ÜÚYÛ›Y[œ^Y\”ÜÚ][ÛŸH^Y\œØˆHÚY\ˆ^Y\ˆÛÛŽÃBˆÛÛœÝYÙPœšYYˆH\ÜÚYÛ›Y[˜YÙP˜[™	‰ˆ\ÜÚYÛ›Y[˜YÙP˜[™OOH[žHYÙHˆÈYÙY	Ø\ÜÚYÛ›Y[˜YÙP˜[™œÜ]
+°­ÈŠK˜]
+LJOËš[J
+HÏÈ\ÜÚYÛ›Y[˜YÙP˜[™XˆˆŽÃBˆÛÛœÝš[™[™ÜÈHÙX\˜ÚÛÜ›]X˜\ÙJˆ‹Ü›Ý\XY[Z]ÃBˆ‹‹˜Üš]\šXKBˆZ[YÙNˆZ[š[][PYÙKBˆX^YÙNˆYÙT˜[™ÙK›X^YÙKBˆÜÚ][ÛŽˆ\ÜÚYÛ›Y[œ^Y\”ÜÚ][Ûˆ	‰ˆ\ÜÚYÛ›Y[œ^Y\”ÜÚ][ÛˆOOH[žHˆÈ\ÜÚYÛ›Y[œ^Y\”ÜÚ][Ûˆˆ[™Yš[™YBˆ›ÛNˆ\ÜÚYÛ›Y[XÝXØ[›ÛH	‰ˆ\ÜÚYÛ›Y[XÝXØ[›ÛHOOH[žHˆÈ\ÜÚYÛ›Y[XÝXØ[›ÛHˆ[™Yš[™YBˆJKœ^Y\œÎÃBˆ\ÜÚYÛ›Y[œ™\Ý[^Y\’YÈHš[™[™ÜË›X\
+
+^Y\ŠHOˆ^Y\‹šY
+NÃBˆ\ÜÚYÛ›Y[œÝ]\ÈHÛÛ\]HŽÃBˆØ\™Y\‹›™]ÜË[œÚY
+ÃBˆYˆ\™XK\ØÛÝ]XÛÛ\]KIØ\ÜÚYÛ›Y[šYXBˆ]Nˆ]SX™[
+\ÜÚYÛ›Y[˜]˜Z[X›Q]JKBˆXY[™Nˆ	Ø\ÜÚYÛ›Y[\™Ù]X™[H™XÜZ]Y[™\ÜÛÛ\]XBˆ›ÙNˆ	Ø\ÜÚYÛ›Y[œØÛÝ]˜[YHÏÈ•HÛXˆØÛÝ][™È™]ÛÜšÈŸH\ÈY[YšYY	Ùš[™[™ÜË›[™ÝH	Ü›ÛPœšYYŸHXYÉØYÙPœšYYŸH[ˆ\È	Ø\ÜÚYÛ›Y[œØÛÜ_H\ÜÚYÛ›Y[ˆ˜[Y\ËÛXœËÜÚ][ÛœÈ[™YÙ\È\™Hš[Y[ˆHØÛÝ][™È\ÚÎÈXš[]H[™Ý[X[™[XZ[ˆY[ˆ[[XXÚ^Y\ˆ™XÙZ]™\È[ˆ[™]šYX[\ÜÙ\ÜÛY[ÜˆšX[˜Bˆ\Nˆ˜ÛXˆ‹Bˆ[˜›ÞØ]YÛÜžNˆ”ØÛÝ][™È‹Bˆ[˜›Þ›Ý]Nˆ˜[œÙ™\œÈ‹Bˆ™[]Y^Y\’YÎˆš[™[™ÜËœÛXÙJŠK›X\
+
+^Y\ŠHOˆ^Y\‹šY
+KBˆJNÃBˆCBˆ™]\›ˆÛÛ\]YÃBŸCBƒB™[˜Ý[ÛˆÛÛ\]QYSÜÜÚ][Û”ØÛÝ][™ÊØ\™Y\ŽˆØ\™Y\‹›ÝYÚ]NˆÝš[™ÊHÃBˆ›Üˆ
+ÛÛœÝ\ÜÚYÛ›Y[ÙˆØ\™Y\‹›ÜÜÚ][Û”ØÛÝ][™Ð\ÜÚYÛ›Y[ÈÏÈ×JHÃBˆYˆ
+\ÜÚYÛ›Y[œÝ]\ÈOOH’[ˆ›ÙÜ™\ÜÈˆ\ÜÚYÛ›Y[˜]˜Z[X›Q]Hˆ›ÝYÚ]JHÛÛ[YNÃBˆ\ÜÚYÛ›Y[œÝ]\ÈHÛÛ\]HŽÃBˆYˆ
+
+Ø\™Y\‹›ÜÜÚ][Û”ØÛÝ][™Ô™\ÜÈÏÈ×JKœÛÛYJ
+™\Ü
+HOˆ™\Ü™š^\™RYOOH\ÜÚYÛ›Y[™š^\™RYBˆ	‰ˆ™\Ü›X[˜YÙ\’YOOH\ÜÚYÛ›Y[›X[˜YÙ\’Y	‰ˆ™\Ü˜ÛX’YOOH\ÜÚYÛ›Y[˜ÛX’Y
+JHÛÛ[YNÃBˆÛÛœÝš^\™HHÙ]Ø\™Y\‘š^\™JØ\™Y\‹\ÜÚYÛ›Y[™š^\™RY
+NÃBˆYˆ
+Yš^\™Hš^\™Kœ^YYš^\™K™]HH›ÝYÚ]Hš^\™KšÛYPÛX’YOOH\ÜÚYÛ›Y[›ÜÛ™[ÛX’Y	‰ˆš^\™K˜]Ø^PÛX’YOOH\ÜÚYÛ›Y[›ÜÛ™[ÛX’Y
+HÛÛ[YNÃBˆÛÛœÝš[™[™ÜÈHZ[ÜÜÚ][Û”ØÛÝ][™ÔÛ˜\ÚÝ
+Ø\™Y\‹š^\™K\ÜÚYÛ›Y[›ÜÛ™[ÛX’Y
+NÃBˆÛÛœÝ™\ÜˆÜÜÚ][Û”ØÛÝ][™Ô™\ÜHÃBˆYˆ\ÜÚYÛ›Y[šYBˆš^\™RYˆ\ÜÚYÛ›Y[™š^\™RYBˆÜÛ™[ÛX’Yˆ\ÜÚYÛ›Y[›ÜÛ™[ÛX’YBˆX[˜YÙ\’Yˆ\ÜÚYÛ›Y[›X[˜YÙ\’YBˆÛX’Yˆ\ÜÚYÛ›Y[˜ÛX’YBˆÛÛ[Z\ÜÚ[Û™Y]Nˆ\ÜÚYÛ›Y[˜ÛÛ[Z\ÜÚ[Û™Y]KBˆÛÛ\]Y]Nˆ\ÜÚYÛ›Y[˜]˜Z[X›Q]KBˆ‹‹™š[™[™ÜËBˆNÃBˆØ\™Y\‹›ÜÜÚ][Û”ØÛÝ][™Ô™\ÜÈÏÏH×NÃBˆØ\™Y\‹›ÜÜÚ][Û”ØÛÝ][™Ô™\ÜË[œÚY
+™\Ü
+NÃBˆØ\™Y\‹›ÜÜÚ][Û”ØÛÝ][™Ô™\ÜÈHØ\™Y\‹›ÜÜÚ][Û”ØÛÝ][™Ô™\ÜËœÛXÙJL
+NÃBˆÛÛœÝÜÛ™[HÙ]ÛXŠØ\™Y\‹\ÜÚYÛ›Y[›ÜÛ™[ÛX’Y
+NÃBˆØ\™Y\‹›™]ÜË[œÚY
+ÃBˆYˆÜÜÚ][Û‹\ØÛÝ]XÛÛ\]KIØ\ÜÚYÛ›Y[šYXBˆ]Nˆ]SX™[
+\ÜÚYÛ›Y[˜]˜Z[X›Q]JKBˆXY[™NˆÜÜÚ][Ûˆ™\Üš[Y0­È	ÛÜÛ™[›˜[Y_XBˆ›ÙNˆH[˜[\Ú\ÈX[H\Èš[YH	Ùš[™[™ÜË›ÜÛ™[ÛÛ™šY[˜Ù_IHÛÛ™šY[˜ÙH™\ÜˆZ\ˆ™XÙ[]\›Žˆ	Ùš[™[™ÜË›ÜÛ™[]\›ŸHH™\Ü[™ÝYÙÙ\ÝY	Ùš[™[™ÜËœ™XÛÛ[Y[™Y[‹ÓÝÙ\Ø\ÙJ
+_H™ZX\œØ[\™HØ]™Y[ˆHX[˜YÙ\ˆ[™ÛXˆš[\Ë˜Bˆ\Nˆ˜ÛXˆ‹Bˆ[˜›ÞØ]YÛÜžNˆ”ØÛÝ][™È‹Bˆ[˜›Þ›Ý]NˆXÝXÜÈ‹Bˆ™[]YÛX’YÎˆÛÜÛ™[šYKBˆJNÃBˆCBŸCBƒB™[˜Ý[ÛˆYØÛÝ][™ÐÛÛ\][Û“™]ÜÊØ\™Y\ŽˆØ\™Y\‹Ùœ›ÛQ]NˆÝš[™Ë›ÝYÚ]NˆÝš[™ÊHÃBˆÛÛ\]QYTØÛÝ][™Ð\ÜÚYÛ›Y[ÊØ\™Y\‹›ÝYÚ]JNÃBˆÛÛ\]QYSÜÜÚ][Û”ØÛÝ][™ÊØ\™Y\‹›ÝYÚ]JNÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]ØÛÝ][™ÐÛÜÝ
+Ø\™Y\ŽˆØ\™Y\‹^Y\’YˆÝš[™ÊHÃBˆYˆ
+Ù]ØÛÝ][™Ô™\Ü
+Ø\™Y\‹^Y\’Y
+HÙ]ØÛÝ][™Ð\ÜÚYÛ›Y[
+Ø\™Y\‹^Y\’Y
+JH™]\›ˆÃBˆÛÛœÝ^Y\ˆHØ\™Y\‹œ^Y\œË™š[™
+
+][JHOˆ][KšYOOH^Y\’Y
+HÏÈÙ]ÛÜ›^Y\‘]Z[Ê^Y\’Y
+NÃBˆYˆ
+\^Y\ˆ^Y\‹œ™]\™YØ\™Y\‹œ™]\™Y^Y\’YÏËš[˜ÛY\Ê^Y\’Y
+H^Y\‹˜ÛX’YOOHØ\™Y\‹˜ÛX’Y
+H™]\›ˆÃBˆÛÛœÝ˜\ÙHH^Y\‹˜YÙHNÈWÍˆ^Y\‹˜ÛX’YOOH[ÈWÎˆ—ÎÃBˆÛÛœÝÛXˆHÙ]ÛXŠØ\™Y\ŠNÃBˆÛÛœÝ]™[\ØÛÝ[HX]›Z[ŠŒ‹X]›X^
+ÛX‹œØÛÝ]]™[HJH
+ˆŒ
+NÃBˆÛÛœÝ\ØÛÝ[HHHX]›Z[ŠŒÍ‹]™[\ØÛÝ[
+ÈÙ]™\ÜÛœÚXš[]QY™™XÝÊØ\™Y\ŠKœØÛÝ][™Ñ\ØÛÝ[
+NÃBˆÛÛœÝ˜HHÛX‹™˜HÏÈÜ™X]PÛX‘JÛX‹šYÛX‹›˜[YKÛX‹œ™\]][ÛŠNÃBˆÛÛœÝ^Y\ÛÝ[žHH˜ÛÝ[žHˆ[ˆ^Y\ˆÈÝš[™Ê^Y\‹˜ÛÝ[žHÏÈˆŠHˆˆŽÃBˆÛÛœÝ™XÜZ]Y[\ØÛÝ[H˜Kœ™XÜZ]Y[ÛXÞHOOHXØY[^H]Ø^Hˆ	‰ˆ^Y\‹˜YÙHNBˆÈŒNBˆˆ˜Kœ™XÜZ]Y[ÛXÞHOOH”™YÚ[Û˜[ØÛÝ][™Èˆ	‰ˆ^Y\ÛÝ[žHOOHÛX‹˜ÛÝ[žCBˆÈŒNBˆˆ˜Kœ™XÜZ]Y[ÛXÞHOOH•˜[YHX\šÙ]ˆ	‰ˆ^Y\‹˜ÛX’YOOH[BˆÈŒMƒBˆˆ˜Kœ™XÜZ]Y[ÛXÞHOOH”›Ý™[ˆ[[ˆ	‰ˆ^Y\‹˜YÙHHCBˆÈŒLƒBˆˆÃBˆ™]\›ˆX]œ›Ý[™
+
+˜\ÙH
+ˆ\ØÛÝ[
+ˆ
+HH™XÜZ]Y[\ØÛÝ[
+JHÈL
+H
+ˆLÃBŸCBƒB™^Ü[˜Ý[ÛˆØÛÝ]^Y\ŠØ\™Y\ŽˆØ\™Y\‹^Y\’YˆÝš[™ÊHÃBˆÛÛœÝ™^H›Ü›X[^™PØ\™Y\ŠØ\™Y\ŠNÃBˆYˆ
+Ù]ØÛÝ][™Ô™\Ü
+Ø\™Y\‹^Y\’Y
+HÙ]ØÛÝ][™Ð\ÜÚYÛ›Y[
+Ø\™Y\‹^Y\’Y
+JH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ^Y\ˆH™^œ^Y\œË™š[™
+
+][JHOˆ][KšYOOH^Y\’Y
+HÏÈÙ]ÛÜ›^Y\‘]Z[Ê^Y\’Y
+NÃBˆÛÛœÝÛXˆHÙ]ÛXŠ™^
+NÃBˆYˆ
+\^Y\ˆ^Y\‹œ™]\™Y™^œ™]\™Y^Y\’YÏËš[˜ÛY\Ê^Y\’Y
+H^Y\‹˜ÛX’YOOHÛX‹šY
+H™]\›ˆØ\™Y\ŽÃBˆÛÛœÝÛÜÝHÙ]ØÛÝ][™ÐÛÜÝ
+Ø\™Y\‹^Y\’Y
+NÃBˆYˆ
+XÛÜÝÛX‹˜˜[[˜ÙHÛÜÝ
+H™]\›ˆØ\™Y\ŽÃBˆÛÛœÝÛÛ[Z\ÜÚ[Û™Y]HHÙ]Ø[[™\‘]J™^
+NÃBˆÛÛœÝ]˜Z[X›Q]HHYØ[[™\‘^\ÊÛÛ[Z\ÜÚ[Û™Y]KJNÃBˆÛÛœÝ\ÜÚYÛ›Y[ˆØÛÝ][™Ð\ÜÚYÛ›Y[HÃBˆYˆØÛÝ]IØØ\™Y\‹šYKIÜ^Y\’YXBˆ^Y\’YBˆX[˜YÙ\’YˆØ\™Y\‹šYBˆÛX’YˆÛX‹šYBˆÛÛ[Z\ÜÚ[Û™Y]KBˆ]˜Z[X›Q]KBˆÙX\ÛÛŽˆØ\™Y\‹œÙX\ÛÛ‹Bˆ›Ý[™ˆØ\™Y\‹œ›Ý[™BˆNÃBˆ™^œØÛÝ][™Ð\ÜÚYÛ›Y[ÈKœ\Ú
+\ÜÚYÛ›Y[
+NÃBˆÛX‹˜˜[[˜ÙHOHÛÜÝÃBˆ™^™š[˜[˜ÙK[œÚY
+È]Nˆ]SX™[
+ÛÛ[Z\ÜÚ[Û™Y]JKX™[ˆØÛÝ][™È\ÜÙ\ÜÛY[0­È	Ü^Y\‹›˜[Y_X[[Ý[ˆXÛÜÝJNÃBˆ™^›™]ÜË[œÚY
+ÈYˆ\ÜÚYÛ›Y[šY]Nˆ]SX™[
+ÛÛ[Z\ÜÚ[Û™Y]JKXY[™NˆØÛÝ]È™YÚ[ˆHš]™KY^H\ÜÙ\ÜÛY[Ùˆ	Ü^Y\‹›˜[Y_X›ÙNˆH]Z[YXš[]KÝ[X[[™˜[X][Ûˆ™\Ü\ÈYH	Ù]SX™[
+]˜Z[X›Q]J_KˆHÛÛ[Z\ÜÚ[Ûˆ\ÈØ]™YÈ	ØØ\™Y\‹›X[˜YÙ\ŸIÜÈX[˜YÙ\ˆš[H[™	ØÛX‹›˜[Y_IÜÈÛXˆš[K˜\Nˆ˜ÛXˆˆJNÃBˆ™]\›ˆ™^ÃBŸCBƒB™^Ü[˜Ý[ÛˆÙÙÛTØÛÝ][™ÔÚÜ\Ý
+Ø\™Y\ŽˆØ\™Y\‹^Y\’YˆÝš[™ÊHÃBˆÛÛœÝÝ\œ™[YÈHØ\™Y\‹œØÛÝ][™ÔÚÜ\Ý^Y\’YÈÏÈ×NÃBˆYˆ
+Ý\œ™[YËš[˜ÛY\Ê^Y\’Y
+JH™]\›ˆÈ‹‹˜Ø\™Y\‹ØÛÝ][™ÔÚÜ\Ý^Y\’YÎˆÝ\œ™[YË™š[\Š
+Y
+HOˆYOOH^Y\’Y
+HNÃBˆÛÛœÝ^Y\ˆHØ\™Y\‹œ^Y\œË™š[™
+
+][JHOˆ][KšYOOH^Y\’Y
+HÏÈÙ]ÛÜ›^Y\‘]Z[Ê^Y\’Y
+NÃBˆYˆ
+\^Y\ˆ^Y\‹œ™]\™YØ\™Y\‹œ™]\™Y^Y\’YÏËš[˜ÛY\Ê^Y\’Y
+HÝ\œ™[YË›[™ÝH
+H™]\›ˆØ\™Y\ŽÃBˆ™]\›ˆÈ‹‹˜Ø\™Y\‹ØÛÝ][™ÔÚÜ\Ý^Y\’YÎˆË‹‹˜Ý\œ™[YË^Y\’YHNÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]\™XTØÛÝ][™Ñ^\Ô™[XZ[š[™ÊØ\™Y\ŽˆØ\™Y\‹\ÜÚYÛ›Y[ˆ\™XTØÛÝ][™Ð\ÜÚYÛ›Y[
+HÃBˆYˆ
+\ÜÚYÛ›Y[œÝ]\ÈOOH’[ˆ›ÙÜ™\ÜÈŠH™]\›ˆÃBˆÛÛœÝÝ\œ™[H™]È]J	ÙÙ]Ø[[™\‘]JØ\™Y\Š_ULŽŒŒŒ˜
+K™Ù][YJ
+NÃBˆÛÛœÝ]˜Z[X›HH™]È]J	Ø\ÜÚYÛ›Y[˜]˜Z[X›Q]_ULŽŒŒŒ˜
+K™Ù][YJ
+NÃBˆ™]\›ˆX]›X^
+X]˜ÙZ[
+
+]˜Z[X›HHÝ\œ™[
+HÈ—ÍÌ
+JNÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]\™XTØÛÝ][™ÐÜ™]ÊØ\™Y\ŽˆØ\™Y\ŠHÃBˆÛÛœÝÛXˆHÙ]ÛXŠØ\™Y\ŠNÃBˆÛÛœÝØÛÝ]H™\ÜÛœÚXš[]SY[X™\ŠÛX‹œØÛÝ][™ÈŠNÃBˆ™]\›ˆØÛÝ]BˆÈÈYˆØÛÝ]šY˜[YNˆØÛÝ]›˜[YKXš[]Nˆ™\ÜÛœÚXš[]PXš[]JØ\™Y\‹œØÛÝ][™ÈŠHCBˆˆÈYˆ[˜[YNˆØ\™Y\‹›X[˜YÙ\‹Xš[]NˆLNÃBŸCBƒB˜ÛÛœÝÐÓÕUÓUSÓSUWÐÓÕS•–Nˆ™XÛÜ™Ýš[™ËÝš[™ÏˆHÃBˆ[™Û\Úˆ‘[™Û[™‹ØÛÝ\Úˆ”ØÛÝ[™‹Ù[Úˆ•Ø[\È‹\š\Úˆ’\™[[™‹œ™[˜Úˆ‘œ˜[˜ÙH‹Ù\›X[Žˆ‘Ù\›X[žH‹BˆÜ[š\Úˆ”ÜZ[ˆ‹][X[Žˆ’][H‹]Úˆ“™]\›[™È‹ÜYÝY\ÙNˆ”ÜYØ[‹[š\Úˆ‘[›X\šÈ‹ÝÙY\Úˆ”ÝÙY[ˆ‹Bˆ›ÜÙYÚX[Žˆ“›ÜØ^H‹šYÙ\šX[Žˆ“šYÙ\šXH‹Ú[˜ZX[Žˆ‘Ú[˜H‹”ÛÝ]YœšXØ[ˆŽˆ”ÛÝ]YœšXØH‹[Y\šXØ[Žˆ•[š]YÝ]\È‹Bˆ˜\[™\ÙNˆ’˜\[ˆ‹]\Ý˜[X[Žˆ]\Ý˜[XH‹Ø[˜YX[ŽˆØ[˜YH‹Û\Úˆ”Û[™‹Ü›Ø]X[ŽˆÜ›Ø]XH‹œ˜^š[X[Žˆœ˜^š[‹\™Ù[[™Nˆ\™Ù[[˜H‹BŸNÃBƒB™[˜Ý[ÛˆÙ]ØÛÝ][™Õ\™Ù]Ù[ÙÜ˜\JØ\™Y\ŽˆØ\™Y\‹ØÛÜNˆ\™XTØÛÝ][™ÔØÛÜK\™Ù]YˆÝš[™ÊHÃBˆÛÛœÝÙYYÛXœÈHË‹‹ÓP—ÔÑQQË›X\
+
+ÙYY
+HOˆ
+È‹‹œÙYYÛÝ[žNˆ‘[™Û[™ˆJJK‹‹•ÓÔ“ÐÓP—ÔÑQQ×NÃBˆYˆ
+ØÛÜHOOH˜XØY[^HŠHÃBˆÛÛœÝÛXˆHØ\™Y\‹˜ÛXœË™š[™
+
+][JHOˆ][KšYOOH\™Ù]Y
+HÏÈÙYYÛXœË™š[™
+
+][JHOˆ][KœÚÜOOH\™Ù]Y
+NÃBˆ™]\›ˆÛXˆÈÈÛÝ[žNˆÛX‹˜ÛÝ[žK™YÚ[ÛŽˆÛX‹œ™YÚ[ÛˆHˆ[ÃBˆCBˆYˆ
+ØÛÜHOOHœ™YÚ[ÛˆŠHÃBˆÛÛœÝØÛÝ[žK™YÚ[Û—HH\™Ù]YœÜ]
+ŽŽˆŠNÃBˆ™]\›ˆÛÝ[žH	‰ˆ™YÚ[ÛˆÈÈÛÝ[žK™YÚ[ÛˆHˆ[ÃBˆCBˆYˆ
+ØÛÜHOOH›˜][ÛˆŠH™]\›ˆÈÛÝ[žNˆ\™Ù]YNÃBˆYˆ
+ØÛÜHOOH˜ÛÛ[™[ŠH™]\›ˆÈÛÛ[™[ˆ\™Ù]Y\ÈÛÜ›ÛÛ[™[NÃBˆÛÛœÝXYÝYHHË‹‹‘S‘ÓTÒÓPQÕQTË‹‹•ÓÔ“ÓPQÕQT×K™š[™
+
+][JHOˆ][KšYOOH\™Ù]Y
+NÃBˆYˆ
+[XYÝYJH™]\›ˆ[ÃBˆÛÛœÝÙYYHÙYYÛXœË™š[™
+
+][JHOˆ][K›XYÝYRYOOH\™Ù]Y
+NÃBˆ™]\›ˆÈÛÝ[žNˆXYÝYK˜ÛÝ[žHÏÈÙYYË˜ÛÝ[žK™YÚ[ÛŽˆÙYYËœ™YÚ[ÛˆNÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]\™XTØÛÝ][™Ô™YÚ[Û˜[^\\ÙJØ\™Y\ŽˆØ\™Y\‹ØÛÜNˆ\™XTØÛÝ][™ÔØÛÜK\™Ù]YˆÝš[™ÊHÃBˆÛÛœÝØÛÝ]H™\ÜÛœÚXš[]SY[X™\ŠÙ]ÛXŠØ\™Y\ŠKœØÛÝ][™ÈŠNÃBˆYˆ
+\ØÛÝ]
+H™]\›ˆÃBˆÛÛœÝ\™Ù]HÙ]ØÛÝ][™Õ\™Ù]Ù[ÙÜ˜\JØ\™Y\‹ØÛÜK\™Ù]Y
+NÃBˆYˆ
+]\™Ù]
+H™]\›ˆÃBˆÛÛœÝØÛÝ]ÛÝ[žHHÐÓÕUÓUSÓSUWÐÓÕS•–VÜØÛÝ]›˜][Û˜[]WNÃBˆÛÛœÝØÛÝ]ÛÛ[™[HÓÔ“ÐÓÕS•’QTË™š[™
+
+][JHOˆ][K˜ÛÝ[žHOOHØÛÝ]ÛÝ[žJOË˜ÛÛ[™[BˆÏÈ
+Ê]\›ÜJKÚK\Ý
+ØÛÝ]œ™YÚ[ÛŠHÈ‘]\›ÜHˆˆÊ\ÚXJKÚK\Ý
+ØÛÝ]œ™YÚ[ÛŠHÈ\ÚXHˆˆÊYœšXØJKÚK\Ý
+ØÛÝ]œ™YÚ[ÛŠHÈYœšXØHˆˆÊ›Ü[Y\šXØJKÚK\Ý
+ØÛÝ]œ™YÚ[ÛŠHÈ“›Ü[Y\šXØHˆˆÊÛÝ][Y\šXØJKÚK\Ý
+ØÛÝ]œ™YÚ[ÛŠHÈ”ÛÝ][Y\šXØHˆˆÊØÙX[šXJKÚK\Ý
+ØÛÝ]œ™YÚ[ÛŠHÈ“ØÙX[šXHˆˆ[™Yš[™Y
+NÃBˆÛÛœÝ\™Ù]ÛÝ[žHH˜ÛÝ[žHˆ[ˆ\™Ù]È\™Ù]˜ÛÝ[žHˆ[™Yš[™YÃBˆÛÛœÝ\™Ù]ÛÛ[™[H˜ÛÛ[™[ˆ[ˆ\™Ù]È\™Ù]˜ÛÛ[™[ˆ\™Ù]ÛÝ[žHÈÓÔ“ÐÓÕS•’QTË™š[™
+
+][JHOˆ][K˜ÛÝ[žHOOH\™Ù]ÛÝ[žJOË˜ÛÛ[™[ˆ[™Yš[™YÃBˆ]^\\ÙHHÃBˆYˆ
+œ™YÚ[Ûˆˆ[ˆ\™Ù]	‰ˆ\™Ù]œ™YÚ[Ûˆ	‰ˆØÛÝ]œ™YÚ[Û‹ÓØØ[SÝÙ\Ø\ÙJ
+HOOH\™Ù]œ™YÚ[Û‹ÓØØ[SÝÙ\Ø\ÙJ
+JH^\\ÙH
+ÏHMÃBˆYˆ
+\™Ù]ÛÝ[žH	‰ˆØÛÝ]ÛÝ[žHOOH\™Ù]ÛÝ[žJH^\\ÙH
+ÏHLÃBˆYˆ
+\™Ù]ÛÛ[™[	‰ˆØÛÝ]ÛÛ[™[OOH\™Ù]ÛÛ[™[
+H^\\ÙH
+ÏHŽÃBˆYˆ
+
+ØÛÜHOOH›˜][ÛˆˆØÛÜHOOH˜ÛÛ[™[ˆØÛÜHOOH›XYÝYHŠH	‰ˆØÛÝ]™›ØÝ\ËÓØØ[SÝÙ\Ø\ÙJ
+Kš[˜ÛY\Êš[\›˜][Û˜[ŠJH^\\ÙH
+ÏHÎÃBˆ™]\›ˆX]›X^
+X]›Z[Š^\\ÙJJNÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]\™XTØÛÝ][™Ñ\˜][ÛŠØ\™Y\ŽˆØ\™Y\‹ØÛÜNˆ\™XTØÛÝ][™ÔØÛÜK™YÚ[Û˜[^\\ÙHH
+HÃBˆÛÛœÝ˜\ÙQ^\ÈHØÛÜHOOH˜XØY[^HˆÈLˆØÛÜHOOHœ™YÚ[ÛˆˆÈLˆˆØÛÜHOOH˜ÛÛ[™[ˆÈMHˆØÛÜHOOH›˜][ÛˆˆÈˆŽÃBˆÛÛœÝØÛÝ]HÙ]\™XTØÛÝ][™ÐÜ™]ÊØ\™Y\ŠNÃBˆÛÛœÝXš[]Q^\ÈHX]œ›Ý[™
+˜\ÙQ^\È
+ˆ
+KŒHHX]›X^
+ŒX]›Z[ŠLØÛÝ]˜Xš[]JJH
+ˆŒJJNÃBˆ™]\›ˆX]›X^
+ËXš[]Q^\ÈH
+™YÚ[Û˜[^\\ÙHHLˆÈHˆ
+JNÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]\™XTØÛÝ][™ÓXY[Z]
+Ø\™Y\ŽˆØ\™Y\‹Xš[]HHÙ]\™XTØÛÝ][™ÐÜ™]ÊØ\™Y\ŠK˜Xš[]K™YÚ[Û˜[^\\ÙHH
+HÃBˆÛÛœÝY™™XÝ]™PXš[]HHX]›X^
+ŒX]›Z[ŠLXš[]JJNÃBˆ™]\›ˆX]›X^
+X]›Z[ŠŽX]œ›Ý[™
+
+ÈY™™XÝ]™PXš[]H
+ˆŒMŠH
+ÈX]œ›Ý[™
+X]›X^
+X]›Z[Š™YÚ[Û˜[^\\ÙJJHÈŠJJNÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]\™XTØÛÝ][™Õ˜]™[ÛÜÝ
+Ø\™Y\ŽˆØ\™Y\‹ØÛÜNˆ\™XTØÛÝ][™ÔØÛÜK\™Ù]YÎˆÝš[™ÊHÃBˆYˆ
+]\™Ù]Y
+H™]\›ˆÃBˆÛÛœÝ˜\ÙU˜]™[HØÛÜHOOH˜XØY[^HˆÈWÍLˆØÛÜHOOHœ™YÚ[ÛˆˆÈ×ÌˆØÛÜHOOH›XYÝYHˆÈWÌˆØÛÜHOOH›˜][ÛˆˆÈÌˆŽÌÃBˆÛÛœÝ^\\ÙHHÙ]\™XTØÛÝ][™Ô™YÚ[Û˜[^\\ÙJØ\™Y\‹ØÛÜK\™Ù]Y
+NÃBˆ™]\›ˆX]œ›Ý[™
+˜\ÙU˜]™[
+ˆ
+HHX]›Z[ŠK^\\ÙHÈ
+JHÈWÌ
+H
+ˆWÌÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]\™XTØÛÝ][™ÐÛÜÝ
+Ø\™Y\ŽˆØ\™Y\‹ØÛÜNˆ\™XTØÛÝ][™ÔØÛÜK\™Ù]YÎˆÝš[™ÊHÃBˆÛÛœÝÛXˆHÙ]ÛXŠØ\™Y\ŠNÃBˆÛÛœÝ˜\ÙPÛÜÝHØÛÜHOOH˜XØY[^HˆÈÌÌˆØÛÜHOOHœ™YÚ[ÛˆˆÈWÌˆØÛÜHOOH˜ÛÛ[™[ˆÈLÌˆØÛÜHOOH›˜][ÛˆˆÈÎÌˆÌÃBˆÛÛœÝØÛÝ][™ÕX[PÛÜÝHX]œ›Ý[™
+˜\ÙPÛÜÝ
+ˆX]›X^
+Œ‹HH
+ÛX‹œØÛÝ]]™[HJH
+ˆŒJHÈWÌ
+H
+ˆWÌÃBˆ™]\›ˆX]›X^
+ÌØÛÝ][™ÕX[PÛÜÝ
+ÈÙ]\™XTØÛÝ][™Õ˜]™[ÛÜÝ
+Ø\™Y\‹ØÛÜK\™Ù]Y
+JNÃBŸCBƒB™^Ü[˜Ý[ÛˆÝ\\™XTØÛÝ][™ÊØ\™Y\ŽˆØ\™Y\‹ØÛÜNˆ\™XTØÛÝ][™ÔØÛÜK\™Ù]YˆÝš[™ËœšYYŽˆ\™XTØÛÝ][™ÐœšYYˆHßJHÃBˆYˆ
+Ø\™Y\‹[™[\ÞYYØ\™Y\‹›ÝÛ™\œÚ\Ø\™Y\ŠH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ^Y\”ÜÚ][ÛˆHœšYY‹œÜÚ][ÛˆÏÈ[žHŽÃBˆÛÛœÝXÝXØ[›ÛHHœšYY‹œ›ÛHÏÈ[žHŽÃBˆÛÛœÝYÙP˜[™HœšYY‹˜YÙP˜[™ÏÈ[žHYÙHŽÃBˆYˆ
+^Y\”ÜÚ][ÛˆOOH[žHˆ	‰ˆVÈ‘ÒÈ‹‘Qˆ‹“RQ‹‘•Ñ—Kš[˜ÛY\Ê^Y\”ÜÚ][ÛŠJH™]\›ˆØ\™Y\ŽÃBˆYˆ
+SØš™XÝš\ÓÝÛŠT‘PWÔÐÓÕUS‘×ÐQÑWÐS‘ËYÙP˜[™
+JH™]\›ˆØ\™Y\ŽÃBˆYˆ
+XÝXØ[›ÛHOOH[žHŠHÃBˆÛÛœÝ›ÛQš]ÔÜÚ][ÛˆH^Y\”ÜÚ][ÛˆOOH[žHƒBˆÈØš™XÝ˜[Y\ÊÔÒUSÓ—Ô“ÓWÓÔSÓ”ÊKœÛÛYJ
+›Û\ÊHOˆ›Û\Ëš[˜ÛY\ÊXÝXØ[›ÛJJCBˆˆÔÒUSÓ—Ô“ÓWÓÔSÓ”ÖÜ^Y\”ÜÚ][Û—Kš[˜ÛY\ÊXÝXØ[›ÛJNÃBˆYˆ
+\›ÛQš]ÔÜÚ][ÛŠH™]\›ˆØ\™Y\ŽÃBˆCBˆÛÛœÝ\™Ù]ÛXˆHØÛÜHOOH˜XØY[^HˆÈØ\™Y\‹˜ÛXœË™š[™
+
+][JHOˆ][KšYOOH\™Ù]Y
+Hˆ[ÃBˆÛÛœÝXYÝYHHØÛÜHOOH›XYÝYHˆÈË‹‹‘S‘ÓTÒÓPQÕQTË‹‹•ÓÔ“ÓPQÕQT×K™š[™
+
+][JHOˆ][KšYOOH\™Ù]Y
+Hˆ[ÃBˆÛÛœÝÛÝ[žHHØÛÜHOOH›˜][ÛˆˆÈÓÔ“ÐÓÕS•’QTË™š[™
+
+][JHOˆ][K˜ÛÝ[žHOOH\™Ù]Y
+Hˆ[ÃBˆÛÛœÝÛÛ[™[HØÛÜHOOH˜ÛÛ[™[ˆÈÓÔ“ÐÓÕS•’QTË™š[™
+
+][JHOˆ][K˜ÛÛ[™[OOH\™Ù]Y
+Hˆ[ÃBˆÛÛœÝÝ\™Ù]™YÚ[ÛÛÝ[žK\™Ù]™YÚ[Û“˜[YWHHØÛÜHOOHœ™YÚ[ÛˆˆÈ\™Ù]YœÜ]
+ŽŽˆŠHˆ×NÃBˆÛÛœÝ™YÚ[Û‘^\ÝÈHØÛÜHOOHœ™YÚ[Ûˆˆ	‰ˆÃBˆ‹‹ÓP—ÔÑQQË›X\
+
+][JHOˆ
+È‹‹š][KÛÝ[žNˆ‘[™Û[™ˆJJKBˆ‹‹•ÓÔ“ÐÓP—ÔÑQQËBˆKœÛÛYJ
+][JHOˆ][K˜ÛÝ[žHOOH\™Ù]™YÚ[ÛÛÝ[žH	‰ˆ][Kœ™YÚ[ÛˆOOH\™Ù]™YÚ[Û“˜[YJNÃBˆYˆ
+ØÛÜHOOH˜XØY[^Hˆ	‰ˆ]\™Ù]ÛXˆØÛÜHOOH›XYÝYHˆ	‰ˆ[XYÝYHØÛÜHOOH›˜][Ûˆˆ	‰ˆXÛÝ[žHØÛÜHOOH˜ÛÛ[™[ˆ	‰ˆXÛÛ[™[ØÛÜHOOHœ™YÚ[Ûˆˆ	‰ˆ\™YÚ[Û‘^\ÝÊH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝÛXˆHÙ]ÛXŠØ\™Y\ŠNÃBˆÛÛœÝ\™Ù]X™[HØÛÜHOOH˜XØY[^HˆÈ	Ý\™Ù]ÛXˆK›˜[Y_HXØY[^XˆØÛÜHOOH›XYÝYHˆÈXYÝYHK›˜[YHˆØÛÜHOOH›˜][ÛˆˆÈÛÝ[žHK˜ÛÝ[žHˆØÛÜHOOH˜ÛÛ[™[ˆÈÛÛ[™[K˜ÛÛ[™[ˆØÛÜHOOHœ™YÚ[ÛˆˆÈ	Ý\™Ù]™YÚ[Û“˜[Y_H0­È	Ý\™Ù]™YÚ[ÛÛÝ[ž_Xˆ\™Ù]YÃBˆÛÛœÝ\XØ]HH
+Ø\™Y\‹˜\™XTØÛÝ][™Ð\ÜÚYÛ›Y[ÈÏÈ×JKœÛÛYJ
+][JHOˆ][KœÝ]\ÈOOH’[ˆ›ÙÜ™\ÜÈƒBˆ	‰ˆ][KœØÛÜHOOHØÛÜH	‰ˆ][K\™Ù]YOOH\™Ù]YBˆ	‰ˆ
+][Kœ^Y\”ÜÚ][ÛˆÏÈ[žHŠHOOH^Y\”ÜÚ][Ûˆ	‰ˆ
+][KXÝXØ[›ÛHÏÈ[žHŠHOOHXÝXØ[›ÛCBˆ	‰ˆ
+][K˜YÙP˜[™ÏÈ[žHYÙHŠHOOHYÙP˜[™
+NÃBˆYˆ
+\XØ]JH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ\ÜÚYÛ›Y[ÛÜÝHÙ]\™XTØÛÝ][™ÐÛÜÝ
+Ø\™Y\‹ØÛÜK\™Ù]Y
+NÃBˆYˆ
+ÛX‹˜˜[[˜ÙH\ÜÚYÛ›Y[ÛÜÝ
+H™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ™^H›Ü›X[^™PØ\™Y\ŠØ\™Y\ŠNÃBˆÛÛœÝØÛÝ]HÙ]\™XTØÛÝ][™ÐÜ™]Ê™^
+NÃBˆÛÛœÝ™YÚ[Û˜[^\\ÙHHÙ]\™XTØÛÝ][™Ô™YÚ[Û˜[^\\ÙJ™^ØÛÜK\™Ù]Y
+NÃBˆÛÛœÝ^\ÈHÙ]\™XTØÛÝ][™Ñ\˜][ÛŠ™^ØÛÜK™YÚ[Û˜[^\\ÙJNÃBˆÛÛœÝÛÛ[Z\ÜÚ[Û™Y]HHÙ]Ø[[™\‘]J™^
+NÃBˆÛÛœÝYH	Û™^šYKIÜØÛÜ_KIÜÝX›TÙYY
+	Û™^œÙX\ÛÛŸN‰Ý\™Ù]YN‰Ü^Y\”ÜÚ][ÛŸN‰ÝXÝXØ[›Û_N‰ØYÙP˜[™N‰ØÛÛ[Z\ÜÚ[Û™Y]_N‰Û™^˜\™XTØÛÝ][™Ð\ÜÚYÛ›Y[ÏË›[™ÝÏÈX
+_XÃBˆÛÛœÝ\ÜÚYÛ›Y[ˆ\™XTØÛÝ][™Ð\ÜÚYÛ›Y[HÈYØÛÜK\™Ù]Y\™Ù]X™[ÛÛ[Z\ÜÚ[Û™Y]K]˜Z[X›Q]NˆYØ[[™\‘^\ÊÛÛ[Z\ÜÚ[Û™Y]K^\ÊKX[˜YÙ\’Yˆ™^šYÛX’YˆÛX‹šYØÛÝ]YˆØÛÝ]šYØÛÝ]˜[YNˆØÛÝ]›˜[YKØÛÝ]Xš[]NˆØÛÝ]˜Xš[]KØÛÝ]™YÚ[Û˜[^\\ÙNˆ™YÚ[Û˜[^\\ÙK^Y\”ÜÚ][Û‹XÝXØ[›ÛKYÙP˜[™Ý]\Îˆ’[ˆ›ÙÜ™\ÜÈ‹™\Ý[^Y\’YÎˆ×HNÃBˆÛÛœÝ\ÜÚYÛ›Y[ÈH™^˜\™XTØÛÝ][™Ð\ÜÚYÛ›Y[ÈÏÈ×NÃBˆ\ÜÚYÛ›Y[Ë[œÚY
+\ÜÚYÛ›Y[
+NÃBˆ™^˜\™XTØÛÝ][™Ð\ÜÚYÛ›Y[ÈH\ÜÚYÛ›Y[ËœÛXÙJ
+NÃBˆÙ]ÛXŠ™^
+K˜˜[[˜ÙHOH\ÜÚYÛ›Y[ÛÜÝÃBˆ™^™š[˜[˜ÙK[œÚY
+È]Nˆ]SX™[
+ÛÛ[Z\ÜÚ[Û™Y]JKX™[ˆ	ÜØÛÜVÌKÕ\\Ø\ÙJ
+_IÜØÛÜKœÛXÙJJ_HØÛÝ][™È0­È	Ý\™Ù]X™[X[[Ý[ˆX\ÜÚYÛ›Y[ÛÜÝJNÃBˆ™^›™]ÜË[œÚY
+ÈYˆ\™XK\ØÛÝ]\Ý\IÚYX]Nˆ]SX™[
+ÛÛ[Z\ÜÚ[Û™Y]JKXY[™NˆØÛÝ]È™YÚ[ˆÛÜšÈ[ˆ	Ý\™Ù]X™[X›ÙNˆH	ÜØÛÜ_H\ÜÚYÛ›Y[\È^XÝYÈ™\Ü[ˆ	Ù^\ßHØ[YH^\Ëˆ]Èš[™[™ÜÈÚ[Y[YžH^Y\œÈ›Üˆ[™]šYX[›ÛÝË]\È˜][™ÜÈ\™H›Ý[˜ÛYY[[XXÚ^Y\ˆ\È\ÜÙ\ÜÙY˜\Nˆ˜ÛXˆ‹[˜›ÞØ]YÛÜžNˆ”ØÛÝ][™È‹[˜›Þ›Ý]Nˆ˜[œÙ™\œÈˆJNÃBˆ™]\›ˆ™^ÃBŸCBƒB™^Ü[˜Ý[ÛˆÚYÛ–[Ý]^Y\ŠØ\™Y\ŽˆØ\™Y\‹^Y\’YˆÝš[™ÊHÃBˆÛÛœÝ™^H›Ü›X[^™PØ\™Y\ŠØ\™Y\ŠNÃBˆYˆ
+YÙ]ØÛÝ][™Ô™\Ü
+Ø\™Y\‹^Y\’Y
+HØ\™Y\‹œ™]\™Y^Y\’YÏËš[˜ÛY\Ê^Y\’Y
+HØ\™Y\‹œ^Y\œËœÛÛYJ
+^Y\ŠHOˆ^Y\‹šYOOH^Y\’Y	‰ˆ^Y\‹œ™]\™Y
+JH™]\›ˆØ\™Y\ŽÃBˆ]›ÜÜXÝH™^œ^Y\œË™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOH^Y\’Y
+NÃBˆYˆ
+\›ÜÜXÝ
+HÃBˆÛÛœÝÛÜ›^Y\ˆHÙ]ÛÜ›^Y\‘]Z[Ê^Y\’Y
+NÃBˆYˆ
+ÛÜ›^Y\ŠHÃBˆ›ÜÜXÝHÛÜ›^Y\•Ô^Y\ŠÛÜ›^Y\ŠNÃBˆ™^œ^Y\œËœ\Ú
+›ÜÜXÝ
+NÃBˆCBˆCBˆÛÛœÝÛXˆHÙ]ÛXŠ™^
+NÃBˆYˆ
+\›ÜÜXÝ›ÜÜXÝ˜YÙHHN›ÜÜXÝ˜ÛX’YOOHÛX‹šY
+H™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ™YHHÌ
+È›ÜÜXÝ˜YÙH
+ˆ×ÍL
+ÈÛX‹˜XØY[^S]™[
+ˆÌÃBˆYˆ
+ÛX‹˜˜[[˜ÙH™YJH™]\›ˆØ\™Y\ŽÃBˆ›ÜÜXÝ˜ÛX’YHÛX‹šYÃBˆ›ÜÜXÝœÜ]XY]™[HÜ]XY]™[›ÜYÙJ›ÜÜXÝ˜YÙJNÃBˆ›ÜÜXÝ˜ÛÛ˜XÝYX\œÈH›ÜÜXÝ˜YÙHHMˆÈˆˆÃBˆ›ÜÜXÝØYÙHH›ÜÜXÝ˜YÙHHMˆÈX]œ›Ý[™
+›ÜÜXÝ›Ý™\˜[
+ˆŠHˆÃBˆ›ÜÜXÝ›[Ü˜[HHÎÃBˆ›ÜÜXÝ›X[˜YÙ\”˜\ÜHNÃBˆ›ÜÜXÝ˜ÛX’\ÝÜžHÏÏH×NÃBˆ›ÜÜXÝ˜ÛX’\ÝÜžK™›Ü‘XXÚ
+
+™XÛÜ™
+HOˆÈYˆ
+™XÛÜ™ÔÙX\ÛÛˆOOH[
+H™XÛÜ™ÔÙX\ÛÛˆH™^œÙX\ÛÛŽÈJNÃBˆ›ÜÜXÝ˜ÛX’\ÝÜžKœ\Ú
+ÈÛX’YˆÛX‹šYÛX“˜[YNˆ	ØÛX‹›˜[Y_HXØY[^XÛÝ[žNˆÛX‹˜ÛÝ[žKœ›ÛTÙX\ÛÛŽˆ™^œÙX\ÛÛ‹ÔÙX\ÛÛŽˆ[Ü]XY]™[ˆ›ÜÜXÝœÜ]XY]™[\X\˜[˜Ù\ÎˆÛØ[Îˆ\ÜÚ\ÝÎˆÛX[”ÚY]ÎˆJNÃBˆ›ÜÜXÝ˜XØY[^R\ÝÜžHÏÏH×NÃBˆ›ÜÜXÝ˜XØY[^R\ÝÜžKœ\Ú
+ÈÙX\ÛÛŽˆ™^œÙX\ÛÛ‹YÙNˆ›ÜÜXÝ˜YÙKÜ]XY]™[ˆ›ÜÜXÝœÜ]XY]™[XØY[^S]™[ˆÛX‹˜XØY[^S]™[JNÃBˆÛX‹˜˜[[˜ÙHOH™YNÃBˆÛÛœÝšX[HÙ]^Y\•šX[
+™^^Y\’Y
+NÃBˆYˆ
+šX[ËœÝ]\ÈOOHÛÛ\]HŠHšX[œÝ]\ÈH”ÚYÛ™YŽÃBˆ™^™š[˜[˜ÙK[œÚY
+È]Nˆ•Ù^H‹X™[ˆXØY[^H™YÚ\Ý˜][Ûˆ0­È	Ü›ÜÜXÝ›˜[Y_X[[Ý[ˆY™YHJNÃBˆ™^›™]ÜË[œÚY
+ÈYˆ[Ý]\ÚYÛ‹IÜ›ÜÜXÝšYX]Nˆ•Ù^H‹XY[™Nˆ	Ü›ÜÜXÝ›˜[Y_H›Ú[œÈH	ØÛX‹›˜[Y_HXØY[^X›ÙNˆH	Ü›ÜÜXÝ˜YÙ_K^YX\‹[Û›ÜÜXÝÚYÛœÈH	Ü›ÜÜXÝ˜YÙHHMˆÈœØÚÛ\œÚ\YÜ™Y[Y[ˆˆž[Ý]]™[ÜY[™YÚ\Ý˜][ÛˆŸK˜\Nˆ˜[œÙ™\ˆˆJNÃBˆ™]\›ˆ™^ÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ][Ý]˜Z[š[™ÊØ\™Y\ŽˆØ\™Y\‹^Y\’YˆÝš[™Ë›ØÝ\ÎˆÝš[™ÊHÃBˆYˆ
+URS’S‘×ÓÔSÓ”Ëš[˜ÛY\Ê›ØÝ\ÊJH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ™^HÝXÝ\™YÛÛ™JØ\™Y\ŠNÃBˆÛÛœÝ^Y\ˆH™^œ^Y\œË™š[™
+
+][JHOˆ][KšYOOH^Y\’Y	‰ˆ][K˜ÛX’YOOH™^˜ÛX’Y	‰ˆ][K˜YÙHŒJNÃBˆYˆ
+\^Y\ŠH™]\›ˆØ\™Y\ŽÃBˆ^Y\‹˜Z[š[™Ñ›ØÝ\ÈH›ØÝ\ÎÃBˆ™]\›ˆ™^ÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]^Y\•˜Z[š[™ÊØ\™Y\ŽˆØ\™Y\‹^Y\’YˆÝš[™Ë›ØÝ\ÎˆÝš[™ÊHÃBˆYˆ
+URS’S‘×ÓÔSÓ”Ëš[˜ÛY\Ê›ØÝ\ÊJH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ™^HÝXÝ\™YÛÛ™JØ\™Y\ŠNÃBˆÛÛœÝ^Y\ˆH™^œ^Y\œË™š[™
+
+][JHOˆ][KšYOOH^Y\’Y	‰ˆ][K˜ÛX’YOOH™^˜ÛX’Y
+NÃBˆYˆ
+\^Y\ŠH™]\›ˆØ\™Y\ŽÃBˆ^Y\‹˜Z[š[™Ñ›ØÝ\ÈH›ØÝ\ÎÃBˆ™]\›ˆ™^ÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]^Y\”›ÛJØ\™Y\ŽˆØ\™Y\‹^Y\’YˆÝš[™Ë›ÛNˆÝš[™ÊHÃBˆÛÛœÝ™^HÝXÝ\™YÛÛ™JØ\™Y\ŠNÃBˆÛÛœÝ^Y\ˆH™^œ^Y\œË™š[™
+
+][JHOˆ][KšYOOH^Y\’Y	‰ˆ][K˜ÛX’YOOH™^˜ÛX’Y
+NÃBˆYˆ
+\^Y\ˆTÔÒUSÓ—Ô“ÓWÓÔSÓ”ÖÜ^Y\‹œÜÚ][Û—Kš[˜ÛY\Ê›ÛH\ÈXÝXØ[›ÛJH^Y\‹œ›ÛHOOH›ÛJH™]\›ˆØ\™Y\ŽÃBˆ^Y\‹œ›ÛHH›ÛNÃBˆ^Y\‹œ›ÛQ˜[Z[X\š]HHX]›X^
+K
+^Y\‹œ›ÛQ˜[Z[X\š]HÏÈMJHH
+NÃBˆ™^˜XÝ]™UXÝXØ[Þ\Ý[RYH[ÃBˆ™]\›ˆ™^ÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]^Y\’[™]šYX[[œÝXÝ[ÛŠØ\™Y\ŽˆØ\™Y\‹^Y\’YˆÝš[™Ë[œÝXÝ[ÛŽˆÝš[™ÊHÃBˆÛÛœÝ^Y\ˆHØ\™Y\‹œ^Y\œË™š[™
+
+][JHOˆ][KšYOOH^Y\’Y	‰ˆ][K˜ÛX’YOOHØ\™Y\‹˜ÛX’Y	‰ˆ][K˜YÙHHMŠNÃBˆYˆ
+\^Y\ˆTÔÒUSÓ—ÒS”Õ•PÕSÓ—ÓÔSÓ”ÖÜ^Y\‹œÜÚ][Û—Kš[˜ÛY\Ê[œÝXÝ[Ûˆ\È^Y\•XÝXØ[[œÝXÝ[ÛŠJH™]\›ˆØ\™Y\ŽÃBˆYˆ
+Ù]^Y\’[™]šYX[[œÝXÝ[ÛŠØ\™Y\‹^Y\’Y
+HOOH[œÝXÝ[ÛŠH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ™^HÝXÝ\™YÛÛ™JØ\™Y\ŠNÃBˆ™^š[™]šYX[[œÝXÝ[ÛœÈÏÏHßNÃBˆ™^š[™]šYX[[œÝXÝ[ÛœÖÜ^Y\’YHHÈ[œÝXÝ[ÛŽˆ[œÝXÝ[Ûˆ\È^Y\•XÝXØ[[œÝXÝ[Û‹˜[Z[X\š]Nˆ[œÝXÝ[ÛˆOOH˜[[˜ÙYˆÈMHˆˆNÃBˆ™^˜XÝ]™UXÝXØ[Þ\Ý[RYH[ÃBˆ™]\›ˆ™^ÃBŸCBƒB‹ÊŠˆØ]™HHÝ\œ™[X]Ú[ˆ\ÈH™]\ØX›H˜[YYÞ\Ý[KˆZYÚ™\Ù]È\™HÙ\\ˆØ\™Y\‹ˆ
+‹ÃB™^Ü[˜Ý[ÛˆØ]™UXÝXØ[Þ\Ý[JØ\™Y\ŽˆØ\™Y\‹™\]Y\ÝY˜[YNˆÝš[™Ë™\XÙRYÎˆÝš[™ÊHÃBˆÛÛœÝ˜[YHH™\]Y\ÝY˜[YKš[J
+Kœ™\XÙJ×ÊËÙËˆŠKœÛXÙJÍŠNÃBˆYˆ
+[˜[YJH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝÞ\Ý[\ÈHØ\™Y\‹XÝXØ[Þ\Ý[\ÈÏÈ×NÃBˆÛÛœÝ^\Ý[™ÈHÞ\Ý[\Ë™š[™
+
+Þ\Ý[JHOˆÞ\Ý[KšYOOH™\XÙRY
+NÃBˆYˆ
+Y^\Ý[™È	‰ˆÞ\Ý[\Ë›[™ÝH
+H™]\›ˆØ\™Y\ŽÃBˆYˆ
+Þ\Ý[\ËœÛÛYJ
+Þ\Ý[JHOˆÞ\Ý[KšYOOH^\Ý[™ÏËšY	‰ˆÞ\Ý[K›˜[YKÓØØ[SÝÙ\Ø\ÙJ
+HOOH˜[YKÓØØ[SÝÙ\Ø\ÙJ
+JJH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝX[˜YÙY^Y\œÈH™]ÈÙ]
+Ø\™Y\‹œ^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹˜ÛX’YOOHØ\™Y\‹˜ÛX’Y	‰ˆ^Y\‹˜YÙHHMŠK›X\
+
+^Y\ŠHOˆ^Y\‹šY
+JNÃBˆÛÛœÝ[™]\HË‹‹›™]ÈÙ]
+Ø\™Y\‹›[™]\™š[\Š
+^Y\’Y
+HOˆX[˜YÙY^Y\œËš\Ê^Y\’Y
+JJWKœÛXÙJLJNÃBˆ]YH^\Ý[™ÏËšYÏÈ	ØØ\™Y\‹šYK]XÝXËIØØ\™Y\‹œÙX\ÛÛŸKIØØ\™Y\‹œ›Ý[™KIÜÞ\Ý[\Ë›[™Ý
+È_XÃBˆ›Üˆ
+]ÝY™š^HŽÈY^\Ý[™È	‰ˆÞ\Ý[\ËœÛÛYJ
+Þ\Ý[JHOˆÞ\Ý[KšYOOHY
+NÈÝY™š^
+ÏHJHYH	ØØ\™Y\‹šYK]XÝXËIØØ\™Y\‹œÙX\ÛÛŸKIØØ\™Y\‹œ›Ý[™KIÜÞ\Ý[\Ë›[™Ý
+È_KIÜÝY™š^XÃBˆÛÛœÝÞ\Ý[NˆXÝXØ[Þ\Ý[HHÃBˆYBˆ˜[YKBˆØ]™YÙX\ÛÛŽˆØ\™Y\‹œÙX\ÛÛ‹BˆØ]™Y›Ý[™ˆØ\™Y\‹œ›Ý[™Bˆ›Ü›X][ÛŽˆØš™XÝš\ÓÝÛŠ“Ô“PUSÓ”ËØ\™Y\‹™›Ü›X][ÛŠHÈØ\™Y\‹™›Ü›X][ÛˆˆLËLÈ‹BˆY[[]NˆÈØ]][Ý\È‹˜[[˜ÙY‹]XÚÚ[™È—Kš[˜ÛY\ÊØ\™Y\‹›Y[[]JHÈØ\™Y\‹›Y[[]H\ÈXÝXØ[Þ\Ý[VÈ›Y[[]H—Hˆ˜[[˜ÙY‹BˆÝ[Nˆ“ÓÕSÔÕSTËš[˜ÛY\ÊØ\™Y\‹œÝ[H\È›ÛÝ˜[Ý[JHÈØ\™Y\‹œÝ[H\È›ÛÝ˜[Ý[Hˆ”ÜÜÙ\ÜÚ[Ûˆ‹Bˆ™\ÜÚ[™Ò[[œÚ]NˆX]›X^
+X]›Z[ŠLX]œ›Ý[™
+Ø\™Y\‹œ™\ÜÚ[™Ò[[œÚ]HÏÈMJJJKBˆY™[œÚ]™S[™NˆX]›X^
+X]›Z[ŠLX]œ›Ý[™
+Ø\™Y\‹™Y™[œÚ]™S[™HÏÈL
+JJKBˆ\ÜÚ[™Õ[\ÎˆX]›X^
+X]›Z[ŠLX]œ›Ý[™
+Ø\™Y\‹œ\ÜÚ[™Õ[\ÈÏÈL
+JJKBˆ]XÚÚ[™ÕÚYˆX]›X^
+X]›Z[ŠLX]œ›Ý[™
+Ø\™Y\‹˜]XÚÚ[™ÕÚYÏÈL
+JJKBˆXÝXØ[˜[Z[X\š]NˆX]›X^
+X]›Z[ŠLX]œ›Ý[™
+Ø\™Y\‹XÝXØ[˜[Z[X\š]HÏÈMJJJKBˆ[™]\Bˆ^Y\”ÜÚ][ÛœÎˆØš™XÝ™œ›ÛQ[šY\ÊØš™XÝ™[šY\ÊØ\™Y\‹œ^Y\”ÜÚ][ÛœÈÏÈßJK™š[\Š
+ÚÙ^KÚ[JHOˆÃBˆÛÛœÝÜ\ÙK^Y\’YHHÙ^KœÜ]
+ŸŠNÃBˆ™]\›ˆÈ’[ˆÜÜÙ\ÜÚ[Ûˆ‹“Ý]ÙˆÜÜÙ\ÜÚ[Ûˆ—Kš[˜ÛY\Ê\ÙJH	‰ˆX[˜YÙY^Y\œËš\Ê^Y\’Y
+H	‰ˆ[X™\‹š\Ñš[š]JÚ[Ëž
+H	‰ˆ[X™\‹š\Ñš[š]JÚ[ËžJNÃBˆJK›X\
+
+ÚÙ^KÚ[JHOˆÚÙ^KÈˆX]œ›Ý[™
+Ú[ž
+KNˆX]œ›Ý[™
+Ú[žJHWJJKBˆ^Y\”›Û\ÎˆØš™XÝ™œ›ÛQ[šY\ÊØ\™Y\‹œ^Y\œË™š[\Š
+^Y\ŠHOˆX[˜YÙY^Y\œËš\Ê^Y\‹šY
+H	‰ˆÔÒUSÓ—Ô“ÓWÓÔSÓ”ÖÜ^Y\‹œÜÚ][Û—Kš[˜ÛY\Ê^Y\‹œ›ÛH\ÈXÝXØ[›ÛJJK›X\
+
+^Y\ŠHOˆÜ^Y\‹šY^Y\‹œ›ÛHWJJKBˆ^Y\”›ÛQ˜[Z[X\š]NˆØš™XÝ™œ›ÛQ[šY\ÊØ\™Y\‹œ^Y\œË™š[\Š
+^Y\ŠHOˆX[˜YÙY^Y\œËš\Ê^Y\‹šY
+H	‰ˆÔÒUSÓ—Ô“ÓWÓÔSÓ”ÖÜ^Y\‹œÜÚ][Û—Kš[˜ÛY\Ê^Y\‹œ›ÛH\ÈXÝXØ[›ÛJJK›X\
+
+^Y\ŠHOˆÜ^Y\‹šYX]›X^
+X]›Z[ŠLX]œ›Ý[™
+^Y\‹œ›ÛQ˜[Z[X\š]HÏÈMJJJWJJKBˆ[™]šYX[[œÝXÝ[ÛœÎˆØš™XÝ™œ›ÛQ[šY\ÊØš™XÝ™[šY\ÊØ\™Y\‹š[™]šYX[[œÝXÝ[ÛœÈÏÈßJK™š[\Š
+Ü^Y\’Y[—JHOˆX[˜YÙY^Y\œËš\Ê^Y\’Y
+H	‰ˆÔÒUSÓ—ÒS”Õ•PÕSÓ—ÓÔSÓ”ÖØØ\™Y\‹œ^Y\œË™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOH^Y\’Y
+HKœÜÚ][Û—Kš[˜ÛY\Ê[‹š[œÝXÝ[ÛŠJK›X\
+
+Ü^Y\’Y[—JHOˆÜ^Y\’YÈ‹‹œ[ˆWJJKBˆÙ]YXÙT[ŽˆÙ]Ù]YXÙT[ŠÈ‹‹˜Ø\™Y\‹[™]\JKBˆNÃBˆÛÛœÝ™^HÝXÝ\™YÛÛ™JØ\™Y\ŠNÃBˆ™^XÝXØ[Þ\Ý[\ÈH^\Ý[™ÈÈÞ\Ý[\Ë›X\
+
+][JHOˆ][KšYOOH^\Ý[™ËšYÈÞ\Ý[Hˆ][JHˆË‹‹œÞ\Ý[\ËÞ\Ý[WNÃBˆ™^˜XÝ]™UXÝXØ[Þ\Ý[RYHÞ\Ý[KšYÃBˆ™]\›ˆ™^ÃBŸCBƒB‹ÊŠˆ™\ÝÜ™HHXÝXØ[Þ\Ý[H[™™\XÙH[˜]˜Z[X›HÝ\\œÈÚ]š]]˜Z[X›HÜ]XY^Y\œËˆ
+‹ÃB™^Ü[˜Ý[ÛˆØYXÝXØ[Þ\Ý[JØ\™Y\ŽˆØ\™Y\‹Þ\Ý[RYˆÝš[™ÊHÃBˆÛÛœÝÞ\Ý[HHØ\™Y\‹XÝXØ[Þ\Ý[\ÏË™š[™
+
+][JHOˆ][KšYOOHÞ\Ý[RY
+NÃBˆYˆ
+\Þ\Ý[JH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ]˜Z[X›HHØ\™Y\‹œ^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹˜ÛX’YOOHØ\™Y\‹˜ÛX’Y	‰ˆ^Y\‹˜YÙHHMˆ	‰ˆ
+^Y\‹š[š\žUÙYZÜÔ™[XZ[š[™ÈÏÈ
+HH	‰ˆ
+^Y\‹œÝ\Ü[œÚ[Û“X]Ú\Ô™[XZ[š[™ÈÏÈ
+HH
+NÃBˆÛÛœÝÛÝÈHÙ]›Ü›X][Û”ÛÝÊÞ\Ý[K™›Ü›X][ÛŠNÃBˆÛÛœÝÙ[XÝYH™]ÈÙ]Ýš[™ÏŠ
+NÃBˆÛÛœÝ[™]\HÛÝË›X\
+
+ÛÝÜÚ][Û‹[™^
+HOˆÃBˆÛÛœÝ™Y™\œ™YH]˜Z[X›K™š[™
+
+^Y\ŠHOˆ^Y\‹šYOOHÞ\Ý[K›[™]\Ú[™^H	‰ˆ\Ù[XÝYš\Ê^Y\‹šY
+JNÃBˆÛÛœÝ™\XÙ[Y[H™Y™\œ™YÏÈ]˜Z[X›K™š[\Š
+^Y\ŠHOˆ\Ù[XÝYš\Ê^Y\‹šY
+JKœÛÜ
+
+KŠHOˆ[X™\Š‹œÜÚ][ÛˆOOHÛÝÜÚ][ÛŠHH[X™\ŠKœÜÚ][ÛˆOOHÛÝÜÚ][ÛŠH‹›Ý™\˜[HK›Ý™\˜[K›˜[YK›ØØ[PÛÛ\\™J‹›˜[YJJVÌNÃBˆYˆ
+™\XÙ[Y[
+HÙ[XÝY˜Y
+™\XÙ[Y[šY
+NÃBˆ™]\›ˆ™\XÙ[Y[ËšYÃBˆJK™š[\Š
+^Y\’Y
+Nˆ^Y\’Y\ÈÝš[™ÈOˆ›ÛÛX[Š^Y\’Y
+JNÃBˆÛÛœÝ™^HÝXÝ\™YÛÛ™JØ\™Y\ŠNÃBˆ™^™›Ü›X][ÛˆHÞ\Ý[K™›Ü›X][ÛŽÃBˆ™^›Y[[]HHÞ\Ý[K›Y[[]NÃBˆ™^œÝ[HHÞ\Ý[KœÝ[NÃBˆ™^œ™\ÜÚ[™Ò[[œÚ]HHÞ\Ý[Kœ™\ÜÚ[™Ò[[œÚ]NÃBˆ™^™Y™[œÚ]™S[™HHÞ\Ý[K™Y™[œÚ]™S[™NÃBˆ™^œ\ÜÚ[™Õ[\ÈHÞ\Ý[Kœ\ÜÚ[™Õ[\ÎÃBˆ™^˜]XÚÚ[™ÕÚYHÞ\Ý[K˜]XÚÚ[™ÕÚYÃBˆ™^XÝXØ[˜[Z[X\š]HHÞ\Ý[KXÝXØ[˜[Z[X\š]NÃBˆ™^›[™]\H[™]\ÃBˆ™^œ^Y\”ÜÚ][ÛœÈHØš™XÝ™œ›ÛQ[šY\ÊØš™XÝ™[šY\ÊÞ\Ý[Kœ^Y\”ÜÚ][ÛœÊK™š[\Š
+ÚÙ^WJHOˆ[™]\š[˜ÛY\ÊÙ^KœÜ]
+ŸŠVÌWJJJNÃBˆÛÛœÝX[˜YÙYÙ[š[Ü’YÈH™]ÈÙ]
+™^œ^Y\œË™š[\Š
+^Y\ŠHOˆ^Y\‹˜ÛX’YOOH™^˜ÛX’Y	‰ˆ^Y\‹˜YÙHHMŠK›X\
+
+^Y\ŠHOˆ^Y\‹šY
+JNÃBˆ™^š[™]šYX[[œÝXÝ[ÛœÈHØš™XÝ™œ›ÛQ[šY\ÊØš™XÝ™[šY\ÊÞ\Ý[Kš[™]šYX[[œÝXÝ[ÛœÊK™š[\Š
+Ü^Y\’YJHOˆX[˜YÙYÙ[š[Ü’YËš\Ê^Y\’Y
+JK›X\
+
+Ü^Y\’Y[—JHOˆÜ^Y\’YÈ‹‹œ[ˆWJJNÃBˆ›Üˆ
+ÛÛœÝÜ^Y\’Y›ÛWHÙˆØš™XÝ™[šY\ÊÞ\Ý[Kœ^Y\”›Û\ÊJHÃBˆÛÛœÝ^Y\ˆH™^œ^Y\œË™š[™
+
+][JHOˆ][KšYOOH^Y\’Y	‰ˆX[˜YÙYÙ[š[Ü’YËš\Ê][KšY
+JNÃBˆYˆ
+\^Y\ŠHÛÛ[YNÃBˆYˆ
+›ÛH	‰ˆÔÒUSÓ—Ô“ÓWÓÔSÓ”ÖÜ^Y\‹œÜÚ][Û—Kš[˜ÛY\Ê›ÛH\ÈXÝXØ[›ÛJJHÃBˆ^Y\‹œ›ÛHH›ÛH\ÈXÝXØ[›ÛNÃBˆ^Y\‹œ›ÛQ˜[Z[X\š]HHÞ\Ý[Kœ^Y\”›ÛQ˜[Z[X\š]VÜ^Y\’YHÏÈ^Y\‹œ›ÛQ˜[Z[X\š]HÏÈMNÃBˆCBˆCBˆ™^œÙ]YXÙT[ˆHÙ]Ù]YXÙT[ŠÈ‹‹›™^Ù]YXÙT[ŽˆÞ\Ý[KœÙ]YXÙT[ˆJNÃBˆ™^˜XÝ]™UXÝXØ[Þ\Ý[RYHÞ\Ý[KšYÃBˆ™]\›ˆ™^ÃBŸCBƒB™^Ü[˜Ý[Ûˆ[]UXÝXØ[Þ\Ý[JØ\™Y\ŽˆØ\™Y\‹Þ\Ý[RYˆÝš[™ÊHÃBˆYˆ
+XØ\™Y\‹XÝXØ[Þ\Ý[\ÏËœÛÛYJ
+Þ\Ý[JHOˆÞ\Ý[KšYOOHÞ\Ý[RY
+JH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ™^HÝXÝ\™YÛÛ™JØ\™Y\ŠNÃBˆ™^XÝXØ[Þ\Ý[\ÈH™^XÝXØ[Þ\Ý[\ÈK™š[\Š
+Þ\Ý[JHOˆÞ\Ý[KšYOOHÞ\Ý[RY
+NÃBˆYˆ
+™^˜XÝ]™UXÝXØ[Þ\Ý[RYOOHÞ\Ý[RY
+H™^˜XÝ]™UXÝXØ[Þ\Ý[RYH[ÃBˆ™]\›ˆ™^ÃBŸCBƒB™^Ü[˜Ý[Ûˆ›Û[ÝV[Ý]
+Ø\™Y\ŽˆØ\™Y\‹^Y\’YˆÝš[™ÊHÃBˆÛÛœÝ™^H›Ü›X[^™PØ\™Y\ŠØ\™Y\ŠNÃBˆÛÛœÝ^Y\ˆH™^œ^Y\œË™š[™
+
+][JHOˆ][KšYOOH^Y\’Y	‰ˆ][K˜ÛX’YOOH™^˜ÛX’Y	‰ˆ][K˜YÙHHMˆ	‰ˆ][K˜YÙHŒJNÃBˆYˆ
+\^Y\ŠH™]\›ˆØ\™Y\ŽÃBˆYˆ
+^Y\‹œÜ]XY]™[OOH‘š\œÝX[HŠH™]\›ˆØ\™Y\ŽÃBˆYˆ
+^Y\‹œÜ]XY]™[OOH•LNˆ	‰ˆ^Y\‹˜YÙHHMŠH^Y\‹œÜ]XY]™[H”™\Ù\™\ÈŽÃBˆ[ÙHYˆ
+^Y\‹œÜ]XY]™[OOH”™\Ù\™\Èˆ	‰ˆ^Y\‹˜YÙHHN
+H^Y\‹œÜ]XY]™[H‘š\œÝX[HŽÃBˆ[ÙH™]\›ˆØ\™Y\ŽÃBˆ^Y\‹˜ÛÛ˜XÝYX\œÈHX]›X^
+Ë^Y\‹˜ÛÛ˜XÝYX\œÊNÃBˆ^Y\‹ØYÙHHX]›X^
+^Y\‹ØYÙKX]œ›Ý[™
+^Y\‹›Ý™\˜[
+ˆ
+^Y\‹œÜ]XY]™[OOH‘š\œÝX[HˆÈˆLŠJJNÃBˆÛÛœÝÝ\œ™[H^Y\‹˜ÛX’\ÝÜžOË™š[™
+
+™XÛÜ™
+HOˆ™XÛÜ™˜ÛX’YOOH™^˜ÛX’Y	‰ˆ™XÛÜ™ÔÙX\ÛÛˆOOH[
+NÃBˆYˆ
+Ý\œ™[
+HÝ\œ™[œÜ]XY]™[H^Y\‹œÜ]XY]™[ÃBˆYˆ
+^Y\‹˜XØY[^R\ÝÜžOË˜]
+LJOËœÜ]XY]™[OOH^Y\‹œÜ]XY]™[
+H^Y\‹˜XØY[^R\ÝÜžOËœ\Ú
+ÈÙX\ÛÛŽˆ™^œÙX\ÛÛ‹YÙNˆ^Y\‹˜YÙKÜ]XY]™[ˆ^Y\‹œÜ]XY]™[XØY[^S]™[ˆÙ]ÛXŠ™^
+K˜XØY[^S]™[JNÃBˆ™]\›ˆ™^ÃBŸCBƒB™^Ü[˜Ý[ÛˆÝ\ÝY][T›Ú™XÝ
+Ø\™Y\ŽˆØ\™Y\‹˜[YNˆÝš[™ËÛÜÝˆ[X™\‹ÙYZÜÎˆ[X™\‹\Ü˜Y\Îˆ\X[ÝY][OŠHÃBˆÛÛœÝ™^ˆØ\™Y\ˆHÝXÝ\™YÛÛ™JØ\™Y\ŠNÃBˆÛÛœÝÛXˆHÙ]ÛXŠ™^
+NÃBˆYˆ
+ÛX‹œÝY][Kœ›Ú™XÝÛX‹˜›Ø\™\ÝÍHÛX‹˜˜[[˜ÙHÛÜÝ
+ˆMJH™]\›ˆØ\™Y\ŽÃBˆÛX‹˜˜[[˜ÙHOHÛÜÝÃBˆÛX‹˜[œÙ™\YÙ]HX]›X^
+ÛX‹˜[œÙ™\YÙ]HX]œ›Ý[™
+ÛÜÝ
+ˆŒJJNÃBˆÛX‹œÝY][Kœ›Ú™XÝHÈ˜[YKÙYZÜÓYˆÙYZÜËÛÜÝ\Ü˜Y\ÈNÃBˆ™^™š[˜[˜ÙK[œÚY
+È]Nˆ•Ù^H‹X™[ˆÛÛœÝXÝ[Ûˆ0­È	Û˜[Y_X[[Ý[ˆXÛÜÝJNÃBˆ™^›™]ÜË[œÚY
+ÈYˆÛÜšÜËIÑ]K››ÝÊ
+_X]Nˆ•Ù^H‹XY[™NˆÛÜšÈÝ\ÈÛˆ	Û˜[Y_X›ÙNˆH›Ø\™\›Ý™\ÈH	ÝÙYZÜßK]ÙYZÈ›Ú™XÝ›Üˆ	Ù›Ü›X][Û™^JÛÜÝ
+_K˜\NˆœÝY][HˆJNÃBˆ™]\›ˆ™^ÃBŸCBƒB™^Ü[˜Ý[Ûˆ\Ü˜YPÛX‘˜XÚ[]JØ\™Y\ŽˆØ\™Y\‹˜XÚ[]Nˆ˜XØY[^S]™[ˆ˜Z[š[™Ó]™[ˆœØÛÝ]]™[ŠHÃBˆÛÛœÝ™^ˆØ\™Y\ˆHÝXÝ\™YÛÛ™JØ\™Y\ŠNÃBˆÛÛœÝÛXˆHÙ]ÛXŠ™^
+NÃBˆÛÛœÝ]™[HÛX–Ù˜XÚ[]WNÃBˆYˆ
+]™[HŒ
+H™]\›ˆØ\™Y\ŽÃBˆÛÛœÝšXÙHHÙ]ÛX‘˜XÚ[]U\Ü˜YPÛÜÝ
+]™[˜XÚ[]JNÃBˆYˆ
+ÛX‹˜˜[[˜ÙHšXÙJH™]\›ˆØ\™Y\ŽÃBˆÛX–Ù˜XÚ[]WH
+ÏHNÃBˆÛX‹˜˜[[˜ÙHOHšXÙNÃBˆ™^™š[˜[˜ÙK[œÚY
+È]Nˆ•Ù^H‹X™[ˆ˜XÚ[]H[™\ÝY[0­È	Ù˜XÚ[]Kœ™\XÙJ“]™[‹ˆŠ_X[[Ý[ˆ\šXÙHJNÃBˆ™]\›ˆ™^ÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]ÛX‘˜XÚ[]U\Ü˜YPÛÜÝ
+Ý\œ™[]™[ˆ[X™\‹˜XÚ[]Nˆ˜XØY[^S]™[ˆ˜Z[š[™Ó]™[ˆœØÛÝ]]™[ŠHÃBˆÛÛœÝ˜\ÙHH˜XÚ[]HOOHœØÛÝ]]™[ˆÈMŒÌˆŒWÌÃBˆÛÛœÝ™^]™[HX]›X^
+KX]™›ÛÜŠÝ\œ™[]™[
+H
+ÈJNÃBˆÛÛœÝ›ÙÜ™\ÜÚ[ÛˆH™^]™[HMCBˆÈX]œÝÊ™^]™[KŒÍJCBˆˆX]œÝÊMKKŒÍJH
+ˆX]œÝÊ‹Œ‹™^]™[HMJNÃBˆ™]\›ˆX]œ›Ý[™
+˜\ÙH
+ˆ›ÙÜ™\ÜÚ[ÛˆÈL
+H
+ˆLÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]X[˜YÙ\’›Ø•˜XØ[˜ÚY\ÊØ\™Y\ŽˆØ\™Y\ŠHÃBˆYˆ
+XØ\™Y\‹[™[\ÞYYØ\™Y\‹›ÝÛ™\œÚ\Ø\™Y\ŠH™]\›ˆ×NÃBˆÛÛœÝ›Ü›Y\ÛXˆHØ\™Y\‹˜ÛXœË™š[™
+
+ÛXŠHOˆÛX‹šYOOHØ\™Y\‹˜ÛX’Y
+NÃBˆYˆ
+Y›Ü›Y\ÛXŠH™]\›ˆ×NÃBˆÛÛœÝÝ\œ™[Y\ˆHXYÝYQYš[š][ÛŠ›Ü›Y\ÛX‹›XYÝYRY
+KY\ŽÃBˆ™]\›ˆØ\™Y\‹˜ÛXœÃBˆ™š[\Š
+ÛXŠHOˆÃBˆYˆ
+ÛX‹šYOOH›Ü›Y\ÛX‹šYÛX‹˜ÛÝ[žHOOH›Ü›Y\ÛX‹˜ÛÝ[žJH™]\›ˆ˜[ÙNÃBˆÛÛœÝY\ˆHXYÝYQYš[š][ÛŠÛX‹›XYÝYRY
+KY\ŽÃBˆ™]\›ˆY\ˆHÝ\œ™[Y\ˆ	‰ˆY\ˆHÝ\œ™[Y\ˆ
+ÈH	‰ˆÛX‹œ™\]][ÛˆHØ\™Y\‹›X[˜YÙ\”™\]][Ûˆ
+ÈŽÃBˆJCBˆœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆÃBˆÛÛœÝš\œÝY\ˆHXYÝYQYš[š][ÛŠš\œÝ›XYÝYRY
+KY\ŽÃBˆÛÛœÝÙXÛÛ™Y\ˆHXYÝYQYš[š][ÛŠÙXÛÛ™›XYÝYRY
+KY\ŽÃBˆ™]\›ˆš\œÝY\ˆHÙXÛÛ™Y\ˆÙXÛÛ™œ™\]][ÛˆHš\œÝœ™\]][Ûˆš\œÝ›˜[YK›ØØ[PÛÛ\\™JÙXÛÛ™›˜[YJNÃBˆJCBˆœÛXÙJŠNÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]›Ø’[\šY]Ô]Y\Ý[ÛœÊØ\™Y\ŽˆØ\™Y\ŠNˆ›Ø’[\šY]Ô]Y\Ý[Û–×HÃBˆÛÛœÝ™]š[Ý\ÈHØ\™Y\‹›X[˜YÙ\Ø\™Y\’\ÝÜžOË˜]
+LJOË˜ÛX“˜[YCBˆÏÈØ\™Y\‹˜ÛXœË™š[™
+
+ÛXŠHOˆÛX‹šYOOHØ\™Y\‹˜ÛX’Y
+OË›˜[YCBˆÏÈž[Ý\ˆ™]š[Ý\ÈÛXˆŽÃBˆ™]\›ˆÃBˆÈ›Û\ˆÚ]Y[Ý\ˆ[YH]	Ü™]š[Ý\ßHXXÚ[ÝOØÜ[ÛœÎˆÞÈX™[ˆ’HØ[ˆÚÝÈÝÈ^HÛÜšÈ[\›Ý™YHÛX‹]™[ˆÚ[ˆ™\ÛÝ\˜Ù\ÈÙ\™HYÚˆ‹ØÛÜ™NˆLKÈX™[ˆ’HX\›™Yœ›ÛHH^\šY[˜ÙH[™Ú[›ØÝ\ÈÛˆH™^Ú[[™ÙKˆ‹ØÛÜ™NˆÈKÈX™[ˆ•HÛXˆXYHHÜ›Û™ÈXÚ\Ú[ÛœÎÈH™\Ý[ÈÙ\™H›Ý^H™\ÜÛœÚXš[]Kˆ‹ØÛÜ™NˆˆWHKBˆÈ›Û\ˆ•ÚH\™H[ÝH\Z[™È›Üˆ\È›ÛH]\ÈÚ[[ˆ[Ý\ˆØ\™Y\È‹Ü[ÛœÎˆÞÈX™[ˆ•HÛX‰ÜÈ]™[[™Øš™XÝ]™\Èš]^H™XÛÜ™[™™^Ý\ˆ‹ØÛÜ™NˆLKÈX™[ˆ’HØ[ÈÙ]˜XÚÈ[ÈÛÜšÈ[™›Ý™H^\Ù[ˆÝ™\ˆ[YKˆ‹ØÛÜ™NˆÈKÈX™[ˆ’H^XÝHšYÙÙ\ˆÛXˆÈ\™HYH[[YYX][Kˆ‹ØÛÜ™NˆHWHKBˆÈ›Û\ˆ’ÝÈÛÝ[[ÝH\›ØXÚ[Ý\ˆš\œÝ[ÛÚ]HÜ]XYÈ‹Ü[ÛœÎˆÞÈX™[ˆ\ÜÙ\ÜÈHÜ]XY\Ý[ˆÈXY\œËÙ]ÛX\ˆÝ[™\™È[™Z[Û™HÛÚ\™[[‹ˆ‹ØÛÜ™NˆLKÈX™[ˆ”Ý\Ú]HÚ[\HÞ\Ý[H[™XZÙHYX\Ý\™YÚ[™Ù\ÈY\ˆÙYZ[™ÈHX[H^Kˆ‹ØÛÜ™NˆKÈX™[ˆ”™\XÙHH^\Ý[™È\›ØXÚ[[YYX][K™YØ\™\ÜÈÙˆH^Y\œËˆ‹ØÛÜ™NˆÈWHKBˆÈ›Û\ˆ•Ú]ÛÝ[[ÝHÙ™™\ˆ\ÈÛXˆ™^[Û™X]Ú^H™\Ý[ÏÈ‹Ü[ÛœÎˆÞÈX™[ˆHÛX\ˆY[]K^Y\ˆÜ›ÝÝ[™Û™\Ý[YÛ›Y[Ú]H›Ø\™ˆ‹ØÛÜ™NˆLKÈX™[ˆ’\™ÛÜšËÜ™Ø[š\Ø][Ûˆ[™HÚ[[™Û™\ÜÈÈX\›ˆHÛX‹ˆ‹ØÛÜ™NˆKÈX™[ˆH›ÛZ\ÙHÙˆ›Û[Ý[ÛˆÜˆH]H[ˆ^Hš\œÝÙX\ÛÛ‹ˆ‹ØÛÜ™NˆˆWHKBˆÈ›Û\ˆ’ÝÈÈ[ÝHZ[\ÝÚ]Ù[š[Üˆ^Y\œÈ[™[Ý[™È›ÜÜXÝÏÈ‹Ü[ÛœÎˆÞÈX™[ˆ”Ù][™]šYX[›Û\ËÛÛ[][šXØ]HÛÛœÚ\Ý[H[™™]Ø\™›ÙÜ™\ÜËˆ‹ØÛÜ™NˆLKÈX™[ˆ•™X]]™\ž[Û™H˜Z\›H[™]˜Z[š[™È\™›Ü›X[˜Ù\ÈÝZYHÙ[XÝ[Û‹ˆ‹ØÛÜ™NˆKÈX™[ˆ•\ÙHHØ[YHY\ÜØYÙH[™›ÛH›Üˆ]™\žH^Y\‹ˆ‹ØÛÜ™NˆÈWHKBˆÈ›Û\ˆ–[Ý\ˆ™Y™\œ™YÞ\Ý[H\È™Z[™ÈÛÝ[\™YˆÚ]È[ÝHÏÈ‹Ü[ÛœÎˆÞÈX™[ˆ’ÙY\HX[IÜÈš[˜Ú\\È]Y\HX]Ú[ˆÈHÜÛ™[ˆ‹ØÛÜ™NˆLKÈX™[ˆ•\ÙHH˜[Z[X\ˆ[\›˜]]™H[™™]šY]ÈH]HY\ˆHX]Úˆ‹ØÛÜ™NˆKÈX™[ˆ“XZÙHÙ]™\˜[˜\ÝXÈÚ[™Ù\È\š[™ÈHX]ÚÚ]Ý]™\\˜][Û‹ˆ‹ØÛÜ™NˆÈWHKBˆÈ›Û\ˆ”™\Ý[È\›ˆYØZ[œÝ[ÝKˆÝÈÈ[ÝH™\ÜÛ™È‹Ü[ÛœÎˆÞÈX™[ˆ”™]šY]ÈH\™›Ü›X[˜Ù\ËÝÛˆ^HXÚ\Ú[ÛœÈ[™\™Ù]ÜXÚYšXÈ[\›Ý™[Y[Ëˆ‹ØÛÜ™NˆLKÈX™[ˆ”Ý^HØ[KÝ\ÜHÜ›Ý\[™XZÙHÛ™HÜˆÛÈ˜XÝXØ[Y\ÝY[Ëˆ‹ØÛÜ™NˆKÈX™[ˆ”X›XÛH›[YH^Y\œËÙ™šXÚX[È[™H›Ø\™ˆ‹ØÛÜ™NˆHWHKBˆÈ›Û\ˆ•HÛXˆ\ÈH[Z]Y™XÜZ]Y[YÙ]ˆÚ]\È[Ý\ˆš[Üš]OÈ‹Ü[ÛœÎˆÞÈX™[ˆ”Ý™[™Ý[ˆHšYÙÙ\ÝÙXZÛ™\ÜÈÚ]Y™›Ü™X›K›ÛK\ÜXÚYšXÈ™XÜZ]Y[ˆ‹ØÛÜ™NˆLKÈX™[ˆ•\ÙHHXØY[^H[™Ø[œÈÚ[H›ÝXÝ[™ÈHØYÙHÝXÝ\™Kˆ‹ØÛÜ™NˆHKÈX™[ˆ”Ü[™™^[Û™HYÙ]Ûˆ™\]][Ûˆ[Û™Kˆ‹ØÛÜ™NˆHWHKBˆÈ›Û\ˆ’ÝÈÚ[[ÝHÛÜšÈÚ]›Ý\›˜[\ÝÈY\ˆHY™šXÝ[™\Ý[È‹Ü[ÛœÎˆÞÈX™[ˆ™H\™XÝ›ÝXÝH^Y\œÈ[™^Z[ˆH™^Ý\ÈÚ]Ý]^Ý\Ù\Ëˆ‹ØÛÜ™NˆLKÈX™[ˆ’ÙY\ÛÛ[Y[ÈYX\Ý\™Y[™›ØÝ\ÈÛˆH™^š^\™Kˆ‹ØÛÜ™NˆKÈX™[ˆ”™Y\ÙH[XØÛÝ[Xš[]H[™]XÚÈH™\ÜËˆ‹ØÛÜ™NˆˆWHKBˆÈ›Û\ˆ•Ú]ÚÝ[Ý\Ü\œÈ^XÝœ›ÛH[Ý\ˆš\œÝÙX\ÛÛÈ‹Ü[ÛœÎˆÞÈX™[ˆÛÛ[Z]Y[[™H™XÛÙÛš\ØX›H[ŽÈ\™Ù]È\[™ÛˆÜ]XY[™™\ÛÝ\˜Ù\Ëˆ‹ØÛÜ™NˆLKÈX™[ˆÛÛ\]H[ˆ]™\žHX]Ú[™ÙY\HÛXˆ[Ýš[™È›ÜØ\™ˆ‹ØÛÜ™NˆKÈX™[ˆ‘ÝX\˜[YY›Û[Ý[Û‹™YØ\™\ÜÈÙˆHÜ]XYÜˆš[˜[˜Ù\Ëˆ‹ØÛÜ™NˆˆWHKBˆNÃBŸCBƒB™^Ü[˜Ý[ÛˆÝ\›Ø’[\šY]ÊØ\™Y\ŽˆØ\™Y\‹ÛX’YˆÝš[™ÊHÃBˆYˆ
+YÙ]X[˜YÙ\’›Ø•˜XØ[˜ÚY\ÊØ\™Y\ŠKœÛÛYJ
+ÛXŠHOˆÛX‹šYOOHÛX’Y
+JH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ™^HÝXÝ\™YÛÛ™JØ\™Y\ŠNÃBˆ™^œ[™[™Ò›Ø’[\šY]ÈHÈÛX’Y]Y\Ý[Û’[™^ˆ[œÝÙ\œÎˆ×KÝ]\Îˆš[‹\›ÙÜ™\ÜÈˆNÃBˆ™]\›ˆ™^ÃBŸCBƒB™^Ü[˜Ý[Ûˆ[œÝÙ\’›Ø’[\šY]Ô]Y\Ý[ÛŠØ\™Y\ŽˆØ\™Y\‹Ü[Û’[™^ˆ[X™\ŠHÃBˆÛÛœÝ[\šY]ÈHØ\™Y\‹œ[™[™Ò›Ø’[\šY]ÎÃBˆYˆ
+Z[\šY]È[\šY]ËœÝ]\ÈOOHš[‹\›ÙÜ™\ÜÈŠH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ]Y\Ý[ÛˆHÙ]›Ø’[\šY]Ô]Y\Ý[ÛœÊØ\™Y\ŠVÚ[\šY]Ëœ]Y\Ý[Û’[™^NÃBˆYˆ
+\]Y\Ý[ÛˆS[X™\‹š\Ò[YÙ\ŠÜ[Û’[™^
+HÜ[Û’[™^Ü[Û’[™^H]Y\Ý[Û‹›Ü[ÛœË›[™Ý
+H™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ™^HÝXÝ\™YÛÛ™JØ\™Y\ŠNÃBˆÛÛœÝ[œÝÙ\œÈHË‹‹š[\šY]Ë˜[œÝÙ\œËÜ[Û’[™^NÃBˆÛÛœÝ]Y\Ý[Û’[™^H[\šY]Ëœ]Y\Ý[Û’[™^
+ÈNÃBˆ™^œ[™[™Ò›Ø’[\šY]ÈH]Y\Ý[Û’[™^HÙ]›Ø’[\šY]Ô]Y\Ý[ÛœÊØ\™Y\ŠK›[™ÝBˆÈÈ‹‹š[\šY]Ë]Y\Ý[Û’[™^[œÝÙ\œËØÛÜ™Nˆ[œÝÙ\œËœ™YXÙJ
+Ý[K[œÝÙ\‹[™^
+HOˆÝ[H
+ÈÙ]›Ø’[\šY]Ô]Y\Ý[ÛœÊØ\™Y\ŠVÚ[™^K›Ü[ÛœÖØ[œÝÙ\—KœØÛÜ™K
+KÝ]\Îˆ[œÝXØÙ\ÜÙ[ˆCBˆˆÈ‹‹š[\šY]Ë]Y\Ý[Û’[™^[œÝÙ\œÈNÃBˆYˆ
+™^œ[™[™Ò›Ø’[\šY]Ëœ]Y\Ý[Û’[™^HÙ]›Ø’[\šY]Ô]Y\Ý[ÛœÊØ\™Y\ŠK›[™Ý
+HÃBˆÛÛœÝØÛÜ™HH™^œ[™[™Ò›Ø’[\šY]ËœØÛÜ™HÏÈÃBˆ™^œ[™[™Ò›Ø’[\šY]ËœÝ]\ÈHØÛÜ™HHˆÈ›Ù™™\™Yˆˆ[œÝXØÙ\ÜÙ[ŽÃBˆCBˆ™]\›ˆ™^ÃBŸCBƒB™^Ü[˜Ý[ÛˆXÛ[™R›Ø’[\šY]ÓÙ™™\ŠØ\™Y\ŽˆØ\™Y\ŠHÃBˆÛÛœÝ[\šY]ÈHØ\™Y\‹œ[™[™Ò›Ø’[\šY]ÎÃBˆYˆ
+Z[\šY]È[\šY]ËœÝ]\ÈOOH›Ù™™\™YŠH™]\›ˆØ\™Y\ŽÃBˆÛÛœÝ™^HÝXÝ\™YÛÛ™JØ\™Y\ŠNÃBˆ™^œ[™[™Ò›Ø’[\šY]ÈHÈ‹‹š[\šY]ËÝ]\Îˆ™XÛ[™YˆNÃBˆ™]\›ˆ™^ÃBŸCBƒB™[˜Ý[ÛˆÛÛ\]SX[˜YÙ\\Ú[Y[
+Ø\™Y\ŽˆØ\™Y\‹ÛX’YˆÝš[™ÊHÃBˆÛÛœÝ™^H›Ü›X[^™PØ\™Y\ŠØ\™Y\ŠNÃBˆ™^˜ÛX’YHÛX’YÃBˆ™^[™[\ÞYYH˜[ÙNÃBˆÛÛœÝ\Ú[YÛXˆHÙ]ÛXŠ™^
+NÃBˆ\Ú[YÛX‹˜›Ø\™\ÝHX]›X^
+\Ú[YÛX‹˜›Ø\™\ÝJNÃBˆ\Ú[YÛX‹œÝ\Ü\ÛÛ™šY[˜ÙHHX]›X^
+\Ú[YÛX‹œÝ\Ü\ÛÛ™šY[˜ÙK
+NÃBˆÛÛœÝ™]š[Ý\Ð\Ú[Y[HXÝ]™SX[˜YÙ\Ø\™Y\\Ú[Y[
+™^
+NÃBˆYˆ
+™]š[Ý\Ð\Ú[Y[
+H[™X[˜YÙ\Ø\™Y\\Ú[Y[
+™^“[Ý™Y‹™^œ›Ý[™
+NÃBˆ™^›X[˜YÙ\Ø\™Y\’\ÝÜžHÏÏH×NÃBˆ™^›X[˜YÙ\ÛÛ˜XÝHÜ™X]SX[˜YÙ\ÛÛ˜XÝ
+\Ú[YÛX‹™^›X[˜YÙ\”™\]][Û‹™^œÙX\ÛÛŠNÃBˆ™^›X[˜YÙ\Ø\™Y\’\ÝÜžKœ\Ú
+Ü™X]SX[˜YÙ\Ø\™Y\\Ú[Y[
+™^šY\Ú[YÛX‹™^œÙX\ÛÛ‹™^œ›Ý[™™^›X[˜YÙ\Ø\™Y\’\ÝÜžK›[™Ý™^›X[˜YÙ\ÛÛ˜XÝ
+JNÃBˆ™^œ™\ÜÝ\™HHX]›X^
+X]›Z[ŠŒ
+È
+\Ú[YÛX‹œ™\]][ÛˆH™^›X[˜YÙ\”™\]][ÛŠH
+ˆŒH
+È
+ŒˆH\Ú[YÛX‹˜›Ø\™\Ý
+H
+ˆŒN
+JNÃBˆ™^œ™\ÜÔ™\ÜÝ\™HHLŽÃBˆ™^Ú[›\ÜÔ[ˆHÃBˆ™^XÝXØ[˜[Z[X\š]HHŽÃBˆ™^›X[˜YÙ\”›ÛZ\Ù\ÈH×NÃBˆ™^›X]Ú™\\˜][ÛˆH[™Yš[™YÃBˆ™^›X[˜YÙ\“X]™HH[ÃBˆ›Üˆ
+ÛÛœÝ^Y\ˆÙˆ™^œ^Y\œË™š[\Š
+][JHOˆ][K˜ÛX’YOOHÛX’Y	‰ˆ][K˜YÙHHMŠJHÃBˆ^Y\‹›X[˜YÙ\”˜\ÜHX]›X^
+ÎX]›Z[ŠŒ‹L
+È
+™^›X[˜YÙ\”™\]][ÛˆHL
+H
+ˆŒŠJNÃBˆCBˆ™^›[™]\HÜ™X]TÝ\[™ÖJ™^œ^Y\œËÛX’Y™^™›Ü›X][ÛŠNÃBˆ™^œ[™[™Ò›Ø’[\šY]ÈH[ÃBˆ™^›™]ÜË[œÚY
+ÈYˆ›Ø‹IÛ™^šYKIØÛX’YK\ÉÛ™^œÙX\ÛÛŸK\‰Û™^œ›Ý[™X]Nˆ]SX™[
+Ù]Ø[[™\‘]J™^
+JKXY[™Nˆ	Û™^›X[˜YÙ\ŸHZÙ\ÈÚ\™ÙH]	ÙÙ]ÛXŠ™^
+K›˜[Y_X›ÙNˆH›Ø\™YÜ™YHHÛÛ˜XÝ›ÝYÚÙX\ÛÛˆ	Û™^›X[˜YÙ\ÛÛ˜XÝ™[™ÙX\ÛÛŸKÛÜ	Ù›Ü›X][Û™^J™^›X[˜YÙ\ÛÛ˜XÝÙYZÛUØYÙJ_H\ˆÙYZËÚ]HÜIÛ™^›X[˜YÙ\ÛÛ˜XÝ\™Ù]ÜÚ][ÛŸH\™Ù]˜\Nˆ˜ÛXˆ‹™[]YÛX’YÎˆØÛX’YHJNÃBˆ™]\›ˆ™^ÃBŸCBƒB™^Ü[˜Ý[Ûˆ\Q›Ü’›ØŠØ\™Y\ŽˆØ\™Y\‹ÛX’YˆÝš[™ÊHÃBˆÛÛœÝ[\šY]ÈHØ\™Y\‹œ[™[™Ò›Ø’[\šY]ÎÃBˆYˆ
+XØ\™Y\‹[™[\ÞYYZ[\šY]È[\šY]Ë˜ÛX’YOOHÛX’Y[\šY]ËœÝ]\ÈOOH›Ù™™\™YˆYÙ]X[˜YÙ\’›Ø•˜XØ[˜ÚY\ÊØ\™Y\ŠKœÛÛYJ
+ÛXŠHOˆÛX‹šYOOHÛX’Y
+JH™]\›ˆØ\™Y\ŽÃBˆ™]\›ˆÛÛ\]SX[˜YÙ\\Ú[Y[
+Ø\™Y\‹ÛX’Y
+NÃBŸCBƒB™^Ü[˜Ý[Ûˆ›Ü›X][Û™^J[[Ý[ˆ[X™\‹ÛÛ\XÝH˜[ÙJHÃBˆ™]\›ˆ›Ü›X]Ø[YPÝ\œ™[˜ÞJ[[Ý[ÛÛ\XÝ
+NÃBŸCBƒB™^Ü[˜Ý[Ûˆ›Ü›X]^Y\•˜[YJ[[Ý[ˆ[X™\ŠHÃBˆ™]\›ˆ›Ü›X][Û™^J[[Ý[YJNÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]›Ü›X][Û”ÛÝÊ›Ü›X][ÛŽˆÝš[™ÊHÃBˆ™]\›ˆ“Ô“PUSÓ”ÖÙ›Ü›X][Û—HÏÈ“Ô“PUSÓ”ÖÈLËLÈ—NÃBŸCBƒB™^Ü\H[™]\ÜÚ][Û\ÜÙ\ÜÛY[HÃBˆ^Y\’YˆÝš[™ÎÃBˆ^Y\“˜[YNˆÝš[™ÎÃBˆ˜]\˜[ÜÚ][ÛŽˆÜÚ][ÛŽÃBˆ\ÜÚYÛ™YÜÚ][ÛŽˆÜÚ][ÛŽÃBˆš]ˆ[X™\ŽÃBˆZ\ÛX]ÚÙ]™\š]Nˆ[X™\ŽÃBŸNÃBƒB™^Ü[˜Ý[ÛˆÙ][™]\ÜÚ][Û”™\Ü
+Ø\™Y\ŽˆØ\™Y\‹^Y\œÎˆ
+^Y\ˆ[
+V×HHš^\™VJØ\™Y\‹Ø\™Y\‹˜ÛX’Y
+K›Ü›X][ÛˆHØ\™Y\‹™›Ü›X][ÛŠHÃBˆÛÛœÝÛÝÈHÙ]›Ü›X][Û”ÛÝÊ›Ü›X][ÛŠNÃBˆÛÛœÝ\ÜÙ\ÜÛY[Îˆ[™]\ÜÚ][Û\ÜÙ\ÜÛY[×HH^Y\œË™›]X\
+
+^Y\‹[™^
+HOˆÃBˆYˆ
+\^Y\ŠH™]\›ˆ×NÃBˆÛÛœÝ\ÜÚYÛ™YÜÚ][ÛˆHÛÝÖÚ[™^HÏÈ^Y\‹œÜÚ][ÛŽÃBˆÛÛœÝ˜]\˜[ÜÚ][ÛˆH^Y\‹œÜÚ][ÛŽÃBˆÛÛœÝZ\ÛX]ÚÙ]™\š]HH˜]\˜[ÜÚ][ÛˆOOH\ÜÚYÛ™YÜÚ][ÛˆÈBˆˆ˜]\˜[ÜÚ][ÛˆOOH‘ÒÈˆÈCBˆˆ\ÜÚYÛ™YÜÚ][ÛˆOOH‘ÒÈˆÈNBˆˆ
+˜]\˜[ÜÚ][ÛˆOOH‘Qˆˆ	‰ˆ\ÜÚYÛ™YÜÚ][ÛˆOOH‘•ÑŠH
+˜]\˜[ÜÚ][ÛˆOOH‘•Ñˆ	‰ˆ\ÜÚYÛ™YÜÚ][ÛˆOOH‘QˆŠHÈBˆˆ˜]\˜[ÜÚ][ÛˆOOH“RQˆÈKˆKŽÃBˆ™]\›ˆÞÃBˆ^Y\’Yˆ^Y\‹šYBˆ^Y\“˜[YNˆ^Y\‹›˜[YKBˆ˜]\˜[ÜÚ][Û‹Bˆ\ÜÚYÛ™YÜÚ][Û‹Bˆš]ˆX]›X^
+MKX]œ›Ý[™
+LHZ\ÛX]ÚÙ]™\š]H
+ˆJJKBˆZ\ÛX]ÚÙ]™\š]KBˆWNÃBˆJNÃBˆÛÛœÝ]™\˜YÙQš]H\ÜÙ\ÜÛY[Ë›[™ÝBˆÈX]œ›Ý[™
+\ÜÙ\ÜÛY[Ëœ™YXÙJ
+Ý[K\ÜÙ\ÜÛY[
+HOˆÝ[H
+È\ÜÙ\ÜÛY[™š]
+HÈ\ÜÙ\ÜÛY[Ë›[™Ý
+CBˆˆÃBˆÛÛœÝÝ[Ù]™\š]HH\ÜÙ\ÜÛY[Ëœ™YXÙJ
+Ý[K\ÜÙ\ÜÛY[
+HOˆÝ[H
+È\ÜÙ\ÜÛY[›Z\ÛX]ÚÙ]™\š]K
+NÃBˆ™]\›ˆÃBˆ]™\˜YÙQš]BˆÝ]Ù”ÜÚ][ÛŽˆ\ÜÙ\ÜÛY[Ë™š[\Š
+\ÜÙ\ÜÛY[
+HOˆ\ÜÙ\ÜÛY[›Z\ÛX]ÚÙ]™\š]Hˆ
+K›[™ÝBˆX]Ú[˜[NˆX]œ›Ý[™
+X]›Z[ŠNÝ[Ù]™\š]H
+ˆÊH
+ˆL
+HÈLBˆ^Y\œÎˆ\ÜÙ\ÜÛY[ËBˆNÃBŸCBƒB˜ÛÛœÝS•T“USÓSÐÐT‘QT—ÓÔSÓ”ÈHÓÔ“ÐÓP—ÔÑQQË›X\
+
+ÛXŠHOˆ
+È‹‹˜ÛX‹XYÝYS˜[YNˆXYÝYQYš[š][ÛŠÛX‹›XYÝYRY
+K›˜[YHJJNÃB™^ÜÛÛœÝÓP—ÓÔSÓ”ÈHË‹‹ÓP—ÔÑQQË‹‹’S•T“USÓSÐÐT‘QT—ÓÔSÓ”×K›X\
+
+ÛXŠHOˆÃBˆÛÛœÝ›Ý[™YYX\ˆHNÌ
+ÈÝX›TÙYY
+ÛX‹œÚÜ
+H	HÃBˆ™]\›ˆÈYˆÛX‹œÚÜ˜[YNˆÛX‹›˜[YKÚ]NˆÛX‹˜Ú]KÛÝ[žNˆÛX‹˜ÛÝ[žHÏÈ‘[™Û[™‹™YÚ[ÛŽˆÛX‹œ™YÚ[Û‹XYÝYRYˆÛX‹›XYÝYRYXYÝYS˜[YNˆXYÝYQYš[š][ÛŠÛX‹›XYÝYRY
+K›˜[YK™\]][ÛŽˆÛX‹œ™\]][Û‹ÛÛÜœÎˆÛX‹˜ÛÛÜœËØ\XÚ]NˆÛX‹˜Ø\XÚ]K›Ý[™YYX\‹˜YÙNˆÜ™X]PÛX˜YÙJÛX‹œÚÜÛX‹˜ÛÛÜœË›Ý[™YYX\ŠHNÃBŸJNÃBƒB‹ÊŠƒBˆ
+ˆ\™XÝÜžHÙYYÈØ[ˆ]›Û™H™]ÙY[ˆØ[YH™\œÚ[ÛœËÚ[HHØ\™Y\ˆÙY\È]ÃBˆ
+ˆÜšYÚ[˜[ÛXˆY[]Kˆ™Y™\ˆHØ]™YÛXˆ™XÛÜ™Ú[™]™\ˆ]ÛXˆ\ÃBˆ
+ˆ\ÙˆHØ\™Y\ˆÛÈYØXÞHØ]™\È™]™\ˆÛÛXš[™HÛ™HÛX‰ÜÈ˜[YHÚ]Bˆ
+ˆ[›Ý\ˆÛX‰ÜÈ˜YÙKÚ]KÛÛÝ\œÈÜˆÜ›Ý[™ƒBˆ
+‹ÃB™^Ü[˜Ý[ÛˆÙ]ÛX‘\™XÝÜžT›Ùš[JØ\™Y\ŽˆØ\™Y\‹ÛX’YˆÝš[™ÊHÃBˆÛÛœÝ\™XÝÜžHHÓP—ÓÔSÓ”Ë™š[™
+
+ÛXŠHOˆÛX‹šYOOHÛX’Y
+NÃBˆYˆ
+Y\™XÝÜžJH™]\›ˆ[™Yš[™YÃBˆÛÛœÝØ]™YHØ\™Y\‹˜ÛXœË™š[™
+
+ÛXŠHOˆÛX‹šYOOHÛX’Y
+NÃBˆÛÛœÝXYÝYRYHØ]™YË›XYÝYRYÏÈÛÜ›XYÝYRY›ÜÛXŠÛX’YØ\™Y\‹ÛÜ›XYÝYSÝ™\œšY\ÊHÏÈ\™XÝÜžK›XYÝYRYÃBˆYˆ
+\Ø]™Y	‰ˆXYÝYRYOOH\™XÝÜžK›XYÝYRY
+H™]\›ˆ\™XÝÜžNÃBˆ™]\›ˆÃBˆ‹‹™\™XÝÜžKBˆ˜[YNˆØ]™YË›˜[YHÏÈ\™XÝÜžK›˜[YKBˆÚ]NˆØ]™YË˜Ú]HÏÈ\™XÝÜžK˜Ú]KBˆÛÝ[žNˆØ]™YË˜ÛÝ[žHÏÈ\™XÝÜžK˜ÛÝ[žKBˆ™YÚ[ÛŽˆØ]™YËœ™YÚ[ÛˆÏÈ\™XÝÜžKœ™YÚ[Û‹BˆXYÝYRYBˆXYÝYS˜[YNˆXYÝYQYš[š][ÛŠXYÝYRY
+K›˜[YKBˆ™\]][ÛŽˆØ]™YËœ™\]][ÛˆÏÈ\™XÝÜžKœ™\]][Û‹BˆÛÛÜœÎˆØ]™YË˜ÛÛÜœÈÏÈ\™XÝÜžK˜ÛÛÜœËBˆØ\XÚ]NˆØ]™YËœÝY][K˜Ø\XÚ]HÏÈ\™XÝÜžK˜Ø\XÚ]KBˆ›Ý[™YYX\ŽˆØ]™YË™›Ý[™YYX\ˆÏÈ\™XÝÜžK™›Ý[™YYX\‹Bˆ˜YÙNˆØ]™YË˜˜YÙHÏÈ\™XÝÜžK˜˜YÙKBˆNÃBŸCBƒB™^ÜÛÛœÝ“Ô“PUSÓ—ÓÔSÓ”ÈHØš™XÝšÙ^\Ê“Ô“PUSÓ”ÊNÃB™^ÜÛÛœÝRS’S‘×ÓÔSÓ”ÈHÈ˜[[˜ÙY‹‘[™[Y[[È‹•XÚšXØ[‹•XÝXØ[‹”\ÚXØ[‹‘š[š\Ú[™È‹‘ÛØ[ÙY\[™È‹”™\Ý—NÃB™^Ü[˜Ý[ÛˆÙ]^Y\”›ÛSÜ[ÛœÊ^Y\ŽˆXÚÏ^Y\‹œÜÚ][ÛˆŠHÃBˆ™]\›ˆÔÒUSÓ—Ô“ÓWÓÔSÓ”ÖÜ^Y\‹œÜÚ][Û—NÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]^Y\”›ÛP\ÜÙ\ÜÛY[
+^Y\Žˆ^Y\ŠHÃBˆÛÛœÝ›ÛHHÔÒUSÓ—Ô“ÓWÓÔSÓ”ÖÜ^Y\‹œÜÚ][Û—Kš[˜ÛY\Ê^Y\‹œ›ÛH\ÈXÝXØ[›ÛJCBˆÈ^Y\‹œ›ÛH\ÈXÝXØ[›ÛCBˆˆÔÒUSÓ—Ô“ÓWÓÔSÓ”ÖÜ^Y\‹œÜÚ][Û—VÌNÃBˆÛÛœÝÙZYÚÈH“ÓWÐU’P•UWÕÑRQÒÖÜ›ÛWNÃBˆÛÛœÝ]šX]\ÈH^Y\‹˜]šX]\ÈÏÈ›Ùš[P]šX]\Ê^Y\‹šY^Y\‹›Ý™\˜[^Y\‹œÜÚ][Û‹^Y\‹˜]šX]QÜ›ÝÝ
+NÃBˆÛÛœÝÝ[ÙZYÚHØš™XÝ˜[Y\ÊÙZYÚÊKœ™YXÙJ
+Ý[KÙZYÚ
+HOˆÝ[H
+È
+ÙZYÚÏÈ
+K
+NÃBˆÛÛœÝÚÚ[š]HÝ[ÙZYÚBˆÈØš™XÝ™[šY\ÊÙZYÚÊKœ™YXÙJ
+Ý[KÚÙ^KÙZYÚJHOˆÝ[H
+È
+]šX]\ÖÚÙ^H\È^Y\]šX]RÙ^WHÏÈ^Y\‹›Ý™\˜[
+H
+ˆ
+ÙZYÚÏÈ
+K
+HÈÝ[ÙZYÚBˆˆ^Y\‹›Ý™\˜[ÃBˆÛÛœÝ˜[Z[X\š]HHX]›X^
+X]›Z[ŠL^Y\‹œ›ÛQ˜[Z[X\š]HÏÈMJJNÃBˆÛÛœÝš]HX]œ›Ý[™
+ÚÚ[š]
+ˆŽLˆ
+È˜[Z[X\š]H
+ˆŒ
+NÃBˆ™]\›ˆÃBˆ›ÛKBˆš]BˆÚÚ[š]ˆX]œ›Ý[™
+ÚÚ[š]
+KBˆ˜[Z[X\š]NˆX]œ›Ý[™
+˜[Z[X\š]JKBˆX™[ˆš]HˆÈ“˜]\˜[ˆˆš]HÌÈ”Ý›Û™Èˆˆš]HMHÈ‘]™[Ü[™Èˆˆ“X\›š[™È‹BˆNÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]^Y\’[™]šYX[[œÝXÝ[ÛŠØ\™Y\ŽˆØ\™Y\‹^Y\’YˆÝš[™ÊNˆ^Y\•XÝXØ[[œÝXÝ[ÛˆÃBˆ™]\›ˆØ\™Y\‹š[™]šYX[[œÝXÝ[ÛœÏË–Ü^Y\’YOËš[œÝXÝ[ÛˆÏÈ˜[[˜ÙYŽÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]^Y\’[™]šYX[[œÝXÝ[Û“Ü[ÛœÊÜÚ][ÛŽˆÜÚ][ÛŠHÃBˆ™]\›ˆÔÒUSÓ—ÒS”Õ•PÕSÓ—ÓÔSÓ”ÖÜÜÚ][Û—NÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]^Y\’[œÝXÝ[Û\ÜÙ\ÜÛY[
+Ø\™Y\ŽˆØ\™Y\‹^Y\’YˆÝš[™Ë^Y\œÐžRYÎˆ™XYÛ›SX\Ýš[™Ë^Y\ŠHÃBˆÛÛœÝ^Y\ˆH^Y\œÐžRYË™Ù]
+^Y\’Y
+HÏÈØ\™Y\‹œ^Y\œË™š[™
+
+][JHOˆ][KšYOOH^Y\’Y
+NÃBˆÛÛœÝ[œÝXÝ[ÛˆH^Y\ˆÈÙ]^Y\’[™]šYX[[œÝXÝ[ÛŠØ\™Y\‹^Y\‹šY
+Hˆ˜[[˜ÙYŽÃBˆÛÛœÝ˜[Z[X\š]HHX]›X^
+X]›Z[ŠLØ\™Y\‹š[™]šYX[[œÝXÝ[ÛœÏË–Ü^Y\’YOË™˜[Z[X\š]HÏÈMJJNÃBˆÛÛœÝÙZYÚÈH[œÝXÝ[ÛˆOOH˜[[˜ÙYˆÈ[™Yš[™YˆS”Õ•PÕSÓ—ÐU’P•UWÕÑRQÒÖÚ[œÝXÝ[Û—NÃBˆÛÛœÝ]šX]\ÈH^Y\Ë˜]šX]\ÈÏÈ
+^Y\ˆÈ›Ùš[P]šX]\Ê^Y\‹šY^Y\‹›Ý™\˜[^Y\‹œÜÚ][Û‹^Y\‹˜]šX]QÜ›ÝÝ
+Hˆ[
+NÃBˆÛÛœÝÙZYÚÝ[HÙZYÚÈÈØš™XÝ˜[Y\ÊÙZYÚÊKœ™YXÙJ
+Ý[KÙZYÚ
+HOˆÝ[H
+È
+ÙZYÚÏÈ
+K
+HˆÃBˆÛÛœÝÚÚ[š]HÙZYÚÈ	‰ˆ]šX]\È	‰ˆÙZYÚÝ[ˆBˆÈØš™XÝ™[šY\ÊÙZYÚÊKœ™YXÙJ
+Ý[KÚÙ^KÙZYÚJHOˆÝ[H
+È
+]šX]\ÖÚÙ^H\È^Y\]šX]RÙ^WHÏÈ^Y\Ë›Ý™\˜[ÏÈL
+H
+ˆ
+ÙZYÚÏÈ
+K
+HÈÙZYÚÝ[BˆˆMNÃBˆÛÛœÝš]HX]œ›Ý[™
+ÚÚ[š]
+ˆŽˆ
+È˜[Z[X\š]H
+ˆŒN
+NÃBˆ™]\›ˆÃBˆ[œÝXÝ[Û‹Bˆ˜[Z[X\š]NˆX]œ›Ý[™
+˜[Z[X\š]JKBˆÚÚ[š]ˆX]œ›Ý[™
+ÚÚ[š]
+KBˆš]BˆÝZY[˜ÙNˆS”Õ•PÕSÓ—ÑÕRQSÑVÚ[œÝXÝ[Û—KBˆX™[ˆš]HˆÈ“˜]\˜[ˆˆš]HÌÈ”Ý›Û™Èˆˆš]HMHÈ‘]™[Ü[™Èˆˆ“X\›š[™È‹BˆNÃBŸCBƒB‹ÊŠˆH[Ù\ÝØ\YÛÛšX][ÛˆÙY\È[™]šYX[[œÝXÝ[ÛœÈœ›ÛHÝ™\œÝÙ\š[™È^Y\ˆ]X[]Kˆ
+‹ÃB™^Ü[˜Ý[ÛˆÙ]^Y\’[œÝXÝ[Û“X]Ú[\XÝ
+Ø\™Y\ŽˆØ\™Y\‹^Y\’YˆÝš[™Ë^Y\œÐžRYÎˆ™XYÛ›SX\Ýš[™Ë^Y\ŠHÃBˆÛÛœÝ\ÜÙ\ÜÛY[HÙ]^Y\’[œÝXÝ[Û\ÜÙ\ÜÛY[
+Ø\™Y\‹^Y\’Y^Y\œÐžRY
+NÃBˆYˆ
+\ÜÙ\ÜÛY[š[œÝXÝ[ÛˆOOH˜[[˜ÙYŠH™]\›ˆÃBˆÛÛœÝÝ[HHØY™Q›ÛÝ˜[Ý[JØ\™Y\‹œÝ[JNÃBˆÛÛœÝ[œÝXÝ[ÛˆH\ÜÙ\ÜÛY[š[œÝXÝ[ÛŽÃBˆÛÛœÝÝ[Qš]H
+Ý[HOOH’YÚ™\ÜÈˆ	‰ˆÈ”™\ÜÈYÙÜ™\ÜÚ]™[H‹”™\ÜÈœ›ÛHœ›Û—Kš[˜ÛY\Ê[œÝXÝ[ÛŠJCBˆ
+Ý[HOOH”ÜÜÙ\ÜÚ[Ûˆˆ	‰ˆÈ•ZÙH[Ü™Hš\ÚÜÈ‹”ÝÚ]Ú^H‹ÛÛYHÚÜ—Kš[˜ÛY\Ê[œÝXÝ[ÛŠJCBˆ
+Ý[HOOHÛÝ[\ˆ]XÚÈˆ	‰ˆÈ”[ˆ[ˆ™Z[™‹‘Ù]›ÜØ\™‹‘\ÝšX]H]ZXÚÛH—Kš[˜ÛY\Ê[œÝXÝ[ÛŠJNÃBˆÛÛœÝÛÛ^š]H
+È“Ý™\›\‹”Ý^HÚY\ˆ‹”›Ø[HÚYH—Kš[˜ÛY\Ê[œÝXÝ[ÛŠH	‰ˆ
+Ø\™Y\‹˜]XÚÚ[™ÕÚYÏÈL
+HHŒŠCBˆ
+[œÝXÝ[ÛˆOOH”™\ÜÈYÙÜ™\ÜÚ]™[Hˆ	‰ˆ
+Ø\™Y\‹œ™\ÜÚ[™Ò[[œÚ]HÏÈL
+HHŒŠCBˆ
+[œÝXÝ[ÛˆOOH’ÛÜÚ][Ûˆˆ	‰ˆ
+Ø\™Y\‹™Y™[œÚ]™S[™HÏÈL
+HHŠNÃBˆÛÛœÝ˜]ÈH
+\ÜÙ\ÜÛY[œÚÚ[š]HŒ
+H
+ˆŒH
+È
+\ÜÙ\ÜÛY[™˜[Z[X\š]HHL
+H
+ˆŒ
+È[X™\ŠÝ[Qš]
+H
+ˆŒLˆ
+È[X™\ŠÛÛ^š]
+H
+ˆŒÃBˆ™]\›ˆX]œ›Ý[™
+X]›X^
+L‹X]›Z[Š‹˜]ÊJH
+ˆL
+HÈLÃBŸCBƒB™^Ü[˜Ý[ÛˆÙ]^Y\•˜Z[š[™ÔÝ[[X\žJ^Y\Žˆ^Y\ŠHÃBˆÛÛœÝ\™Ù]ÈHRS’S‘×ÐU’P•UWÕT‘ÑUÖÜ^Y\‹˜Z[š[™Ñ›ØÝ\×HÏÈ×NÃBˆÛÛœÝ›ÙÜ™\ÜÈH^Y\‹˜]šX]U˜Z[š[™Ô›ÙÜ™\ÜÈÏÈßNÃBˆÛÛœÝ[\›Ý™Y]šX]\ÈHØš™XÝ™[šY\Ê^Y\‹˜]šX]QÜ›ÝÝÏÈßJCBˆ™š[\Š
+[žJNˆ[žH\ÈÔ^Y\]šX]RÙ^K[X™\—HOˆ›ÛÛX[Š[žVÌWH	‰ˆ[žVÌWHˆ
+JCBˆœÛÜ
+
+š\œÝÙXÛÛ™
+HOˆÙXÛÛ™ÌWHHš\œÝÌWJCBˆ›X\
+
+ÚÙ^K˜[YWJHOˆ
+È˜[YNˆÙ^VÌKÕ\\Ø\ÙJ
+H
+ÈÙ^KœÛXÙJJK˜[YHJJNÃBˆ™]\›ˆÃBˆ›ØÝ\Îˆ^Y\‹˜Z[š[™Ñ›ØÝ\ËBˆ›ØÝ\Ð]šX]\Îˆ\™Ù]Ë›X\
+
+Ù^JHOˆÙ^VÌKÕ\\Ø\ÙJ
+H
+ÈÙ^KœÛXÙJJJKBˆ›ÙÜ™\ÜÔ\˜Ù[ˆ\™Ù]Ë›[™ÝÈX]œ›Ý[™
+\™Ù]Ëœ™YXÙJ
+Ý[KÙ^JHOˆÝ[H
+ÈX]›Z[ŠK›ÙÜ™\ÜÖÚÙ^WHÏÈ
+K
+HÈ\™Ù]Ë›[™Ý
+ˆL
+HˆBˆ[\›Ý™Y]šX]\ËBˆÝ[[\›Ý™[Y[Îˆ[\›Ý™Y]šX]\Ëœ™YXÙJ
+Ý[K]šX]JHOˆÝ[H
+È]šX]K˜[YK
+KBˆNÃBŸCB™^ÜÛÛœÝ“ÓÑ—ÓÔSÓ”Îˆ›ÛÙ–×HHÈ“Ü[ˆÚÞH‹‘›]Ø[›ÜH‹Ø[[]™\ˆ‹ÛÛ[[Ý\È›ÝÛ—NÃB

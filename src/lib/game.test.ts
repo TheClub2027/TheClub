@@ -499,6 +499,43 @@ test("new careers include a working league, editable squad and believable funds"
   assert.ok(career.clubs.every((club) => club.dna?.styleAdaptation[club.dna.tacticalIdentity] === 100));
 });
 
+test("career normalization repairs only incomplete profiles and validates captains through indexed records", () => {
+  const career = createCareer("Normalization regression", "WPR");
+  const legacy = structuredClone(career);
+  const club = legacy.clubs.find((entry) => entry.id === legacy.clubId)!;
+  club.captainId = "missing-captain";
+  club.viceCaptainId = "missing-vice-captain";
+  const player = legacy.players.find((entry) => entry.clubId === legacy.clubId && entry.age >= 16)!;
+  delete player.dateOfBirth;
+  delete player.birthPlace;
+  delete player.careerStats;
+  delete player.seasonStats;
+  delete player.attributes;
+  delete player.attributeGrowth;
+  delete player.attributeTrainingProgress;
+  delete player.clubHistory;
+  delete player.academyHistory;
+  player.contractTerms = {
+    clubId: "missing-club", signedSeason: 1, loyaltyPaidThroughSeason: 1,
+    agentFee: 0, appearanceBonus: 0, goalBonus: 0, assistBonus: 0, cleanSheetBonus: 0, loyaltyBonus: 0,
+    annualWageRisePercent: 0, relegationWageDropPercent: 0, releaseClause: 0,
+  };
+
+  const normalized = normalizeCareer(legacy);
+  const normalizedClub = normalized.clubs.find((entry) => entry.id === legacy.clubId)!;
+  const captain = normalized.players.find((entry) => entry.id === normalizedClub.captainId);
+  const viceCaptain = normalized.players.find((entry) => entry.id === normalizedClub.viceCaptainId);
+  const repairedPlayer = normalized.players.find((entry) => entry.id === player.id)!;
+
+  assert.ok(captain && captain.clubId === normalizedClub.id && captain.age >= 16);
+  assert.ok(viceCaptain && viceCaptain.clubId === normalizedClub.id && viceCaptain.age >= 16 && viceCaptain.id !== captain.id);
+  assert.match(repairedPlayer.dateOfBirth ?? "", /^\d{4}-\d{2}-\d{2}$/);
+  assert.ok(repairedPlayer.birthPlace && repairedPlayer.careerStats && repairedPlayer.seasonStats && repairedPlayer.attributes);
+  assert.ok(repairedPlayer.clubHistory && repairedPlayer.academyHistory && repairedPlayer.attributeGrowth && repairedPlayer.attributeTrainingProgress);
+  assert.equal(repairedPlayer.contractTerms, undefined, "terms for a missing club are removed using the normalized club index");
+  assert.equal(legacy.clubs.find((entry) => entry.id === legacy.clubId)?.captainId, "missing-captain", "normalization does not mutate the saved source career");
+});
+
 test("National South reputation keeps a fallen giant distinctive without overrating the full squad", () => {
   const career = createCareer("National South balance check", "SBU");
   const league = career.clubs.filter((club) => club.leagueId === "national-south");
