@@ -19,6 +19,8 @@ import { playerRatingBase } from "./player-rating";
 import { simulateBackgroundWorldSeason, worldLeagueIdForClub, type WorldLeagueSeasonSummary as BackgroundWorldLeagueSeasonSummary } from "./world-season-simulation";
 
 const CLUB_SEEDS = ENGLISH_CLUB_SEEDS;
+const CLUB_SEED_BY_SHORT = new Map(CLUB_SEEDS.map((club) => [club.short, club]));
+const WORLD_CLUB_SEED_BY_SHORT = new Map(WORLD_CLUB_SEEDS.map((club) => [club.short, club]));
 const WORLD_CLUB_IDS_BY_COUNTRY = new Map<string, Set<string>>();
 for (const seed of WORLD_CLUB_SEEDS) {
   const ids = WORLD_CLUB_IDS_BY_COUNTRY.get(seed.country) ?? new Set<string>();
@@ -1591,7 +1593,7 @@ function addPlayerProfile(player: Player, season = 1) {
   player.attributeGrowth ??= {};
   player.attributeTrainingProgress ??= {};
   player.attributes ??= profileAttributes(player.id, player.overall, player.position, player.attributeGrowth);
-  const currentClub = CLUB_SEEDS.find((club) => club.short === player.clubId) ?? WORLD_CLUB_SEEDS.find((club) => club.short === player.clubId);
+  const currentClub = CLUB_SEED_BY_SHORT.get(player.clubId ?? "") ?? WORLD_CLUB_SEED_BY_SHORT.get(player.clubId ?? "");
   if (!player.clubHistory) {
     const clubName = player.clubId === null || player.id.startsWith("free-") || player.id.startsWith("scout-") ? "Unattached" : currentClub?.name ?? `${player.clubId} Academy`;
     player.clubHistory = player.clubId && !player.id.startsWith("free-") && !player.id.startsWith("scout-") ? [{ clubId: player.clubId, clubName, country: player.country ?? currentClub?.country ?? "England", fromSeason: season, toSeason: null, squadLevel: player.squadLevel ?? squadLevelForAge(player.age), appearances: 0, goals: 0, assists: 0, cleanSheets: 0 }] : [];
@@ -1666,9 +1668,10 @@ function generatedNationality(country: string | undefined, random: () => number,
 
 function createPlayer(id: string, clubId: string, position: Position, base: number, random: () => number, country?: string, domesticShare = 0.78): Player {
   const age = 18 + Math.floor(random() * 17);
-  const reputation = CLUB_SEEDS.find((club) => club.short === clubId)?.reputation ?? WORLD_CLUB_SEEDS.find((club) => club.short === clubId)?.reputation ?? 45;
+  const clubSeed = CLUB_SEED_BY_SHORT.get(clubId) ?? WORLD_CLUB_SEED_BY_SHORT.get(clubId);
+  const reputation = clubSeed?.reputation ?? 45;
   const tier = (() => {
-    const leagueId = CLUB_SEEDS.find((club) => club.short === clubId)?.leagueId ?? WORLD_CLUB_SEEDS.find((club) => club.short === clubId)?.leagueId;
+    const leagueId = clubSeed?.leagueId;
     return leagueId ? leagueDefinition(leagueId).tier : 7;
   })();
   const rareElite = tier <= 2 && reputation >= 70 && stableSeed(`${id}:rare-elite`) % 2_500 === 0 ? 8 + stableSeed(`${id}:elite-rating`) % 5 : 0;
@@ -2904,7 +2907,8 @@ function createPreCareerHistorySeedFromClubs(seeds: { short: string; name: strin
 
 function defaultPreCareerHistorySeed(careerClubs: Club[], managedClubId: string) {
   const presentIds = new Set(careerClubs.map((club) => club.id));
-  const foreignCountry = WORLD_CLUB_SEEDS.find((seed) => presentIds.has(seed.short) && seed.short === managedClubId)?.country
+  const managedSeed = WORLD_CLUB_SEED_BY_SHORT.get(managedClubId);
+  const foreignCountry = (managedSeed && presentIds.has(managedClubId) ? managedSeed.country : undefined)
     ?? WORLD_CLUB_SEEDS.find((seed) => presentIds.has(seed.short))?.country;
   const seeds = [...CLUB_SEEDS, ...WORLD_CLUB_SEEDS.filter((seed) => seed.country === foreignCountry)];
   return createPreCareerHistorySeedFromClubs(seeds.filter((seed) => presentIds.has(seed.short)));
@@ -2914,7 +2918,7 @@ export function createCareer(manager: string, chosenClubId: string): Career {
   const difficulty = readGameSettings().difficulty;
   const openingFundsFactor = difficulty === "Relaxed" ? 1.25 : difficulty === "Challenging" ? 0.78 : 1;
   const boardTrustAdjustment = difficulty === "Relaxed" ? 10 : difficulty === "Challenging" ? -8 : 0;
-  const internationalChoice = WORLD_CLUB_SEEDS.find((club) => club.short === chosenClubId);
+  const internationalChoice = WORLD_CLUB_SEED_BY_SHORT.get(chosenClubId);
   const careerSeeds = internationalChoice
     ? [...CLUB_SEEDS, ...WORLD_CLUB_SEEDS.filter((club) => club.country === internationalChoice.country)]
     : CLUB_SEEDS;
@@ -3362,7 +3366,7 @@ function initialLeader(clubId: string, players: Player[], excludedId?: string) {
 export function normalizeCareer(career: Career): Career {
   let next = structuredClone(career);
   const existingClubIds = new Set(next.clubs.map((club) => club.id));
-  const managedWorldCountry = WORLD_CLUB_SEEDS.find((seed) => seed.short === next.clubId)?.country
+  const managedWorldCountry = WORLD_CLUB_SEED_BY_SHORT.get(next.clubId)?.country
     ?? WORLD_LEAGUES.find((league) => next.clubs.some((club) => club.id === next.clubId && club.leagueId === league.id))?.country;
   const requiredSeedIds = [
     ...ENGLISH_CLUB_SEEDS.map((seed) => seed.short),
@@ -4743,7 +4747,7 @@ function generatedDirectoryClubHistory(club: Club, preCareerHistory: LeagueSeaso
 }
 
 function generatedBackgroundWorldHistory(career: Career, club: Club): ClubHistoryMoment[] {
-  const seed = WORLD_CLUB_SEEDS.find((item) => item.short === club.id);
+  const seed = WORLD_CLUB_SEED_BY_SHORT.get(club.id);
   if (!seed) return [];
   const countryIndex = WORLD_COUNTRIES.findIndex((item) => item.country === seed.country);
   const leagues = WORLD_LEAGUES.filter((item) => item.country === seed.country).sort((first, second) => first.tier - second.tier);

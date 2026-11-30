@@ -8,6 +8,8 @@ The current priority source is [Master Development Specification V2](MASTER_DEVE
 
 **Next V2 priorities:** repeat and complete a continuous 30-season match-engine soak, then deepen inactive-league activity and competition rules. A WPR run reached 16/30 seasons before it was stopped because save growth made later seasons too slow; it is not a completed soak. Each active confederation cup now allocates 32 places across its countries, favors stronger domestic coefficients, uses saved league places where an active archive is available, and caps a country at four entrants. Completed competitions retain reconciled appearances, goals, assists and clean sheets, award three tournament honors and migrate those records from older saves. Deterministic 30-season archives and live career schedules include a knockout competition for each confederation; full country-specific qualification regulations and 100-season match-by-match durability remain.
 
+**30 November performance slice:** player profile and club normalization now resolve English and worldwide club seeds through prebuilt ID maps instead of repeatedly scanning 5,488 world-club entries. A focused 50,000-lookup benchmark measured 2,577.9 ms with repeated scans and 4.3 ms with the map. The full seeded WPR first-season soak still passes its assertions, but measured 224.7 seconds versus an earlier 141.3-second run, so this microbenchmark does not establish a faster end-to-end season. The deep career clone and the remaining 30-season durability gate are still open.
+
 ## Master specification — areas 1–30
 
 | # | Area | Status | Remaining work / verification |
