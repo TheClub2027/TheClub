@@ -4251,6 +4251,8 @@ test("individual tactical instructions are position-safe, learned through match 
   const career = createCareer("Jamie Taylor", "WPR");
   const defender = career.players.find((player) => career.lineup.includes(player.id) && player.position === "DEF")!;
   const balanced = getPlayerInstructionAssessment(career, defender.id);
+  const playerIndex = new Map(career.players.map((player) => [player.id, player]));
+  assert.deepEqual(getPlayerInstructionAssessment(career, defender.id, playerIndex), balanced, "the matchday player index returns the same instruction assessment");
   assert.ok(getPlayerIndividualInstructionOptions(defender.position).includes("Step into midfield"));
   assert.equal(setPlayerIndividualInstruction(career, defender.id, "Run in behind"), career, "a defender cannot receive a forward-only instruction");
   const instructed = setPlayerIndividualInstruction(career, defender.id, "Step into midfield");
@@ -4258,6 +4260,7 @@ test("individual tactical instructions are position-safe, learned through match 
   assert.equal(plan.instruction, "Step into midfield");
   assert.equal(plan.familiarity, 42, "a new individual instruction needs to be learned");
   assert.notEqual(getPlayerInstructionMatchImpact(instructed, defender.id), 0, "player fit and instruction context affect the managed team's match preparation");
+  assert.equal(getPlayerInstructionMatchImpact(instructed, defender.id, playerIndex), getPlayerInstructionMatchImpact(instructed, defender.id), "indexed player lookup preserves tactical match impact");
   assert.equal(setPlayerIndividualInstruction(instructed, defender.id, "Step into midfield"), instructed, "reselecting an instruction does not reset its familiarity");
 
   const live = advanceManagedMatch(startManagedMatch(instructed, { substitutions: [], secondHalfDirective: "Balanced" }, 5217));

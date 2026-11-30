@@ -6390,7 +6390,7 @@ function clubPower(career: Career, clubId: string, playersByClub?: Map<string, P
     return sum + (assessment.skillFit - 60) * 0.012 + Number(styleFit) * 0.12 + Number(shapeFit) * 0.08;
   }, 0) / selected.length : 0;
   const instructionBonus = selected.length
-    ? selected.reduce((sum, player) => sum + getPlayerInstructionMatchImpact(career, player.id), 0) / selected.length
+    ? selected.reduce((sum, player) => sum + getPlayerInstructionMatchImpact(career, player.id, playersById), 0) / selected.length
     : 0;
   const pressingIntensity = managed ? career.pressingIntensity ?? 55 : tactics.pressingIntensity ?? 55;
   const defensiveLine = managed ? career.defensiveLine ?? 50 : tactics.defensiveLine ?? 50;
@@ -7562,7 +7562,7 @@ export function advanceManagedMatch(career: Career) {
   return next;
 }
 
-function chooseAIQuickMatchSubstitutions(career: Career, clubId: string, startingXI: Player[]): AIManagedMatchSubstitution[] {
+function chooseAIQuickMatchSubstitutions(career: Career, clubId: string, startingXI: Player[], playersByClub?: Map<string, Player[]>): AIManagedMatchSubstitution[] {
   const club = getClub(career, clubId);
   const tactics = club.aiTactics ?? createAIClubTactics(club.id, club.reputation);
   const managerAbility = (club.staff ?? []).find((person) => person.role === "First-Team Manager")?.ability ?? 50;
@@ -7570,7 +7570,7 @@ function chooseAIQuickMatchSubstitutions(career: Career, clubId: string, startin
   const styleAttributes = AI_STYLE_ATTRIBUTES[style];
   const styleRoles = AI_STYLE_ROLES[style];
   const onPitch = new Map(startingXI.map((player) => [player.id, player]));
-  const available = career.players.filter((player) => player.clubId === clubId && player.age >= 16 && !player.retired
+  const available = (playersByClub?.get(clubId) ?? career.players.filter((player) => player.clubId === clubId)).filter((player) => player.age >= 16 && !player.retired
     && (player.injuryWeeksRemaining ?? 0) === 0 && (player.suspensionMatchesRemaining ?? 0) === 0);
   const substitutions: AIManagedMatchSubstitution[] = [];
   const outgoingIds = new Set<string>();
@@ -8094,8 +8094,8 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
     const awayXI = fixtureXI(next, away.id, playersByClub, playersById);
     const quickAISubstitutions = new Map<string, AIManagedMatchSubstitution[]>();
     if (fixture.id !== liveResult?.fixtureId) {
-      if (isAIControlledClub(next, home.id)) quickAISubstitutions.set(home.id, chooseAIQuickMatchSubstitutions(next, home.id, homeXI));
-      if (isAIControlledClub(next, away.id)) quickAISubstitutions.set(away.id, chooseAIQuickMatchSubstitutions(next, away.id, awayXI));
+      if (isAIControlledClub(next, home.id)) quickAISubstitutions.set(home.id, chooseAIQuickMatchSubstitutions(next, home.id, homeXI, playersByClub));
+      if (isAIControlledClub(next, away.id)) quickAISubstitutions.set(away.id, chooseAIQuickMatchSubstitutions(next, away.id, awayXI, playersByClub));
     }
     const homePlannedSubstitutions = homeManaged && fixture.id === userFixture?.id && !liveResult
       ? appliedPlan?.substitutions ?? []
@@ -11727,8 +11727,8 @@ export function getPlayerIndividualInstructionOptions(position: Position) {
   return POSITION_INSTRUCTION_OPTIONS[position];
 }
 
-export function getPlayerInstructionAssessment(career: Career, playerId: string) {
-  const player = career.players.find((item) => item.id === playerId);
+export function getPlayerInstructionAssessment(career: Career, playerId: string, playersById?: ReadonlyMap<string, Player>) {
+  const player = playersById?.get(playerId) ?? career.players.find((item) => item.id === playerId);
   const instruction = player ? getPlayerIndividualInstruction(career, player.id) : "Balanced";
   const familiarity = Math.max(0, Math.min(100, career.individualInstructions?.[playerId]?.familiarity ?? 55));
   const weights = instruction === "Balanced" ? undefined : INSTRUCTION_ATTRIBUTE_WEIGHTS[instruction];
@@ -11749,8 +11749,8 @@ export function getPlayerInstructionAssessment(career: Career, playerId: string)
 }
 
 /** A modest capped contribution keeps individual instructions from overpowering player quality. */
-export function getPlayerInstructionMatchImpact(career: Career, playerId: string) {
-  const assessment = getPlayerInstructionAssessment(career, playerId);
+export function getPlayerInstructionMatchImpact(career: Career, playerId: string, playersById?: ReadonlyMap<string, Player>) {
+  const assessment = getPlayerInstructionAssessment(career, playerId, playersById);
   if (assessment.instruction === "Balanced") return 0;
   const style = safeFootballStyle(career.style);
   const instruction = assessment.instruction;
