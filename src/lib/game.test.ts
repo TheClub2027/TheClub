@@ -499,6 +499,31 @@ test("new careers include a working league, editable squad and believable funds"
   assert.ok(career.clubs.every((club) => club.dna?.styleAdaptation[club.dna.tacticalIdentity] === 100));
 });
 
+test("season rollover saves attribute development for managed and scouted players", () => {
+  const career = createCareer("Jamie Taylor", "WPR");
+  const managed = career.players.find((player) => player.clubId === career.clubId)!;
+  const scouted = career.players.find((player) => player.clubId && player.clubId !== career.clubId)!;
+  const untracked = career.players.find((player) => player.clubId && player.clubId !== career.clubId && player.id !== scouted.id)!;
+  const managedStart = { overall: managed.overall, attributes: { ...managed.attributes! } };
+  const scoutedStart = { overall: scouted.overall, attributes: { ...scouted.attributes! } };
+  career.scoutingReports = [{ id: "test-season-attribute-report", playerId: scouted.id, managerId: career.id, clubId: career.clubId, currentAbility: scouted.overall, potential: scouted.potential, marketValue: scouted.value, season: career.season, round: career.round }];
+  career.round = getSeasonWeekCount(career) + 1;
+
+  const next = beginNextSeason(career);
+  for (const [id, start] of [[managed.id, managedStart], [scouted.id, scoutedStart]] as const) {
+    const player = next.players.find((candidate) => candidate.id === id)!;
+    const snapshot = player.seasonAttributeHistory?.at(-1);
+    assert.ok(snapshot, `${player.name} should retain a completed-season attribute snapshot`);
+    assert.equal(snapshot.season, 1);
+    assert.equal(snapshot.startOverall, start.overall);
+    assert.equal(snapshot.endOverall, player.overall);
+    for (const key of Object.keys(snapshot.startAttributes) as (keyof typeof snapshot.startAttributes)[]) {
+      assert.equal(snapshot.changes[key], snapshot.endAttributes[key] - snapshot.startAttributes[key]);
+    }
+  }
+  assert.equal(next.players.find((player) => player.id === untracked.id)?.seasonAttributeHistory, undefined, "the rest of the world is not given a large snapshot payload");
+});
+
 test("career normalization repairs only incomplete profiles and validates captains through indexed records", () => {
   const career = createCareer("Normalization regression", "WPR");
   const legacy = structuredClone(career);
@@ -5641,6 +5666,16 @@ test("daily inbox briefings cover every day and surface persistent injuries and 
   assert.equal(new Set(daily.map((message) => message.date)).size, 4, "daily entries have distinct dates");
   assert.ok(daily.some((message) => message.category === "Player welfare" && message.references?.some((reference) => reference.kind === "player" && reference.id === injured.id)), "medical follow-up links to the injured player");
   assert.ok(daily.some((message) => message.category === "Player welfare" && message.references?.some((reference) => reference.kind === "player" && reference.id === unsettled.id)), "a player's role concern links to their dossier");
+});
+
+test("a month of daily briefings stays in the inbox after the public newsroom feed is trimmed", () => {
+  const career = createCareer("Monthly Inbox Test", "WPR");
+  const advanced = advanceCareerDays(career, 35);
+  const daily = getManagerInbox(advanced).filter((message) => message.id.startsWith(`news:daily-office-${career.id}-`));
+  assert.equal(daily.length, 35, "every elapsed day remains represented in the manager inbox");
+  assert.equal(new Set(daily.map((message) => message.id)).size, 35, "calendar replay does not duplicate briefings");
+  assert.equal(advanced.managerDailyBriefings?.length, 35);
+  assert.ok(daily.some((message) => message.id.endsWith(advanced.calendarDate ?? "")), "the final game day has a fresh briefing");
 });
 
 test("arriving on league matchday files the same-day tactical briefing before selection", () => {

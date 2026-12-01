@@ -102,6 +102,14 @@ export type AcademyRecord = { season: number; age: number; squadLevel: SquadLeve
 export type PlayerAttributes = { pace: number; shooting: number; passing: number; dribbling: number; defending: number; physical: number; vision: number; crossing: number; finishing: number; tackling: number; strength: number; stamina: number; reactions: number; handling: number; positioning: number; composure: number };
 export type PlayerAttributeKey = keyof PlayerAttributes;
 export type PlayerAttributeMap = Partial<Record<PlayerAttributeKey, number>>;
+export type PlayerAttributeSeasonSnapshot = {
+  season: number;
+  startOverall: number;
+  endOverall: number;
+  startAttributes: PlayerAttributes;
+  endAttributes: PlayerAttributes;
+  changes: PlayerAttributeMap;
+};
 const TRAINING_ATTRIBUTE_TARGETS: Record<string, PlayerAttributeKey[]> = {
   Balanced: ["pace", "shooting", "passing", "dribbling", "defending", "physical", "vision", "crossing", "finishing", "tackling", "strength", "stamina", "reactions", "handling", "positioning", "composure"],
   Fundamentals: ["pace", "shooting", "passing", "dribbling", "defending", "physical", "vision", "crossing", "finishing", "tackling", "strength", "stamina", "reactions", "handling", "positioning", "composure"],
@@ -299,6 +307,8 @@ export type Player = {
   attributes?: PlayerAttributes;
   attributeGrowth?: PlayerAttributeMap;
   attributeTrainingProgress?: PlayerAttributeMap;
+  /** Annual snapshots are stored only for the managed club and players in its scouting file. */
+  seasonAttributeHistory?: PlayerAttributeSeasonSnapshot[];
   personality?: PlayerPersonality;
   /** Hidden-from-scouting career trait; visible on the managed club's squad screen. */
   professionalism?: number;
@@ -1315,6 +1325,8 @@ export type Career = {
   lineup: string[];
   finance: FinanceEntry[];
   news: NewsItem[];
+  /** Recent operational briefings remain available in the manager inbox after newsroom trimming. */
+  managerDailyBriefings?: NewsItem[];
   history: ClubArchiveSeason[];
   managerReputation: number;
   unemployed: boolean;
@@ -3162,7 +3174,7 @@ export function createCareer(manager: string, chosenClubId: string): Career {
   const domesticCup = createDomesticCupSeason(1, clubs, club.country);
   const continental = createContinentalCompetitions(1, clubs);
   const career: Career = {
-    schemaVersion: 49,
+    schemaVersion: 50,
     ownershipCareer: null,
     id,
     saveName: null,
@@ -3723,6 +3735,11 @@ export function normalizeCareer(career: Career): Career {
     player.squadLevel ??= squadLevelForAge(player.age);
     player.attributeGrowth ??= {};
     player.attributeTrainingProgress ??= {};
+    if (Array.isArray(player.seasonAttributeHistory)) {
+      player.seasonAttributeHistory = player.seasonAttributeHistory
+        .filter((entry) => entry && Number.isFinite(entry.season) && entry.startAttributes && entry.endAttributes && entry.changes)
+        .slice(-12);
+    }
     player.contractRole ??= defaultContractSquadRole(player);
     if (player.contractTerms) {
       const terms = player.contractTerms;
@@ -3968,7 +3985,7 @@ export function normalizeCareer(career: Career): Career {
   }
   for (const competition of [...(next.continentalHistory ?? []), ...(next.continentalCompetitions ?? [])]) ensureContinentalQualificationData(competition);
   for (const competition of [...(next.continentalHistory ?? []), ...(next.continentalCompetitions ?? []).filter((entry) => entry.complete)]) ensureContinentalCompetitionRecords(next, competition);
-  next.schemaVersion = Math.max(next.schemaVersion ?? 1, 49);
+  next.schemaVersion = Math.max(next.schemaVersion ?? 1, 50);
   return next;
 }
 
@@ -3988,7 +4005,7 @@ export function branchCareerTimeline(career: Career, requestedName: string): Car
     date: getCalendarDate(source),
   };
   branch.timelineDepth = (source.timelineDepth ?? 0) + 1;
-  branch.schemaVersion = 44;
+  branch.schemaVersion = 50;
   return branch;
 }
 
@@ -4152,7 +4169,7 @@ function addDailyManagerMessages(career: Career, fromDate: string, toDate: strin
   const seniorSquad = career.players.filter((player) => player.clubId === career.clubId && player.age >= 16 && !player.retired);
   for (let date = firstDate; date <= toDate; date = addCalendarDays(date, 1)) {
     const id = `daily-office-${career.id}-${date}`;
-    if (career.news.some((item) => item.id === id)) continue;
+    if (career.news.some((item) => item.id === id) || career.managerDailyBriefings?.some((item) => item.id === id)) continue;
     const seed = stableSeed(`${career.id}:${date}:daily-office`);
     const seasonStart = `${2026 + career.season - 1}-07-01`;
     const dayNumber = Math.floor((new Date(`${date}T12:00:00.000Z`).getTime() - new Date(`${seasonStart}T12:00:00.000Z`).getTime()) / 86_400_000);
@@ -4231,7 +4248,9 @@ function addDailyManagerMessages(career: Career, fromDate: string, toDate: strin
         route = "squad" as ManagerInboxRoute;
       }
     }
-    career.news.unshift({ id, date: dateLabel(date), headline, body, type: category === "Press conference" ? "press" : "club", source: category === "Press conference" ? "Club press office" : "The Club · Internal", inboxCategory: category, inboxRoute: route, inboxPriority: "Update", relatedPlayerIds, relatedClubIds: opponent ? [opponent.id] : [club.id] });
+    const briefing: NewsItem = { id, date: dateLabel(date), headline, body, type: category === "Press conference" ? "press" : "club", source: category === "Press conference" ? "Club press office" : "The Club · Internal", inboxCategory: category, inboxRoute: route, inboxPriority: "Update", relatedPlayerIds, relatedClubIds: opponent ? [opponent.id] : [club.id] };
+    career.managerDailyBriefings = [...(career.managerDailyBriefings ?? []), briefing].slice(-180);
+    career.news.unshift(briefing);
   }
 }
 
@@ -6083,7 +6102,9 @@ export function getManagerInbox(career: Career): ManagerInboxMessage[] {
   const newsRoutes: Record<NewsItem["type"], ManagerInboxRoute> = {
     match: "fixtures", club: "overview", transfer: "transfers", stadium: "stadium", press: "newsroom", award: "newsroom",
   };
-  for (const news of career.news.slice(0, 24)) {
+  const inboxNews = new Map<string, NewsItem>();
+  for (const news of [...career.news.slice(0, 24), ...(career.managerDailyBriefings ?? [])]) inboxNews.set(news.id, news);
+  for (const news of inboxNews.values()) {
     if (news.id.startsWith("incoming-bid:")) continue;
     const transfer = (career.transferHistory ?? []).find((item) => item.id === news.id);
     const relatedPlayerIds = [...new Set([...(news.relatedPlayerIds ?? []), ...(transfer ? [transfer.playerId] : [])])];
@@ -9341,7 +9362,18 @@ export function beginNextSeason(career: Career): Career {
   }
   const standardsByDevelopmentClub = new Map(next.clubs.map((club) => [club.id, getClubProfessionalStandards(next, club.id, playersByClubForDevelopment)]));
   const localPathwayEffectsByDevelopmentClub = new Map(next.clubs.map((club) => [club.id, getLocalFootballPathwayEffects(club, next.season)]));
+  const trackedAttributePlayerIds = new Set(next.players
+    .filter((player) => player.clubId === next.clubId || player.retiredFromClubId === next.clubId)
+    .map((player) => player.id));
+  for (const report of next.scoutingReports ?? []) {
+    if (report.managerId === next.id || report.clubId === next.clubId) trackedAttributePlayerIds.add(report.playerId);
+  }
   for (const player of next.players) {
+    const trackAttributeHistory = trackedAttributePlayerIds.has(player.id);
+    const seasonStartOverall = player.overall;
+    const seasonStartAttributes = trackAttributeHistory
+      ? { ...(player.attributes ?? profileAttributes(player.id, player.overall, player.position, player.attributeGrowth)) }
+      : null;
     player.age += 1;
     player.leadership = leadershipForPlayer(player.id, player.age, player.personality);
     const ageLevel = squadLevelForAge(player.age);
@@ -9418,6 +9450,18 @@ export function beginNextSeason(career: Career): Career {
       if (isManagedClub(next, previousClubId)) userContractDepartures.push(player.name);
     }
     player.attributes = profileAttributes(player.id, player.overall, player.position, player.attributeGrowth);
+    if (seasonStartAttributes) {
+      const changes = Object.fromEntries((Object.keys(seasonStartAttributes) as PlayerAttributeKey[])
+        .map((key) => [key, player.attributes![key] - seasonStartAttributes[key]])) as PlayerAttributeMap;
+      player.seasonAttributeHistory = [...(player.seasonAttributeHistory ?? []), {
+        season: finishedSeason,
+        startOverall: seasonStartOverall,
+        endOverall: player.overall,
+        startAttributes: seasonStartAttributes,
+        endAttributes: { ...player.attributes },
+        changes,
+      }].slice(-12);
+    }
     if (player.age < 21) {
       const latest = player.academyHistory?.at(-1);
       if (latest && latest.squadLevel !== ageLevel) player.academyHistory!.push({ season: next.season, age: player.age, squadLevel: ageLevel, academyLevel: getClub(next, player.clubId ?? next.clubId).academyLevel });
