@@ -23,12 +23,12 @@ export function getStadiumBroadcastFrame({
   viewportAspect,
   verticalFovDegrees = 45,
 }: StadiumBroadcastFrameInput): StadiumBroadcastFrame {
-  // Lift the broadcast camera above the main stand so the near roof does not
-  // cover the pitch. Keep the saved ground dimensions in frame for small and
-  // large clubs instead of fitting the surrounding campus.
-  const viewAngleDegrees = 52;
+  // Frame the saved ground from an elevated touchline broadcast position. The
+  // lower angle shows the pitch against its seating bowl instead of reading
+  // like an architect's aerial plan, while the distance clears the near stand.
+  const viewAngleDegrees = 34;
   const viewAngle = (viewAngleDegrees * Math.PI) / 180;
-  const targetY = Math.max(5, Math.min(10, maxStandHeight * 0.14));
+  const targetY = Math.max(8, Math.min(18, maxStandHeight * 0.28));
   const verticalFov = (verticalFovDegrees * Math.PI) / 180;
   const aspect = Math.max(0.75, viewportAspect);
   const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * aspect);
@@ -52,3 +52,4 @@ export function getStadiumBroadcastFrame({
     viewAngleDegrees,
   };
 }
+

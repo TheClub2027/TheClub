@@ -19,7 +19,7 @@ function AtlasPortrait({ id, name, size, portrait, identity, className }: { id: 
 }
 
 export function PlayerPortrait({ id, name, size = "small", shirtColor = "#376e5b", age = 18 }: { id: string; name: string; size?: "tiny" | "small" | "large"; shirtColor?: string; age?: number }) {
-  if (!isPlayerPortraitUnlocked(age)) return <span className={`player-portrait portrait-${size} youth-portrait-hidden`} aria-label={`${name}'s portrait is revealed at age 18`} title={`${name} · Academy player`}>
+  if (!isPlayerPortraitUnlocked(age)) return <span className={`player-portrait portrait-${size} youth-portrait-hidden`} aria-label={`${name}'s portrait is revealed at age 16`} title={`${name} · Academy player`}>
     <svg viewBox="0 0 72 88" role="img" aria-hidden="true">
       <defs>
         <linearGradient id={`youth-back-${id}`} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#263b34" /><stop offset="1" stopColor="#101a17" /></linearGradient>
@@ -41,3 +41,4 @@ export function StaffPortrait({ id, name, sourcePlayerId, size = "small", classN
   const portrait = sourcePlayerId ? getPlayerPhotoPortrait(sourcePlayerId) : getStaffPhotoPortrait(id);
   return <AtlasPortrait id={sourcePlayerId ?? `staff:${id}`} name={name} size={size} portrait={portrait} identity="staff" className={className} />;
 }
+

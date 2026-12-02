@@ -101,6 +101,7 @@ import {
   getResponsibilityEffects,
   getResponsibilityOptions,
   getLeadershipDynamics,
+  getTacticalChemistry,
   getManagerBriefing,
   getManagerInbox,
   getUnreadManagerInboxCount,
@@ -1323,7 +1324,7 @@ test("named career branches preserve an independent snapshot and record their ti
   assert.equal(nested.timelineOrigin?.careerId, branch.id, "a nested branch records its immediate parent");
   assert.equal(branchCareerTimeline(source, "   "), null, "blank names are rejected");
   const restored = normalizeCareer(JSON.parse(JSON.stringify(branch)) as typeof branch);
-  assert.equal(restored.schemaVersion, 49);
+  assert.equal(restored.schemaVersion, 51);
   assert.equal(restored.saveName, "The Rebuild");
   assert.deepEqual(restored.timelineOrigin, branch.timelineOrigin);
   const branchSummary = summarizeCareerSave(restored, "2026-11-23T12:00:00.000Z");
@@ -2378,7 +2379,7 @@ test("career migration removes mentorship links to staff who are no longer at th
   assert.equal(migratedApprentice.mentorStaffId, undefined);
   assert.equal(migratedApprentice.mentorshipProgress, undefined);
   assert.equal(migratedApprentice.mentorshipIdea, undefined);
-  assert.equal(restored.schemaVersion, 49);
+  assert.equal(restored.schemaVersion, 51);
 });
 
 test("all generated world player portraits have their own render identity", () => {
@@ -2424,6 +2425,17 @@ test("career-created player IDs receive visible, non-reused catalogue portraits"
   assert.equal(registry.get(ids[0]), portraits[0], "a saved player keeps the same portrait assignment");
 });
 
+test("active squad portrait priority reserves unique faces beyond the first world cohort", () => {
+  const registry = createPlayerPortraitRegistry();
+  const activeSquad = ["world-150000", "world-180000", "world-199999"];
+  const fullWorld = [...activeSquad, ...Array.from({ length: 35_500 }, (_, index) => `world-${String(index + 1).padStart(5, "0")}`)];
+  registry.register(fullWorld, activeSquad);
+  const portraits = activeSquad.map((id) => registry.get(id));
+
+  assert.ok(portraits.every(Boolean), "the manager's high-numbered first team has visible catalogue portraits");
+  assert.equal(new Set(portraits).size, activeSquad.length, "the first team still receives distinct faces");
+});
+
 test("player names follow nationality across generated careers and world countries", () => {
   assert.deepEqual(getPlayerNameParts("England", 0, 0), { first: "Jim", last: "Smith" });
   assert.deepEqual(getPlayerNameParts("Scotland", 0, 0), { first: "Jim", last: "Smith" });
@@ -2451,14 +2463,14 @@ test("player names follow nationality across generated careers and world countri
   }
 });
 
-test("academy players remain anonymous until unique portraits unlock at age eighteen", () => {
-  for (const age of [5, 8, 12, 15, 17, 18]) {
+test("academy players remain anonymous until unique portraits unlock at age sixteen", () => {
+  for (const age of [5, 8, 12, 15, 16, 17, 18]) {
     const listing = searchWorldDatabase("", "Academy", 0, 1, { minAge: age, maxAge: age }).players[0];
     assert.ok(listing, `world academy includes an age ${age} player`);
     assert.equal(listing.gender, "male");
     const face = getPlayerFace(listing.id, listing.age);
     assert.equal(face.age, age);
-    assert.equal(isPlayerPortraitUnlocked(age), age >= 18);
+    assert.equal(isPlayerPortraitUnlocked(age), age >= 16);
     if (age < 15) assert.equal(face.beardStyle, 0, "young boys should not receive facial hair");
   }
 });
@@ -2497,7 +2509,7 @@ test("academy intake can carry a senior player's football family into a saved yo
   const restoredParent = savedAndLoaded.players.find((player) => player.id === parent.id)!;
   assert.equal(restoredChild.parentPlayerId, parent.id);
   assert.ok(restoredParent.childrenPlayerIds?.includes(restoredChild.id), "the parent and academy player remain linked after save migration");
-  assert.equal(savedAndLoaded.schemaVersion, 49);
+  assert.equal(savedAndLoaded.schemaVersion, 51);
 });
 
 test("currency and pitch-unit settings change the displayed values", () => {
@@ -3261,7 +3273,7 @@ test("supporter generations grow locally and move young fans into the regular cr
   assert.ok(groups.heritage.averageAge > 64, "the older supporter cohort ages with the calendar");
   const restored = normalizeCareer(JSON.parse(JSON.stringify(next)) as typeof next);
   assert.deepEqual(getClub(restored).supporterGroups, evolved.supporterGroups, "fan cohorts and aging survive career saves");
-  assert.equal(restored.schemaVersion, 49);
+  assert.equal(restored.schemaVersion, 51);
 });
 
 test("legacy saves receive a seeded supporter base and sustainable ticket price", () => {
@@ -3323,7 +3335,7 @@ test("ownership careers begin with a priced controlling stake and separate capit
   assert.equal(career.manager, club.staff?.find((person) => person.role === "First-Team Manager")?.name, "an owner career appoints an in-world manager");
   const restored = normalizeCareer(JSON.parse(JSON.stringify(career)) as typeof career);
   assert.deepEqual(restored.ownershipCareer, ownership, "ownership portfolio state survives save normalization");
-  assert.equal(restored.schemaVersion, 49);
+  assert.equal(restored.schemaVersion, 51);
 });
 
 test("owners can acquire clubs, invest capital, set manager mandates and sell holdings", () => {
@@ -4309,6 +4321,51 @@ test("player roles are position-safe, attribute-aware, and learned through match
   assert.equal(saveLoaded.players.find((player) => player.id === starter.id)!.roleFamiliarity, afterMatch.players.find((player) => player.id === starter.id)!.roleFamiliarity, "role familiarity survives save/load");
 });
 
+test("tactical partnerships combine shared minutes and role fit, persist across saves and stay separate from shape familiarity", () => {
+  const career = createCareer("Jamie Taylor", "WPR");
+  const defender = career.players.find((player) => career.lineup.includes(player.id) && player.position === "DEF")!;
+  const midfielder = career.players.find((player) => career.lineup.includes(player.id) && player.position === "MID")!;
+  defender.role = "Ball-playing defender";
+  defender.roleFamiliarity = 76;
+  defender.trainingFocus = "Tactical";
+  midfielder.role = "Playmaker";
+  midfielder.roleFamiliarity = 70;
+  midfielder.trainingFocus = "Tactical";
+  defender.nationality = "French";
+  midfielder.nationality = "Japanese";
+  const [playerAId, playerBId] = [defender.id, midfielder.id].sort();
+  career.playerPairChemistry = [{ playerAId, playerBId, sharedMinutes: 1_800, lastPlayedSeason: 1, lastPlayedRound: 8 }];
+  career.tacticalFamiliarity = 82;
+
+  const first = getTacticalChemistry(career, [defender.id, midfielder.id]);
+  const link = first.links[0];
+  assert.ok(link);
+  assert.equal(link.roleCompatibility, 8, "the build-up roles make a complementary link");
+  assert.equal(link.sharedMinutes, 1_800);
+  assert.equal(first.tacticalFamiliarity, 82, "team shape understanding is reported separately");
+  assert.ok(first.matchImpact > 0 && first.matchImpact <= 0.32, "established player connections add a small, capped performance adjustment");
+
+  const nationalityChanged = structuredClone(career);
+  nationalityChanged.players.find((player) => player.id === defender.id)!.nationality = "Ghanaian";
+  nationalityChanged.players.find((player) => player.id === midfielder.id)!.nationality = "Norwegian";
+  assert.deepEqual(getTacticalChemistry(nationalityChanged, [defender.id, midfielder.id]).links, first.links, "nationality alone never changes chemistry");
+
+  const savedAndLoaded = normalizeCareer(JSON.parse(JSON.stringify(career)) as typeof career);
+  assert.deepEqual(savedAndLoaded.playerPairChemistry, career.playerPairChemistry, "pair evidence survives a save/load cycle");
+  assert.equal(savedAndLoaded.schemaVersion, 51);
+  const afterMatch = playMatchday(savedAndLoaded, 73_821);
+  const updatedPair = afterMatch.playerPairChemistry?.find((pair) => pair.playerAId === playerAId && pair.playerBId === playerBId);
+  assert.ok(updatedPair && updatedPair.sharedMinutes > 1_800, "players who share a match build pairing experience");
+  assert.equal(updatedPair.sharedTrainingSessions, 1, "players assigned tactical training build their partnership away from match minutes");
+  const restedPair = { ...updatedPair, sharedMinutes: 2_000 };
+  const replacement = getUserPlayers(afterMatch).find((player) => player.position === defender.position && player.id !== defender.id && !afterMatch.lineup.includes(player.id) && (player.injuryWeeksRemaining ?? 0) === 0 && (player.suspensionMatchesRemaining ?? 0) === 0)!;
+  const decayCareer = { ...afterMatch, playerPairChemistry: [restedPair], lineup: afterMatch.lineup.map((id) => id === defender.id ? replacement.id : id) };
+  const nextMatch = playMatchday(decayCareer, 73_822);
+  const decayedPair = nextMatch.playerPairChemistry?.find((pair) => pair.playerAId === playerAId && pair.playerBId === playerBId);
+  assert.ok(decayedPair);
+  assert.equal(decayedPair.sharedMinutes, restedPair.sharedMinutes - 24, "players who stop sharing the pitch slowly lose familiarity");
+});
+
 test("individual tactical instructions are position-safe, learned through match use and influence team preparation", () => {
   const career = createCareer("Jamie Taylor", "WPR");
   const defender = career.players.find((player) => career.lineup.includes(player.id) && player.position === "DEF")!;
@@ -4331,7 +4388,7 @@ test("individual tactical instructions are position-safe, learned through match 
   assert.ok(getPlayerInstructionAssessment(played, defender.id).familiarity > 42, "match minutes improve understanding of an individual instruction");
   const restored = normalizeCareer(JSON.parse(JSON.stringify(played)) as typeof played);
   assert.deepEqual(restored.individualInstructions?.[defender.id], played.individualInstructions?.[defender.id], "instruction and understanding survive save/load");
-  assert.equal(restored.schemaVersion, 49);
+  assert.equal(restored.schemaVersion, 51);
   assert.equal(getPlayerInstructionMatchImpact({ ...restored, individualInstructions: { [defender.id]: { instruction: "Step into midfield", familiarity: 900 } } }, defender.id) <= 0.42, true, "instruction impact is capped");
   assert.ok(balanced.fit >= 50);
 });
@@ -4397,7 +4454,7 @@ test("saved tactical systems restore the full plan, safely replace unavailable s
   assert.equal(updated.tacticalSystems![0].name, "Press and pin v2");
   const normalized = normalizeCareer(JSON.parse(JSON.stringify(updated)) as typeof updated);
   assert.equal(normalized.tacticalSystems!.length, 8);
-  assert.equal(normalized.schemaVersion, 49);
+  assert.equal(normalized.schemaVersion, 51);
   const deleted = deleteTacticalSystem({ ...normalized, activeTacticalSystemId: normalized.tacticalSystems![0].id }, normalized.tacticalSystems![0].id);
   assert.equal(deleted.tacticalSystems!.length, 7);
   assert.equal(deleted.activeTacticalSystemId, null);
@@ -4553,7 +4610,7 @@ test("older local saves gain the new optional stadium, badge and pressure data",
   assert.ok(restored.clubs[0].dna);
   assert.equal(restored.clubs[0].aiTactics?.style, restored.clubs[0].dna?.tacticalIdentity, "older saves inherit the club's established tactical identity");
   assert.deepEqual(restored.clubs[0].projectHistory, []);
-  assert.equal(restored.schemaVersion, 49);
+  assert.equal(restored.schemaVersion, 51);
   assert.equal(restored.calendarDate, "2026-07-01");
   assert.equal(restored.managerLeave, null);
   assert.deepEqual(restored.scoutingReports, []);
@@ -4723,7 +4780,7 @@ test("professional standards combine distinct player habits, coaches and a selec
   const migrated = normalizeCareer(legacy);
   assert.equal(getClub(migrated).trainingCulture, getClub(balanced).trainingCulture, "old saves get stable club culture defaults");
   assert.deepEqual(migrated.players.map((player) => [player.id, player.professionalism]), balanced.players.map((player) => [player.id, player.professionalism]), "player standards migrate deterministically");
-  assert.equal(migrated.schemaVersion, 49);
+  assert.equal(migrated.schemaVersion, 51);
 });
 
 test("captain and vice-captain appointments update the saved hierarchy", () => {
@@ -6068,7 +6125,7 @@ test("continental competitions generate, progress to champions and roll into the
   delete legacySave.continentalFixtures;
   delete legacySave.continentalHistory;
   const upgradedLegacySave = normalizeCareer(legacySave);
-  assert.equal(upgradedLegacySave.schemaVersion, 49, "the live competition data receives a saved schema version");
+  assert.equal(upgradedLegacySave.schemaVersion, 51, "the live competition data receives a saved schema version");
   assert.equal(upgradedLegacySave.continentalCompetitions?.length, allCupCompetitions.length, "an early legacy save receives the current continental and English cup schedule");
   assert.ok(upgradedLegacySave.continentalFixtures?.every((fixture) => !fixture.played), "the legacy migration keeps only future competition ties");
 
@@ -6144,7 +6201,7 @@ test("continental competitions generate, progress to champions and roll into the
   });
   legacyCompletedSave.awardHistory = legacyCompletedSave.awardHistory!.filter((award) => !award.award.startsWith("Continental Cup "));
   const migratedCompletedSave = normalizeCareer(legacyCompletedSave);
-  assert.equal(migratedCompletedSave.schemaVersion, 49, "finished tournament histories upgrade to the player-record schema");
+  assert.equal(migratedCompletedSave.schemaVersion, 51, "finished tournament histories upgrade to the player-record schema");
   assert.ok(migratedCompletedSave.continentalHistory?.every((record) => record.playerStats?.length && record.awards?.length), "legacy completed cups calculate their player tables and awards from archived fixtures");
   assert.ok(migratedCompletedSave.awardHistory?.some((award) => award.award === "Continental Cup Golden Boot"), "legacy cup awards migrate into the career honours ledger");
 
@@ -6161,3 +6218,4 @@ test("continental competitions generate, progress to champions and roll into the
   assert.equal(nextSeason.continentalHistory?.length, competitions.length, "previous continental champions stay in the record book");
   assert.equal(nextSeason.matchArchive?.some((fixture) => fixture.competition === "continental-cup" && [fixture.homeClubId, fixture.awayClubId].includes(career.clubId)), managedClubQualified, "the managed club's continental ties enter its permanent match archive when qualified");
 });
+

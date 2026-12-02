@@ -93,8 +93,9 @@ export function createPlayerPortraitRegistry() {
     const worldId = /^world-(\d+)$/.exec(id);
     if (worldId) {
       const worldIndex = Number(worldId[1]) - 1;
-      // The original photo set belongs to the first world-database cohort.
-      if (!Number.isSafeInteger(worldIndex) || worldIndex < 0 || worldIndex >= PLAYER_FACE_COUNT) return null;
+      // A high-numbered world identity can still claim one of the finite photo
+      // slots when it belongs to the manager's prioritized active squad.
+      if (!Number.isSafeInteger(worldIndex) || worldIndex < 0) return null;
     }
 
     const preferred = worldId
@@ -112,11 +113,16 @@ export function createPlayerPortraitRegistry() {
   };
 
   return {
-    register(ids: readonly string[]) {
-      // Reserve native world slots before allocating career-created identities.
+    register(ids: readonly string[], priorityIds: readonly string[] = []) {
+      // The active squad reserves distinct faces before the world database is
+      // filled. All remaining identities are assigned in a stable order.
       const uniqueIds = [...new Set(ids)];
-      const worldIds = uniqueIds.filter((id) => /^world-\d+$/.test(id)).sort((a, b) => Number(a.slice(6)) - Number(b.slice(6)));
-      const otherIds = uniqueIds.filter((id) => !/^world-\d+$/.test(id)).sort((a, b) => a.localeCompare(b));
+      const identitySet = new Set(uniqueIds);
+      const prioritized = [...new Set(priorityIds)].filter((id) => identitySet.has(id));
+      const prioritySet = new Set(prioritized);
+      const worldIds = uniqueIds.filter((id) => !prioritySet.has(id) && /^world-\d+$/.test(id)).sort((a, b) => Number(a.slice(6)) - Number(b.slice(6)));
+      const otherIds = uniqueIds.filter((id) => !prioritySet.has(id) && !/^world-\d+$/.test(id)).sort((a, b) => a.localeCompare(b));
+      for (const id of prioritized) assign(id);
       for (const id of worldIds) assign(id);
       for (const id of otherIds) assign(id);
     },
@@ -132,8 +138,8 @@ export function createPlayerPortraitRegistry() {
 const playerPortraitRegistry: PortraitRegistry = createPlayerPortraitRegistry();
 
 /** Register a career's identities together so roster order never causes duplicate faces. */
-export function registerPlayerPhotoPortraits(ids: readonly string[]) {
-  playerPortraitRegistry.register(ids);
+export function registerPlayerPhotoPortraits(ids: readonly string[], priorityIds: readonly string[] = []) {
+  playerPortraitRegistry.register(ids, priorityIds);
 }
 
 function mix(seed: number, salt: number) {
@@ -253,5 +259,6 @@ export function getPlayerPhotoPortraitPoolSize() {
 }
 
 export function isPlayerPortraitUnlocked(age: number) {
-  return Number.isFinite(age) && age >= 18;
+  return Number.isFinite(age) && age >= 16;
 }
+
