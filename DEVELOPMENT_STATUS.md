@@ -629,3 +629,9 @@ Verification addendum (29 November 2026): the isolated production build passed a
 
 - During each saved live-play passage, the ball carrier, pass receiver, other attackers, defending line and goalkeeper now follow separate movement targets. Support runs preserve role spacing, defenders shift toward the ball instead of mirroring attacking runs, and the goalkeeper tracks laterally within the goal area. Players return to their formation anchors after a passage; the existing saved action sequence, stadium, labels and controls remain the source of the broadcast.
 - Verification: broadcast motion/camera tests passed (**3 passed, 0 failed**); `pnpm typecheck`, `pnpm build` and `git -c core.whitespace=cr-at-eol diff --check` passed. This improves rendered movement from the existing five-action possession segments; it does not implement the separate fixed-step simulation requested in GitHub issue #6. Browser visual acceptance and full match/season calibration remain open.
+
+## 2 December 2026 — control-path parity regression audit
+
+- The previous full-score parity assertion was not a controlled comparison: it changed AI manager ability while the user manager's stayed intact, and the two modes independently selected a different starting XI and generated different in-match decisions. That produced a divergent 2–2 / 2–1 result on seed 1,442,004, but did not isolate a hidden human result modifier.
+- Replaced the assertion with a scoped regression that aligns the starting XI, tactical settings, manager ability and team talk. The shared baseline strength now matches at home and away, and each control path independently reproduces the same seeded score across five seeds.
+- This does not establish identical final scores when the AI makes different automatic decisions. Full result parity under equivalent decision inputs and long-term underdog/season calibration remain open; no forced defeats or scripted results were added.

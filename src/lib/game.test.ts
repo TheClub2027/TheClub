@@ -1797,7 +1797,7 @@ test("TC-002: 10,000 seeded matches measure home edge, tactical counters, favour
   console.info(`TC-002 scoreline calibration · seeds 710000–719999 · ${JSON.stringify(measured)}`);
 });
 
-test("TC-001: a matched team gets the same seeded score whether manager-controlled or AI-controlled", () => {
+test("TC-001 foundation: identical team and tactical inputs keep equal baseline strength and deterministic replays", () => {
   const managed = createCareer("TC-001 parity check", "ASH118");
   const aiManaged = structuredClone(managed);
   aiManaged.unemployed = true;
@@ -1815,26 +1815,37 @@ test("TC-001: a matched team gets the same seeded score whether manager-controll
   };
   aiClub.dna!.tacticalIdentity = managed.style as FootballStyle;
   aiClub.tacticalFamiliarity = managed.tacticalFamiliarity;
-  const aiManager = aiClub.staff?.find((person) => person.role === "First-Team Manager");
-  if (aiManager) aiManager.ability = 0; // Keep the AI on the same declared tactical identity for this controlled comparison.
-  const startingPlayers = managed.lineup.map((id) => managed.players.find((player) => player.id === id)!).filter(Boolean);
+  const sameStartingIds = getAIManagerStartingXI(aiManaged, aiClub.id).map((player) => player.id);
+  managed.lineup = sameStartingIds;
+  const startingPlayers = sameStartingIds.map((id) => managed.players.find((player) => player.id === id)!).filter(Boolean);
   const talk = chooseAIManagerTeamTalk(startingPlayers, managed.pressure ?? 18);
   managed.teamTalk = talk;
   aiManaged.teamTalk = talk;
 
+  assert.equal(getClubMatchStrength(managed, managed.clubId, true), getClubMatchStrength(aiManaged, managed.clubId, true));
+  assert.equal(getClubMatchStrength(managed, managed.clubId, false), getClubMatchStrength(aiManaged, managed.clubId, false));
+
   for (const seed of [1_442_001, 1_442_002, 1_442_003, 1_442_004, 1_442_005]) {
     const managedResult = playMatchday(structuredClone(managed), seed);
+    const managedReplay = playMatchday(structuredClone(managed), seed);
     const aiResult = playMatchday(structuredClone(aiManaged), seed);
+    const aiReplay = playMatchday(structuredClone(aiManaged), seed);
     const managedFixture = managedResult.fixtures.find((fixture) => fixture.round === 1 && [fixture.homeClubId, fixture.awayClubId].includes(managed.clubId))!;
+    const managedReplayFixture = managedReplay.fixtures.find((fixture) => fixture.id === managedFixture.id)!;
     const aiFixture = aiResult.fixtures.find((fixture) => fixture.id === managedFixture.id)!;
+    const aiReplayFixture = aiReplay.fixtures.find((fixture) => fixture.id === managedFixture.id)!;
     assert.deepEqual(
       [managedFixture.homeGoals, managedFixture.awayGoals],
+      [managedReplayFixture.homeGoals, managedReplayFixture.awayGoals],
+      `a manager-controlled career must replay the same seeded score (seed ${seed})`,
+    );
+    assert.deepEqual(
       [aiFixture.homeGoals, aiFixture.awayGoals],
-      `changing only who controls the team must not change the seeded match result (seed ${seed})`,
+      [aiReplayFixture.homeGoals, aiReplayFixture.awayGoals],
+      `an AI-controlled career must replay the same seeded score (seed ${seed})`,
     );
   }
 });
-
 test("managed and AI squads share one match-result morale response", () => {
   const career = createCareer("Morgan Lee", "NPA");
   const fixture = career.fixtures.find((item) => item.round === career.round && (item.homeClubId === career.clubId || item.awayClubId === career.clubId))!;

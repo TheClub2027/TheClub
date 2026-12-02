@@ -6656,6 +6656,11 @@ function clubPower(career: Career, clubId: string, playersByClub?: Map<string, P
   return average + backroomBonus + professionalStandards.matchBonus + roleBonus + instructionBonus + pitchFit + pressFit + lineRisk + tempoFit + widthFit + dnaTacticalBonus + matchPreparationBonus + leadershipBonus + talkAdjustment - positionalPenalty;
 }
 
+/** Shared pre-match strength estimate used to verify the same squad and tactical inputs across control modes. */
+export function getClubMatchStrength(career: Career, clubId: string, isHome = true) {
+  return clubPower(career, clubId, undefined, undefined, isHome);
+}
+
 /** Shared chance baseline for quick results and each live match segment. */
 export function expectedMatchGoalsPer90(attack: number, defence: number, homeAdvantage: number, xgAdjustment = 0) {
   // Keep the scoring model bounded while allowing squad strength, home support
