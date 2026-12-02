@@ -131,6 +131,7 @@ import {
   getLeagueSeasonHistory,
   getClubSeasonDocumentary,
   getClub,
+  getClubMatchStrength,
   getAIManagerStartingXI,
   getCurrentLeague,
   getActivePlayerLoans,
