@@ -622,5 +622,5 @@ Verification addendum (29 November 2026): the isolated production build passed a
 
 ## 2 December 2026 — role-weighted match ability
 
-- The position-relevant player ability used by the squad-quality report now also feeds default XI selection, AI selection, team-strength baselines, live substitution and fatigue comparisons, and substitution impacts. Overall ability remains the larger component; fitness, morale, manager rapport, tactical fit and chemistry remain separate match modifiers.
+- The position-relevant player ability used by the squad-quality report now also feeds default XI selection, AI substitution choices, team-strength baselines, live substitution and fatigue comparisons, and substitution impacts. AI starting-XI selection retains its stronger tactical-style signal. Overall ability remains the larger component; fitness, morale, manager rapport, tactical fit and chemistry remain separate match modifiers.
 - Verification: the focused squad-quality/substitution suite passed (**5 passed, 0 failed**); `pnpm typecheck` and the full `pnpm build` passed. The 10,000-scoreline TC-002 calibration and managed/AI match regressions passed after preserving style-specific AI selection. Browser match visual acceptance and broad career/season calibration remain open.
