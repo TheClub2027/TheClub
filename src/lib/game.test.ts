@@ -1812,6 +1812,7 @@ test("TC-001 foundation: identical team and tactical inputs keep equal baseline 
     defensiveLine: managed.defensiveLine,
     passingTempo: managed.passingTempo,
     attackingWidth: managed.attackingWidth,
+    tacticalPhasePlan: managed.tacticalPhasePlan,
     managerPressure: managed.pressure ?? 18,
   };
   aiClub.dna!.tacticalIdentity = managed.style as FootballStyle;
@@ -1847,6 +1848,7 @@ test("TC-001 foundation: identical team and tactical inputs keep equal baseline 
     );
   }
 });
+
 test("managed and AI squads share one match-result morale response", () => {
   const career = createCareer("Morgan Lee", "NPA");
   const fixture = career.fixtures.find((item) => item.round === career.round && (item.homeClubId === career.clubId || item.awayClubId === career.clubId))!;
@@ -4436,6 +4438,7 @@ test("saved tactical systems restore the full plan, safely replace unavailable s
   prepared.defensiveLine = 69;
   prepared.passingTempo = 74;
   prepared.attackingWidth = 63;
+  prepared.tacticalPhasePlan = { onBall: "Quick combinations", transition: "Counter-press", offBall: "High press" };
   prepared.tacticalFamiliarity = 77;
   prepared.playerPositions = { [`In possession|${positionedPlayer.id}`]: { x: 243, y: 419 } };
   const saved = saveTacticalSystem(prepared, "Press and pin");
@@ -4446,6 +4449,7 @@ test("saved tactical systems restore the full plan, safely replace unavailable s
   assert.equal(system.playerRoleFamiliarity[defender.id], 47);
   assert.equal(system.individualInstructions[defender.id].instruction, "Step into midfield");
   assert.equal(system.setPiecePlan.cornerRoutine, "Far-post overload");
+  assert.deepEqual(system.tacticalPhasePlan, { onBall: "Quick combinations", transition: "Counter-press", offBall: "High press" });
 
   const manualEdits = structuredClone(saved);
   manualEdits.formation = "5-3-2";
@@ -4464,6 +4468,7 @@ test("saved tactical systems restore the full plan, safely replace unavailable s
   assert.equal(loaded.defensiveLine, 69);
   assert.equal(loaded.passingTempo, 74);
   assert.equal(loaded.attackingWidth, 63);
+  assert.deepEqual(loaded.tacticalPhasePlan, { onBall: "Quick combinations", transition: "Counter-press", offBall: "High press" });
   assert.equal(loaded.tacticalFamiliarity, 77);
   assert.equal(loaded.lineup.length, 11);
   assert.equal(new Set(loaded.lineup).size, 11);

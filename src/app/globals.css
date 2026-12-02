@@ -6299,11 +6299,336 @@ html, body { height: auto; min-height: 100%; overflow-x: hidden; overflow-y: aut
 .compact-theme .world-market-panel .database-player-report { min-width: 0; }
 .compact-theme .world-market-panel .database-player-title { gap: 4px 8px; line-height: 1.25; }
 
+/* Long management workspaces use one page scroll. The fixed shell footer must
+   never cover the roster, kit controls, or academy cards. The stadium remains
+   its own full-height studio. */
+.compact-theme .main-shell:not(.main-shell-stadium) { min-height: 0; }
+.compact-theme .content-area:not(.content-area-stadium) {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+  max-height: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 12px clamp(12px, 1.4vw, 22px) 24px;
+}
+.compact-theme .content-area:not(.content-area-stadium) > * { flex: 0 0 auto; min-height: min-content; }
+.compact-theme .content-area:not(.content-area-stadium) > .section-heading { flex: 0 0 auto; }
+.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) > .team-tab-panel {
+  flex: 0 0 auto;
+  width: 100%;
+  height: auto;
+  min-height: 620px;
+  overflow: visible;
+}
+.compact-theme .content-area:not(.content-area-stadium) .squad-workspace {
+  flex: 0 0 auto;
+  height: auto;
+  min-height: 620px;
+  grid-template-rows: auto auto 36px minmax(420px, auto);
+  overflow: visible;
+}
+.compact-theme .content-area:not(.content-area-stadium) .squad-workspace-panel {
+  height: auto;
+  min-height: 420px;
+  overflow: visible;
+}
+.compact-theme .content-area:not(.content-area-stadium) .squad-workspace .data-table-wrap {
+  min-height: 300px;
+  overflow-x: auto;
+  overflow-y: visible;
+}
+.compact-theme .content-area:not(.content-area-stadium) .squad-workspace .squad-table tbody tr { min-height: 56px; }
+.compact-theme .content-area:not(.content-area-stadium) .league-club-profile-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 5px;
+  color: inherit;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.compact-theme .content-area:not(.content-area-stadium) .league-club-profile-link:hover,
+.compact-theme .content-area:not(.content-area-stadium) .league-club-profile-link:focus-visible { color: #e6f3a2; background: #26372d; outline: 1px solid #91a85c; }
+.compact-theme .league-club-profile-link strong { color: inherit; }
+.compact-theme .international-squad-panel { display: grid; gap: 10px; padding: 14px; background: #19251f; border: 1px solid #34443a; border-radius: 10px; }
+.compact-theme .international-squad-heading,
+.compact-theme .international-squad-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+.compact-theme .international-squad-heading h2 { margin: 0; font-size: 17px; }
+.compact-theme .international-squad-heading p { margin: 0 0 4px; }
+.compact-theme .international-squad-controls { justify-content: flex-start; flex-wrap: wrap; }
+.compact-theme .international-squad-controls label { display: grid; gap: 4px; min-width: 180px; color: #a4b2a8; font: 9px var(--mono); letter-spacing: .08em; }
+.compact-theme .international-age-tabs { display: flex; flex-wrap: wrap; gap: 5px; }
+.compact-theme .international-age-tabs button { min-height: 32px; padding: 6px 10px; border: 1px solid #39473e; border-radius: 6px; color: #b5c2b7; background: #202c26; cursor: pointer; }
+.compact-theme .international-age-tabs button[aria-pressed="true"] { color: #172018; border-color: #ddef8a; background: #ddef8a; }
+.compact-theme .international-squad-roster { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+.compact-theme .international-squad-player { display: grid; grid-template-columns: 34px minmax(0,1fr) auto; align-items: center; gap: 8px; min-width: 0; padding: 7px; border: 1px solid #344139; border-radius: 7px; color: #dce8de; background: #1d2a23; text-align: left; cursor: pointer; }
+.compact-theme .international-squad-player:hover { border-color: #b4cf72; background: #27372b; }
+.compact-theme .international-squad-player .player-portrait { width: 32px; height: 38px; }
+.compact-theme .international-squad-player > span:nth-child(2) { display: grid; min-width: 0; gap: 3px; }
+.compact-theme .international-squad-player strong { overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.compact-theme .international-squad-player small { overflow: hidden; color: #91a198; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.compact-theme .international-squad-player > b { color: #ddef8a; font: 11px var(--mono); }
+.compact-theme .international-squad-empty { padding: 16px; border: 1px dashed #46564a; border-radius: 7px; color: #a3b1a6; text-align: center; }
+.compact-theme .tactics-phase-tabs { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.compact-theme .kit-room-layout { align-items: stretch; }
+.compact-theme .kit-tool-rail,
+.compact-theme .kit-detail-rail,
+.compact-theme .kit-card { min-width: 0; color: #dce7da; background: #111c22; border-color: #344553; }
+.compact-theme .kit-variant-switcher button,
+.compact-theme .compact-workspace-tabs button { color: #d1ddd3; background: #202d32; border-color: #44545a; }
+.compact-theme .kit-variant-switcher button.active,
+.compact-theme .compact-workspace-tabs button.active { color: #17211b; background: #ddef8a; border-color: #ddef8a; }
+.compact-theme .kit-control-label,
+.compact-theme .kit-colour-inputs label { display: grid; gap: 5px; min-width: 0; color: #c3d0c6; font-size: 11px; line-height: 1.35; }
+.compact-theme .kit-control-label .compact-select { width: 100%; min-height: 34px; color: #e0eadf; background-color: #1c292e; border-color: #405159; }
+.compact-theme .kit-rail-heading,
+.compact-theme .kit-detail-season,
+.compact-theme .kit-sponsor-card,
+.compact-theme .kit-room-status,
+.compact-theme .kit-brand-note { min-width: 0; line-height: 1.45; }
+.compact-theme .kit-rail-heading strong,
+.compact-theme .kit-detail-rail strong,
+.compact-theme .kit-room-status small,
+.compact-theme .kit-brand-note span { overflow-wrap: anywhere; }
+.compact-theme .academy-workspace .academy-workspace-tabs button { color: #cfdbd1; background: #202c26; border-color: #39483d; }
+.compact-theme .academy-workspace .academy-workspace-tabs button.active { color: #162018; background: #ddef8a; border-color: #ddef8a; }
+.compact-theme .academy-age-group,
+.compact-theme .academy-roster-full,
+.compact-theme .academy-investment-full { color: #dce8dc; background: #19251f; border-color: #39483e; }
+.compact-theme .academy-age-group summary,
+.compact-theme .academy-group-title strong,
+.compact-theme .academy-group-count,
+.compact-theme .youth-player-card,
+.compact-theme .youth-player-card strong,
+.compact-theme .youth-player-card .button,
+.compact-theme .academy-age-group .academy-group-empty { color: #dce8dc; }
+.compact-theme .youth-player-card { background: #202d27; border-color: #405046; }
+.compact-theme .youth-player-card .button { background: #263a31; border-color: #4c6652; }
+.compact-theme .content-area:not(.content-area-stadium) :is(.kit-room-layout,.international-page,.academy-workspace,.clubhouse-grid,.world-directory-layout) { overflow: visible; }
+
+/* Roster tables need intrinsic row height; the previous fixed grid track was
+   only 36px tall and hid every player beneath the filter strip. */
+.compact-theme .content-area:not(.content-area-stadium) .squad-workspace {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  min-height: 0;
+  height: auto;
+  overflow: visible;
+}
+.compact-theme .content-area:not(.content-area-stadium) .squad-workspace-panel {
+  flex: 0 0 auto;
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+}
+.compact-theme .content-area:not(.content-area-stadium) .squad-workspace .table-panel {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.compact-theme .content-area:not(.content-area-stadium) .squad-workspace .data-table-wrap {
+  width: 100%;
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: visible;
+}
+.compact-theme .content-area:not(.content-area-stadium) .squad-table { min-width: 1160px; }
+.compact-theme .content-area:not(.content-area-stadium) .squad-table tbody tr { height: 76px; }
+.compact-theme .content-area:not(.content-area-stadium) .squad-table .player-cell { min-width: 205px; }
+.compact-theme .content-area:not(.content-area-stadium) .squad-table .player-portrait { flex: 0 0 42px; width: 42px; height: 50px; }
+
+/* The kit room is a real editor; controls and collection ideas flow below the
+   stage instead of being clipped inside a fixed-height card. */
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-panel {
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+  grid-template-rows: auto auto auto auto auto;
+}
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] button,
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-panel button {
+  color: #dce7e0;
+}
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] button[aria-pressed="true"],
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-panel button.selected {
+  color: #172018;
+}
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-room-layout {
+  min-height: 480px;
+  align-items: stretch;
+}
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-tool-rail,
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-detail-rail { overflow: visible; }
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-design-ideas { position: relative; z-index: 1; margin-top: 6px; }
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-design-ideas-heading,
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-design-ideas-grid { position: relative; z-index: 1; }
+
+/* Restore readable contrast for every academy card and its nested controls. */
+.compact-theme .academy-workspace :is(.academy-age-group,.academy-roster-full,.academy-investment-full,.academy-candidate,.youth-player-card) {
+  color: #e0e9df;
+  background-color: #1b2822;
+  border-color: #3b4d41;
+}
+.compact-theme .academy-workspace :is(.academy-age-group,.academy-roster-full,.academy-investment-full,.academy-candidate,.youth-player-card) :is(strong,h2,h3,h4,summary,span,small,label,p) { color: inherit; }
+.compact-theme .academy-workspace :is(.academy-age-group,.academy-roster-full,.academy-investment-full,.academy-candidate,.youth-player-card) small { color: #a9b9ad; }
+.compact-theme .academy-workspace :is(button,select,input) { color: #e2ece2; background-color: #202e28; border-color: #44574a; }
+.compact-theme .academy-workspace button:hover:not(:disabled) { border-color: #ddef8a; }
+
+/* Player dossier shortcuts stay visible and usable on long histories. */
+.player-profile-section-nav { position: sticky; top: 0; z-index: 3; display: flex; gap: 6px; padding: 8px 0; background: #15211b; }
+.player-profile-section-nav button { min-height: 34px; padding: 6px 12px; border: 1px solid #39483e; border-radius: 6px; color: #d5e2d5; background: #202d26; cursor: pointer; }
+.player-profile-section-nav button:hover { color: #1b2419; border-color: #ddef8a; background: #ddef8a; }
+.profile-action-desk { display: grid; gap: 10px; padding: 14px; border: 1px solid #3c4d3f; border-radius: 10px; background: linear-gradient(120deg,#203128,#19241e); scroll-margin-top: 60px; }
+.profile-action-desk > div:first-child { display: grid; gap: 4px; }
+.profile-action-desk h3 { margin: 0; color: #e7efdc; font-size: 18px; }
+.profile-action-desk > div:first-child > span { color: #a7b7a9; font-size: 12px; }
+.profile-action-buttons { display: flex; flex-wrap: wrap; gap: 7px; }
+.profile-action-buttons .button { display: inline-flex; align-items: center; gap: 6px; }
+.profile-action-buttons button:disabled { opacity: .55; cursor: not-allowed; }
+.profile-action-notice { margin: 0; padding: 8px 10px; border-left: 3px solid #ddef8a; color: #cfdec9; background: #26372b; font-size: 12px; line-height: 1.45; }
+#player-profile-attributes,#player-profile-history { scroll-margin-top: 60px; }
+.international-squad-note { margin: 0; color: #91a398; font-size: 10px; }
+.league-club-profile-link .club-crest { flex: 0 0 auto; }
+.tactical-phase-controls { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; margin: 10px 0; }
+.tactical-phase-controls label { display: grid; gap: 5px; min-width: 0; padding: 8px; border: 1px solid #37483e; border-radius: 7px; background: #17241e; }
+.tactical-phase-controls label > span { color: #ddef8a; font: 8px var(--mono); letter-spacing: .08em; }
+.tactical-phase-controls .compact-select { width: 100%; min-width: 0; min-height: 34px; color: #e0eadf; background-color: #202d32; border-color: #44545a; }
+.tactical-phase-controls small { color: #9aada0; font-size: 9px; line-height: 1.4; }
+.tactical-role-player > button { padding: 0; border: 0; color: #e0e9df; background: transparent; font-weight: 700; text-align: left; cursor: pointer; }
+.tactical-role-player > button:hover { color: #ddef8a; text-decoration: underline; }
+.stadium-layout-rich .rich-stadium-canvas { min-height: 0; }
+.stadium-layout-rich .stadium-scene-stage canvas { display: block; width: 100%; height: 100%; }
+@media (max-width: 900px) {
+  .tactical-phase-controls { grid-template-columns: minmax(0,1fr); }
+}
+
+@media (max-width: 900px) {
+  .compact-theme .international-squad-roster { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 600px) {
+  .compact-theme .international-squad-roster { grid-template-columns: minmax(0,1fr); }
+  .compact-theme .international-squad-controls { align-items: stretch; }
+  .compact-theme .international-squad-controls label { width: 100%; }
+}
+
 @media (max-width: 760px) {
   .compact-theme .newsroom-top-grid,
   .compact-theme .newsroom-lower-grid { grid-template-columns: minmax(0,1fr); }
   .compact-theme .news-lead { grid-template-columns: minmax(0,0.65fr) minmax(0,1.35fr); }
   .compact-theme .news-lead-art { min-height: 220px; }
+}
+
+/* Keep squad rows visible on desktop and give the kit collection a large,
+   readable design stage. The stadium's default aerial camera is framed closer
+   in Three.js so the ground, seats and immediate campus fill the canvas. */
+@media (min-width: 761px) {
+  .compact-theme .content-area:not(.content-area-stadium) .squad-workspace .table-panel { display: block; height: auto; min-height: 0; overflow: visible; }
+  .compact-theme .content-area:not(.content-area-stadium) .squad-workspace .data-table-wrap { display: block; height: auto; max-height: none; min-height: 0; overflow-x: auto; overflow-y: visible; }
+  .compact-theme .content-area:not(.content-area-stadium) .squad-workspace .squad-table { display: table; width: 100%; min-width: 1160px; table-layout: fixed; }
+  .compact-theme .content-area:not(.content-area-stadium) .squad-workspace .squad-table thead { display: table-header-group; }
+  .compact-theme .content-area:not(.content-area-stadium) .squad-workspace .squad-table tbody { display: table-row-group; }
+  .compact-theme .content-area:not(.content-area-stadium) .squad-workspace .squad-table tbody tr { display: table-row; height: 76px; }
+}
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-room-layout {
+  grid-template-columns: minmax(185px,.72fr) minmax(0,1.9fr) minmax(205px,.76fr);
+  min-height: 500px;
+  gap: 12px;
+}
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-collection-board { min-height: 380px; align-items: stretch; }
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-card { min-height: 330px; }
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-shirt-illustration { width: min(100%,205px); height: auto; max-height: 256px; min-height: 0; }
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-card-caption { gap: 4px; padding-top: 8px; }
+.compact-theme .stadium-layout-rich > .stadium-preview-panel { grid-template-rows: auto minmax(0,1fr) auto auto auto; }
+.compact-theme .stadium-layout-rich .rich-stadium-canvas { min-height: 0; }
+@media (max-width: 760px) {
+  .compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-room-layout { grid-template-columns: minmax(0,1fr); min-height: 0; }
+  .compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-collection-board { grid-template-columns: repeat(3,minmax(0,1fr)); min-height: 0; }
+  .compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-card { min-height: 220px; }
+  .compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-shirt-illustration { width: min(100%,120px); max-height: 190px; }
+}
+
+/* These fixes are deliberately scoped to the affected workspaces. The
+   compact-theme class is optional, so roster visibility and control contrast
+   must not depend on that class being present on the application shell. */
+.team-tab-panel { flex: 0 0 auto; height: auto; min-height: 620px; overflow: visible; }
+.squad-workspace { flex: 0 0 auto; height: auto; min-height: 620px; grid-template-rows: auto auto minmax(420px,auto); gap: 10px; overflow: visible; }
+.squad-workspace:has(.matchday-selection-panel) { grid-template-rows: auto auto auto minmax(420px,auto); }
+.squad-workspace .squad-workspace-panel { flex: 0 0 auto; height: auto; min-height: 430px; overflow: visible; }
+.squad-workspace .table-panel { display: block; height: auto; min-height: 0; overflow: visible; }
+.squad-workspace .data-table-wrap { display: block; width: 100%; height: auto; min-height: 0; overflow-x: auto; overflow-y: visible; }
+.squad-workspace .squad-table { display: table; width: 100%; min-width: 1160px; table-layout: fixed; }
+.squad-workspace .squad-table thead { display: table-header-group; }
+.squad-workspace .squad-table tbody { display: table-row-group; }
+.squad-workspace .squad-table tbody tr { display: table-row; height: 76px; }
+.squad-workspace .squad-table .player-cell { min-width: 205px; }
+.squad-workspace .squad-table .player-portrait { flex: 0 0 42px; width: 42px; height: 50px; }
+
+.clubhouse-workspace-tabs { display: flex; align-items: center; gap: 6px; min-height: 38px; flex-wrap: wrap; }
+.clubhouse-workspace-tabs button { min-height: 34px; padding: 7px 13px; border: 1px solid #394a40; border-radius: 7px; color: #c1d1c7; background: #19251f; font-size: 11px; font-weight: 650; cursor: pointer; }
+.clubhouse-workspace-tabs button:hover { border-color: #82985f; background: #223128; }
+.clubhouse-workspace-tabs button.active { border-color: #c7df78; color: #18221a; background: #ddef8a; box-shadow: inset 0 -2px #899c52; }
+.clubhouse-grid { min-width: 0; grid-template-columns: minmax(0,1fr); }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .facility-overview-panel,
+.clubhouse-workspace-tabs[data-workspace="badge"] + .clubhouse-grid .facility-overview-panel { display: none; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-panel { min-width: 0; overflow: visible; background: linear-gradient(145deg,#172333,#101a24 70%); border-color: #34485c; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-panel > .card-heading .eyebrow { color: #e7bd57; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-panel > .card-heading h2 { color: #f0f4f7; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-room-layout { display: grid; grid-template-columns: minmax(190px,.72fr) minmax(0,1.9fr) minmax(205px,.76fr); align-items: stretch; gap: 12px; min-height: 470px; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-tool-rail,
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-detail-rail { min-width: 0; color: #e0e8e2; background: #111d26; border-color: #35495a; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-collection-board { min-height: 390px; align-items: stretch; padding: 10px; border: 1px solid #465e77; border-radius: 9px; background: radial-gradient(ellipse at 50% -5%,#56789a 0,#1b2c42 43%,#111c2b 64%,#145034 65%,#0e3322 100%); }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-card { min-width: 0; min-height: 330px; background: #07111b50; border-color: #ffffff25; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-card-focused { border-color: #ebc254; box-shadow: 0 0 0 1px #ebc25435,0 8px 18px #05091266; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-shirt-illustration { width: min(100%,205px); height: auto; max-height: 260px; min-height: 0; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-variant-switcher button { min-height: 32px; color: #dce7e0; background: #202d32; border: 1px solid #44545a; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-variant-switcher button.active { color: #172018; background: #ddef8a; border-color: #ddef8a; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-tool-rail button,
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-detail-rail button { color: #dce7e0; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-tool-rail select,
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-detail-rail select { color: #e0eadf; background-color: #1c292e; border-color: #405159; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-detail-rail strong { overflow-wrap: anywhere; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-design-ideas { position: relative; z-index: 1; margin-top: 10px; }
+
+.academy-workspace :is(.academy-age-group,.academy-roster-full,.academy-investment-full,.academy-candidate,.youth-player-card) { color: #e0e9df; background-color: #1b2822; border-color: #3b4d41; }
+.academy-workspace :is(.academy-age-group,.academy-roster-full,.academy-investment-full,.academy-candidate,.youth-player-card) :is(strong,h2,h3,h4,summary,span,small,label,p) { color: inherit; }
+.academy-workspace :is(.academy-age-group,.academy-roster-full,.academy-investment-full,.academy-candidate,.youth-player-card) small { color: #a9b9ad; }
+.academy-workspace :is(button,select,input) { color: #e2ece2; background-color: #202e28; border-color: #44574a; }
+.academy-workspace button:hover:not(:disabled) { border-color: #ddef8a; }
+
+.stadium-layout-rich { grid-template-columns: minmax(0,1fr) minmax(360px,28%); }
+.international-squad-panel { display: grid; gap: 10px; padding: 14px; color: #dce8dc; background: #19251f; border: 1px solid #34443a; border-radius: 10px; }
+.international-squad-roster { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+.international-squad-player { min-width: 0; display: grid; grid-template-columns: 34px minmax(0,1fr) auto; align-items: center; gap: 8px; padding: 7px; border: 1px solid #35483d; border-radius: 7px; color: #dce8dc; background: #202d27; text-align: left; cursor: pointer; }
+.international-squad-player:hover { border-color: #ddef8a; background: #26372d; }
+.international-squad-player > span:nth-child(2) { display: grid; min-width: 0; gap: 3px; }
+.international-squad-player strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.international-squad-player small { overflow: hidden; color: #91a198; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.international-squad-player > b { color: #ddef8a; font: 11px var(--mono); }
+.international-squad-empty { padding: 16px; border: 1px dashed #46564a; border-radius: 7px; color: #a3b1a6; text-align: center; }
+
+@media (max-width: 900px) {
+  .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-room-layout { grid-template-columns: minmax(0,1fr); min-height: 0; }
+  .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-collection-board { min-height: 0; }
+  .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-card { min-height: 250px; }
+  .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-shirt-illustration { width: min(100%,150px); max-height: 210px; }
+  .international-squad-roster { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 600px) {
+  .international-squad-roster { grid-template-columns: minmax(0,1fr); }
+  .international-squad-controls { align-items: stretch; }
+  .international-squad-controls label { width: 100%; }
 }
 
 

@@ -425,9 +425,10 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     const initialGroundScale = Math.sqrt(THREE.MathUtils.clamp(draft.capacity / 24_600, 0.42, 1.8));
     const campusExpansionScale = mode === "facilities" ? 1 + Math.min(0.75, acquiredLand.length * 0.22) : 1;
     const initialCameraScale = (mode === "match" ? 0.74 + initialGroundScale * 0.12 : 0.72 + initialGroundScale * 0.28) * campusExpansionScale;
+    const viewCameraScale = initialCameraScale * (mode === "facilities" && preset === "Aerial" ? 0.78 : 1);
     const initialCameraPosition = mode === "match"
       ? CAMERA.Matchday.map((coordinate) => coordinate * initialCameraScale) as [number, number, number]
-      : cameraPositionRef.current ?? CAMERA[preset].map((coordinate) => coordinate * initialCameraScale) as [number, number, number];
+      : cameraPositionRef.current ?? CAMERA[preset].map((coordinate) => coordinate * viewCameraScale) as [number, number, number];
     camera.position.set(...initialCameraPosition);
     camera.lookAt(0, mode === "match" ? 6 : 6, 0);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));

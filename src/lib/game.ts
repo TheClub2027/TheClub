@@ -178,6 +178,27 @@ export type ManagerPromiseKind = "League target" | "Regular starts" | "Winning r
 export type ManagerPromise = { id: string; kind: ManagerPromiseKind; audience: "Board" | "Player" | "Supporters"; season: number; createdRound: number; deadlineRound: number; target: number; progress: number; playerId?: string; status: "Active" | "Kept" | "Broken"; resolvedRound?: number };
 export type RelationshipMemoryEvent = { id: string; date: string; season: number; round: number; manager: string; clubId: string; subjectType: "Player" | "Board" | "Supporters"; subjectId?: string; subjectName: string; interaction: "Promise" | "Contract"; outcome: "Made" | "Kept" | "Broken" | "Accepted" | "Rejected"; trustDelta: number; detail: string };
 export type FootballStyle = "Possession" | "High press" | "Counter attack";
+export type TacticalPhasePlan = {
+  onBall: "Patient build-up" | "Quick combinations" | "Direct play";
+  transition: "Counter-press" | "Counter-attack" | "Regroup";
+  offBall: "High press" | "Mid block" | "Low block";
+};
+export const DEFAULT_TACTICAL_PHASE_PLAN: TacticalPhasePlan = { onBall: "Patient build-up", transition: "Regroup", offBall: "Mid block" };
+function tacticalPhasePlanForStyle(style: FootballStyle): TacticalPhasePlan {
+  if (style === "High press") return { onBall: "Quick combinations", transition: "Counter-press", offBall: "High press" };
+  if (style === "Counter attack") return { onBall: "Direct play", transition: "Counter-attack", offBall: "Low block" };
+  return DEFAULT_TACTICAL_PHASE_PLAN;
+}
+export function normalizeTacticalPhasePlan(plan?: Partial<TacticalPhasePlan> | null): TacticalPhasePlan {
+  const onBall = ["Patient build-up", "Quick combinations", "Direct play"] as const;
+  const transition = ["Counter-press", "Counter-attack", "Regroup"] as const;
+  const offBall = ["High press", "Mid block", "Low block"] as const;
+  return {
+    onBall: onBall.includes(plan?.onBall as (typeof onBall)[number]) ? plan!.onBall! : DEFAULT_TACTICAL_PHASE_PLAN.onBall,
+    transition: transition.includes(plan?.transition as (typeof transition)[number]) ? plan!.transition! : DEFAULT_TACTICAL_PHASE_PLAN.transition,
+    offBall: offBall.includes(plan?.offBall as (typeof offBall)[number]) ? plan!.offBall! : DEFAULT_TACTICAL_PHASE_PLAN.offBall,
+  };
+}
 export type TacticalSystem = {
   id: string;
   name: string;
@@ -190,6 +211,7 @@ export type TacticalSystem = {
   defensiveLine: number;
   passingTempo: number;
   attackingWidth: number;
+  tacticalPhasePlan?: TacticalPhasePlan;
   tacticalFamiliarity: number;
   lineup: string[];
   playerPositions: Record<string, { x: number; y: number }>;
@@ -235,6 +257,7 @@ export type AIClubTactics = {
   defensiveLine?: number;
   passingTempo?: number;
   attackingWidth?: number;
+  tacticalPhasePlan?: TacticalPhasePlan;
   winlessRun: number;
   adaptationCooldown: number;
   adaptations: number;
@@ -264,7 +287,8 @@ function createAIClubTactics(id: string, reputation: number): AIClubTactics {
       : ["4-4-2", "5-3-2", "4-2-3-1"];
   const formation = preferredFormations[seed % preferredFormations.length];
   const mentality: AIClubTactics["mentality"] = reputation >= 72 ? "Attacking" : reputation <= 38 ? "Cautious" : "Balanced";
-  return { formation, mentality, style, pressingIntensity: 55, defensiveLine: 50, passingTempo: 50, attackingWidth: 50, winlessRun: 0, adaptationCooldown: 0, adaptations: 0, managerPressure: 18 };
+  const tacticalPhasePlan = tacticalPhasePlanForStyle(style);
+  return { formation, mentality, style, pressingIntensity: 55, defensiveLine: 50, passingTempo: 50, attackingWidth: 50, tacticalPhasePlan, winlessRun: 0, adaptationCooldown: 0, adaptations: 0, managerPressure: 18 };
 }
 
 export type Player = {
@@ -891,6 +915,7 @@ export function selectAIManagerStyle(club: Club, opponentStyle: FootballStyle, s
   const managerAbility = (club.staff ?? []).find((person) => person.role === "First-Team Manager")?.ability ?? 50;
   if (counter === identity || tacticalStyleAdvantage(counter, opponentStyle) <= tacticalStyleAdvantage(identity, opponentStyle)) {
     tactics.style = identity;
+    tactics.tacticalPhasePlan = tacticalPhasePlanForStyle(identity);
     return identity;
   }
 
@@ -899,6 +924,7 @@ export function selectAIManagerStyle(club: Club, opponentStyle: FootballStyle, s
   const decisionRoll = stableSeed(`${club.id}:${season}:${round}:style-read`) % 100;
   const style = managerAbility >= 90 || decisionRoll < tacticalReadiness ? counter : identity;
   tactics.style = style;
+  tactics.tacticalPhasePlan = tacticalPhasePlanForStyle(style);
   return style;
 }
 
@@ -1345,6 +1371,7 @@ export type Career = {
   defensiveLine?: number;
   passingTempo?: number;
   attackingWidth?: number;
+  tacticalPhasePlan?: TacticalPhasePlan;
   matchMode?: "Instant result" | "Highlights" | "Full management";
   teamTalk?: "Calm" | "Encouraging" | "Demanding";
   kitDesignReady?: boolean;
@@ -3703,6 +3730,7 @@ export function normalizeCareer(career: Career): Career {
     club.aiTactics.mentality ??= createAIClubTactics(club.id, club.reputation).mentality;
     club.aiTactics.style ??= club.dna?.tacticalIdentity ?? createClubDNA(club.id, club.name, club.reputation).tacticalIdentity;
     if (!FOOTBALL_STYLES.includes(club.aiTactics.style)) club.aiTactics.style = club.dna?.tacticalIdentity ?? createClubDNA(club.id, club.name, club.reputation).tacticalIdentity;
+    club.aiTactics.tacticalPhasePlan = normalizeTacticalPhasePlan(club.aiTactics.tacticalPhasePlan ?? tacticalPhasePlanForStyle(club.aiTactics.style));
     club.aiTactics.winlessRun ??= 0;
     club.aiTactics.adaptationCooldown ??= 0;
     club.aiTactics.adaptations ??= 0;
@@ -3855,6 +3883,7 @@ export function normalizeCareer(career: Career): Career {
   next.defensiveLine ??= 50;
   next.passingTempo ??= 50;
   next.attackingWidth ??= 50;
+  next.tacticalPhasePlan = normalizeTacticalPhasePlan(next.tacticalPhasePlan);
   next.matchMode ??= "Highlights";
   next.activeMatch ??= null;
   if (next.activeMatch) {
@@ -3965,7 +3994,7 @@ export function normalizeCareer(career: Career): Career {
     const lineup = [...new Set((system.lineup ?? []).filter((playerId) => managedSeniorPlayerIds.has(playerId)))].slice(0, 11);
     const playerPositions = Object.fromEntries(Object.entries(system.playerPositions ?? {}).flatMap(([key, point]) => {
       const [phase, playerId] = key.split("|");
-      if (!(["In possession", "Out of possession"].includes(phase)) || !managedSeniorPlayerIds.has(playerId) || !Number.isFinite(point?.x) || !Number.isFinite(point?.y)) return [];
+      if (!(["In possession", "In transition", "Out of possession"].includes(phase)) || !managedSeniorPlayerIds.has(playerId) || !Number.isFinite(point?.x) || !Number.isFinite(point?.y)) return [];
       return [[`${phase}|${playerId}`, { x: Math.round(Math.min(408, Math.max(32, point.x))), y: Math.round(Math.min(648, Math.max(32, point.y))) }]];
     }));
     const playerRoles = Object.fromEntries(Object.entries(system.playerRoles ?? {}).flatMap(([playerId, role]) => {
@@ -3991,6 +4020,7 @@ export function normalizeCareer(career: Career): Career {
       defensiveLine: bounded(system.defensiveLine, 50),
       passingTempo: bounded(system.passingTempo, 50),
       attackingWidth: bounded(system.attackingWidth, 50),
+      tacticalPhasePlan: normalizeTacticalPhasePlan(system.tacticalPhasePlan),
       tacticalFamiliarity: bounded(system.tacticalFamiliarity, 55),
       lineup,
       playerPositions,
@@ -6644,6 +6674,16 @@ function clubPower(career: Career, clubId: string, playersByClub?: Map<string, P
   const lineRisk = (defensiveLine - 50) * (mentality === "Cautious" ? -0.012 : 0.009);
   const tempoFit = (passingTempo - 50) * 0.008;
   const widthFit = (attackingWidth - 50) * (formation === "3-5-2" || formation === "5-3-2" ? -0.006 : 0.008);
+  const phasePlan = normalizeTacticalPhasePlan(managed ? career.tacticalPhasePlan : tactics.tacticalPhasePlan);
+  const phaseFit = (phasePlan.onBall === "Patient build-up" ? (style === "Possession" ? 0.3 : -0.08)
+      : phasePlan.onBall === "Quick combinations" ? (passingTempo >= 45 && passingTempo <= 75 ? 0.26 : -0.08)
+        : passingTempo >= 58 ? 0.3 : -0.08)
+      + (phasePlan.transition === "Counter-press" ? (pressingIntensity >= 62 ? 0.3 : -0.12)
+        : phasePlan.transition === "Counter-attack" ? (style === "Counter attack" ? 0.32 : -0.08)
+          : mentality !== "Attacking" ? 0.24 : -0.1)
+      + (phasePlan.offBall === "High press" ? (pressingIntensity >= 62 && defensiveLine >= 52 ? 0.28 : -0.12)
+        : phasePlan.offBall === "Mid block" ? (defensiveLine >= 35 && defensiveLine <= 72 ? 0.22 : -0.08)
+          : defensiveLine <= 48 ? 0.28 : -0.12);
   const dna = club.dna ?? createClubDNA(club.id, club.name, club.reputation);
   const identityFit = dnaStyleFit(dna, style);
   const dnaTacticalBonus = (identityFit - 55) * 0.018;
@@ -6653,7 +6693,7 @@ function clubPower(career: Career, clubId: string, playersByClub?: Map<string, P
   const chosenTalk = managed ? teamTalkOverride ?? career.activeMatch?.plan.teamTalk ?? career.teamTalk ?? "Encouraging" : chooseAIManagerTeamTalk(selected, managerPressure);
   const talkRapport = selected.length ? selected.reduce((sum, player) => sum + (player.managerRapport ?? 58), 0) / selected.length : 58;
   const talkAdjustment = teamTalkPerformanceAdjustment(talkRapport, managerPressure, chosenTalk);
-  return average + backroomBonus + professionalStandards.matchBonus + roleBonus + instructionBonus + pitchFit + pressFit + lineRisk + tempoFit + widthFit + dnaTacticalBonus + matchPreparationBonus + leadershipBonus + talkAdjustment - positionalPenalty;
+  return average + backroomBonus + professionalStandards.matchBonus + roleBonus + instructionBonus + pitchFit + pressFit + lineRisk + tempoFit + widthFit + phaseFit + dnaTacticalBonus + matchPreparationBonus + leadershipBonus + talkAdjustment - positionalPenalty;
 }
 
 /** Shared pre-match strength estimate used to verify the same squad and tactical inputs across control modes. */
@@ -7015,6 +7055,7 @@ function adaptAIManagerAtHalfTime(career: Career, clubId: string, opponentStyle:
   if (goalDifference < 0) {
     const counter = counterStyleFor(opponentStyle);
     if (managerAbility >= 68 && tacticalStyleAdvantage(counter, opponentStyle) > tacticalStyleAdvantage(tactics.style, opponentStyle)) tactics.style = counter;
+    if (before.style !== tactics.style) tactics.tacticalPhasePlan = tacticalPhasePlanForStyle(tactics.style);
     tactics.mentality = "Attacking";
     tactics.pressingIntensity = Math.min(88, Math.max(62, (tactics.pressingIntensity ?? 55) + 9));
     tactics.defensiveLine = Math.min(78, Math.max(52, (tactics.defensiveLine ?? 50) + 6));
@@ -11662,11 +11703,12 @@ export function saveTacticalSystem(career: Career, requestedName: string, replac
     defensiveLine: Math.max(0, Math.min(100, Math.round(career.defensiveLine ?? 50))),
     passingTempo: Math.max(0, Math.min(100, Math.round(career.passingTempo ?? 50))),
     attackingWidth: Math.max(0, Math.min(100, Math.round(career.attackingWidth ?? 50))),
+    tacticalPhasePlan: normalizeTacticalPhasePlan(career.tacticalPhasePlan),
     tacticalFamiliarity: Math.max(0, Math.min(100, Math.round(career.tacticalFamiliarity ?? 55))),
     lineup,
     playerPositions: Object.fromEntries(Object.entries(career.playerPositions ?? {}).filter(([key, point]) => {
       const [phase, playerId] = key.split("|");
-      return ["In possession", "Out of possession"].includes(phase) && managedPlayers.has(playerId) && Number.isFinite(point?.x) && Number.isFinite(point?.y);
+      return ["In possession", "In transition", "Out of possession"].includes(phase) && managedPlayers.has(playerId) && Number.isFinite(point?.x) && Number.isFinite(point?.y);
     }).map(([key, point]) => [key, { x: Math.round(point.x), y: Math.round(point.y) }])),
     playerRoles: Object.fromEntries(career.players.filter((player) => managedPlayers.has(player.id) && POSITION_ROLE_OPTIONS[player.position].includes(player.role as TacticalRole)).map((player) => [player.id, player.role!])),
     playerRoleFamiliarity: Object.fromEntries(career.players.filter((player) => managedPlayers.has(player.id) && POSITION_ROLE_OPTIONS[player.position].includes(player.role as TacticalRole)).map((player) => [player.id, Math.max(0, Math.min(100, Math.round(player.roleFamiliarity ?? 55)))])),
@@ -11700,6 +11742,7 @@ export function loadTacticalSystem(career: Career, systemId: string) {
   next.defensiveLine = system.defensiveLine;
   next.passingTempo = system.passingTempo;
   next.attackingWidth = system.attackingWidth;
+  next.tacticalPhasePlan = normalizeTacticalPhasePlan(system.tacticalPhasePlan);
   next.tacticalFamiliarity = system.tacticalFamiliarity;
   next.lineup = lineup;
   next.playerPositions = Object.fromEntries(Object.entries(system.playerPositions).filter(([key]) => lineup.includes(key.split("|")[1])));
