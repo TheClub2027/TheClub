@@ -6766,3 +6766,111 @@ html, body { height: auto; min-height: 100%; overflow-x: hidden; overflow-y: aut
 }
 
 
+
+
+/* Clubhouse kit studio: branded header, distinct rails and non-colliding labels. */
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-panel { gap: 12px !important; background: linear-gradient(145deg,#101c2a 0%,#111a24 62%,#0d171d 100%) !important; border-color: #3a4d61 !important; }
+.kit-designer-masthead { display:grid; grid-template-columns:46px minmax(220px,1fr) auto minmax(150px,auto); align-items:center; gap:12px; min-width:0; min-height:78px; padding:9px 12px; background:linear-gradient(105deg,#111e2d,#14253a 53%,#101925); border:1px solid #405b75; border-radius:8px; box-shadow:inset 0 1px #ffffff17; }
+.kit-masthead-icon { display:grid; place-items:center; width:42px; height:42px; color:#e8c353; background:linear-gradient(145deg,#1b3655,#101e31); border:1px solid #51739a; border-radius:9px; }
+.kit-masthead-title { display:grid; gap:2px; min-width:0; }
+.kit-masthead-title>span { color:#e8c353; font:700 8px var(--mono); letter-spacing:.16em; }
+.kit-masthead-title h2 { margin:0; color:#f1f4f6; font:700 clamp(19px,2vw,27px) var(--display); line-height:1.05; }
+.kit-masthead-title small { color:#afbfce; font-size:10px; line-height:1.35; }
+.kit-masthead-club { display:flex; align-items:center; gap:9px; min-width:0; padding:5px 10px; border-left:1px solid #ffffff26; }
+.kit-masthead-club .club-crest { flex:0 0 39px; width:39px; height:42px; }
+.kit-masthead-club>div { display:grid; gap:3px; min-width:0; }
+.kit-masthead-club strong { overflow-wrap:anywhere; color:#f0f3ef; font-size:12px; line-height:1.25; }
+.kit-masthead-club small { color:#9db0c0; font-size:9px; }
+.kit-masthead-tagline { color:#f4e9bd; font:italic 500 clamp(11px,1.15vw,17px) Georgia,serif; text-align:right; white-space:nowrap; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-room-layout { grid-template-columns:minmax(220px,.9fr) minmax(0,2.5fr) minmax(245px,.95fr) !important; gap:12px !important; min-height:430px !important; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-tool-rail,
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-detail-rail { align-content:start; gap:11px !important; padding:13px !important; background:linear-gradient(165deg,#101c29,#0d1721) !important; border-color:#354b60 !important; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-rail-heading { display:grid !important; grid-template-columns:minmax(0,1fr) !important; gap:5px !important; min-width:0; line-height:1.35; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-rail-heading>span { display:block !important; min-width:0; color:#e8c353 !important; font:700 8px var(--mono) !important; letter-spacing:.13em; line-height:1.35; overflow-wrap:anywhere; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-rail-heading>strong { display:block !important; min-width:0; color:#f1f4f6 !important; font-size:14px; line-height:1.3; overflow-wrap:anywhere; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-variant-switcher { display:grid !important; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px !important; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-variant-switcher button { min-width:0; min-height:34px !important; padding:5px 4px; color:#dce7e0 !important; background:#1a2937 !important; border:1px solid #3c5369 !important; border-radius:5px; font-size:10px; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-variant-switcher button.active { color:#172018 !important; background:#ddef8a !important; border-color:#ddef8a !important; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-control-label { display:grid !important; grid-template-columns:minmax(0,1fr); gap:5px !important; min-width:0; color:#c5d1dc; font-size:10px; line-height:1.35; overflow-wrap:anywhere; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-control-label .compact-select { width:100%; min-width:0; min-height:34px; padding:6px 25px 6px 8px; font-size:10px; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-colour-inputs { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-colour-inputs label { display:grid; grid-template-columns:minmax(0,1fr); gap:5px; min-width:0; color:#c5d1dc; font-size:9px; line-height:1.35; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-colour-inputs input[type="color"] { width:100%; height:32px; padding:3px; background:#172535; border:1px solid #40566c; border-radius:5px; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-colour-palette { display:grid; gap:6px; min-width:0; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-colour-palette>span { color:#c5d1dc; font-size:9px; line-height:1.3; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-colour-palette>div { display:flex; flex-wrap:wrap; gap:6px; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-colour-palette button { flex:0 0 22px; width:22px; height:22px; padding:0; border:2px solid #d2dbe1 !important; border-radius:50%; box-shadow:0 1px 4px #0008; cursor:pointer; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-colour-palette button.selected { outline:2px solid #e6c452; outline-offset:2px; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-collection-board { grid-template-columns:repeat(3,minmax(0,1fr)) !important; min-height:430px !important; gap:9px !important; padding:11px !important; background:radial-gradient(ellipse at 50% 0%,#526f8e 0,#24384e 43%,#111c2b 69%,#155139 70%,#0c3523 100%) !important; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-card { min-height:0 !important; padding:8px 5px !important; background:linear-gradient(180deg,#09132070,#07111b45) !important; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-art-button { min-height:340px; align-content:center; padding:8px 2px 23px; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-shirt-illustration { width:min(100%,220px) !important; max-height:280px !important; filter:drop-shadow(0 14px 13px #000b) drop-shadow(0 0 8px #d5e7ff18); }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-edit-ribbon { bottom:0; font-size:7px; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-card-caption strong { color:#f5f4e7 !important; font-size:13px !important; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-card-caption small { color:#b1c0ce !important; font-size:7px !important; line-height:1.35; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-detail-season,
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-sponsor-card,
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-detail-description { display:grid !important; grid-template-columns:minmax(0,1fr); gap:6px !important; min-width:0; padding:10px; color:#dce7e0; background:#101b27; border:1px solid #30465b; border-radius:6px; line-height:1.4; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-detail-season>span,
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-sponsor-card>span,
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-detail-description>span { display:block !important; color:#e8c353 !important; font:700 8px var(--mono) !important; letter-spacing:.1em; line-height:1.35; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-detail-season>strong,
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-sponsor-card>strong { display:block !important; color:#f0f3ef !important; font-size:12px; line-height:1.35; overflow-wrap:anywhere; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-sponsor-card>small { display:block; color:#9fb0be !important; font-size:9px; line-height:1.45; overflow-wrap:anywhere; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-detail-description>p { margin:0; color:#bdcbd7; font-size:10px; line-height:1.5; overflow-wrap:anywhere; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-edit-window-note { margin:0; color:#aab9c4; font-size:10px; line-height:1.5; overflow-wrap:anywhere; }
+.kit-design-ideas { padding:9px; background:#0d1824; border-color:#354b60; }
+.kit-design-ideas-heading { margin-bottom:7px; }
+.kit-design-ideas-heading .eyebrow { color:#e8c353 !important; font-size:8px !important; }
+.kit-design-ideas-heading strong { color:#e0e8ef !important; font-size:10px !important; }
+.kit-design-ideas-heading>span { color:#a3b4c2 !important; font-size:8px !important; }
+.kit-design-ideas-grid { grid-template-columns:repeat(9,minmax(74px,1fr)) !important; gap:5px !important; overflow-x:auto; padding:2px 1px 5px; scrollbar-width:thin; }
+.kit-design-idea { display:grid !important; grid-template-rows:70px auto; align-content:center; justify-items:center; gap:3px !important; min-width:74px; min-height:92px !important; padding:5px !important; background:linear-gradient(160deg,#192b40,#0e1926) !important; border-color:#34495e !important; }
+.kit-design-idea .kit-shirt-illustration { width:auto !important; height:68px !important; max-width:55px; min-height:0 !important; filter:drop-shadow(0 4px 4px #000a); }
+.kit-design-idea>span:last-child { color:#b9c7d2; font-size:7px; line-height:1.2; text-align:center; white-space:normal; }
+.kit-design-idea.selected>span:last-child { color:#f1d267; }
+.tactics-screen { grid-template-rows:minmax(68px,auto) minmax(560px,1fr) !important; }
+.tactics-toolbar { display:grid !important; grid-template-columns:minmax(140px,auto) minmax(160px,auto) minmax(0,1fr); grid-template-rows:30px 27px; grid-template-areas:\"title formation save\" \"tabs tabs tabs\"; align-content:center; gap:3px 10px !important; min-height:66px; height:auto !important; padding:5px 9px !important; }
+.tactics-toolbar-title { grid-area:title; min-width:0; padding:0 !important; }
+.tactics-toolbar-title strong { color:#f0f3e8; font:700 17px var(--display) !important; white-space:nowrap; }
+.tactics-toolbar-title span { color:#aab8af; font:8px var(--mono) !important; letter-spacing:.06em; white-space:nowrap; }
+.tactics-formation-picker { grid-area:formation; min-width:0; justify-self:start; color:#aebdc8; font-size:8px !important; }
+.tactics-formation-picker .compact-select { min-width:90px; min-height:28px !important; }
+.tactics-save-actions { grid-area:save; justify-self:end; width:100%; margin:0 !important; }
+.tactics-save-actions .compact-input { flex:1 1 130px; width:min(160px,22vw); min-width:94px; }
+.tactics-save-actions .compact-select { width:112px; min-width:92px; }
+.tactics-tab-buttons { grid-area:tabs; display:flex; width:100%; min-width:0; gap:5px !important; overflow-x:auto; scrollbar-width:thin; }
+.tactics-tab-buttons button { flex:0 0 auto; min-height:27px !important; padding:4px 11px !important; color:#bfccd4 !important; font-size:9px !important; }
+.tactics-tab-buttons button.active { color:#211c0a !important; }
+.tactics-phase-tabs { display:flex; align-items:center; gap:5px; padding:2px 0 4px; }
+.tactics-phase-tabs button { flex:1 1 0; min-width:0; min-height:29px !important; padding:4px 7px !important; font-size:8px !important; letter-spacing:.04em; }
+.pitch-title { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:2px 6px !important; color:#b7c5cf; font:700 8px var(--mono) !important; letter-spacing:.06em; }
+.pitch-title span { min-width:0; line-height:1.35; }
+.pitch-title strong { color:#e5c65a; font:700 12px var(--mono); white-space:nowrap; }
+.tactics-tab-match-plans .saved-tactics-panel:not([hidden]) { top:76px !important; }
+.saved-tactics-panel:not([hidden]) .card-heading .eyebrow { color:#d5bd67; font-size:8px; }
+.saved-tactics-panel:not([hidden]) .card-heading h2 { color:#e6ebdf; font-size:14px; line-height:1.25; }
+@media (max-width:1150px) {
+  .kit-designer-masthead { grid-template-columns:42px minmax(180px,1fr) auto; }
+  .kit-masthead-tagline { display:none; }
+  .clubhouse-workspace-tabs[data-workspace=\"kits\"] + .clubhouse-grid .kit-room-layout { grid-template-columns:minmax(210px,.8fr) minmax(0,1.8fr) !important; }
+  .clubhouse-workspace-tabs[data-workspace=\"kits\"] + .clubhouse-grid .kit-detail-rail { grid-column:1 / -1; display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .tactics-toolbar { grid-template-columns:minmax(130px,auto) minmax(145px,auto) minmax(0,1fr); }
+  .tactics-toolbar-title span { display:none; }
+}
+@media (max-width:760px) {
+  .kit-designer-masthead { grid-template-columns:38px minmax(0,1fr); min-height:65px; padding:8px; }
+  .kit-masthead-icon { width:36px; height:36px; }
+  .kit-masthead-club { grid-column:2; padding:4px 0 0; border:0; }
+  .kit-masthead-club .club-crest { width:30px; height:32px; }
+  .clubhouse-workspace-tabs[data-workspace=\"kits\"] + .clubhouse-grid .kit-room-layout { grid-template-columns:minmax(0,1fr) !important; }
+  .clubhouse-workspace-tabs[data-workspace=\"kits\"] + .clubhouse-grid .kit-collection-board { min-height:320px !important; }
+  .clubhouse-workspace-tabs[data-workspace=\"kits\"] + .clubhouse-grid .kit-art-button { min-height:230px; }
+  .clubhouse-workspace-tabs[data-workspace=\"kits\"] + .clubhouse-grid .kit-shirt-illustration { max-height:190px !important; }
+  .clubhouse-workspace-tabs[data-workspace=\"kits\"] + .clubhouse-grid .kit-detail-rail { grid-template-columns:minmax(0,1fr); }
+  .tactics-screen { grid-template-rows:minmax(82px,auto) minmax(560px,1fr) !important; }
+  .tactics-toolbar { grid-template-columns:minmax(0,1fr) auto; grid-template-rows:30px 27px 27px; grid-template-areas:\"title formation\" \"tabs tabs\" \"save save\"; }
+  .tactics-save-actions { justify-self:stretch; }
+  .tactics-save-actions .compact-input { width:auto; }
+  .tactics-tab-buttons { overflow-x:auto; }
+}
