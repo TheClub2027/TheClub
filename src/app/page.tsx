@@ -247,7 +247,7 @@ import StadiumArchitect, { createStadiumDraft } from "./stadium-architect";
 import type { MatchSceneMarker } from "./stadium-scene";
 import StaffManagement from "./staff-management";
 import { PlayerPortrait } from "./player-portrait";
-import { registerPlayerPhotoPortraits } from "@/lib/player-faces";
+import { getPortraitRegistrationOrder, registerPlayerPhotoPortraits } from "@/lib/player-faces";
 import ContractNegotiation from "./contract-negotiation";
 import TransferNegotiation from "./transfer-negotiation";
 import PlayerLoanNegotiation from "./player-loan-negotiation";
@@ -1068,15 +1068,12 @@ function CareerLayout({ career, setCareer, view, setView, session, syncLabel, se
   const [postMatchReport, setPostMatchReport] = useState<{ career: Career; fixtureId: string } | null>(null);
   const [calendarAlert, setCalendarAlert] = useState<NewsItem[] | null>(null);
   const [calendarNotice, setCalendarNotice] = useState("");
-  // Reserve distinct catalogue faces for the managed senior squad before the
-  // 200,000-player world is assigned, so the user's own team remains visible.
+  // Give catalogue faces first to the managed squad and other senior first
+  // teams. Under-16 identities are not allocated faces before they age in.
   useMemo(() => {
-    const priorityIds = career.players
-      .filter((player) => player.clubId === career.clubId && player.age >= 16 && !player.retired)
-      .sort((left, right) => left.id.localeCompare(right.id))
-      .map((player) => player.id);
-    registerPlayerPhotoPortraits(career.players, priorityIds, `${career.id}:${career.clubId}`);
-  }, [career.players, career.clubId]);
+    const portraits = getPortraitRegistrationOrder(career.players, career.clubId);
+    registerPlayerPhotoPortraits(portraits.eligibleIds, portraits.priorityIds, `${career.id}:${career.clubId}`, portraits.managedIds);
+  }, [career.players, career.id, career.clubId]);
   useEffect(() => {
     setArchiveSelection(null);
   }, [career.id, career.clubId]);

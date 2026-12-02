@@ -140,26 +140,48 @@ export function createPlayerPortraitRegistry() {
 
 let playerPortraitRegistry: PortraitRegistry = createPlayerPortraitRegistry();
 let playerPortraitRegistryScope = "";
-let playerPortraitPrioritySignature = "";
-let registeredPortraitIdentityCount = 0;
+let playerPortraitReserveSignature = "";
+
+type PortraitCareerPlayer = { id: string; age: number; retired?: boolean; clubId: string | null; squadLevel?: string };
+
+/** Keep senior first teams ahead of the large youth and free-agent pool. */
+export function getPortraitRegistrationOrder(players: readonly PortraitCareerPlayer[], managedClubId: string) {
+  const eligible = players.filter((player) => Number.isFinite(player.age) && player.age >= 16);
+  const managed = eligible.filter((player) => player.clubId === managedClubId && !player.retired);
+  const firstTeams = eligible.filter((player) => player.squadLevel === "First team" && !player.retired && player.clubId !== managedClubId);
+  const managedIds = managed.map((player) => player.id).sort((left, right) => left.localeCompare(right));
+  const managedIdSet = new Set(managedIds);
+  const firstTeamIdSet = new Set(firstTeams.map((player) => player.id));
+  const remaining = eligible.filter((player) => !managedIdSet.has(player.id) && !firstTeamIdSet.has(player.id));
+  return {
+    eligibleIds: eligible.map((player) => player.id),
+    managedIds,
+    priorityIds: [...managedIds, ...firstTeams.map((player) => player.id), ...remaining.map((player) => player.id)],
+  };
+}
 
 /** Register a career's identities together so roster order never causes duplicate faces. */
-export function registerPlayerPhotoPortraits(ids: readonly (string | { id: string })[], priorityIds: readonly string[] = [], scope = "default") {
-  const priorities = [...new Set(priorityIds)].sort((first, second) => first.localeCompare(second));
-  const signature = priorities.join("\u0000");
-  if (scope !== playerPortraitRegistryScope || signature !== playerPortraitPrioritySignature) {
+export function registerPlayerPhotoPortraits(
+  ids: readonly (string | { id: string })[],
+  priorityIds: readonly string[] = [],
+  scope = "default",
+  reservePriorityIds: readonly string[] = priorityIds,
+) {
+  const identities = [...new Set(ids.map((identity) => typeof identity === "string" ? identity : identity.id))];
+  const priorities = [...new Set(priorityIds)];
+  const reserveSignature = [...new Set(reservePriorityIds)].join("\u0000");
+  if (scope !== playerPortraitRegistryScope || reserveSignature !== playerPortraitReserveSignature) {
     playerPortraitRegistry = createPlayerPortraitRegistry();
     playerPortraitRegistryScope = scope;
-    playerPortraitPrioritySignature = signature;
-    playerPortraitRegistry.register(ids.map((identity) => typeof identity === "string" ? identity : identity.id), priorities);
-    registeredPortraitIdentityCount = ids.length;
+    playerPortraitReserveSignature = reserveSignature;
+    playerPortraitRegistry.register(identities, priorities);
     return;
   }
-  if (ids.length === registeredPortraitIdentityCount) return;
-  playerPortraitRegistry.register(ids
-    .map((identity) => typeof identity === "string" ? identity : identity.id)
-    .filter((id) => !playerPortraitRegistry.has(id)));
-  registeredPortraitIdentityCount = ids.length;
+  const unseen = identities.filter((id) => !playerPortraitRegistry.has(id));
+  if (unseen.length) {
+    const unseenSet = new Set(unseen);
+    playerPortraitRegistry.register(unseen, priorities.filter((id) => unseenSet.has(id)));
+  }
 }
 
 function mix(seed: number, salt: number) {

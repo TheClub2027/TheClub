@@ -1,6 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getPlayerPhotoPortrait, getPlayerPhotoPortraitPoolSize, getStaffPhotoPortrait, registerPlayerPhotoPortraits } from "./player-faces";
+import { getPlayerPhotoPortrait, getPlayerPhotoPortraitPoolSize, getPortraitRegistrationOrder, getStaffPhotoPortrait, registerPlayerPhotoPortraits } from "./player-faces";
+
+test("portrait allocation prioritizes senior squads and keeps under-16s hidden", () => {
+  const order = getPortraitRegistrationOrder([
+    { id: "academy-15", age: 15, clubId: "club-a", squadLevel: "U16" },
+    { id: "world-50000", age: 22, clubId: "club-b", squadLevel: "First team" },
+    { id: "managed-keeper", age: 19, clubId: "club-a", squadLevel: "First team" },
+    { id: "academy-17", age: 17, clubId: "club-b", squadLevel: "Academy" },
+    { id: "retired-keeper", age: 37, retired: true, clubId: "club-a", squadLevel: "First team" },
+  ], "club-a");
+
+  assert.deepEqual(order.eligibleIds, ["world-50000", "managed-keeper", "academy-17", "retired-keeper"]);
+  assert.deepEqual(order.managedIds, ["managed-keeper"]);
+  assert.deepEqual(order.priorityIds, ["managed-keeper", "world-50000", "academy-17", "retired-keeper"]);
+});
 
 test("staff portraits are stable and cannot shift player portrait assignments", () => {
   const staffIds = ["staff-00000", "staff-00001", "staff-00002"];

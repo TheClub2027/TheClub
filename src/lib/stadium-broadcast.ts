@@ -23,19 +23,19 @@ export function getStadiumBroadcastFrame({
   viewportAspect,
   verticalFovDegrees = 45,
 }: StadiumBroadcastFrameInput): StadiumBroadcastFrame {
-  // Frame the saved ground from an elevated touchline broadcast position. The
-  // lower angle shows the pitch against its seating bowl instead of reading
-  // like an architect's aerial plan, while the distance clears the near stand.
-  const viewAngleDegrees = 34;
+  // A lower touchline angle shows the actual pitch inside its own ground.
+  // The camera sits above the near stand roofline but avoids the overhead-plan
+  // look that makes the players and pitch difficult to read.
+  const viewAngleDegrees = 27;
   const viewAngle = (viewAngleDegrees * Math.PI) / 180;
-  const targetY = Math.max(8, Math.min(18, maxStandHeight * 0.28));
+  const targetY = Math.max(8, Math.min(17, maxStandHeight * 0.2));
   const verticalFov = (verticalFovDegrees * Math.PI) / 180;
   const aspect = Math.max(0.75, viewportAspect);
   const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * aspect);
-  const projectedGroundDepth = innerDepth * 2 * Math.cos(viewAngle) + maxStandHeight * Math.sin(viewAngle);
-  const fitDepth = projectedGroundDepth / (2 * Math.tan(verticalFov / 2)) * 1.08;
-  const fitWidth = innerWidth / Math.tan(horizontalFov / 2) * 1.08;
-  const distance = Math.max(82, fitDepth, fitWidth);
+  const projectedGroundDepth = innerDepth * 2 * Math.cos(viewAngle) + maxStandHeight * 0.55 * Math.sin(viewAngle);
+  const fitDepth = projectedGroundDepth / (2 * Math.tan(verticalFov / 2)) * 1.02;
+  const fitWidth = innerWidth / Math.tan(horizontalFov / 2) * 1.02;
+  const distance = Math.max(68, fitDepth, fitWidth);
   const yaw = (4 * Math.PI) / 180;
   const horizontalDistance = distance * Math.cos(viewAngle);
 

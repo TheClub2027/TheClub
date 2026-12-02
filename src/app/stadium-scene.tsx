@@ -535,17 +535,19 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     };
     const siteInnerX = Math.max(76, standExtent("east"), standExtent("west"));
     const siteInnerZ = Math.max(57, standExtent("north"), standExtent("south"));
+    const matchFrameForAspect = (viewportAspect: number) => getStadiumBroadcastFrame({
+      // Frame the bowl, not the full outside footprint. Oversized site bounds
+      // pulled the broadcast camera high above the ground and shrank the pitch.
+      innerWidth: Math.min(siteInnerX, 88),
+      innerDepth: Math.min(siteInnerZ, 72),
+      maxStandHeight: Math.max(...Object.values(tiers)) * tierRise + 11,
+      viewportAspect,
+      verticalFovDegrees: camera.fov,
+    });
     if (mode === "match") {
-      const maxTierHeight = Math.max(...Object.values(tiers)) * tierRise + 11;
       // Frame the same saved stands, roof and surrounding bowl as Club Facilities
       // from a higher touchline broadcast position; only the camera changes.
-      const frame = getStadiumBroadcastFrame({
-        innerWidth: siteInnerX,
-        innerDepth: siteInnerZ,
-        maxStandHeight: maxTierHeight,
-        viewportAspect: host.clientWidth / Math.max(host.clientHeight, 1),
-        verticalFovDegrees: camera.fov,
-      });
+      const frame = matchFrameForAspect(host.clientWidth / Math.max(host.clientHeight, 1));
       matchCameraTargetY = frame.targetY;
       matchCameraMinDistance = frame.minDistance;
       matchCameraMaxDistance = frame.maxDistance;
@@ -2109,6 +2111,23 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const height = Math.max(host.clientHeight, 1);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
+      if (mode === "match") {
+        // The match modal can mount before its grid has measured. Reframe after
+        // the first real ResizeObserver size so the pitch never stays tiny.
+        const frame = matchFrameForAspect(width / height);
+        matchCameraTargetY = frame.targetY;
+        matchCameraMinDistance = frame.minDistance;
+        matchCameraMaxDistance = frame.maxDistance;
+        camera.position.set(...frame.position);
+        camera.lookAt(0, frame.targetY, 0);
+        const controls = controlsRef.current;
+        if (controls) {
+          controls.target.set(0, frame.targetY, 0);
+          controls.minDistance = frame.minDistance;
+          controls.maxDistance = frame.maxDistance;
+          controls.update();
+        }
+      }
       // Keep the canvas's CSS box in sync as well as its drawing buffer. In
       // match mode the stage can resize from a one-pixel initial layout; using
       // updateStyle=false leaves the visible canvas stuck at that old height.

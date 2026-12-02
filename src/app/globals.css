@@ -6224,4 +6224,18 @@ body { min-width: 320px; }
   .compact-theme .kit-detail-rail { display: none; }
 }
 
+/* Career pages may grow to fit their information; keep scrolling available. */
+html, body { height: auto; min-height: 100%; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; }
+.app-shell:not(.app-shell-stadium) { height: auto; min-height: 100dvh; overflow: visible; }
+.main-shell:not(.main-shell-stadium) { height: auto; min-height: 100dvh; overflow: visible; }
+.content-area:not(.content-area-stadium) { flex: 0 0 auto; min-height: 0; overflow: visible; }
+.content-area:not(.content-area-stadium) > * {
+  flex: 0 0 auto;
+  height: auto !important;
+  min-height: min-content;
+  max-height: none;
+  overflow: visible;
+}
+.main-nav { overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; }
+
 
