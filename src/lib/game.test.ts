@@ -255,6 +255,12 @@ function assertLeagueArchiveReconciles(archive: LeagueSeasonArchive) {
   );
 }
 
+function expectedLeagueFixtureCount(clubs: ReturnType<typeof createCareer>["clubs"]) {
+  const clubsByLeague = new Map<string, number>();
+  for (const club of clubs) clubsByLeague.set(club.leagueId, (clubsByLeague.get(club.leagueId) ?? 0) + 1);
+  return [...clubsByLeague.values()].reduce((total, clubCount) => total + clubCount * (clubCount - 1), 0);
+}
+
 function assertHistoricalPlayerArchiveReconciles(archive: LeagueSeasonArchive) {
   const players = archive.playerStats ?? [];
   const results = archive.results ?? [];
@@ -2294,6 +2300,7 @@ test("expired AI veterans can continue playing at a lower division", () => {
   career.id = "veteran-pyramid-move-test";
   career.round = getSeasonWeekCount(career) + 1;
   const topClub = career.clubs.find((club) => club.leagueId === "premier" && club.id !== career.clubId)!;
+  const originalTier = getCurrentLeague({ ...career, clubId: topClub.id }).tier;
   const veterans = career.players.filter((player) => player.clubId === topClub.id && player.age >= 18).slice(0, 16);
   assert.equal(veterans.length, 16);
   for (const player of veterans) {
@@ -2309,7 +2316,7 @@ test("expired AI veterans can continue playing at a lower division", () => {
   const player = next.players.find((item) => item.id === move!.playerId)!;
   assert.equal(player.age, 35);
   assert.equal(player.clubId, move!.toClubId);
-  assert.equal(getCurrentLeague({ ...next, clubId: move!.toClubId }).tier, getCurrentLeague({ ...next, clubId: topClub.id }).tier + 1);
+  assert.ok(getCurrentLeague({ ...next, clubId: move!.toClubId }).tier > originalTier, "an expired veteran moves into a lower division even when intervening squads are full");
 });
 
 test("unattached youth can be invited to a timed trial which unlocks a shared scouting report", () => {
@@ -3986,7 +3993,7 @@ test("stadium construction completes over matchdays and seasons continue indefin
   assert.equal(new Set(regionalEntrants.map((club) => JSON.stringify(club.badge))).size, regionalEntrants.length, "new regional clubs receive their own crest designs");
   assert.ok(new Set(regionalEntrants.map((club) => club.stadium.siteSetting)).size >= 3, "new regional clubs get varied neighborhood stadium settings");
   assert.equal(nextSeason.matchArchive?.length, career.fixtures.filter((fixture) => fixture.played && (fixture.homeClubId === career.clubId || fixture.awayClubId === career.clubId)).length);
-  assert.equal(nextSeason.fixtures.length, 3692);
+  assert.equal(nextSeason.fixtures.length, expectedLeagueFixtureCount(nextSeason.clubs), "every active league, including newly opened regional feeders, receives a full schedule");
   assert.ok(nextSeason.players.filter((player) => player.clubId === nextSeason.clubId && player.age < 19).length >= youthBefore);
   assert.ok(nextSeason.clubs.filter((club) => club.id !== nextSeason.clubId).every((club) => nextSeason.players.filter((player) => player.clubId === club.id && player.age >= 18).length >= 18));
 });
@@ -4155,9 +4162,11 @@ test("four consecutive seasons retain player aging, retirement and archive conti
   retiringPlayer.contractYears = 10;
   retiringPlayer.careerStats = { appearances: 500, goals: 42, assists: 26, cleanSheets: 0, minutes: 39_000 };
   const initialPlayers = career.players.length;
-  const activeLeagueCount = new Set(career.clubs.map((club) => club.leagueId)).size;
+  let expectedArchivedLeagueCount = 0;
 
   for (let year = 0; year < 4; year += 1) {
+    const completedSeason = career.season;
+    const completedLeagueCount = new Set(career.clubs.map((club) => club.leagueId)).size;
     career.fixtures = career.fixtures.map((fixture) => ({
       ...fixture,
       played: true,
@@ -4178,7 +4187,9 @@ test("four consecutive seasons retain player aging, retirement and archive conti
     assert.ok(career.players.length > initialPlayers, "the world continues to add academy and senior players");
     assert.ok(career.players.every((player) => player.age >= 5 && Number.isFinite(player.overall) && Number.isFinite(player.value)));
     assert.equal(career.history.length, year + 1, "manager season records remain continuous");
-    assert.equal(career.leagueHistory?.length, activeLeagueCount * (year + 1), "every active league keeps its completed table");
+    expectedArchivedLeagueCount += completedLeagueCount;
+    assert.equal(career.leagueHistory?.length, expectedArchivedLeagueCount, "every league active in each completed season keeps its table");
+    assert.equal(career.leagueHistory?.filter((record) => record.season === completedSeason).length, completedLeagueCount, "each completed season archives exactly its active divisions");
     assert.ok((career.matchArchive?.length ?? 0) > year * 40, "managed match records remain available across season boundaries");
     assert.ok((career.internationalArchive?.length ?? 0) > 0, "international history continues to accumulate");
   }
@@ -4194,11 +4205,15 @@ test("ten-season rollover soak keeps every league archive and player identity in
   let career = createCareer("Ten Season Continuity", "WPR");
   career.id = "ten-season-rollover-continuity-test";
   career.managerContract = { ...career.managerContract!, endSeason: 100 };
-  const activeLeagueIds = new Set(career.clubs.map((club) => club.leagueId));
   let stableSeasonClubCount = 0;
   const initialPlayerCount = career.players.length;
+  let expectedArchivedLeagueCount = 0;
+  const activeLeagueCountBySeason = new Map<number, number>();
 
   for (let year = 0; year < 10; year += 1) {
+    const completedSeason = career.season;
+    const completedLeagueCount = new Set(career.clubs.map((club) => club.leagueId)).size;
+    activeLeagueCountBySeason.set(completedSeason, completedLeagueCount);
     career.fixtures = career.fixtures.map((fixture) => ({
       ...fixture,
       played: true,
@@ -4216,7 +4231,9 @@ test("ten-season rollover soak keeps every league archive and player identity in
 
     assert.equal(career.season, year + 2, "each rollover advances exactly one season");
     assert.equal(new Set(career.players.map((player) => player.id)).size, career.players.length, "new intakes and signings never duplicate a player identity");
-    assert.equal(career.leagueHistory?.length, activeLeagueIds.size * (year + 1), "every active division keeps an untrimmed season archive");
+    expectedArchivedLeagueCount += completedLeagueCount;
+    assert.equal(career.leagueHistory?.length, expectedArchivedLeagueCount, "every division active in each completed season keeps an untrimmed archive");
+    assert.equal(career.leagueHistory?.filter((record) => record.season === completedSeason).length, completedLeagueCount, "the archive records every division active in that season");
     assert.equal(new Set(career.leagueHistory?.map((record) => `${record.leagueId}:${record.season}`)).size, career.leagueHistory?.length, "a league season is archived only once");
     assert.ok(career.internationalArchive?.length, "international records remain across rollover");
     assert.ok(career.players.every((player) => player.age >= 5 && player.age <= 100 && Number.isFinite(player.overall) && Number.isFinite(player.value)), "aged and retired player records stay valid");
@@ -4225,8 +4242,8 @@ test("ten-season rollover soak keeps every league archive and player identity in
   }
 
   assert.equal(career.season, 11);
-  assert.equal(career.leagueHistory?.filter((record) => record.season === 1).length, activeLeagueIds.size, "the first season remains available after ten rollovers");
-  assert.equal(career.leagueHistory?.filter((record) => record.season === 10).length, activeLeagueIds.size, "the most recent completed season is fully archived");
+  assert.equal(career.leagueHistory?.filter((record) => record.season === 1).length, activeLeagueCountBySeason.get(1), "the first season remains available after ten rollovers");
+  assert.equal(career.leagueHistory?.filter((record) => record.season === 10).length, activeLeagueCountBySeason.get(10), "the most recent completed season is fully archived");
   assert.ok(career.players.length > initialPlayerCount, "the player population renews as youth intakes and free agents enter");
   assert.ok(career.transferHistory?.length, "the permanent transfer ledger survives repeated summer windows");
 });
@@ -6221,4 +6238,3 @@ test("continental competitions generate, progress to champions and roll into the
   assert.equal(nextSeason.continentalHistory?.length, competitions.length, "previous continental champions stay in the record book");
   assert.equal(nextSeason.matchArchive?.some((fixture) => fixture.competition === "continental-cup" && [fixture.homeClubId, fixture.awayClubId].includes(career.clubId)), managedClubQualified, "the managed club's continental ties enter its permanent match archive when qualified");
 });
-

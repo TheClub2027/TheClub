@@ -102,6 +102,9 @@ const ENGLISH_NAME_FORMS = [
   "{city} & District {suffix}",
   "{suffix} {city}",
   "{city} {suffix} FC",
+  "Sporting Club {city} {suffix}",
+  "Association of {city} {suffix}",
+  "{suffix} of {city}",
 ];
 
 function englishClubName(city: string, suffix: string, index: number, leagueIndex: number) {
