@@ -6238,4 +6238,72 @@ html, body { height: auto; min-height: 100%; overflow-x: hidden; overflow-y: aut
 }
 .main-nav { overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; }
 
+/* Content-first pages: preserve the compact visual language without shrinking
+   stories, roster rows, or archive panels into overlapping fixed-height tracks. */
+.compact-theme .content-area:not(.content-area-stadium) > .newsroom-page,
+.compact-theme .content-area:not(.content-area-stadium) > .club-archive-page {
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-rows: auto;
+  align-content: start;
+  gap: 12px;
+  min-height: min-content;
+  overflow: visible;
+}
+.compact-theme .newsroom-page > *,
+.compact-theme .club-archive-page > * { min-height: auto; }
+.compact-theme .newsroom-top-grid,
+.compact-theme .newsroom-lower-grid { align-items: start; min-height: auto; }
+.compact-theme .news-lead { height: auto; min-height: 300px; align-self: stretch; }
+.compact-theme .news-lead-art { min-height: 260px; }
+.compact-theme .news-lead-copy { min-width: 0; padding: 22px clamp(16px,2.4vw,30px); }
+.compact-theme .news-lead-copy h2 { font-size: clamp(22px,2.4vw,34px); line-height: 1.12; overflow-wrap: anywhere; }
+.compact-theme .news-lead-copy > p { display: block; overflow: visible; font-size: 14px; line-height: 1.55; -webkit-line-clamp: unset; }
+.compact-theme .news-race-card,
+.compact-theme .newsroom-page .news-match-centre,
+.compact-theme .news-side-desk { min-height: 180px; overflow: visible; }
+.compact-theme .news-feed-panel { min-height: 300px; overflow: visible; }
+.compact-theme .news-story-list { flex: 0 0 auto; overflow: visible; }
+.compact-theme .club-archive-page .archive-panel { min-height: 190px; overflow: visible; }
+.compact-theme .club-archive-page .archive-record-grid,
+.compact-theme .club-archive-page .data-table-wrap { overflow-x: auto; overflow-y: visible; }
+.compact-theme .squad-workspace,
+.compact-theme .transfer-workspace { grid-template-rows: auto; align-content: start; height: auto; min-height: min-content; }
+.compact-theme .squad-workspace > .squad-workspace-panel,
+.compact-theme .transfer-workspace > .transfer-workspace-panel { grid-row: auto; height: auto; min-height: min-content; overflow: visible; }
+.compact-theme .squad-workspace .data-table-wrap { flex: 0 0 auto; height: auto; min-height: 280px; overflow: visible; }
+.compact-theme .squad-workspace .squad-table th,
+.compact-theme .squad-workspace .squad-table td { padding: 8px 7px; }
+.compact-theme .clubhouse-grid { grid-template-rows: auto; align-content: start; height: auto; }
+.compact-theme .clubhouse-grid > * { min-height: min-content; }
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-panel {
+  height: auto;
+  min-height: min-content;
+  overflow: visible;
+}
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-room-layout {
+  height: auto;
+  min-height: 420px;
+  overflow: visible;
+  grid-template-rows: auto;
+}
+.compact-theme .content-area:not(.content-area-stadium) .world-market-panel { min-height: 560px; overflow: visible; }
+.compact-theme .world-market-panel > .database-results {
+  height: auto;
+  max-height: none;
+  overflow: visible;
+  grid-auto-rows: minmax(68px, auto);
+}
+.compact-theme .world-market-panel .database-player { min-height: 68px; align-items: center; }
+.compact-theme .world-market-panel .database-player-main,
+.compact-theme .world-market-panel .database-player-report { min-width: 0; }
+.compact-theme .world-market-panel .database-player-title { gap: 4px 8px; line-height: 1.25; }
+
+@media (max-width: 760px) {
+  .compact-theme .newsroom-top-grid,
+  .compact-theme .newsroom-lower-grid { grid-template-columns: minmax(0,1fr); }
+  .compact-theme .news-lead { grid-template-columns: minmax(0,0.65fr) minmax(0,1.35fr); }
+  .compact-theme .news-lead-art { min-height: 220px; }
+}
+
 

@@ -58,6 +58,7 @@ import {
   Globe,
   type LucideIcon,
 } from "lucide-react";
+import { calculateSquadQuality } from "@/lib/squad-quality";
 import {
   acceptSponsor,
   answerJobInterviewQuestion,
@@ -1859,6 +1860,7 @@ function Squad({ career, setCareer, onPlayerProfile }: { career: Career; setCare
   const [loanPlayerId, setLoanPlayerId] = useState<string | null>(null);
   const selectionPool = getUserPlayers(career);
   const allPlayers = selectionPool.filter((player) => !isAcademyPoolPlayer(player));
+  const squadQuality = calculateSquadQuality(allPlayers, career.lineup);
   const players = allPlayers.filter((player) => filter === "All players" || player.position === filter);
   const pageSize = 8;
   const pageCount = Math.max(1, Math.ceil(players.length / pageSize));
@@ -1889,7 +1891,7 @@ function Squad({ career, setCareer, onPlayerProfile }: { career: Career; setCare
 
   return <div className="squad-workspace">
     {panel === "selection" && <SquadInjurySummary players={allPlayers} />}
-    <div className="squad-summary"><div><span className="rating-chip">{Math.round(allPlayers.reduce((sum, player) => sum + player.overall, 0) / Math.max(1, allPlayers.length))}</span><span><strong>Squad rating</strong><small>Balanced · {allPlayers.length} senior players</small></span></div><div><span className="summary-stat">{MONEY(allPlayers.reduce((sum, player) => sum + player.wage, 0))}</span><span><strong>Weekly wages</strong><small>{MONEY(getClub(career).wageBudget)} budget</small></span></div><div><span className="summary-stat">{allPlayers.filter((player) => player.contractYears <= 1).length}</span><span><strong>Contract watch</strong><small>Players need a decision</small></span></div></div>
+    <div className="squad-summary"><div><span className="rating-chip" title="72% starting XI · 18% seven-player depth · 10% availability">{squadQuality.rating}</span><span><strong>Squad quality</strong><small>XI {squadQuality.startingXI} · depth {squadQuality.depth} · fit {squadQuality.availablePlayers}/{squadQuality.assessedPlayers}</small></span></div><div><span className="summary-stat">{MONEY(allPlayers.reduce((sum, player) => sum + player.wage, 0))}</span><span><strong>Weekly wages</strong><small>{MONEY(getClub(career).wageBudget)} budget</small></span></div><div><span className="summary-stat">{allPlayers.filter((player) => player.contractYears <= 1).length}</span><span><strong>Contract watch</strong><small>Players need a decision</small></span></div></div>
     <div className="squad-workspace-tabs" role="tablist" aria-label="Squad workspace">
       {([["selection", "Matchday XI"], ["squad", "Squad list"], ["dynamics", "Dressing room"], ["culture", "Training culture"]] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={panel === id} className={panel === id ? "active" : ""} onClick={() => setPanel(id)}>{label}</button>)}
     </div>
