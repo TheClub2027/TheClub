@@ -16,6 +16,7 @@ import type { ExecutiveBoxesBySide, StandDesigns, StandFacades, StandFrontages, 
 import { facilityRevenueFactor, normalizeFacilityPlan, STADIUM_LAND_SIDES } from "./stadium-facilities";
 import type { StadiumFacilityPlan, StadiumLandSide } from "./stadium-facilities";
 import { playerRatingBase } from "./player-rating";
+import { playerFootballQuality } from "./squad-quality";
 import { simulateBackgroundWorldSeason, worldLeagueIdForClub, type WorldLeagueSeasonSummary as BackgroundWorldLeagueSeasonSummary } from "./world-season-simulation";
 
 const CLUB_SEEDS = ENGLISH_CLUB_SEEDS;
@@ -3250,7 +3251,7 @@ export function createCareer(manager: string, chosenClubId: string): Career {
 }
 
 function createStartingXI(players: Player[], clubId: string, formation: string, clubPlayers?: Player[]) {
-  const selectionRating = (player: Player) => player.overall + getPlayerConditionModifier(player.condition ?? 100) + (player.morale - 60) * 0.025;
+  const selectionRating = (player: Player) => playerFootballQuality(player) + getPlayerConditionModifier(player.condition ?? 100) + (player.morale - 60) * 0.025;
   const available = (clubPlayers ?? players.filter((player) => player.clubId === clubId)).filter((player) => player.age >= 16 && (player.injuryWeeksRemaining ?? 0) === 0 && (player.suspensionMatchesRemaining ?? 0) === 0).sort((a, b) => selectionRating(b) - selectionRating(a));
   const lineup: Player[] = [];
   for (const position of getFormationSlots(formation)) {
@@ -6617,7 +6618,7 @@ function clubPower(career: Career, clubId: string, playersByClub?: Map<string, P
   const style = managed ? safeFootballStyle(career.style) : tactics.style ?? club.dna?.tacticalIdentity ?? "Possession";
   const mentality = managed ? career.mentality : tactics.mentality;
   const selected = fixtureXI(career, clubId, playersByClub, playersById);
-  const average = selected.length ? selected.reduce((sum, player) => sum + player.overall + getPlayerConditionModifier(player.condition ?? 100) + (player.morale - 60) * 0.035 + ((player.managerRapport ?? 58) - 50) * 0.025, 0) / selected.length : getClub(career, clubId).reputation * 0.78;
+  const average = selected.length ? selected.reduce((sum, player) => sum + playerFootballQuality(player) + getPlayerConditionModifier(player.condition ?? 100) + (player.morale - 60) * 0.035 + ((player.managerRapport ?? 58) - 50) * 0.025, 0) / selected.length : getClub(career, clubId).reputation * 0.78;
   const relevantCoaches = (club.staff ?? []).filter((person) => ["First-Team Manager", "Assistant Manager", "First-Team Coach", "Goalkeeping Coach", "Fitness Coach"].includes(person.role));
   const staffAverage = relevantCoaches.length ? relevantCoaches.reduce((sum, person) => sum + person.ability, 0) / relevantCoaches.length : 50;
   const backroomBonus = (staffAverage - 50) * 0.025;
@@ -7189,7 +7190,7 @@ function managedClubPower(career: Career, clubId: string, minute: number, plan: 
   let power = clubPower(career, clubId, undefined, undefined, isHome);
   const original = fixtureXI(career, clubId);
   const current = playersOnPitch(career, clubId, minute, plan);
-  const average = (players: Player[]) => players.length ? players.reduce((sum, player) => sum + player.overall, 0) / players.length : 0;
+  const average = (players: Player[]) => players.length ? players.reduce((sum, player) => sum + playerFootballQuality(player), 0) / players.length : 0;
   const redCards = career.activeMatch?.events.filter((event) => event.type === "red-card" && event.clubId === clubId).length ?? 0;
   power += (average(current) - average(original)) * 0.75 - redCards * 4.5
     + getLiveMatchFatiguePowerAdjustment(career, clubId, minute, plan, style);
@@ -7832,7 +7833,7 @@ function chooseAIQuickMatchSubstitutions(career: Career, clubId: string, startin
       const attributes = player.attributes;
       const tacticalAverage = styleAttributes.reduce((sum, attribute) => sum + (attributes?.[attribute] ?? 50), 0) / styleAttributes.length;
       const roleBonus = styleRoles.includes(player.role ?? "") ? 0.8 + managerAbility * 0.012 : 0;
-      return player.overall + getPlayerConditionModifier(player.condition ?? 100)
+      return playerFootballQuality(player) + getPlayerConditionModifier(player.condition ?? 100)
         + (player.morale - 60) * 0.025 + (tacticalAverage - 50) * (0.035 + managerAbility * 0.00045)
         + roleBonus + ((player.roleFamiliarity ?? 55) - 55) * 0.018;
     };
@@ -7852,7 +7853,7 @@ function chooseAIQuickMatchSubstitutions(career: Career, clubId: string, startin
 export function getSubstitutionMatchPowerChange(startingXI: Player[], substitutions: readonly MatchdaySubstitution[], playersById: Map<string, Player>, fatigueMultiplier = 1) {
   if (!startingXI.length || !substitutions.length) return 0;
   const playerStrength = (player: Player, minutesPlayed: number) => {
-    const base = player.overall + getPlayerConditionModifier(player.condition ?? 100)
+    const base = playerFootballQuality(player) + getPlayerConditionModifier(player.condition ?? 100)
       + (player.morale - 60) * 0.035 + ((player.managerRapport ?? 58) - 50) * 0.025;
     // Stamina is a match-long attribute: it has little effect in the opening
     // stages, then increasingly separates a tiring starter from fresh legs.

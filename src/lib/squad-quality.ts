@@ -17,7 +17,7 @@ const POSITION_WEIGHTS: Record<Position, ReadonlyArray<readonly [PlayerAttribute
   FWD: [["finishing", 0.25], ["shooting", 0.2], ["pace", 0.16], ["dribbling", 0.15], ["reactions", 0.12], ["physical", 0.12]],
 };
 
-function playerQuality(player: Player) {
+export function playerFootballQuality(player: Pick<Player, "overall" | "position" | "attributes">) {
   const attributes = player.attributes;
   const weights = POSITION_WEIGHTS[player.position];
   const attributeScore = attributes
@@ -50,7 +50,7 @@ export function calculateSquadQuality(players: readonly Player[], selectedIds: r
     }
   }
 
-  const ranked = [...registered].sort((first, second) => playerQuality(second) - playerQuality(first) || first.id.localeCompare(second.id));
+  const ranked = [...registered].sort((first, second) => playerFootballQuality(second) - playerFootballQuality(first) || first.id.localeCompare(second.id));
   for (const player of ranked) {
     if (selected.length === 11) break;
     if (!selectedSet.has(player.id)) {
@@ -61,9 +61,9 @@ export function calculateSquadQuality(players: readonly Player[], selectedIds: r
 
   const reserves = ranked.filter((player) => !selectedSet.has(player.id)).slice(0, 7);
   const topEighteen = [...selected, ...reserves];
-  const startingXI = Math.round(selected.reduce((sum, player) => sum + playerQuality(player), 0) / Math.max(1, selected.length));
+  const startingXI = Math.round(selected.reduce((sum, player) => sum + playerFootballQuality(player), 0) / Math.max(1, selected.length));
   const depth = reserves.length
-    ? Math.round(reserves.reduce((sum, player) => sum + playerQuality(player), 0) / reserves.length)
+    ? Math.round(reserves.reduce((sum, player) => sum + playerFootballQuality(player), 0) / reserves.length)
     : 0;
   const availablePlayers = topEighteen.filter(isAvailable).length;
   const availability = Math.round(availablePlayers / Math.max(1, topEighteen.length) * 100);

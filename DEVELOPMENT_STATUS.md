@@ -619,3 +619,8 @@ Verification addendum (29 November 2026): the isolated production build passed a
 - The transfer directory now gives each player result a stable minimum row height so names, portrait and scouting controls do not collide.
 - The squad summary now exposes a distinct 0–100 squad-quality index: position-relevant attribute score, selected-XI ability, seven-player reserve depth and injury/suspension availability. Morale, current condition, tactical familiarity and tactical effects are kept out of that base index.
 - Verification: squad-quality regressions passed (**4 passed, 0 failed**); manager-inbox/daily-briefing regressions passed (**4 passed, 0 failed**, including a 35-day advance); `pnpm typecheck`, `pnpm build`, and `git -c core.whitespace=cr-at-eol diff --check` passed. Browser visual acceptance is outstanding because the in-app browser could not connect to the local preview server.
+
+## 2 December 2026 — role-weighted match ability
+
+- The position-relevant player ability used by the squad-quality report now also feeds default XI selection, AI selection, team-strength baselines, live substitution and fatigue comparisons, and substitution impacts. Overall ability remains the larger component; fitness, morale, manager rapport, tactical fit and chemistry remain separate match modifiers.
+- Verification: the focused squad-quality/substitution suite passed (**5 passed, 0 failed**); `pnpm typecheck` and the full `pnpm build` passed. The 10,000-scoreline TC-002 calibration and managed/AI match regressions passed after preserving style-specific AI selection. Browser match visual acceptance and broad career/season calibration remain open.
