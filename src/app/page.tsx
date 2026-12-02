@@ -1073,9 +1073,9 @@ function CareerLayout({ career, setCareer, view, setView, session, syncLabel, se
   useMemo(() => {
     const priorityIds = career.players
       .filter((player) => player.clubId === career.clubId && player.age >= 16 && !player.retired)
-      .sort((left, right) => right.overall - left.overall || left.id.localeCompare(right.id))
+      .sort((left, right) => left.id.localeCompare(right.id))
       .map((player) => player.id);
-    registerPlayerPhotoPortraits(career.players.map((player) => player.id), priorityIds);
+    registerPlayerPhotoPortraits(career.players, priorityIds, `${career.id}:${career.clubId}`);
   }, [career.players, career.clubId]);
   useEffect(() => {
     setArchiveSelection(null);

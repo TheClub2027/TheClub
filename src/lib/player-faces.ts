@@ -129,17 +129,37 @@ export function createPlayerPortraitRegistry() {
     get(id: string) {
       return assign(id);
     },
+    has(id: string) {
+      return assignments.has(id);
+    },
     get size() {
       return usedCount;
     },
   };
 }
 
-const playerPortraitRegistry: PortraitRegistry = createPlayerPortraitRegistry();
+let playerPortraitRegistry: PortraitRegistry = createPlayerPortraitRegistry();
+let playerPortraitRegistryScope = "";
+let playerPortraitPrioritySignature = "";
+let registeredPortraitIdentityCount = 0;
 
 /** Register a career's identities together so roster order never causes duplicate faces. */
-export function registerPlayerPhotoPortraits(ids: readonly string[], priorityIds: readonly string[] = []) {
-  playerPortraitRegistry.register(ids, priorityIds);
+export function registerPlayerPhotoPortraits(ids: readonly (string | { id: string })[], priorityIds: readonly string[] = [], scope = "default") {
+  const priorities = [...new Set(priorityIds)].sort((first, second) => first.localeCompare(second));
+  const signature = priorities.join("\u0000");
+  if (scope !== playerPortraitRegistryScope || signature !== playerPortraitPrioritySignature) {
+    playerPortraitRegistry = createPlayerPortraitRegistry();
+    playerPortraitRegistryScope = scope;
+    playerPortraitPrioritySignature = signature;
+    playerPortraitRegistry.register(ids.map((identity) => typeof identity === "string" ? identity : identity.id), priorities);
+    registeredPortraitIdentityCount = ids.length;
+    return;
+  }
+  if (ids.length === registeredPortraitIdentityCount) return;
+  playerPortraitRegistry.register(ids
+    .map((identity) => typeof identity === "string" ? identity : identity.id)
+    .filter((id) => !playerPortraitRegistry.has(id)));
+  registeredPortraitIdentityCount = ids.length;
 }
 
 function mix(seed: number, salt: number) {

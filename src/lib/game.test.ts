@@ -6053,6 +6053,9 @@ test("the calendar pauses on the managed club's continental knockout date", () =
   career.clubId = managedEntrant.clubId;
   const userTie = career.continentalFixtures!.find((fixture) => [fixture.homeClubId, fixture.awayClubId].includes(career.clubId))!;
   assert.ok(userTie, "the qualified managed club receives a continental tie");
+  career.continentalFixtures = (career.continentalFixtures ?? []).map((fixture) => fixture.date < userTie.date
+    ? { ...fixture, played: true, homeGoals: 0, awayGoals: 0 }
+    : fixture);
   career.domesticCupFixtures = (career.domesticCupFixtures ?? []).map((fixture) => ({ ...fixture, played: true, homeGoals: 0, awayGoals: 0 }));
   career.internationalFixtures = (career.internationalFixtures ?? []).map((fixture) => ({ ...fixture, played: true }));
   const nextLeagueFixture = career.fixtures.filter((fixture) => fixture.date > userTie.date && (fixture.homeClubId === career.clubId || fixture.awayClubId === career.clubId)).sort((first, second) => first.date.localeCompare(second.date))[0]!;
