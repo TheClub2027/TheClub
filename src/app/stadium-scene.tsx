@@ -12,7 +12,7 @@ import type { FacilitySiteFootprint, StadiumFacilityKey, StadiumLandSide } from 
 import type { Draft } from "./stadium-architect";
 import { addStadiumContext } from "./stadium-context";
 import type { LiveMatchAction } from "@/lib/game";
-import { getStadiumBroadcastFrame } from "@/lib/stadium-broadcast";
+import { getBroadcastPlayerMotion, getStadiumBroadcastFrame } from "@/lib/stadium-broadcast";
 
 export type MatchSceneMarker = { id: string; clubId: string; team: "home" | "away"; position: Position; x: number; z: number; color: string; number: number; name: string };
 type Props = { club: Club; draft: Draft; selectedStand: StandSide | null; onSelectStand: (side: StandSide) => void; placementFacility: StadiumFacilityKey | null; onPlaceFacility: (key: StadiumFacilityKey, position: { x: number; z: number }) => void; mode?: "facilities" | "match"; matchMinute?: number; matchSpeed?: number; matchPlayers?: MatchSceneMarker[]; matchActions?: LiveMatchAction[]; crowdFill?: number };
@@ -667,7 +667,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       for (const post of posts) post.castShadow = true;
     }
 
-    const movingPlayers: { group: THREE.Group; ring: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshStandardMaterial>; x: number; z: number; phase: number; id: string; clubId: string; position: Position }[] = [];
+    const movingPlayers: { group: THREE.Group; ring: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshStandardMaterial>; x: number; z: number; phase: number; id: string; clubId: string; position: Position; attacksRight: boolean }[] = [];
     if (mode === "match") {
       for (const [index, marker] of matchPlayers.entries()) {
         const player = new THREE.Group();
@@ -689,7 +689,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         dot.castShadow = true;
         player.add(dot);
         scene.add(player);
-        movingPlayers.push({ group: player, ring, x: marker.x, z: marker.z, phase: index * 1.73, id: marker.id, clubId: marker.clubId, position: marker.position });
+        movingPlayers.push({ group: player, ring, x: marker.x, z: marker.z, phase: index * 1.73, id: marker.id, clubId: marker.clubId, position: marker.position, attacksRight: marker.team === "home" });
       }
     }
     const matchBall = mode === "match" ? new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 14), new THREE.MeshStandardMaterial({ color: "#fffdf2", emissive: "#8f997b", emissiveIntensity: 0.16, roughness: 0.4, metalness: 0.01 })) : null;
@@ -2180,23 +2180,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
             player.ring.material.color.set(isCarrier ? "#f4d052" : "#f0f2ec");
             player.ring.material.emissive.set(isCarrier ? "#a67308" : "#000000");
             player.ring.scale.setScalar(isCarrier ? 1.2 : 1);
-            const isReceiver = player.id === action.targetPlayerId;
-            const isAttackingTeam = player.clubId === action.clubId;
+            const destination = getBroadcastPlayerMotion({ id: player.id, clubId: player.clubId, position: player.position, attacksRight: player.attacksRight, baseX: player.x, baseZ: player.z, phase: player.phase }, action, actionProgress, settle);
             const base = new THREE.Vector3(player.x, 0.2, player.z);
-            let destination = base;
-            if (isCarrier) {
-              const controlPoint = action.type === "carry" ? source.clone().lerp(target, travel * 0.82) : source.clone().lerp(target, travel * 0.12);
-              destination = base.clone().lerp(controlPoint, prepare);
-            } else if (isReceiver) {
-              destination = base.clone().lerp(target, THREE.MathUtils.smoothstep(actionProgress, 0.08, 0.88));
-            } else if (isAttackingTeam) {
-              const roleAdvance = player.position === "FWD" ? 0.24 : player.position === "MID" ? 0.17 : player.position === "DEF" ? 0.07 : 0.015;
-              destination = base.clone().add(new THREE.Vector3((target.x - source.x) * roleAdvance, 0, (target.z - source.z) * (roleAdvance + (player.phase % 3) * 0.025)));
-              destination.lerp(target, player.position === "FWD" ? 0.08 : 0.025);
-            } else {
-              destination = base.clone().lerp(source.clone().lerp(target, 0.42), player.position === "DEF" ? 0.2 : 0.12);
-            }
-            destination.lerp(base, settle);
             player.group.position.lerp(new THREE.Vector3(destination.x, 0.2, destination.z), playerMotion);
             const deltaX = destination.x - base.x;
             const deltaZ = destination.z - base.z;

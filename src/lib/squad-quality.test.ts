@@ -45,6 +45,20 @@ test("position-relevant attributes move ability quality without mixing morale or
   assert.equal(baseline.availability, 100);
 });
 
+test("role-weighted ability is used when choosing players and calculating substitution impact", () => {
+  const starter = makePlayer("starter", "FWD", 60);
+  const attributes = { ...starter.attributes!, finishing: 95, shooting: 95, pace: 80, dribbling: 75, reactions: 78, physical: 70 };
+  const replacement = makePlayer("replacement", "FWD", 60, { attributes });
+
+  assert.ok(playerFootballQuality(replacement) > playerFootballQuality(starter));
+  const substitutionImpact = getSubstitutionMatchPowerChange(
+    [starter],
+    [{ minute: 60, playerOffId: starter.id, playerOnId: replacement.id }],
+    new Map([[starter.id, starter], [replacement.id, replacement]]),
+  );
+  assert.ok(substitutionImpact > 0, "a same-OVR striker with stronger striker attributes improves the modeled side");
+});
+
 test("injuries and suspensions reduce availability, not the separate ability components", () => {
   const players = Array.from({ length: 18 }, (_, index) => makePlayer(`p${index}`, (["GK", "DEF", "MID", "FWD"] as Position[])[index % 4], index < 11 ? 60 : 50));
   const ids = players.slice(0, 11).map((player) => player.id);
@@ -69,17 +83,4 @@ test("uses distinct selected players, fills short selections, and excludes under
   assert.equal(report.assessedPlayers, 12);
   assert.equal(report.availability, 100);
   assert.ok(report.startingXI > 0);
-});
-test("role-weighted ability is used when choosing players and calculating substitution impact", () => {
-  const starter = makePlayer("starter", "FWD", 60);
-  const attributes = { ...starter.attributes!, finishing: 95, shooting: 95, pace: 80, dribbling: 75, reactions: 78, physical: 70 };
-  const replacement = makePlayer("replacement", "FWD", 60, { attributes });
-
-  assert.ok(playerFootballQuality(replacement) > playerFootballQuality(starter));
-  const substitutionImpact = getSubstitutionMatchPowerChange(
-    [starter],
-    [{ minute: 60, playerOffId: starter.id, playerOnId: replacement.id }],
-    new Map([[starter.id, starter], [replacement.id, replacement]]),
-  );
-  assert.ok(substitutionImpact > 0, "a same-OVR striker with stronger striker attributes improves the modeled side");
 });

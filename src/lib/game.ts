@@ -3292,6 +3292,8 @@ export function getAIManagerStartingXI(career: Career, clubId: string, playersBy
     const tacticalAttributeAverage = styleAttributes.reduce((sum, attribute) => sum + (attributes?.[attribute] ?? 50), 0) / styleAttributes.length;
     const roleBonus = styleRoles.includes(player.role ?? "") ? 0.8 + managerAbility * 0.012 : 0;
     const roleLearning = ((player.roleFamiliarity ?? 55) - 55) * 0.018;
+    // Selection needs to respond strongly to the chosen style. The match
+    // ability baseline applies role-weighted quality separately once selected.
     return player.overall
       + getPlayerConditionModifier(player.condition ?? 100)
       + (player.morale - 60) * 0.025
