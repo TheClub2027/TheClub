@@ -26,6 +26,7 @@ export type BroadcastPlayerMotion = {
 };
 
 export type BroadcastActionMotion = {
+  id?: string;
   clubId: string;
   playerId: string;
   targetPlayerId?: string;

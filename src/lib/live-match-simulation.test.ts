@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  LIVE_SIMULATION_STEP_SECONDS,
+  createLiveSimulationState,
+  stepLiveSimulation,
+} from "./live-match-simulation";
+import type { BroadcastActionMotion } from "./stadium-broadcast";
+import type { LiveSimulationPlayer } from "./live-match-simulation";
+
+const makePlayers = (): LiveSimulationPlayer[] => Array.from({ length: 22 }, (_, index) => {
+  const team = index < 11 ? "home" : "away";
+  const teamIndex = index % 11;
+  const x = team === "home" ? 12 + teamIndex * 6.5 : 88 - teamIndex * 6.5;
+  const y = 5 + (teamIndex % 5) * 12;
+  return {
+    id: `player-${index}`,
+    clubId: team,
+    position: teamIndex === 0 ? "GK" : teamIndex < 5 ? "DEF" : teamIndex < 9 ? "MID" : "FWD",
+    attacksRight: team === "home",
+    baseX: (x - 50) * 1.05,
+    baseZ: (y - 32) * 1.0625,
+    phase: index * 1.7,
+    pace: 52 + (index % 7) * 6,
+    stamina: 55 + (index % 5) * 7,
+    condition: 100,
+  };
+});
+
+const passAction: BroadcastActionMotion = {
+  id: "fixture-pass-1",
+  clubId: "home",
+  playerId: "player-5",
+  targetPlayerId: "player-8",
+  type: "pass",
+  x: 45,
+  y: 30,
+  targetX: 66,
+  targetY: 22,
+};
+
+function runPassage() {
+  const players = makePlayers();
+  let state = createLiveSimulationState(players, { x: passAction.x, y: passAction.y });
+  for (let frame = 1; frame <= 80; frame += 1) {
+    const progress = frame / 80;
+    state = stepLiveSimulation(state, players, passAction, progress, LIVE_SIMULATION_STEP_SECONDS);
+  }
+  return state;
+}
+
+test("fixed-step match movement is deterministic for the same saved action", () => {
+  const first = runPassage();
+  const second = runPassage();
+  assert.deepEqual(first, second);
+  assert.equal(Object.keys(first.players).length, 22);
+  assert.equal(first.possessionPlayerId, passAction.targetPlayerId);
+});
+
+test("players and ball remain inside the playing area through long movement", () => {
+  const players = makePlayers();
+  let state = createLiveSimulationState(players);
+  for (let tick = 0; tick < 4000; tick += 1) {
+    const progress = (tick % 80) / 80;
+    state = stepLiveSimulation(state, players, passAction, progress, LIVE_SIMULATION_STEP_SECONDS);
+  }
+  for (const player of Object.values(state.players)) {
+    assert.ok(player.x >= -52.3 && player.x <= 52.3);
+    assert.ok(player.z >= -33.7 && player.z <= 33.7);
+    assert.ok(Number.isFinite(player.vx) && Number.isFinite(player.vz));
+  }
+  assert.ok(state.ball.x >= -52.3 && state.ball.x <= 52.3);
+  assert.ok(state.ball.z >= -33.7 && state.ball.z <= 33.7);
+  assert.ok(Number.isFinite(state.ball.vx) && Number.isFinite(state.ball.vz));
+});
+
+test("ball movement is continuous across action changes", () => {
+  const players = makePlayers();
+  const nextAction: BroadcastActionMotion = { ...passAction, id: "fixture-carry-2", type: "carry", playerId: "player-8", targetPlayerId: undefined, targetX: 76, targetY: 28 };
+  let state = createLiveSimulationState(players, { x: passAction.x, y: passAction.y });
+  for (let tick = 1; tick <= 40; tick += 1) state = stepLiveSimulation(state, players, passAction, tick / 40);
+  const before = state.ball;
+  state = stepLiveSimulation(state, players, nextAction, 0.01);
+  const travel = Math.hypot(state.ball.x - before.x, state.ball.z - before.z);
+  assert.ok(travel < 2, `ball jumped ${travel.toFixed(2)} metres when the next action began`);
+  assert.equal(state.possessionPlayerId, nextAction.playerId);
+});
+
+test("crowded marker positions separate without leaving the pitch", () => {
+  const players = makePlayers().map((player, index) => index < 3 ? { ...player, baseX: 0, baseZ: 0 } : player);
+  let state = createLiveSimulationState(players);
+  for (let tick = 0; tick < 80; tick += 1) state = stepLiveSimulation(state, players, passAction, tick / 80);
+  const crowded = players.slice(0, 3).map((player) => state.players[player.id]);
+  for (let first = 0; first < crowded.length; first += 1) {
+    for (let second = first + 1; second < crowded.length; second += 1) {
+      assert.ok(Math.hypot(crowded[first].x - crowded[second].x, crowded[first].z - crowded[second].z) > 0.2);
+    }
+  }
+});

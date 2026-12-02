@@ -12,9 +12,11 @@ import type { FacilitySiteFootprint, StadiumFacilityKey, StadiumLandSide } from 
 import type { Draft } from "./stadium-architect";
 import { addStadiumContext } from "./stadium-context";
 import type { LiveMatchAction } from "@/lib/game";
-import { getBroadcastPlayerMotion, getStadiumBroadcastFrame } from "@/lib/stadium-broadcast";
+import { getStadiumBroadcastFrame } from "@/lib/stadium-broadcast";
+import { LIVE_SIMULATION_STEP_SECONDS, createLiveSimulationState, interpolateLiveSimulation, stepLiveSimulation } from "@/lib/live-match-simulation";
+import type { LiveSimulationPlayer, LiveSimulationState } from "@/lib/live-match-simulation";
 
-export type MatchSceneMarker = { id: string; clubId: string; team: "home" | "away"; position: Position; x: number; z: number; color: string; number: number; name: string };
+export type MatchSceneMarker = { id: string; clubId: string; team: "home" | "away"; position: Position; role?: string; pace?: number; stamina?: number; condition?: number; x: number; z: number; color: string; number: number; name: string };
 type Props = { club: Club; draft: Draft; selectedStand: StandSide | null; onSelectStand: (side: StandSide) => void; placementFacility: StadiumFacilityKey | null; onPlaceFacility: (key: StadiumFacilityKey, position: { x: number; z: number }) => void; mode?: "facilities" | "match"; matchMinute?: number; matchSpeed?: number; matchPlayers?: MatchSceneMarker[]; matchActions?: LiveMatchAction[]; crowdFill?: number };
 type ViewPreset = "Aerial" | "Campus" | "Broadcast" | "Pitch" | "Matchday";
 
@@ -425,7 +427,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     const initialGroundScale = Math.sqrt(THREE.MathUtils.clamp(draft.capacity / 24_600, 0.42, 1.8));
     const campusExpansionScale = mode === "facilities" ? 1 + Math.min(0.75, acquiredLand.length * 0.22) : 1;
     const initialCameraScale = (mode === "match" ? 0.74 + initialGroundScale * 0.12 : 0.72 + initialGroundScale * 0.28) * campusExpansionScale;
-    const viewCameraScale = initialCameraScale * (mode === "facilities" && preset === "Aerial" ? 0.78 : 1);
+    const viewCameraScale = initialCameraScale * (mode === "facilities" && preset === "Aerial" ? 0.48 : 1);
     const initialCameraPosition = mode === "match"
       ? CAMERA.Matchday.map((coordinate) => coordinate * initialCameraScale) as [number, number, number]
       : cameraPositionRef.current ?? CAMERA[preset].map((coordinate) => coordinate * viewCameraScale) as [number, number, number];
@@ -668,7 +670,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       for (const post of posts) post.castShadow = true;
     }
 
-    const movingPlayers: { group: THREE.Group; ring: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshStandardMaterial>; x: number; z: number; phase: number; id: string; clubId: string; position: Position; attacksRight: boolean }[] = [];
+    const movingPlayers: { group: THREE.Group; ring: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshStandardMaterial>; x: number; z: number; phase: number; id: string; clubId: string; position: Position; attacksRight: boolean; role?: string; pace?: number; stamina?: number; condition?: number }[] = [];
     if (mode === "match") {
       for (const [index, marker] of matchPlayers.entries()) {
         const player = new THREE.Group();
@@ -690,7 +692,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         dot.castShadow = true;
         player.add(dot);
         scene.add(player);
-        movingPlayers.push({ group: player, ring, x: marker.x, z: marker.z, phase: index * 1.73, id: marker.id, clubId: marker.clubId, position: marker.position, attacksRight: marker.team === "home" });
+        movingPlayers.push({ group: player, ring, x: marker.x, z: marker.z, phase: index * 1.73, id: marker.id, clubId: marker.clubId, position: marker.position, attacksRight: marker.team === "home", role: marker.role, pace: marker.pace, stamina: marker.stamina, condition: marker.condition });
       }
     }
     const matchBall = mode === "match" ? new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 14), new THREE.MeshStandardMaterial({ color: "#fffdf2", emissive: "#8f997b", emissiveIntensity: 0.16, roughness: 0.4, metalness: 0.01 })) : null;
@@ -699,6 +701,25 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       matchBall.castShadow = true;
       scene.add(matchBall);
     }
+    const simulationPlayers: LiveSimulationPlayer[] = movingPlayers.map((player) => ({
+      id: player.id,
+      clubId: player.clubId,
+      position: player.position,
+      attacksRight: player.attacksRight,
+      baseX: player.x,
+      baseZ: player.z,
+      phase: player.phase,
+      role: player.role,
+      pace: player.pace,
+      stamina: player.stamina,
+      condition: player.condition,
+    }));
+    const firstMatchAction = matchActionsRef.current[0];
+    let simulationSequenceStart = sequenceStartedAtRef.current;
+    let simulationElapsed = 0;
+    let simulationRemainder = 0;
+    let liveSimulation = createLiveSimulationState(simulationPlayers, firstMatchAction ? { x: firstMatchAction.x, y: firstMatchAction.y } : undefined);
+    let previousLiveSimulation: LiveSimulationState = liveSimulation;
 
     // The same compact dimensions carry through to the corners and upper decks.
     const terrace = material("#656d65", 0.83, 0.02);
@@ -2152,52 +2173,60 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       }
       if (matchBall) {
         const now = performance.now();
-        const frameDelta = Math.min(0.05, Math.max(0, (now - previousAnimationTime) / 1000));
+        const frameDelta = Math.min(0.1, Math.max(0, (now - previousAnimationTime) / 1000));
         previousAnimationTime = now;
-        const playerMotion = 1 - Math.exp(-frameDelta * (14 + Math.log2(Math.max(1, matchSpeedRef.current)) * 5));
         const actions = matchActionsRef.current;
         const sequenceStart = sequenceStartedAtRef.current || now;
-        const elapsed = Math.max(0, now - sequenceStart);
-        const sequenceDuration = 3900 / Math.max(1, Math.min(16, matchSpeedRef.current));
-        const sequenceProgress = Math.min(1, elapsed / sequenceDuration);
+        if (sequenceStart !== simulationSequenceStart) {
+          simulationSequenceStart = sequenceStart;
+          simulationElapsed = 0;
+          simulationRemainder = 0;
+          const firstAction = actions[0];
+          liveSimulation = createLiveSimulationState(simulationPlayers, firstAction ? { x: firstAction.x, y: firstAction.y } : undefined);
+          previousLiveSimulation = liveSimulation;
+        }
+        simulationRemainder += frameDelta * Math.max(1, Math.min(16, matchSpeedRef.current));
+        while (simulationRemainder >= LIVE_SIMULATION_STEP_SECONDS) {
+          simulationRemainder -= LIVE_SIMULATION_STEP_SECONDS;
+          simulationElapsed += LIVE_SIMULATION_STEP_SECONDS;
+          const stepProgress = Math.min(1, simulationElapsed / 3.9);
+          const stepActionIndex = actions.length ? Math.min(actions.length - 1, Math.floor(stepProgress * actions.length)) : -1;
+          const stepAction = stepActionIndex >= 0 ? actions[stepActionIndex] : undefined;
+          const stepActionProgress = stepAction ? (stepProgress >= 1 ? 1 : stepProgress * actions.length - stepActionIndex) : 0;
+          const stepSettle = THREE.MathUtils.smoothstep(simulationElapsed, 3.9, 4.55);
+          previousLiveSimulation = liveSimulation;
+          liveSimulation = stepLiveSimulation(liveSimulation, simulationPlayers, stepAction, stepActionProgress, LIVE_SIMULATION_STEP_SECONDS, stepSettle);
+        }
+        const sequenceProgress = Math.min(1, simulationElapsed / 3.9);
         const actionIndex = actions.length ? Math.min(actions.length - 1, Math.floor(sequenceProgress * actions.length)) : -1;
         const action = actionIndex >= 0 ? actions[actionIndex] : undefined;
         const actionProgress = action ? (sequenceProgress >= 1 ? 1 : sequenceProgress * actions.length - actionIndex) : 0;
-        const prepare = THREE.MathUtils.smoothstep(actionProgress, 0, 0.23);
-        const travel = THREE.MathUtils.smoothstep(actionProgress, 0.18, 1);
-        const settle = THREE.MathUtils.smoothstep(elapsed, sequenceDuration, sequenceDuration + 650 / Math.max(1, Math.min(16, matchSpeedRef.current)));
-        const worldPoint = (x: number, y: number) => new THREE.Vector3((THREE.MathUtils.clamp(x, 0, 100) - 50) * 1.05, 0.34, (THREE.MathUtils.clamp(y, 0, 64) - 32) * 1.0625);
-        const source = action ? worldPoint(action.x, action.y) : new THREE.Vector3();
-        const target = action ? worldPoint(action.targetX, action.targetY) : source.clone();
+        const settle = THREE.MathUtils.smoothstep(simulationElapsed + simulationRemainder, 3.9, 4.55);
+        const simulationView = interpolateLiveSimulation(previousLiveSimulation, liveSimulation, simulationRemainder / LIVE_SIMULATION_STEP_SECONDS);
+        const ballTarget = new THREE.Vector3(simulationView.ball.x, simulationView.ball.y, simulationView.ball.z);
         if (action) {
-          const previous = actionIndex > 0 ? actions[actionIndex - 1] : undefined;
-          const launch = previous?.clubId === action.clubId ? worldPoint(previous.targetX, previous.targetY) : source.clone();
-          const ballPosition = actionProgress < 0.23 ? launch.lerp(source, prepare) : source.clone().lerp(target, travel);
-          const flight = action.type === "pass" ? Math.sin(Math.PI * travel) * 0.9 : action.type === "shot" ? Math.sin(Math.PI * travel) * 0.65 : Math.sin(Math.PI * travel) * 0.035;
-          matchBall.position.set(ballPosition.x, ballPosition.y + flight, ballPosition.z);
           const carrierId = action.type === "pass" && actionProgress >= 0.92 ? action.targetPlayerId : action.playerId;
           movingPlayers.forEach((player) => {
             const isCarrier = player.id === carrierId;
             player.ring.material.color.set(isCarrier ? "#f4d052" : "#f0f2ec");
             player.ring.material.emissive.set(isCarrier ? "#a67308" : "#000000");
             player.ring.scale.setScalar(isCarrier ? 1.2 : 1);
-            const destination = getBroadcastPlayerMotion({ id: player.id, clubId: player.clubId, position: player.position, attacksRight: player.attacksRight, baseX: player.x, baseZ: player.z, phase: player.phase }, action, actionProgress, settle);
-            const base = new THREE.Vector3(player.x, 0.2, player.z);
-            player.group.position.lerp(new THREE.Vector3(destination.x, 0.2, destination.z), playerMotion);
-            const deltaX = destination.x - base.x;
-            const deltaZ = destination.z - base.z;
-            if (Math.abs(deltaX) + Math.abs(deltaZ) > 0.04) player.group.rotation.y = Math.atan2(deltaX, deltaZ);
+            const destination = simulationView.players[player.id];
+            if (!destination) return;
+            const previousX = player.group.position.x;
+            const previousZ = player.group.position.z;
+            player.group.position.set(destination.x, 0.2, destination.z);
+            const deltaX = destination.x - previousX;
+            const deltaZ = destination.z - previousZ;
+            if (Math.abs(deltaX) + Math.abs(deltaZ) > 0.004) player.group.rotation.y = Math.atan2(deltaX, deltaZ);
           });
         } else {
-          matchBall.position.set(0, 0.34, 0);
           movingPlayers.forEach((player) => {
-            const drift = now / 1250 + player.phase;
-            const offBallShape = new THREE.Vector3(player.x + Math.sin(drift) * 0.95, 0.2, player.z + Math.cos(drift * 0.78) * 0.58);
-            player.group.position.lerp(offBallShape, playerMotion);
-            player.group.rotation.y = 0;
+            const destination = simulationView.players[player.id];
+            if (destination) player.group.position.set(destination.x, 0.2, destination.z);
           });
         }
-        const ballTarget = action ? source.clone().lerp(target, travel) : new THREE.Vector3();
+        matchBall.position.copy(ballTarget);
         matchOfficials.forEach((official) => {
           const targetX = !action ? official.startX : official.kind === "referee"
             ? THREE.MathUtils.clamp(ballTarget.x + (action?.clubId === club.id ? -2.8 : 2.8), -45, 45)

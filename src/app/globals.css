@@ -6631,4 +6631,138 @@ html, body { height: auto; min-height: 100%; overflow-x: hidden; overflow-y: aut
   .international-squad-controls label { width: 100%; }
 }
 
+/* 2026-12 follow-up: reliable squad, kit, academy and profile layouts */
+.compact-theme .squad-workspace { display: block !important; height: auto !important; min-height: 0 !important; overflow: visible !important; }
+.compact-theme .squad-workspace > .squad-workspace-panel.table-panel { display: none !important; }
+.compact-theme .squad-workspace > .squad-roster-card-section { display: grid !important; grid-template-rows: auto auto minmax(0,1fr) auto; gap: 12px; width: 100%; height: auto !important; min-height: 0 !important; padding: 14px !important; overflow: visible !important; color: #e1e9de; background: #17231d; border: 1px solid #34463b; border-radius: 10px; }
+.squad-roster-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 10px; border-bottom: 1px solid #34463b; }
+.squad-roster-card-heading h2 { margin: 2px 0 0; color: #eef0dc; font-size: clamp(16px,1.35vw,21px); }
+.squad-roster-card-heading > span { color: #ddef8a; font: 11px var(--mono); }
+.squad-roster-filters { display: flex; gap: 5px; flex-wrap: wrap; }
+.squad-roster-filters button { min-height: 31px; padding: 5px 11px; color: #c4d1c7; background: #202f27; border: 1px solid #405247; border-radius: 6px; cursor: pointer; }
+.squad-roster-filters button.selected { color: #172018; background: #ddef8a; border-color: #ddef8a; }
+.squad-roster-card-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,265px),1fr)); align-content: start; gap: 9px; min-width: 0; }
+.squad-roster-card { display: grid; gap: 9px; min-width: 0; padding: 11px; color: #e0e9df; background: linear-gradient(145deg,#202e27,#19251f); border: 1px solid #394b40; border-radius: 9px; }
+.squad-roster-player-head { display: grid; grid-template-columns: 48px minmax(0,1fr) auto; align-items: center; gap: 9px; min-width: 0; }
+.squad-roster-player-head .player-portrait { width: 44px; height: 50px; }
+.squad-roster-player-head > div { display: grid; gap: 4px; min-width: 0; }
+.squad-roster-player-head > div > span { overflow: hidden; color: #9caea2; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.squad-roster-player-head .player-profile-link { max-width: 100%; overflow-wrap: anywhere; font-size: 14px; }
+.squad-roster-facts { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 5px; }
+.squad-roster-facts > div { display: grid; gap: 3px; min-width: 0; padding: 6px; background: #111b16; border-radius: 5px; }
+.squad-roster-facts span { color: #8ea399; font: 8px var(--mono); }
+.squad-roster-facts b { overflow: hidden; color: #e4ecdd; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.squad-roster-facts b.roster-warning { color: #f0a375; }
+.squad-roster-controls { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
+.squad-roster-controls label { display: grid; gap: 4px; min-width: 0; color: #9bad9f; font: 8px var(--mono); }
+.squad-roster-controls .compact-select { width: 100%; min-width: 0; min-height: 32px; color: #e3ecdf; background-color: #202e28; border-color: #45574b; font-size: 10px; }
+.squad-roster-card-actions { display: flex; gap: 6px; }
+.squad-roster-card-actions .button { min-width: 0; min-height: 32px; flex: 1 1 auto; padding: 5px 8px; font-size: 10px; }
+.squad-roster-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 9px; flex-wrap: wrap; padding-top: 9px; border-top: 1px solid #34463b; color: #a8b8ac; font-size: 10px; }
+.squad-roster-pagination > span:first-child { margin-right: auto; }
+.tactics-player-pool .tactics-roster-row { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: stretch; gap: 4px; min-width: 0; }
+.tactics-player-pool .tactics-roster-player { min-width: 0; }
+.tactics-player-pool .tactics-roster-player > span { min-width: 0; }
+.tactics-player-pool .tactics-roster-player strong,
+.tactics-player-pool .tactics-roster-player small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tactics-player-profile { align-self: center; min-height: 28px; padding: 4px 7px; color: #ddef8a; background: #202e28; border: 1px solid #405247; border-radius: 5px; font-size: 9px; cursor: pointer; }
+.tactics-player-profile:hover { border-color: #ddef8a; }
+.tactical-phase-controls { align-items: stretch; }
+.tactical-phase-controls > label { min-width: 0; }
+.tactical-phase-controls > label > span { line-height: 1.35; }
+.tactical-phase-controls > label > small { display: block; min-height: 4.2em; line-height: 1.45; overflow-wrap: anywhere; }
+
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid { display: grid !important; flex: 0 0 auto !important; height: auto !important; min-height: 0 !important; overflow: visible !important; }
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-panel { display: grid !important; grid-template-rows: auto auto minmax(0,1fr) auto auto !important; height: auto !important; min-height: 0 !important; overflow: visible !important; padding: clamp(10px,1.2vw,18px) !important; gap: 10px !important; }
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-room-layout { grid-template-columns: minmax(190px,.72fr) minmax(0,1.9fr) minmax(205px,.76fr) !important; grid-template-rows: minmax(0,1fr) !important; min-height: 390px !important; height: auto !important; overflow: visible !important; gap: 10px !important; }
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-tool-rail,
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-detail-rail { display: flex !important; flex-direction: column; gap: 9px; min-width: 0 !important; padding: 12px !important; color: #e0e8e2 !important; background: #111d26 !important; border-color: #35495a !important; border-radius: 9px; overflow: visible !important; }
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-tool-rail :is(button,select,input),
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-detail-rail :is(button,select,input) { max-width: 100%; min-width: 0; color: #e0eadf !important; background-color: #1c292e !important; border-color: #405159 !important; }
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-tool-rail button.active,
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-detail-rail button.active { color: #172018 !important; background: #ddef8a !important; border-color: #ddef8a !important; }
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-collection-board { display: grid !important; grid-template-columns: repeat(3,minmax(0,1fr)); align-items: stretch; min-width: 0; min-height: 390px; padding: 10px; background: radial-gradient(ellipse at 50% -5%,#56789a 0,#1b2c42 43%,#111c2b 64%,#145034 65%,#0e3322 100%) !important; border: 1px solid #465e77 !important; border-radius: 9px; }
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-card { display: grid !important; grid-template-rows: minmax(0,1fr) auto; align-content: stretch; justify-items: center; min-width: 0 !important; min-height: 0 !important; padding: 10px 6px !important; background: #07111b50 !important; border: 1px solid #ffffff25 !important; border-radius: 8px; }
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-card-focused { border-color: #ebc254 !important; box-shadow: 0 0 0 1px #ebc25435,0 8px 18px #05091266; }
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-shirt-illustration { width: min(100%,205px) !important; height: auto !important; max-height: 245px !important; min-height: 0 !important; }
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-variant-switcher { display: flex; flex-wrap: wrap; gap: 4px; }
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-variant-switcher button { min-height: 30px; padding: 5px 8px; color: #dce7e0 !important; background: #202d32 !important; border: 1px solid #44545a !important; border-radius: 5px; font-size: 9px; }
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-variant-switcher button.active { color: #172018 !important; background: #ddef8a !important; border-color: #ddef8a !important; }
+.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-design-ideas { position: relative; z-index: 1; margin-top: 0 !important; }
+.compact-theme .academy-workspace :is(.academy-age-group,.academy-roster-full,.academy-investment-full,.academy-candidate,.youth-player-card) { color: #e0e9df !important; background-color: #1b2822 !important; border-color: #3b4d41 !important; }
+.compact-theme .academy-workspace :is(.academy-age-group,.academy-roster-full,.academy-investment-full,.academy-candidate,.youth-player-card) :is(strong,h2,h3,h4,summary,span,label,p) { color: #e0e9df !important; }
+.compact-theme .academy-workspace :is(.academy-age-group,.academy-roster-full,.academy-investment-full,.academy-candidate,.youth-player-card) small { color: #a9b9ad !important; }
+.compact-theme .academy-workspace :is(button,select,input) { color: #e2ece2 !important; background-color: #202e28 !important; border-color: #44574a !important; }
+.player-profile-backdrop { z-index: 120 !important; display: grid; place-items: center; padding: 14px !important; overflow: auto !important; }
+.player-profile-modal { width: min(1120px,calc(100vw - 28px)) !important; max-width: 1120px !important; max-height: calc(100dvh - 28px) !important; padding: clamp(14px,2vw,26px) !important; overflow: auto !important; overscroll-behavior: contain; }
+.player-profile-hero { grid-template-columns: 116px minmax(0,1fr) 78px !important; align-items: center !important; gap: clamp(12px,2vw,24px) !important; padding: 4px 36px 18px 0 !important; }
+.player-profile-hero .profile-player-avatar { width: 100%; min-width: 0; }
+.player-profile-hero .profile-player-avatar .player-portrait { width: 104px; height: 118px; }
+.player-profile-hero .profile-identity { min-width: 0; }
+.player-profile-hero .profile-identity h2 { margin: 5px 0 7px; overflow-wrap: anywhere; line-height: 1.08; }
+.player-profile-hero .profile-identity > p:not(.eyebrow) { line-height: 1.5; overflow-wrap: anywhere; }
+.profile-bio-facts { display: flex; gap: 16px; flex-wrap: wrap; }
+.profile-bio-facts > span { min-width: 100px; max-width: 100%; }
+.profile-bio-facts b { overflow-wrap: anywhere; }
+.player-profile-section-nav { display: flex; flex-wrap: wrap; gap: 6px; margin: 7px 0; }
+.player-profile-section-nav button { min-height: 34px; }
+.player-profile-modal :is(.profile-data-panel,.profile-actions-panel,.profile-attributes-panel,.profile-professionalism-panel,.profile-current-stage) { min-width: 0; overflow-wrap: anywhere; }
+.player-profile-modal :is(.profile-section-heading h3,.profile-data-panel h3,.profile-lower-grid h3) { line-height: 1.28; }
+.player-profile-modal .profile-stat-grid > div { min-width: 0; }
+.player-profile-modal .profile-stat-grid strong { overflow-wrap: anywhere; }
+.stadium-layout-rich .stadium-scene-stage { overflow: hidden; }
+
+@media (max-width: 1100px) {
+  .compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-room-layout { grid-template-columns: minmax(180px,.8fr) minmax(0,1.5fr) !important; }
+  .compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-detail-rail { grid-column: 1 / -1; }
+  .compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-detail-rail { display: grid !important; grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 700px) {
+  .squad-roster-card-heading { align-items: flex-start; flex-direction: column; }
+  .squad-roster-card-grid { grid-template-columns: minmax(0,1fr); }
+  .squad-roster-pagination { justify-content: center; }
+  .squad-roster-pagination > span:first-child { flex-basis: 100%; text-align: center; }
+  .compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-room-layout { grid-template-columns: minmax(0,1fr) !important; }
+  .compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-collection-board { min-height: 270px; }
+  .compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-card { min-height: 220px !important; }
+  .compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-shirt-illustration { width: min(100%,125px) !important; max-height: 180px !important; }
+  .compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-detail-rail { display: flex !important; }
+  .player-profile-hero { grid-template-columns: 72px minmax(0,1fr) 48px !important; align-items: start !important; gap: 9px !important; padding-right: 20px !important; }
+  .player-profile-hero .profile-player-avatar .player-portrait { width: 68px; height: 78px; }
+  .profile-bio-facts { gap: 8px; }
+}
+
+/* The game shell uses app-shell; keep these fixes active on that shell. */
+.squad-workspace > .squad-workspace-panel.table-panel { display: none !important; }
+.squad-workspace > .squad-roster-card-section { display: grid !important; grid-template-rows: auto auto minmax(0,1fr) auto; gap: 12px; width: 100%; height: auto !important; min-height: 0 !important; padding: 14px !important; overflow: visible !important; color: #e1e9de; background: #17231d; border: 1px solid #34463b; border-radius: 10px; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid { display: grid !important; flex: 0 0 auto !important; height: auto !important; min-height: 0 !important; overflow: visible !important; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-panel { display: grid !important; grid-template-rows: auto auto minmax(0,1fr) auto auto !important; height: auto !important; min-height: 0 !important; overflow: visible !important; padding: clamp(10px,1.2vw,18px) !important; gap: 10px !important; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-room-layout { grid-template-columns: minmax(190px,.72fr) minmax(0,1.9fr) minmax(205px,.76fr); grid-template-rows: minmax(0,1fr); min-height: 390px; height: auto; overflow: visible; gap: 10px; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-tool-rail,
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-detail-rail { display: flex; flex-direction: column; gap: 9px; min-width: 0; padding: 12px; color: #e0e8e2; background: #111d26; border-color: #35495a; border-radius: 9px; overflow: visible; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-tool-rail :is(button,select,input),
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-detail-rail :is(button,select,input) { max-width: 100%; min-width: 0; color: #e0eadf; background-color: #1c292e; border-color: #405159; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-collection-board { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); align-items: stretch; min-width: 0; min-height: 390px; padding: 10px; background: radial-gradient(ellipse at 50% -5%,#56789a 0,#1b2c42 43%,#111c2b 64%,#145034 65%,#0e3322 100%); border: 1px solid #465e77; border-radius: 9px; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-card { display: grid; grid-template-rows: minmax(0,1fr) auto; align-content: stretch; justify-items: center; min-width: 0; min-height: 0; padding: 10px 6px; background: #07111b50; border: 1px solid #ffffff25; border-radius: 8px; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-card-focused { border-color: #ebc254; box-shadow: 0 0 0 1px #ebc25435,0 8px 18px #05091266; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-shirt-illustration { width: min(100%,205px); height: auto; max-height: 245px; min-height: 0; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-variant-switcher { display: flex; flex-wrap: wrap; gap: 4px; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-variant-switcher button { min-height: 30px; padding: 5px 8px; color: #dce7e0; background: #202d32; border: 1px solid #44545a; border-radius: 5px; font-size: 9px; }
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-variant-switcher button.active { color: #172018; background: #ddef8a; border-color: #ddef8a; }
+.academy-workspace :is(.academy-age-group,.academy-roster-full,.academy-investment-full,.academy-candidate,.youth-player-card) { color: #e0e9df; background-color: #1b2822; border-color: #3b4d41; }
+.academy-workspace :is(.academy-age-group,.academy-roster-full,.academy-investment-full,.academy-candidate,.youth-player-card) :is(strong,h2,h3,h4,summary,span,label,p) { color: #e0e9df; }
+.academy-workspace :is(.academy-age-group,.academy-roster-full,.academy-investment-full,.academy-candidate,.youth-player-card) small { color: #a9b9ad; }
+.academy-workspace :is(button,select,input) { color: #e2ece2; background-color: #202e28; border-color: #44574a; }
+@media (max-width: 1100px) {
+  .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-room-layout { grid-template-columns: minmax(180px,.8fr) minmax(0,1.5fr); }
+  .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-detail-rail { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 700px) {
+  .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-room-layout { grid-template-columns: minmax(0,1fr); }
+  .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-collection-board { min-height: 270px; }
+  .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-card { min-height: 220px; }
+  .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-shirt-illustration { width: min(100%,125px); max-height: 180px; }
+  .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-detail-rail { display: flex; }
+}
+
 

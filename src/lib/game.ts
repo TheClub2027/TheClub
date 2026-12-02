@@ -179,9 +179,9 @@ export type ManagerPromise = { id: string; kind: ManagerPromiseKind; audience: "
 export type RelationshipMemoryEvent = { id: string; date: string; season: number; round: number; manager: string; clubId: string; subjectType: "Player" | "Board" | "Supporters"; subjectId?: string; subjectName: string; interaction: "Promise" | "Contract"; outcome: "Made" | "Kept" | "Broken" | "Accepted" | "Rejected"; trustDelta: number; detail: string };
 export type FootballStyle = "Possession" | "High press" | "Counter attack";
 export type TacticalPhasePlan = {
-  onBall: "Patient build-up" | "Quick combinations" | "Direct play";
-  transition: "Counter-press" | "Counter-attack" | "Regroup";
-  offBall: "High press" | "Mid block" | "Low block";
+  onBall: "Patient build-up" | "Quick combinations" | "Direct play" | "Play through the press" | "Overload the flanks" | "Switch play early";
+  transition: "Counter-press" | "Counter-attack" | "Regroup" | "Hold shape" | "Release quickly" | "Secure possession";
+  offBall: "High press" | "Mid block" | "Low block" | "Press on goal kicks" | "Force play wide" | "Protect the centre";
 };
 export const DEFAULT_TACTICAL_PHASE_PLAN: TacticalPhasePlan = { onBall: "Patient build-up", transition: "Regroup", offBall: "Mid block" };
 function tacticalPhasePlanForStyle(style: FootballStyle): TacticalPhasePlan {
@@ -190,9 +190,9 @@ function tacticalPhasePlanForStyle(style: FootballStyle): TacticalPhasePlan {
   return DEFAULT_TACTICAL_PHASE_PLAN;
 }
 export function normalizeTacticalPhasePlan(plan?: Partial<TacticalPhasePlan> | null): TacticalPhasePlan {
-  const onBall = ["Patient build-up", "Quick combinations", "Direct play"] as const;
-  const transition = ["Counter-press", "Counter-attack", "Regroup"] as const;
-  const offBall = ["High press", "Mid block", "Low block"] as const;
+  const onBall = ["Patient build-up", "Quick combinations", "Direct play", "Play through the press", "Overload the flanks", "Switch play early"] as const;
+  const transition = ["Counter-press", "Counter-attack", "Regroup", "Hold shape", "Release quickly", "Secure possession"] as const;
+  const offBall = ["High press", "Mid block", "Low block", "Press on goal kicks", "Force play wide", "Protect the centre"] as const;
   return {
     onBall: onBall.includes(plan?.onBall as (typeof onBall)[number]) ? plan!.onBall! : DEFAULT_TACTICAL_PHASE_PLAN.onBall,
     transition: transition.includes(plan?.transition as (typeof transition)[number]) ? plan!.transition! : DEFAULT_TACTICAL_PHASE_PLAN.transition,
@@ -6675,15 +6675,25 @@ function clubPower(career: Career, clubId: string, playersByClub?: Map<string, P
   const tempoFit = (passingTempo - 50) * 0.008;
   const widthFit = (attackingWidth - 50) * (formation === "3-5-2" || formation === "5-3-2" ? -0.006 : 0.008);
   const phasePlan = normalizeTacticalPhasePlan(managed ? career.tacticalPhasePlan : tactics.tacticalPhasePlan);
-  const phaseFit = (phasePlan.onBall === "Patient build-up" ? (style === "Possession" ? 0.3 : -0.08)
-      : phasePlan.onBall === "Quick combinations" ? (passingTempo >= 45 && passingTempo <= 75 ? 0.26 : -0.08)
-        : passingTempo >= 58 ? 0.3 : -0.08)
-      + (phasePlan.transition === "Counter-press" ? (pressingIntensity >= 62 ? 0.3 : -0.12)
-        : phasePlan.transition === "Counter-attack" ? (style === "Counter attack" ? 0.32 : -0.08)
-          : mentality !== "Attacking" ? 0.24 : -0.1)
-      + (phasePlan.offBall === "High press" ? (pressingIntensity >= 62 && defensiveLine >= 52 ? 0.28 : -0.12)
-        : phasePlan.offBall === "Mid block" ? (defensiveLine >= 35 && defensiveLine <= 72 ? 0.22 : -0.08)
-          : defensiveLine <= 48 ? 0.28 : -0.12);
+  const onBallFit = phasePlan.onBall === "Patient build-up" ? (style === "Possession" ? 0.3 : -0.08)
+    : phasePlan.onBall === "Quick combinations" ? (passingTempo >= 45 && passingTempo <= 75 ? 0.26 : -0.08)
+      : phasePlan.onBall === "Direct play" ? (passingTempo >= 58 ? 0.3 : -0.08)
+        : phasePlan.onBall === "Play through the press" ? ((passingTempo >= 42 && passingTempo <= 72 ? 0.16 : -0.08) + (selected.some((player) => (player.attributes?.passing ?? 50) >= 62) ? 0.13 : -0.1))
+          : phasePlan.onBall === "Overload the flanks" ? (attackingWidth >= 58 ? 0.27 : -0.07)
+            : (attackingWidth <= 64 && passingTempo >= 48 ? 0.19 : -0.08);
+  const transitionFit = phasePlan.transition === "Counter-press" ? (pressingIntensity >= 62 ? 0.3 : -0.12)
+    : phasePlan.transition === "Counter-attack" ? (style === "Counter attack" ? 0.32 : -0.08)
+      : phasePlan.transition === "Regroup" ? (mentality !== "Attacking" ? 0.24 : -0.1)
+        : phasePlan.transition === "Hold shape" ? (defensiveLine <= 66 ? 0.24 : -0.1)
+          : phasePlan.transition === "Release quickly" ? (passingTempo >= 55 ? 0.26 : -0.08)
+            : (style === "Possession" || mentality !== "Attacking" ? 0.22 : -0.08);
+  const offBallFit = phasePlan.offBall === "High press" ? (pressingIntensity >= 62 && defensiveLine >= 52 ? 0.28 : -0.12)
+    : phasePlan.offBall === "Mid block" ? (defensiveLine >= 35 && defensiveLine <= 72 ? 0.22 : -0.08)
+      : phasePlan.offBall === "Low block" ? (defensiveLine <= 48 ? 0.28 : -0.12)
+        : phasePlan.offBall === "Press on goal kicks" ? (pressingIntensity >= 58 ? 0.24 : -0.08)
+          : phasePlan.offBall === "Force play wide" ? (attackingWidth <= 72 ? 0.2 : -0.08)
+            : (defensiveLine <= 68 ? 0.23 : -0.1);
+  const phaseFit = onBallFit + transitionFit + offBallFit;
   const dna = club.dna ?? createClubDNA(club.id, club.name, club.reputation);
   const identityFit = dnaStyleFit(dna, style);
   const dnaTacticalBonus = (identityFit - 55) * 0.018;
@@ -7077,7 +7087,16 @@ export function getManagedMatchPlayerRatings(career: Career) {
   const fixture = live ? getCareerFixture(career, live.fixtureId) : null;
   if (!live || !fixture) return null;
   const playersFor = (clubId: string) => playersOnPitch(career, clubId, live.minute, live.plan)
-    .map((player) => ({ id: player.id, name: player.name, position: player.position, rating: Math.round((live.playerRatings?.[player.id] ?? 6.2) * 10) / 10 }));
+    .map((player) => ({
+      id: player.id,
+      name: player.name,
+      position: player.position,
+      rating: Math.round((live.playerRatings?.[player.id] ?? 6.2) * 10) / 10,
+      role: player.role ?? "",
+      pace: player.attributes?.pace ?? 58,
+      stamina: player.attributes?.stamina ?? 58,
+      condition: player.condition ?? 100,
+    }));
   return { home: playersFor(fixture.homeClubId), away: playersFor(fixture.awayClubId) };
 }
 
