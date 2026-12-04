@@ -1779,6 +1779,13 @@ a { color: inherit; }
 .profile-position-development-summary > strong[data-fit="workable"] { color: #e6c677; }
 .profile-position-development-summary > strong[data-fit="uphill"], .profile-position-development-summary > strong[data-fit="unsupported"] { color: #e29a82; }
 .profile-position-development-note { margin: 0; color: #9daea3; font-size: 10px; line-height: 1.5; }
+.profile-position-development-coach { display: grid; justify-items: start; gap: 7px; padding: 9px 10px; border: 1px solid #344a3e; border-radius: 8px; background: #18251f; }
+.profile-position-development-feedback { display: grid; gap: 3px; margin: 0; padding: 8px 10px; border-left: 2px solid #9fca81; background: #1c2a24; color: #c0d0c2; font-size: 10px; line-height: 1.45; }
+.profile-position-development-feedback strong { color: #a9d0a4; font: 8px var(--mono); letter-spacing: .1em; }
+.profile-position-development-feedback.feedback-guarded { border-color: #d3b260; }
+.profile-position-development-feedback.feedback-guarded strong { color: #e0ca88; }
+.profile-position-development-feedback.feedback-resistant { border-color: #cf7e69; }
+.profile-position-development-feedback.feedback-resistant strong { color: #db9b88; }
 .profile-position-development > .button { justify-self: start; }
 .profile-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
 .profile-section-heading .eyebrow { margin: 0 0 4px; color: #afc977; font-size: 9px; letter-spacing: .12em; }

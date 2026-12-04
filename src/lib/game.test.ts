@@ -160,6 +160,8 @@ import {
   getPlayerPositionPreferences,
   getPlayerPositionProficiency,
   getPositionConversionAssessment,
+  getCoachPositionConversionRecommendation,
+  getPositionConversionPlayerFeedback,
   runAIPositionDevelopmentWeek,
   getPlayerFootProfile,
   getPlayerTrainingOptions,
@@ -4528,11 +4530,16 @@ test("position versatility, retraining progress and player preferences survive s
   youthMidfielder.preferredFlank = "Right";
   youthMidfielder.preferredPositions = ["MID"];
   youthMidfielder.preferredRoles = ["Playmaker"];
+  youthMidfielder.attributes = { ...youthMidfielder.attributes!, defending: 82, tackling: 80, positioning: 82, pace: 78, stamina: 80, strength: 75, passing: 78, vision: 80, dribbling: 79, finishing: 78, shooting: 76, composure: 80, physical: 80 };
   const steadyConversion = getPositionConversionAssessment(youthMidfielder, "FWD", "Steady");
   const intensiveConversion = getPositionConversionAssessment(youthMidfielder, "FWD", "Intensive");
   assert.equal(getPlayerPositionProficiency(youthMidfielder, "FWD"), 58);
   assert.ok(intensiveConversion.progressPerMatchweek > steadyConversion.progressPerMatchweek, "workload choice changes the actual retraining rate");
   assert.ok(intensiveConversion.attributeFit >= 0 && intensiveConversion.proficiencyCeiling <= 82, "the conversion estimate uses attributes and keeps a bounded ceiling");
+  const coachRecommendation = getCoachPositionConversionRecommendation(youthMidfielder);
+  assert.ok(coachRecommendation && coachRecommendation.assessment.proficiencyCeiling >= 70, "the coach recommends a realistic role with a reachable standard");
+  assert.equal(getPositionConversionPlayerFeedback({ ...youthMidfielder, preferredPositions: ["FWD"], managerRapport: 82, professionalism: 88 }, "FWD", intensiveConversion).stance, "positive", "interest and trust make a player more receptive to conversion");
+  assert.equal(getPositionConversionPlayerFeedback({ ...youthMidfielder, managerRapport: 24 }, "FWD", intensiveConversion).stance, "resistant", "low rapport can make the player wary of a new role");
   assert.ok(!getPlayerTrainingOptions({ ...youthMidfielder, age: 13 }).some((option) => option.startsWith("Position: ")), "position conversion is not offered before age 14");
   assert.ok(getPlayerPositionPreferences(youthMidfielder).some((entry) => entry.position === "MID" && entry.preferred), "saved natural-position preference is visible in the profile");
   assert.ok(getPlayerRoleOptions(youthMidfielder).includes("Inside forward"), "a proficient secondary position unlocks its tactical roles");
@@ -4575,6 +4582,24 @@ test("position versatility, retraining progress and player preferences survive s
   const convertedPlayer = converted.players.find((player) => player.id === youthMidfielder.id)!;
   assert.equal(convertedPlayer.position, "FWD", "a player with proven proficiency can take the new primary position");
   assert.equal(getPlayerPositionProficiency(convertedPlayer, "MID"), 100, "the old primary position remains playable after conversion");
+});
+
+test("position conversion milestones send a player-linked inbox report with player feedback", () => {
+  const career = createCareer("Position Milestone Test", "WPR");
+  const player = career.players.find((candidate) => candidate.clubId === career.clubId && candidate.position === "MID" && candidate.age >= 16 && candidate.age < 18 && !career.lineup.includes(candidate.id))!;
+  player.trainingFocus = "Position: DEF";
+  player.positionTrainingIntensity = "Focused";
+  player.positionProficiency = { MID: 100, DEF: 39, FWD: 34 };
+  player.positionTrainingProgress = { DEF: 0.99 };
+  player.managerRapport = 22;
+  player.attributes = { ...player.attributes!, defending: 90, tackling: 88, positioning: 86, stamina: 78, strength: 76, passing: 61, physical: 79 };
+
+  const progressed = playMatchday(career, 6_201);
+  const milestone = getManagerInbox(progressed).find((message) => message.id.includes(`-${player.id}-DEF-40`));
+  assert.ok(milestone, "crossing the 40-point threshold creates an inbox report");
+  assert.equal(milestone.category, "Training");
+  assert.ok(milestone.references?.some((reference) => reference.kind === "player" && reference.id === player.id), "the report links back to the player's profile");
+  assert.match(milestone.body, /trust|player is|player likes/i, "the coaching report includes the player's view of the plan");
 });
 
 test("AI clubs select and progress one attribute-led position conversion at a time", () => {

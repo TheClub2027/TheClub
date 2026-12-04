@@ -533,6 +533,78 @@ export function getPositionConversionAssessment(
   } as const;
 }
 
+export function getCoachPositionConversionRecommendation(player: Player, trainingEnvironment = 1) {
+  if (player.position === "GK" || player.age < 14 || player.age >= 36 || player.retired) return null;
+  const candidates = (["DEF", "MID", "FWD"] as const)
+    .filter((target) => target !== player.position && getPlayerPositionProficiency(player, target) < 78)
+    .map((target) => {
+      const assessment = getPositionConversionAssessment(player, target, "Focused", trainingEnvironment);
+      const preference = player.preferredPositions?.includes(target) ? 8 : 0;
+      const rolePreference = player.preferredRoles?.some((role) => ROLE_POSITIONS[role] === target) ? 3 : 0;
+      return { target, assessment, score: assessment.attributeFit + preference + rolePreference - assessment.currentProficiency * .08 };
+    })
+    .filter((candidate) => candidate.assessment.proficiencyCeiling >= 70)
+    .sort((first, second) => second.score - first.score || first.target.localeCompare(second.target));
+  return candidates[0] ?? null;
+}
+
+export function getPositionConversionPlayerFeedback(player: Player, target: Position, assessment = getPositionConversionAssessment(player, target)) {
+  const rapport = player.managerRapport ?? 55;
+  const professionalism = player.professionalism ?? professionalismForPlayer(player.id, player.personality);
+  const preference = player.preferredPositions?.includes(target) ?? false;
+  const resistant = rapport < 38 || (player.personality === "Ambitious" && assessment.fitBand === "Uphill") || professionalism < 38;
+  if (resistant) {
+    return {
+      stance: "resistant" as const,
+      message: preference
+        ? "The player likes this role but is wary of the current plan and wants a clear explanation of the route into the side."
+        : "The player is hesitant about the change. Low trust or a difficult attribute fit may slow progress until the plan is discussed.",
+    };
+  }
+  if (preference || (rapport >= 70 && (player.personality === "Professional" || player.personality === "Team-first" || player.personality === "Natural leader"))) {
+    return { stance: "positive" as const, message: "The player is receptive to this role and believes regular practice can make it a useful part of their game." };
+  }
+  if (assessment.fitBand === "Strong" && player.personality === "Ambitious") {
+    return { stance: "positive" as const, message: "The player sees a chance to add another route into the first team and is keen to test the role." };
+  }
+  return { stance: "guarded" as const, message: "The player is willing to try the role but wants match opportunities to judge whether the change suits them." };
+}
+
+function positionConversionBuyIn(player: Player, target: Position, assessment: ReturnType<typeof getPositionConversionAssessment>) {
+  const rapport = player.managerRapport ?? 55;
+  const professionalism = player.professionalism ?? professionalismForPlayer(player.id, player.personality);
+  const preference = player.preferredPositions?.includes(target) ? .045 : 0;
+  const personality = player.personality === "Professional" || player.personality === "Team-first" ? .025 : player.personality === "Ambitious" && assessment.fitBand === "Uphill" ? -.035 : 0;
+  const fitAdjustment = assessment.fitBand === "Uphill" ? -.035 : assessment.fitBand === "Strong" ? .02 : 0;
+  return Math.max(.78, Math.min(1.12, .94 + (rapport - 55) * .0022 + (professionalism - 60) * .001 + preference + personality + fitAdjustment));
+}
+
+function reportPositionConversionMilestones(career: Career, player: Player, target: Position, before: number, after: number, assessment: ReturnType<typeof getPositionConversionAssessment>) {
+  if (player.clubId !== career.clubId || after <= before) return;
+  for (const milestone of [40, 55, 70]) {
+    if (before >= milestone || after < milestone) continue;
+    const id = `position-progress-s${career.season}-r${career.round}-${player.id}-${target}-${milestone}`;
+    if (career.news.some((item) => item.id === id)) continue;
+    const feedback = getPositionConversionPlayerFeedback(player, target, assessment);
+    const stage = milestone === 70 ? "a reliable playing level" : milestone === 55 ? "a workable level" : "early familiarity";
+    const briefing: NewsItem = {
+      id,
+      date: dateLabel(career.calendarDate ?? "Today"),
+      headline: `${player.name} reaches ${target} training milestone`,
+      body: `The coaching staff report that ${player.name} has reached ${milestone} positional proficiency in ${target}, building ${stage}. ${feedback.message} Current attributes suggest a ceiling near ${assessment.proficiencyCeiling}; this remains a coach's estimate, not a guaranteed first-team role.`,
+      type: "club",
+      source: "Coaching notebook",
+      inboxCategory: "Training",
+      inboxRoute: "squad",
+      inboxPriority: "Update",
+      relatedPlayerIds: [player.id],
+      relatedClubIds: [career.clubId],
+    };
+    career.managerDailyBriefings = [...(career.managerDailyBriefings ?? []), briefing].slice(-180);
+    career.news.unshift(briefing);
+  }
+}
+
 export function getPositionTrainingEnvironment(career: Career, player: Player) {
   const club = career.clubs.find((item) => item.id === player.clubId);
   if (!club) return 1;
@@ -8657,7 +8729,7 @@ export function runAIPositionDevelopmentWeek(career: Career, clubId: string, ros
   if (!target || target === "GK" || target === active.position || active.age >= 36 || (active.injuryWeeksRemaining ?? 0) > 0) return;
   const intensity = active.positionTrainingIntensity ?? "Focused";
   const assessment = getPositionConversionAssessment(active, target, intensity, getPositionTrainingEnvironment(career, active));
-  const progress = (active.positionTrainingProgress?.[target] ?? 0) + assessment.progressPerMatchweek * (startingPlayerIds.includes(active.id) ? 1.12 : 0.95);
+  const progress = (active.positionTrainingProgress?.[target] ?? 0) + assessment.progressPerMatchweek * (startingPlayerIds.includes(active.id) ? 1.12 : 0.95) * positionConversionBuyIn(active, target, assessment);
   const gained = Math.floor(progress);
   active.positionProficiency ??= {};
   if (gained > 0) active.positionProficiency[target] = Math.min(assessment.proficiencyCeiling, assessment.currentProficiency + gained);
@@ -9062,7 +9134,7 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
         * (0.9 + (player.professionalism ?? professionalismForPlayer(player.id, player.personality)) / 500);
       const assessment = getPositionConversionAssessment(player, retrainingPosition, trainingIntensity, trainingEnvironment);
       const current = assessment.currentProficiency;
-      const progress = (player.positionTrainingProgress?.[retrainingPosition] ?? 0) + assessment.progressPerMatchweek;
+      const progress = (player.positionTrainingProgress?.[retrainingPosition] ?? 0) + assessment.progressPerMatchweek * positionConversionBuyIn(player, retrainingPosition, assessment);
       const gained = Math.floor(progress);
       if (gained > 0) {
         player.positionProficiency ??= {};
@@ -9070,6 +9142,7 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
       }
       player.positionTrainingProgress ??= {};
       player.positionTrainingProgress[retrainingPosition] = getPlayerPositionProficiency(player, retrainingPosition) >= assessment.proficiencyCeiling ? 0 : progress - gained;
+      reportPositionConversionMilestones(next, player, retrainingPosition, current, getPlayerPositionProficiency(player, retrainingPosition), assessment);
     }
     const technicalPlan = ["Technical", "Tactical", "Physical", "Finishing", "Goalkeeping", "Fundamentals"].includes(player.trainingFocus);
     const academyDirector = responsibilityAbility(next, "academyDevelopment");
