@@ -43,6 +43,8 @@ export type StaffMember = {
   experience: number;
   ability: number;
   wage: number;
+  /** Kept on the save once a career decision affects this person's morale. */
+  morale?: number;
   focus: string;
   professionalQualifications?: StaffProfessionalQualification[];
   clubId: string | null;

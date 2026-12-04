@@ -24,6 +24,7 @@ import {
   chooseAIManagerTeamTalk,
   CLUB_BADGE_SHAPES,
   commissionStaffCourse,
+  resolveStaffCareerRequest,
   getClubProfessionalStandards,
   getManagerProfessionalDevelopmentId,
   getStaffCourseOptions,
@@ -2666,6 +2667,34 @@ test("AI clubs invest in staff qualifications when their finances and football s
   assert.ok(advanced.clubs.some((club) => club.id !== managedClubId && club.balance < (startingBalances.get(club.id) ?? club.balance)), "course fees are paid by the AI club that approved the investment");
   assert.ok(advanced.clubs.some((club) => club.id !== managedClubId && club.staff?.some((person) => (person.professionalQualifications?.length ?? 0) > 0)), "passed qualifications persist on AI staff and can affect later club development");
   assert.equal(career.staffCourseApplications, undefined, "advancing time keeps the source save unchanged");
+});
+
+test("staff can raise a pay review and the manager can approve, defer or decline it without mutating an earlier save", () => {
+  const career = createCareer("Riley Shaw", "WPR");
+  career.id = "staff-pay-review-regression";
+  career.calendarDate = "2026-07-25";
+  const club = getClub(career);
+  club.balance = 10_000_000;
+  club.wageBudget = Math.max(club.wageBudget, 100_000);
+  const candidate = club.staff!.find((person) => person.role === "First-Team Coach")!;
+  candidate.ability = 96;
+  candidate.experience = 18;
+  candidate.wage = 500;
+  candidate.professionalQualifications = [{ courseId: "foundation-coaching", title: "Foundation Coaching Certificate", focus: "Coaching", completedDate: "01 Jul", attempt: 1 }];
+
+  const advanced = advanceCareerDays(career, 10);
+  const request = advanced.staffCareerRequests?.find((item) => item.staffId === candidate.id && item.status === "Awaiting manager");
+  assert.ok(request, "a qualified, materially underpaid staff member can ask for a contract review");
+  const approved = resolveStaffCareerRequest(advanced, request.id, "Approve");
+  assert.notEqual(approved, advanced);
+  assert.equal(getClub(approved).staff!.find((person) => person.id === candidate.id)!.wage, request.requestedWeeklyWage);
+  assert.equal(advanced.staffCareerRequests?.find((item) => item.id === request.id)?.status, "Awaiting manager", "resolving a request preserves the previous save snapshot");
+
+  const deferred = resolveStaffCareerRequest(advanced, request.id, "Defer");
+  assert.equal(deferred.staffCareerRequests?.find((item) => item.id === request.id)?.status, "Deferred");
+  const declined = resolveStaffCareerRequest(advanced, request.id, "Decline");
+  assert.equal(declined.staffCareerRequests?.find((item) => item.id === request.id)?.status, "Declined");
+  assert.ok(getClub(declined).staff!.find((person) => person.id === candidate.id)!.morale! < (candidate.morale ?? 65), "a refusal affects morale without causing an automatic departure");
 });
 
 test("the manager can earn professional qualifications that improve their match preparation", () => {

@@ -2,7 +2,7 @@
 
 import { useDeferredValue, useMemo, useState } from "react";
 import { BriefcaseBusiness, Check, Crown, Search, Shield, Users } from "lucide-react";
-import { CLUB_PROJECT_BLUEPRINTS, commissionStaffCourse, formatMoney, getClub, getClubProjectProgress, getClubResponsibilities, getCurrentBoardAgenda, getManagerProfessionalDevelopmentId, getStaffCourseOptions, hireStaff, proposeClubProject, releaseStaff, resolveBoardAgenda, setClubResponsibility, STAFF_DEVELOPMENT_COURSES } from "@/lib/game";
+import { CLUB_PROJECT_BLUEPRINTS, commissionStaffCourse, formatMoney, getClub, getClubProjectProgress, getClubResponsibilities, getCurrentBoardAgenda, getManagerProfessionalDevelopmentId, getStaffCourseOptions, hireStaff, proposeClubProject, releaseStaff, resolveBoardAgenda, resolveStaffCareerRequest, setClubResponsibility, STAFF_DEVELOPMENT_COURSES } from "@/lib/game";
 import type { Career } from "@/lib/game";
 import type { BoardAgendaChoiceId, ClubProjectKind, ResponsibilityArea } from "@/lib/game";
 import { countWorldStaff, searchWorldStaff, STAFF_ROLES } from "@/lib/world-staff-database";
@@ -12,7 +12,7 @@ import type { StaffMember, StaffRole } from "@/lib/world-staff-database";
 type Props = { career: Career; setCareer: (career: Career) => void };
 
 export default function StaffManagement({ career, setCareer }: Props) {
-  const [workspace, setWorkspace] = useState<"responsibilities" | "projects" | "agenda" | "board" | "football" | "development" | "directory">("responsibilities");
+  const [workspace, setWorkspace] = useState<"responsibilities" | "projects" | "agenda" | "board" | "football" | "development" | "career" | "directory">("responsibilities");
   const [developmentStaffId, setDevelopmentStaffId] = useState("");
   const [query, setQuery] = useState("");
   const [role, setRole] = useState<StaffRole | "All roles">("All roles");
@@ -34,6 +34,7 @@ export default function StaffManagement({ career, setCareer }: Props) {
   const isManagerDevelopment = developmentStaff.id === managerCourseId;
   const courseOptions = developmentStaff ? getStaffCourseOptions(career, developmentStaff.id) : [];
   const staffCourseHistory = (career.staffCourseApplications ?? []).filter((application) => application.clubId === club.id && (application.staffId === managerCourseId || clubStaff.some((person) => person.id === application.staffId))).sort((first, second) => second.submittedDate.localeCompare(first.submittedDate));
+  const staffCareerRequests = (career.staffCareerRequests ?? []).filter((request) => request.clubId === club.id).sort((first, second) => second.date.localeCompare(first.date));
   const board = club.board ?? [];
   const responsibilities = getClubResponsibilities(career);
   const boardAgenda = getCurrentBoardAgenda(career);
@@ -73,6 +74,12 @@ export default function StaffManagement({ career, setCareer }: Props) {
     setCareer(next);
     setNotice("Course application sent to the board. It will be reviewed in three game days.");
   };
+  const decideStaffRequest = (requestId: string, decision: "Approve" | "Decline" | "Defer") => {
+    const next = resolveStaffCareerRequest(career, requestId, decision);
+    if (next === career) { setNotice(decision === "Approve" ? "The requested wage would exceed the club's available cash or staff budget." : "That request has already been resolved."); return; }
+    setCareer(next);
+    setNotice(decision === "Approve" ? "The pay review is approved and the new weekly wage is saved." : decision === "Decline" ? "The request is declined and the conversation is recorded." : "The discussion is deferred for 90 game days.");
+  };
   const project = club.project;
   const projectMetric = project?.kind === "league" ? `${project.current} / ${project.target} finishes`
     : project?.kind === "academy" ? `Level ${project.current} / ${project.target}`
@@ -95,7 +102,7 @@ export default function StaffManagement({ career, setCareer }: Props) {
     <div className="section-heading"><div><p className="eyebrow">PEOPLE & FOOTBALL OPERATIONS</p><h1>Staff & board</h1><p className="muted section-detail">Recruit football expertise and shape the leadership around {club.name}.</p></div><span className="people-club-tag"><Shield size={15} /> {club.name}</span></div>
     <div className="people-metrics"><article><Users size={17} /><span><strong>{worldCounts.total.toLocaleString("en-GB")}</strong><small>FICTIONAL STAFF DATABASE</small></span></article><article><BriefcaseBusiness size={17} /><span><strong>{worldCounts.atClub.toLocaleString("en-GB")}</strong><small>EMPLOYED WORLDWIDE</small></span></article><article><Search size={17} /><span><strong>{worldCounts.available.toLocaleString("en-GB")}</strong><small>AVAILABLE TO APPROACH</small></span></article><article><Crown size={17} /><span><strong>{club.boardTrust}%</strong><small>BOARD TRUST</small></span></article></div>
     {notice && <div className="inline-notice"><Check size={15} />{notice}<button onClick={() => setNotice("")}>Dismiss</button></div>}
-    <nav className="compact-workspace-tabs people-workspace-tabs" aria-label="Staff and board workspaces">{([["responsibilities", "Responsibilities"], ["projects", "Club projects"], ["agenda", "Board agenda"], ["board", "Board members"], ["football", "Football staff"], ["development", "Professional development"], ["directory", "Staff directory"]] as const).map(([id, label]) => <button key={id} type="button" className={workspace === id ? "active" : ""} aria-pressed={workspace === id} onClick={() => setWorkspace(id)}>{label}</button>)}</nav>
+    <nav className="compact-workspace-tabs people-workspace-tabs" aria-label="Staff and board workspaces">{([["responsibilities", "Responsibilities"], ["projects", "Club projects"], ["agenda", "Board agenda"], ["board", "Board members"], ["football", "Football staff"], ["development", "Professional development"], ["career", "Career requests"], ["directory", "Staff directory"]] as const).map(([id, label]) => <button key={id} type="button" className={workspace === id ? "active" : ""} aria-pressed={workspace === id} onClick={() => setWorkspace(id)}>{label}</button>)}</nav>
     <div className={`people-workspace-panel people-workspace-${workspace}`}>
     {workspace === "responsibilities" && <>
     <section className="panel people-panel responsibilities-panel"><div className="people-section-heading"><div><p className="eyebrow">DELEGATION & AUTHORITY</p><h2>Club responsibilities</h2></div><span>Staff ability improves their area · extra duties reduce focus</span></div><p className="responsibilities-intro">Choose who leads each operation. Their experience feeds directly into match preparation, player development, scouting, sponsor negotiations and supporter confidence.</p><div className="responsibility-grid">{responsibilities.map((item) => <article className="responsibility-card" key={item.id}>
@@ -141,6 +148,20 @@ export default function StaffManagement({ career, setCareer }: Props) {
         </article>)}</div>
         <div className="staff-course-history"><div className="people-section-heading"><div><p className="eyebrow">COURSE RECORD</p><h3>Applications and progress</h3></div><span>{staffCourseHistory.length} recorded</span></div>{staffCourseHistory.slice(0, 8).map((application) => { const course = STAFF_DEVELOPMENT_COURSES.find((item) => item.id === application.courseId); const participantName = application.staffId === managerCourseId ? career.manager : clubStaff.find((person) => person.id === application.staffId)?.name ?? "Former staff member"; return <article key={application.id}><div><strong>{participantName}</strong><span>{course?.title ?? application.courseId}</span></div><b className={`staff-course-status status-${application.status.toLowerCase().replaceAll(" ", "-")}`}>{application.status}</b><small>{application.status === "Awaiting board" ? `Board decision due ${application.decisionDate}` : application.status === "In progress" ? `Assessment due ${application.completionDate}` : application.outcomeReason}</small></article>; })}{!staffCourseHistory.length && <p className="people-empty">No course requests have been made. Choose a course above to begin.</p>}</div>
       </> : <p className="people-empty">No football staff are currently employed at this club.</p>}
+    </section>}
+    {workspace === "career" && <section className="panel people-panel staff-development-workspace">
+      <div className="people-section-heading"><div><p className="eyebrow">RETENTION & STAFF CAREERS</p><h2>Career requests</h2></div><span>{staffCareerRequests.filter((request) => request.status === "Awaiting manager").length} need a decision</span></div>
+      <p className="staff-development-intro">Experienced staff can ask for a contract review when their pay falls behind their role and contribution. Check the wage commitment against the club budget, then approve, defer or decline with the relationship in mind.</p>
+      <div className="staff-course-history">{staffCareerRequests.map((request) => {
+        const person = clubStaff.find((member) => member.id === request.staffId);
+        const currentWage = person?.wage ?? 0;
+        return <article key={request.id}>
+          <div><strong>{person?.name ?? "Former staff member"}</strong><span>{request.kind} · {request.date}</span></div>
+          <b className={`staff-course-status status-${request.status.toLowerCase().replaceAll(" ", "-")}`}>{request.status}</b>
+          <small>{request.reason} Current {formatMoney(currentWage, true)}/wk · requested {formatMoney(request.requestedWeeklyWage, true)}/wk{request.response ? ` · ${request.response}` : ""}</small>
+          {request.status === "Awaiting manager" && <div className="staff-career-actions"><button type="button" className="button button-primary button-small" onClick={() => decideStaffRequest(request.id, "Approve")}>Approve</button><button type="button" className="button button-secondary button-small" onClick={() => decideStaffRequest(request.id, "Defer")}>Defer 90 days</button><button type="button" className="button button-secondary button-small" onClick={() => decideStaffRequest(request.id, "Decline")}>Decline</button></div>}
+        </article>;
+      })}{!staffCareerRequests.length && <p className="people-empty">No staff contract discussions are open. A request appears here when a proven team member asks the club to review their pay.</p>}</div>
     </section>}
     {workspace === "directory" && <>
     <section className="panel people-panel people-database"><div className="people-section-heading"><div><p className="eyebrow">WORLD STAFF DIRECTORY</p><h2>Find your next appointment</h2></div><span>{results.total.toLocaleString("en-GB")} matches</span></div>

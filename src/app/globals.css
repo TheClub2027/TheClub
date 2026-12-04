@@ -6967,6 +6967,7 @@ html, body { height: auto; min-height: 100%; overflow-x: hidden; overflow-y: aut
 .staff-course-history > article > div { display:grid; gap:1px; }
 .staff-course-history > article strong { font-size:9px; }
 .staff-course-history > article span,.staff-course-history > article small { color:var(--muted); font-size:8px; }
+.staff-career-actions { grid-column:1 / -1; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:5px; }
 .staff-course-status { color:var(--teal-bright); font-size:8px; }
 .staff-course-status.status-declined,.staff-course-status.status-failed,.staff-course-status.status-withdrawn { color:var(--red); }
 .compact-theme .staff-development-intro p { font-size:8px; }
@@ -6985,6 +6986,7 @@ html, body { height: auto; min-height: 100%; overflow-x: hidden; overflow-y: aut
 .compact-theme .staff-course-history > article { padding:3px 5px; }
 .compact-theme .staff-course-history > article strong { font-size:8px; }
 .compact-theme .staff-course-history > article span,.compact-theme .staff-course-history > article small { font-size:7px; }
+.compact-theme .staff-career-actions { gap:3px; }
 @media (max-width:760px) {
   .staff-development-intro { grid-template-columns:minmax(0,1fr); }
   .staff-course-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
