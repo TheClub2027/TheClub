@@ -133,6 +133,8 @@ import {
   getClubSeasonDocumentary,
   getClub,
   getClubMatchStrength,
+  getMatchFormationPoints,
+  getMatchShapeMetrics,
   getAIManagerStartingXI,
   getCurrentLeague,
   getActivePlayerLoans,
@@ -1332,7 +1334,7 @@ test("named career branches preserve an independent snapshot and record their ti
   assert.equal(nested.timelineOrigin?.careerId, branch.id, "a nested branch records its immediate parent");
   assert.equal(branchCareerTimeline(source, "   "), null, "blank names are rejected");
   const restored = normalizeCareer(JSON.parse(JSON.stringify(branch)) as typeof branch);
-  assert.equal(restored.schemaVersion, 51);
+  assert.equal(restored.schemaVersion, 52);
   assert.equal(restored.saveName, "The Rebuild");
   assert.deepEqual(restored.timelineOrigin, branch.timelineOrigin);
   const branchSummary = summarizeCareerSave(restored, "2026-11-23T12:00:00.000Z");
@@ -2430,7 +2432,7 @@ test("career migration removes mentorship links to staff who are no longer at th
   assert.equal(migratedApprentice.mentorStaffId, undefined);
   assert.equal(migratedApprentice.mentorshipProgress, undefined);
   assert.equal(migratedApprentice.mentorshipIdea, undefined);
-  assert.equal(restored.schemaVersion, 51);
+  assert.equal(restored.schemaVersion, 52);
 });
 
 test("all generated world player portraits have their own render identity", () => {
@@ -2560,7 +2562,7 @@ test("academy intake can carry a senior player's football family into a saved yo
   const restoredParent = savedAndLoaded.players.find((player) => player.id === parent.id)!;
   assert.equal(restoredChild.parentPlayerId, parent.id);
   assert.ok(restoredParent.childrenPlayerIds?.includes(restoredChild.id), "the parent and academy player remain linked after save migration");
-  assert.equal(savedAndLoaded.schemaVersion, 51);
+  assert.equal(savedAndLoaded.schemaVersion, 52);
 });
 
 test("currency and pitch-unit settings change the displayed values", () => {
@@ -2753,18 +2755,62 @@ test("full-management plans apply like-for-like substitutions, minutes and half-
   assert.equal(after.players.find((player) => player.id === substitutionPair.incoming.id)?.seasonStats?.appearances, 1);
 });
 
+test("defensive compactness and width produce measurable team-shape changes", () => {
+  const compact = getMatchShapeMetrics("4-3-3", true, { phase: "Out of possession", defensiveCompactness: 92, defensiveLine: 50 });
+  const stretched = getMatchShapeMetrics("4-3-3", true, { phase: "Out of possession", defensiveCompactness: 8, defensiveLine: 50 });
+  assert.ok(compact.blockWidthMeters < stretched.blockWidthMeters, "a compact block visibly closes its width");
+  assert.ok(compact.averageLineGapMeters < stretched.averageLineGapMeters, "a compact block reduces the measured gaps between lines");
+
+  const narrowAttack = getMatchShapeMetrics("4-3-3", true, { phase: "In possession", attackingWidth: 12 });
+  const wideAttack = getMatchShapeMetrics("4-3-3", true, { phase: "In possession", attackingWidth: 88 });
+  assert.ok(wideAttack.blockWidthMeters > narrowAttack.blockWidthMeters, "attacking width stretches the shape with the ball");
+
+  const homePoints = getMatchFormationPoints("4-3-3", true, { phase: "Out of possession", defensiveCompactness: 70 });
+  const awayPoints = getMatchFormationPoints("4-3-3", false, { phase: "Out of possession", defensiveCompactness: 70 });
+  assert.deepEqual(awayPoints.map((point) => point.x), homePoints.map((point) => 100 - point.x), "the away shape mirrors the home shape along the pitch");
+
+  const career = createCareer("Morgan Lee", "EMT");
+  career.tacticalPhasePlan = { onBall: "Patient build-up", transition: "Regroup", offBall: "Protect the centre" };
+  const compactPlan = { ...career, defensiveCompactness: 82 };
+  const loosePlan = { ...career, defensiveCompactness: 8 };
+  assert.ok(getClubMatchStrength(compactPlan, career.clubId) > getClubMatchStrength(loosePlan, career.clubId), "compactness should fit the selected defensive plan");
+
+  const sequenceAgainst = (defensiveCompactness: number) => {
+    const candidate = structuredClone(career);
+    const fixture = candidate.fixtures.find((item) => item.round === candidate.round && [item.homeClubId, item.awayClubId].includes(candidate.clubId))!;
+    const opponentId = fixture.homeClubId === candidate.clubId ? fixture.awayClubId : fixture.homeClubId;
+    const opponent = candidate.clubs.find((club) => club.id === opponentId)!;
+    opponent.aiTactics!.defensiveCompactness = defensiveCompactness;
+    return advanceManagedMatch(startManagedMatch(candidate, { substitutions: [], secondHalfDirective: "Balanced" }, 773_402));
+  };
+  const highBlock = sequenceAgainst(92).activeMatch?.playSequence ?? [];
+  const lowBlock = sequenceAgainst(8).activeMatch?.playSequence ?? [];
+  const lateralDistance = (actions: LiveMatchAction[]) => {
+    const userAdvances = actions.filter((action) => action.clubId === career.clubId && action.type !== "shot");
+    return userAdvances.reduce((sum, action) => sum + Math.abs(action.targetY - 32), 0) / Math.max(1, userAdvances.length);
+  };
+  assert.ok(lateralDistance(highBlock) > lateralDistance(lowBlock), "a compact opposing block pushes simulated attacking moves farther from the central lane");
+
+  const oldSave = structuredClone(career);
+  Reflect.deleteProperty(oldSave, "defensiveCompactness");
+  const restored = normalizeCareer(oldSave);
+  assert.equal(restored.defensiveCompactness, 55, "older careers receive a balanced compactness default");
+  assert.equal(restored.schemaVersion, 52);
+});
+
 test("live tactical changes are saved to the match record and direct attacking play into the chosen lane", () => {
   const career = createCareer("Morgan Lee", "EMT");
   const plan = { substitutions: [], secondHalfDirective: "Balanced" as const };
   const opening = startManagedMatch(career, plan, 351702);
   assert.equal(opening.activeMatch?.plan.attackingFocus, "Middle", "older or default plans begin with a central attacking focus");
-  const right = applyLiveMatchTactics(opening, { attackingFocus: "Right", style: "High press", mentality: "Attacking", pressingIntensity: 124, defensiveLine: 72, passingTempo: 65, attackingWidth: 80 });
+  const right = applyLiveMatchTactics(opening, { attackingFocus: "Right", style: "High press", mentality: "Attacking", pressingIntensity: 124, defensiveLine: 72, passingTempo: 65, attackingWidth: 80, defensiveCompactness: 124 });
   assert.notEqual(right, opening);
   assert.equal(right.activeMatch?.plan.attackingFocus, "Right");
   assert.equal(right.style, "High press");
   assert.equal(right.mentality, "Attacking");
   assert.equal(right.pressingIntensity, 100, "live tactical sliders clamp to the supported 0–100 range");
   assert.equal(right.defensiveLine, 72);
+  assert.equal(right.defensiveCompactness, 100, "live compactness is bounded to the supported 0–100 range");
   assert.ok(right.activeMatch?.events.some((event) => event.type === "tactical-change" && event.description.includes("right channel")));
 
   const left = applyLiveMatchTactics(opening, { attackingFocus: "Left" });
@@ -3324,7 +3370,7 @@ test("supporter generations grow locally and move young fans into the regular cr
   assert.ok(groups.heritage.averageAge > 64, "the older supporter cohort ages with the calendar");
   const restored = normalizeCareer(JSON.parse(JSON.stringify(next)) as typeof next);
   assert.deepEqual(getClub(restored).supporterGroups, evolved.supporterGroups, "fan cohorts and aging survive career saves");
-  assert.equal(restored.schemaVersion, 51);
+  assert.equal(restored.schemaVersion, 52);
 });
 
 test("legacy saves receive a seeded supporter base and sustainable ticket price", () => {
@@ -3386,7 +3432,7 @@ test("ownership careers begin with a priced controlling stake and separate capit
   assert.equal(career.manager, club.staff?.find((person) => person.role === "First-Team Manager")?.name, "an owner career appoints an in-world manager");
   const restored = normalizeCareer(JSON.parse(JSON.stringify(career)) as typeof career);
   assert.deepEqual(restored.ownershipCareer, ownership, "ownership portfolio state survives save normalization");
-  assert.equal(restored.schemaVersion, 51);
+  assert.equal(restored.schemaVersion, 52);
 });
 
 test("owners can acquire clubs, invest capital, set manager mandates and sell holdings", () => {
@@ -4413,7 +4459,7 @@ test("tactical partnerships combine shared minutes and role fit, persist across 
 
   const savedAndLoaded = normalizeCareer(JSON.parse(JSON.stringify(career)) as typeof career);
   assert.deepEqual(savedAndLoaded.playerPairChemistry, career.playerPairChemistry, "pair evidence survives a save/load cycle");
-  assert.equal(savedAndLoaded.schemaVersion, 51);
+  assert.equal(savedAndLoaded.schemaVersion, 52);
   const afterMatch = playMatchday(savedAndLoaded, 73_821);
   const updatedPair = afterMatch.playerPairChemistry?.find((pair) => pair.playerAId === playerAId && pair.playerBId === playerBId);
   assert.ok(updatedPair && updatedPair.sharedMinutes > 1_800, "players who share a match build pairing experience");
@@ -4449,7 +4495,7 @@ test("individual tactical instructions are position-safe, learned through match 
   assert.ok(getPlayerInstructionAssessment(played, defender.id).familiarity > 42, "match minutes improve understanding of an individual instruction");
   const restored = normalizeCareer(JSON.parse(JSON.stringify(played)) as typeof played);
   assert.deepEqual(restored.individualInstructions?.[defender.id], played.individualInstructions?.[defender.id], "instruction and understanding survive save/load");
-  assert.equal(restored.schemaVersion, 51);
+  assert.equal(restored.schemaVersion, 52);
   assert.equal(getPlayerInstructionMatchImpact({ ...restored, individualInstructions: { [defender.id]: { instruction: "Step into midfield", familiarity: 900 } } }, defender.id) <= 0.42, true, "instruction impact is capped");
   assert.ok(balanced.fit >= 50);
 });
@@ -4468,6 +4514,7 @@ test("saved tactical systems restore the full plan, safely replace unavailable s
   prepared.defensiveLine = 69;
   prepared.passingTempo = 74;
   prepared.attackingWidth = 63;
+  prepared.defensiveCompactness = 87;
   prepared.tacticalPhasePlan = { onBall: "Play through the press", transition: "Release quickly", offBall: "Protect the centre" };
   prepared.tacticalFamiliarity = 77;
   prepared.playerPositions = { [`In possession|${positionedPlayer.id}`]: { x: 243, y: 419 } };
@@ -4479,6 +4526,7 @@ test("saved tactical systems restore the full plan, safely replace unavailable s
   assert.equal(system.playerRoleFamiliarity[defender.id], 47);
   assert.equal(system.individualInstructions[defender.id].instruction, "Step into midfield");
   assert.equal(system.setPiecePlan.cornerRoutine, "Far-post overload");
+  assert.equal(system.defensiveCompactness, 87);
   assert.deepEqual(system.tacticalPhasePlan, { onBall: "Play through the press", transition: "Release quickly", offBall: "Protect the centre" });
 
   const manualEdits = structuredClone(saved);
@@ -4498,6 +4546,7 @@ test("saved tactical systems restore the full plan, safely replace unavailable s
   assert.equal(loaded.defensiveLine, 69);
   assert.equal(loaded.passingTempo, 74);
   assert.equal(loaded.attackingWidth, 63);
+  assert.equal(loaded.defensiveCompactness, 87);
   assert.deepEqual(loaded.tacticalPhasePlan, { onBall: "Play through the press", transition: "Release quickly", offBall: "Protect the centre" });
   assert.equal(loaded.tacticalFamiliarity, 77);
   assert.equal(loaded.lineup.length, 11);
@@ -4518,7 +4567,7 @@ test("saved tactical systems restore the full plan, safely replace unavailable s
   assert.equal(updated.tacticalSystems![0].name, "Press and pin v2");
   const normalized = normalizeCareer(JSON.parse(JSON.stringify(updated)) as typeof updated);
   assert.equal(normalized.tacticalSystems!.length, 8);
-  assert.equal(normalized.schemaVersion, 51);
+  assert.equal(normalized.schemaVersion, 52);
   const deleted = deleteTacticalSystem({ ...normalized, activeTacticalSystemId: normalized.tacticalSystems![0].id }, normalized.tacticalSystems![0].id);
   assert.equal(deleted.tacticalSystems!.length, 7);
   assert.equal(deleted.activeTacticalSystemId, null);
@@ -4674,7 +4723,7 @@ test("older local saves gain the new optional stadium, badge and pressure data",
   assert.ok(restored.clubs[0].dna);
   assert.equal(restored.clubs[0].aiTactics?.style, restored.clubs[0].dna?.tacticalIdentity, "older saves inherit the club's established tactical identity");
   assert.deepEqual(restored.clubs[0].projectHistory, []);
-  assert.equal(restored.schemaVersion, 51);
+  assert.equal(restored.schemaVersion, 52);
   assert.equal(restored.calendarDate, "2026-07-01");
   assert.equal(restored.managerLeave, null);
   assert.deepEqual(restored.scoutingReports, []);
@@ -4844,7 +4893,7 @@ test("professional standards combine distinct player habits, coaches and a selec
   const migrated = normalizeCareer(legacy);
   assert.equal(getClub(migrated).trainingCulture, getClub(balanced).trainingCulture, "old saves get stable club culture defaults");
   assert.deepEqual(migrated.players.map((player) => [player.id, player.professionalism]), balanced.players.map((player) => [player.id, player.professionalism]), "player standards migrate deterministically");
-  assert.equal(migrated.schemaVersion, 51);
+  assert.equal(migrated.schemaVersion, 52);
 });
 
 test("captain and vice-captain appointments update the saved hierarchy", () => {
@@ -6192,7 +6241,7 @@ test("continental competitions generate, progress to champions and roll into the
   delete legacySave.continentalFixtures;
   delete legacySave.continentalHistory;
   const upgradedLegacySave = normalizeCareer(legacySave);
-  assert.equal(upgradedLegacySave.schemaVersion, 51, "the live competition data receives a saved schema version");
+  assert.equal(upgradedLegacySave.schemaVersion, 52, "the live competition data receives a saved schema version");
   assert.equal(upgradedLegacySave.continentalCompetitions?.length, allCupCompetitions.length, "an early legacy save receives the current continental and English cup schedule");
   assert.ok(upgradedLegacySave.continentalFixtures?.every((fixture) => !fixture.played), "the legacy migration keeps only future competition ties");
 
@@ -6268,7 +6317,7 @@ test("continental competitions generate, progress to champions and roll into the
   });
   legacyCompletedSave.awardHistory = legacyCompletedSave.awardHistory!.filter((award) => !award.award.startsWith("Continental Cup "));
   const migratedCompletedSave = normalizeCareer(legacyCompletedSave);
-  assert.equal(migratedCompletedSave.schemaVersion, 51, "finished tournament histories upgrade to the player-record schema");
+  assert.equal(migratedCompletedSave.schemaVersion, 52, "finished tournament histories upgrade to the player-record schema");
   assert.ok(migratedCompletedSave.continentalHistory?.every((record) => record.playerStats?.length && record.awards?.length), "legacy completed cups calculate their player tables and awards from archived fixtures");
   assert.ok(migratedCompletedSave.awardHistory?.some((award) => award.award === "Continental Cup Golden Boot"), "legacy cup awards migrate into the career honours ledger");
 
