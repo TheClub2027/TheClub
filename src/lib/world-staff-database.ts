@@ -21,6 +21,13 @@ export const STAFF_ROLES = [
 ] as const;
 
 export type StaffRole = (typeof STAFF_ROLES)[number];
+export type StaffProfessionalQualification = {
+  courseId: string;
+  title: string;
+  focus: string;
+  completedDate: string;
+  attempt: number;
+};
 export type StaffMember = {
   id: string;
   formerPlayerId?: string;
@@ -37,6 +44,7 @@ export type StaffMember = {
   ability: number;
   wage: number;
   focus: string;
+  professionalQualifications?: StaffProfessionalQualification[];
   clubId: string | null;
   clubName: string | null;
 };

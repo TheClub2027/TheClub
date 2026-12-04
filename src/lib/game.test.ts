@@ -23,6 +23,9 @@ import {
   createMatchRandom,
   chooseAIManagerTeamTalk,
   CLUB_BADGE_SHAPES,
+  commissionStaffCourse,
+  getClubProfessionalStandards,
+  getStaffCourseOptions,
   buyPlayer,
   branchCareerTimeline,
   createCareer,
@@ -98,7 +101,6 @@ import {
   getClubProjectProgress,
   getClubResponsibilities,
   getClubDNAStatus,
-  getClubProfessionalStandards,
   getResponsibilityEffects,
   getResponsibilityOptions,
   getLeadershipDynamics,
@@ -2589,6 +2591,50 @@ test("the 75,000-person staff world supports searchable appointments and release
   assert.notEqual(released, hired);
   assert.equal(released.staffChanges?.[candidate.id], null);
   assert.ok(!getClub(released).staff?.some((person) => person.id === candidate.id));
+});
+
+test("staff development waits for board approval, advances over game days and persists assessment outcomes", () => {
+  const career = createCareer("Riley Shaw", "WPR");
+  const club = getClub(career);
+  club.balance = 50_000_000;
+  club.boardTrust = 100;
+  const coach = club.staff!.find((person) => person.role === "First-Team Coach")!;
+  coach.ability = 72;
+  coach.experience = 20;
+  club.staff = [coach];
+  club.responsibilities = { matchPreparation: null, firstTeamTraining: coach.id, academyDevelopment: null, scouting: null, commercial: null, supporters: null };
+  const trainingEffectBefore = getResponsibilityEffects(career).trainingBonus;
+  const options = getStaffCourseOptions(career, coach.id);
+  const foundation = options.find((course) => course.id === "foundation-coaching")!;
+  assert.equal(foundation.eligible, true);
+  assert.equal(options.find((course) => course.id === "national-a")?.eligible, false, "advanced badges require the foundation qualification");
+  const requested = commissionStaffCourse(career, coach.id, foundation.id);
+  assert.notEqual(requested, career);
+  assert.equal(getClub(requested).balance, club.balance, "course fee is not charged before board approval");
+  assert.equal(requested.staffCourseApplications?.[0].status, "Awaiting board");
+
+  const decision = advanceCareerDays(requested, 3);
+  assert.equal(decision.staffCourseApplications?.[0].status, "In progress");
+  assert.ok(getClub(decision).balance < club.balance, "approved course fee is recorded against club cash");
+  assert.equal(requested.staffCourseApplications?.[0].status, "Awaiting board", "calendar progression does not mutate the previous career snapshot");
+  assert.equal(getClub(requested).balance, club.balance);
+  const completed = advanceCareerDays(decision, foundation.durationDays);
+  const application = completed.staffCourseApplications?.[0];
+  assert.ok(application?.status === "Passed" || application?.status === "Failed");
+  const developedCoach = getClub(completed).staff!.find((person) => person.id === coach.id)!;
+  if (application.status === "Passed") {
+    assert.equal(developedCoach.professionalQualifications?.[0].courseId, foundation.id);
+    assert.ok(developedCoach.ability > coach.ability);
+    assert.ok(getClubProfessionalStandards(completed).coachingQuality > coach.ability - 1);
+    assert.ok(getResponsibilityEffects(completed).trainingBonus > trainingEffectBefore, "a relevant qualification improves actual first-team training support");
+    assert.equal(normalizeCareer(completed).staffCourseApplications?.[0].status, "Passed", "course history survives career save normalization");
+  } else {
+    const resit = getStaffCourseOptions(completed, coach.id).find((course) => course.id === foundation.id)!;
+    assert.equal(resit.resit, true);
+    assert.equal(resit.feeDue, Math.round(foundation.fee * 0.7));
+    assert.notEqual(commissionStaffCourse(completed, coach.id, foundation.id), completed, "failed courses can be resubmitted at the reduced fee");
+    assert.match(application.outcomeReason ?? "", /resit/i);
+  }
 });
 
 test("playing a matchday resolves all games and updates standings and finances", () => {

@@ -1335,6 +1335,20 @@ export type PlayerLoan = {
 export type PlayerLoanOffer = { loanClubId: string; loanFee: number; wageContributionPercent: number; durationRounds: number };
 export type PlayerLoanNegotiation = { career: Career; status: "accepted" | "countered" | "rejected"; message: string; counterOffer?: PlayerLoanOffer };
 export type CareerTimelineOrigin = { careerId: string; saveName: string; season: number; round: number; date: string };
+export type StaffCourseStatus = "Awaiting board" | "In progress" | "Passed" | "Failed" | "Declined" | "Withdrawn";
+export type StaffCourseApplication = {
+  id: string;
+  clubId: string;
+  staffId: string;
+  courseId: string;
+  status: StaffCourseStatus;
+  submittedDate: string;
+  decisionDate: string;
+  completionDate?: string;
+  attempt: number;
+  boardScore?: number;
+  outcomeReason?: string;
+};
 
 export type Career = {
   schemaVersion?: number;
@@ -1429,6 +1443,7 @@ export type Career = {
   oppositionScoutingReports?: OppositionScoutingReport[];
   playerTrials?: PlayerTrial[];
   staffChanges?: Record<string, string | null>;
+  staffCourseApplications?: StaffCourseApplication[];
   inboxReadIds?: string[];
   pressConferenceResponses?: Record<string, PressConferenceChoice>;
   incomingTransferOffers?: ClubTransferBid[];
@@ -3247,7 +3262,7 @@ export function createCareer(manager: string, chosenClubId: string): Career {
   const domesticCup = createDomesticCupSeason(1, clubs, club.country);
   const continental = createContinentalCompetitions(1, clubs);
   const career: Career = {
-    schemaVersion: 52,
+    schemaVersion: 53,
     ownershipCareer: null,
     id,
     saveName: null,
@@ -3681,6 +3696,12 @@ export function normalizeCareer(career: Career): Career {
   }
   next.worldLeagueHistory = [...worldSummariesByKey.values()].sort((first, second) => first.season - second.season || first.countryIndex - second.countryIndex);
   next.staffChanges ??= {};
+  next.staffCourseApplications = (next.staffCourseApplications ?? []).filter((application) =>
+    application && typeof application.id === "string" && typeof application.staffId === "string"
+    && typeof application.clubId === "string" && typeof application.courseId === "string" && typeof application.submittedDate === "string"
+    && typeof application.decisionDate === "string"
+    && ["Awaiting board", "In progress", "Passed", "Failed", "Declined", "Withdrawn"].includes(application.status)
+    && Number.isInteger(application.attempt) && application.attempt > 0);
   for (const club of next.clubs) {
     const seedIndex = CLUB_SEEDS.findIndex((item) => item.short === club.id);
     const seed = seedIndex >= 0 ? CLUB_SEEDS[seedIndex] : null;
@@ -3696,6 +3717,9 @@ export function normalizeCareer(career: Career): Career {
     for (const person of [...club.staff, ...club.board]) {
       person.clubId = club.id;
       person.clubName = club.name;
+      person.professionalQualifications = (person.professionalQualifications ?? []).filter((qualification) =>
+        qualification && typeof qualification.courseId === "string" && typeof qualification.title === "string"
+        && typeof qualification.completedDate === "string" && Number.isInteger(qualification.attempt));
       const databasePerson = getWorldStaffById(person.id);
       if (databasePerson && databasePerson.clubId !== club.id && !Object.prototype.hasOwnProperty.call(next.staffChanges, person.id)) next.staffChanges[person.id] = club.id;
     }
@@ -4093,7 +4117,7 @@ export function normalizeCareer(career: Career): Career {
   }
   for (const competition of [...(next.continentalHistory ?? []), ...(next.continentalCompetitions ?? [])]) ensureContinentalQualificationData(competition);
   for (const competition of [...(next.continentalHistory ?? []), ...(next.continentalCompetitions ?? []).filter((entry) => entry.complete)]) ensureContinentalCompetitionRecords(next, competition);
-  next.schemaVersion = Math.max(next.schemaVersion ?? 1, 52);
+  next.schemaVersion = Math.max(next.schemaVersion ?? 1, 53);
   return next;
 }
 
@@ -4113,7 +4137,7 @@ export function branchCareerTimeline(career: Career, requestedName: string): Car
     date: getCalendarDate(source),
   };
   branch.timelineDepth = (source.timelineDepth ?? 0) + 1;
-  branch.schemaVersion = 52;
+  branch.schemaVersion = 53;
   return branch;
 }
 
@@ -5723,7 +5747,11 @@ function settleTransferInstallments(career: Career, throughDate: string) {
 function cloneCareerForCalendarUpdate(career: Career): Career {
   return {
     ...career,
-    clubs: career.clubs.map((club) => ({ ...club })),
+    clubs: career.clubs.map((club) => ({
+      ...club,
+      staff: club.staff?.map((person) => ({ ...person, professionalQualifications: person.professionalQualifications?.map((qualification) => ({ ...qualification })) })),
+      board: club.board?.map((person) => ({ ...person, professionalQualifications: person.professionalQualifications?.map((qualification) => ({ ...qualification })) })),
+    })),
     finance: [...career.finance],
     news: [...career.news],
     scoutingAssignments: career.scoutingAssignments ? [...career.scoutingAssignments] : undefined,
@@ -5737,6 +5765,7 @@ function cloneCareerForCalendarUpdate(career: Career): Career {
     })),
     playerTrials: career.playerTrials?.map((trial) => ({ ...trial })),
     areaScoutingAssignments: career.areaScoutingAssignments?.map((assignment) => ({ ...assignment })),
+    staffCourseApplications: career.staffCourseApplications?.map((application) => ({ ...application })),
   };
 }
 
@@ -10716,7 +10745,16 @@ function responsibilityAbility(career: Career, area: ResponsibilityArea) {
   const person = responsibilityMember(club, area);
   if (!person) return 50;
   const workload = Object.values(club.responsibilities ?? {}).filter((personId) => personId === person.id).length;
-  return Math.max(20, person.ability - Math.max(0, workload - 1) * 7);
+  const relevantFocuses: Partial<Record<ResponsibilityArea, string[]>> = {
+    matchPreparation: ["Match analysis", "Advanced coaching"],
+    firstTeamTraining: ["Player development", "Advanced coaching", "Conditioning and recovery", "Set-piece design", "Goalkeeper distribution", "Attacking patterns", "Defensive organisation", "Injury prevention and rehabilitation"],
+    academyDevelopment: ["Youth development", "Player development"],
+    scouting: ["Data-led recruitment", "Match analysis"],
+    supporters: ["Leadership and tactical preparation"],
+  };
+  const relevantQualifications = (person.professionalQualifications ?? []).filter((qualification) => relevantFocuses[area]?.includes(qualification.focus)).length;
+  const qualificationBonus = Math.min(8, relevantQualifications * 4);
+  return Math.max(20, Math.min(100, person.ability + qualificationBonus - Math.max(0, workload - 1) * 7));
 }
 
 export function getResponsibilityOptions(career: Career, area: ResponsibilityArea) {
@@ -11159,6 +11197,155 @@ export function hireStaff(career: Career, staffId: string) {
   return next;
 }
 
+export type StaffDevelopmentCourse = {
+  id: string;
+  title: string;
+  qualification: string;
+  focus: string;
+  summary: string;
+  fee: number;
+  durationDays: number;
+  level: 1 | 2 | 3;
+  difficulty: number;
+  abilityGain: number;
+  prerequisites: string[];
+  minExperience: number;
+  roles: StaffRole[];
+};
+
+const COACHING_COURSE_ROLES: StaffRole[] = ["First-Team Manager", "Assistant Manager", "First-Team Coach", "Goalkeeping Coach", "Fitness Coach", "Academy Director"];
+const STAFF_DEVELOPMENT_COURSE_LIST: StaffDevelopmentCourse[] = [
+  { id: "foundation-coaching", title: "Foundation Coaching Certificate", qualification: "Foundation Coach", focus: "Player development", summary: "Core session planning, safe practice and clear feedback for developing players.", fee: 4_500, durationDays: 14, level: 1, difficulty: 34, abilityGain: 2, prerequisites: [], minExperience: 0, roles: COACHING_COURSE_ROLES },
+  { id: "national-a", title: "National A Coaching Badge", qualification: "National A Coach", focus: "Advanced coaching", summary: "Advanced unit design, tactical detail and individual development plans.", fee: 19_000, durationDays: 35, level: 2, difficulty: 53, abilityGain: 3, prerequisites: ["foundation-coaching"], minExperience: 2, roles: COACHING_COURSE_ROLES },
+  { id: "continental-pro", title: "Continental Pro Licence", qualification: "Continental Pro Licence", focus: "Leadership and tactical preparation", summary: "Elite leadership, periodisation, opponent preparation and staff management.", fee: 82_000, durationDays: 70, level: 3, difficulty: 72, abilityGain: 4, prerequisites: ["national-a"], minExperience: 5, roles: ["First-Team Manager", "Assistant Manager", "First-Team Coach"] },
+  { id: "match-analysis", title: "Match Analysis Diploma", qualification: "Performance Analyst Diploma", focus: "Match analysis", summary: "Video review, opponent patterns and translating evidence into training plans.", fee: 12_500, durationDays: 21, level: 1, difficulty: 45, abilityGain: 2, prerequisites: [], minExperience: 1, roles: ["First-Team Manager", "Assistant Manager", "First-Team Coach", "Head Scout", "Sporting Director"] },
+  { id: "youth-development", title: "Youth Development Award", qualification: "Youth Development Specialist", focus: "Youth development", summary: "Age-appropriate coaching, academy transitions and individual growth plans.", fee: 10_000, durationDays: 21, level: 1, difficulty: 43, abilityGain: 2, prerequisites: [], minExperience: 1, roles: ["Academy Director", "First-Team Manager", "Assistant Manager", "First-Team Coach"] },
+  { id: "set-piece-design", title: "Set-Piece Design Course", qualification: "Set-Piece Specialist", focus: "Set-piece design", summary: "Build and rehearse attacking and defensive routines for dead-ball situations.", fee: 8_500, durationDays: 14, level: 1, difficulty: 40, abilityGain: 2, prerequisites: [], minExperience: 0, roles: ["First-Team Manager", "Assistant Manager", "First-Team Coach"] },
+  { id: "attacking-patterns", title: "Attacking Patterns Course", qualification: "Attacking Play Specialist", focus: "Attacking patterns", summary: "Create repeatable combinations, rotations and final-third practices for the team's style.", fee: 9_500, durationDays: 18, level: 1, difficulty: 43, abilityGain: 2, prerequisites: [], minExperience: 0, roles: COACHING_COURSE_ROLES },
+  { id: "defensive-organisation", title: "Defensive Organisation Course", qualification: "Defensive Systems Specialist", focus: "Defensive organisation", summary: "Coach pressing distances, cover shadows, rest defence and coordinated recovery runs.", fee: 10_500, durationDays: 20, level: 1, difficulty: 46, abilityGain: 2, prerequisites: [], minExperience: 1, roles: COACHING_COURSE_ROLES },
+  { id: "leadership", title: "Football Leadership Programme", qualification: "Football Leadership Certificate", focus: "Leadership and tactical preparation", summary: "Lead staff, communicate a tactical identity and manage standards through a difficult season.", fee: 14_000, durationDays: 24, level: 1, difficulty: 47, abilityGain: 2, prerequisites: [], minExperience: 2, roles: ["First-Team Manager", "Assistant Manager", "First-Team Coach", "Academy Director", "Sporting Director"] },
+  { id: "man-management", title: "Player Care and Man-Management Course", qualification: "Player Management Specialist", focus: "Man management", summary: "Manage player conversations, confidence and squad relationships with consistent follow-up.", fee: 9_000, durationDays: 16, level: 1, difficulty: 42, abilityGain: 2, prerequisites: [], minExperience: 0, roles: ["First-Team Manager", "Assistant Manager", "First-Team Coach", "Academy Director"] },
+  { id: "performance-science", title: "Performance Science Certificate", qualification: "Performance Science Specialist", focus: "Conditioning and recovery", summary: "Workload planning, recovery practice and evidence-led injury risk reduction.", fee: 15_000, durationDays: 28, level: 1, difficulty: 48, abilityGain: 2, prerequisites: [], minExperience: 1, roles: ["Fitness Coach", "Head Physio"] },
+  { id: "medical-cpd", title: "Advanced Medical CPD", qualification: "Rehabilitation and Injury Prevention CPD", focus: "Injury prevention and rehabilitation", summary: "Refine treatment plans, return-to-play assessment and recurrence prevention.", fee: 17_500, durationDays: 30, level: 1, difficulty: 50, abilityGain: 3, prerequisites: [], minExperience: 2, roles: ["Head Physio"] },
+  { id: "goalkeeping-distribution", title: "Goalkeeping Distribution Diploma", qualification: "Goalkeeping Distribution Specialist", focus: "Goalkeeper distribution", summary: "Build goalkeeper decision-making and passing patterns into team play.", fee: 9_500, durationDays: 18, level: 1, difficulty: 42, abilityGain: 2, prerequisites: [], minExperience: 0, roles: ["Goalkeeping Coach"] },
+  { id: "recruitment-data", title: "Recruitment Data Certificate", qualification: "Recruitment Analysis Specialist", focus: "Data-led recruitment", summary: "Combine live observation, role profiles and evidence to improve recruitment decisions.", fee: 13_500, durationDays: 24, level: 1, difficulty: 46, abilityGain: 2, prerequisites: [], minExperience: 1, roles: ["Head Scout", "Sporting Director"] },
+];
+
+export const STAFF_DEVELOPMENT_COURSES = STAFF_DEVELOPMENT_COURSE_LIST;
+
+export type StaffDevelopmentCourseOption = StaffDevelopmentCourse & { eligible: boolean; reason: string; resit: boolean; feeDue: number };
+
+export function getStaffCourseOptions(career: Career, staffId: string): StaffDevelopmentCourseOption[] {
+  const club = getClub(career);
+  const person = (club.staff ?? []).find((member) => member.id === staffId);
+  if (!person) return [];
+  const applications = (career.staffCourseApplications ?? []).filter((application) => application.staffId === staffId && application.clubId === club.id);
+  const active = applications.find((application) => application.status === "Awaiting board" || application.status === "In progress");
+  return STAFF_DEVELOPMENT_COURSE_LIST.filter((course) => course.roles.includes(person.role)).map((course) => {
+    const resit = applications.some((application) => application.courseId === course.id && application.status === "Failed");
+    const qualified = (person.professionalQualifications ?? []).some((qualification) => qualification.courseId === course.id);
+    const missingPrerequisite = course.prerequisites.find((prerequisite) => !(person.professionalQualifications ?? []).some((qualification) => qualification.courseId === prerequisite));
+    const reason = qualified ? "Already qualified"
+      : active ? `Finish ${STAFF_DEVELOPMENT_COURSE_LIST.find((item) => item.id === active.courseId)?.title ?? "the current course"} first`
+        : missingPrerequisite ? `Requires ${STAFF_DEVELOPMENT_COURSE_LIST.find((item) => item.id === missingPrerequisite)?.qualification ?? missingPrerequisite}`
+          : person.experience < course.minExperience ? `Requires ${course.minExperience} years of football experience`
+            : club.balance < Math.round(course.fee * (resit ? 0.7 : 1)) ? "The club cannot fund this course"
+              : "Ready to submit to the board";
+    return { ...course, eligible: reason === "Ready to submit to the board", reason, resit, feeDue: Math.round(course.fee * (resit ? 0.7 : 1)) };
+  });
+}
+
+export function commissionStaffCourse(career: Career, staffId: string, courseId: string) {
+  const options = getStaffCourseOptions(career, staffId);
+  const course = options.find((item) => item.id === courseId);
+  if (!course?.eligible) return career;
+  const next = normalizeCareer(career);
+  const club = getClub(next);
+  const staff = club.staff?.find((member) => member.id === staffId);
+  if (!staff) return career;
+  const courseHistory = (next.staffCourseApplications ?? []).filter((application) => application.staffId === staffId && application.clubId === club.id && application.courseId === courseId);
+  const priorAttempts = courseHistory.filter((application) => application.status === "Failed" || application.status === "Passed").length;
+  const submittedDate = getCalendarDate(next);
+  const application: StaffCourseApplication = {
+    id: `staff-course-${next.id}-${staffId}-${courseId}-${courseHistory.length + 1}`,
+    clubId: club.id,
+    staffId,
+    courseId,
+    status: "Awaiting board",
+    submittedDate,
+    decisionDate: addCalendarDays(submittedDate, 3),
+    attempt: priorAttempts + 1,
+  };
+  next.staffCourseApplications ??= [];
+  next.staffCourseApplications.push(application);
+  next.news.unshift({ id: `${application.id}-submitted`, date: dateLabel(submittedDate), headline: `${staff.name} applies for the ${course.title}`, body: `The ${formatGameCurrency(course.feeDue, true)} course request is with the board. A decision is expected in three game days; no fee will be charged unless it is approved.`, type: "club", inboxCategory: "Boardroom", inboxRoute: "people", inboxPriority: "Update" });
+  return next;
+}
+
+function progressStaffCourses(career: Career, throughDate: string) {
+  for (const application of career.staffCourseApplications ?? []) {
+    const course = STAFF_DEVELOPMENT_COURSE_LIST.find((item) => item.id === application.courseId);
+    const club = career.clubs.find((item) => item.id === application.clubId);
+    const staff = club?.staff?.find((person) => person.id === application.staffId);
+    if (!course || !club || (application.status !== "Awaiting board" && application.status !== "In progress")) continue;
+    if (!staff) {
+      application.status = "Withdrawn";
+      application.outcomeReason = "The staff member left the club before completing their course.";
+      continue;
+    }
+    if (application.status === "Awaiting board" && application.decisionDate <= throughDate) {
+      const fitBonus = course.roles.includes(staff.role) ? 8 : 0;
+      const affordabilityBonus = club.balance >= course.fee * 3 ? 5 : 0;
+      const boardScore = Math.round(club.boardTrust * 0.62 + 27 + fitBonus + affordabilityBonus - (course.level - 1) * 6);
+      application.boardScore = boardScore;
+      if (club.balance < Math.round(course.fee * (application.attempt > 1 ? 0.7 : 1))) {
+        application.status = "Declined";
+        application.outcomeReason = "The club no longer has enough available cash to fund the course.";
+      } else if (boardScore < 61) {
+        application.status = "Declined";
+        application.outcomeReason = `The board scored the request ${boardScore}/100 and declined the spend.`;
+      } else {
+        const fee = Math.round(course.fee * (application.attempt > 1 ? 0.7 : 1));
+        club.balance -= fee;
+        application.status = "In progress";
+        application.completionDate = addCalendarDays(application.decisionDate, course.durationDays);
+        career.finance.unshift({ date: dateLabel(application.decisionDate), label: `Staff development · ${staff.name} · ${course.title}`, amount: -fee });
+        application.outcomeReason = `Approved by the board · ${boardScore}/100.`;
+      }
+      career.news.unshift({
+        id: `${application.id}-board-decision`,
+        date: dateLabel(application.decisionDate),
+        headline: application.status === "In progress" ? `Board approves ${staff.name}'s ${course.title}` : `Board declines ${staff.name}'s course request`,
+        body: application.status === "In progress" ? `${course.qualification} begins now and is due ${dateLabel(application.completionDate!)}. The course fee is recorded in the club ledger.` : application.outcomeReason ?? "The board has declined the course request.",
+        type: "club", inboxCategory: "Boardroom", inboxRoute: "people", inboxPriority: "Update",
+      });
+    }
+    if (application.status !== "In progress" || !application.completionDate || application.completionDate > throughDate) continue;
+    const roll = stableSeed(`${application.id}:${application.attempt}:assessment`) % 100;
+    const resitBonus = application.attempt > 1 ? 5 : 0;
+    const passChance = Math.max(35, Math.min(96, Math.round(42 + staff.ability * 0.36 + staff.experience * 0.42 - course.difficulty * 0.22 + resitBonus)));
+    if (roll < passChance) {
+      staff.professionalQualifications ??= [];
+      staff.professionalQualifications.push({ courseId: course.id, title: course.qualification, focus: course.focus, completedDate: dateLabel(application.completionDate), attempt: application.attempt });
+      staff.ability = Math.min(100, staff.ability + course.abilityGain);
+      staff.wage = Math.max(staff.wage, Math.round((250 + staff.ability * 12 + club.reputation * 4) / 50) * 50);
+      application.status = "Passed";
+      application.outcomeReason = `Passed the assessment with ${passChance}% predicted pass probability.`;
+    } else {
+      application.status = "Failed";
+      application.outcomeReason = `The assessment was not passed (${passChance}% predicted pass probability). A reduced-fee resit is available.`;
+    }
+    career.news.unshift({
+      id: `${application.id}-assessment`,
+      date: dateLabel(application.completionDate),
+      headline: application.status === "Passed" ? `${staff.name} earns ${course.qualification}` : `${staff.name} needs to resit the ${course.title}`,
+      body: application.status === "Passed" ? `${staff.name} passed the course assessment. Their ability is now ${staff.ability}, which feeds into the club's coaching and development standards.` : application.outcomeReason ?? "The course assessment was not passed.",
+      type: "club", inboxCategory: "Training", inboxRoute: "people", inboxPriority: "Update",
+    });
+  }
+  career.news = career.news.slice(0, 40);
+}
+
 export function releaseStaff(career: Career, staffId: string) {
   const next = normalizeCareer(career);
   const club = getClub(next);
@@ -11531,6 +11718,7 @@ function completeDueOppositionScouting(career: Career, throughDate: string) {
 function addScoutingCompletionNews(career: Career, _fromDate: string, throughDate: string) {
   completeDueScoutingAssignments(career, throughDate);
   completeDueOppositionScouting(career, throughDate);
+  progressStaffCourses(career, throughDate);
 }
 
 export function getScoutingCost(career: Career, playerId: string) {
