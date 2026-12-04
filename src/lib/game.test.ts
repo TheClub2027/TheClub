@@ -1824,7 +1824,6 @@ test("TC-001 foundation: identical team and tactical inputs keep equal baseline 
   const talk = chooseAIManagerTeamTalk(startingPlayers, managed.pressure ?? 18);
   managed.teamTalk = talk;
   aiManaged.teamTalk = talk;
-
   assert.equal(getClubMatchStrength(managed, managed.clubId, true), getClubMatchStrength(aiManaged, managed.clubId, true));
   assert.equal(getClubMatchStrength(managed, managed.clubId, false), getClubMatchStrength(aiManaged, managed.clubId, false));
 
@@ -1846,6 +1845,11 @@ test("TC-001 foundation: identical team and tactical inputs keep equal baseline 
       [aiFixture.homeGoals, aiFixture.awayGoals],
       [aiReplayFixture.homeGoals, aiReplayFixture.awayGoals],
       `an AI-controlled career must replay the same seeded score (seed ${seed})`,
+    );
+    assert.deepEqual(
+      [managedFixture.homeGoals, managedFixture.awayGoals],
+      [aiFixture.homeGoals, aiFixture.awayGoals],
+      `identical squad and tactical inputs must not gain a different score because a manager controls the club (seed ${seed})`,
     );
   }
 });

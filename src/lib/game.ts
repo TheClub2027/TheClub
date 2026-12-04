@@ -8392,6 +8392,9 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
   let userGoals = 0;
   let opponentGoals = 0;
   for (const fixture of fixtures) {
+    // Each fixture owns its result and injury random stream. A different
+    // manager-control path in another match must never shift this scoreline.
+    const fixtureRandom = randomFrom(stableSeed(`${simulationSeed}:${fixture.id}:matchday`));
     const home = getClub(next, fixture.homeClubId);
     const away = getClub(next, fixture.awayClubId);
     const homeManaged = isManagedClub(next, home.id);
@@ -8436,8 +8439,8 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
       fixture.homeGoals = liveResult.homeGoals;
       fixture.awayGoals = liveResult.awayGoals;
     } else {
-      const firstHalfHomeGoals = goalsFor(homePower, awayPower, 0.18, random, 45, homeSetPieceXg);
-      const firstHalfAwayGoals = goalsFor(awayPower, homePower, 0, random, 45, awaySetPieceXg);
+      const firstHalfHomeGoals = goalsFor(homePower, awayPower, 0.18, fixtureRandom, 45, homeSetPieceXg);
+      const firstHalfAwayGoals = goalsFor(awayPower, homePower, 0, fixtureRandom, 45, awaySetPieceXg);
       for (const [team, opponent, opponentStyle, goalDifference] of [
         [home, away, awayStyle, firstHalfHomeGoals - firstHalfAwayGoals],
         [away, home, homeStyle, firstHalfAwayGoals - firstHalfHomeGoals],
@@ -8463,9 +8466,9 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
         : { attack: 0, defence: 0 };
       const secondHalfPowers = getSecondHalfMatchupPowers(homeSecondPower, awaySecondPower, fixture.homeClubId === next.clubId, directiveEffects);
       fixture.homeGoals = firstHalfHomeGoals
-        + goalsFor(secondHalfPowers.homeAttack, secondHalfPowers.awayDefence, 0.18, random, 45, homeSetPieceXg);
+        + goalsFor(secondHalfPowers.homeAttack, secondHalfPowers.awayDefence, 0.18, fixtureRandom, 45, homeSetPieceXg);
       fixture.awayGoals = firstHalfAwayGoals
-        + goalsFor(secondHalfPowers.awayAttack, secondHalfPowers.homeDefence, 0, random, 45, awaySetPieceXg);
+        + goalsFor(secondHalfPowers.awayAttack, secondHalfPowers.homeDefence, 0, fixtureRandom, 45, awaySetPieceXg);
     }
     fixture.played = true;
     if (cupMatchday && fixture.homeGoals === fixture.awayGoals) {
@@ -8540,19 +8543,19 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
       const averageProfessionalism = available.reduce((sum, player) => sum + (player.professionalism ?? professionalismForPlayer(player.id, player.personality)), 0) / available.length;
       const professionalismRisk = 1 - (averageProfessionalism - 60) * 0.0014;
       const injuryChance = Math.min(0.16, (0.085 + Math.max(0, 78 - averageCondition) * 0.001 + (style === "High press" ? Math.max(0, intensity - 50) * 0.00035 : 0)) * standards.injuryRiskModifier * professionalismRisk);
-      if (random() >= injuryChance) continue;
+      if (fixtureRandom() >= injuryChance) continue;
       const weightedPlayers = available.map((player) => ({ player, weight: Math.max(0.25, 1 + (75 - (player.condition ?? 100)) * 0.012 + (55 - (player.attributes?.stamina ?? 55)) * 0.004 + (60 - (player.professionalism ?? 55)) * 0.003) }));
       const totalWeight = weightedPlayers.reduce((sum, item) => sum + item.weight, 0);
-      let injuryDraw = random() * totalWeight;
+      let injuryDraw = fixtureRandom() * totalWeight;
       let player = weightedPlayers[0].player;
       for (const item of weightedPlayers) { injuryDraw -= item.weight; if (injuryDraw <= 0) { player = item.player; break; } }
-      const injury = ["hamstring strain", "ankle sprain", "calf strain", "groin injury", "knee knock"][Math.floor(random() * 5)];
-      const weeks = random() < 0.18 ? 6 + Math.floor(random() * 5) : 1 + Math.floor(random() * 4);
-      const minute = 12 + Math.floor(random() * 73);
+      const injury = ["hamstring strain", "ankle sprain", "calf strain", "groin injury", "knee knock"][Math.floor(fixtureRandom() * 5)];
+      const weeks = fixtureRandom() < 0.18 ? 6 + Math.floor(fixtureRandom() * 5) : 1 + Math.floor(fixtureRandom() * 4);
+      const minute = 12 + Math.floor(fixtureRandom() * 73);
       player.injury = injury;
       player.injuryWeeksRemaining = weeks;
       player.careerInjuryWeeks = (player.careerInjuryWeeks ?? 0) + weeks;
-      injuryEvents.push({ id: `${fixture.id}-${team.id}-injury-${player.id}`, minute, type: "injury", clubId: team.id, playerId: player.id, playerName: player.name, x: 35 + Math.floor(random() * 30), y: 22 + Math.floor(random() * 56), description: `${player.name} suffers a ${injury}; expected out for ${weeks} week${weeks === 1 ? "" : "s"}.` });
+      injuryEvents.push({ id: `${fixture.id}-${team.id}-injury-${player.id}`, minute, type: "injury", clubId: team.id, playerId: player.id, playerName: player.name, x: 35 + Math.floor(fixtureRandom() * 30), y: 22 + Math.floor(fixtureRandom() * 56), description: `${player.name} suffers a ${injury}; expected out for ${weeks} week${weeks === 1 ? "" : "s"}.` });
       if (isManagedClub(next, team.id) || (next.ownershipCareer && team.id === next.clubId)) {
         notes.push(`${player.name} suffers a ${injury}; the medical team expect ${weeks} week${weeks === 1 ? "" : "s"} out.`);
         next.news.unshift({ id: `${fixture.id}-${player.id}-injury-news`, date: dateLabel(fixture.date), headline: `${player.name} ruled out at ${team.name}`, body: `The medical team diagnose a ${injury}. The player is expected to miss ${weeks} week${weeks === 1 ? "" : "s"}.`, type: "match", urgent: weeks >= 5 });
