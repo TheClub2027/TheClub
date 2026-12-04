@@ -8624,6 +8624,80 @@ export function getSquadSuccessionPlan(career: Career, clubId = career.clubId, h
   });
 }
 
+/** AI clubs can identify and work on one realistic positional conversion at a time. */
+export function runAIPositionDevelopmentWeek(career: Career, clubId: string, roster = career.players.filter((player) => player.clubId === clubId), startingPlayerIds: readonly string[] = []) {
+  if (clubId === career.clubId || !career.clubs.some((club) => club.id === clubId)) return;
+  const senior = roster.filter((player) => player.clubId === clubId && !player.retired && player.age >= 16);
+  if (!senior.length) return;
+
+  let active = senior.find((player) => positionTrainingTarget(player.trainingFocus) !== null);
+  if (!active) {
+    const positionCounts = Object.fromEntries(((["DEF", "MID", "FWD"] as const).map((position) => [position, senior.filter((player) => player.position === position).length]))) as Record<Exclude<Position, "GK">, number>;
+    const quota: Record<Exclude<Position, "GK">, number> = { DEF: 6, MID: 7, FWD: 4 };
+    const candidates = senior.flatMap((player) => {
+      if (player.age >= 32 || player.position === "GK" || player.trainingFocus !== "Balanced" || (player.injuryWeeksRemaining ?? 0) > 0) return [];
+      return (["DEF", "MID", "FWD"] as const).filter((target) => target !== player.position).map((target) => {
+        const assessment = getPositionConversionAssessment(player, target, "Focused", getPositionTrainingEnvironment(career, player));
+        if (assessment.attributeFit < 58 || assessment.proficiencyCeiling < 70 || assessment.currentProficiency >= 70) return null;
+        const positionalNeed = positionCounts[target] < quota[target] ? 12 : 0;
+        const preference = player.preferredPositions?.includes(target) ? 8 : 0;
+        const potential = Math.max(0, player.potential - player.overall) * 0.16;
+        const score = assessment.attributeFit + positionalNeed + preference + potential - assessment.currentProficiency * 0.22;
+        return { player, target, score, tieBreak: stableSeed(`${career.season}:${career.round}:${clubId}:${player.id}:${target}:ai-conversion`) };
+      }).filter((candidate): candidate is NonNullable<typeof candidate> => candidate !== null);
+    }).sort((first, second) => second.score - first.score || first.tieBreak - second.tieBreak || first.player.id.localeCompare(second.player.id));
+    const selected = candidates[0];
+    if (!selected) return;
+    selected.player.trainingFocus = `Position: ${selected.target}`;
+    selected.player.positionTrainingIntensity = "Focused";
+    active = selected.player;
+  }
+
+  const target = positionTrainingTarget(active.trainingFocus);
+  if (!target || target === "GK" || target === active.position || active.age >= 36 || (active.injuryWeeksRemaining ?? 0) > 0) return;
+  const intensity = active.positionTrainingIntensity ?? "Focused";
+  const assessment = getPositionConversionAssessment(active, target, intensity, getPositionTrainingEnvironment(career, active));
+  const progress = (active.positionTrainingProgress?.[target] ?? 0) + assessment.progressPerMatchweek * (startingPlayerIds.includes(active.id) ? 1.12 : 0.95);
+  const gained = Math.floor(progress);
+  active.positionProficiency ??= {};
+  if (gained > 0) active.positionProficiency[target] = Math.min(assessment.proficiencyCeiling, assessment.currentProficiency + gained);
+  active.positionTrainingProgress ??= {};
+  active.positionTrainingProgress[target] = progress - gained;
+
+  if (getPlayerPositionProficiency(active, target) < Math.min(70, assessment.proficiencyCeiling)) return;
+  const previousPosition = active.position;
+  const quota: Record<Exclude<Position, "GK">, number> = { DEF: 6, MID: 7, FWD: 4 };
+  const targetCount = senior.filter((player) => player.position === target).length;
+  const previousCount = senior.filter((player) => player.position === previousPosition).length;
+  const promotedToNewPosition = targetCount < quota[target] && previousCount > quota[previousPosition as Exclude<Position, "GK">];
+  if (promotedToNewPosition) {
+    active.positionProficiency[previousPosition] = Math.max(100, active.positionProficiency[previousPosition] ?? 100);
+    active.preferredPositions = [target, previousPosition, ...(active.preferredPositions ?? []).filter((position) => position !== target && position !== previousPosition)].slice(0, 3);
+    active.position = target;
+    if (!POSITION_ROLE_OPTIONS[target].includes(active.role as TacticalRole)) active.role = POSITION_ROLE_OPTIONS[target][0];
+    active.roleFamiliarity = 35;
+    const managedLeagueId = getClub(career).leagueId;
+    if (career.clubs.find((club) => club.id === clubId)?.leagueId === managedLeagueId) {
+      const id = `ai-position-conversion-s${career.season}-r${career.round}-${active.id}-${target}`;
+      if (!career.news.some((item) => item.id === id)) {
+        career.news.unshift({
+          id,
+          date: dateLabel(career.calendarDate ?? "Today"),
+          headline: `${active.name} learns a new role at ${career.clubs.find((club) => club.id === clubId)?.name ?? "a league rival"}`,
+          body: `Coaches have moved ${active.name} from ${previousPosition} to ${target} after sustained, attribute-led training. The player retains ${previousPosition} as a familiar secondary position.`,
+          type: "club",
+          source: "Coaching notebook",
+          relatedPlayerIds: [active.id],
+          relatedClubIds: [clubId],
+        });
+        career.news = career.news.slice(0, 40);
+      }
+    }
+  }
+  active.trainingFocus = "Balanced";
+  active.positionTrainingProgress[target] = 0;
+}
+
 export function playMatchday(career: Career, seed?: number, managementPlan?: MatchdayManagementPlan, liveResult?: ActiveManagedMatch, competitionOverride?: { competition: "national-cup" | "continental-cup"; competitionRound: number; competitionName?: string }): Career {
   if (career.activeMatch && !isManagedMatchComplete(career.activeMatch)) return career;
   if (career.round > getSeasonWeekCount(career)) return career;
@@ -8903,6 +8977,7 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
   for (const matchResult of AIResults) {
     const club = getClub(next, matchResult.clubId);
     updateAIManagerAfterResult(next, club, matchResult.result, next.season, next.round, matchResult.date, playersByClub.get(club.id) ?? [], matchResult.startingPlayerIds);
+    runAIPositionDevelopmentWeek(next, club.id, playersByClub.get(club.id) ?? [], matchResult.startingPlayerIds);
     changeSupporterApproval(club, "manager", supporterMatchResponse(club.reputation, matchResult.result));
   }
   if (userFixture) changeSupporterApproval(getClub(next, managedClubId!), "manager", supporterMatchResponse(getClub(next, managedClubId!).reputation, outcome));

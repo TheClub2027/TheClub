@@ -160,6 +160,7 @@ import {
   getPlayerPositionPreferences,
   getPlayerPositionProficiency,
   getPositionConversionAssessment,
+  runAIPositionDevelopmentWeek,
   getPlayerFootProfile,
   getPlayerTrainingOptions,
   setPlayerPositionPreference,
@@ -4574,6 +4575,54 @@ test("position versatility, retraining progress and player preferences survive s
   const convertedPlayer = converted.players.find((player) => player.id === youthMidfielder.id)!;
   assert.equal(convertedPlayer.position, "FWD", "a player with proven proficiency can take the new primary position");
   assert.equal(getPlayerPositionProficiency(convertedPlayer, "MID"), 100, "the old primary position remains playable after conversion");
+});
+
+test("AI clubs select and progress one attribute-led position conversion at a time", () => {
+  const career = createCareer("AI Conversion Test", "WPR");
+  const rival = career.clubs.find((club) => club.id !== career.clubId && club.leagueId === getClub(career).leagueId)!;
+  const roster = career.players.filter((player) => player.clubId === rival.id);
+  for (const player of roster) {
+    player.age = 38;
+    player.position = "MID";
+    player.trainingFocus = "Rest";
+  }
+  const prospect = roster[0];
+  prospect.age = 23;
+  prospect.potential = Math.max(80, prospect.overall + 10);
+  prospect.trainingFocus = "Balanced";
+  prospect.positionProficiency = { MID: 100, DEF: 58, FWD: 35 };
+  prospect.attributes = { ...prospect.attributes!, defending: 88, tackling: 86, positioning: 84, pace: 72, stamina: 76, strength: 79, passing: 62, physical: 81 };
+
+  runAIPositionDevelopmentWeek(career, rival.id, roster, [prospect.id]);
+  assert.equal(prospect.trainingFocus, "Position: DEF", "the AI selects a suitable role where its squad has room");
+  assert.equal(prospect.position, "MID", "starting a plan does not instantly change the player's position");
+  assert.ok((prospect.positionTrainingProgress?.DEF ?? 0) > 0, "the AI player accumulates gradual matchweek progress");
+  assert.equal(runAIPositionDevelopmentWeek(career, career.clubId, career.players.filter((player) => player.clubId === career.clubId)), undefined, "AI development does not overwrite the user's individual plan controls");
+});
+
+test("AI position conversion preserves the old position and only promotes into a squad need", () => {
+  const career = createCareer("AI Conversion Completion Test", "WPR");
+  const rival = career.clubs.find((club) => club.id !== career.clubId && club.leagueId === getClub(career).leagueId)!;
+  const roster = career.players.filter((player) => player.clubId === rival.id);
+  for (const player of roster) {
+    player.age = 38;
+    player.position = "MID";
+    player.trainingFocus = "Rest";
+  }
+  const prospect = roster[0];
+  prospect.age = 25;
+  prospect.trainingFocus = "Position: DEF";
+  prospect.positionTrainingIntensity = "Focused";
+  prospect.positionTrainingProgress = { DEF: 0.95 };
+  prospect.positionProficiency = { MID: 100, DEF: 69, FWD: 30 };
+  prospect.attributes = { ...prospect.attributes!, defending: 88, tackling: 86, positioning: 84, pace: 72, stamina: 76, strength: 79, passing: 62, physical: 81 };
+
+  runAIPositionDevelopmentWeek(career, rival.id, roster, [prospect.id]);
+  assert.equal(prospect.position, "DEF", "the AI promotes a trained secondary position when its squad needs cover there");
+  assert.equal(getPlayerPositionProficiency(prospect, "MID"), 100, "the former primary position remains fully familiar");
+  assert.deepEqual(prospect.preferredPositions?.slice(0, 2), ["DEF", "MID"]);
+  assert.equal(prospect.trainingFocus, "Balanced", "the completed plan returns to regular training");
+  assert.ok(career.news.some((item) => item.id.includes(`-${prospect.id}-DEF`)), "a same-league conversion appears as a clickable coaching report");
 });
 
 test("tactical partnerships combine shared minutes and role fit, persist across saves and stay separate from shape familiarity", () => {
