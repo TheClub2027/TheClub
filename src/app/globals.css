@@ -6927,7 +6927,7 @@ html, body { height: auto; min-height: 100%; overflow-x: hidden; overflow-y: aut
 .kit-design-idea>span:last-child { color:#b9c7d2; font-size:7px; line-height:1.2; text-align:center; white-space:normal; }
 .kit-design-idea.selected>span:last-child { color:#f1d267; }
 .tactics-screen { grid-template-rows:minmax(68px,auto) minmax(560px,1fr) !important; }
-.tactics-toolbar { display:grid !important; grid-template-columns:minmax(140px,auto) minmax(160px,auto) minmax(0,1fr); grid-template-rows:30px 27px; grid-template-areas:\"title formation save\" \"tabs tabs tabs\"; align-content:center; gap:3px 10px !important; min-height:66px; height:auto !important; padding:5px 9px !important; }
+.tactics-toolbar { display:grid !important; grid-template-columns:minmax(140px,auto) minmax(160px,auto) minmax(0,1fr); grid-template-rows:30px 27px; grid-template-areas:"title formation save" "tabs tabs tabs"; align-content:center; gap:3px 10px !important; min-height:66px; height:auto !important; padding:5px 9px !important; }
 .tactics-toolbar-title { grid-area:title; min-width:0; padding:0 !important; }
 .tactics-toolbar-title strong { color:#f0f3e8; font:700 17px var(--display) !important; white-space:nowrap; }
 .tactics-toolbar-title span { color:#aab8af; font:8px var(--mono) !important; letter-spacing:.06em; white-space:nowrap; }
@@ -6966,7 +6966,7 @@ html, body { height: auto; min-height: 100%; overflow-x: hidden; overflow-y: aut
   .clubhouse-workspace-tabs[data-workspace=\"kits\"] + .clubhouse-grid .kit-shirt-illustration { max-height:190px !important; }
   .clubhouse-workspace-tabs[data-workspace=\"kits\"] + .clubhouse-grid .kit-detail-rail { grid-template-columns:minmax(0,1fr); }
   .tactics-screen { grid-template-rows:minmax(82px,auto) minmax(560px,1fr) !important; }
-  .tactics-toolbar { grid-template-columns:minmax(0,1fr) auto; grid-template-rows:30px 27px 27px; grid-template-areas:\"title formation\" \"tabs tabs\" \"save save\"; }
+  .tactics-toolbar { grid-template-columns:minmax(0,1fr) auto; grid-template-rows:30px 27px 27px; grid-template-areas:"title formation" "tabs tabs" "save save"; }
   .tactics-save-actions { justify-self:stretch; }
   .tactics-save-actions .compact-input { width:auto; }
   .tactics-tab-buttons { overflow-x:auto; }
