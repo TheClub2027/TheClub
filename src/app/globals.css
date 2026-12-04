@@ -7051,3 +7051,125 @@ html, body { height: auto; min-height: 100%; overflow-x: hidden; overflow-y: aut
   .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-art-button { align-content: start !important; padding-top: 8px !important; }
   .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-shirt-illustration { width: auto !important; height: clamp(90px, calc(100svh - 430px), 180px) !important; max-width: 100% !important; max-height: none !important; }
 }
+
+
+/* Kit studio refinement: larger apparel, balanced side rails and a working front/back selector. */
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-room-layout {
+  grid-template-columns: minmax(170px,.68fr) minmax(0,2.32fr) minmax(170px,.7fr) !important;
+  gap: 10px !important;
+  min-height: 430px !important;
+}
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-tool-rail,
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-detail-rail {
+  padding: 10px !important;
+  gap: 9px !important;
+}
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-angle-switcher {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 5px;
+  border: 1px solid #334b60;
+  border-radius: 6px;
+  background: #0b1622;
+}
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-angle-switcher > span {
+  color: #e8c353;
+  font: 700 7px var(--mono);
+  letter-spacing: .08em;
+}
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-angle-switcher button {
+  min-width: 38px;
+  min-height: 27px;
+  padding: 3px 7px;
+  color: #c8d3dc;
+  background: #192a3a;
+  border: 1px solid #3c5268;
+  border-radius: 5px;
+  font-size: 9px;
+}
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-angle-switcher button.active {
+  color: #172018;
+  background: #ddef8a;
+  border-color: #ddef8a;
+}
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-collection-board {
+  min-width: 0;
+  min-height: 440px !important;
+  grid-template-columns: repeat(3,minmax(0,1fr)) !important;
+  align-items: stretch;
+  gap: 8px !important;
+  padding: 10px !important;
+}
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-card {
+  min-width: 0;
+  min-height: 0 !important;
+  padding: 7px 4px !important;
+  border: 1px solid #7186a05c;
+  background: linear-gradient(180deg,#09132072,#07111b65) !important;
+}
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-card-focused {
+  border-color: #e8c353;
+  box-shadow: inset 0 0 0 1px #e8c35355, 0 0 18px #d9b53b20;
+}
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-art-button {
+  min-height: 355px !important;
+  grid-template-rows: minmax(0,1fr) auto;
+  align-content: center !important;
+  padding: 8px 3px 22px !important;
+}
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-shirt-illustration {
+  display: block;
+  width: min(100%,240px) !important;
+  height: auto !important;
+  max-width: 100% !important;
+  max-height: 300px !important;
+  min-height: 0 !important;
+  filter: drop-shadow(0 14px 12px #000b) drop-shadow(0 0 7px #d5e7ff20);
+}
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-card-caption {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  min-width: 0;
+  text-align: center;
+}
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-card-caption strong {
+  color: #f5f4e7 !important;
+  font-size: 12px !important;
+  line-height: 1.2;
+}
+.clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-card-caption small {
+  color: #b1c0ce !important;
+  font-size: 7px !important;
+  line-height: 1.35;
+  white-space: normal;
+}
+@media (max-width: 1150px) {
+  .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-room-layout {
+    grid-template-columns: minmax(170px,.72fr) minmax(0,1.8fr) !important;
+  }
+}
+@media (max-width: 760px) {
+  .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-room-layout {
+    grid-template-columns: minmax(0,1fr) !important;
+  }
+  .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-collection-board {
+    min-height: 280px !important;
+  }
+  .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-art-button {
+    min-height: 220px !important;
+  }
+  .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-shirt-illustration {
+    width: min(100%,140px) !important;
+    max-height: 180px !important;
+  }
+}
+@media (max-height: 700px) and (min-width: 761px) {
+  .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-shirt-illustration {
+    height: auto !important;
+    max-height: 300px !important;
+  }
+}
