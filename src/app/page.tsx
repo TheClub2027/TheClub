@@ -127,6 +127,7 @@ import {
   getScoutingAssignment,
   getScoutingDaysRemaining,
   getScoutingReport,
+  getYouthRegistrationEligibility,
   getPlayerTrial,
   getPlayerTrialDaysRemaining,
   getPlayerTrainingSummary,
@@ -2764,7 +2765,7 @@ function Transfers({ career, setCareer, onPlayerProfile, onClubProfile }: { care
   };
   const signAcademyPlayer = (playerId: string) => {
     const next = signYouthPlayer(career, playerId);
-    if (next === career) setNotice("The academy cannot complete this registration with the available balance.");
+    if (next === career) setNotice(getYouthRegistrationEligibility(career, playerId).reason);
     else { setCareer(next); setNotice("The scouted prospect has joined the academy pathway."); }
   };
   const invitePlayerToTrial = (playerId: string) => {
@@ -2877,7 +2878,7 @@ function Academy({ career, setCareer, onPlayerProfile, setView }: { career: Care
   const visiblePlayers = stageFilter === "All" ? [...youth, ...seniorPlayers] : stageFilter === "First team" ? seniorPlayers : youth.filter((player) => player.squadLevel === stageFilter);
   const signProspect = (player: Player) => {
     const result = signYouthPlayer(career, player.id);
-    if (result === career) setNotice(`${player.name} is still available, but the club cannot cover the academy registration fee.`);
+    if (result === career) setNotice(getYouthRegistrationEligibility(career, player.id).reason);
     else { setCareer(result); setNotice(`${player.name} signs a youth registration and joins ${club.name}.`); }
   };
   const scoutProspect = (player: Player) => {

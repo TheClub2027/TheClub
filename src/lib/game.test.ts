@@ -69,6 +69,7 @@ import {
   getScoutingAssignment,
   getScoutingDaysRemaining,
   getScoutingReport,
+  getYouthRegistrationEligibility,
   getPlayerTrial,
   getPlayerTrialDaysRemaining,
   getClubBadgeDesign,
@@ -2335,7 +2336,7 @@ test("expired AI veterans can continue playing at a lower division", () => {
 
 test("unattached youth can be invited to a timed trial which unlocks a shared scouting report", () => {
   const career = createCareer("Riley Hart", "WPR");
-  const youngFreeAgent = searchWorldDatabase("", "Free agent", 0, 1, { minAge: 5, maxAge: 17 }).players[0];
+  const youngFreeAgent = searchWorldDatabase("", "Free agent", 0, 1, { minAge: 5, maxAge: 17, country: "England" }).players[0];
   assert.ok(youngFreeAgent);
   assert.equal(youngFreeAgent.clubId, null);
   const started = startPlayerTrial(career, youngFreeAgent.id);
@@ -2345,16 +2346,41 @@ test("unattached youth can be invited to a timed trial which unlocks a shared sc
   assert.equal(getPlayerTrialDaysRemaining(started, trial), 7);
   assert.equal(getScoutingReport(started, youngFreeAgent.id), null);
 
-  const completed = advanceCareerDays(started, 7);
+  const completed = advanceCareerDays(started, 35);
   assert.equal(getPlayerTrial(completed, youngFreeAgent.id)?.status, "Complete");
   assert.equal(getPlayerTrial(started, youngFreeAgent.id)?.status, "In progress", "calendar updates do not mutate the saved trial state they started from");
   assert.ok(getScoutingReport(completed, youngFreeAgent.id), "the seven-day trial publishes current ability, potential and value");
-  assert.ok(completed.news.some((item) => item.headline.includes("trial report is ready")));
+  const inboxReport = getManagerInbox(completed).find((message) => message.subject.includes("trial report is ready"));
+  assert.ok(inboxReport, "the completed trial report stays in the manager inbox after the public feed rolls over");
+  assert.ok(inboxReport.references?.some((reference) => reference.kind === "player" && reference.id === youngFreeAgent.id), "the inbox item links to the player's dossier");
   const signed = signYouthPlayer(completed, youngFreeAgent.id);
   assert.notEqual(signed, completed);
   assert.equal(getPlayerTrial(signed, youngFreeAgent.id)?.status, "Signed");
   assert.equal(signed.players.find((player) => player.id === youngFreeAgent.id)?.clubId, signed.clubId);
   assert.ok(searchWorldDatabase("", "Free agent", 0, 1, { minAge: 18, maxAge: 20 }).total > 0, "young unattached senior prospects are also in the free-agent market");
+});
+
+test("youth registration blocks cross-border minors and players already registered elsewhere", () => {
+  const career = createCareer("Youth Safeguarding Test", "WPR");
+  const foreign = searchWorldDatabase("", "Free agent", 0, 1, { minAge: 16, maxAge: 17, country: "France" }).players[0];
+  assert.ok(foreign, "the world database contains an unattached French minor");
+  assert.equal(startPlayerTrial(career, foreign.id), career, "a minor from another registration association cannot bypass the safeguard through a trial");
+  const scoutingCareer = structuredClone(career);
+  getClub(scoutingCareer).balance = 10_000_000;
+  const foreignReport = advanceCareerDays(scoutPlayer(scoutingCareer, foreign.id), 5);
+  const foreignEligibility = getYouthRegistrationEligibility(foreignReport, foreign.id);
+  assert.equal(foreignEligibility.eligible, false);
+  assert.match(foreignEligibility.reason, /registered abroad/i);
+  assert.equal(signYouthPlayer(foreignReport, foreign.id), foreignReport, "scouting cannot bypass the under-18 association safeguard");
+
+  const registeredMinor = career.players.find((player) => player.age >= 16 && player.age < 18 && player.clubId && player.clubId !== career.clubId)!;
+  assert.ok(registeredMinor, "the career contains a minor registered to another club");
+  const registeredCareer = structuredClone(career);
+  registeredCareer.scoutingReports = [{ id: "test-report-registered-minor", playerId: registeredMinor.id, managerId: career.id, clubId: career.clubId, currentAbility: registeredMinor.overall, potential: registeredMinor.potential, marketValue: registeredMinor.value, season: career.season, round: career.round, availableDate: career.calendarDate }];
+  const registeredEligibility = getYouthRegistrationEligibility(registeredCareer, registeredMinor.id);
+  assert.equal(registeredEligibility.eligible, false);
+  assert.match(registeredEligibility.reason, /registered with another club/i);
+  assert.equal(signYouthPlayer(registeredCareer, registeredMinor.id), registeredCareer, "a scouting report cannot turn a contracted player into an unattached player");
 });
 
 test("coaching apprentices gain experience, tactical influence and ability through a mentor", () => {

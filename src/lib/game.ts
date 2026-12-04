@@ -11151,6 +11151,24 @@ export function getYouthCandidates(career: Career) {
   return career.players.filter((player) => !player.retired && player.clubId === null && player.age < 18).sort((a, b) => a.age - b.age || b.potential - a.potential);
 }
 
+export type YouthRegistrationEligibility = { eligible: boolean; fee: number; reason: string };
+
+/** Checks that academy registration follows scouting, age, association and budget rules. */
+export function getYouthRegistrationEligibility(career: Career, playerId: string): YouthRegistrationEligibility {
+  const club = getClub(career);
+  if (!getScoutingReport(career, playerId)) return { eligible: false, fee: 0, reason: "A completed scouting report is required before registration." };
+  if (career.retiredPlayerIds?.includes(playerId)) return { eligible: false, fee: 0, reason: "This player has retired from the game." };
+  const prospect = career.players.find((player) => player.id === playerId) ?? getWorldPlayerDetails(playerId);
+  if (!prospect || prospect.retired) return { eligible: false, fee: 0, reason: "This player is no longer available." };
+  if (prospect.age >= 18) return { eligible: false, fee: 0, reason: "Academy registration is for players under 18." };
+  if (prospect.clubId === club.id) return { eligible: false, fee: 0, reason: "This player is already registered with the club." };
+  if (prospect.clubId !== null) return { eligible: false, fee: 0, reason: "This player is registered with another club." };
+  if (prospect.country && prospect.country !== club.country) return { eligible: false, fee: 0, reason: "Under-18 players registered abroad cannot move without a permitted safeguarding exception." };
+  const fee = 8_000 + prospect.age * 3_500 + club.academyLevel * 4_000;
+  if (club.balance < fee) return { eligible: false, fee, reason: `The club needs ${formatMoney(fee)} available for the academy registration.` };
+  return { eligible: true, fee, reason: "The completed report and registration checks are clear." };
+}
+
 export function developLocalFootballProgramme(career: Career, id: LocalFootballProgrammeId) {
   const next = normalizeCareer(career);
   const club = getClub(next);
@@ -11250,6 +11268,7 @@ export function startPlayerTrial(career: Career, playerId: string) {
   if (!source || source.retired || source.age < 5 || source.age > 20 || source.clubId !== null || career.retiredPlayerIds?.includes(playerId)) return career;
   const next = normalizeCareer(career);
   const club = getClub(next);
+  if (source.age < 18 && source.country !== club.country) return career;
   const trialDays = source.age < 18 ? 7 : 10;
   const trialCost = source.age < 18 ? 750 : 2_000;
   if (club.balance < trialCost) return career;
@@ -11308,13 +11327,19 @@ function completeDueScoutingAssignments(career: Career, throughDate: string) {
       round: assignment.round,
       availableDate: assignment.availableDate,
     });
-    career.news.unshift({
+    const completionNotice: NewsItem = {
       id: `scout-complete-${assignment.id}`,
       date: dateLabel(assignment.availableDate),
       headline: `${player.name} scouting assessment complete`,
       body: `The five-day assessment is filed in ${career.manager}'s manager file and ${getClub(career, assignment.clubId).name}'s club scouting file. Ability, potential and valuation are now available.`,
       type: "club",
-    });
+      inboxCategory: "Scouting",
+      inboxRoute: "transfers",
+      relatedPlayerIds: [player.id],
+      relatedClubIds: [assignment.clubId],
+    };
+    career.news.unshift(completionNotice);
+    career.managerDailyBriefings = [...(career.managerDailyBriefings ?? []), completionNotice].slice(-180);
     completed.push(assignment);
   }
   for (const trial of career.playerTrials ?? []) {
@@ -11337,7 +11362,7 @@ function completeDueScoutingAssignments(career: Career, throughDate: string) {
         availableDate: trial.availableDate,
       });
     }
-    career.news.unshift({
+    const completionNotice: NewsItem = {
       id: `trial-complete-${trial.id}`,
       date: dateLabel(trial.availableDate),
       headline: `${player.name} trial report is ready`,
@@ -11347,7 +11372,9 @@ function completeDueScoutingAssignments(career: Career, throughDate: string) {
       inboxRoute: "transfers",
       relatedPlayerIds: [player.id],
       relatedClubIds: [trial.clubId],
-    });
+    };
+    career.news.unshift(completionNotice);
+    career.managerDailyBriefings = [...(career.managerDailyBriefings ?? []), completionNotice].slice(-180);
   }
   for (const assignment of career.areaScoutingAssignments ?? []) {
     if (assignment.status !== "In progress" || assignment.availableDate > throughDate) continue;
@@ -11626,8 +11653,9 @@ export function startAreaScouting(career: Career, scope: AreaScoutingScope, targ
 }
 
 export function signYouthPlayer(career: Career, playerId: string) {
+  const eligibility = getYouthRegistrationEligibility(career, playerId);
+  if (!eligibility.eligible) return career;
   const next = normalizeCareer(career);
-  if (!getScoutingReport(career, playerId) || career.retiredPlayerIds?.includes(playerId) || career.players.some((player) => player.id === playerId && player.retired)) return career;
   let prospect = next.players.find((player) => player.id === playerId);
   if (!prospect) {
     const worldPlayer = getWorldPlayerDetails(playerId);
@@ -11637,9 +11665,8 @@ export function signYouthPlayer(career: Career, playerId: string) {
     }
   }
   const club = getClub(next);
-  if (!prospect || prospect.age >= 18 || prospect.clubId === club.id) return career;
-  const fee = 8_000 + prospect.age * 3_500 + club.academyLevel * 4_000;
-  if (club.balance < fee) return career;
+  if (!prospect || prospect.clubId !== null) return career;
+  const fee = eligibility.fee;
   prospect.clubId = club.id;
   prospect.squadLevel = squadLevelForAge(prospect.age);
   prospect.contractYears = prospect.age >= 16 ? 2 : 0;
