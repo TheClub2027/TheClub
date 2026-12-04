@@ -98,6 +98,7 @@ import {
   getCareerFixture,
   getClubBadgeDesign,
   getMatchFormationPoints,
+  getMatchShapeReadiness,
   getMatchShapeMetrics,
   getClubArchive,
   getClubHistoryHighlights,
@@ -1575,13 +1576,16 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
   const awayFormation = userIsHome ? away.aiTactics?.formation ?? "4-2-3-1" : career.formation;
   const homeTactics = home.id === career.clubId ? career : home.aiTactics;
   const awayTactics = away.id === career.clubId ? career : away.aiTactics;
+  const homeShapeReadiness = getMatchShapeReadiness(career, home.id, live.minute);
+  const awayShapeReadiness = getMatchShapeReadiness(career, away.id, live.minute);
   const shapePhase: MatchShapeSettings["phase"] = "Out of possession";
-  const homeShape = matchFormationPoints(homeFormation, true, { phase: shapePhase, defensiveLine: homeTactics?.defensiveLine, defensiveCompactness: homeTactics?.defensiveCompactness, attackingWidth: homeTactics?.attackingWidth, pressingIntensity: homeTactics?.pressingIntensity });
-  const awayShape = matchFormationPoints(awayFormation, false, { phase: shapePhase, defensiveLine: awayTactics?.defensiveLine, defensiveCompactness: awayTactics?.defensiveCompactness, attackingWidth: awayTactics?.attackingWidth, pressingIntensity: awayTactics?.pressingIntensity });
+  const homeShape = matchFormationPoints(homeFormation, true, { phase: shapePhase, defensiveLine: homeTactics?.defensiveLine, defensiveCompactness: homeTactics?.defensiveCompactness, attackingWidth: homeTactics?.attackingWidth, pressingIntensity: homeTactics?.pressingIntensity, ...homeShapeReadiness });
+  const awayShape = matchFormationPoints(awayFormation, false, { phase: shapePhase, defensiveLine: awayTactics?.defensiveLine, defensiveCompactness: awayTactics?.defensiveCompactness, attackingWidth: awayTactics?.attackingWidth, pressingIntensity: awayTactics?.pressingIntensity, ...awayShapeReadiness });
   const managerShape = userIsHome ? homeShape : awayShape;
   const managerFormation = userIsHome ? homeFormation : awayFormation;
   const managerTactics = userIsHome ? homeTactics : awayTactics;
-  const managerShapeMetrics = getMatchShapeMetrics(managerFormation, userIsHome, { phase: shapePhase, defensiveLine: managerTactics?.defensiveLine, defensiveCompactness: managerTactics?.defensiveCompactness, attackingWidth: managerTactics?.attackingWidth, pressingIntensity: managerTactics?.pressingIntensity });
+  const managerShapeReadiness = userIsHome ? homeShapeReadiness : awayShapeReadiness;
+  const managerShapeMetrics = getMatchShapeMetrics(managerFormation, userIsHome, { phase: shapePhase, defensiveLine: managerTactics?.defensiveLine, defensiveCompactness: managerTactics?.defensiveCompactness, attackingWidth: managerTactics?.attackingWidth, pressingIntensity: managerTactics?.pressingIntensity, ...managerShapeReadiness });
   const teamName = (clubId: string | null) => clubId ? getClub(career, clubId).shortName : "THE MATCH";
   const directiveEffect = getSecondHalfDirectiveEffects(career, live.plan.secondHalfDirective);
   const feedEvents = [...live.events].reverse().filter((event) => feedMode === "Commentary" || (feedMode === "Highlights" && ["goal", "shot", "yellow-card", "red-card", "injury", "substitution", "shout", "full-time"].includes(event.type)));
@@ -1719,7 +1723,7 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
         </nav>
         <button type="button" className="live-match-info-close" aria-label="Close match information" onClick={() => setMatchInfoOpen(false)}><X size={13} /></button>
         <div className="live-match-info-body">
-          {matchInfoPanel === "tactics" && <div id="live-match-panel-tactics" role="tabpanel" aria-labelledby="live-match-tab-tactics"><section className="live-match-tactics"><div className="live-match-side-heading"><div><p className="eyebrow">TACTICS & INSTRUCTIONS</p><h3>{managerFormation} · {career.mentality}</h3></div><Activity size={15} /></div><div className="live-match-tactic-body"><div className="live-match-mini-pitch" aria-label={`${managerFormation} formation map`}>{managerShape.map((point, index) => <span key={`${point.x}-${point.y}-${index}`} style={{ left: `${point.x}%`, top: `${point.y}%`, backgroundColor: getClub(career).colors[0] }}>{index + 1}</span>)}</div><div className="live-match-tactic-summary"><span>{career.style}</span><span>Press {career.pressingIntensity ?? 50} · Line {career.defensiveLine ?? 50}</span><span>Tempo {career.passingTempo ?? 50} · Width {career.attackingWidth ?? 50}</span><span>Block {managerShapeMetrics.blockWidthMeters}m · Line gap {managerShapeMetrics.averageLineGapMeters}m</span></div></div>
+          {matchInfoPanel === "tactics" && <div id="live-match-panel-tactics" role="tabpanel" aria-labelledby="live-match-tab-tactics"><section className="live-match-tactics"><div className="live-match-side-heading"><div><p className="eyebrow">TACTICS & INSTRUCTIONS</p><h3>{managerFormation} · {career.mentality}</h3></div><Activity size={15} /></div><div className="live-match-tactic-body"><div className="live-match-mini-pitch" aria-label={`${managerFormation} formation map`}>{managerShape.map((point, index) => <span key={`${point.x}-${point.y}-${index}`} style={{ left: `${point.x}%`, top: `${point.y}%`, backgroundColor: getClub(career).colors[0] }}>{index + 1}</span>)}</div><div className="live-match-tactic-summary"><span>{career.style}</span><span>Press {career.pressingIntensity ?? 50} · Line {career.defensiveLine ?? 50}</span><span>Tempo {career.passingTempo ?? 50} · Width {career.attackingWidth ?? 50}</span><span>Width {managerShapeMetrics.blockWidthMeters}m · D–M {managerShapeMetrics.defenceMidfieldGapMeters}m · M–F {managerShapeMetrics.midfieldForwardGapMeters}m</span><span>Pressing line {managerShapeMetrics.pressingLineHeightMeters}m from own goal · {managerShapeReadiness.tacticalFamiliarity}% shape · fatigue {Math.round(managerShapeReadiness.teamFatigue)}%</span></div></div>
           <div className="live-match-live-instructions"><p className="eyebrow">ADJUST IN PLAY</p><div className="live-match-focus" role="group" aria-label="Attacking focus">{(["Left", "Middle", "Right"] as const).map((focus) => <button type="button" key={focus} aria-pressed={tacticDraft.attackingFocus === focus} disabled={isManagedMatchComplete(live) || Boolean(replay)} onClick={() => setTacticDraft((draft) => ({ ...draft, attackingFocus: focus }))}>{focus}</button>)}</div>
             <div className="live-match-choice-grid"><label><span>Playing style</span><select aria-label="Live playing style" disabled={isManagedMatchComplete(live) || Boolean(replay)} value={tacticDraft.style ?? "Possession"} onChange={(event) => setTacticDraft((draft) => ({ ...draft, style: event.target.value as FootballStyle }))}><option>Possession</option><option>High press</option><option>Counter attack</option></select></label><label><span>Mentality</span><select aria-label="Live mentality" disabled={isManagedMatchComplete(live) || Boolean(replay)} value={tacticDraft.mentality ?? "Balanced"} onChange={(event) => setTacticDraft((draft) => ({ ...draft, mentality: event.target.value as LiveMatchTacticalChanges["mentality"] }))}><option>Attacking</option><option>Balanced</option><option>Cautious</option></select></label></div>
             <div className="live-match-live-sliders">{([ ["pressingIntensity", "Press"], ["defensiveLine", "Defensive line"], ["passingTempo", "Tempo"], ["attackingWidth", "Width"], ["defensiveCompactness", "Compactness"] ] as const).map(([field, label]) => <label key={field}><span>{label}<b>{tacticDraft[field] ?? (field === "defensiveCompactness" ? 55 : 50)}</b></span><input type="range" min="0" max="100" value={tacticDraft[field] ?? (field === "defensiveCompactness" ? 55 : 50)} disabled={isManagedMatchComplete(live) || Boolean(replay)} onChange={(event) => setTacticDraft((draft) => ({ ...draft, [field]: Number(event.target.value) }))} /></label>)}</div><small className="live-match-control-hint">Compactness closes the gaps between lines. A higher line and press push the shape towards the ball; width controls your attacking spread.</small>
@@ -2191,6 +2195,7 @@ function Tactics({ career, setCareer, isMatchday, onPlayerProfile }: { career: C
   };
   const adjust = (field: "pressingIntensity" | "defensiveLine" | "passingTempo" | "attackingWidth" | "defensiveCompactness", value: number) => setCareer({ ...career, [field]: value, tacticalFamiliarity: Math.max(0, (career.tacticalFamiliarity ?? 55) - 2), activeTacticalSystemId: null });
   const phasePlan = normalizeTacticalPhasePlan(career.tacticalPhasePlan);
+  const shapeReadiness = getMatchShapeReadiness(career, career.clubId, 0);
   const updatePhasePlan = <K extends keyof TacticalPhasePlan>(key: K, value: TacticalPhasePlan[K]) => setCareer({ ...career, tacticalPhasePlan: { ...phasePlan, [key]: value }, tacticalFamiliarity: Math.max(0, (career.tacticalFamiliarity ?? 55) - 1), activeTacticalSystemId: null });
   const movePlayer = (playerId: string, x: number, y: number) => {
     const key = phase + "|" + playerId;
@@ -2236,12 +2241,14 @@ function Tactics({ career, setCareer, isMatchday, onPlayerProfile }: { career: C
     const slotIndex = assignments.filter((item) => item.lineIndex === slot.lineIndex).findIndex((item) => item.player?.id === slot.player?.id);
     const spread = phase === "Out of possession" ? 258 : phase === "In transition" ? 350 : 322;
     const compactness = career.defensiveCompactness ?? 55;
-    const widthScale = phase === "Out of possession" ? 1.24 - compactness * 0.0048 : 0.68 + (career.attackingWidth ?? 50) * 0.0064;
+    const coordinationLoss = (100 - shapeReadiness.tacticalFamiliarity) * 0.00055 + shapeReadiness.teamFatigue * 0.0014;
+    const widthScale = (phase === "Out of possession" ? 1.24 - compactness * 0.0048 : 0.68 + (career.attackingWidth ?? 50) * 0.0064)
+      + coordinationLoss * (phase === "Out of possession" ? 0.55 : 0.25);
     const x = 220 + (slotIndex - (slot.lineSize - 1) / 2) * (spread * widthScale / Math.max(slot.lineSize, 1));
     const yRows = lines.length === 5 ? [110, 220, 330, 455, 590] : [135, 310, 470, 590];
     const phaseShift = phase === "Out of possession" ? (lines.length - 1 - slot.lineIndex) * 19 : phase === "In transition" ? (slot.lineIndex - (lines.length - 1) / 2) * 12 : 0;
     const baseY = yRows[slot.lineIndex] ?? (slot.position === "GK" ? 590 : slot.position === "DEF" ? 470 : slot.position === "MID" ? 310 : 135);
-    const lineScale = phase === "Out of possession" ? 1.22 - compactness * 0.0044 : phase === "In transition" ? 1.08 - compactness * 0.0016 : 1;
+    const lineScale = (phase === "Out of possession" ? 1.22 - compactness * 0.0044 : phase === "In transition" ? 1.08 - compactness * 0.0016 : 1) + coordinationLoss;
     const compressedY = 310 + (baseY - 310) * lineScale - (phase === "Out of possession" ? ((career.defensiveLine ?? 50) - 50) * 0.45 : 0);
     const key = phase + "|" + (slot.player?.id ?? "");
     return career.playerPositions?.[key] ?? { x, y: Math.max(42, Math.min(630, compressedY + phaseShift)) };
@@ -2255,7 +2262,21 @@ function Tactics({ career, setCareer, isMatchday, onPlayerProfile }: { career: C
       .map((row) => row.reduce((sum, point) => sum + point.y, 0) / row.length)
       .sort((a, b) => a - b);
     const gaps = rows.slice(1).map((value, index) => Math.abs(value - rows[index]) * 105 / 664);
-    return { blockWidth: width, lineGap: gaps.length ? Math.round(gaps.reduce((sum, value) => sum + value, 0) / gaps.length) : 0 };
+    const averageRow = (position: Position) => {
+      const points = assignments.filter((slot) => slot.position === position && slot.player).map(defaultPoint);
+      return points.length ? points.reduce((sum, point) => sum + point.y, 0) / points.length : null;
+    };
+    const defenceRow = averageRow("DEF");
+    const midfieldRow = averageRow("MID");
+    const forwardRow = averageRow("FWD");
+    const metres = (distance: number) => Math.round(distance * 105 / 664);
+    return {
+      blockWidth: width,
+      lineGap: gaps.length ? Math.round(gaps.reduce((sum, value) => sum + value, 0) / gaps.length) : 0,
+      defenceMidfieldGap: defenceRow !== null && midfieldRow !== null ? metres(Math.abs(defenceRow - midfieldRow)) : 0,
+      midfieldForwardGap: midfieldRow !== null && forwardRow !== null ? metres(Math.abs(midfieldRow - forwardRow)) : 0,
+      pressingLineHeight: forwardRow !== null ? metres(664 - forwardRow) : 0,
+    };
   })();
   const pitchPoint = (event: ReactPointerEvent<SVGSVGElement>) => {
     const svg = pitchRef.current;
@@ -2301,7 +2322,7 @@ function Tactics({ career, setCareer, isMatchday, onPlayerProfile }: { career: C
             </g>;
           })}
         </svg>
-        <div className="pitch-legend"><span><i className="legend-dot" /> Drag a shirt · keyboard arrows also work</span><span>BLOCK {shapeMetrics.blockWidth}m · LINE GAP {shapeMetrics.lineGap}m</span><span>{selected.length} / 11 selected</span></div>
+        <div className="pitch-legend"><span><i className="legend-dot" /> Drag a shirt · keyboard arrows also work</span><span>WIDTH {shapeMetrics.blockWidth}m · D–M {shapeMetrics.defenceMidfieldGap}m · M–F {shapeMetrics.midfieldForwardGap}m · PRESS LINE {shapeMetrics.pressingLineHeight}m</span><span>{selected.length} / 11 selected</span></div>
       </section>
       <section className="tactic-controls">
         <section hidden={tacticsTab !== "partnerships"} className="panel card-pad tactical-chemistry-panel" aria-labelledby="tactical-chemistry-title"><div className="card-heading"><div><p className="eyebrow">XI CONNECTIONS</p><h2 id="tactical-chemistry-title">Player partnerships</h2></div><Users size={17} /></div><div className="chemistry-system-readout"><span><strong>{chemistry.tacticalFamiliarity}%</strong><small>TEAM SHAPE</small></span><span><strong>{chemistry.averageRating}%</strong><small>PAIR AVERAGE</small></span><span><strong>{chemistry.matchImpact >= 0 ? "+" : ""}{chemistry.matchImpact.toFixed(2)}</strong><small>PAIR EFFECT</small></span><p>Shape understanding belongs to the whole system. Pair ratings come from shared minutes, previous club overlap, role fit and saved relationships.</p></div><div className="chemistry-link-list">{chemistry.links.length ? chemistry.links.map((link) => { const first = career.players.find((player) => player.id === link.playerId); const second = career.players.find((player) => player.id === link.linkedPlayerId); if (!first || !second) return null; return <article className={`chemistry-link-card chemistry-fit-${link.tacticalFitBand}`} key={`${link.playerId}-${link.linkedPlayerId}`}><div className="chemistry-link-heading"><span><button type="button" onClick={() => onPlayerProfile(first.id)}>{first.name}</button><b>↔</b><button type="button" onClick={() => onPlayerProfile(second.id)}>{second.name}</button></span><strong>{link.rating}<small>% connection</small></strong><span className="chemistry-fit-score" title={link.tacticalExplanation}>TACTICAL FIT {link.tacticalFit}% · {link.tacticalFitBand}</span></div><div className="chemistry-link-meter"><i style={{ width: `${link.rating}%` }} /></div><div className="chemistry-link-detail"><b>{link.label}</b><span>{link.sharedMinutes ? `${Math.round(link.sharedMinutes / 90)} shared match-equivalents` : link.sharedTrainingSessions ? `${Math.floor(link.sharedTrainingSessions)} shared tactical sessions` : `${link.roleCompatibility}/10 role connection`}</span></div><p>{link.explanation}</p><p className="chemistry-fit-explanation">{link.tacticalExplanation}</p></article>; }) : <div className="chemistry-empty-state"><strong>Partnerships are just starting</strong><span>Connections form as players share match minutes, settle into compatible roles or bring experience from the same previous club.</span></div>}</div><div className="chemistry-method-note">No nationality bonus is used. Chemistry adds only a small, capped match adjustment; squad quality and the chosen system still decide the team's level.</div></section>

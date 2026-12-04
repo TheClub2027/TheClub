@@ -137,6 +137,7 @@ import {
   getClub,
   getClubMatchStrength,
   getMatchFormationPoints,
+  getMatchShapeReadiness,
   getMatchShapeMetrics,
   getAIManagerStartingXI,
   getCurrentLeague,
@@ -2851,6 +2852,17 @@ test("defensive compactness and width produce measurable team-shape changes", ()
   const stretched = getMatchShapeMetrics("4-3-3", true, { phase: "Out of possession", defensiveCompactness: 8, defensiveLine: 50 });
   assert.ok(compact.blockWidthMeters < stretched.blockWidthMeters, "a compact block visibly closes its width");
   assert.ok(compact.averageLineGapMeters < stretched.averageLineGapMeters, "a compact block reduces the measured gaps between lines");
+  assert.ok(compact.defenceMidfieldGapMeters > 0 && compact.midfieldForwardGapMeters > 0, "the analyst separates both line gaps in metres");
+  assert.ok(compact.pressingLineHeightMeters > 0, "the front line is measured from its own goal");
+
+  const organised = getMatchShapeMetrics("4-3-3", true, { phase: "Out of possession", defensiveCompactness: 55, tacticalFamiliarity: 94, teamFatigue: 4 });
+  const disjoint = getMatchShapeMetrics("4-3-3", true, { phase: "Out of possession", defensiveCompactness: 55, tacticalFamiliarity: 28, teamFatigue: 72 });
+  assert.ok(disjoint.averageLineGapMeters > organised.averageLineGapMeters, "poor familiarity and fatigue open gaps between the lines");
+  assert.ok(disjoint.blockWidthMeters > organised.blockWidthMeters, "a tired, unfamiliar side loses coordinated lateral compactness");
+
+  const highPressLine = getMatchShapeMetrics("4-3-3", true, { phase: "Out of possession", defensiveLine: 88, pressingIntensity: 88, tacticalFamiliarity: 90 });
+  const lowPressLine = getMatchShapeMetrics("4-3-3", true, { phase: "Out of possession", defensiveLine: 28, pressingIntensity: 28, tacticalFamiliarity: 90 });
+  assert.ok(highPressLine.pressingLineHeightMeters > lowPressLine.pressingLineHeightMeters, "a higher defensive line and press move the first line up the pitch");
 
   const narrowAttack = getMatchShapeMetrics("4-3-3", true, { phase: "In possession", attackingWidth: 12 });
   const wideAttack = getMatchShapeMetrics("4-3-3", true, { phase: "In possession", attackingWidth: 88 });
@@ -2861,6 +2873,29 @@ test("defensive compactness and width produce measurable team-shape changes", ()
   assert.deepEqual(awayPoints.map((point) => point.x), homePoints.map((point) => 100 - point.x), "the away shape mirrors the home shape along the pitch");
 
   const career = createCareer("Morgan Lee", "EMT");
+  const originalStyle = career.style;
+  const originalPress = career.pressingIntensity;
+  const originalTempo = career.passingTempo;
+  const originalReadiness = career.players.filter((player) => player.clubId === career.clubId).map((player) => ({ id: player.id, condition: player.condition, stamina: player.attributes?.stamina }));
+  career.style = "High press";
+  career.pressingIntensity = 90;
+  career.passingTempo = 80;
+  for (const player of career.players.filter((item) => item.clubId === career.clubId)) {
+    player.condition = 100;
+    player.attributes = { ...player.attributes!, stamina: 20 };
+  }
+  const kickoffReadiness = getMatchShapeReadiness(career, career.clubId, 0);
+  const lateReadiness = getMatchShapeReadiness(career, career.clubId, 90);
+  assert.equal(kickoffReadiness.teamFatigue, 0);
+  assert.ok(lateReadiness.teamFatigue > kickoffReadiness.teamFatigue, "high-intensity match minutes and low stamina increase shape fatigue");
+  for (const snapshot of originalReadiness) {
+    const player = career.players.find((item) => item.id === snapshot.id)!;
+    player.condition = snapshot.condition;
+    player.attributes = { ...player.attributes!, stamina: snapshot.stamina ?? 55 };
+  }
+  career.style = originalStyle;
+  career.pressingIntensity = originalPress;
+  career.passingTempo = originalTempo;
   career.tacticalPhasePlan = { onBall: "Patient build-up", transition: "Regroup", offBall: "Protect the centre" };
   const compactPlan = { ...career, defensiveCompactness: 82 };
   const loosePlan = { ...career, defensiveCompactness: 8 };
@@ -2886,7 +2921,7 @@ test("defensive compactness and width produce measurable team-shape changes", ()
   Reflect.deleteProperty(oldSave, "defensiveCompactness");
   const restored = normalizeCareer(oldSave);
   assert.equal(restored.defensiveCompactness, 55, "older careers receive a balanced compactness default");
-  assert.equal(restored.schemaVersion, 52);
+  assert.equal(restored.schemaVersion, 53);
 });
 
 test("live tactical changes are saved to the match record and direct attacking play into the chosen lane", () => {

@@ -1176,6 +1176,8 @@ export type MatchShapeSettings = {
   defensiveLine?: number;
   defensiveCompactness?: number;
   pressingIntensity?: number;
+  tacticalFamiliarity?: number;
+  teamFatigue?: number;
   phase?: MatchShapePhase;
   ballY?: number;
 };
@@ -1190,10 +1192,16 @@ export function getMatchFormationPoints(formation: string, attacksRight: boolean
   const compactness = bounded(settings.defensiveCompactness, 55);
   const lineHeight = bounded(settings.defensiveLine);
   const press = bounded(settings.pressingIntensity, 55);
+  const familiarity = bounded(settings.tacticalFamiliarity, 55);
+  const fatigue = bounded(settings.teamFatigue) / 100;
   const defensivePhase = phase === "Out of possession";
-  const widthScale = defensivePhase ? 1.24 - compactness * 0.0048 : 0.68 + width * 0.0064;
-  const lineScale = defensivePhase ? 1.22 - compactness * 0.0044 : phase === "In transition" ? 1.08 - compactness * 0.0016 : 1;
-  const lineAdvance = defensivePhase ? (lineHeight - 50) * 0.095 + (press - 50) * 0.035 : 0;
+  const coordinationLoss = (100 - familiarity) * 0.00055 + fatigue * 0.14;
+  const widthScale = (defensivePhase ? 1.24 - compactness * 0.0048 : 0.68 + width * 0.0064)
+    + coordinationLoss * (defensivePhase ? 0.55 : 0.25);
+  const lineScale = (defensivePhase ? 1.22 - compactness * 0.0044 : phase === "In transition" ? 1.08 - compactness * 0.0016 : 1)
+    + coordinationLoss;
+  const effectivePress = press * (1 - fatigue * 0.32) * (0.78 + familiarity * 0.0022);
+  const lineAdvance = defensivePhase ? (lineHeight - 50) * 0.095 + (effectivePress - 50) * 0.035 : 0;
   const ballShift = Number.isFinite(settings.ballY) ? Math.max(-6, Math.min(6, (settings.ballY! - 32) * 0.18)) : 0;
   const points: { x: number; y: number; role: string }[] = [{ x: attacksRight ? 8 : 92, y: 32, role: "GK" }];
   lanes.forEach((count, laneIndex) => {
@@ -1212,11 +1220,20 @@ export function getMatchShapeMetrics(formation: string, attacksRight: boolean, s
   const outfield = getMatchFormationPoints(formation, attacksRight, settings).filter((point) => point.role !== "GK");
   const ys = outfield.map((point) => point.y);
   const mean = (values: number[]) => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
-  const roleMeans = (["DEF", "MID", "FWD"] as const).map((role) => mean(outfield.filter((point) => point.role === role).map((point) => attacksRight ? point.x : 100 - point.x))).filter((value) => value > 0);
-  const gaps = roleMeans.slice(1).map((value, index) => Math.abs(value - roleMeans[index]) * 1.05);
+  const roleMean = (role: "DEF" | "MID" | "FWD") => mean(outfield.filter((point) => point.role === role).map((point) => attacksRight ? point.x : 100 - point.x));
+  const defence = roleMean("DEF");
+  const midfield = roleMean("MID");
+  const forward = roleMean("FWD");
+  const metres = (distance: number) => Math.round(distance * 1.05);
+  const defenceMidfieldGapMeters = metres(Math.abs(defence - midfield));
+  const midfieldForwardGapMeters = metres(Math.abs(midfield - forward));
+  const gaps = [defenceMidfieldGapMeters, midfieldForwardGapMeters].filter((gap) => gap > 0);
   return {
     blockWidthMeters: Math.round((Math.max(...ys, 32) - Math.min(...ys, 32)) * (68 / 64)),
     averageLineGapMeters: Math.round(mean(gaps)),
+    defenceMidfieldGapMeters,
+    midfieldForwardGapMeters,
+    pressingLineHeightMeters: metres(forward),
   };
 }
 
@@ -6957,6 +6974,31 @@ function isAIControlledClub(career: Career, clubId: string) {
   return !isManagedClub(career, clubId) || isManagerAway(career, clubId);
 }
 
+/** Shared shape readiness for the tactics preview and live match simulation. */
+export function getMatchShapeReadiness(career: Career, clubId: string, minute = 0) {
+  const club = getClub(career, clubId);
+  const managed = !isAIControlledClub(career, clubId);
+  const tactics = managed ? career : club.aiTactics ?? createAIClubTactics(club.id, club.reputation);
+  const players = career.activeMatch
+    ? playersOnPitch(career, clubId, minute, career.activeMatch.plan)
+    : fixtureXI(career, clubId);
+  const condition = players.length
+    ? players.reduce((sum, player) => sum + Math.max(0, Math.min(100, player.condition ?? 100)), 0) / players.length
+    : 100;
+  const stamina = players.length
+    ? players.reduce((sum, player) => sum + Math.max(0, Math.min(100, player.attributes?.stamina ?? 55)), 0) / players.length
+    : 55;
+  const style = managed ? safeFootballStyle(career.style) : tactics.style ?? club.dna?.tacticalIdentity ?? "Possession";
+  const press = tactics.pressingIntensity ?? 55;
+  const tempo = tactics.passingTempo ?? 50;
+  const exertion = 10 + Math.max(0, press - 50) * 0.22 + Math.max(0, tempo - 50) * 0.08 + (style === "High press" ? 6 : 0);
+  const accumulatedFatigue = Math.max(0, minute) / 90 * exertion * (1.25 - stamina * 0.005);
+  return {
+    tacticalFamiliarity: Math.max(0, Math.min(100, managed ? career.tacticalFamiliarity ?? 55 : club.tacticalFamiliarity ?? 55)),
+    teamFatigue: Math.max(0, Math.min(100, 100 - condition + accumulatedFatigue)),
+  };
+}
+
 function getMatchFatigueLoad(career: Career, clubId: string, styleOverride?: FootballStyle) {
   const club = getClub(career, clubId);
   const managed = !isAIControlledClub(career, clubId);
@@ -7957,6 +7999,7 @@ export function advanceManagedMatch(career: Career) {
       defensiveLine: shapeTactics?.defensiveLine ?? 50,
       defensiveCompactness: shapeTactics?.defensiveCompactness ?? 55,
       pressingIntensity: shapeTactics?.pressingIntensity ?? 55,
+      ...getMatchShapeReadiness(next, club.id, sampleMinute),
     };
     let ballX = startingBall?.x ?? 50;
     let ballY = startingBall?.y ?? 32;
