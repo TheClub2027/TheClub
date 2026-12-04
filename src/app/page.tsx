@@ -3108,13 +3108,14 @@ function OwnershipOffice({ career, setCareer }: { career: Career; setCareer: (ca
   </>;
 }
 
-function KitShirt({ club, color, trim, pattern, sponsor, edition, details }: { club: Club; color: string; trim: string; pattern: KitPattern; sponsor: string; edition: string; details: KitDesignDetails }) {
+function KitShirt({ club, color, trim, pattern, sponsor, edition, details, view = "front" }: { club: Club; color: string; trim: string; pattern: KitPattern; sponsor: string; edition: string; details: KitDesignDetails; view?: "front" | "back" }) {
   const id = club.id + "-" + edition.toLowerCase().replace(/\s+/g, "-");
+  const isBack = view === "back";
   const shirt = "M61 24 43 31 22 38 7 69l29 15 12-16 2 82h80l2-82 12 16 29-15-15-31-21-7-18-7-11 13H72z";
   const brand = sponsor.trim().split(/\s+/).slice(0, 4).join(" ").toUpperCase().slice(0, 24) || club.shortName;
   const brandFontSize = brand.length > 18 ? 5.8 : brand.length > 13 ? 6.8 : 8.5;
   const brandWidth = Math.max(28, Math.min(100, brand.length * (brandFontSize * .57 + .45)));
-  return <svg viewBox="0 0 200 250" width="200" height="250" preserveAspectRatio="xMidYMid meet" className="kit-shirt-illustration" role="img" aria-label={edition + " " + pattern.toLowerCase() + " performance kit for " + club.name}>
+  return <svg viewBox="0 0 200 250" width="200" height="250" preserveAspectRatio="xMidYMid meet" className="kit-shirt-illustration" role="img" aria-label={edition + " " + pattern.toLowerCase() + " performance kit, " + view + " view, for " + club.name}>
     <defs>
       <linearGradient id={"fabric-" + id} x1="0" y1="0" x2="1" y2="1"><stop stopColor={color} /><stop offset=".47" stopColor={color} /><stop offset="1" stopColor="#0b1412" stopOpacity=".4" /></linearGradient>
       <linearGradient id={"shine-" + id} x1="0" y1="0" x2="0.9" y2="1"><stop stopColor="#fff" stopOpacity=".24" /><stop offset=".34" stopColor="#fff" stopOpacity=".025" /><stop offset="1" stopColor="#07100e" stopOpacity=".25" /></linearGradient>
@@ -3149,6 +3150,11 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details }: { c
       {details.sleeves === "Shoulder flashes" && <g fill={trim}><path d="m23 39 10-4 23 17-6 7z" /><path d="m143 52 23-17 10 4-27 20z" /></g>}
       {details.sleeves === "Raglan seams" && <path d="M38 34 56 63m76-29-18 29" fill="none" stroke={trim} strokeWidth="2.2" opacity=".92" />}
       <path d={shirt} fill={"url(#shine-" + id + ")"} />
+      <g fill="none" stroke="#f5f6ef" strokeLinecap="round">
+        <path d="M37 48q11 24 7 49t7 42M164 48q-11 24-7 49t-7 42" strokeOpacity=".14" strokeWidth="3" />
+        <path d="m48 37 18 22m70-22-18 22M51 146h98" strokeOpacity=".32" strokeWidth=".8" />
+        <path d="M53 82q9 8 20 2m54 0q11 6 20-2M58 119q8-5 15-1m55 0q7-4 15 1" strokeOpacity=".13" strokeWidth="1.5" />
+      </g>
       <path d="M31 142h138" stroke="#07100e" strokeOpacity=".1" strokeWidth="1" />
     </g>
     <path d="M44 37 31 62m124-25 13 25M47 61 38 74m115-13 9 13" fill="none" stroke={trim} strokeWidth="3.5" />
@@ -3156,11 +3162,17 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details }: { c
     {details.collar === "V-neck" && <path d="M73 25q7 17 28 20 21-3 28-20l-10-4-18 15-18-15z" fill={trim} stroke="#f4f5ec" strokeOpacity=".34" strokeWidth="1.1" />}
     {details.collar === "Polo collar" && <><path d="M72 24 88 21 101 34 114 21 130 24 127 33 111 42 101 36 91 42 75 33z" fill={trim} stroke="#f4f5ec" strokeOpacity=".36" strokeWidth="1.1" /><path d="M98 35 101 42 104 35v17h-6z" fill="#111b18" stroke={trim} strokeWidth=".8" /><circle cx="101" cy="45" r=".65" fill="#f5f0dc" /><circle cx="101" cy="50" r=".65" fill="#f5f0dc" /></>}
     <path d="M51 67v74m100-74v74" stroke="#f6f2df" strokeOpacity=".18" strokeWidth="1" />
-    <path d="m58 55 12-5 10 7-4 17-15-1z" fill="#e8e6d8" stroke="#132019" strokeWidth="1.7" />
-    <path d="m63 59 7-3 6 4-2 11-8 0z" fill={club.colors[0]} />
-    <text x="96" y="99" textAnchor="middle" fill="#fff" stroke="#101714" strokeOpacity=".24" strokeWidth=".55" fontSize={brandFontSize} textLength={brandWidth} lengthAdjust="spacingAndGlyphs" fontFamily="Arial,sans-serif" fontWeight="800" letterSpacing=".25">{brand}</text>
-    <path d="M67 106h58" stroke={trim} strokeOpacity=".7" strokeWidth="1.2" />
-    <text x="96" y="134" textAnchor="middle" fill="#fff" fontSize="7" fontFamily="Arial,sans-serif" fontWeight="700" letterSpacing="1.2">{club.shortName}</text>
+    {!isBack ? <g aria-label="Front shirt branding">
+      <path d="m58 55 12-5 10 7-4 17-15-1z" fill="#e8e6d8" stroke="#132019" strokeWidth="1.7" />
+      <path d="m63 59 7-3 6 4-2 11-8 0z" fill={club.colors[0]} />
+      <text x="96" y="99" textAnchor="middle" fill="#fff" stroke="#101714" strokeOpacity=".24" strokeWidth=".55" fontSize={brandFontSize} textLength={brandWidth} lengthAdjust="spacingAndGlyphs" fontFamily="Arial,sans-serif" fontWeight="800" letterSpacing=".25">{brand}</text>
+      <path d="M67 106h58" stroke={trim} strokeOpacity=".7" strokeWidth="1.2" />
+      <text x="96" y="134" textAnchor="middle" fill="#fff" fontSize="7" fontFamily="Arial,sans-serif" fontWeight="700" letterSpacing="1.2">{club.shortName}</text>
+    </g> : <g aria-label="Back shirt branding">
+      <text x="101" y="65" textAnchor="middle" fill="#f5f1df" fillOpacity=".88" fontSize="5.5" fontFamily="Arial,sans-serif" fontWeight="700" letterSpacing="1.2">{club.name.toUpperCase()}</text>
+      <text x="101" y="116" textAnchor="middle" fill="#f8f5e9" stroke="#101714" strokeOpacity=".3" strokeWidth=".8" fontSize="34" fontFamily="Arial,sans-serif" fontWeight="800" letterSpacing="1">10</text>
+      <text x="101" y="129" textAnchor="middle" fill="#f5f1df" fillOpacity=".85" fontSize="5" fontFamily="Arial,sans-serif" fontWeight="700" letterSpacing="1.4">FIRST TEAM</text>
+    </g>}
     <path d="M54 162h92l-6 45q-18 8-39-2-20 10-41 2z" fill={details.shorts} stroke="#eaf3ed" strokeOpacity=".38" strokeWidth="1.2" />
     <path d="M100 163v47m-43-4q19 5 39-4m6 0q20 9 39 4" fill="none" stroke={trim} strokeOpacity=".72" strokeWidth="1.5" />
     <path d="M62 207q11 4 22 0l-2 33-16 1-4-20zm56 0q11 4 22 0l-4 14-1 20-16-1-2-33z" fill={details.socks} stroke="#eef2e9" strokeOpacity=".48" strokeWidth="1" />
@@ -3181,6 +3193,7 @@ function Clubhouse({ career, setCareer, setView }: { career: Career; setCareer: 
   };
   const [notice, setNotice] = useState("");
   const [focusedKit, setFocusedKit] = useState<"home" | "away" | "third">("home");
+  const [kitSide, setKitSide] = useState<"front" | "back">("front");
   const designOpen = career.round > getSeasonWeekCount() && career.kitCollectionSeason !== career.season;
   const canEditKit = designOpen && !career.kitDesignReady;
   const shirtSponsor = (club.sponsorContracts ?? []).find((contract) => contract.slot === "shirt")?.company ?? club.sponsor;
@@ -3229,6 +3242,7 @@ function Clubhouse({ career, setCareer, setView }: { career: Career; setCareer: 
       <div className="kit-room-layout">
         <aside className="kit-tool-rail" aria-label="Kit design tools"><div className="kit-rail-heading"><span>DESIGN TOOLS</span><strong>{focusedKit.toUpperCase()} KIT</strong></div>
           <div className="kit-variant-switcher" role="group" aria-label="Choose kit to edit">{([['home', 'Home'], ['away', 'Away'], ['third', 'Third']] as const).map(([key, label]) => <button type="button" key={key} className={focusedKit === key ? 'active' : ''} aria-pressed={focusedKit === key} onClick={() => setFocusedKit(key)}>{label}</button>)}</div>
+          <div className="kit-angle-switcher" role="group" aria-label="Choose preview side"><span>PREVIEW SIDE</span><button type="button" className={kitSide === 'front' ? 'active' : ''} aria-pressed={kitSide === 'front'} onClick={() => setKitSide('front')}>Front</button><button type="button" className={kitSide === 'back' ? 'active' : ''} aria-pressed={kitSide === 'back'} onClick={() => setKitSide('back')}>Back</button></div>
           <label className="kit-control-label">Shirt pattern<select className="compact-select" value={kitPatterns[focusedKit]} disabled={!canEditKit} onChange={(event) => updatePattern(focusedKit, event.target.value as KitPattern)}>{KIT_PATTERNS.map((pattern) => <option key={pattern}>{pattern}</option>)}</select></label>
           <label className="kit-control-label">Collar<select className="compact-select" value={kitDesignDetails[focusedKit].collar} disabled={!canEditKit} onChange={(event) => updateKitDetail(focusedKit, 'collar', event.target.value as KitDesignDetails['collar'])}><option>Crew neck</option><option>V-neck</option><option>Polo collar</option></select></label>
           <label className="kit-control-label">Sleeve finish<select className="compact-select" value={kitDesignDetails[focusedKit].sleeves} disabled={!canEditKit} onChange={(event) => updateKitDetail(focusedKit, 'sleeves', event.target.value as KitDesignDetails['sleeves'])}><option>Classic</option><option>Contrast cuffs</option><option>Shoulder flashes</option><option>Raglan seams</option></select></label>
@@ -3236,7 +3250,7 @@ function Clubhouse({ career, setCareer, setView }: { career: Career; setCareer: 
           <KitColourPalette label="Shirt colour" value={career.kit[focusedKit]} disabled={!canEditKit} onChange={(value) => updateKit(focusedKit, value)} />
           <KitColourPalette label="Trim colour" value={career.kit.trim} disabled={!canEditKit} onChange={(value) => updateKit('trim', value)} />
         </aside>
-        <div className="kit-collection-board" aria-label="Home, away and third kit previews">{([['home', 'HOME'], ['away', 'AWAY'], ['third', 'THIRD']] as const).map(([key, label]) => <article className={`kit-card ${focusedKit === key ? 'kit-card-focused' : ''}`} key={key}><button type="button" className="kit-art-button" onClick={() => setFocusedKit(key)} aria-label={`Focus ${label.toLowerCase()} shirt design`} aria-pressed={focusedKit === key}><KitShirt club={club} color={career.kit[key]} trim={career.kit.trim} pattern={kitPatterns[key]} sponsor={shirtSponsor} edition={label} details={kitDesignDetails[key]} /><span className="kit-edit-ribbon">{focusedKit === key ? 'SELECTED' : 'EDIT KIT'}</span></button><div className="kit-card-caption"><strong>{label} KIT</strong><small>{key === 'home' ? 'THE COLOURS OF HOME' : key === 'away' ? 'MADE FOR THE ROAD' : 'A DIFFERENT SIDE'}</small></div></article>)}</div>
+        <div className="kit-collection-board" aria-label="Home, away and third kit previews">{([['home', 'HOME'], ['away', 'AWAY'], ['third', 'THIRD']] as const).map(([key, label]) => <article className={`kit-card ${focusedKit === key ? 'kit-card-focused' : ''}`} key={key}><button type="button" className="kit-art-button" onClick={() => setFocusedKit(key)} aria-label={`Focus ${label.toLowerCase()} shirt design`} aria-pressed={focusedKit === key}><KitShirt club={club} color={career.kit[key]} trim={career.kit.trim} pattern={kitPatterns[key]} sponsor={shirtSponsor} edition={label} details={kitDesignDetails[key]} view={kitSide} /><span className="kit-edit-ribbon">{focusedKit === key ? 'SELECTED' : 'EDIT KIT'}</span></button><div className="kit-card-caption"><strong>{label} KIT</strong><small>{key === 'home' ? 'THE COLOURS OF HOME' : key === 'away' ? 'MADE FOR THE ROAD' : 'A DIFFERENT SIDE'}</small></div></article>)}</div>
         <aside className="kit-detail-rail"><div className="kit-rail-heading"><span>COLLECTION DETAILS</span><strong>{club.name}</strong></div><div className="kit-detail-season"><span>COLLECTION</span><strong>{career.season + 2025}/{String(career.season + 2026).slice(-2)}</strong></div><div className="kit-sponsor-card"><span>SHIRT SPONSOR</span><strong>{shirtSponsor}</strong><small>Placed on every match shirt preview</small></div><div className="kit-detail-description"><span>DESIGN NOTE</span><p>{kitPatterns[focusedKit]} · {kitDesignDetails[focusedKit].collar} · {kitDesignDetails[focusedKit].sleeves}</p></div><p className="kit-edit-window-note">{canEditKit ? 'Design the full collection, then send it to the board.' : 'The design room opens after the final match. Your current collection remains active.'}</p></aside>
       </div>
       <KitDesignIdeas club={club} sponsor={shirtSponsor} edition={focusedKit} details={kitDesignDetails[focusedKit]} selected={kitPatterns[focusedKit]} color={career.kit[focusedKit]} trim={career.kit.trim} disabled={!canEditKit} onSelect={(pattern) => updatePattern(focusedKit, pattern)} />
