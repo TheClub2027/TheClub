@@ -3111,7 +3111,7 @@ function OwnershipOffice({ career, setCareer }: { career: Career; setCareer: (ca
 function KitShirt({ club, color, trim, pattern, sponsor, edition, details, view = "front" }: { club: Club; color: string; trim: string; pattern: KitPattern; sponsor: string; edition: string; details: KitDesignDetails; view?: "front" | "back" }) {
   const id = club.id + "-" + edition.toLowerCase().replace(/\s+/g, "-");
   const isBack = view === "back";
-  const shirt = "M61 24 43 31 22 38 7 69l29 15 12-16 2 82h80l2-82 12 16 29-15-15-31-21-7-18-7-11 13H72z";
+  const shirt = "M73 20 57 24 39 30 18 38Q13 40 10 47L4 66Q3 70 7 73L29 84Q33 86 36 82L47 67 48 143Q48 151 56 152H144Q152 151 152 143L153 67 164 82Q167 86 171 84L193 73Q197 70 196 66L190 47Q187 40 182 38L161 30 143 24 127 20 115 32Q109 37 101 38 93 37 87 32z";
   const brand = sponsor.trim().split(/\s+/).slice(0, 4).join(" ").toUpperCase().slice(0, 24) || club.shortName;
   const brandFontSize = brand.length > 18 ? 5.8 : brand.length > 13 ? 6.8 : 8.5;
   const brandWidth = Math.max(28, Math.min(100, brand.length * (brandFontSize * .57 + .45)));
@@ -3150,6 +3150,8 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, view 
       {details.sleeves === "Shoulder flashes" && <g fill={trim}><path d="m23 39 10-4 23 17-6 7z" /><path d="m143 52 23-17 10 4-27 20z" /></g>}
       {details.sleeves === "Raglan seams" && <path d="M38 34 56 63m76-29-18 29" fill="none" stroke={trim} strokeWidth="2.2" opacity=".92" />}
       <path d={shirt} fill={"url(#shine-" + id + ")"} />
+      <path d="M47 66 39 78m114-12 8 12M57 26 78 36m66-10-21 10M49 144h102" fill="none" stroke="#07100e" strokeOpacity=".3" strokeWidth="1.4" />
+      <path d="M53 71q4 22 1 47m93-47q-4 22-1 47M70 45q12 7 24 6m14 0q14 1 24-6M65 132q10 4 19 0m34 0q9 4 19 0" fill="none" stroke="#fff" strokeOpacity=".12" strokeWidth="2.2" strokeLinecap="round" />
       <g fill="none" stroke="#f5f6ef" strokeLinecap="round">
         <path d="M37 48q11 24 7 49t7 42M164 48q-11 24-7 49t-7 42" strokeOpacity=".14" strokeWidth="3" />
         <path d="m48 37 18 22m70-22-18 22M51 146h98" strokeOpacity=".32" strokeWidth=".8" />
