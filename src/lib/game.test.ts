@@ -159,9 +159,12 @@ import {
   getPlayerRolePreferences,
   getPlayerPositionPreferences,
   getPlayerPositionProficiency,
+  getPositionConversionAssessment,
   getPlayerFootProfile,
   getPlayerTrainingOptions,
   setPlayerPositionPreference,
+  setPlayerPositionTrainingIntensity,
+  setPlayerPrimaryPosition,
   setPlayerRolePreference,
   getPlayerInstructionAssessment,
   getPlayerInstructionMatchImpact,
@@ -4517,13 +4520,19 @@ test("position versatility, retraining progress and player preferences survive s
   const career = createCareer("Jamie Taylor", "WPR");
   const youthMidfielder = career.players.find((player) => player.clubId === career.clubId && player.position === "MID" && player.age >= 16 && player.age < 18 && !career.lineup.includes(player.id) && (player.injuryWeeksRemaining ?? 0) === 0)!;
   assert.ok(youthMidfielder, "the club has an eligible U18 midfielder to retrain");
+  youthMidfielder.condition = 55;
   youthMidfielder.positionProficiency = { GK: 8, DEF: 63, MID: 100, FWD: 58 };
   youthMidfielder.positionTrainingProgress = { FWD: 0.9 };
   youthMidfielder.preferredFoot = "Left";
   youthMidfielder.preferredFlank = "Right";
   youthMidfielder.preferredPositions = ["MID"];
   youthMidfielder.preferredRoles = ["Playmaker"];
+  const steadyConversion = getPositionConversionAssessment(youthMidfielder, "FWD", "Steady");
+  const intensiveConversion = getPositionConversionAssessment(youthMidfielder, "FWD", "Intensive");
   assert.equal(getPlayerPositionProficiency(youthMidfielder, "FWD"), 58);
+  assert.ok(intensiveConversion.progressPerMatchweek > steadyConversion.progressPerMatchweek, "workload choice changes the actual retraining rate");
+  assert.ok(intensiveConversion.attributeFit >= 0 && intensiveConversion.proficiencyCeiling <= 82, "the conversion estimate uses attributes and keeps a bounded ceiling");
+  assert.ok(!getPlayerTrainingOptions({ ...youthMidfielder, age: 13 }).some((option) => option.startsWith("Position: ")), "position conversion is not offered before age 14");
   assert.ok(getPlayerPositionPreferences(youthMidfielder).some((entry) => entry.position === "MID" && entry.preferred), "saved natural-position preference is visible in the profile");
   assert.ok(getPlayerRoleOptions(youthMidfielder).includes("Inside forward"), "a proficient secondary position unlocks its tactical roles");
   assert.ok(getPlayerRolePreferences(youthMidfielder).length > 0, "the profile lists the player's strongest role fits");
@@ -4542,16 +4551,29 @@ test("position versatility, retraining progress and player preferences survive s
 
   const training = setYouthTraining(career, youthMidfielder.id, "Position: FWD");
   assert.notEqual(training, career, "the academy can assign an age-appropriate position plan");
+  const intensifiedTraining = setPlayerPositionTrainingIntensity(training, youthMidfielder.id, "Intensive");
+  assert.equal(intensifiedTraining.players.find((player) => player.id === youthMidfielder.id)?.positionTrainingIntensity, "Intensive", "the manager can choose an individual conversion workload");
+  assert.equal(setPlayerPositionTrainingIntensity(career, "not-this-club", "Intensive"), career, "workload edits are restricted to the managed squad");
   const played = playMatchday(training, 8_822);
+  const intensivePlayed = playMatchday(intensifiedTraining, 8_822);
   const developed = played.players.find((player) => player.id === youthMidfielder.id)!;
+  const intensiveDevelopment = intensivePlayed.players.find((player) => player.id === youthMidfielder.id)!;
   assert.ok(getPlayerPositionProficiency(developed, "FWD") > 58, "focused training increases positional proficiency without changing the natural position");
+  assert.ok((intensiveDevelopment.condition ?? 0) < (developed.condition ?? 0), "intensive conversion work trades recovery for faster learning");
   assert.equal(developed.position, "MID");
   const restored = normalizeCareer(JSON.parse(JSON.stringify(played)) as typeof played);
   const reloaded = restored.players.find((player) => player.id === youthMidfielder.id)!;
   assert.equal(reloaded.positionProficiency?.FWD, developed.positionProficiency?.FWD, "secondary-position progress survives save/load");
   assert.equal(reloaded.positionTrainingProgress?.FWD, developed.positionTrainingProgress?.FWD, "fractional progress survives save/load");
+  assert.equal(reloaded.positionTrainingIntensity, "Focused", "the conversion workload persists through career saves");
   assert.equal(reloaded.preferredFoot, "Left");
   assert.deepEqual(reloaded.preferredRoles, ["Playmaker"]);
+  assert.equal(setPlayerPrimaryPosition(training, youthMidfielder.id, "FWD"), training, "a player cannot be converted before reaching the suitability threshold");
+  const readyToConvert = { ...training, players: training.players.map((player) => player.id === youthMidfielder.id ? { ...player, positionProficiency: { ...player.positionProficiency, FWD: 70 } } : player) };
+  const converted = setPlayerPrimaryPosition(readyToConvert, youthMidfielder.id, "FWD");
+  const convertedPlayer = converted.players.find((player) => player.id === youthMidfielder.id)!;
+  assert.equal(convertedPlayer.position, "FWD", "a player with proven proficiency can take the new primary position");
+  assert.equal(getPlayerPositionProficiency(convertedPlayer, "MID"), 100, "the old primary position remains playable after conversion");
 });
 
 test("tactical partnerships combine shared minutes and role fit, persist across saves and stay separate from shape familiarity", () => {

@@ -44,6 +44,7 @@ function leagueEconomy(tier: number) {
 }
 
 export type Position = "GK" | "DEF" | "MID" | "FWD";
+export type PositionTrainingIntensity = "Steady" | "Focused" | "Intensive";
 export type TacticalRole = "Goalkeeper" | "Sweeper keeper" | "Defender" | "Centre-back" | "Ball-playing defender" | "Full-back" | "Wing-back" | "Midfielder" | "Holding midfielder" | "Box-to-box" | "Playmaker" | "Wide midfielder" | "Forward" | "Pressing forward" | "Target forward" | "Inside forward";
 export type Roof = "Open sky" | "Flat canopy" | "Cantilever" | "Continuous bowl" | "Retractable roof" | "Wave canopy" | "Glazed shell" | "Lattice roof";
 export type SquadLevel = "Foundation" | "Academy" | "U16" | "U18" | "Reserves" | "First team";
@@ -334,6 +335,7 @@ export type Player = {
   /** Saved only for a player's natural/actively retrained positions; other fit is derived from their profile. */
   positionProficiency?: Partial<Record<Position, number>>;
   positionTrainingProgress?: Partial<Record<Position, number>>;
+  positionTrainingIntensity?: PositionTrainingIntensity;
   dateOfBirth?: string;
   birthPlace?: string;
   clubHistory?: PlayerClubRecord[];
@@ -463,9 +465,81 @@ export function getPlayerPositionProficiency(player: Player, position: Position)
   const roleExperience = player.role && ROLE_POSITIONS[player.role as TacticalRole] === position
     ? Math.min(5, (player.careerStats?.appearances ?? 0) / 180)
     : 0;
-  const trainingExperience = player.trainingFocus === `Position: ${position}` ? 2 : 0;
   const variation = stableSeed(`${player.id}:secondary-position:${position}`) % 11 - 5;
-  return Math.max(12, Math.min(82, Math.round(base + variation + roleExperience + trainingExperience)));
+  return Math.max(12, Math.min(82, Math.round(base + variation + roleExperience)));
+}
+
+const POSITION_CONVERSION_ATTRIBUTE_WEIGHTS: Record<Exclude<Position, "GK">, Partial<Record<PlayerAttributeKey, number>>> = {
+  DEF: { defending: .24, tackling: .2, positioning: .17, pace: .1, stamina: .1, strength: .08, passing: .06, physical: .05 },
+  MID: { passing: .22, vision: .2, stamina: .16, dribbling: .14, positioning: .12, composure: .08, tackling: .05, pace: .03 },
+  FWD: { finishing: .24, shooting: .18, pace: .17, positioning: .15, dribbling: .1, composure: .08, strength: .05, stamina: .03 },
+};
+
+const POSITION_TRAINING_INTENSITY_MULTIPLIER: Record<PositionTrainingIntensity, number> = {
+  Steady: .78,
+  Focused: 1,
+  Intensive: 1.24,
+};
+
+function getPositionConversionAttributeFit(player: Player, target: Position) {
+  if (target === "GK") return 0;
+  const attributes = player.attributes ?? profileAttributes(player.id, player.overall, player.position, player.attributeGrowth);
+  const weights = POSITION_CONVERSION_ATTRIBUTE_WEIGHTS[target];
+  return Math.round(Object.entries(weights).reduce((sum, [key, weight]) => sum + (attributes[key as PlayerAttributeKey] ?? player.overall) * (weight ?? 0), 0));
+}
+
+function positionTrainingSessionRate(player: Player, target: Position, intensity: PositionTrainingIntensity, trainingEnvironment: number) {
+  if (target === "GK" || target === player.position || player.age < 14 || player.age >= 36) return 0;
+  const ageRate = player.age < 21 ? .28 : player.age < 25 ? .22 : player.age < 29 ? .16 : player.age < 33 ? .1 : .05;
+  const fitFactor = .65 + getPositionConversionAttributeFit(player, target) / 180;
+  return ageRate * fitFactor * POSITION_TRAINING_INTENSITY_MULTIPLIER[intensity] * Math.max(.65, Math.min(1.5, trainingEnvironment));
+}
+
+export function getPositionConversionAssessment(
+  player: Player,
+  target: Position,
+  intensity: PositionTrainingIntensity = player.positionTrainingIntensity ?? "Focused",
+  trainingEnvironment = 1,
+) {
+  const currentProficiency = getPlayerPositionProficiency(player, target);
+  const attributeFit = getPositionConversionAttributeFit(player, target);
+  const proficiencyCeiling = target === "GK" ? currentProficiency : Math.max(currentProficiency, Math.min(82, Math.max(58, attributeFit + 22)));
+  const trainingRate = positionTrainingSessionRate(player, target, intensity, trainingEnvironment);
+  const targetProficiency = Math.min(70, proficiencyCeiling);
+  const sessionsToTarget = proficiencyCeiling >= 70 && targetProficiency > currentProficiency && trainingRate > 0
+    ? Math.ceil((targetProficiency - currentProficiency) / trainingRate)
+    : proficiencyCeiling >= 70 && currentProficiency >= 70 ? 0 : null;
+  const fitBand = target === "GK" ? "Unsupported" : attributeFit >= 68 ? "Strong" : attributeFit >= 54 ? "Workable" : "Uphill";
+  const recommendation = target === "GK"
+    ? "Goalkeeper conversion is not available through outfield training."
+    : proficiencyCeiling < 70
+      ? `Current attributes project a ceiling near ${proficiencyCeiling}. Build the relevant skills before a full conversion.`
+      : fitBand === "Strong"
+        ? "Strong attribute base for this position; focused work should transfer well."
+        : fitBand === "Workable"
+          ? "The move is workable, though position-specific training and match minutes will take time."
+          : "This is a difficult conversion. Progress is possible, but the player may not reach a reliable first-team standard.";
+  return {
+    target,
+    currentProficiency,
+    attributeFit,
+    proficiencyCeiling,
+    fitBand,
+    readyToConvert: target !== "GK" && target !== player.position && currentProficiency >= 70,
+    sessionsToTarget,
+    progressPerMatchweek: trainingRate,
+    progressPercent: proficiencyCeiling >= 70 ? Math.min(100, Math.round(currentProficiency / 70 * 100)) : Math.min(100, Math.round(currentProficiency / Math.max(1, proficiencyCeiling) * 100)),
+    recommendation,
+  } as const;
+}
+
+export function getPositionTrainingEnvironment(career: Career, player: Player) {
+  const club = career.clubs.find((item) => item.id === player.clubId);
+  if (!club) return 1;
+  const trainingStandards = getClubProfessionalStandards(career, club.id).trainingMultiplier;
+  const facilities = 1 + Math.min(.4, (club.stadium.trainingCentreLevel ?? 0) * .025 + (club.stadium.trainingPitchesLevel ?? 0) * .02 + club.trainingLevel * .015);
+  const professionalism = .9 + (player.professionalism ?? professionalismForPlayer(player.id, player.personality)) / 500;
+  return trainingStandards * facilities * professionalism;
 }
 
 export function getPlayerPositionPreferences(player: Player) {
@@ -3956,6 +4030,7 @@ export function normalizeCareer(career: Career): Career {
       ["GK", "DEF", "MID", "FWD"].includes(position) && Number.isFinite(value)).map(([position, value]) => [position, Math.max(0, Math.min(100, Math.round(value!)))])) as Partial<Record<Position, number>>;
     if (player.positionTrainingProgress) player.positionTrainingProgress = Object.fromEntries(Object.entries(player.positionTrainingProgress).filter(([position, value]) =>
       ["GK", "DEF", "MID", "FWD"].includes(position) && Number.isFinite(value)).map(([position, value]) => [position, Math.max(0, Math.min(5.99, value!))])) as Partial<Record<Position, number>>;
+    if (player.positionTrainingIntensity && !["Steady", "Focused", "Intensive"].includes(player.positionTrainingIntensity)) delete player.positionTrainingIntensity;
     player.personality ??= personalityForPlayer(player.id);
     player.professionalism = Math.max(25, Math.min(99, Number.isFinite(player.professionalism) ? player.professionalism! : professionalismForPlayer(player.id, player.personality)));
     player.leadership ??= leadershipForPlayer(player.id, player.age, player.personality);
@@ -8906,15 +8981,20 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
     }
     const retrainingPosition = positionTrainingTarget(player.trainingFocus);
     if (retrainingPosition && retrainingPosition !== player.position && player.age >= 14 && player.age < 36 && (player.injuryWeeksRemaining ?? 0) <= 0) {
-      const progress = (player.positionTrainingProgress?.[retrainingPosition] ?? 0) + (player.age < 21 ? 0.72 : player.age < 29 ? 0.48 : 0.2);
+      const trainingIntensity = player.positionTrainingIntensity ?? "Focused";
+      const trainingEnvironment = userClubStandards.trainingMultiplier
+        * (1 + Math.min(.4, (userClub.stadium.trainingCentreLevel ?? 0) * .025 + (userClub.stadium.trainingPitchesLevel ?? 0) * .02 + userClub.trainingLevel * .015))
+        * (0.9 + (player.professionalism ?? professionalismForPlayer(player.id, player.personality)) / 500);
+      const assessment = getPositionConversionAssessment(player, retrainingPosition, trainingIntensity, trainingEnvironment);
+      const current = assessment.currentProficiency;
+      const progress = (player.positionTrainingProgress?.[retrainingPosition] ?? 0) + assessment.progressPerMatchweek;
       const gained = Math.floor(progress);
       if (gained > 0) {
-        const current = getPlayerPositionProficiency(player, retrainingPosition);
         player.positionProficiency ??= {};
-        player.positionProficiency[retrainingPosition] = Math.min(82, current + gained);
+        player.positionProficiency[retrainingPosition] = Math.min(assessment.proficiencyCeiling, current + gained);
       }
       player.positionTrainingProgress ??= {};
-      player.positionTrainingProgress[retrainingPosition] = progress - gained;
+      player.positionTrainingProgress[retrainingPosition] = getPlayerPositionProficiency(player, retrainingPosition) >= assessment.proficiencyCeiling ? 0 : progress - gained;
     }
     const technicalPlan = ["Technical", "Tactical", "Physical", "Finishing", "Goalkeeping", "Fundamentals"].includes(player.trainingFocus);
     const academyDirector = responsibilityAbility(next, "academyDevelopment");
@@ -9053,7 +9133,10 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
     if (!player.clubId || !clubsThatPlayed.has(player.clubId)) continue;
     const standards = standardsByPlayedClub.get(player.clubId)!;
     const professionalRecovery = Math.round(((player.professionalism ?? professionalismForPlayer(player.id, player.personality)) - 60) / 25);
-    const recovery = Math.max(5, (player.injuryWeeksRemaining ?? 0) > 0 ? 10 : player.trainingFocus === "Rest" ? 24 : 16) + standards.recoveryAdjustment + professionalRecovery;
+    const conversionLoad = positionTrainingTarget(player.trainingFocus)
+      ? player.positionTrainingIntensity === "Intensive" ? -3 : player.positionTrainingIntensity === "Steady" ? 2 : 0
+      : 0;
+    const recovery = Math.max(5, (player.injuryWeeksRemaining ?? 0) > 0 ? 10 : player.trainingFocus === "Rest" ? 24 : 16) + standards.recoveryAdjustment + professionalRecovery + conversionLoad;
     player.condition = Math.min(100, (player.condition ?? 100) + recovery);
   }
   for (const player of next.players) {
@@ -12115,23 +12198,54 @@ export function signYouthPlayer(career: Career, playerId: string) {
 }
 
 export function setYouthTraining(career: Career, playerId: string, focus: string) {
-  const currentPlayer = career.players.find((item) => item.id === playerId && item.clubId === career.clubId && item.age < 21);
+  const playerIndex = career.players.findIndex((item) => item.id === playerId && item.clubId === career.clubId && item.age < 21);
+  const currentPlayer = career.players[playerIndex];
   if (!currentPlayer || !getPlayerTrainingOptions(currentPlayer).includes(focus)) return career;
-  const next = structuredClone(career);
-  const player = next.players.find((item) => item.id === playerId && item.clubId === next.clubId && item.age < 21);
-  if (!player) return career;
-  player.trainingFocus = focus;
-  return next;
+  const players = career.players.slice();
+  players[playerIndex] = { ...currentPlayer, trainingFocus: focus, ...(positionTrainingTarget(focus) ? { positionTrainingIntensity: currentPlayer.positionTrainingIntensity ?? "Focused" } : {}) };
+  return { ...career, players };
 }
 
 export function setPlayerTraining(career: Career, playerId: string, focus: string) {
-  const currentPlayer = career.players.find((item) => item.id === playerId && item.clubId === career.clubId);
+  const playerIndex = career.players.findIndex((item) => item.id === playerId && item.clubId === career.clubId);
+  const currentPlayer = career.players[playerIndex];
   if (!currentPlayer || !getPlayerTrainingOptions(currentPlayer).includes(focus)) return career;
-  const next = structuredClone(career);
-  const player = next.players.find((item) => item.id === playerId && item.clubId === next.clubId);
-  if (!player) return career;
-  player.trainingFocus = focus;
-  return next;
+  if (currentPlayer.trainingFocus === focus) return career;
+  const players = career.players.slice();
+  players[playerIndex] = { ...currentPlayer, trainingFocus: focus, ...(positionTrainingTarget(focus) ? { positionTrainingIntensity: currentPlayer.positionTrainingIntensity ?? "Focused" } : {}) };
+  return { ...career, players };
+}
+
+export function setPlayerPositionTrainingIntensity(career: Career, playerId: string, intensity: PositionTrainingIntensity) {
+  if (!["Steady", "Focused", "Intensive"].includes(intensity)) return career;
+  const playerIndex = career.players.findIndex((item) => item.id === playerId && item.clubId === career.clubId);
+  const currentPlayer = career.players[playerIndex];
+  if (!currentPlayer || !positionTrainingTarget(currentPlayer.trainingFocus) || currentPlayer.positionTrainingIntensity === intensity) return career;
+  const players = career.players.slice();
+  players[playerIndex] = { ...currentPlayer, positionTrainingIntensity: intensity };
+  return { ...career, players };
+}
+
+export function setPlayerPrimaryPosition(career: Career, playerId: string, target: Position) {
+  const playerIndex = career.players.findIndex((item) => item.id === playerId && item.clubId === career.clubId);
+  const current = career.players[playerIndex];
+  if (!current || target === "GK" || target === current.position || current.age < 14 || current.age >= 36
+    || (current.injuryWeeksRemaining ?? 0) > 0 || getPlayerPositionProficiency(current, target) < 70) return career;
+  const positionProficiency = {
+    ...(current.positionProficiency ?? {}),
+    [current.position]: getPlayerPositionProficiency(current, current.position),
+    [target]: getPlayerPositionProficiency(current, target),
+  };
+  const preferredPositions = [target, current.position, ...(current.preferredPositions ?? []).filter((position) => position !== target && position !== current.position)].slice(0, 4);
+  const converted = { ...current, position: target, positionProficiency, preferredPositions, trainingFocus: current.trainingFocus === `Position: ${target}` ? "Balanced" : current.trainingFocus };
+  const options = getPlayerRoleOptions(converted);
+  const nextPlayer: Player = {
+    ...converted,
+    ...(converted.role && !options.includes(converted.role as TacticalRole) ? { role: options[0], roleFamiliarity: 45 } : {}),
+  };
+  const players = career.players.slice();
+  players[playerIndex] = nextPlayer;
+  return { ...career, players, activeTacticalSystemId: null };
 }
 
 export function setPlayerRole(career: Career, playerId: string, role: string) {
@@ -12491,8 +12605,8 @@ export function getClubDirectoryProfile(career: Career, clubId: string) {
 export const FORMATION_OPTIONS = Object.keys(FORMATIONS);
 export const TRAINING_OPTIONS = ["Balanced", "Fundamentals", "Technical", "Tactical", "Physical", "Finishing", "Goalkeeping", "Rest"];
 export function getPlayerTrainingOptions(player: Player) {
-  const focusedPositions = (["GK", "DEF", "MID", "FWD"] as Position[]).filter((position) => position !== player.position
-    && position !== "GK" && player.position !== "GK" && getPlayerPositionProficiency(player, position) < 78);
+  const focusedPositions = player.age >= 14 && player.age < 36 ? (["GK", "DEF", "MID", "FWD"] as Position[]).filter((position) => position !== player.position
+    && position !== "GK" && player.position !== "GK" && getPlayerPositionProficiency(player, position) < 78) : [];
   return [...TRAINING_OPTIONS, ...focusedPositions.map((position) => `Position: ${position}`)];
 }
 
