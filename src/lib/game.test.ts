@@ -23,6 +23,10 @@ import {
   createMatchRandom,
   chooseAIManagerTeamTalk,
   CLUB_BADGE_SHAPES,
+  commissionStaffCourse,
+  getClubProfessionalStandards,
+  getManagerProfessionalDevelopmentId,
+  getStaffCourseOptions,
   buyPlayer,
   branchCareerTimeline,
   createCareer,
@@ -98,7 +102,6 @@ import {
   getClubProjectProgress,
   getClubResponsibilities,
   getClubDNAStatus,
-  getClubProfessionalStandards,
   getResponsibilityEffects,
   getResponsibilityOptions,
   getLeadershipDynamics,
@@ -153,6 +156,13 @@ import {
   getPlayerConditionModifier,
   getPlayerRoleAssessment,
   getPlayerRoleOptions,
+  getPlayerRolePreferences,
+  getPlayerPositionPreferences,
+  getPlayerPositionProficiency,
+  getPlayerFootProfile,
+  getPlayerTrainingOptions,
+  setPlayerPositionPreference,
+  setPlayerRolePreference,
   getPlayerInstructionAssessment,
   getPlayerInstructionMatchImpact,
   getPlayerIndividualInstructionOptions,
@@ -2591,6 +2601,81 @@ test("the 75,000-person staff world supports searchable appointments and release
   assert.ok(!getClub(released).staff?.some((person) => person.id === candidate.id));
 });
 
+test("staff development waits for board approval, advances over game days and persists assessment outcomes", () => {
+  const career = createCareer("Riley Shaw", "WPR");
+  const club = getClub(career);
+  club.balance = 50_000_000;
+  club.boardTrust = 100;
+  const coach = club.staff!.find((person) => person.role === "First-Team Coach")!;
+  coach.ability = 72;
+  coach.experience = 20;
+  club.staff = [coach];
+  club.responsibilities = { matchPreparation: null, firstTeamTraining: coach.id, academyDevelopment: null, scouting: null, commercial: null, supporters: null };
+  const trainingEffectBefore = getResponsibilityEffects(career).trainingBonus;
+  const options = getStaffCourseOptions(career, coach.id);
+  const foundation = options.find((course) => course.id === "foundation-coaching")!;
+  assert.equal(foundation.eligible, true);
+  assert.equal(options.find((course) => course.id === "national-a")?.eligible, false, "advanced badges require the foundation qualification");
+  const requested = commissionStaffCourse(career, coach.id, foundation.id);
+  assert.notEqual(requested, career);
+  assert.equal(getClub(requested).balance, club.balance, "course fee is not charged before board approval");
+  assert.equal(requested.staffCourseApplications?.[0].status, "Awaiting board");
+
+  const decision = advanceCareerDays(requested, 3);
+  assert.equal(decision.staffCourseApplications?.[0].status, "In progress");
+  assert.ok(getClub(decision).balance < club.balance, "approved course fee is recorded against club cash");
+  assert.equal(requested.staffCourseApplications?.[0].status, "Awaiting board", "calendar progression does not mutate the previous career snapshot");
+  assert.equal(getClub(requested).balance, club.balance);
+  const completed = advanceCareerDays(decision, foundation.durationDays);
+  const application = completed.staffCourseApplications?.[0];
+  assert.ok(application?.status === "Passed" || application?.status === "Failed");
+  const developedCoach = getClub(completed).staff!.find((person) => person.id === coach.id)!;
+  if (application.status === "Passed") {
+    assert.equal(developedCoach.professionalQualifications?.[0].courseId, foundation.id);
+    assert.ok(developedCoach.ability > coach.ability);
+    assert.ok(getClubProfessionalStandards(completed).coachingQuality > coach.ability - 1);
+    assert.ok(getResponsibilityEffects(completed).trainingBonus > trainingEffectBefore, "a relevant qualification improves actual first-team training support");
+    assert.equal(normalizeCareer(completed).staffCourseApplications?.[0].status, "Passed", "course history survives career save normalization");
+  } else {
+    const resit = getStaffCourseOptions(completed, coach.id).find((course) => course.id === foundation.id)!;
+    assert.equal(resit.resit, true);
+    assert.equal(resit.feeDue, Math.round(foundation.fee * 0.7));
+    assert.notEqual(commissionStaffCourse(completed, coach.id, foundation.id), completed, "failed courses can be resubmitted at the reduced fee");
+    assert.match(application.outcomeReason ?? "", /resit/i);
+  }
+});
+
+test("the manager can earn professional qualifications that improve their match preparation", () => {
+  const career = createCareer("Riley Shaw", "WPR");
+  const club = getClub(career);
+  club.balance = 50_000_000;
+  club.boardTrust = 100;
+  career.managerReputation = 90;
+  career.season = 80;
+  career.managerQualifications = [];
+  const managerId = getManagerProfessionalDevelopmentId(career);
+  const foundation = getStaffCourseOptions(career, managerId).find((course) => course.id === "foundation-coaching")!;
+  assert.equal(foundation.eligible, true);
+  const trainingBonusBefore = getResponsibilityEffects(career).trainingBonus;
+  const requested = commissionStaffCourse(career, managerId, foundation.id);
+  assert.notEqual(requested, career);
+  const approved = advanceCareerDays(requested, 3);
+  assert.equal(approved.staffCourseApplications?.[0].status, "In progress");
+  const completed = advanceCareerDays(approved, foundation.durationDays);
+  const application = completed.staffCourseApplications?.[0];
+  assert.ok(application?.status === "Passed" || application?.status === "Failed");
+  if (application.status === "Passed") {
+    assert.equal(completed.managerQualifications?.[0].courseId, foundation.id);
+    assert.ok(completed.managerReputation > career.managerReputation);
+    assert.ok(getResponsibilityEffects(completed).trainingBonus > trainingBonusBefore, "the manager's player-development qualification improves training support");
+  } else {
+    const resit = getStaffCourseOptions(completed, managerId).find((course) => course.id === foundation.id)!;
+    assert.equal(resit.resit, true);
+    assert.equal(resit.feeDue, Math.round(foundation.fee * 0.7));
+  }
+  assert.equal(normalizeCareer(completed).managerQualifications?.length, completed.managerQualifications?.length);
+});
+
 test("playing a matchday resolves all games and updates standings and finances", () => {
   const before = createCareer("Morgan Lee", "EMT");
   const after = playMatchday(before);
@@ -4428,8 +4513,50 @@ test("player roles are position-safe, attribute-aware, and learned through match
   assert.equal(saveLoaded.players.find((player) => player.id === starter.id)!.roleFamiliarity, afterMatch.players.find((player) => player.id === starter.id)!.roleFamiliarity, "role familiarity survives save/load");
 });
 
+test("position versatility, retraining progress and player preferences survive saves and inform role fit", () => {
+  const career = createCareer("Jamie Taylor", "WPR");
+  const youthMidfielder = career.players.find((player) => player.clubId === career.clubId && player.position === "MID" && player.age >= 16 && player.age < 18 && !career.lineup.includes(player.id) && (player.injuryWeeksRemaining ?? 0) === 0)!;
+  assert.ok(youthMidfielder, "the club has an eligible U18 midfielder to retrain");
+  youthMidfielder.positionProficiency = { GK: 8, DEF: 63, MID: 100, FWD: 58 };
+  youthMidfielder.positionTrainingProgress = { FWD: 0.9 };
+  youthMidfielder.preferredFoot = "Left";
+  youthMidfielder.preferredFlank = "Right";
+  youthMidfielder.preferredPositions = ["MID"];
+  youthMidfielder.preferredRoles = ["Playmaker"];
+  assert.equal(getPlayerPositionProficiency(youthMidfielder, "FWD"), 58);
+  assert.ok(getPlayerPositionPreferences(youthMidfielder).some((entry) => entry.position === "MID" && entry.preferred), "saved natural-position preference is visible in the profile");
+  assert.ok(getPlayerRoleOptions(youthMidfielder).includes("Inside forward"), "a proficient secondary position unlocks its tactical roles");
+  assert.ok(getPlayerRolePreferences(youthMidfielder).length > 0, "the profile lists the player's strongest role fits");
+  assert.deepEqual(getPlayerFootProfile(youthMidfielder), { preferredFoot: "Left", preferredFlank: "Right" });
+  assert.ok(getPlayerTrainingOptions(youthMidfielder).includes("Position: FWD"), "the player can train toward a suitable second position");
+
+  const preferredPositionCareer = setPlayerPositionPreference(career, youthMidfielder.id, "FWD");
+  assert.notEqual(preferredPositionCareer, career, "the manager can save a suitable secondary position");
+  assert.ok(getPlayerPositionPreferences(preferredPositionCareer.players.find((player) => player.id === youthMidfielder.id)!).find((entry) => entry.position === "FWD")?.preferred, "the manager's preferred secondary position is visible in the player profile");
+  const unpreferredPositionCareer = setPlayerPositionPreference(preferredPositionCareer, youthMidfielder.id, "FWD");
+  assert.deepEqual(unpreferredPositionCareer.players.find((player) => player.id === youthMidfielder.id)?.preferredPositions, ["MID"], "toggling a secondary position off preserves the natural-position preference");
+  const preferredRoleCareer = setPlayerRolePreference(career, youthMidfielder.id, "Inside forward");
+  assert.ok(getPlayerRolePreferences(preferredRoleCareer.players.find((player) => player.id === youthMidfielder.id)!).find((entry) => entry.role === "Inside forward")?.preferred, "the manager can save an individual role preference");
+  assert.deepEqual(setPlayerRolePreference(preferredRoleCareer, youthMidfielder.id, "Inside forward").players.find((player) => player.id === youthMidfielder.id)?.preferredRoles, ["Playmaker"], "toggling a role preference off restores the prior order");
+  assert.equal(setPlayerPositionPreference(career, "not-this-club", "FWD"), career, "the player profile cannot edit another club's preferences");
+
+  const training = setYouthTraining(career, youthMidfielder.id, "Position: FWD");
+  assert.notEqual(training, career, "the academy can assign an age-appropriate position plan");
+  const played = playMatchday(training, 8_822);
+  const developed = played.players.find((player) => player.id === youthMidfielder.id)!;
+  assert.ok(getPlayerPositionProficiency(developed, "FWD") > 58, "focused training increases positional proficiency without changing the natural position");
+  assert.equal(developed.position, "MID");
+  const restored = normalizeCareer(JSON.parse(JSON.stringify(played)) as typeof played);
+  const reloaded = restored.players.find((player) => player.id === youthMidfielder.id)!;
+  assert.equal(reloaded.positionProficiency?.FWD, developed.positionProficiency?.FWD, "secondary-position progress survives save/load");
+  assert.equal(reloaded.positionTrainingProgress?.FWD, developed.positionTrainingProgress?.FWD, "fractional progress survives save/load");
+  assert.equal(reloaded.preferredFoot, "Left");
+  assert.deepEqual(reloaded.preferredRoles, ["Playmaker"]);
+});
+
 test("tactical partnerships combine shared minutes and role fit, persist across saves and stay separate from shape familiarity", () => {
   const career = createCareer("Jamie Taylor", "WPR");
+  career.style = "Possession";
   const defender = career.players.find((player) => career.lineup.includes(player.id) && player.position === "DEF")!;
   const midfielder = career.players.find((player) => career.lineup.includes(player.id) && player.position === "MID")!;
   defender.role = "Ball-playing defender";
@@ -4448,6 +4575,9 @@ test("tactical partnerships combine shared minutes and role fit, persist across 
   const link = first.links[0];
   assert.ok(link);
   assert.equal(link.roleCompatibility, 8, "the build-up roles make a complementary link");
+  assert.ok(link.tacticalFit >= 74, "chemistry separates position and style fit from shared experience");
+  assert.equal(link.tacticalFitBand, "good");
+  assert.match(link.tacticalExplanation, /suit their assigned positions/);
   assert.equal(link.sharedMinutes, 1_800);
   assert.equal(first.tacticalFamiliarity, 82, "team shape understanding is reported separately");
   assert.ok(first.matchImpact > 0 && first.matchImpact <= 0.32, "established player connections add a small, capped performance adjustment");
@@ -4459,7 +4589,7 @@ test("tactical partnerships combine shared minutes and role fit, persist across 
 
   const savedAndLoaded = normalizeCareer(JSON.parse(JSON.stringify(career)) as typeof career);
   assert.deepEqual(savedAndLoaded.playerPairChemistry, career.playerPairChemistry, "pair evidence survives a save/load cycle");
-  assert.equal(savedAndLoaded.schemaVersion, 52);
+  assert.equal(savedAndLoaded.schemaVersion, 53);
   const afterMatch = playMatchday(savedAndLoaded, 73_821);
   const updatedPair = afterMatch.playerPairChemistry?.find((pair) => pair.playerAId === playerAId && pair.playerBId === playerBId);
   assert.ok(updatedPair && updatedPair.sharedMinutes > 1_800, "players who share a match build pairing experience");

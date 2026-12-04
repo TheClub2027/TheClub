@@ -19,6 +19,7 @@ export type WorldPlayerListing = {
   gender: "male";
   age: number;
   position: Position;
+  positionProficiency?: Partial<Record<Position, number>>;
   role: TacticalRole;
   nationality: string;
   clubId: string | null;
@@ -31,7 +32,7 @@ export type WorldPlayerListing = {
 };
 
 export type WorldPlayerDetail = WorldPlayerListing & Pick<Player, "retired" | "overall" | "potential" | "wage" | "value" | "contractYears" | "trainingFocus" | "squadLevel" | "morale" | "managerRapport" | "role"> & { dateOfBirth?: string; birthPlace?: string; clubHistory?: PlayerClubRecord[]; academyHistory?: AcademyRecord[]; careerStats?: PlayerStats; seasonStats?: PlayerStats; attributes?: PlayerAttributes };
-export type WorldPlayerCriteria = { position?: Position | "Any"; role?: TacticalRole; minAge?: number; maxAge?: number; country?: string | "All countries"; continent?: WorldContinent; region?: string; clubId?: string; leagueName?: string; includePlayerIds?: ReadonlySet<string>; excludePlayerIds?: ReadonlySet<string> };
+export type WorldPlayerCriteria = { position?: Position | "Any"; includeSecondaryPositions?: boolean; role?: TacticalRole; minAge?: number; maxAge?: number; country?: string | "All countries"; continent?: WorldContinent; region?: string; clubId?: string; leagueName?: string; includePlayerIds?: ReadonlySet<string>; excludePlayerIds?: ReadonlySet<string> };
 export type WorldSearchPage = { players: WorldPlayerListing[]; hasMore: boolean; total: number };
 
 const COUNTRIES = WORLD_COUNTRIES.map((entry) => ({ ...entry, league: "", cities: [] as string[] }));
@@ -109,6 +110,21 @@ function firstTeamOverall(index: number, group: WorldPlayerGroup, reputation: nu
   return Math.max(34, Math.min(99, Math.round(baseByTier + bell * 5.5 + rareElite)));
 }
 
+function positionProfile(index: number, natural: Position, overall: number): Partial<Record<Position, number>> {
+  const profile: Partial<Record<Position, number>> = { [natural]: 100 };
+  for (const target of POSITIONS) {
+    if (target === natural) continue;
+    if (target === "GK" || natural === "GK") {
+      profile[target] = 7 + hash(index, 181 + POSITIONS.indexOf(target)) % 14;
+      continue;
+    }
+    const adjacent = natural === "DEF" && target === "MID" || natural === "MID" && (target === "DEF" || target === "FWD") || natural === "FWD" && target === "MID";
+    const base = adjacent ? 27 + overall * 0.45 : 14 + overall * 0.34;
+    profile[target] = Math.max(12, Math.min(82, Math.round(base + (hash(index, 191 + POSITIONS.indexOf(target)) % 13) - 6)));
+  }
+  return profile;
+}
+
 function levelForAge(age: number): SquadLevel {
   if (age <= 8) return "Foundation";
   if (age <= 11) return "Academy";
@@ -130,6 +146,7 @@ function worldPlayer(index: number): WorldPlayerDetail {
   const value = group === "Academy" ? Math.max(10_000, overall * 2_000) : calculatePlayerMarketValue(overall, potential, age);
   const wage = age < 16 ? 0 : Math.round((overall * (age < 18 ? 6 : 42) + (age > 30 ? 450 : 0)) / 100) * 100;
   const position = POSITIONS[hash(index, 47) % POSITIONS.length];
+  const positionProficiency = positionProfile(index, position, overall);
   const role = pick(ROLES_BY_POSITION[position], index, 71);
   const contractYears = age < 16 ? 0 : 1 + (hash(index, 53) % 4);
   return {
@@ -138,6 +155,7 @@ function worldPlayer(index: number): WorldPlayerDetail {
     gender: "male",
     age,
     position,
+    positionProficiency,
     nationality,
     clubId: club.id,
     clubName: club.name,
@@ -164,8 +182,8 @@ export function getWorldPlayerName(index: number, nationality = "England") {
 }
 
 function toListing(player: WorldPlayerDetail): WorldPlayerListing {
-  const { id, name, gender, age, position, role, nationality, clubId, clubName, country, continent, region, leagueName, group } = player;
-  return { id, name, gender, age, position, role, nationality, clubId, clubName, country, continent, region, leagueName, group };
+  const { id, name, gender, age, position, positionProficiency, role, nationality, clubId, clubName, country, continent, region, leagueName, group } = player;
+  return { id, name, gender, age, position, positionProficiency, role, nationality, clubId, clubName, country, continent, region, leagueName, group };
 }
 
 export function getWorldPlayerDetails(playerId: string): WorldPlayerDetail | null {
@@ -251,7 +269,8 @@ export function searchWorldDatabase(query: string, group: WorldPlayerFilter, pag
     const player = worldPlayer(index);
     if (criteria.excludePlayerIds?.has(player.id)) continue;
     if (criteria.includePlayerIds && !criteria.includePlayerIds.has(player.id)) continue;
-    if (criteria.position && criteria.position !== "Any" && player.position !== criteria.position) continue;
+    if (criteria.position && criteria.position !== "Any" && player.position !== criteria.position
+      && (!criteria.includeSecondaryPositions || (player.positionProficiency?.[criteria.position] ?? 0) < 56)) continue;
     if (criteria.role && player.role !== criteria.role) continue;
     if (criteria.minAge !== undefined && player.age < criteria.minAge) continue;
     if (criteria.maxAge !== undefined && player.age > criteria.maxAge) continue;
