@@ -25,6 +25,7 @@ import {
   chooseAIManagerTeamTalk,
   CLUB_BADGE_SHAPES,
   commissionStaffCourse,
+  requestStaffCourse,
   resolveStaffCareerRequest,
   getClubProfessionalStandards,
   getManagerProfessionalDevelopmentId,
@@ -2625,7 +2626,8 @@ test("staff development waits for board approval, advances over game days and pe
   const foundation = options.find((course) => course.id === "foundation-coaching")!;
   assert.equal(foundation.eligible, true);
   assert.equal(options.find((course) => course.id === "national-a")?.eligible, false, "advanced badges require the foundation qualification");
-  const requested = commissionStaffCourse(career, coach.id, foundation.id);
+  assert.equal(commissionStaffCourse(career, coach.id, foundation.id), career, "a staff nomination cannot proceed until consent is recorded");
+  const requested = commissionStaffCourse(career, coach.id, foundation.id, true);
   assert.notEqual(requested, career);
   assert.equal(getClub(requested).balance, club.balance, "course fee is not charged before board approval");
   assert.equal(requested.staffCourseApplications?.[0].status, "Awaiting board");
@@ -2649,7 +2651,7 @@ test("staff development waits for board approval, advances over game days and pe
     const resit = getStaffCourseOptions(completed, coach.id).find((course) => course.id === foundation.id)!;
     assert.equal(resit.resit, true);
     assert.equal(resit.feeDue, Math.round(foundation.fee * 0.7));
-    assert.notEqual(commissionStaffCourse(completed, coach.id, foundation.id), completed, "failed courses can be resubmitted at the reduced fee");
+    assert.notEqual(commissionStaffCourse(completed, coach.id, foundation.id, true), completed, "failed courses can be resubmitted at the reduced fee");
     assert.match(application.outcomeReason ?? "", /resit/i);
   }
 });
@@ -2738,6 +2740,44 @@ test("a qualified first-team coach can request an affordable promotion and the d
   const declined = resolveStaffCareerRequest(advanced, request.id, "Decline");
   assert.equal(getClub(declined).staff!.find((person) => person.id === candidate.id)!.role, "First-Team Coach", "declining records the decision without changing the staff structure");
   assert.ok(getClub(declined).staff!.find((person) => person.id === candidate.id)!.morale! < (candidate.morale ?? 65));
+});
+
+test("staff course requests need manager consent before separate board funding approval", () => {
+  const career = createCareer("Riley Shaw", "WPR");
+  career.id = "staff-course-request-regression";
+  career.calendarDate = "2026-07-25";
+  const club = getClub(career);
+  club.balance = 5_000_000;
+  club.boardTrust = 100;
+  const candidate = club.staff!.find((person) => person.role === "First-Team Coach")!;
+  const startingBalance = club.balance;
+
+  const requested = requestStaffCourse(career, candidate.id, "set-piece-design");
+  assert.notEqual(requested, career, "eligible staff can ask the manager to fund specialist development");
+  assert.equal(career.staffCareerRequests, undefined, "recording the request preserves the earlier save");
+  const request = requested.staffCareerRequests?.find((item) => item.staffId === candidate.id && item.kind === "Course request");
+  assert.ok(request);
+  assert.equal(request.courseId, "set-piece-design");
+  assert.equal(request.status, "Awaiting manager");
+  assert.equal(requestStaffCourse(requested, candidate.id, "set-piece-design"), requested, "a second open request for the same staff member is prevented");
+  assert.equal(commissionStaffCourse(requested, candidate.id, "set-piece-design", true), requested, "a manager cannot bypass the pending staff request even after consent");
+  assert.equal(getClub(requested).balance, startingBalance, "no money is taken before either decision");
+
+  const managerApproved = resolveStaffCareerRequest(requested, request.id, "Approve");
+  const approvedRequest = managerApproved.staffCareerRequests?.find((item) => item.id === request.id);
+  assert.equal(approvedRequest?.status, "Approved");
+  assert.match(approvedRequest?.response ?? "", /awaits a board decision/i);
+  assert.equal(managerApproved.staffCourseApplications?.[0].status, "Awaiting board");
+  assert.equal(getClub(managerApproved).balance, startingBalance, "manager approval does not bypass board funding approval");
+  assert.equal(normalizeCareer(JSON.parse(JSON.stringify(managerApproved)) as typeof managerApproved).staffCareerRequests?.find((item) => item.id === request.id)?.courseId, "set-piece-design", "the request and course survive save normalization");
+
+  const boardApproved = advanceCareerDays(managerApproved, 3);
+  assert.equal(boardApproved.staffCourseApplications?.[0].status, "In progress");
+  assert.ok(getClub(boardApproved).balance < startingBalance, "the board decision books the fee only when it approves the course");
+
+  const declined = resolveStaffCareerRequest(requested, request.id, "Decline");
+  assert.equal(declined.staffCareerRequests?.find((item) => item.id === request.id)?.status, "Declined");
+  assert.ok(getClub(declined).staff!.find((person) => person.id === candidate.id)!.morale! >= (candidate.morale ?? 65) - 3, "a declined study request has a limited morale effect");
 });
 
 test("the manager can earn professional qualifications that improve their match preparation", () => {

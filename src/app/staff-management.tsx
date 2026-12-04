@@ -2,7 +2,7 @@
 
 import { useDeferredValue, useMemo, useState } from "react";
 import { BriefcaseBusiness, Check, Crown, Search, Shield, Users } from "lucide-react";
-import { CLUB_PROJECT_BLUEPRINTS, commissionStaffCourse, formatMoney, getClub, getClubProjectProgress, getClubResponsibilities, getCurrentBoardAgenda, getManagerProfessionalDevelopmentId, getStaffCourseOptions, hireStaff, proposeClubProject, releaseStaff, resolveBoardAgenda, resolveStaffCareerRequest, setClubResponsibility, STAFF_DEVELOPMENT_COURSES } from "@/lib/game";
+import { CLUB_PROJECT_BLUEPRINTS, commissionStaffCourse, formatMoney, getClub, getClubProjectProgress, getClubResponsibilities, getCurrentBoardAgenda, getManagerProfessionalDevelopmentId, getStaffCourseOptions, hireStaff, proposeClubProject, releaseStaff, requestStaffCourse, resolveBoardAgenda, resolveStaffCareerRequest, setClubResponsibility, STAFF_DEVELOPMENT_COURSES } from "@/lib/game";
 import type { Career } from "@/lib/game";
 import type { BoardAgendaChoiceId, ClubProjectKind, ResponsibilityArea } from "@/lib/game";
 import { countWorldStaff, searchWorldStaff, STAFF_ROLES } from "@/lib/world-staff-database";
@@ -14,6 +14,7 @@ type Props = { career: Career; setCareer: (career: Career) => void };
 export default function StaffManagement({ career, setCareer }: Props) {
   const [workspace, setWorkspace] = useState<"responsibilities" | "projects" | "agenda" | "board" | "football" | "development" | "career" | "directory">("responsibilities");
   const [developmentStaffId, setDevelopmentStaffId] = useState("");
+  const [courseConsentStaffId, setCourseConsentStaffId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [role, setRole] = useState<StaffRole | "All roles">("All roles");
   const [status, setStatus] = useState<"Available" | "At a club" | "All">("Available");
@@ -69,18 +70,32 @@ export default function StaffManagement({ career, setCareer }: Props) {
   };
   const submitCourse = (courseId: string) => {
     if (!developmentStaff) return;
-    const next = commissionStaffCourse(career, developmentStaff.id, courseId);
+    const hasStaffConsent = isManagerDevelopment || courseConsentStaffId === developmentStaff.id;
+    if (!hasStaffConsent) { setNotice("Confirm the staff member has agreed to the course dates and study workload before nominating them."); return; }
+    const next = commissionStaffCourse(career, developmentStaff.id, courseId, hasStaffConsent);
     if (next === career) { setNotice("This staff member does not meet the course requirements or the club cannot fund it."); return; }
     setCareer(next);
     setNotice("Course application sent to the board. It will be reviewed in three game days.");
   };
+  const recordStaffCourseRequest = (courseId: string) => {
+    if (!developmentStaff || isManagerDevelopment) return;
+    const next = requestStaffCourse(career, developmentStaff.id, courseId);
+    if (next === career) { setNotice("This staff member is already studying, has another open request, or is not eligible for this course yet."); return; }
+    setCareer(next);
+    setWorkspace("career");
+    setNotice(`${developmentStaff.name}’s request is ready for your decision.`);
+  };
   const decideStaffRequest = (requestId: string, decision: "Approve" | "Decline" | "Defer") => {
     const next = resolveStaffCareerRequest(career, requestId, decision);
-    if (next === career) { setNotice(decision === "Approve" ? "The requested wage would exceed the club's available cash or staff budget." : "That request has already been resolved."); return; }
+    if (next === career) {
+      const request = staffCareerRequests.find((item) => item.id === requestId);
+      setNotice(decision === "Approve" && request?.kind === "Course request" ? "This course is no longer eligible or the club cannot meet its funding requirements." : decision === "Approve" ? "The requested wage would exceed the club's available cash or staff budget." : "That request has already been resolved.");
+      return;
+    }
     setCareer(next);
     const request = staffCareerRequests.find((item) => item.id === requestId);
-    const subject = request?.kind === "Promotion" ? "Promotion request" : "Pay review";
-    setNotice(decision === "Approve" ? `${subject} approved. The role and contract are saved.` : decision === "Decline" ? `${subject} declined and the conversation is recorded.` : `${subject} deferred for 90 game days.`);
+    const subject = request?.kind === "Promotion" ? "Promotion request" : request?.kind === "Course request" ? "Course request" : "Pay review";
+    setNotice(decision === "Approve" ? subject === "Course request" ? "Course request approved for board funding review; no fee is charged until the board approves it." : `${subject} approved. The role and contract are saved.` : decision === "Decline" ? `${subject} declined and the conversation is recorded.` : `${subject} deferred for 90 game days.`);
   };
   const project = club.project;
   const projectMetric = project?.kind === "league" ? `${project.current} / ${project.target} finishes`
@@ -141,29 +156,31 @@ export default function StaffManagement({ career, setCareer }: Props) {
     {workspace === "football" && <section className="panel people-panel people-list-workspace"><div className="people-section-heading"><div><p className="eyebrow">FIRST TEAM & RECRUITMENT</p><h2>Football staff</h2></div><span>{clubStaff.length} appointments · weekly wages are recorded</span></div>{list(clubStaff)}</section>}
     {workspace === "development" && <section className="panel people-panel staff-development-workspace">
       <div className="people-section-heading"><div><p className="eyebrow">STAFF EDUCATION · BOARD FUNDED</p><h2>Professional development</h2></div><span>Courses improve staff ability and club training standards</span></div>
-      <div className="staff-development-intro"><p>Submit a course for board approval. If approved, the fee is recorded in the club ledger, the selected person studies over game days and must pass an assessment. Failed courses can be resat at a reduced fee.</p><label>DEVELOPMENT PLAN<select value={developmentStaff.id} onChange={(event) => setDevelopmentStaffId(event.target.value)} aria-label="Select a professional development participant"><option value={managerCourseId}>{career.manager} · Manager · reputation {career.managerReputation}</option>{clubStaff.map((person) => <option key={person.id} value={person.id}>{person.name} · {person.role} · ability {person.ability}</option>)}</select></label></div>
+      <div className="staff-development-intro"><p>Submit a course for board approval. Staff nominations need the member's agreement on dates and workload; staff requests first go to the manager. No fee is charged until the board approves.</p><label>DEVELOPMENT PLAN<select value={developmentStaff.id} onChange={(event) => { setDevelopmentStaffId(event.target.value); setCourseConsentStaffId(null); }} aria-label="Select a professional development participant"><option value={managerCourseId}>{career.manager} · Manager · reputation {career.managerReputation}</option>{clubStaff.map((person) => <option key={person.id} value={person.id}>{person.name} · {person.role} · ability {person.ability}</option>)}</select></label></div>
       {developmentStaff ? <>
+        {!isManagerDevelopment && <label className="staff-course-consent"><input type="checkbox" checked={courseConsentStaffId === developmentStaff.id} onChange={(event) => setCourseConsentStaffId(event.target.checked ? developmentStaff.id : null)} /><span>{developmentStaff.name} has agreed to the course dates and study workload.</span></label>}
         <div className="staff-development-profile"><StaffPortrait className="people-person-avatar" id={developmentStaff.id} name={developmentStaff.name} sourcePlayerId={developmentStaff.formerPlayerId} /><div><strong>{developmentStaff.name}</strong><span>{isManagerDevelopment ? "Club manager" : developmentStaff.role} · {developmentStaff.experience} years in football · {isManagerDevelopment ? "reputation" : "ability"} {developmentStaff.ability}</span></div><div><b>{developmentStaff.professionalQualifications?.length ?? 0}</b><small>QUALIFICATIONS</small></div><div><b>{formatMoney(club.balance, true)}</b><small>AVAILABLE CLUB CASH</small></div></div>
         <div className="staff-qualification-strip"><span>QUALIFICATIONS EARNED</span>{developmentStaff.professionalQualifications?.length ? developmentStaff.professionalQualifications.map((qualification) => <span className="staff-qualification-chip" key={`${qualification.courseId}-${qualification.completedDate}`}>{qualification.title}<small>{qualification.focus} · {qualification.completedDate}</small></span>) : <span className="staff-qualification-empty">No credentials yet</span>}</div>
         <div className="staff-course-grid">{courseOptions.map((course) => <article className={`staff-course-card${course.eligible ? " staff-course-eligible" : ""}`} key={course.id}>
-          <div className="staff-course-card-top"><span>LEVEL {course.level} · {course.durationDays} GAME DAYS</span><strong>{formatMoney(course.feeDue, true)}{course.resit ? " · RESIT" : ""}</strong></div><h3>{course.title}</h3><p>{course.summary}</p><div className="staff-course-outcome"><span>QUALIFICATION</span><strong>{course.qualification} · {course.focus}</strong><small>Assessment difficulty {course.difficulty}/100 · expected ability gain +{course.abilityGain}</small></div><button type="button" className="button button-secondary button-small" disabled={!course.eligible} onClick={() => submitCourse(course.id)}>{course.eligible ? "Submit to board" : course.reason}</button>
+          <div className="staff-course-card-top"><span>LEVEL {course.level} · {course.durationDays} GAME DAYS</span><strong>{formatMoney(course.feeDue, true)}{course.resit ? " · RESIT" : ""}</strong></div><h3>{course.title}</h3><p>{course.summary}</p><div className="staff-course-outcome"><span>QUALIFICATION</span><strong>{course.qualification} · {course.focus}</strong><small>Assessment difficulty {course.difficulty}/100 · expected ability gain +{course.abilityGain}</small></div><div className="staff-course-actions"><button type="button" className="button button-secondary button-small" disabled={!course.eligible || (!isManagerDevelopment && courseConsentStaffId !== developmentStaff.id)} onClick={() => submitCourse(course.id)}>{course.eligible ? isManagerDevelopment || courseConsentStaffId === developmentStaff.id ? "Manager nomination" : "Confirm consent first" : course.reason}</button>{!isManagerDevelopment && <button type="button" className="button button-primary button-small" disabled={!course.eligible} onClick={() => recordStaffCourseRequest(course.id)}>{course.eligible ? "Record staff request" : "Request unavailable"}</button>}</div>
         </article>)}</div>
         <div className="staff-course-history"><div className="people-section-heading"><div><p className="eyebrow">COURSE RECORD</p><h3>Applications and progress</h3></div><span>{staffCourseHistory.length} recorded</span></div>{staffCourseHistory.slice(0, 8).map((application) => { const course = STAFF_DEVELOPMENT_COURSES.find((item) => item.id === application.courseId); const participantName = application.staffId === managerCourseId ? career.manager : clubStaff.find((person) => person.id === application.staffId)?.name ?? "Former staff member"; return <article key={application.id}><div><strong>{participantName}</strong><span>{course?.title ?? application.courseId}</span></div><b className={`staff-course-status status-${application.status.toLowerCase().replaceAll(" ", "-")}`}>{application.status}</b><small>{application.status === "Awaiting board" ? `Board decision due ${application.decisionDate}` : application.status === "In progress" ? `Assessment due ${application.completionDate}` : application.outcomeReason}</small></article>; })}{!staffCourseHistory.length && <p className="people-empty">No course requests have been made. Choose a course above to begin.</p>}</div>
       </> : <p className="people-empty">No football staff are currently employed at this club.</p>}
     </section>}
     {workspace === "career" && <section className="panel people-panel staff-development-workspace">
       <div className="people-section-heading"><div><p className="eyebrow">RETENTION & STAFF CAREERS</p><h2>Career requests</h2></div><span>{staffCareerRequests.filter((request) => request.status === "Awaiting manager").length} need a decision</span></div>
-      <p className="staff-development-intro">Experienced staff can ask for a pay review or a step up in responsibility. Review the proposed role and wage against the club budget, then approve, defer or decline with the relationship in mind.</p>
+      <p className="staff-development-intro">Staff may raise a course request, pay review or promotion. Approving a course request sends it to the board for a separate funding decision; no fee is charged until the board approves.</p>
       <div className="staff-course-history">{staffCareerRequests.map((request) => {
         const person = clubStaff.find((member) => member.id === request.staffId);
         const currentWage = person?.wage ?? 0;
+        const requestCourse = request.kind === "Course request" ? STAFF_DEVELOPMENT_COURSES.find((course) => course.id === request.courseId) : undefined;
         return <article key={request.id}>
-          <div><strong>{person?.name ?? "Former staff member"}</strong><span>{request.kind === "Promotion" ? `${request.currentRole ?? person?.role ?? "Staff"} → ${request.targetRole ?? "Promotion"}` : `${request.kind} · ${request.date}`}</span></div>
+          <div><strong>{person?.name ?? "Former staff member"}</strong><span>{request.kind === "Promotion" ? `${request.currentRole ?? person?.role ?? "Staff"} → ${request.targetRole ?? "Promotion"}` : request.kind === "Course request" ? `${requestCourse?.title ?? "Professional course"} · ${request.date}` : `${request.kind} · ${request.date}`}</span></div>
           <b className={`staff-course-status status-${request.status.toLowerCase().replaceAll(" ", "-")}`}>{request.status}</b>
-          <small>{request.reason} Current {formatMoney(currentWage, true)}/wk · proposed {formatMoney(request.requestedWeeklyWage, true)}/wk{request.date ? ` · ${request.date}` : ""}{request.response ? ` · ${request.response}` : ""}</small>
-          {request.status === "Awaiting manager" && <div className="staff-career-actions"><button type="button" className="button button-primary button-small" onClick={() => decideStaffRequest(request.id, "Approve")}>Approve</button><button type="button" className="button button-secondary button-small" onClick={() => decideStaffRequest(request.id, "Defer")}>Defer 90 days</button><button type="button" className="button button-secondary button-small" onClick={() => decideStaffRequest(request.id, "Decline")}>Decline</button></div>}
+          <small>{request.reason}{request.kind === "Course request" ? request.response ? ` · ${request.response}` : "" : ` Current ${formatMoney(currentWage, true)}/wk · proposed ${formatMoney(request.requestedWeeklyWage, true)}/wk${request.date ? ` · ${request.date}` : ""}${request.response ? ` · ${request.response}` : ""}`}</small>
+          {request.status === "Awaiting manager" && <div className="staff-career-actions"><button type="button" className="button button-primary button-small" onClick={() => decideStaffRequest(request.id, "Approve")}>{request.kind === "Course request" ? "Approve to board" : "Approve"}</button><button type="button" className="button button-secondary button-small" onClick={() => decideStaffRequest(request.id, "Defer")}>Defer 90 days</button><button type="button" className="button button-secondary button-small" onClick={() => decideStaffRequest(request.id, "Decline")}>Decline</button></div>}
         </article>;
-      })}{!staffCareerRequests.length && <p className="people-empty">No staff career requests are open. Proven staff may request fair pay or a promotion as their qualifications and record grow.</p>}</div>
+      })}{!staffCareerRequests.length && <p className="people-empty">No staff career requests are open. Staff can request a course from Professional development or raise a contract and promotion discussion as their careers progress.</p>}</div>
     </section>}
     {workspace === "directory" && <>
     <section className="panel people-panel people-database"><div className="people-section-heading"><div><p className="eyebrow">WORLD STAFF DIRECTORY</p><h2>Find your next appointment</h2></div><span>{results.total.toLocaleString("en-GB")} matches</span></div>

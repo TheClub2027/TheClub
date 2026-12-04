@@ -1582,12 +1582,13 @@ export type StaffCareerRequest = {
   id: string;
   clubId: string;
   staffId: string;
-  kind: "Pay review" | "Promotion";
+  kind: "Pay review" | "Promotion" | "Course request";
   status: "Awaiting manager" | "Approved" | "Declined" | "Deferred";
   date: string;
   requestedWeeklyWage: number;
   currentRole?: StaffRole;
   targetRole?: StaffRole;
+  courseId?: string;
   reason: string;
   response?: string;
 };
@@ -3949,6 +3950,12 @@ export function normalizeCareer(career: Career): Career {
     && typeof application.decisionDate === "string"
     && ["Awaiting board", "In progress", "Passed", "Failed", "Declined", "Withdrawn"].includes(application.status)
     && Number.isInteger(application.attempt) && application.attempt > 0);
+  next.staffCareerRequests = (next.staffCareerRequests ?? []).filter((request) =>
+    request && typeof request.id === "string" && typeof request.clubId === "string" && typeof request.staffId === "string"
+    && ["Pay review", "Promotion", "Course request"].includes(request.kind)
+    && ["Awaiting manager", "Approved", "Declined", "Deferred"].includes(request.status)
+    && typeof request.date === "string" && Number.isFinite(request.requestedWeeklyWage) && typeof request.reason === "string"
+    && (request.kind !== "Course request" || typeof request.courseId === "string"));
   for (const club of next.clubs) {
     const seedIndex = CLUB_SEEDS.findIndex((item) => item.short === club.id);
     const seed = seedIndex >= 0 ? CLUB_SEEDS[seedIndex] : null;
@@ -11689,12 +11696,14 @@ export function getStaffCourseOptions(career: Career, staffId: string): StaffDev
   if (!person) return [];
   const applications = (career.staffCourseApplications ?? []).filter((application) => application.staffId === staffId && application.clubId === club.id);
   const active = applications.find((application) => application.status === "Awaiting board" || application.status === "In progress");
+  const pendingRequest = (career.staffCareerRequests ?? []).find((request) => request.clubId === club.id && request.staffId === staffId && request.kind === "Course request" && request.status === "Awaiting manager");
   return STAFF_DEVELOPMENT_COURSE_LIST.filter((course) => course.roles.includes(person.role)).map((course) => {
     const resit = applications.some((application) => application.courseId === course.id && application.status === "Failed");
     const qualified = (person.professionalQualifications ?? []).some((qualification) => qualification.courseId === course.id);
     const missingPrerequisite = course.prerequisites.find((prerequisite) => !(person.professionalQualifications ?? []).some((qualification) => qualification.courseId === prerequisite));
     const reason = qualified ? "Already qualified"
-      : active ? `Finish ${STAFF_DEVELOPMENT_COURSE_LIST.find((item) => item.id === active.courseId)?.title ?? "the current course"} first`
+      : pendingRequest ? "Resolve the open staff request first"
+        : active ? `Finish ${STAFF_DEVELOPMENT_COURSE_LIST.find((item) => item.id === active.courseId)?.title ?? "the current course"} first`
         : missingPrerequisite ? `Requires ${STAFF_DEVELOPMENT_COURSE_LIST.find((item) => item.id === missingPrerequisite)?.qualification ?? missingPrerequisite}`
           : person.experience < course.minExperience ? `Requires ${course.minExperience} years of football experience`
             : club.balance < Math.round(course.fee * (resit ? 0.7 : 1)) ? "The club cannot fund this course"
@@ -11703,7 +11712,8 @@ export function getStaffCourseOptions(career: Career, staffId: string): StaffDev
   });
 }
 
-export function commissionStaffCourse(career: Career, staffId: string, courseId: string) {
+export function commissionStaffCourse(career: Career, staffId: string, courseId: string, staffConsent = false) {
+  if (staffId !== getManagerProfessionalDevelopmentId(career) && !staffConsent) return career;
   const options = getStaffCourseOptions(career, staffId);
   const course = options.find((item) => item.id === courseId);
   if (!course?.eligible) return career;
@@ -11727,6 +11737,34 @@ export function commissionStaffCourse(career: Career, staffId: string, courseId:
   next.staffCourseApplications ??= [];
   next.staffCourseApplications.push(application);
   next.news.unshift({ id: `${application.id}-submitted`, date: dateLabel(submittedDate), headline: `${staff.name} applies for the ${course.title}`, body: `The ${formatGameCurrency(course.feeDue, true)} course request is with the board. A decision is expected in three game days; no fee will be charged unless it is approved.`, type: "club", inboxCategory: "Boardroom", inboxRoute: "people", inboxPriority: "Update" });
+  return next;
+}
+
+/** Records a staff member's request for manager review before it is sent to the board. */
+export function requestStaffCourse(career: Career, staffId: string, courseId: string) {
+  const person = getStaffCourseParticipant(career, staffId);
+  if (!person || staffId === getManagerProfessionalDevelopmentId(career)) return career;
+  const course = getStaffCourseOptions(career, staffId).find((item) => item.id === courseId);
+  if (!course?.eligible) return career;
+  const priorRequest = (career.staffCareerRequests ?? []).filter((request) => request.clubId === career.clubId && request.staffId === staffId && request.kind === "Course request").sort((first, second) => second.date.localeCompare(first.date))[0];
+  const date = getCalendarDate(career);
+  if ((career.staffCareerRequests ?? []).some((request) => request.clubId === career.clubId && request.staffId === staffId && request.status === "Awaiting manager")) return career;
+  if (priorRequest && addCalendarDays(priorRequest.date, priorRequest.status === "Declined" ? 60 : 90) > date) return career;
+  const next = normalizeCareer(career);
+  const request: StaffCareerRequest = {
+    id: `staff-course-request-${next.id}-${staffId}-${courseId}-${date}`,
+    clubId: next.clubId,
+    staffId,
+    kind: "Course request",
+    courseId,
+    status: "Awaiting manager",
+    date,
+    requestedWeeklyWage: 0,
+    reason: `${person.name} has asked to study ${course.title}. The course costs ${formatMoney(course.feeDue, true)} and would take ${course.durationDays} game days; the manager can approve it for board funding review, defer it or decline it.`,
+  };
+  next.staffCareerRequests ??= [];
+  next.staffCareerRequests.push(request);
+  next.news.unshift({ id: request.id, date: dateLabel(date), headline: `${person.name} requests a professional development course`, body: request.reason, type: "club", inboxCategory: "Boardroom", inboxRoute: "people", inboxPriority: "Update" });
   return next;
 }
 
@@ -11883,6 +11921,21 @@ export function resolveStaffCareerRequest(career: Career, requestId: string, dec
   const staff = club?.staff?.find((person) => person.id === existing.staffId);
   if (!request || !club || !staff) return career;
   const date = getCalendarDate(next);
+  if (request.kind === "Course request" && decision === "Approve") {
+    const course = STAFF_DEVELOPMENT_COURSE_LIST.find((item) => item.id === request.courseId);
+    request.status = "Approved";
+    const option = getStaffCourseOptions(next, staff.id).find((item) => item.id === request.courseId);
+    if (!course || !option?.eligible) return career;
+    const submitted = commissionStaffCourse(next, staff.id, course.id, true);
+    if (submitted === next) return career;
+    const submittedRequest = submitted.staffCareerRequests?.find((item) => item.id === requestId);
+    if (!submittedRequest) return career;
+    submittedRequest.status = "Approved";
+    submittedRequest.response = `Manager approved ${course.title}; the application now awaits a board decision. No course fee has been charged.`;
+    submitted.news.unshift({ id: `${request.id}-manager-approve`, date: dateLabel(date), headline: `${staff.name}'s course request goes to the board`, body: submittedRequest.response, type: "club", inboxCategory: "Boardroom", inboxRoute: "people", inboxPriority: "Update" });
+    submitted.news = submitted.news.slice(0, 40);
+    return submitted;
+  }
   if (decision === "Approve") {
     const currentStaffPayroll = (club.staff ?? []).reduce((sum, person) => sum + person.wage, 0);
     const promotedRole = request.kind === "Promotion" && request.targetRole ? request.targetRole : staff.role;
@@ -11898,15 +11951,17 @@ export function resolveStaffCareerRequest(career: Career, requestId: string, dec
       ? `Promoted from ${request.currentRole ?? "First-Team Coach"} to ${promotedRole} at ${formatMoney(staff.wage, true)} per week. The revised role and wage are saved.`
       : `Approved at ${formatMoney(staff.wage, true)} per week. The revised wage now counts against the staff budget.`;
   } else if (decision === "Decline") {
-    staff.morale = Math.max(0, (staff.morale ?? 65) - 8);
+    staff.morale = Math.max(0, (staff.morale ?? 65) - (request.kind === "Course request" ? 3 : 8));
     request.status = "Declined";
-    request.response = "The club declined the increase and explained its current budget position. A single decision does not trigger an automatic departure.";
+    request.response = request.kind === "Course request"
+      ? "The manager declined the study request and explained that timing or club priorities do not support it now. The conversation is recorded without forcing the staff member to leave."
+      : "The club declined the increase and explained its current budget position. A single decision does not trigger an automatic departure.";
   } else {
     request.status = "Deferred";
     request.response = "The manager has deferred the discussion for 90 game days so the club can review its budget and staff structure.";
   }
   const decisionText = decision === "Approve" ? request.response ?? `The revised wage is ${formatMoney(staff.wage, true)} per week.` : request.response;
-  const requestLabel = request.kind === "Promotion" ? "promotion request" : "pay review";
+  const requestLabel = request.kind === "Promotion" ? "promotion request" : request.kind === "Course request" ? "course request" : "pay review";
   next.news.unshift({ id: `${request.id}-${decision.toLowerCase()}`, date: dateLabel(date), headline: `${staff.name}'s ${requestLabel} is ${decision === "Approve" ? "approved" : decision === "Decline" ? "declined" : "deferred"}`, body: decisionText ?? `The ${requestLabel} has been recorded.`, type: "club", inboxCategory: "Boardroom", inboxRoute: "people", inboxPriority: "Update" });
   next.news = next.news.slice(0, 40);
   return next;

@@ -6960,6 +6960,10 @@ html, body { height: auto; min-height: 100%; overflow-x: hidden; overflow-y: aut
 .staff-course-outcome small { color:var(--muted); font-size:8px; }
 .staff-course-card .button { justify-self:start; max-width:100%; min-height:26px; padding:4px 7px; font-size:8px; }
 .staff-course-card .button:disabled { opacity:.72; white-space:normal; }
+.staff-course-actions { display:flex; flex-wrap:wrap; gap:4px; }
+.staff-course-actions .button { flex:1 1 auto; }
+.staff-course-consent { display:flex; align-items:center; gap:7px; padding:5px 8px; border:1px solid var(--line); border-radius:7px; color:var(--muted); background:var(--panel-raised); font-size:9px; }
+.staff-course-consent input { accent-color:var(--teal-bright); }
 .staff-course-history { display:grid; align-content:start; gap:4px; min-height:0; overflow:auto; }
 .staff-course-history .people-section-heading { margin:0; }
 .staff-course-history .people-section-heading h3 { margin:0; font-size:12px; }
@@ -6980,6 +6984,8 @@ html, body { height: auto; min-height: 100%; overflow-x: hidden; overflow-y: aut
 .compact-theme .staff-course-card { gap:4px; padding:6px; }
 .compact-theme .staff-course-card p { min-height:28px; font-size:7px; }
 .compact-theme .staff-course-card h3 { font-size:10px; }
+.compact-theme .staff-course-actions { gap:3px; }
+.compact-theme .staff-course-consent { padding:4px 6px; font-size:7px; }
 .compact-theme .staff-course-outcome { gap:1px; padding:4px; }
 .compact-theme .staff-course-outcome strong { font-size:8px; }
 .compact-theme .staff-course-outcome small { font-size:7px; }
