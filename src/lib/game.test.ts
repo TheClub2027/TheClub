@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { StaffMember } from "./world-staff-database";
 import {
   type AIClubTactics,
   type FootballStyle,
@@ -2695,6 +2696,48 @@ test("staff can raise a pay review and the manager can approve, defer or decline
   const declined = resolveStaffCareerRequest(advanced, request.id, "Decline");
   assert.equal(declined.staffCareerRequests?.find((item) => item.id === request.id)?.status, "Declined");
   assert.ok(getClub(declined).staff!.find((person) => person.id === candidate.id)!.morale! < (candidate.morale ?? 65), "a refusal affects morale without causing an automatic departure");
+});
+
+test("a qualified first-team coach can request an affordable promotion and the decision persists", () => {
+  const career = createCareer("Riley Shaw", "WPR");
+  career.id = "staff-promotion-regression";
+  career.calendarDate = "2026-07-25";
+  const club = getClub(career);
+  club.balance = 10_000_000;
+  club.wageBudget = Math.max(club.wageBudget, 100_000);
+  const marketWage = (person: StaffMember, role = person.role) => {
+    const rolePremium = role === "Sporting Director" ? 220 : role === "Head Scout" || role === "Academy Director" ? 120 : role === "Assistant Manager" ? 160 : 0;
+    const qualificationPremium = Math.min(360, (person.professionalQualifications?.length ?? 0) * 90);
+    return Math.round((250 + person.ability * 8.2 + person.experience * 2 + club.reputation * 1.7 + rolePremium + qualificationPremium) / 50) * 50;
+  };
+  for (const person of club.staff ?? []) person.wage = Math.round(marketWage(person) * 0.8 / 50) * 50;
+  const candidate = club.staff!.find((person) => person.role === "First-Team Coach")!;
+  candidate.ability = 90;
+  candidate.experience = 12;
+  candidate.professionalQualifications = [{ courseId: "leadership", title: "Football Leadership Programme", focus: "Leadership and tactical preparation", completedDate: "01 Jul", attempt: 1 }];
+  candidate.wage = Math.round(marketWage(candidate) * 0.82 / 50) * 50;
+  const hash = (value: string) => [...value].reduce((seed, character) => Math.imul(seed ^ character.charCodeAt(0), 16777619), 2166136261) >>> 0;
+  career.id = Array.from({ length: 100 }, (_, index) => `staff-promotion-regression-${index}`).find((id) => hash(`${id}:${candidate.id}:2026-08-01:staff-promotion`) % 100 < 24)!;
+
+  const advanced = advanceCareerDays(career, 10);
+  const request = advanced.staffCareerRequests?.find((item) => item.staffId === candidate.id && item.kind === "Promotion" && item.status === "Awaiting manager");
+  assert.ok(request, "an experienced coach with a leadership qualification can ask to move into an assistant-manager role");
+  assert.equal(request.currentRole, "First-Team Coach");
+  assert.equal(request.targetRole, "Assistant Manager");
+  assert.ok(request.requestedWeeklyWage > candidate.wage, "the proposed wage reflects the added responsibility");
+
+  const approved = resolveStaffCareerRequest(advanced, request.id, "Approve");
+  const promoted = getClub(approved).staff!.find((person) => person.id === candidate.id)!;
+  assert.equal(promoted.role, "Assistant Manager");
+  assert.equal(promoted.wage, request.requestedWeeklyWage);
+  assert.equal(advanced.staffCareerRequests?.find((item) => item.id === request.id)?.status, "Awaiting manager", "the earlier save remains unchanged");
+  assert.equal(normalizeCareer(JSON.parse(JSON.stringify(approved)) as typeof approved).staffCareerRequests?.find((item) => item.id === request.id)?.targetRole, "Assistant Manager", "the approved role survives save normalization");
+
+  const deferred = resolveStaffCareerRequest(advanced, request.id, "Defer");
+  assert.equal(deferred.staffCareerRequests?.find((item) => item.id === request.id)?.status, "Deferred");
+  const declined = resolveStaffCareerRequest(advanced, request.id, "Decline");
+  assert.equal(getClub(declined).staff!.find((person) => person.id === candidate.id)!.role, "First-Team Coach", "declining records the decision without changing the staff structure");
+  assert.ok(getClub(declined).staff!.find((person) => person.id === candidate.id)!.morale! < (candidate.morale ?? 65));
 });
 
 test("the manager can earn professional qualifications that improve their match preparation", () => {

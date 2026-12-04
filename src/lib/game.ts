@@ -1582,10 +1582,12 @@ export type StaffCareerRequest = {
   id: string;
   clubId: string;
   staffId: string;
-  kind: "Pay review";
+  kind: "Pay review" | "Promotion";
   status: "Awaiting manager" | "Approved" | "Declined" | "Deferred";
   date: string;
   requestedWeeklyWage: number;
+  currentRole?: StaffRole;
+  targetRole?: StaffRole;
   reason: string;
   response?: string;
 };
@@ -11794,8 +11796,8 @@ function investInAIStaffDevelopment(career: Career, fromDate: string, throughDat
 
 const STAFF_PAY_REVIEW_ROLES: StaffRole[] = ["Assistant Manager", "First-Team Coach", "Goalkeeping Coach", "Fitness Coach", "Head Physio", "Head Scout", "Academy Director", "Sporting Director"];
 
-function expectedStaffMarketWage(staff: StaffMember, club: Club) {
-  const rolePremium = staff.role === "Sporting Director" ? 220 : staff.role === "Head Scout" || staff.role === "Academy Director" ? 120 : 0;
+function expectedStaffMarketWage(staff: StaffMember, club: Club, role = staff.role) {
+  const rolePremium = role === "Sporting Director" ? 220 : role === "Head Scout" || role === "Academy Director" ? 120 : role === "Assistant Manager" ? 160 : 0;
   const qualificationPremium = Math.min(360, (staff.professionalQualifications?.length ?? 0) * 90);
   return Math.round((250 + staff.ability * 8.2 + staff.experience * 2 + club.reputation * 1.7 + rolePremium + qualificationPremium) / 50) * 50;
 }
@@ -11836,6 +11838,37 @@ function generateStaffPayReviews(career: Career, fromDate: string, throughDate: 
         career.staffCareerRequests.push(request);
         career.news.unshift({ id: request.id, date: dateLabel(reviewDate), headline: `${candidate.person.name} asks to review their contract`, body: `${candidate.person.role} ${candidate.person.name} has requested a pay review. Their current wage is ${formatMoney(candidate.person.wage, true)} per week and they are asking for ${formatMoney(requestedWeeklyWage, true)}. ${reason} You can approve, defer or decline the request in Staff & board.`, type: "club", inboxCategory: "Boardroom", inboxRoute: "people", inboxPriority: "Update" });
       }
+
+      if (!(career.staffCareerRequests ?? []).some((request) => request.clubId === club.id && request.status === "Awaiting manager")) {
+        const promotionCandidate = (club.staff ?? []).flatMap((person) => {
+          if (person.role !== "First-Team Coach" || person.ability < 78 || person.experience < 5 || (person.morale ?? 65) < 45) return [];
+          const qualification = (person.professionalQualifications ?? []).find((item) => item.courseId === "leadership" || item.courseId === "match-analysis");
+          if (!qualification) return [];
+          const prior = (career.staffCareerRequests ?? []).filter((request) => request.clubId === club.id && request.staffId === person.id).sort((a, b) => b.date.localeCompare(a.date))[0];
+          if (prior && addCalendarDays(prior.date, prior.status === "Deferred" ? 90 : 270) > reviewDate) return [];
+          const marketWage = expectedStaffMarketWage(person, club, "Assistant Manager");
+          return marketWage > person.wage ? [{ person, qualification, marketWage }] : [];
+        }).sort((first, second) => second.person.ability - first.person.ability || second.person.experience - first.person.experience || first.person.id.localeCompare(second.person.id));
+        const promotion = promotionCandidate[0];
+        if (promotion && stableSeed(`${career.id}:${promotion.person.id}:${reviewDate}:staff-promotion`) % 100 < 24) {
+          const requestedWeeklyWage = Math.round(Math.min(promotion.marketWage * 0.96, promotion.person.wage * 1.2) / 50) * 50;
+          const request: StaffCareerRequest = {
+            id: `staff-promotion-${club.id}-${promotion.person.id}-${reviewDate}`,
+            clubId: club.id,
+            staffId: promotion.person.id,
+            kind: "Promotion",
+            status: "Awaiting manager",
+            date: reviewDate,
+            requestedWeeklyWage,
+            currentRole: promotion.person.role,
+            targetRole: "Assistant Manager",
+            reason: `${promotion.person.name} has completed the ${promotion.qualification.title} and is asking to take on assistant-manager responsibilities. Their experience and coaching record support a step into first-team leadership.`,
+          };
+          career.staffCareerRequests ??= [];
+          career.staffCareerRequests.push(request);
+          career.news.unshift({ id: request.id, date: dateLabel(reviewDate), headline: `${promotion.person.name} asks to step up as assistant manager`, body: `${request.reason} The proposed wage is ${formatMoney(requestedWeeklyWage, true)} per week. Review the role, cost and staffing plan in Staff & board.`, type: "club", inboxCategory: "Boardroom", inboxRoute: "people", inboxPriority: "Update" });
+        }
+      }
     }
     reviewDate = firstOfNextMonth(reviewDate);
   }
@@ -11852,13 +11885,18 @@ export function resolveStaffCareerRequest(career: Career, requestId: string, dec
   const date = getCalendarDate(next);
   if (decision === "Approve") {
     const currentStaffPayroll = (club.staff ?? []).reduce((sum, person) => sum + person.wage, 0);
-    const increase = Math.max(0, request.requestedWeeklyWage - staff.wage);
+    const promotedRole = request.kind === "Promotion" && request.targetRole ? request.targetRole : staff.role;
+    const requestedWage = Math.max(staff.wage, request.requestedWeeklyWage);
+    const increase = requestedWage - staff.wage;
     const annualCommitment = increase * 52;
     if (club.balance < Math.max(35_000, annualCommitment) || currentStaffPayroll + increase > club.wageBudget * 0.32) return career;
-    staff.wage = request.requestedWeeklyWage;
+    staff.role = promotedRole;
+    staff.wage = requestedWage;
     staff.morale = Math.min(100, (staff.morale ?? 65) + 8);
     request.status = "Approved";
-    request.response = `Approved at ${formatMoney(staff.wage, true)} per week. The revised wage now counts against the staff budget.`;
+    request.response = request.kind === "Promotion"
+      ? `Promoted from ${request.currentRole ?? "First-Team Coach"} to ${promotedRole} at ${formatMoney(staff.wage, true)} per week. The revised role and wage are saved.`
+      : `Approved at ${formatMoney(staff.wage, true)} per week. The revised wage now counts against the staff budget.`;
   } else if (decision === "Decline") {
     staff.morale = Math.max(0, (staff.morale ?? 65) - 8);
     request.status = "Declined";
@@ -11867,8 +11905,9 @@ export function resolveStaffCareerRequest(career: Career, requestId: string, dec
     request.status = "Deferred";
     request.response = "The manager has deferred the discussion for 90 game days so the club can review its budget and staff structure.";
   }
-  const decisionText = decision === "Approve" ? `The new wage is ${formatMoney(staff.wage, true)} per week.` : request.response;
-  next.news.unshift({ id: `${request.id}-${decision.toLowerCase()}`, date: dateLabel(date), headline: `${staff.name}'s pay review is ${decision === "Approve" ? "approved" : decision === "Decline" ? "declined" : "deferred"}`, body: decisionText ?? "The pay review has been recorded.", type: "club", inboxCategory: "Boardroom", inboxRoute: "people", inboxPriority: "Update" });
+  const decisionText = decision === "Approve" ? request.response ?? `The revised wage is ${formatMoney(staff.wage, true)} per week.` : request.response;
+  const requestLabel = request.kind === "Promotion" ? "promotion request" : "pay review";
+  next.news.unshift({ id: `${request.id}-${decision.toLowerCase()}`, date: dateLabel(date), headline: `${staff.name}'s ${requestLabel} is ${decision === "Approve" ? "approved" : decision === "Decline" ? "declined" : "deferred"}`, body: decisionText ?? `The ${requestLabel} has been recorded.`, type: "club", inboxCategory: "Boardroom", inboxRoute: "people", inboxPriority: "Update" });
   next.news = next.news.slice(0, 40);
   return next;
 }

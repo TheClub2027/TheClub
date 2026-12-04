@@ -78,7 +78,9 @@ export default function StaffManagement({ career, setCareer }: Props) {
     const next = resolveStaffCareerRequest(career, requestId, decision);
     if (next === career) { setNotice(decision === "Approve" ? "The requested wage would exceed the club's available cash or staff budget." : "That request has already been resolved."); return; }
     setCareer(next);
-    setNotice(decision === "Approve" ? "The pay review is approved and the new weekly wage is saved." : decision === "Decline" ? "The request is declined and the conversation is recorded." : "The discussion is deferred for 90 game days.");
+    const request = staffCareerRequests.find((item) => item.id === requestId);
+    const subject = request?.kind === "Promotion" ? "Promotion request" : "Pay review";
+    setNotice(decision === "Approve" ? `${subject} approved. The role and contract are saved.` : decision === "Decline" ? `${subject} declined and the conversation is recorded.` : `${subject} deferred for 90 game days.`);
   };
   const project = club.project;
   const projectMetric = project?.kind === "league" ? `${project.current} / ${project.target} finishes`
@@ -151,17 +153,17 @@ export default function StaffManagement({ career, setCareer }: Props) {
     </section>}
     {workspace === "career" && <section className="panel people-panel staff-development-workspace">
       <div className="people-section-heading"><div><p className="eyebrow">RETENTION & STAFF CAREERS</p><h2>Career requests</h2></div><span>{staffCareerRequests.filter((request) => request.status === "Awaiting manager").length} need a decision</span></div>
-      <p className="staff-development-intro">Experienced staff can ask for a contract review when their pay falls behind their role and contribution. Check the wage commitment against the club budget, then approve, defer or decline with the relationship in mind.</p>
+      <p className="staff-development-intro">Experienced staff can ask for a pay review or a step up in responsibility. Review the proposed role and wage against the club budget, then approve, defer or decline with the relationship in mind.</p>
       <div className="staff-course-history">{staffCareerRequests.map((request) => {
         const person = clubStaff.find((member) => member.id === request.staffId);
         const currentWage = person?.wage ?? 0;
         return <article key={request.id}>
-          <div><strong>{person?.name ?? "Former staff member"}</strong><span>{request.kind} · {request.date}</span></div>
+          <div><strong>{person?.name ?? "Former staff member"}</strong><span>{request.kind === "Promotion" ? `${request.currentRole ?? person?.role ?? "Staff"} → ${request.targetRole ?? "Promotion"}` : `${request.kind} · ${request.date}`}</span></div>
           <b className={`staff-course-status status-${request.status.toLowerCase().replaceAll(" ", "-")}`}>{request.status}</b>
-          <small>{request.reason} Current {formatMoney(currentWage, true)}/wk · requested {formatMoney(request.requestedWeeklyWage, true)}/wk{request.response ? ` · ${request.response}` : ""}</small>
+          <small>{request.reason} Current {formatMoney(currentWage, true)}/wk · proposed {formatMoney(request.requestedWeeklyWage, true)}/wk{request.date ? ` · ${request.date}` : ""}{request.response ? ` · ${request.response}` : ""}</small>
           {request.status === "Awaiting manager" && <div className="staff-career-actions"><button type="button" className="button button-primary button-small" onClick={() => decideStaffRequest(request.id, "Approve")}>Approve</button><button type="button" className="button button-secondary button-small" onClick={() => decideStaffRequest(request.id, "Defer")}>Defer 90 days</button><button type="button" className="button button-secondary button-small" onClick={() => decideStaffRequest(request.id, "Decline")}>Decline</button></div>}
         </article>;
-      })}{!staffCareerRequests.length && <p className="people-empty">No staff contract discussions are open. A request appears here when a proven team member asks the club to review their pay.</p>}</div>
+      })}{!staffCareerRequests.length && <p className="people-empty">No staff career requests are open. Proven staff may request fair pay or a promotion as their qualifications and record grow.</p>}</div>
     </section>}
     {workspace === "directory" && <>
     <section className="panel people-panel people-database"><div className="people-section-heading"><div><p className="eyebrow">WORLD STAFF DIRECTORY</p><h2>Find your next appointment</h2></div><span>{results.total.toLocaleString("en-GB")} matches</span></div>
