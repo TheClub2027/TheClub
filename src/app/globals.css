@@ -7044,3 +7044,10 @@ html, body { height: auto; min-height: 100%; overflow-x: hidden; overflow-y: aut
   .staff-course-history > article { grid-template-columns:minmax(0,1fr) auto; }
   .staff-course-history > article small { grid-column:1 / -1; }
 }
+
+
+/* Keep the club kit artwork visible above the fold on short laptop/browser viewports. */
+@media (max-height: 700px) {
+  .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-art-button { align-content: start !important; padding-top: 8px !important; }
+  .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid .kit-shirt-illustration { width: auto !important; height: clamp(90px, calc(100svh - 430px), 180px) !important; max-width: 100% !important; max-height: none !important; }
+}
