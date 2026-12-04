@@ -2652,6 +2652,22 @@ test("staff development waits for board approval, advances over game days and pe
   }
 });
 
+test("AI clubs invest in staff qualifications when their finances and football strategy allow it", () => {
+  const career = createCareer("Riley Shaw", "WPR");
+  career.id = "ai-staff-course-regression";
+  const managedClubId = career.clubId;
+  const startingBalances = new Map(career.clubs.map((club) => [club.id, club.balance]));
+  const advanced = advanceCareerDays(career, 365);
+  const applications = (advanced.staffCourseApplications ?? []).filter((application) => application.clubId !== managedClubId);
+  const completed = applications.filter((application) => application.status === "Passed");
+
+  assert.ok(applications.length > 0, "AI clubs periodically approve courses instead of leaving staff development to the human club");
+  assert.ok(completed.length > 0, "AI course investments progress through the shared assessment path");
+  assert.ok(advanced.clubs.some((club) => club.id !== managedClubId && club.balance < (startingBalances.get(club.id) ?? club.balance)), "course fees are paid by the AI club that approved the investment");
+  assert.ok(advanced.clubs.some((club) => club.id !== managedClubId && club.staff?.some((person) => (person.professionalQualifications?.length ?? 0) > 0)), "passed qualifications persist on AI staff and can affect later club development");
+  assert.equal(career.staffCourseApplications, undefined, "advancing time keeps the source save unchanged");
+});
+
 test("the manager can earn professional qualifications that improve their match preparation", () => {
   const career = createCareer("Riley Shaw", "WPR");
   const club = getClub(career);

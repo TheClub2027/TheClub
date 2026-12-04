@@ -11715,6 +11715,70 @@ export function commissionStaffCourse(career: Career, staffId: string, courseId:
   return next;
 }
 
+function firstOfNextMonth(date: string) {
+  const [year, month] = date.split("-").map(Number);
+  const next = new Date(Date.UTC(year, month, 1));
+  return next.toISOString().slice(0, 10);
+}
+
+/** AI clubs fund a small, financially responsible number of staff qualifications over time. */
+function investInAIStaffDevelopment(career: Career, fromDate: string, throughDate: string) {
+  let reviewDate = firstOfNextMonth(fromDate);
+  while (reviewDate <= throughDate) {
+    for (const club of career.clubs) {
+      if (club.id === career.clubId || !club.staff?.length) continue;
+      const policy = club.dna?.spendingPolicy ?? "Balanced investment";
+      const investmentChance = policy === "Bold ambition" ? 3 : policy === "Sustainable growth" ? 1 : 2;
+      if (stableSeed(`${career.id}:${club.id}:${reviewDate}:staff-course-review`) % 100 >= investmentChance) continue;
+      const reserve = Math.max(35_000, club.wageBudget * 3);
+      if (club.balance < reserve + 4_500) continue;
+
+      const activeStaffIds = new Set((career.staffCourseApplications ?? [])
+        .filter((application) => application.clubId === club.id && (application.status === "Awaiting board" || application.status === "In progress"))
+        .map((application) => application.staffId));
+      const eligibleCourses = club.staff.flatMap((person) => {
+        if (activeStaffIds.has(person.id) || person.ability >= 98) return [];
+        const completedCourses = new Set((person.professionalQualifications ?? []).map((qualification) => qualification.courseId));
+        return STAFF_DEVELOPMENT_COURSE_LIST.filter((course) => course.roles.includes(person.role)
+          && course.minExperience <= person.experience
+          && !completedCourses.has(course.id)
+          && course.prerequisites.every((prerequisite) => completedCourses.has(prerequisite))
+          && course.fee <= club.balance - reserve)
+          .map((course) => ({ person, course }));
+      });
+      if (!eligibleCourses.length) continue;
+
+      eligibleCourses.sort((first, second) => {
+        const roleFit = (person: StaffMember, course: StaffDevelopmentCourse) => course.focus.toLowerCase().includes(person.focus.toLowerCase())
+          || person.focus.toLowerCase().includes(course.focus.toLowerCase()) ? 1 : 0;
+        return roleFit(second.person, second.course) - roleFit(first.person, first.course)
+          || first.course.level - second.course.level
+          || first.course.fee - second.course.fee
+          || first.person.id.localeCompare(second.person.id);
+      });
+      const choiceIndex = stableSeed(`${career.id}:${club.id}:${reviewDate}:staff-course-choice`) % Math.min(eligibleCourses.length, 3);
+      const { person, course } = eligibleCourses[choiceIndex];
+      const fee = course.fee;
+      club.balance -= fee;
+      career.staffCourseApplications ??= [];
+      career.staffCourseApplications.push({
+        id: `ai-staff-course-${club.id}-${person.id}-${course.id}-${reviewDate}`,
+        clubId: club.id,
+        staffId: person.id,
+        courseId: course.id,
+        status: "In progress",
+        submittedDate: reviewDate,
+        decisionDate: reviewDate,
+        completionDate: addCalendarDays(reviewDate, course.durationDays),
+        attempt: 1,
+        boardScore: Math.round(club.boardTrust * 0.62 + 27 + 8 + (club.balance >= fee * 3 ? 5 : 0) - (course.level - 1) * 6),
+        outcomeReason: "AI board-approved development investment within the club's available cash and wage reserve.",
+      });
+    }
+    reviewDate = firstOfNextMonth(reviewDate);
+  }
+}
+
 function progressStaffCourses(career: Career, throughDate: string) {
   for (const application of career.staffCourseApplications ?? []) {
     const course = STAFF_DEVELOPMENT_COURSE_LIST.find((item) => item.id === application.courseId);
@@ -11776,16 +11840,19 @@ function progressStaffCourses(career: Career, throughDate: string) {
       application.status = "Failed";
       application.outcomeReason = `The assessment was not passed (${passChance}% predicted pass probability). A reduced-fee resit is available.`;
     }
-    career.news.unshift({
-      id: `${application.id}-assessment`,
-      date: dateLabel(application.completionDate),
-      headline: application.status === "Passed" ? `${staff.name} earns ${course.qualification}` : `${staff.name} needs to resit the ${course.title}`,
-      body: application.status === "Passed" ? isManager
-        ? `${staff.name} passed the course assessment. The qualification has been added to the manager record and their reputation is now ${career.managerReputation}.`
-        : `${staff.name} passed the course assessment. Their ability is now ${staff.ability}, which feeds into the club's coaching and development standards.`
-        : application.outcomeReason ?? "The course assessment was not passed.",
-      type: "club", inboxCategory: "Training", inboxRoute: "people", inboxPriority: "Update",
-    });
+    if (club.id === career.clubId || club.reputation >= 84) {
+      career.news.unshift({
+        id: `${application.id}-assessment`,
+        date: dateLabel(application.completionDate),
+        headline: application.status === "Passed" ? `${staff.name} earns ${course.qualification}` : `${staff.name} needs to resit the ${course.title}`,
+        body: application.status === "Passed" ? isManager
+          ? `${staff.name} passed the course assessment. The qualification has been added to the manager record and their reputation is now ${career.managerReputation}.`
+          : `${staff.name} passed the course assessment. Their ability is now ${staff.ability}, which feeds into the club's coaching and development standards.`
+          : application.outcomeReason ?? "The course assessment was not passed.",
+        type: "club",
+        ...(club.id === career.clubId ? { inboxCategory: "Training" as const, inboxRoute: "people" as const, inboxPriority: "Update" as const } : {}),
+      });
+    }
   }
   career.news = career.news.slice(0, 40);
 }
@@ -12162,6 +12229,7 @@ function completeDueOppositionScouting(career: Career, throughDate: string) {
 function addScoutingCompletionNews(career: Career, _fromDate: string, throughDate: string) {
   completeDueScoutingAssignments(career, throughDate);
   completeDueOppositionScouting(career, throughDate);
+  investInAIStaffDevelopment(career, _fromDate, throughDate);
   progressStaffCourses(career, throughDate);
 }
 
