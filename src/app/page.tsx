@@ -258,7 +258,7 @@ import {
   CORNER_DEFENCES,
   FREE_KICK_ROUTINES,
 } from "@/lib/game";
-import type { AreaScoutingAgeBand, AreaScoutingScope, Career, Club, ClubArchiveLeader, ClubBadge, Fixture, FootballStyle, InternationalFixture, KitDesignCollection, KitDesignDetails, KitPattern, KitVariant, LiveMatchAction, LiveMatchShout, LiveMatchTacticalChanges, ManagerBriefingRoute, ManagerCareerAppointment, ManagerInboxCategory, ManagerInboxMessage, ManagerPromise, ManagerPromiseKind, MatchEvent, MatchdayManagementPlan, MatchShapeSettings, NewsItem, Player, PlayerAttributes, PlayerStats, Position, PositionTrainingIntensity, PressConferenceChoice, SquadLevel, SponsorSlot, SetPieceDuty, TacticalPhasePlan, TacticalRole } from "@/lib/game";
+import type { AreaScoutingAgeBand, AreaScoutingScope, Career, Club, ClubArchiveLeader, ClubBadge, ClubTrainingCulture, Fixture, FootballStyle, InternationalFixture, KitDesignCollection, KitDesignDetails, KitPattern, KitVariant, LiveMatchAction, LiveMatchShout, LiveMatchTacticalChanges, ManagerBriefingRoute, ManagerCareerAppointment, ManagerInboxCategory, ManagerInboxMessage, ManagerPromise, ManagerPromiseKind, MatchEvent, MatchdayManagementPlan, MatchShapeSettings, NewsItem, Player, PlayerAttributes, PlayerStats, Position, PositionTrainingIntensity, PressConferenceChoice, SquadLevel, SponsorSlot, SetPieceDuty, TacticalPhasePlan, TacticalRole } from "@/lib/game";
 import { ENGLISH_LEAGUES } from "@/lib/league-pyramid";
 import { getPreCareerPlayerSeason, HISTORICAL_REGIONAL_LEAGUES } from "@/lib/historical-football";
 import type { PreCareerPlayerSeason } from "@/lib/historical-football";
@@ -290,7 +290,7 @@ import { searchWorldStaff } from "@/lib/world-staff-database";
 const MatchStadiumScene = dynamic(() => import("./stadium-scene"), { ssr: false, loading: () => <div className="stadium-scene-loading">Preparing the matchday ground…</div> });
 const MatchBroadcastPhoto = dynamic(() => import("./match-broadcast-photo"), { ssr: false, loading: () => <div className="stadium-scene-loading">Preparing the match broadcast…</div> });
 
-type View = "overview" | "inbox" | "newsroom" | "archive" | "world" | "ownership" | "squad" | "tactics" | "succession" | "fixtures" | "international" | "calendar" | "table" | "transfers" | "people" | "stadium" | "finance" | "clubhouse" | "academy" | "commercial" | "editor" | "manager-career" | "settings";
+type View = "overview" | "inbox" | "newsroom" | "archive" | "world" | "ownership" | "squad" | "tactics" | "training" | "succession" | "fixtures" | "international" | "calendar" | "table" | "transfers" | "people" | "stadium" | "finance" | "clubhouse" | "academy" | "commercial" | "editor" | "manager-career" | "settings";
 
 const NAV_ITEMS: { id: View; label: string; icon: LucideIcon; section: string }[] = [
   { id: "overview", label: "Overview", icon: Home, section: "Club" },
@@ -301,6 +301,7 @@ const NAV_ITEMS: { id: View; label: string; icon: LucideIcon; section: string }[
   { id: "ownership", label: "Owner's office", icon: Crown, section: "Club" },
   { id: "squad", label: "Squad", icon: Users, section: "Team" },
   { id: "tactics", label: "Tactics", icon: Activity, section: "Team" },
+  { id: "training", label: "Training", icon: Dumbbell, section: "Team" },
   { id: "fixtures", label: "Fixtures", icon: CalendarDays, section: "Competition" },
   { id: "international", label: "International football", icon: Globe, section: "Competition" },
   { id: "calendar", label: "Calendar & leave", icon: CalendarDays, section: "Competition" },
@@ -1244,6 +1245,7 @@ function CareerLayout({ career, setCareer, view, setView, session, syncLabel, se
         {view === "archive" && <ClubArchivePage key={`${career.id}:${archiveClubId ?? career.clubId}`} career={career} clubId={archiveClubId ?? career.clubId} onPlayerProfile={openPlayerProfile} onClubProfile={(id) => { setDirectoryClubId(id); setView("world"); }} onBackToDirectory={archiveClubId ? () => setView("world") : undefined} />}
         {view === "ownership" && career.ownershipCareer && <OwnershipOffice career={career} setCareer={setCareer} />}
         {(view === "squad" || view === "tactics") && <SquadTacticsArea career={career} setCareer={setCareer} onPlayerProfile={openPlayerProfile} view={view} setView={setView} isMatchday={isMatchday} onInstantResult={playInstantResult} onLiveMatch={() => setMatchdayManagerOpen(true)} />}
+        {view === "training" && <TrainingPage career={career} setCareer={setCareer} onPlayerProfile={openPlayerProfile} />}
         {view === "fixtures" && <Fixtures career={career} setCareer={setCareer} onAdvance={nextAction} seasonEnd={seasonEnd} onClubProfile={(id) => { setDirectoryClubId(id); setView("world"); }} />}
         {view === "international" && <InternationalFootball career={career} onPlayerProfile={openPlayerProfile} />}
         {view === "calendar" && <CareerCalendar career={career} setCareer={setCareer} onAdvance={nextAction} />}
@@ -1950,6 +1952,71 @@ function SquadTacticsArea({ career, setCareer, onPlayerProfile, view, setView, i
       ? <div className="team-tab-panel" id="team-squad-panel" role="tabpanel" aria-labelledby="team-squad-tab"><Squad career={career} setCareer={setCareer} onPlayerProfile={onPlayerProfile} /></div>
       : <div className="team-tab-panel" id="team-tactics-panel" role="tabpanel" aria-labelledby="team-tactics-tab"><Tactics career={career} setCareer={setCareer} isMatchday={isMatchday} onPlayerProfile={onPlayerProfile} /></div>}
   </>;
+}
+
+type TrainingViewTab = "programme" | "plans" | "readiness" | "coaches";
+
+function TrainingPage({ career, setCareer, onPlayerProfile }: { career: Career; setCareer: (career: Career) => void; onPlayerProfile: (playerId: string) => void }) {
+  const [activeTab, setActiveTab] = useState<TrainingViewTab>("programme");
+  const [positionFilter, setPositionFilter] = useState<"All" | Position>("All");
+  const standards = getClubProfessionalStandards(career);
+  const players = getUserPlayers(career)
+    .filter((player) => player.clubId === career.clubId && player.age >= 16 && !player.retired && !isAcademyPoolPlayer(player))
+    .sort((a, b) => ["GK", "DEF", "MID", "FWD"].indexOf(a.position) - ["GK", "DEF", "MID", "FWD"].indexOf(b.position) || a.name.localeCompare(b.name));
+  const filteredPlayers = players.filter((player) => positionFilter === "All" || player.position === positionFilter);
+  const averageCondition = players.length ? Math.round(players.reduce((sum, player) => sum + (player.condition ?? 100), 0) / players.length) : 0;
+  const activePlans = players.filter((player) => player.trainingFocus !== "Rest").length;
+  const recovering = players.filter((player) => player.trainingFocus === "Rest" || (player.condition ?? 100) < 55 || (player.injuryWeeksRemaining ?? 0) > 0).length;
+  const cultureCopy: Record<ClubTrainingCulture, { title: string; detail: string }> = {
+    "Recovery-first": { title: "Protect freshness", detail: "More recovery between sessions, with lower injury risk and a slower development rate." },
+    "Balanced week": { title: "Balance the workload", detail: "Keep development, recovery and match preparation at a steady level." },
+    "High-performance": { title: "Push for improvement", detail: "Increase development and match sharpness, while players recover more slowly." },
+  };
+  const tabItems: { id: TrainingViewTab; label: string; count?: string }[] = [
+    { id: "programme", label: "Programme" },
+    { id: "plans", label: "Individual plans", count: String(players.length) },
+    { id: "readiness", label: "Readiness & recovery", count: String(recovering) },
+    { id: "coaches", label: "Coaching group" },
+  ];
+  const coachRoles = new Set(["First-Team Manager", "Assistant Manager", "First-Team Coach", "Fitness Coach", "Goalkeeping Coach", "Academy Director"]);
+  const coaches = (getClub(career).staff ?? []).filter((member) => coachRoles.has(member.role));
+  const readiness = (player: Player) => {
+    const condition = player.condition ?? 100;
+    if ((player.injuryWeeksRemaining ?? 0) > 0) return { label: `Injured · ${player.injuryWeeksRemaining}w`, state: "unavailable" };
+    if (condition < 45) return { label: "Needs recovery", state: "low" };
+    if (player.trainingFocus === "Rest" || condition < 70) return { label: "Recovery advised", state: "steady" };
+    return { label: "Ready to train", state: "good" };
+  };
+  const playerRows = (mode: "plans" | "readiness") => <div className="training-roster-wrap"><table className="training-roster"><thead><tr><th>Player</th><th>Pos</th><th>Age</th>{mode === "plans" ? <><th>Development focus</th><th>Focus progress</th></> : <><th>Condition</th><th>Availability</th></>}</tr></thead><tbody>{filteredPlayers.map((player) => {
+    const condition = Math.max(0, Math.min(100, Math.round(player.condition ?? 100)));
+    const summary = getPlayerTrainingSummary(player);
+    const status = readiness(player);
+    return <tr key={player.id}>
+      <td><button className="training-player-link" type="button" onClick={() => onPlayerProfile(player.id)}><PlayerPortrait id={player.id} name={player.name} age={player.age} size="tiny" /><span><strong>{player.name}</strong><small>{player.overall} OVR · {player.potential} POT</small></span></button></td>
+      <td><span className={`squad-position-tag position-${player.position.toLowerCase()}`}>{player.position}</span></td>
+      <td>{player.age}</td>
+      {mode === "plans" ? <><td><select className="compact-select training-focus-select" aria-label={`Training focus for ${player.name}`} value={player.trainingFocus} onChange={(event) => setCareer(setPlayerTraining(career, player.id, event.target.value))}>{getPlayerTrainingOptions(player).map((option) => <option key={option}>{option}</option>)}</select></td><td><div className="training-progress-cell"><div className="training-progress-track" role="progressbar" aria-label={`${player.name} ${player.trainingFocus} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={summary.progressPercent}><i style={{ width: `${summary.progressPercent}%` }} /></div><span>{player.trainingFocus === "Rest" ? "Recovery" : `${summary.progressPercent}%`}</span></div></td></>
+        : <><td><div className="training-condition-cell"><div className="training-progress-track" role="progressbar" aria-label={`${player.name} condition`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={condition}><i style={{ width: `${condition}%` }} /></div><span>{condition}%</span></div></td><td><span className={`training-readiness training-readiness-${status.state}`}><i />{status.label}</span></td></>}
+    </tr>;
+  })}</tbody></table>{filteredPlayers.length === 0 && <p className="training-empty">No players match this position.</p>}</div>;
+
+  return <div className="training-page">
+    <SectionHeading kicker="PLAYER DEVELOPMENT · FIRST TEAM" title="Training" detail="Set the club’s training approach, tailor individual development and check who is ready for the next session." />
+    <div className="training-tabs" role="tablist" aria-label="Training sections">{tabItems.map((tab) => <button type="button" role="tab" aria-selected={activeTab === tab.id} key={tab.id} className={activeTab === tab.id ? "active" : ""} onClick={() => setActiveTab(tab.id)}><span>{tab.label}</span>{tab.count && <small>{tab.count}</small>}</button>)}</div>
+
+    {activeTab === "programme" && <div className="training-programme-grid">
+      <section className="panel training-approach-panel" aria-labelledby="training-approach-title"><div className="training-panel-heading"><div><p className="eyebrow">TEAM TRAINING APPROACH</p><h2 id="training-approach-title">Choose the club’s weekly balance</h2><p>This setting changes development, match sharpness, recovery and injury risk as the career advances.</p></div><span className="training-culture-score"><strong>{standards.cultureScore}</strong><small>CLUB STANDARD</small></span></div><div className="training-culture-options">{CLUB_TRAINING_CULTURE_OPTIONS.map((choice) => <button type="button" key={choice} className={`training-culture-option ${standards.trainingCulture === choice ? "selected" : ""}`} aria-pressed={standards.trainingCulture === choice} onClick={() => setCareer(setClubTrainingCulture(career, choice))}><strong>{cultureCopy[choice].title}</strong><span>{choice}</span><small>{cultureCopy[choice].detail}</small>{standards.trainingCulture === choice && <Check size={16} />}</button>)}</div></section>
+      <section className="training-snapshot-grid" aria-label="Training summary"><div className="training-snapshot"><span>FIRST-TEAM PLAYERS</span><strong>{players.length}</strong><small>Age 16 and over</small></div><div className="training-snapshot"><span>AVERAGE CONDITION</span><strong>{averageCondition}%</strong><small>Current squad condition</small></div><div className="training-snapshot"><span>ACTIVE DEVELOPMENT</span><strong>{activePlans}</strong><small>{players.length - activePlans} on recovery plans</small></div><div className="training-snapshot"><span>COACHING QUALITY</span><strong>{standards.coachingQuality}<small> / 100</small></strong><small>Staff contribution</small></div></section>
+      <section className="panel training-week-focus"><div className="training-panel-heading"><div><p className="eyebrow">SQUAD FOCUS</p><h2>Individual development</h2><p>Player programmes are used by the development simulation. Select a focus to direct the next training cycles.</p></div><button type="button" className="button button-secondary button-small" onClick={() => setActiveTab("plans")}>Manage player plans <ChevronRight size={14} /></button></div><div className="training-focus-summary">{["Technical", "Tactical", "Physical", "Finishing", "Goalkeeping", "Rest"].map((focus) => { const count = players.filter((player) => player.trainingFocus === focus).length; return <div key={focus}><span>{focus}</span><strong>{count}</strong></div>; })}</div></section>
+      <section className="training-effect-card"><div><Dumbbell size={18} /><span><strong>Development rate</strong><small>Combined club standards and approach</small></span><b>{Math.round(standards.trainingMultiplier * 100)}%</b></div><div><Activity size={18} /><span><strong>Match preparation</strong><small>Club training effect</small></span><b>{standards.matchBonus > 0 ? "+" : ""}{standards.matchBonus.toFixed(1)}</b></div><div><Shield size={18} /><span><strong>Injury risk</strong><small>Compared with standard training</small></span><b>{Math.round((standards.injuryRiskModifier - 1) * 100) > 0 ? "+" : ""}{Math.round((standards.injuryRiskModifier - 1) * 100)}%</b></div><div><RefreshCw size={18} /><span><strong>Recovery adjustment</strong><small>Club-wide recovery effect</small></span><b>{standards.recoveryAdjustment > 0 ? "+" : ""}{standards.recoveryAdjustment}</b></div></section>
+    </div>}
+
+    {activeTab === "plans" && <section className="panel training-player-panel" aria-labelledby="training-plans-title"><div className="training-panel-heading"><div><p className="eyebrow">INDIVIDUAL DEVELOPMENT</p><h2 id="training-plans-title">Player plans</h2><p>Select a player’s focus to target the attributes used in their development.</p></div><div className="training-position-filters" role="group" aria-label="Filter training plans by position">{(["All", "GK", "DEF", "MID", "FWD"] as const).map((position) => <button type="button" key={position} className={positionFilter === position ? "selected" : ""} aria-pressed={positionFilter === position} onClick={() => setPositionFilter(position)}>{position}</button>)}</div></div>{playerRows("plans")}</section>}
+
+    {activeTab === "readiness" && <section className="panel training-player-panel" aria-labelledby="training-readiness-title"><div className="training-panel-heading"><div><p className="eyebrow">FITNESS · RECOVERY · AVAILABILITY</p><h2 id="training-readiness-title">Readiness and recovery</h2><p>Review condition and availability before assigning further work. Players on Rest remain available for selection when fit.</p></div><div className="training-position-filters" role="group" aria-label="Filter readiness by position">{(["All", "GK", "DEF", "MID", "FWD"] as const).map((position) => <button type="button" key={position} className={positionFilter === position ? "selected" : ""} aria-pressed={positionFilter === position} onClick={() => setPositionFilter(position)}>{position}</button>)}</div></div>{playerRows("readiness")}</section>}
+
+    {activeTab === "coaches" && <section className="panel training-coaches-panel" aria-labelledby="training-coaches-title"><div className="training-panel-heading"><div><p className="eyebrow">COACHING GROUP</p><h2 id="training-coaches-title">Staff supporting development</h2><p>Coach quality contributes to player development. A stronger group improves the club’s training environment.</p></div><span className="training-coach-rating"><strong>{standards.coachingQuality}</strong><small>COACHING QUALITY</small></span></div>{coaches.length ? <div className="training-coach-list">{coaches.map((coach) => <article key={coach.id}><span className="training-coach-icon"><Dumbbell size={16} /></span><div><strong>{coach.name}</strong><small>{coach.role}</small></div><span className="training-coach-ability"><strong>{coach.ability}</strong><small>ABILITY</small></span></article>)}</div> : <div className="training-empty"><Users size={18} /> No first-team coaches are assigned. Hire coaches from Staff & board to improve the training environment.</div>}<div className="training-coaching-note"><Lightbulb size={15} /><span>The Assistant Manager, First-Team Coaches, Fitness Coach and Goalkeeping Coach each support different parts of the training environment. Academy staff appear here when their work includes the senior squad.</span></div></section>}
+  </div>;
 }
 
 function MatchdayDecisionPanel({ career, onInstantResult, onLiveMatch, onSquad }: { career: Career; onInstantResult: () => void; onLiveMatch: () => void; onSquad: () => void }) {
