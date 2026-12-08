@@ -6,6 +6,12 @@ Replaced the mixed Tactics tabs with six clear sections: Overview, On the Ball, 
 
 Verification: `pnpm typecheck`, `pnpm build` and CRLF-aware `git diff --check` passed. Browser screenshot review is still needed to confirm fit and contrast at the user's screen size. The supplied-reference Live Match and stadium visuals remain open roadmap work.
 
+## 8 December continuation — grouped set-piece decisions
+
+Split the Tactics set-piece controls into Corners, Free Kicks & Throws, and Penalties. Each view now shows only its relevant routines and player assignments, with separate attacking and defensive corner choices and a primary target. Tactics phase headings now name the active job directly, such as Defensive approach and Transition approach.
+
+Verification: `pnpm build` passed using an isolated Next output directory after the shared `.next` folder returned a Windows `EPERM` error; generated `tsconfig.json` and `next-env.d.ts` changes were restored. `git diff --check` passed. Browser screenshot review and a player-by-player set-piece placement board remain open.
+
 ## 8 December continuation — six-entry matchday LiveWire
 
 The matchday rail now displays the six newest score updates from the synchronized fixture event stream instead of cutting the list off at three. Removed the repeated event heading and tightened the rows so the extra updates can sit beneath the stadium without a separate scrolling panel.
