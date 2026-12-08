@@ -46,7 +46,7 @@ export const WORLD_CITY_NAMES_BY_COUNTRY: Record<string, string[]> = {
   Algeria: ["Algiers", "Oran", "Constantine", "Annaba"], Angola: ["Luanda", "Benguela", "Huambo"], Benin: ["Cotonou", "Porto-Novo", "Parakou"], Botswana: ["Gaborone", "Francistown", "Maun"], "Burkina Faso": ["Ouagadougou", "Bobo-Dioulasso", "Koudougou"], Burundi: ["Gitega", "Bujumbura", "Ngozi"], "Cabo Verde": ["Praia", "Mindelo", "Assomada"], Cameroon: ["Douala", "Yaoundé", "Bafoussam", "Garoua"], "Central African Republic": ["Bangui", "Berbérati"], Chad: ["N'Djamena", "Moundou", "Sarh"], Comoros: ["Moroni", "Mutsamudu", "Fomboni"], "Republic of the Congo": ["Brazzaville", "Pointe-Noire", "Dolisie"], "Democratic Republic of the Congo": ["Kinshasa", "Lubumbashi", "Mbuji-Mayi", "Goma"], Djibouti: ["Djibouti City", "Ali Sabieh", "Tadjourah"], Egypt: ["Cairo", "Alexandria", "Giza", "Port Said", "Ismailia"], "Equatorial Guinea": ["Malabo", "Bata", "Oyala"], Eritrea: ["Asmara", "Keren", "Massawa"], Eswatini: ["Mbabane", "Manzini", "Siteki"], Ethiopia: ["Addis Ababa", "Dire Dawa", "Mekelle", "Bahir Dar"], Gabon: ["Libreville", "Port-Gentil", "Franceville"], Gambia: ["Banjul", "Serekunda", "Brikama"], Ghana: ["Accra", "Kumasi", "Tamale", "Sunyani"], Guinea: ["Conakry", "Kankan", "Labé"], "Guinea-Bissau": ["Bissau", "Bafatá", "Gabú"], "Ivory Coast": ["Abidjan", "Bouaké", "Yamoussoukro", "San-Pédro"], Kenya: ["Nairobi", "Mombasa", "Kisumu", "Eldoret"], Lesotho: ["Maseru", "Teyateyaneng", "Mafeteng"], Liberia: ["Monrovia", "Gbarnga", "Buchanan"], Libya: ["Tripoli", "Benghazi", "Misrata"], Madagascar: ["Antananarivo", "Toamasina", "Antsirabe"], Malawi: ["Lilongwe", "Blantyre", "Mzuzu"], Mali: ["Bamako", "Sikasso", "Ségou"], Mauritania: ["Nouakchott", "Nouadhibou", "Kiffa"], Mauritius: ["Port Louis", "Curepipe", "Beau Bassin-Rose Hill"], Morocco: ["Casablanca", "Rabat", "Fez", "Marrakesh", "Tangier"], Mozambique: ["Maputo", "Beira", "Nampula"], Namibia: ["Windhoek", "Walvis Bay", "Swakopmund"], Niger: ["Niamey", "Zinder", "Maradi"], Nigeria: ["Lagos", "Abuja", "Kano", "Ibadan", "Port Harcourt", "Enugu"], Rwanda: ["Kigali", "Butare", "Gisenyi"], "Sao Tome and Principe": ["São Tomé", "Neves", "Santo António"], Senegal: ["Dakar", "Thiès", "Saint-Louis"], Seychelles: ["Victoria", "Anse Royale"], "Sierra Leone": ["Freetown", "Bo", "Koidu"], Somalia: ["Mogadishu", "Hargeisa", "Kismayo"], "South Africa": ["Johannesburg", "Cape Town", "Durban", "Pretoria", "Gqeberha", "Polokwane"], "South Sudan": ["Juba", "Malakal", "Wau"], Sudan: ["Khartoum", "Omdurman", "Port Sudan"], Tanzania: ["Dar es Salaam", "Dodoma", "Mwanza", "Arusha"], Togo: ["Lomé", "Sokodé", "Kara"], Tunisia: ["Tunis", "Sfax", "Sousse"], Uganda: ["Kampala", "Entebbe", "Gulu"], Zambia: ["Lusaka", "Ndola", "Kitwe"], Zimbabwe: ["Harare", "Bulawayo", "Gweru"],
   "Antigua and Barbuda": ["St John's", "All Saints"], Bahamas: ["Nassau", "Freeport"], Barbados: ["Bridgetown", "Speightstown"], Belize: ["Belize City", "Belmopan"], Canada: ["Toronto", "Montreal", "Vancouver", "Calgary", "Ottawa", "Winnipeg", "Edmonton"], "Costa Rica": ["San José", "Heredia", "Alajuela", "Cartago"], Cuba: ["Havana", "Santiago de Cuba", "Camagüey"], Dominica: ["Roseau", "Portsmouth"], "Dominican Republic": ["Santo Domingo", "Santiago de los Caballeros", "La Romana"], "El Salvador": ["San Salvador", "Santa Ana", "San Miguel"], Grenada: ["St George's", "Gouyave"], Guatemala: ["Guatemala City", "Quetzaltenango", "Escuintla"], Haiti: ["Port-au-Prince", "Cap-Haïtien", "Les Cayes"], Honduras: ["Tegucigalpa", "San Pedro Sula", "La Ceiba"], Jamaica: ["Kingston", "Montego Bay", "Spanish Town"], Mexico: ["Mexico City", "Guadalajara", "Monterrey", "Puebla", "Toluca", "León", "Tijuana"], Nicaragua: ["Managua", "León", "Granada"], Panama: ["Panama City", "Colón", "David"], "Saint Kitts and Nevis": ["Basseterre", "Charlestown"], "Saint Lucia": ["Castries", "Vieux Fort"], "Saint Vincent and the Grenadines": ["Kingstown", "Georgetown"], "Trinidad and Tobago": ["Port of Spain", "San Fernando", "Chaguanas"], "United States": ["New York", "Los Angeles", "Chicago", "Houston", "Seattle", "Atlanta", "Miami", "Boston", "Philadelphia", "San Diego", "Dallas", "Austin"],
   Argentina: ["Buenos Aires", "Córdoba", "Rosario", "Mendoza", "La Plata", "Tucumán", "Mar del Plata"], Bolivia: ["La Paz", "Santa Cruz de la Sierra", "Cochabamba", "Sucre"], Brazil: ["São Paulo", "Rio de Janeiro", "Belo Horizonte", "Porto Alegre", "Salvador", "Recife", "Curitiba", "Brasília"], Chile: ["Santiago", "Valparaíso", "Concepción", "Antofagasta", "Viña del Mar"], Colombia: ["Bogotá", "Medellín", "Cali", "Barranquilla", "Bucaramanga"], Ecuador: ["Quito", "Guayaquil", "Cuenca", "Ambato", "Manta"], Guyana: ["Georgetown", "Linden", "New Amsterdam"], Paraguay: ["Asunción", "Ciudad del Este", "Encarnación"], Peru: ["Lima", "Arequipa", "Trujillo", "Cusco", "Chiclayo"], Suriname: ["Paramaribo", "Lelydorp", "Nieuw Nickerie"], Uruguay: ["Montevideo", "Salto", "Paysandú", "Colonia del Sacramento"], Venezuela: ["Caracas", "Maracaibo", "Valencia", "Barquisimeto", "Maracay"],
-  Australia: ["Sydney", "Melbourne", "Brisbane", "Perth", "Adelaide", "Canberra", "Newcastle"], Fiji: ["Suva", "Nadi", "Lautoka"], Kiribati: ["South Tarawa", "Betio"], "Marshall Islands": ["Majuro"], Micronesia: ["Palikir", "Weno"], Nauru: ["Yaren District", "Denigomodu", "Anabar"], "New Zealand": ["Auckland", "Wellington", "Christchurch", "Dunedin", "Hamilton"], Palau: ["Ngerulmud", "Koror"], "Papua New Guinea": ["Port Moresby", "Lae", "Mount Hagen", "Rabaul"], Samoa: ["Apia", "Salelologa"], "Solomon Islands": ["Honiara", "Auki", "Gizo"], Tonga: ["Nukuʻalofa", "Neiafu"], Tuvalu: ["Funafuti"], Vanuatu: ["Port Vila", "Luganville"],
+  Australia: ["Sydney", "Melbourne", "Brisbane", "Perth", "Adelaide", "Canberra", "Newcastle"], Fiji: ["Suva", "Nadi", "Lautoka"], Kiribati: ["South Tarawa", "Betio"], "Marshall Islands": ["Majuro"], Micronesia: ["Palikir", "Weno"], Nauru: ["Yaren", "Denigomodu", "Anabar"], "New Zealand": ["Auckland", "Wellington", "Christchurch", "Dunedin", "Hamilton"], Palau: ["Ngerulmud", "Koror"], "Papua New Guinea": ["Port Moresby", "Lae", "Mount Hagen", "Rabaul"], Samoa: ["Apia", "Salelologa"], "Solomon Islands": ["Honiara", "Auki", "Gizo"], Tonga: ["Nukuʻalofa", "Neiafu"], Tuvalu: ["Funafuti"], Vanuatu: ["Port Vila", "Luganville"],
 };
 
 const WORLD_LEAGUE_SIZE_DEFAULT: Record<WorldContinent, number> = {
@@ -147,6 +147,82 @@ const CLUB_NAME_TEMPLATES: Record<string, string[]> = {
   English: ["{city} Foundry", "{city} Mariners", "{city} Beacon", "{city} Harbourlights", "{city} Works", "{city} Signal", "{city} Pioneers", "{city} Ranges", "{city} Quays", "{city} Ironworks", "{city} Mettle", "{city} Crossings"],
 };
 
+// Reviewed football identities use a local place plus a short, regionally
+// plausible club name. The pools are deliberately different by language and
+// football culture; they avoid the old pub/association/industrial phrase
+// generator while keeping names deterministic for stable club IDs.
+const CURATED_CLUB_NAME_TEMPLATES: Record<string, string[]> = {
+  Spanish: ["Unión {city}", "Deportivo {city}", "Atlético {city}", "{city} Estrella", "Racing {city}", "{city} Vega", "Sporting {city}", "{city} Sierra", "Juventud {city}", "Círculo {city}", "{city} Marisma", "{city} Ribera"],
+  Portuguese: ["União {city}", "Sporting {city}", "Atlético {city}", "Desportivo {city}", "{city} Estrela", "Racing {city}", "Juventude {city}", "{city} Marítimo", "Académico {city}", "{city} Lusitano", "{city} Ribeira", "{city} Alvorada"],
+  French: ["Union {city}", "Racing {city}", "Stade {city}", "Avenir {city}", "Étoile {city}", "Sporting {city}", "Cercle {city}", "{city} Confluence", "{city} Estuaire", "Athlétique {city}", "{city} Lumière", "{city} Bastide"],
+  Slavic: ["Sokol {city}", "Zora {city}", "{city} Vihor", "{city} Javor", "Bereg {city}", "{city} Vatra", "Plavi {city}", "{city} Kamen", "Omladina {city}", "{city} Sloga", "{city} Iskra", "{city} Branik"],
+  Arabic: ["Al-Manara {city}", "Al-Marsa {city}", "Al-Nakhil {city}", "Al-Waha {city}", "Al-Sahil {city}", "Al-Rimal {city}", "Al-Fanar {city}", "Al-Bustan {city}", "Al-Madar {city}", "Al-Mizan {city}", "Al-Saqr {city}", "Al-Bahr {city}"],
+  German: ["Union {city}", "Sportfreunde {city}", "{city} Morgenrot", "{city} Grünfeld", "{city} Adler", "{city} Höhen", "Racing {city}", "{city} Licht", "{city} Ufer", "{city} Auen", "{city} Kranich", "{city} Bergwind"],
+  Italian: ["Unione {city}", "Stella {city}", "{city} Aurora", "Rocca {city}", "{city} Azzurra", "{city} Vela", "Virtus {city}", "Riva {city}", "{city} Altopiano", "{city} Sole", "Sportiva {city}", "{city} Levante"],
+  Nordic: ["{city} Nordlys", "Fjordglimt {city}", "{city} Havørn", "Isbjørn {city}", "{city} Fjellvind", "Skoglys {city}", "Havbris {city}", "{city} Varg", "Nordhavn {city}", "{city} Solglimt", "Fjellheim {city}", "{city} Kyst"],
+  Japanese: ["{city} Kuroshio", "{city} Akatsuki", "{city} Aozora", "{city} Raiden", "{city} Yamabiko", "{city} Shinkai", "{city} Hinode", "{city} Sazanami", "{city} Kintsugi", "{city} Asahi", "{city} Tenku", "{city} Hikari"],
+  Korean: ["{city} Haedong", "{city} Bada", "{city} Gureum", "{city} Baram", "{city} Saebyeok", "{city} Haneul", "{city} Bulkkot", "{city} Daeho", "{city} Solbit", "{city} Narae", "{city} Gwangya", "{city} Cheolma"],
+  Chinese: ["{city} Yunlong", "{city} Haiyan", "{city} Qingshan", "{city} Jinhai", "{city} Fenghuang", "{city} Canglong", "{city} Tianhe", "{city} Changfeng", "{city} Hailang", "{city} Qingyun", "{city} Xingchen", "{city} Lanhai"],
+  CentralAsian: ["{city} Qalqon", "{city} Alga", "{city} Zhas", "{city} Barys", "{city} Samal", "{city} Arlan", "{city} Qanat", "{city} Koktem", "{city} Dala", "{city} Orda", "{city} Tulpar", "{city} Zhetysu"],
+  Turkish: ["{city} Yıldız", "{city} Çınar", "Liman {city}", "{city} Kartal", "Kale {city}", "{city} Mavişehir", "Bozkır {city}", "Yelken {city}", "{city} Ufuk", "{city} Poyraz", "{city} Güneş", "{city} Kıyı"],
+  Persian: ["{city} Mehrgan", "Arman {city}", "{city} Darya", "Kavir {city}", "{city} Setareh", "Sepidrud {city}", "{city} Alborz", "Simorgh {city}", "{city} Shafagh", "Aftab {city}", "{city} Baran", "Zagros {city}"],
+  SouthAsian: ["{city} Deccan", "{city} Maidan", "{city} Padma", "Himalaya {city}", "{city} Dakshin", "{city} Mohana", "Chakra {city}", "{city} Banyan", "{city} Nadi", "{city} Kaveri", "{city} Monsoon", "{city} Jheel"],
+  Indonesian: ["{city} Garuda", "{city} Bintang", "{city} Persada", "{city} Surya", "{city} Samudra", "{city} Merdeka", "{city} Pusaka", "{city} Nusantara", "Cakrawala {city}", "{city} Rajawali", "{city} Pesisir", "Bumi {city}"],
+  Malay: ["{city} Harimau", "{city} Mutiara", "{city} Laksamana", "Kesatuan {city}", "{city} Sejati", "{city} Bintang", "{city} Merdeka", "Seri {city}", "{city} Permata", "Pesisir {city}", "{city} Wira", "Samudera {city}"],
+  Filipino: ["{city} Agila", "{city} Maharlika", "{city} Sinulog", "{city} Sampaguita", "{city} Lakambini", "{city} Lakan", "{city} Katipunan", "{city} Bayani", "{city} Silangan", "{city} Mayon", "{city} Hiraya", "{city} Lakbay"],
+  Vietnamese: ["{city} Sao Đỏ", "{city} Sông Hàn", "{city} Tiên Phong", "{city} Hoa Phượng", "{city} Thanh Niên", "{city} Long Biên", "{city} Biển Xanh", "{city} Sao Mai", "{city} Đông Sơn", "{city} Thăng Long", "{city} Ngũ Hành", "{city} Mặt Trời"],
+  Thai: ["{city} Chao Phraya", "{city} Lanna", "{city} Muang", "{city} Ratcha", "{city} Siam", "{city} Singha", "{city} Andaman", "{city} Nakhon", "{city} Saranrom", "{city} Kinnaree", "{city} Suphan", "{city} Phaya"],
+  Khmer: ["{city} Angkor", "{city} Nokor", "{city} Kbach", "{city} Samaki", "Preah {city}", "{city} Tonle", "{city} Banteay", "{city} Sorya", "{city} Chan", "{city} Khmer", "{city} Kiri", "{city} Mekong"],
+  Mekong: ["{city} Naga", "{city} Mekong", "{city} Lotus", "{city} Elephant", "{city} Shan", "{city} Ayeyar", "{city} Highland", "{city} Riverstone", "{city} Silk Road", "{city} Dok Champa", "{city} Nam Ou", "{city} Irrawaddy"],
+  NorthAmerican: ["{city} Cascades", "{city} Lakeshore", "Union {city}", "{city} Bayfront", "{city} Evergreen", "Racing {city}", "{city} Copperline", "{city} Blue Mesa", "{city} Crossroads", "Club {city}", "{city} Northstar", "{city} Summit"],
+  African: ["{city} Stars", "Union {city}", "{city} Lions", "{city} Eleven", "{city} Sunbirds", "{city} Baobab", "{city} Kingsmen", "{city} Mountain Fire", "{city} Unity", "{city} Rising Tide", "{city} Warriors", "{city} Thunder"],
+  WestAfrican: ["{city} Savannah", "Union {city}", "Étoile {city}", "{city} Elephants", "{city} Golden Eagles", "{city} Lions", "{city} Baobab", "{city} Coastline", "{city} Harmattan", "{city} Kente", "{city} Ananse", "{city} Unity"],
+  EastAfrican: ["{city} Kifaru", "{city} Twiga", "{city} Jangwani", "{city} Gorillas", "{city} Taifa", "{city} Milima", "{city} Pwani", "{city} Kaskazi", "{city} Ziwa", "{city} Bahari", "{city} Mwangaza", "{city} Umoja"],
+  SouthAfrican: ["{city} Amabutho", "{city} Ubuntu", "{city} Mambas", "{city} Blue Crane", "{city} Maroons", "{city} Inkanyezi", "{city} Highveld", "{city} Lowveld", "{city} Imbali", "{city} Thabeng", "{city} Baobab", "{city} Amandla"],
+  NorthAfrican: ["{city} des Oliviers", "Union {city}", "Racing {city}", "{city} Chabab", "{city} des Remparts", "Atlas {city}", "{city} Kasbah", "{city} Sahel", "Aurore {city}", "{city} du Levant", "{city} Al Amal", "{city} Al Qamar"],
+  Romanian: ["{city} Sportul", "{city} Viitorul", "{city} Gloria", "{city} Dunărea", "{city} Ardeal", "{city} Codru", "{city} Șoimii", "{city} Constructorul", "{city} Mureș", "{city} Orizont", "{city} Unirea", "{city} Vulturii"],
+  Greek: ["Asteras {city}", "Ethnikos {city}", "{city} Aetos", "{city} Akropolis", "{city} Aegean", "{city} Olympus", "{city} Pelagos", "{city} Pindus", "{city} Helios", "{city} Agora", "{city} Thalassa", "{city} Nίκη"],
+  Dutch: ["{city} Sportkring", "{city} Voetbalclub", "Racing {city}", "{city} Vooruit", "{city} Oranje", "{city} Dijk", "{city} Waterlinie", "{city} IJssel", "{city} Polder", "{city} Windmolen", "{city} Havenlicht", "{city} Rivierland"],
+  Albanian: ["{city} Besëlidhja", "Flamurtari {city}", "{city} Besa", "{city} Shqiponja", "{city} Iliria", "{city} Kastrioti", "{city} Drini", "{city} Tomori", "{city} Arbëria", "{city} Dardania", "{city} Liria", "{city} Vllaznia"],
+  Hungarian: ["{city} VSC", "{city} Vasutas", "{city} Dózsa", "{city} Duna", "{city} Tisza", "{city} Hajnal", "{city} Híd", "{city} Puszta", "{city} Arany", "{city} Sólyom", "{city} Bástya", "{city} Vár"],
+  Irish: ["{city} Shamrocks", "{city} Claddagh", "{city} Bracken", "{city} Seanchas", "{city} Gallóglaigh", "{city} Tír", "{city} Fionn", "Na {city} Laochra", "{city} Gaelic", "{city} Harps", "{city} Rovers", "{city} Athletic"],
+  Israeli: ["{city} Ironi", "Bnei {city}", "{city} Galil", "{city} Negev", "{city} HaSharon", "{city} Carmel", "{city} Shephelah", "{city} Keshet", "{city} Oranim", "{city} Tavor", "{city} Hapoel", "{city} Maccabi"],
+  Caribbean: ["{city} Islanders", "{city} Mariners", "{city} Calypso", "{city} Coral Coast", "{city} Cocoa Grove", "{city} Blue Mountain", "{city} Trade Winds", "{city} Carib", "{city} Tidewater", "{city} Seabreeze", "{city} Sugar Coast", "{city} Port Lights"],
+  European: ["Racing {city}", "Union {city}", "Sporting {city}", "{city} Athletic", "{city} Dynamo", "{city} Avenir", "{city} Aurora", "{city} Olympia", "{city} Victory", "{city} United", "{city} Sporting", "{city} Union"],
+  Oceania: ["{city} Pacific", "{city} Mariners", "{city} Southern Cross", "{city} Outrigger", "{city} Kauri", "{city} Rata", "{city} Tasman", "{city} Coral", "{city} Seabreeze", "{city} Blackfern", "{city} Tidal", "{city} Moana"],
+  English: ["{city} Rovers", "{city} Albion", "{city} Athletic", "{city} Town", "{city} United", "{city} Rangers", "{city} Wanderers", "{city} County", "{city} Vale", "{city} Borough", "{city} City", "{city} Mariners"],
+};
+
+// A few broad language families need country-level vocabulary to avoid
+// exporting one neighbour's landmarks or animal names across a whole region.
+const CURATED_COUNTRY_CLUB_NAME_TEMPLATES: Record<string, string[]> = {
+  Australia: ["{city} Wattle", "{city} Murray", "{city} Southern Cross", "{city} Mallee", "{city} Swan", "{city} Coral", "{city} Hunter", "{city} Darling", "{city} Outback", "{city} Harbour", "{city} Capital", "{city} Ranges"],
+  Bangladesh: ["{city} Padma", "{city} Meghna", "{city} Surma", "{city} Shobuj", "{city} Akash", "{city} Bengal", "{city} Sundarban", "{city} Mohona", "{city} Ruposhi", "{city} Teesta", "{city} Nodi", "{city} Bijoy"],
+  Bhutan: ["{city} Druk", "{city} Chorten", "{city} Himalaya", "{city} Paro", "{city} Thimphu", "{city} Wangchuk", "{city} Norbu", "{city} Thunder Dragon", "{city} Kuenphen", "{city} Jakar", "{city} Lhakhang", "{city} Tashi"],
+  Fiji: ["{city} Viti", "{city} Bula", "{city} Koro", "{city} Yasawa", "{city} Kadavu", "{city} Kakala", "{city} Ratu", "{city} Nausori", "{city} Vanua", "{city} Bure", "{city} Moana", "{city} Cakau"],
+  India: ["{city} Deccan", "{city} Ganga", "{city} Banyan", "{city} Chakra", "{city} Monsoon", "{city} Kaveri", "{city} Sangam", "{city} Dakshin", "{city} Maidan", "{city} Nadi", "{city} Yuva", "{city} Bharat"],
+  Laos: ["{city} Champa", "{city} Lan Xang", "{city} Mekong", "{city} Naga", "{city} Dok Champa", "{city} Phou", "{city} Sabaidee", "{city} Lao", "{city} Muang", "{city} Kham", "{city} Nam Ou", "{city} Bolaven"],
+  Maldives: ["{city} Atoll", "{city} Lagoon", "{city} Coral", "{city} Reef", "{city} Dhivehi", "{city} Manta", "{city} Kandu", "{city} Raajje", "{city} Pearl", "{city} Vaavu", "{city} Ari", "{city} Island"],
+  Mongolia: ["{city} Tenger", "{city} Khangai", "{city} Altai", "{city} Khaan", "{city} Khukh", "{city} Erdene", "{city} Steppe", "{city} Baga", "{city} Khurd", "{city} Soyombo", "{city} Tal", "{city} Arslan"],
+  Myanmar: ["{city} Ayeyar", "{city} Yadanar", "{city} Thitsar", "{city} Shwe", "{city} Hinthar", "{city} Chinthe", "{city} Bamar", "{city} Yoma", "{city} Mya", "{city} Dagon", "{city} Aung", "{city} Irrawaddy"],
+  Nepal: ["{city} Himalaya", "{city} Gorkha", "{city} Sagarmatha", "{city} Bagmati", "{city} Gandaki", "{city} Pahad", "{city} Kanchanjunga", "{city} Gurkha", "{city} Laligurans", "{city} Janakpur", "{city} Koshi", "{city} Himal"],
+  "New Zealand": ["{city} Kauri", "{city} Tui", "{city} Koru", "{city} Aotearoa", "{city} Rata", "{city} Moana", "{city} Pounamu", "{city} Tasman", "{city} Southern Alps", "{city} Kiwis", "{city} Awa", "{city} Rimu"],
+  "Papua New Guinea": ["{city} Kumul", "{city} Hiri", "{city} Sepik", "{city} Motu", "{city} Highlands", "{city} Tolai", "{city} Kokoda", "{city} Gulf", "{city} Morobe", "{city} Bismarck", "{city} Bird of Paradise", "{city} Tumbuna"],
+  Pakistan: ["{city} Indus", "{city} Shaheen", "{city} Markhor", "{city} Chenab", "{city} Khyber", "{city} Mehran", "{city} Ravi", "{city} Sial", "{city} Punjab", "{city} Karakoram", "{city} Peshawar", "{city} Jinnah"],
+  "Sri Lanka": ["{city} Lanka", "{city} Ceylon", "{city} Ruhuna", "{city} Uva", "{city} Serendib", "{city} Pearl", "{city} Sinhala", "{city} Mahaweli", "{city} Gem", "{city} Lakdiva", "{city} Kandyan", "{city} Island"],
+  Suriname: ["{city} Commewijne", "{city} Corantijn", "{city} Saramacca", "{city} Marowijne", "{city} Wanica", "{city} Nickerie", "{city} Tapanahony", "{city} Moksi", "{city} Paramaka", "{city} Matawai", "{city} Sipaliwini", "{city} Coppename"],
+  Kiribati: ["{city} Tungaru", "{city} Mauri", "{city} Maneaba", "{city} Kiritimati", "{city} Bairiki", "{city} Betio", "{city} Tarawa", "{city} Banaba", "{city} Te I-Kiribati", "{city} Butaritari", "{city} Tabiteuea", "{city} Nonouti"],
+  "Marshall Islands": ["{city} Aelon Kein", "{city} Ratak", "{city} Ralik", "{city} Jaluit", "{city} Kwajalein", "{city} Arno", "{city} Ebon", "{city} Wotje", "{city} Bikini", "{city} Rongelap", "{city} Likiep", "{city} Bikin"],
+  Micronesia: ["{city} Sakau", "{city} Sokehs", "{city} Kitti", "{city} Satawal", "{city} Lelu", "{city} Nan Madol", "{city} Paliais", "{city} Pohn", "{city} Yapese", "{city} Chuukese", "{city} Kosrae", "{city} Caroline"],
+  Nauru: ["{city} Naoero", "{city} Anibare", "{city} Buada", "{city} Ijuw", "{city} Meneng", "{city} Moqua", "{city} Aiwo", "{city} Boe", "{city} Nibok", "{city} Uaboe", "{city} Baitsi", "{city} Ewa"],
+  Palau: ["{city} Babeldaob", "{city} Airai", "{city} Peleliu", "{city} Melekeok", "{city} Ngaraard", "{city} Ngarchelong", "{city} Ngatpang", "{city} Aimeliik", "{city} Belau", "{city} Sonsorol", "{city} Ngermid", "{city} Ngeremlengui"],
+  Samoa: ["{city} Manu", "{city} Malietoa", "{city} Toa", "{city} Aiga", "{city} Faasamoa", "{city} Fetu", "{city} Taufua", "{city} Savai'i", "{city} Upolu", "{city} Matai", "{city} Tuilaepa", "{city} Lalomanu"],
+  "Solomon Islands": ["{city} Roviana", "{city} Are'are", "{city} Mataniko", "{city} Kastom", "{city} Guadalcanal", "{city} Toa", "{city} Malaita", "{city} Gizo", "{city} Choiseul", "{city} Isabel", "{city} Makira", "{city} Vilu"],
+  Tonga: ["{city} Ha'apai", "{city} Vava'u", "{city} Kolo", "{city} Loto", "{city} Pele", "{city} Me'etu'upaki", "{city} Niuas", "{city} Tongatapu", "{city} Hihifo", "{city} Moana", "{city} Fale", "{city} Fua'amotu"],
+  Tuvalu: ["{city} Fetu", "{city} Nauti", "{city} Funa", "{city} Kakeega", "{city} Tala", "{city} Vaitupu", "{city} Nui", "{city} Nanumea", "{city} Niutao", "{city} Nukufetau", "{city} Nukulaelae", "{city} Te Ava"],
+  Vanuatu: ["{city} Tanna", "{city} Santo", "{city} Mele", "{city} Kastom", "{city} Efate", "{city} Malekula", "{city} Ambae", "{city} Pentecost", "{city} Ambrym", "{city} Shepherds", "{city} Banks", "{city} Kava"],
+};
+
 const CITY_CLUB_NAME_VARIANTS: Record<string, Record<string, string[]>> = {
   France: {
     Paris: ["Paris Union", "La Rive de Paris", "Paris des Passages", "Métropole de Paris", "Paris du Canal", "Paris Grand Ouest"],
@@ -160,6 +236,23 @@ const CITY_CLUB_NAME_VARIANTS: Record<string, Record<string, string[]>> = {
     Strasbourg: ["Strasbourg du Rhin", "Les Ponts de Strasbourg", "Union Alsacienne de Strasbourg", "Cercle de Strasbourg-Neustadt", "Strasbourg Orangerie", "Rive du Rhin Strasbourg"],
   },
   Spain: { Sevilla: ["Sevilla Puerta del Sur", "Sevilla de la Vega", "Sevilla Guadalquivir", "Sevilla Torre del Oro"] },
+};
+
+const CURATED_CITY_CLUB_NAME_VARIANTS: Record<string, Record<string, string[]>> = {
+  France: {
+    Paris: ["Paris Union", "Racing Paris", "Paris du Canal", "Union de Paris", "Paris Belleville", "Étoile Paris"],
+    Marseille: ["Marseille Calanques", "Union Marseille", "Marseille du Levant", "Racing Marseille", "Marseille Est", "Étoile Marseille"],
+    Lyon: ["Lyon Confluence", "Union de Lyon", "Racing Lyon", "Lyon Croix-Rousse", "Sporting Lyon", "Lyon Guillotière"],
+    Lille: ["Lille Flandres", "Union de Lille", "Racing Lille", "Lille Wazemmes", "Sporting Lille", "Lille Citadelle"],
+    Bordeaux: ["Bordeaux Garonne", "Union Bordeaux", "Racing Bordeaux", "Bordeaux Bastide", "Sporting Bordeaux", "Bordeaux Chartrons"],
+    Toulouse: ["Toulouse Garonne", "Union Toulouse", "Racing Toulouse", "Toulouse Minimes", "Sporting Toulouse", "Toulouse Occitanie"],
+    Nice: ["Nice Riviera", "Union de Nice", "Racing Nice", "Nice Paillon", "Sporting Nice", "Nice Cimiez"],
+    Nantes: ["Nantes Estuaire", "Union de Nantes", "Racing Nantes", "Nantes Erdre", "Sporting Nantes", "Nantes Chantenay"],
+    Strasbourg: ["Strasbourg Rhin", "Union Strasbourg", "Racing Strasbourg", "Strasbourg Neustadt", "Sporting Strasbourg", "Strasbourg Orangerie"],
+  },
+  Spain: {
+    Sevilla: ["Sevilla Vega", "Unión Sevilla", "Racing Sevilla", "Sevilla Triana", "Sporting Sevilla", "Sevilla Guadalquivir"],
+  },
 };
 
 const CLUB_NAME_QUALIFIERS: Record<string, string[]> = {
@@ -320,16 +413,30 @@ function cityNameOrdinal(country: WorldCountry, countryIndex: number, cityIndex:
   return ordinal;
 }
 
-function clubNameVariantIndex(country: string, city: string, tierOffset: number, clubIndex: number, cityOrdinal: number, templateCount: number) {
-  // A stable hash spreads naming forms through each league without making the
-  // same first, second or third template recur in every city.
-  const key = `${country}|${city}|${tierOffset}|${clubIndex}|${cityOrdinal}`;
+function clubNameVariantIndex(country: string, tierOffset: number, clubIndex: number, templateCount: number) {
+  // Cycle through the local pool in a coprime stride so every top flight sees
+  // a broad mix even when its clubs share only a few city anchors. The country
+  // offset keeps adjacent countries from repeating the same opening pattern.
+  const key = country;
   let hash = 2_166_136_261;
   for (let index = 0; index < key.length; index += 1) {
     hash ^= key.charCodeAt(index);
     hash = Math.imul(hash, 16_777_619);
   }
-  return (hash >>> 0) % templateCount;
+  return ((hash >>> 0) + clubIndex * 7 + tierOffset * 5) % templateCount;
+}
+
+function clubNameKey(value: string) {
+  return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+export function worldClubCityAnchor(city: string) {
+  const words = city.trim().split(/\s+/).filter(Boolean);
+  if (words.length <= 3) return city;
+  const particles = new Set(["de", "del", "la", "las", "los", "da", "do", "dos", "das", "di", "du", "the", "of"]);
+  const mainWords = words.filter((word) => !particles.has(word.toLowerCase()));
+  return mainWords.slice(0, 3).join(" ") || words.slice(0, 3).join(" ");
 }
 
 function makeWorldClub(country: WorldCountry, league: WorldLeagueDefinition, countryIndex: number, clubIndex: number): WorldClubSeed {
@@ -338,15 +445,19 @@ function makeWorldClub(country: WorldCountry, league: WorldLeagueDefinition, cou
   const cityIndex = cityIndexForClub(cities.length, countryIndex, clubIndex, tierOffset);
   const city = cities[cityIndex];
   const style = clubNameStyle(country.country, country.continent);
-  const templates = CLUB_NAME_TEMPLATES[style];
+  const templates = CURATED_COUNTRY_CLUB_NAME_TEMPLATES[country.country] ?? CURATED_CLUB_NAME_TEMPLATES[style] ?? CLUB_NAME_TEMPLATES[style];
+  const wordCount = (value: string) => value.trim().split(/\s+/).filter(Boolean).length;
+  const cityLabel = worldClubCityAnchor(city);
+  const readableTemplates = templates.filter((template) => wordCount(template.replace("{city}", cityLabel)) <= 5);
   const cityOrdinal = cityNameOrdinal(country, countryIndex, cityIndex, tierOffset, clubIndex);
   // Choose a local naming form per club, not only per city's ordinal. The old
   // ordinal-only index made the first club in every town share one template,
   // so whole leagues repeatedly read like "X Horizon" or "Union de Y".
-  const templateIndex = clubNameVariantIndex(country.country, city, tierOffset, clubIndex, cityOrdinal, templates.length);
-  const generatedName = templates[templateIndex].replace("{city}", city);
-  const cityVariants = CITY_CLUB_NAME_VARIANTS[country.country]?.[city];
-  const name = cityVariants?.[cityOrdinal] ?? generatedName;
+  const templateIndex = clubNameVariantIndex(country.country, tierOffset, clubIndex, readableTemplates.length);
+  const generatedName = readableTemplates[templateIndex].replace("{city}", cityLabel);
+  const cityVariants = CURATED_CITY_CLUB_NAME_VARIANTS[country.country]?.[city];
+  const cityVariant = cityVariants?.[cityOrdinal];
+  const name = cityVariant && wordCount(cityVariant) <= 5 ? cityVariant : generatedName;
   const short = `${String(countryIndex + 1).padStart(3, "0")}${String(clubIndex + 1).padStart(2, "0")}`;
   const globalFootballMarket = ["Argentina", "Australia", "Brazil", "China", "France", "Germany", "India", "Italy", "Japan", "Mexico", "Netherlands", "Portugal", "Saudi Arabia", "South Africa", "South Korea", "Spain", "Türkiye", "United States"].includes(country.country) ? 9 : 0;
   const continentalMarket = country.continent === "Europe" || country.continent === "South America" ? 4 : 0;
@@ -374,29 +485,35 @@ const GENERATED_WORLD_CLUB_SEEDS = WORLD_LEAGUES.flatMap((league) => {
   return Array.from({ length: league.clubs }, (_, clubIndex) => makeWorldClub(country, league, countryIndex, clubIndex));
 });
 
-const DUPLICATE_NAME_ORDINALS = ["II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX"];
 const usedClubNames = new Set<string>();
 export const WORLD_CLUB_SEEDS = GENERATED_WORLD_CLUB_SEEDS.map((club, index) => {
   let name = club.name;
-  if (usedClubNames.has(name)) {
+  if (usedClubNames.has(clubNameKey(name))) {
     const style = clubNameStyle(club.country, club.continent);
-    const qualifiers = CLUB_NAME_QUALIFIERS[style] ?? CLUB_NAME_QUALIFIERS.European;
-    for (let attempt = 0; attempt < qualifiers.length; attempt += 1) {
-      const qualifier = qualifiers[(index + attempt) % qualifiers.length];
-      const candidate = `${club.name} ${qualifier}`;
-      if (!usedClubNames.has(candidate)) {
+    const templates = CURATED_COUNTRY_CLUB_NAME_TEMPLATES[club.country] ?? CURATED_CLUB_NAME_TEMPLATES[style] ?? CLUB_NAME_TEMPLATES[style] ?? CLUB_NAME_TEMPLATES.European;
+    const cityForms = CURATED_CITY_CLUB_NAME_VARIANTS[club.country]?.[club.city] ?? [];
+    const wordCount = (value: string) => value.trim().split(/\s+/).filter(Boolean).length;
+    const cityLabel = worldClubCityAnchor(club.city);
+    const candidates = [...new Set([
+      ...cityForms,
+      ...templates.flatMap((template) => {
+        const base = template.replace("{city}", cityLabel);
+        return [base, `${base} FC`, `FC ${base}`, `${base} SC`, `SC ${base}`];
+      }),
+    ])].filter((candidate) => wordCount(candidate) <= 5);
+
+    for (let attempt = 0; attempt < candidates.length; attempt += 1) {
+      const candidate = candidates[(index + attempt) % candidates.length];
+      if (!usedClubNames.has(clubNameKey(candidate))) {
         name = candidate;
         break;
       }
     }
-    let collision = 0;
-    while (usedClubNames.has(name)) {
-      const suffix = DUPLICATE_NAME_ORDINALS[collision] ?? String(collision + 2);
-      name = `${club.name} ${suffix}`;
-      collision += 1;
+    if (usedClubNames.has(clubNameKey(name))) {
+      throw new Error(`Unable to assign a readable unique club name for ${club.city}, ${club.country}.`);
     }
   }
-  usedClubNames.add(name);
+  usedClubNames.add(clubNameKey(name));
   return { ...club, name };
 });
 

@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowRightLeft, Check, X } from "lucide-react";
-import { formatMoney, getClub, getCurrentLeague, getLoanDestinationOptions, negotiatePlayerLoan } from "@/lib/game";
-import type { Career } from "@/lib/game";
+import { exercisePlayerLoanPurchaseOption, formatMoney, getClub, getCurrentLeague, getLoanDestinationOptions, getReadableClubLabel, negotiatePlayerLoan } from "@/lib/game";
+import type { Career, LoanPlayingTimeExpectation, Position } from "@/lib/game";
 import { PlayerPortrait } from "./player-portrait";
 
 type Props = {
@@ -24,6 +24,10 @@ export default function PlayerLoanNegotiation({ career, playerId, direction, set
   const [loanFee, setLoanFee] = useState(() => String(Math.max(5_000, Math.round((player?.value ?? 0) * 0.012 / 1_000) * 1_000)));
   const [wageShare, setWageShare] = useState(() => player && player.age <= 21 ? "35" : "50");
   const [duration, setDuration] = useState("season");
+  const [expectedPlayingTime, setExpectedPlayingTime] = useState<LoanPlayingTimeExpectation>(player && player.age <= 20 ? "Development minutes" : "Rotation");
+  const [expectedPosition, setExpectedPosition] = useState<Position>(player?.position ?? "MID");
+  const [purchaseOptionEnabled, setPurchaseOptionEnabled] = useState(false);
+  const [purchaseOptionFee, setPurchaseOptionFee] = useState(() => String(Math.max(10_000, Math.round((player?.value ?? 0) * 1.25 / 10_000) * 10_000)));
   const [feedback, setFeedback] = useState("");
   const [rejected, setRejected] = useState(false);
   const userClub = getClub(career);
@@ -59,6 +63,9 @@ export default function PlayerLoanNegotiation({ career, playerId, direction, set
       loanFee: Number(loanFee),
       wageContributionPercent: Number(wageShare),
       durationRounds: duration === "six" ? Math.min(6, remaining) : remaining,
+      expectedPlayingTime,
+      expectedPosition,
+      ...(purchaseOptionEnabled ? { purchaseOptionFee: Number(purchaseOptionFee) } : {}),
     });
     if (result.status === "accepted") {
       setCareer(result.career);
@@ -72,10 +79,17 @@ export default function PlayerLoanNegotiation({ career, playerId, direction, set
       setLoanFee(String(result.counterOffer.loanFee));
       setWageShare(String(result.counterOffer.wageContributionPercent));
       setDuration(result.counterOffer.durationRounds <= 6 ? "six" : "season");
+      if (result.counterOffer.expectedPlayingTime) setExpectedPlayingTime(result.counterOffer.expectedPlayingTime);
+      if (result.counterOffer.expectedPosition) setExpectedPosition(result.counterOffer.expectedPosition);
+      if (result.counterOffer.purchaseOptionFee) {
+        setPurchaseOptionEnabled(true);
+        setPurchaseOptionFee(String(result.counterOffer.purchaseOptionFee));
+      }
     }
   };
 
-  const buttonDisabled = !destinationId || activeLoan || Number(loanFee) > remainingBudget || !Number.isInteger(Number(loanFee)) || Number(loanFee) < 0 || career.round > seasonRounds;
+  const buttonDisabled = !destinationId || activeLoan || Number(loanFee) > remainingBudget || !Number.isInteger(Number(loanFee)) || Number(loanFee) < 0 || career.round > seasonRounds
+    || (purchaseOptionEnabled && (!Number.isSafeInteger(Number(purchaseOptionFee)) || Number(purchaseOptionFee) < 10_000 || Number(purchaseOptionFee) > 1_000_000_000));
   return <div className="contract-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <section ref={dialogRef} className="contract-modal transfer-modal loan-modal" role="dialog" aria-modal="true" aria-labelledby="loan-modal-title" tabIndex={-1}>
       <header className="contract-modal-heading">
@@ -90,10 +104,13 @@ export default function PlayerLoanNegotiation({ career, playerId, direction, set
         <p>{direction === "send" ? "The borrowing club pays the agreed share each matchweek. Your club remains responsible for the rest and retains the player's contract." : "The parent club keeps the player's contract. Your club pays the agreed share of wages and the one-off loan fee."}</p>
       </div>
       <form className="contract-offer-form" onSubmit={submit}>
-        {direction === "send" && <label>Destination club<select aria-label="Loan destination club" required value={destinationId} onChange={(event) => setDestinationId(event.target.value)}>{destinations.map((club) => <option key={club.id} value={club.id}>{club.name} · {club.league} · {club.squadSize} players</option>)}</select></label>}
+        {direction === "send" && <label>Destination club<select aria-label="Loan destination club" required value={destinationId} onChange={(event) => setDestinationId(event.target.value)}>{destinations.map((club) => <option key={club.id} value={club.id}>{getReadableClubLabel(career, club.id, club.name)} · {club.league} · {club.squadSize} players</option>)}</select></label>}
         <label>Loan fee <span className="contract-input-wrap"><b>{formatMoney(0).replace(/[\d.,\s]/g, "")}</b><input type="number" min="0" step="1000" max={Number.isFinite(remainingBudget) ? remainingBudget : undefined} required value={loanFee} onChange={(event) => setLoanFee(event.target.value)} aria-label="Loan fee" /></span></label>
         <label>Wage contribution<select aria-label="Borrowing club wage contribution" value={wageShare} onChange={(event) => setWageShare(event.target.value)}><option value="25">25% · {formatMoney(player.wage * 0.25, true)}/week</option><option value="35">35% · {formatMoney(player.wage * 0.35, true)}/week</option><option value="50">50% · {formatMoney(player.wage * 0.5, true)}/week</option><option value="75">75% · {formatMoney(player.wage * 0.75, true)}/week</option><option value="100">100% · {formatMoney(player.wage, true)}/week</option></select></label>
         <label>Loan length<select aria-label="Loan length" value={duration} onChange={(event) => setDuration(event.target.value)}><option value="six">Next {Math.min(6, availableRounds)} matchdays</option><option value="season">Until the end of this season · {availableRounds} matchdays</option></select></label>
+        <label>Expected playing time<select aria-label="Expected playing time" value={expectedPlayingTime} onChange={(event) => setExpectedPlayingTime(event.target.value as LoanPlayingTimeExpectation)}><option>Development minutes</option><option>Rotation</option><option>Regular starter</option><option>Key player</option></select></label>
+        <label>Planned position<select aria-label="Planned loan position" value={expectedPosition} onChange={(event) => setExpectedPosition(event.target.value as Position)}><option value="GK">Goalkeeper</option><option value="DEF">Defence</option><option value="MID">Midfield</option><option value="FWD">Forward</option></select></label>
+        <div className="loan-option-clause"><label className="loan-option-toggle"><input type="checkbox" checked={purchaseOptionEnabled} onChange={(event) => setPurchaseOptionEnabled(event.target.checked)} /><span>Include an optional permanent transfer</span></label>{purchaseOptionEnabled && <label>Purchase option fee<input type="number" min="10000" max="1000000000" step="10000" value={purchaseOptionFee} onChange={(event) => setPurchaseOptionFee(event.target.value)} aria-label="Purchase option fee" /></label>}</div>
         <div className="contract-budget-note within-budget"><span>{direction === "receive" ? "Transfer budget after fee" : "Your retained wage cost"}</span><strong>{direction === "receive" ? formatMoney(userClub.transferBudget - Number(loanFee)) : formatMoney(player.wage * (1 - Number(wageShare) / 100), true) + " / week"}</strong></div>
         {activeLoan && <p className="contract-cooldown">This player already has an active loan.</p>}
         {feedback && <div className={`contract-feedback ${rejected ? "feedback-rejected" : "feedback-accepted"}`}><Check size={15} /><span>{feedback}</span></div>}

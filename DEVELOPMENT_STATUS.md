@@ -1,5 +1,169 @@
 # The Club — Development Status
 
+## 8 December continuation — matchday ground detail
+
+Improved the saved-ground match broadcast rather than substituting a stock stadium photo. The stadium crowd banks now retain more detail from the photographic source, respond to scene lighting instead of appearing fully self-lit, and remain mapped across each configured stand and tier. Added roof portal return braces and longitudinal purlins so the roof reads as supported steelwork. Raised the broadcast gantry to a 28° pitch-side view to show more of the bowl around the full field.
+
+Verification: `pnpm typecheck` and the CRLF-aware `git diff --check` passed. The supplied stadium and match reference still needs fresh browser screenshot review; the current environment has not provided a working local browser connection. No test suite or deployment was run. The user’s requested photo-level visual match remains in progress.
+
+## 7 December continuation — information-page fit and club labels
+
+Added a final shared navy, steel and gold styling layer to keep information panels, headings, forms and controls aligned and readable across the game. Removed the zero-height behaviour from the squad workspace and made its player cards flow into a responsive grid, so the Squad list has room to render. Fixture rows, current league rows and the new-career club picker now resolve display names through the club directory before rendering, preventing stored club codes or numeric suffixes from appearing as club names.
+
+Verification: `pnpm typecheck`, `pnpm build` and `git -c core.whitespace=cr-at-eol diff --check` passed. Browser screenshot review and Vercel deployment have not been done.
+
+## 7 December continuation — saved-ground broadcast realism
+
+Lowered and tightened the Live Match broadcast camera so the pitch occupies more of the frame without replacing the club's own stadium. Brightened the panelled roof material, added roof-mounted floodlight banks that follow each saved stand, and varied the photographic crowd atlas by stand and tier while keeping supporter scale consistent. Attendance gaps still reveal the club's saved seat colours.
+
+Verification: `pnpm typecheck`, `pnpm build` and `git -c core.whitespace=cr-at-eol diff --check` passed. Local browser screenshots remain unavailable because this environment blocks the local preview socket; visual comparison against the supplied reference is still open. No deployment was made.
+
+## 7 December continuation — saved-ground match presentation
+
+Live Match now always renders the home club's saved stadium draft through the same Three.js ground builder used by Club Facilities. The generic photo-camera option that could show a different stadium is removed. Added illuminated, club and stadium-branded perimeter ribbons for grounds with digital boards, tighter pitch framing and attendance-based gaps in the photographic crowd; empty sections reveal the club's own seat colours. The stadium layout, tiers, roof and pitch remain tied to the saved ground.
+
+Verification: code-level venue wiring was inspected and the local Next server started successfully in the command environment, but the browser session could not reach that local server, so screenshot comparison against the supplied broadcast image remains unverified. No deployment was made. Attendance-sensitive crowd density and visible technical-area staff remain open roadmap items.
+
+## 7 December continuation — shared page layout and kit studio
+
+Added a stronger page hierarchy to the tactics workbench, with separate lanes for the system title, formation, section tabs and saved-plan controls. Reflowed the newsroom into a normal editorial column, kept its story and score panels in separate grid cells, and prevented archive sections from stacking on top of one another. Rebuilt the kit room around the existing photographic stadium backdrop and high-detail transparent garment assets, with spaced control rails, readable collection details, larger shirt previews and responsive layouts. The existing club-label resolver also replaces legacy database codes and numeric suffixes with the saved club identity in match score cards and tables.
+
+Verification: `pnpm typecheck` and `pnpm build` passed. The club-name audit covered 5,652 clubs across 200 countries and found zero duplicate names or numeric club names. The local browser tab returned `ERR_CONNECTION_TIMED_OUT`, so this slice still needs a rendered screenshot review against the supplied references. No test suite was run and no deployment was made.
+
+## 7 December continuation — shared navy-and-gold page finish
+
+Extended the broadcast navy, steel and gold treatment through the app shell, club navigation, match/club tools, kit controls and stadium-builder rails. Information pages now use consistent heading contrast, card surfaces, input colours and scrollable table boundaries; the tactics toolbar wraps its controls into a separate row at narrower desktop widths. Club crest labels and saved-career cards resolve legacy database codes through the world club directory.
+
+Verification: `pnpm typecheck` and `pnpm build` passed. The deterministic directory audit found 5,652 clubs across 200 countries, with zero numeric names and zero duplicate names. The in-app browser timed out opening the local preview, and a loopback HTTP request also timed out, so I could not inspect a rendered screen in this pass. Reference-level visual parity remains in progress; no deployment was made.
+
+## 6 December continuation — page styling, saved-ground camera and club names
+
+Applied a consistent navy, steel and gold information-page treatment with clearer heading levels, readable copy, coordinated controls and card surfaces. Reworked the tactics toolbar into separate title, section tabs, formation and saved-plan rows so its labels have room to read. Legacy club names now drop appended internal club codes whether they are separated or joined to the name, and fully opaque migrated labels resolve from the club’s known identity. The saved club stadium remains the 3D match ground; its camera is now higher and more diagonal, and player labels shrink to shirt numbers when nameplates would overlap.
+
+Verification: `pnpm typecheck` passed; the legacy club-name and broadcast-camera checks passed (2 tests), and the complete stadium-broadcast suite passed (5 tests). The browser could not connect to the local preview socket, so I could not visually review the resulting pages. The stadium still needs a screenshot review and further art work to match the supplied photo-level reference. No deployment was made.
+
+## 6 December follow-up — information hierarchy and archive labels
+
+Raised the shared information-page type hierarchy and control sizing, improved table density without forcing long pages into a fixed viewport, and brought panel borders and selection accents closer to the game's navy-and-gold match presentation. Archived league tables, club selectors and historical results now resolve labels from club identities, preventing older stored database codes from appearing as club names. Existing career/directory normalization continues to strip numeric suffixes from club names and badges.
+
+Verification: `pnpm typecheck` passed, the local Next development server compiled the current changes, and `git -c core.whitespace=cr-at-eol diff --check` passed. The active saved career resumes at its matchday screen, so normal information pages were not re-opened in the browser during this styling pass. No match was advanced, no save was rewritten, and no deployment was made. The full page-by-page design pass and photo-real stadium art remain in progress.
+
+## 6 December continuation — information page flow and shared styling
+
+Replaced the blanket one-screen clipping on normal club pages with document flow, so long inbox, squad, newsroom, academy, finance and history sections can be read by scrolling. The club rail and date strip remain sticky on desktop; the Stadium page keeps its dedicated full-screen canvas. Unified the shared shell around the matchday navy, steel and gold palette, softened panel edges, and changed prose and table labels to wrap at word boundaries instead of breaking through words. Club display-name normalization already removes internal numeric suffixes from directory names and older saves.
+
+Verification: `pnpm typecheck` passed and `git -c core.whitespace=cr-at-eol diff --check` passed. The local career reopened directly on matchday, so the new scrolling behavior could not be inspected on the underlying information pages without altering the saved career. No match was advanced and no deployment was made.
+
+## 6 December continuation — squad roster and match tactics readability
+
+Removed the duplicate wide squad table from the Squad list tab; the roster card grid is now its only player list. The live-match tactics panel keeps style, mentality, press/line and tempo/width in a short summary, with detailed shape and readiness metrics behind a disclosure. Replaced the removed Three.js soft-shadow constant with the supported PCF shadow map mode.
+
+Verification: `pnpm typecheck` passed and the CRLF-aware `git diff --check` passed. At a 1672 × 948 browser viewport, the tactics summary measured 167 px wide; style and both metric rows each remained on one line, and the advanced details stayed collapsed. The squad view itself was not opened in this pass because the saved career resumed directly into its matchday. The stadium remains stylized 3D and still needs substantial art and geometry work to match the supplied reference. No deployment was made.
+
+## 6 December continuation — deadline bid decisions and match broadcast fit
+
+Formal incoming bids shown in the deadline-day wire now have direct Accept and Reject actions. They resolve through the existing transfer system, avoid duplicate wire rows, and update the saved deadline event to reflect the decision. On the live match screen, nameplate collision checks now use the same centre point as their visual positioning, and the desktop broadcast reserves a complete live-score strip beneath the pitch. Club-directory and legacy-career normalization removes database-number suffixes from names and badge labels.
+
+Verification: the focused inbox/transfer regression passed (**1 passed, 0 failed**), `pnpm typecheck` passed, and the CRLF-aware whitespace check passed. The local live-match screen was reviewed at **1672 × 948**; the stadium scene, score controls, tactical rail and all 12 game-week fixtures fit in the desktop view. The match photo is still chosen from a shared lower-tier/large-ground pair and does not reproduce each club’s exact Facilities architecture. That stadium-parity work and the broader roadmap remain open. No deployment was made.
+
+## 6 December continuation — match layout and mobile markers
+
+The match screen now gives the saved stadium a full-height center panel on desktop, with the score header, match facts, tactical tabs and live scores arranged around it. On narrow screens the pitch markers switch to shirt numbers only, avoiding overlapping names while keeping all 22 players visible. Club-name cleanup covers both seeded directory profiles and legacy career saves; the seeded directory audit found no numeric database suffixes in 5,652 clubs.
+
+Verification: the local match view was reviewed at 1440 × 900 and the stadium container was measured at 834 × 412 pixels; the phone-width view was reviewed after the stadium-height fix. The live stadium is still a stylized 3D version of each club's saved ground, and does not yet meet the photo-real reference. No deployment was made.
+
+## 6 December continuation — club labels and match crowd rendering
+
+Removed the short-name shortcut that exposed database abbreviations such as `KHF` on badges and scoreboards. Human-readable labels now come from the fictional club identity and its real-world city; a regression also checks place names with connectors and repairs a clipped label in an older career save. Fixed match crowd texture setup so the saved stadium’s crowd image is attached only after its source has loaded, instead of rendering cloned empty textures. Club-specific stand layout, seat colours and capacity remain the source of the match venue.
+
+Verification: the focused club-label regression passed, `pnpm typecheck` passed, and `git -c core.whitespace=cr-at-eol diff --check` passed. The local match preview was reviewed at 519 × 581. The match screen still falls short of the supplied reference in stadium depth, image scale and full-size layout; this fixes an asset-loading defect and club labels, not the complete visual redesign. No deployment was made.
+
+## 6 December continuation — live stadium broadcast refinement
+
+Returned the match camera to an elevated touchline frame of the club's saved stadium. The match view now adds a photographic spectator-bank texture to the saved stand shapes and uses the match sky for roof and glazing reflections. Narrow match screens keep the scoreline, broadcast panel and live-score rail within the device width; supporting information can continue vertically on a small screen.
+
+Verification: `pnpm typecheck` passed and the local 519 × 581 match view was reviewed. The horizontal overflow is gone, but the compact viewport still scrolls vertically and the stadium structure itself remains stylized 3D rather than the photographic quality of the supplied reference. This is an incremental visual pass, not reference parity. The same six-season hands-off career calibration remains in progress; season four finished 8th with 22 wins, 11 draws and 13 losses, no incoming transfers, and the manager dismissed.
+
+## 6 December continuation — shared visual system and readable club labels
+
+Applied a consistent dark navy, warm gold and cream palette to shared game chrome, navigation, calendar, panels, tables and controls. Regular information pages now flow to their content height and can scroll, instead of forcing every section into a compressed viewport; the stadium page retains its full-canvas layout. Club names and short labels are repaired from the real club seed or the club's town when a legacy/generated identifier such as `SAB068` has leaked into either field. New English clubs also use readable locality names instead of numbered fallback towns.
+
+Verification: `pnpm typecheck` and `pnpm build` passed; the CRLF-aware whitespace check is clean. The local 519 × 581 match view shows the new palette, readable club names and responsive vertical page flow. Player labels remain too small and clustered at that narrow viewport, and the overall stadium imagery remains procedural rather than matching the reference image's photographic fidelity. This is a shared visual-system pass, not a claim that every individual page has reached final art quality; the wider roadmap and page-by-page review remain open. No production deployment was made.
+
+## 5 December continuation — GitHub roadmap audit baseline
+
+Fetched the full bodies of GitHub issues #1–31 after the new master tracker #32 was added. [ROADMAP_TRACEABILITY.md](ROADMAP_TRACEABILITY.md) preserves 223 non-heading source lines with stable issue/line IDs; this is an inventory, not a claim that the underlying requirements have been audited or completed. Bundled statements still need to be split into atomic acceptance checks, dependencies/conflicts resolved, and implementation/test evidence recorded. The live-match presentation slice is marked in progress; all broader workstreams remain open.
+
+## 5 December continuation — live match broadcast framing
+
+Following the kit-studio preview review, the live match camera frames the playable field from a raised touchline angle. It reuses the club's stand geometry, colours, seats, roof design and crowd treatment. In match mode, the camera-side canopy is cut away to preserve a clear pitch sightline; the Facilities designer continues to show the complete saved roof. Player nameplates stay inside the projected pitch and fan out when nearby players would otherwise cover one another.
+
+Verification: focused stadium-broadcast and live-match simulation regressions passed (**8 passed, 0 failed**), `pnpm typecheck` passed, and the full production build passed in an isolated output directory after the existing `.next` path returned a Windows `EPERM`. A local 1280 × 720 browser match showed the full pitch, the saved ground's bowl, active player labels, goal alert and updated live scores. Reloading the local demo career resumed at 15 minutes with its 1–0 score intact. The broader `pnpm test` run stalled after two career-save cases produced output and was interrupted without a result. The wider W01 acceptance set remains open: event-to-render parity, tactical scenarios, score calibration, the full test suite and long-run performance coverage.
+
+## 5 December continuation — closer broadcast framing
+
+The stadium camera now stays closer to the touchline on lower-league grounds and gives the pitch more of the screen, while adapting its distance to larger saved bowls. The match lens uses a wider field of view to keep the complete playing area and the surrounding seating in view. The same saved roof, stand design and seating continue into matchday.
+
+Verification for this iteration: focused stadium-broadcast and live-match simulation regressions passed (**9 passed, 0 failed**), `pnpm typecheck` passed, and `pnpm build` completed with static-page generation. The full test suite stalled after two career-save cases and was interrupted without a result. Local browser access was unavailable in this environment, so this iteration has not had a fresh rendered-page review. No deployment was made; wider match-engine and roadmap acceptance remains open.
+
+## 4 December continuation — parent-club loan monitoring
+
+Loan deals now capture a player's overall rating when they leave. The Squad and Transfers pages show each active loan with an expandable progress report: appearances against the agreed playing-time estimate, change in overall rating, current morale and injury status, training focus, and a borrower training-environment score based on coaching and facility provision. Reports flag low morale, injury, a significant playing-time shortfall or a decline in ability, and suggest a review or permitted recall.
+
+When a managed parent club reaches each four-round interval, the manager receives a linked Player welfare inbox report routed to the squad. The report records the interval so the same check-in cannot be added twice after save/load or when another match is processed. Old loan saves remain loadable; where they have no recorded ability baseline, the UI says the baseline is pending instead of inventing growth.
+
+Verification: `pnpm typecheck` passed. The six-test loan regression set passed for outgoing and incoming moves, terms and option exercise, linked monitoring metrics and inbox report routing, under-18 cross-border eligibility, and deterministic AI youth loans. The production build compiled, but static prerendering failed when Windows returned `EPERM` creating the `_not-found` segment directory; the isolated build output is still locked by another process, so no deploy artifact was produced. The wider roadmap remains open: recall windows and negotiation, AI-parent monitoring, minutes enforcement, competition registration, tier-wide loan calibration, and multi-season loan stability still need implementation and evidence.
+
+# 4 December continuation — factual pre-match inbox briefing
+
+Daily match-analysis updates now use the next scheduled league, domestic-cup or continental fixture. They include the real venue and date, the opponent's recorded competitive results from earlier in the current season, and clickable links to first-team players unavailable through injury or suspension. Opponent formation, style and staff recommendation appear only when a completed scouting report exists for that fixture; without one, the inbox clearly says the information is unverified. This closes the false claim that routine staff preparation had already produced opposition analysis.
+
+Verification: the related daily-inbox regression set passed (**6 passed, 0 failed**) for daily coverage, month-long retention, delegation, matchday delivery, fixture context, recorded results, availability links and the scouting fog-of-war gate. `pnpm typecheck` and the CRLF-aware diff whitespace check passed. The independent media truth/rumour simulation, broader event-frequency balance and full W08 audit remain open.
+
+# 4 December continuation — delegated routine inbox events
+
+Manager Inbox now lets the manager delegate routine Training, Match analysis, Scouting, Commercial and Club news updates to the staff member assigned to that responsibility. Categories require an eligible appointed staff lead; the manager cannot delegate a category back to themselves. Delegated routine updates remain visible in the newsroom, while urgent and action-required inbox items stay with the manager. Delegation settings survive career normalization and older saves default to no delegated categories.
+
+Verification: focused regression passed (**1 passed, 0 failed**) for staff eligibility, routine-update routing, preserved action items and save normalization. `pnpm typecheck` and the isolated production build passed. W08 remains in progress; full event-frequency calibration, delegated decision authorities, inbox choice audit and browser visual acceptance remain open.
+
+# 4 December continuation — current-state career backup
+
+The in-game footer now offers an immediate JSON backup download from the live career state. The career library also exports the in-memory state for the currently selected save instead of reading the debounced IndexedDB copy, so a recent change cannot be omitted from a backup taken just after it. Download URLs are released after the browser has had time to begin the download. Cloud upserts now serialize by account and career, preventing an older slow request from landing after a newer edit; a returned cloud row with a mismatched career ID is rejected. Settings persistence now tolerates browsers that deny localStorage, leaving settings active for the current session rather than throwing from a React effect. Existing named saves, import, branching and cloud conflict flows remain in place.
+
+Verification: the focused `career-save-queue` regression passes for ordered slow writes, per-career isolation and recovery after a failed write; `pnpm typecheck` and an isolated production build passed. W09 remains in progress: the full browser/cloud migration matrix, multi-season resume soak, quota-failure recovery and device/browser acceptance still need a dedicated audit.
+
+## 4 December continuation — loan agreement terms and youth eligibility
+
+Managed-club loan offers can now record an expected playing-time level, planned position and optional permanent-transfer fee. A price below the parent club's floor receives a counter; a borrowing manager can exercise an accepted option only while the loan is active and both cash and transfer budget cover it. Exercise ends the wage split, records one permanent transfer, and credits/debits the two clubs. Existing loan saves remain valid because the new fields are optional. International loans for players under 18 are refused; domestic loans remain available from age 16.
+
+Verification: focused loan suite passed (**5 passed, 0 failed**) across outgoing recall, incoming wage share/automatic return, term persistence and option exercise, under-18 cross-border eligibility, and deterministic AI youth loans. `pnpm typecheck` and an isolated production build (`NEXT_DIST_DIR=.next-loan-market-verify`) passed. Loan windows, parent monitoring, returns in squad availability, broader registration limits and the multi-season stability gate remain open. Browser visual acceptance and deployment were not performed.
+
+## 4 December continuation — scoreline and tactical-counter calibration
+
+The 10,000 seeded scoreline sample produced 2.786 goals per balanced match, with a 41.9% home win rate, 25.2% draws and 32.9% away wins. In the 18,000 paired venue-aware tactical samples, the intended counter gained 0.21–0.25 league points per match over the neutral version; style averages were 1.376 points for Possession, 1.397 for High press and 1.357 for Counter attack. The current test finds no dominant style at its chosen margin.
+
+Verification: `pnpm exec tsx --test --test-name-pattern="TC-002:" src/lib/game.test.ts` passed (**1 test, 10,000 scorelines**); `pnpm exec tsx --test --test-name-pattern="TC-006:" src/lib/game.test.ts` passed (**1 test, 18,000 paired fixtures**). These are synthetic engine distributions, not yet full-world league benchmarks or proof of promotion, relegation and sack-pressure calibration.
+
+## 4 December continuation — passive lower-tier season and matchday indexing
+
+The hands-off career calibration completed for current seeded club ASH118 (Bollington Foundry, National League North), seed 12,000,000. Across 46 fixtures with no user signings or tactical changes it finished 17–10–19, 15th of 24, on 61 points; the manager was dismissed. Repeating that same one-season case before and after the matchday indexing change produced the same record. This is useful current-world evidence, not a reproduction of the historical Asbank six-season career.
+
+Matchday processing now builds player lookup maps for the participating clubs and manager's squad in one world-player pass, then uses those indexed squads for match calculations. Injuries still count down globally each matchweek; condition recovery applies only to clubs that played, and suspensions are served only by clubs that played. The passive-career script now reports progress every ten rounds. Full-world career cloning and the multi-minute season run remain performance work; no overall runtime improvement is claimed.
+
+Verification: TC-001 focused parity regression passed (**1 passed, 0 failed**) with checks for five seeded outcomes and non-participant injury/recovery/suspension timing. `pnpm typecheck` and `pnpm build` passed. The six-season historical-career reproducer, broad result calibration and large multi-season soak remain open.
+
+## 4 December continuation — TC-001 deterministic match parity
+
+The TC-001 regression now compares one selected first-round fixture rather than simulating every fixture and all 200,000 players on each replay. The fixture still uses the generated career’s actual two club squads and checks equal home/away strength, repeatability for each manager state and matching scores for five seeds. This test is a focused parity check; it does not reproduce the reported multi-season unbeaten run or prove match-balance realism.
+
+Verification: `pnpm exec tsx --test --test-name-pattern="TC-001 foundation" src/lib/game.test.ts` passed (**1 passed, 0 failed**, about 18 seconds total; 15.2 seconds for the regression); `pnpm typecheck` and `pnpm build` passed. Full career-result calibration, the historical unbeaten-run reproduction and root-cause analysis remain open under #1.
+
+## 4 December continuation — kit designer and tactics clarity
+
+The kit designer’s tool and collection headings now use separate, wrapping rows, and the sponsor note describes the shirt preview. The tactics bar now distinguishes its page title, pre-match/season context, formation selector and saved-plan controls; its section labels use clear player-facing terms. This is a local interface increment within the still-open kit and tactics workstreams, not completion of either roadmap area.
+
+Verification: `pnpm build` and `pnpm typecheck` passed. No browser visual review or deployment was completed for this increment, so visual acceptance remains open.
+
 Audit date: 4 December 2026
 Reference: the user-provided [Master Development Specification V2](MASTER_DEVELOPMENT_SPECIFICATION_V2.md), the earlier Master Development Programme, `GAME_ROADMAP.md`, GitHub issues [#1–#32](https://github.com/TheClub2027/TheClub/issues/32), and the [canonical implementation tracker](https://github.com/TheClub2027/TheClub/issues/32). V2 is now the current priority source. The prior tracker has 60 numbered rows and the earlier programme defines 33 TC-coded requirements; mapping and a full 50-point audit remain open. Career rollover archives completed tables for all active leagues. New career seeds reconstruct 30 deterministic pre-career league, player and domestic-cup seasons for England and the selected career country; other countries' archives are generated on demand. Playable careers now run a national knockout cup with saved scores, penalties, calendar pauses, permanent tie ledgers and linked final reports. Every confederation also has a deterministic 30-season tournament archive, linked to club honours and season films; active continental cups retain entrants, results, player ledgers and awards across career saves. Historic players now retain identities and cumulative records when kept at a club or transferred within their country, with linked season-by-season career trails; broader world-career records remain open.
 Local integration branch: `codex/roadmap-preview-2026-12-04`. Current GitHub preview branch: `codex/issue23-position-conversion-2026-12-04`. Latest app commit: `3fd934e` ([open the preview](https://the-club-q3fevnck1-the-club5.vercel.app)); Vercel reports READY and the preview root returns HTTP 200. Production `main` remains unchanged. GitHub currently has 32 open development issues (#1–#32); their acceptance criteria remain open until fully verified. The dated entries below distinguish verified local work from published deployments.
@@ -707,8 +871,195 @@ Proven football staff whose pay falls materially behind the role market can now 
 
 Verification: the focused pay-review and AI-course regressions passed (**2 passed, 0 failed**); `pnpm typecheck` and CRLF-aware `git diff --check` passed. Preview commit `f4eadaf` reached Vercel **READY** and returned HTTP 200 at [the preview](https://the-club-nuwa48pwe-the-club5.vercel.app). Internal promotion, external job offers, role-appropriate salary calibration, player-coach transitions and longer staff-retention simulations remain open; this is a partial #29 delivery.
 
-## 4 December continuation — kit visibility, tactics labels and backlog refresh
+## 4 December continuation — seeded AI domestic youth-loan market (#32 W04)
 
-A fresh GitHub check found **32 open issues**, with issue #32 still the newest canonical tracker; no additional build request has appeared. The latest preview commit `142b904` fixes the club kit illustration’s intrinsic SVG sizing and scales/top-aligns the artwork on short browser viewports. Tactics navigation now uses direct section names (`Match plan`, `Team chemistry`, `Saved systems`, `Analysis`) and clear phase names (`In possession`, `Transition`, `Out of possession`).
+The summer transfer pass now considers contracted 18–20-year-old reserve players for domestic AI-to-AI loans. A move requires the parent to be a stronger, higher-tier club, the borrower to have a positional vacancy and roster space, and the borrower to afford its wage share. Parent and borrower loan counts are capped, fees are limited to the borrower’s budget and cash, and duplicate player loans are prevented. Each move updates the player’s club registration/history, season-long loan record, club finances and clickable player/club news. Season-end returns use the existing loan settlement path.
 
-Verification: `pnpm typecheck`, `pnpm build` and CRLF-aware `git diff --check` passed before commit. GitHub’s Vercel check reports **success**; deployed preview [the-club-lzcpv346t-the-club5.vercel.app](https://the-club-lzcpv346t-the-club5.vercel.app) was visually reviewed at a 542px-high viewport. The home, away and third shirt illustrations were visible without scrolling to reach the artwork; the tactics accessibility view exposed the revised section and phase labels. This is partial visual acceptance only: the complete kit designer reference match, full desktop/mobile layouts, all other pages, stadium fidelity and the full #10/#13 criteria remain open. Production `main` was not changed and no GitHub issue was closed.
+Under-18 and cross-border moves are deliberately excluded until competition-specific safeguarding and registration rules are represented. Expected playing-time terms, optional purchase clauses, parent monitoring and the deadline-day workspace are still outstanding.
+
+Verification: pnpm exec tsx --test --test-name-pattern="loan" src/lib/game.test.ts passed **4 tests, 0 failed**, including deterministic AI-loan eligibility, same-country/higher-tier restrictions, season term, finance limits and linked news. pnpm typecheck passed. No Vercel deployment or visual verification was run for this local batch.
+
+Remaining issue #32 acceptance: test AI loan frequency across tiers, full save/reload and multi-season stability; implement additional loan terms, monitoring and the deadline-day workflow. Production and the protected preview were not changed.
+
+## 5 December continuation — match broadcast and kit preview polish
+
+The live match pitch now uses compact shaded player figures with numbered shirts, boots and subtle limb movement driven by the same positional updates as the match simulation. Broadcast framing scales with the saved stadium footprint so large bowls can remain in view while the pitch and action stay legible. The kit studio's labels, kit selectors, form controls and sponsor details have been consolidated into one responsive spacing override to stop the cramped label collisions shown in the supplied screenshots.
+
+Verification: focused live-simulation and stadium-broadcast checks passed (**9 passed, 0 failed**); `pnpm typecheck` passed; an isolated Webpack production build completed with static-page generation. Browser visual review was unavailable because the local preview sandbox rejected localhost connections. No deployment was made. Human-face assets, final art direction against the supplied kit reference, and the full live-match browser review remain open.
+
+## 6 December continuation — shared broadcast look and clean club identities
+
+Extended the shared navy, gold and cream broadcast styling across management pages, panels, data tables, selectors and workspace tabs. Existing saves now have numeric database suffixes stripped from club display names; clubs stored only as opaque IDs are rebuilt from their city. Badge lettering and club directory labels use readable names rather than internal club IDs. Stadium roofs now use mapped panel seams and more reflective materials, while retaining each saved club roof's design and geometry. Broadcast mode uses the photographic crowd banks without the overlapping low-poly spectator figures, while facilities mode keeps its saved seat model.
+
+Verification: `pnpm typecheck` passed; the seeded directory scan found **0 of 5,652 clubs** with digits in their name or short label; and the CRLF-aware whitespace check passed. The local 519 × 581 match view was visually reviewed: club names are readable and the shared palette is applied, but the stadium remains a stylized procedural model and does not yet match the supplied photo-quality reference. Desktop layout acceptance remains outstanding. The six-season unattended-career calibration completed with no user signings or tactical changes: seasons 1–6 returned 12–13–21 (21st), 32–10–4 (2nd), 16–7–23 (18th), 22–11–13 (8th), 12–14–20 (21st), and 23–10–13 (3rd), with the manager dismissed each season. The two promotion-level seasons show balance work remains. No deployment was made.
+## 6 December continuation — information layout and match-centre readability
+
+Raised the typography and spacing on shared club information panels, tables, notes and controls so data is easier to scan across management pages. Rebalanced the match centre around a wider saved-stadium panel, clearer score header, readable match facts and tactics, and a two-row live-score rail. Player shirt numbers and name labels now have more room on desktop, with smaller but still legible sizing on narrow screens. Existing numeric club-code cleanup remains in place for catalogues and loaded careers.
+
+The match scene still renders the managed club's saved ground and stadium design. Photographic crowd banks are layered onto that geometry; the structure is still procedural 3D and does not yet meet the supplied reference's photographic realism. The browser review caught and fixed a mobile three-column regression and horizontal overflow; the 519 × 581 preview now shows the full stadium width with the score rail beneath it. Desktop reference acceptance and the remaining page-by-page visual review are still open. This is a readability/layout increment, not final visual acceptance for the stadium, kit designer or all management pages. No deployment was made.
+
+Follow-up: tightened the shared information-page hierarchy with larger paragraph and data-row text, steadier heading wrapping, consistent panel depth, and clearer control sizing. Browser computed-style review confirmed 14px/21px information copy and 13px directory rows. Club directory and legacy-save name cleanup remains active, with the seeded scan still at 0 coded suffixes across 5,652 clubs. The game-wide page review is still in progress.
+
+## 6 December continuation — full club names in match centre
+
+Live score cards and match-event rows now display the repaired full club name rather than compact codes, with a bounded text label so long names do not collide with the score. The seeded international club catalogue audit reports 5,488 clubs, 0 numeric-coded names and 0 duplicate names. `pnpm typecheck` and the CRLF-aware whitespace check pass. Visual review confirms the names are readable in the current preview; the saved-club stadium geometry is visible but still stylized and remains below the supplied broadcast reference. No deployment was made.
+
+Broadcast rendering now honours each saved stand and corner roof setting instead of cutting away one side only in match mode. For clubs with open terraces, the broadcast correctly remains open; for covered grounds, it uses the same roof selection as Club Facilities. The current live-match preview was visually checked after this change. The stadium still needs a deeper art pass before it can be considered photo-real.
+
+## 6 December continuation — content-led page layout and saved club aliases
+
+Management pages now use a content-led shell so long archives, news stories and data panels flow below the sticky header instead of being clipped by a fixed-height viewport or covered by the footer. Shared panels, grid children and text have consistent sizing and wrapping. The kit studio now separates its design controls, three kit previews and club details into clear rails, with dark, legible selectors and responsive column changes. The stadium designer keeps its dedicated canvas layout.
+
+Save normalization now expands legacy club IDs and opaque abbreviations inside saved news, results, transfers and history records to their readable club names, including references like `WPR` and `SABO68`. Existing numeric-suffix cleanup remains in place. Current browser preview still has an active match displayed over the clubhouse workspace; the visible match screen shows full club names, while full desktop visual acceptance of the underlying management pages remains outstanding.
+
+Verification: `pnpm typecheck` passed and CRLF-aware `git diff --check` passed. No full test suite or deployment was run.
+
+## 6 December continuation — readable club names and consistent page chrome
+
+Club names now appear in full in calendar match labels, news scores and results, club focus, match reports, matchday selection, cup finals and the stadium scoreboard. Badge lettering is based on the readable club name, removing internal short-code suffixes from visible club identity. The global shell now uses the same navy-and-gold language as the supplied reference, including the sidebar active state, club selector, calendar ribbon and action accents. The kit studio no longer hides the rest of its workspace in a clipped, compressed panel; its tool rails, preview and details have more space and can use normal page scrolling.
+
+Verification: `pnpm typecheck` and CRLF-aware `git diff --check` passed. The seeded catalogue audit remains at **0 numeric-coded names across 5,652 clubs**. This is a page presentation increment; the stadium remains a procedural 3D scene and still falls short of the supplied photographic standard. No deployment was made.
+
+## 6 December continuation — shared page palette and match framing
+
+Applied the navy, steel-blue and gold palette through the shared information-page surfaces, form controls, links, tables and action buttons so club, recruitment and competition pages use the same visual language as the broadcast reference. Raised the stadium broadcast camera angle to better clear the near-side roof and added a restrained match-only pitch lift to keep the saved club’s grass visible under the stand and floodlight geometry. Club names continue to resolve to readable full identities throughout the interface; the catalogue scan found no numeric-coded labels.
+
+Verification: `pnpm typecheck` passed and the CRLF-aware whitespace check passed. The current browser preview still shows the live match in the managed club’s saved stadium, with visible player numbers and surnames, but the structure remains stylized procedural 3D and has not reached the supplied photo-quality benchmark. No deployment was made.
+
+## 6 December continuation — information-page hierarchy and numeric-name hardening
+
+Management-page text now wraps at natural word boundaries instead of breaking every label mid-word on narrow cards. Shared page headings use a consistent gold section label, clear title size, short readable description and divider in the navy broadcast palette. Legacy club-code cleanup now catches longer joined alphanumeric IDs as well as separated suffixes, and the focused regression covers both forms. Catalogue identities remain human-readable; codes stay internal to the data model.
+
+Verification: the focused club-name migration/catalogue test passed (1 test), `pnpm typecheck` passed, and CRLF-aware `git diff --check` passed. The clean local preview showed readable club names. The existing match preview and the user's saved career were left untouched. The saved-stadium 3D scene still falls short of the requested photographic broadcast reference; no deployment was made.
+
+## 6 December continuation — readable names and shared information-page polish
+
+Removed late CSS overrides that made names and labels wrap at arbitrary character boundaries. Shared club, competition, recruitment and player information now keeps words intact, uses steadier numeric alignment in data tables, and gives focus and hover states the same warm-gold broadcast treatment. This extends the navy, steel and gold design language through the information pages while keeping the stadium's own canvas styling isolated. Existing display-name cleanup still repairs numeric codes in older careers and club labels.
+
+Verification: `git -c core.whitespace=cr-at-eol diff --check` passed. Earlier focused club-name checks and typecheck remain the current code checks. The saved-stadium scene still needs a substantial realism pass to reach the supplied image quality; no deployment was made.
+
+Follow-up: browser review found the squad/tactics tab wrapper reporting zero height while its children extended below it. Corrected the tab panel and tactics grid to size to their content, which keeps the toolbar, formation board and instruction controls in normal flow instead of overlapping or leaving an apparent gap. Desktop visual review is being repeated after this fix.
+
+The same review found escaped quote characters had invalidated the tactics toolbar's named grid areas, so the title, formation picker, tabs and save controls were falling into implicit columns and overlapping. Corrected the area declarations for desktop and mobile layouts; final rendered alignment still needs a fresh check.
+
+Constrained the desktop tactics board to the available screen height and gave its pitch panel explicit tracks for heading, phase tabs, pitch and hint. This prevents tall pitch content from pushing the actual field below the viewport. Narrow screens retain a vertically flowing layout. A fresh browser review is in progress.
+
+## 6 December continuation — unified page palette and broadcast ground scenes
+
+Switched the shared club-management chrome and information panels to the requested navy, steel and gold palette, with consistent headings, buttons, fields, active tabs, table hover and focus states. Hardened club-name cleanup to remove both separated and joined trailing numeric database codes, and applied it when creating new careers as well as normalizing saved club labels.
+
+Added a second high-resolution, photoreal lower-league broadcast scene. Live Match chooses between the compact-ground and large-ground scenes using the club's saved capacity and tier, identifies the saved ground by name and capacity, and maps the moving match simulation's shirt numbers, surnames and ball position over the pitch. The existing saved 3D stadium designer remains the editable source of capacity, tiers and ground identity; the broadcast photo itself is a scale-matched scene rather than a render of that exact saved architecture, so the stadium's individual architecture still needs a dedicated realism pass.
+
+Verification: `pnpm typecheck` passed. Reviewed the updated information-page palette in the local game preview. No test suite or deployment was run.
+
+## 6 December continuation — broadcast-style information pages and club identity cleanup
+
+Extended the shared navy, steel-blue and gold treatment to club and world-directory information, including ground fact cards, clearer labels and readable story copy. Club-name cleanup strips trailing opaque database numbers and repairs the legacy city-name join only when it exactly matches the club's recorded city. Existing saved biographies with the old malformed nickname sentence are migrated on load; the World Directory review confirmed the corrected Westport Rovers bio and the updated profile cards.
+
+Verification: `pnpm typecheck` and CRLF-aware `git diff --check` passed. The seeded world-catalogue scan found 0 numeric-coded names across 5,652 clubs. No test suite or deployment was run. The editable saved-stadium model remains procedural 3D and still needs more work to match the supplied photographic stadium standard.
+
+## 6 December continuation — AI matchweek development parity
+
+AI-controlled clubs now process weekly player development alongside the managed club. The AI pass applies player-specific training focus, age bands, coaching and academy quality, club training standards, facilities, professionalism and local pathway effects; seeded player-level randomness keeps growth reproducible. AI starters also build role familiarity. This closes a weekly development gap, but it is not evidence that the historical six-season unbeaten run is fixed.
+
+Verification: `pnpm exec tsx --test --test-name-pattern="AI clubs run deterministic weekly player training" src/lib/game.test.ts` passed (1 test), and `pnpm typecheck` passed. A full-world passive-season calibration was stopped at round 30/46 after extended runtime, before producing a final table. The TC-001 multi-season balance audit remains open. No deployment was made. The user-requested stadium image-quality redesign remains in progress.
+## 6 December continuation — club-ground match broadcast
+
+Live Match now opens on a photographic broadcast view with moving shirt numbers, surname labels and the ball mapped to the pitch. The backdrop profile follows the saved ground's scale, while club name, ground name, club colours, capacity and match-player positions come from the active save. A view switch keeps the editable saved 3D stadium available for its exact stand, roof and campus layout. The photo backdrop is an archetype matched to ground scale, not a render of the saved stadium architecture; the saved-ground 3D view remains the exact club model and still needs further art work to reach the supplied image quality.
+
+Verification: `pnpm typecheck` passed; the focused stadium-broadcast and live-simulation suite passed (9 tests); CRLF-aware `git diff --check` passed. Browser-level visual review is still outstanding because this environment denies access to the running localhost socket. No deployment was made.
+
+
+## 6 December continuation — unified visual system and club identity cleanup
+
+Applied the match-reference navy, steel and gold visual language across the start screen, application shell, navigation, date strip, information panels, forms, tabs, tables, clubhouse kit controls, tactics toolbar and match interface. Kept the stadium canvas and kit artwork surfaces intact so the shared palette does not replace their visual content. Club-label normalization now strips joined uppercase database-code suffixes as well as spaced numeric suffixes, and uses a readable region fallback when an older save has an opaque city code.
+
+Verification: `pnpm typecheck` passed; the seeded catalogue audit found 0 numeric names across 5,652 clubs; CRLF-aware `git diff --check` passed. The browser could not open `localhost:3000` (connection timed out), so the updated layout still needs screenshot review. No tests or deployment were run. Individual page layouts and stadium image fidelity remain active roadmap work.
+
+## 6 December continuation — squad visibility and clean table labels
+
+Fixed the first-team squad list layout so its player-card row sizes to its content instead of collapsing inside an auto-height page. Standings in the overview, newsroom and live-match table now resolve club names from their club IDs, avoiding stale code-like labels left in saved table rows. The shared navy, steel and gold page styling remains in place across information pages.
+
+Verification: `pnpm typecheck` and CRLF-aware `git diff --check` passed. I could not inspect a fresh browser screenshot because the local preview connection timed out; visual acceptance against the supplied reference remains open. No tests or deployment were run.
+
+## 6 December continuation — broadcast view connected to Live Match
+
+Connected the existing photoreal broadcast scenes to the actual Live Match screen and made that view the default. The scene follows the active club's ground scale, displays its ground and club identity, and uses the match's moving player numbers, surnames and ball position. Added a clear Broadcast / 3D club ground switch; the 3D option still renders the exact saved stadium design. This is a visual bridge while exact per-club photographic stadium rendering remains open.
+
+Verification: `pnpm typecheck` and `pnpm build` passed. No automated test suite, browser screenshot review or deployment was run in this continuation. Live-match simulation, crowd realism, responsive visual acceptance and the remaining #5 requirements remain open.
+
+## 6 December continuation — information-page system and legacy club labels
+
+Unified information-page headings, content cards, segmented tabs, tables, form controls and club-name rows around the match broadcast navy, steel and gold visual language. Kept the stadium canvas and page-specific kit artwork surfaces outside the shared page treatment. Corrected the legacy club-name detector so it compares opaque numeric/code suffixes against the original name; old saved league rows, fixture records and club-linked messages can now resolve those labels to their readable club names during career normalization.
+
+Verification: `pnpm typecheck`, the seeded club-name audit (5,652 clubs, 200 countries, 0 numeric-coded names), PostCSS parsing and CRLF-aware `git diff --check` passed. The local app started, but the in-app browser could not connect to the workspace preview, so screenshot review is still outstanding. Prior Next build attempts compiled and passed TypeScript before a Windows `EPERM`; the latest Webpack build and a single-worker retry fail while creating generated `.next` output directories. The existing Turbopack cache is held by another process, so I left it untouched. No tests or deployment were run. Individual page-fit review, stadium fidelity and remaining roadmap items are still open.
+
+## 6 December continuation — saved club aliases and information desk polish
+
+Club-name resolution now checks the saved career's own IDs, names and short labels before the current directory. Archived standings and their club selectors use this career-aware resolver, so older scoreboard keys such as `SABO68` cannot win over a readable name already stored in the save. An unmatched opaque key renders as a neutral label rather than leaking the key. The shared information-page treatment now also styles the top navigation and gives newsroom/archive panels content-led heights, consistent padding, constrained headings, responsive stacked columns and table overflow handling.
+
+Verification: earlier audit counts in this note are superseded. The latest seed audit reports 5,652 clubs across 200 countries, with 0 numeric names, 0 duplicate names and 0 names longer than five words. Its broad style-word heuristic flags 149 names for future editorial review. `pnpm typecheck`, PostCSS parsing and CRLF-aware `git diff --check` pass. The local preview timed out in the browser, so visual screenshot acceptance remains open. No deployment was made.
+
+## 6 December continuation — information-page hierarchy and numeric-label cleanup
+
+Refined shared page titles, section labels, cards, tables, focus states and controls to follow the navy, steel and gold match-reference language, with clearer hierarchy and word-safe text wrapping. The kit artwork panel remains explicitly outside the new shared card treatment. Legacy club-name cleanup now removes numeric fragments, and opaque short labels containing digits are rebuilt from the readable club and city names so old saves cannot show database codes such as `SABO68` as a team name.
+
+The world-club name generator now selects a readable city label when long city names would otherwise create oversized club names. Duplicate resolution uses accent-insensitive, punctuation-insensitive keys and bounded natural-language candidates rather than stacking a chain of regional qualifiers.
+
+Verification: the full seeded catalogue audit reports 5,652 clubs across 200 countries, 0 numeric names, 0 duplicate names and 0 names longer than five words. `pnpm typecheck`, PostCSS parsing and CRLF-aware `git diff --check` pass. Browser screenshot review and acceptance against the supplied visual reference remain open because the local preview timed out; no deployment was made.
+
+## 7 December 2026 continuation — shared visual system and master-tracker stages
+
+Added a final shared interface layer after the existing application stylesheet. It applies the match-reference navy, steel and gold treatment to the main shell, sidebar, page headings, content cards, forms, tables, buttons and focus states; the saved stadium scene and live pitch keep their own artwork. Long information pages remain content-led, so this pass does not compress every page into the match screen.
+
+Re-ran the seeded identity audit: 5,652 clubs across 200 countries, zero numeric-coded names, zero duplicates, zero names over five words and zero low-variety top flights. Existing-save display normalization also resolves legacy numeric/code labels by stable club ID. The owner-approved global naming quality review, actual legacy-save preview, competition-name inventory and name-collision/legal screening remain open; a clean seed scan is not proof those reviews are complete.
+
+Updated the canonical matrix to 1,032 atomic criteria, with separate implementation, focused-test, integration and playable-acceptance boxes, and added the latest approved issue #32 naming and competition requirements. The naming scan criterion is tested; the overall naming workstream remains in progress.
+
+Verification: `pnpm typecheck`, PostCSS parsing of `src/app/experience.css`, the seeded club-name audit, and CRLF-aware `git diff --check` passed. The local game server started on port 3032, but the in-app browser timed out at localhost and the local network address, so screenshot acceptance is still outstanding. No automated tests, full build or deployment were run.
+
+## 7 December continuation — saved-ground match layout
+
+Changed the Live Match default camera to the club's saved 3D stadium, with the photographic broadcast view kept as an optional alternate. The existing scene uses that club's saved stand tiers, roofs, seating colors, facilities and site geometry while the simulation supplies the live player markers. Rebuilt the desktop match layout so the venue and stats sit left, the saved ground fills the centre, match information occupies the right rail, pace and commentary sit under the pitch, and other fixtures stay in a bottom score rail. Restored the panel wrappers as grid items; flattening them with `display: contents` prevented the named centre and information areas from laying out reliably. Narrow screens use a stacked, scrollable layout.
+
+Verification: `pnpm typecheck`, PostCSS parsing of `src/app/experience.css` and CRLF-aware `git diff --check` passed. The dev server started, but local socket access is denied in the sandbox and the Windows browser capture returned `GetCursorPos failed: Access is denied (0x80070005)`, including on one recovery attempt. Visual screenshot acceptance remains outstanding. No automated tests, full build, Git push or deployment were run.
+
+## 7 December continuation — information pages and legacy club labels
+
+Added a shared information-page finish for the club, squad, competitions, recruitment and career screens: consistent page-title hierarchy, readable section headings, steel-blue cards, gold accents, calmer control styling and content-led spacing. The rules explicitly clear the old boxed-heading treatment and preserve natural page scrolling for long records instead of forcing them into compressed grids. The facilities preview now opens on the lower broadcast angle, scaled to keep the saved ground prominent while showing more of its exterior.
+
+Extended old-save club-name resolution to consult the legacy identity map when a club survives only as an obsolete code. Known legacy keys now render their readable club name; unresolved numeric keys fall back to a neutral label rather than appearing as part of the club name. Seeded catalogue audit remains clean: 5,652 clubs, 200 countries, no numeric names, duplicates or overlong names.
+
+Verification: `pnpm typecheck`, club-name audit, PostCSS parsing of both application stylesheets, CRLF-aware `git diff --check`, and a direct legacy-label check passed. A browser screenshot pass could not be completed in this environment, so visual acceptance across all individual pages and the supplied stadium/live-match reference remains open. No automated tests, full build, Git push or deployment were run.
+
+## 7 December continuation — information-page visual finish and ID-safe club labels
+
+Refined the shared management-page system with a clearer title scale, consistent section headers, aligned card surfaces, quieter table rules, and coordinated gold-accented controls. The rules preserve each workspace's own layout and keep long records readable instead of squeezing information into the match screen. Club directory lookups and saved-club recovery now normalize ID casing before resolving names, so legacy ID variants and numeric suffixes are kept out of visible club labels.
+
+Verification: `pnpm typecheck` passed. PostCSS parsed both application stylesheets. The seeded club catalogue contains 5,652 clubs across 200 countries, with 0 duplicate names, 0 numeric names, 0 names over five words and 0 low-variety top flights. Direct label checks resolve `SABO68` and `sabo68` to County Brierfield and `PIN158`/`pin158` to High Wycombe Wanderers; an arbitrary numeric suffix is stripped. CRLF-aware `git diff --check` passed for the edited source files. A current screenshot review remains unavailable because the sandbox blocks local preview sockets; visual acceptance against the supplied reference is still open. No automated tests, full build, Git push or deployment were run.
+
+## 8 December continuation — reference styling and compact club-code cleanup
+
+Reconciled the final information-page override with the supplied broadcast reference: navy and steel surfaces, brass active states, consistent control colors, readable line wrapping and full-width table handling. The rules preserve the kit artwork and stadium canvas, and let long newsroom, archive, squad and recruitment content flow without fixed-height clipping. Legacy compact alphanumeric labels such as `WES163V` are now identified before digit cleanup and replaced from the club's saved city/identity, instead of leaking a partial database key into screens.
+
+The Live Match camera framing now clears the saved near-side stand geometry while retaining the saved home stadium as the scene source. This remains a camera/layout adjustment; the scene's procedural geometry is not yet at the supplied photographic quality standard.
+
+Verification: `pnpm typecheck` passed. A new local visual screenshot review was not available, so the design is not marked visually accepted; no automated tests, deployment or publish were run.
+
+## 8 December continuation — shared information-page design and legacy club IDs
+
+Extended the navy, steel and gold design treatment across shared information-page cards, tables, headings and controls, while leaving the stadium scene and live-match canvas on their own visual systems. Repaired an older-save edge case where generated numeric tails on a club ID could prevent the interface from recovering the club's seeded name; readable club identity now resolves only when the remaining ID is an exact directory match. The seeded catalogue still contains 5,652 clubs across 200 countries with no numeric names, duplicate names or overlong labels.
+
+Verification: `pnpm typecheck`, the club-name audit and PostCSS parsing of both application stylesheets passed. Browser screenshot review remains unavailable, so this styling pass is not marked visually accepted; the stadium and match visuals remain short of the supplied reference. No automated tests, full build, Git push or deployment were run.
+
+## 8 December continuation — match information desk and readable club labels
+
+Refined the Live Match information rail to use the supplied broadcast palette and hierarchy across venue details, match statistics, tactics, the provisional table, player ratings, commentary, touchline actions and the live-score strip. Applied the shared card treatment to ownership, vacancy, staff and loan information so supporting panels read as one interface. The owner's portfolio, manager job search/interview, loan destinations and staff directory now resolve old club labels through their stable club IDs before displaying them.
+
+Verification: `pnpm typecheck`, PostCSS parsing of both application stylesheets and CRLF-aware `git diff --check` passed. No browser screenshot review was available, so the styling and stadium visual quality remain unaccepted against the supplied image. No automated tests, full build, Git push or deployment were run.
+
+## 8 December continuation — global interface finish and numeric name cleanup
+
+Unified the information pages, Club Facilities controls and career setup screen around the reference's deep navy, steel and brass palette. Page and card headings now wrap instead of colliding, table headings and rows have clearer contrast, and workspace tabs use consistent inactive and selected states. The stadium canvas itself remains rendered from the selected club's saved stadium; only the surrounding controls and panels receive the broadcast styling. Club display-name normalization now removes numeric database fragments even when they were embedded in a saved name, while keeping the readable words and resolving known clubs through their stable IDs.
+
+Verification: `pnpm typecheck`, PostCSS parsing of both application stylesheets and CRLF-aware `git diff --check` passed after this change. Browser screenshot review is unavailable in this environment, so the visual result is not marked accepted against the supplied reference. No automated tests or full production build were run. A Vercel preview deployment was requested and remains pending verification of the connected project and deployment tools.

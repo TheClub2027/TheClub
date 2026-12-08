@@ -46,16 +46,16 @@ export type ClubSeed = {
 };
 
 const LEGACY_SEEDS: ClubSeed[] = [
-  { name: "Sunderland Wear", short: "NPA", city: "Sunderland", reputation: 76, colors: ["#13a38a", "#f2f5f3"], capacity: 55_000, leagueId: "premier", region: "North Coast" },
-  { name: "Royal Reading", short: "HLC", city: "Reading", reputation: 73, colors: ["#293b73", "#d3b564"], capacity: 47_500, leagueId: "premier", region: "South East" },
-  { name: "Stoke-on-Trent Clayworks", short: "KHF", city: "Stoke-on-Trent", reputation: 70, colors: ["#c94b43", "#f4eee6"], capacity: 40_000, leagueId: "premier", region: "East Midlands" },
-  { name: "York Guild", short: "EMT", city: "York", reputation: 68, colors: ["#176e9e", "#e9f0f4"], capacity: 34_000, leagueId: "premier", region: "East Anglia" },
-  { name: "Northampton Lace", short: "BRK", city: "Northampton", reputation: 66, colors: ["#cf6c35", "#f6f1e8"], capacity: 29_000, leagueId: "championship", region: "West Midlands" },
-  { name: "Blackpool Promenade", short: "ALR", city: "Blackpool", reputation: 64, colors: ["#514383", "#f0e7ad"], capacity: 25_000, leagueId: "championship", region: "North West" },
+  { name: "Sunderland Wearside", short: "NPA", city: "Sunderland", reputation: 76, colors: ["#13a38a", "#f2f5f3"], capacity: 55_000, leagueId: "premier", region: "North Coast" },
+  { name: "Reading Vale", short: "HLC", city: "Reading", reputation: 73, colors: ["#293b73", "#d3b564"], capacity: 47_500, leagueId: "premier", region: "South East" },
+  { name: "Stoke-on-Trent Athletic", short: "KHF", city: "Stoke-on-Trent", reputation: 70, colors: ["#c94b43", "#f4eee6"], capacity: 40_000, leagueId: "premier", region: "East Midlands" },
+  { name: "York Minster", short: "EMT", city: "York", reputation: 68, colors: ["#176e9e", "#e9f0f4"], capacity: 34_000, leagueId: "premier", region: "East Anglia" },
+  { name: "Northampton Borough", short: "BRK", city: "Northampton", reputation: 66, colors: ["#cf6c35", "#f6f1e8"], capacity: 29_000, leagueId: "championship", region: "West Midlands" },
+  { name: "Blackpool Seafront", short: "ALR", city: "Blackpool", reputation: 64, colors: ["#514383", "#f0e7ad"], capacity: 25_000, leagueId: "championship", region: "North West" },
   { name: "Plymouth Sound", short: "WPR", city: "Plymouth", reputation: 62, colors: ["#12a389", "#eef5f2"], capacity: 19_000, leagueId: "league-one", region: "South West" },
-  { name: "Huddersfield Loom", short: "CDV", city: "Huddersfield", reputation: 60, colors: ["#728e41", "#e8e7d5"], capacity: 16_000, leagueId: "league-one", region: "Yorkshire" },
+  { name: "Huddersfield Vale", short: "CDV", city: "Huddersfield", reputation: 60, colors: ["#728e41", "#e8e7d5"], capacity: 16_000, leagueId: "league-one", region: "Yorkshire" },
   { name: "The Manchester Exchange", short: "MCA", city: "Manchester", reputation: 72, colors: ["#b33b43", "#d8b647"], capacity: 24_600, leagueId: "league-two", region: "North West" },
-  { name: "Birmingham Engine Works", short: "RCB", city: "Birmingham", reputation: 68, colors: ["#762d3b", "#e9e3d9"], capacity: 20_000, leagueId: "league-two", region: "South East" },
+  { name: "Birmingham Borough", short: "RCB", city: "Birmingham", reputation: 68, colors: ["#762d3b", "#e9e3d9"], capacity: 20_000, leagueId: "league-two", region: "South East" },
   { name: "Wickford Vale", short: "WKV", city: "Wickford", reputation: 54, colors: ["#37636e", "#efe9dc"], capacity: 9_000, leagueId: "national", region: "South Coast" },
   { name: "London Docklands", short: "SBU", city: "London", reputation: 52, colors: ["#d79837", "#263a4d"], capacity: 8_000, leagueId: "national-south", region: "South East" },
 ];
@@ -83,28 +83,17 @@ const STABLE_ID_ROOTS: Record<LeagueId, string[]> = {
 };
 
 const SUFFIXES: Record<string, string[]> = {
-  north: ["Foundry", "Marliners", "Steelworks", "Colliery", "Railworks", "Forge", "Beacon", "Tide", "Crows", "Mills", "Quays", "Crag", "Pioneers", "Mettle", "Signal", "Miners"],
-  south: ["Harbourlights", "Downs", "Chalk", "Seafarers", "Greenway", "Spitfire", "Marsh", "Tide", "Phoenix", "Compass", "Harriers", "Lancers", "Beacon", "Pilot", "Dockers", "Spires"],
-  midlands: ["Foundry", "Forges", "Engineers", "Canalmen", "Kiln", "Mettle", "Railworks", "Mills", "Ravens", "Ironworks", "Quarry", "Copperworks", "Weavers", "Founders", "Crown", "Pottery"],
-  london: ["Metropolitan", "Thameside", "Docklands", "Signal", "Aviators", "Crossways", "Railworks", "Lancers", "Marshlight", "Foundry", "Pioneers", "Harbour", "Vanguard", "Canalmen", "Civic", "Comets"],
-  east: ["Sailmakers", "Estuary", "Mariners", "Beacon", "Windmill", "Lowlands", "Harbourlight", "Mills", "Saltworks", "Shipwrights", "Tide", "Seafarers", "Fenland", "Compass", "Weavers", "Coastguard"],
-  west: ["Seafarers", "Railworks", "Harbourlight", "Quarry", "Marliners", "Marsh", "Foundry", "Copperworks", "Beacon", "Shipwrights", "Tide", "Mills", "Weavers", "Forges", "Dockers", "Lighthouse"],
+  north: ["Rovers", "Albion", "Athletic", "Town", "United", "Rangers", "Wanderers", "County", "Vale", "Borough", "City", "Mariners", "Pioneers", "Heath", "Cross", "Park"],
+  south: ["Town", "Rovers", "Athletic", "Albion", "Wanderers", "United", "Vale", "County", "Rangers", "Borough", "City", "Harriers", "Downs", "Coast", "Thames", "Spires"],
+  midlands: ["Athletic", "Rovers", "Town", "Albion", "United", "Rangers", "Wanderers", "County", "Vale", "Borough", "City", "Pioneers", "Heath", "Cross", "Park", "Bridge"],
+  london: ["Athletic", "Rovers", "Town", "Albion", "United", "Rangers", "Wanderers", "County", "Vale", "Borough", "City", "Pioneers", "Comets", "Vanguard", "Heath", "Cross"],
+  east: ["Athletic", "Rovers", "Town", "Albion", "United", "Rangers", "Wanderers", "County", "Vale", "Borough", "City", "Mariners", "Estuary", "Fenland", "Beacon", "Coast"],
+  west: ["Athletic", "Rovers", "Town", "Albion", "United", "Rangers", "Wanderers", "County", "Vale", "Borough", "City", "Mariners", "Harriers", "Moor", "Heath", "Bridge"],
 };
 
 const ENGLISH_NAME_FORMS = [
   "{city} {suffix}",
-  "{city} {suffix}",
-  "{city} {suffix}",
-  "{city} {suffix}",
-  "{city} {suffix}",
-  "{city} {suffix}",
-  "The {city} {suffix}",
-  "{city} & District {suffix}",
   "{suffix} {city}",
-  "{city} {suffix} FC",
-  "Sporting Club {city} {suffix}",
-  "Association of {city} {suffix}",
-  "{suffix} of {city}",
 ];
 
 function englishClubName(city: string, suffix: string, index: number, leagueIndex: number) {
@@ -183,7 +172,15 @@ function makeClubSeeds(): ClubSeed[] {
         const proposed = root;
         if (!usedCities.has(proposed.toLowerCase())) { city = proposed; break; }
       }
-      if (!city) city = `${roots[index % roots.length]} ${index + 1}`;
+      if (!city) {
+        const root = roots[index % roots.length] ?? "Market Town";
+        const localities = ["North", "Riverside", "Moor", "Vale", "Heath", "Quay", "Park", "Hill", "Bridge", "Coast", "Market", "End"];
+        for (let offset = 0; offset < localities.length; offset += 1) {
+          const candidate = `${root} ${localities[(index + leagueIndex + offset) % localities.length]}`;
+          if (!usedCities.has(candidate.toLowerCase())) { city = candidate; break; }
+        }
+        if (!city) city = `${root} Riverside`;
+      }
       usedCities.add(city.toLowerCase());
       const region = regionFor(league.id, generatedIndex, city);
       const styleKey = styleFor(region);

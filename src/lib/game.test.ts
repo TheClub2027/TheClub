@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { StaffMember } from "./world-staff-database";
 import {
+  type Career,
   type AIClubTactics,
   type FootballStyle,
   type LiveMatchAction,
@@ -13,6 +14,7 @@ import {
   addCalendarDays,
   advanceCareerDays,
   advanceCareerCalendarDay,
+  advanceTransferDeadline,
   advanceToNextCalendarEvent,
   appointClubCaptain,
   appointViceCaptain,
@@ -45,6 +47,7 @@ import {
   getAreaScoutingDuration,
   getAreaScoutingLeadLimit,
   getAreaScoutingRegionalExpertise,
+  getNextTransferDeadline,
   getJobInterviewQuestions,
   getManagerJobVacancies,
   startJobInterview,
@@ -114,6 +117,7 @@ import {
   getUnreadManagerInboxCount,
   markAllManagerInboxRead,
   markManagerInboxRead,
+  setManagerInboxDelegation,
   respondToPressConference,
   resolveClubTransferBid,
   makeManagerPromise,
@@ -138,6 +142,7 @@ import {
   getLeagueSeasonHistory,
   getClubSeasonDocumentary,
   getClub,
+  getReadableClubLabel,
   getClubMatchStrength,
   getMatchFormationPoints,
   getMatchShapeReadiness,
@@ -145,7 +150,10 @@ import {
   getAIManagerStartingXI,
   getCurrentLeague,
   getActivePlayerLoans,
+  getPlayerLoanMonitoringReport,
   getLoanDestinationOptions,
+  exercisePlayerLoanPurchaseOption,
+  simulateAIDomesticYouthLoans,
   hireStaff,
   releaseStaff,
   getSeasonWeekCount,
@@ -167,6 +175,7 @@ import {
   getCoachPositionConversionRecommendation,
   getPositionConversionPlayerFeedback,
   runAIPositionDevelopmentWeek,
+  runAIPlayerTrainingWeek,
   getPlayerFootProfile,
   getPlayerTrainingOptions,
   setPlayerPositionPreference,
@@ -229,7 +238,7 @@ import { calculatePlayerMarketValue } from "./player-economy";
 import { ENGLISH_CLUB_SEEDS, ENGLISH_LEAGUES, leagueDefinition } from "./league-pyramid";
 import { HISTORICAL_REGIONAL_LEAGUES, getPreCareerContinentalHistory, getPreCareerCountryHistory, getPreCareerCupHistory, type HistoricalPlayerSeasonStat } from "./historical-football";
 import { deriveLeagueSeasonRecordBook } from "./league-records";
-import { WORLD_CITY_NAMES_BY_COUNTRY, WORLD_COUNTRIES, WORLD_CLUB_COUNT, WORLD_CLUB_SEEDS, WORLD_LEAGUES } from "./world-leagues";
+import { WORLD_CITY_NAMES_BY_COUNTRY, WORLD_COUNTRIES, WORLD_CLUB_COUNT, WORLD_CLUB_SEEDS, WORLD_LEAGUES, worldClubCityAnchor } from "./world-leagues";
 import { simulateBackgroundWorldSeason, simulateWorldCountrySeason } from "./world-season-simulation";
 import { createPlayerPortraitRegistry, getPlayerFace, getPlayerPhotoPortrait, getPlayerPhotoPortraitPoolSize, isPlayerPortraitUnlocked } from "./player-faces";
 import { getNewsStoryPlayerIds } from "./news-entities";
@@ -1089,12 +1098,15 @@ test("manager inbox delivers match briefings, press decisions and actionable tra
   const buyer = career.clubs.filter((club) => club.id !== seller.id).sort((first, second) => second.balance - first.balance)[0];
   const offerId = "test-incoming-bid";
   career.incomingTransferOffers = [{ id: offerId, playerId: target.id, bidderClubId: buyer.id, fee: 100_000, date: career.calendarDate, expiresDate: addCalendarDays(career.calendarDate, 5), season: career.season, round: career.round, status: "Pending" }];
+  career.deadlineDay = { date: career.calendarDate, minute: 20 * 60, closed: false, events: [{ id: `deadline-incoming:${offerId}`, minute: 20 * 60, status: "Offer", headline: "Formal bid arrives", body: "Resolve this bid." }] };
   const bidMessage = getManagerInbox(career).find((message) => message.id === `transfer-bid:${offerId}`);
   assert.ok(bidMessage, "a formal approach should have an inbox decision");
   assert.deepEqual(bidMessage.references?.map((reference) => reference.kind), ["player", "club"], "transfer messages link directly to the player and bidding club");
   const sold = resolveClubTransferBid(career, offerId, "Accept");
   assert.equal(sold.players.find((player) => player.id === target.id)?.clubId, buyer.id);
   assert.equal(sold.incomingTransferOffers?.[0].status, "Accepted");
+  assert.equal(sold.deadlineDay?.events[0].status, "Completed", "accepting the bid updates its saved deadline wire row");
+  assert.ok(sold.deadlineDay?.events[0].headline.includes("completes a move"));
   assert.ok(getClub(sold).balance >= seller.balance + 100_000);
   assert.ok(sold.transferHistory?.some((record) => record.id === offerId));
 
@@ -1109,8 +1121,11 @@ test("manager inbox delivers match briefings, press decisions and actionable tra
   assert.equal(pausedDay.event, "inbox");
   assert.equal(pausedDay.advancedDays, 0);
   assert.equal(pausedDay.career, windowMatch, "the calendar must stop until the bid is resolved");
+  windowMatch.deadlineDay = { date: windowOffer.date, minute: 20 * 60, closed: false, events: [{ id: `deadline-incoming:${windowOffer.id}`, minute: 20 * 60, status: "Offer", headline: "Formal bid arrives", body: "Resolve this bid." }] };
   const rejected = resolveClubTransferBid(windowMatch, windowOffer.id, "Reject");
   assert.equal(rejected.incomingTransferOffers?.[0].status, "Rejected");
+  assert.equal(rejected.deadlineDay?.events[0].status, "Failed", "rejecting the bid leaves a truthful failure state in the deadline wire");
+  assert.ok(rejected.deadlineDay?.events[0].headline.includes("Bid rejected"));
   assert.equal(advanceCareerCalendarDay(rejected).advancedDays, 1, "the calendar resumes once the manager makes a decision");
 });
 
@@ -1354,7 +1369,7 @@ test("named career branches preserve an independent snapshot and record their ti
   assert.equal(nested.timelineOrigin?.careerId, branch.id, "a nested branch records its immediate parent");
   assert.equal(branchCareerTimeline(source, "   "), null, "blank names are rejected");
   const restored = normalizeCareer(JSON.parse(JSON.stringify(branch)) as typeof branch);
-  assert.equal(restored.schemaVersion, 52);
+  assert.equal(restored.schemaVersion, 54);
   assert.equal(restored.saveName, "The Rebuild");
   assert.deepEqual(restored.timelineOrigin, branch.timelineOrigin);
   const branchSummary = summarizeCareerSave(restored, "2026-11-23T12:00:00.000Z");
@@ -1373,7 +1388,7 @@ test("the global world has playable national leagues, unique clubs and deep play
   assert.ok(WORLD_LEAGUES.filter((league) => league.tier === 2).every((league) => league.promotionPlaces === 2 && league.automaticPromotion === 2));
   assert.ok(WORLD_LEAGUES.every((league) => WORLD_CITY_NAMES_BY_COUNTRY[league.country]?.length > 0));
   assert.ok(WORLD_CLUB_SEEDS.every((club) => WORLD_CITY_NAMES_BY_COUNTRY[club.country]?.includes(club.city)));
-  assert.ok(WORLD_CLUB_SEEDS.every((club) => club.name.includes(club.city)));
+  assert.ok(WORLD_CLUB_SEEDS.every((club) => club.name.includes(club.city) || club.name.includes(worldClubCityAnchor(club.city))), "club names retain the full city or a recognizable city anchor");
   assert.equal(new Set(WORLD_CLUB_SEEDS.map((club) => club.short)).size, WORLD_CLUB_SEEDS.length);
   assert.equal(new Set(WORLD_CLUB_SEEDS.map((club) => club.name)).size, WORLD_CLUB_SEEDS.length);
   assert.equal(WORLD_LEAGUES.find((league) => league.country === "Spain")?.clubs, 20);
@@ -1395,8 +1410,12 @@ test("the global world has playable national leagues, unique clubs and deep play
   }
   assert.ok(WORLD_CLUB_SEEDS.some((club) => club.country === "Spain" && club.city === "Sevilla"));
   assert.ok(WORLD_CLUB_SEEDS.some((club) => club.country === "France" && club.city === "Paris"));
-  assert.ok(WORLD_CLUB_SEEDS.some((club) => club.country === "Spain" && club.name === "Sevilla Puerta del Sur"));
+  assert.ok(WORLD_CLUB_SEEDS.some((club) => club.country === "Spain" && club.name === "Sevilla Vega"));
   assert.ok(WORLD_CLUB_SEEDS.some((club) => club.country === "France" && club.name === "Paris Union"));
+  const seededClubNames = [...ENGLISH_CLUB_SEEDS, ...WORLD_CLUB_SEEDS].map((club) => club.name.normalize("NFKD").toLocaleLowerCase("en").replace(/[^\p{L}\p{N}]+/gu, " ").trim());
+  assert.equal(new Set(seededClubNames).size, seededClubNames.length, "default club identities are unique across the full world database");
+  assert.ok([...ENGLISH_CLUB_SEEDS, ...WORLD_CLUB_SEEDS].every((club) => club.name.trim().split(/\s+/).length <= 5), "seeded club identities remain short enough for tables and scoreboards");
+  assert.equal(new Set([...ENGLISH_CLUB_SEEDS, ...WORLD_CLUB_SEEDS].map((club) => club.country ?? "England")).size, WORLD_COUNTRIES.length, "the seeded catalogue covers all represented countries");
   for (const city of ["Lille", "Lyon", "Nantes"]) {
     const cityClubs = WORLD_CLUB_SEEDS.filter((club) => club.country === "France" && club.city === city);
     assert.ok(cityClubs.length >= 3, `${city} should support several distinct clubs across the two divisions`);
@@ -1415,6 +1434,7 @@ test("the global world has playable national leagues, unique clubs and deep play
   assert.ok(WORLD_CLUB_SEEDS.every((club) => !club.name.endsWith(` ${club.country}`) || club.city.endsWith(club.country)), "duplicate names should use a local football identity, except where the city itself contains the country name");
   assert.ok(WORLD_CLUB_SEEDS.some((club) => club.country === "Japan" && /Tokyo (Kuroshio|Akatsuki|Aozora|Kintsugi|Raiden|Yamabiko|Shinkai|Hinode|Kazanami|Tenku|Asahi|Sazanami)/.test(club.name)));
   assert.ok(WORLD_CLUB_SEEDS.some((club) => club.country === "Japan" && club.city === "Tokyo"));
+  assert.ok(WORLD_CLUB_SEEDS.some((club) => club.country === "Nauru" && club.city === "Yaren"));
   const squadDepth = getWorldSquadDepth();
   assert.equal(squadDepth.clubs, ENGLISH_CLUB_SEEDS.length + WORLD_CLUB_SEEDS.length);
   assert.ok(squadDepth.firstTeamMinimum >= 18);
@@ -1424,6 +1444,92 @@ test("the global world has playable national leagues, unique clubs and deep play
   assert.equal(names.size, WORLD_PLAYER_COUNT);
   assert.ok(WORLD_CLUB_SEEDS.every((club) => WORLD_LEAGUES.some((league) => league.id === club.leagueId && league.country === club.country)));
   assert.ok(STAFF_ROLES.includes("First-Team Manager"));
+});
+
+test("club names and badge labels stay readable across the world and old careers", () => {
+  assert.ok(CLUB_OPTIONS.every((club) => !/\d/.test(club.name)), "club names must not expose database numbers");
+  assert.ok(CLUB_OPTIONS.every((club) => !/\d/.test(club.shortName)), "badge labels must not expose database numbers");
+  assert.ok(CLUB_OPTIONS.every((club) => !/\b(?:of|the|and|on|upon|in|at|by|to|under|over|de|del|la|le|el)$/i.test(club.shortName)), "badge labels must not end on a clipped place-name connector");
+
+  const retiredIndustrialLabels = /\b(?:Clayworks|Windmill|Forges|Engine Works|Lace|Loom|Promenade)\b/i;
+  assert.ok(ENGLISH_CLUB_SEEDS.every((club) => !retiredIndustrialLabels.test(club.name)), "seeded English club names should not use the old random industrial labels");
+  assert.ok(ENGLISH_CLUB_SEEDS.some((club) => club.city === "Stoke-on-Trent" && club.name === "Stoke-on-Trent Athletic"));
+  assert.ok(ENGLISH_CLUB_SEEDS.some((club) => club.city === "Birmingham" && club.name === "Birmingham Borough"));
+
+  const migratedCareer = createCareer("Saved Name", "WPR");
+  const formerDefault = migratedCareer.clubs.find((club) => club.id === "KHF")!;
+  formerDefault.name = "Stoke-on-Trent Clayworks";
+  const renamedByPlayer = migratedCareer.clubs.find((club) => club.id === "NPA")!;
+  renamedByPlayer.name = "Wearside Community Club";
+  migratedCareer.news.unshift({
+    id: "old-default-club-name",
+    date: "Today",
+    headline: "Stoke-on-Trent Clayworks announce a new captain",
+    body: "The board confirmed the appointment this morning.",
+    type: "club",
+    relatedClubIds: ["KHF"],
+  });
+  const migratedNames = normalizeCareer(migratedCareer);
+  assert.equal(getClub(migratedNames, "KHF").name, "Stoke-on-Trent Athletic", "an old generated default migrates to its current identity");
+  assert.equal(getClub(migratedNames, "NPA").name, "Wearside Community Club", "a player-edited club identity is preserved");
+  assert.match(migratedNames.news[0]?.headline ?? "", /Stoke-on-Trent Athletic/, "saved articles follow the renamed default club");
+
+  const career = createCareer("Name Check", "WPR");
+  const savedClub = career.clubs.find((club) => club.id === "WPR")!;
+  savedClub.name = "Newcastle upon Tyne Windmill";
+  savedClub.shortName = "Newcastle upon";
+  savedClub.city = "Newcastle upon Tyne";
+  assert.equal(getClub(career, "WPR").shortName, "Newcastle Windmill", "existing careers should repair clipped labels in place");
+
+  savedClub.name = "Plymouth Sound WPR206";
+  savedClub.shortName = "WPR206";
+  const savedPlayer = career.players.find((player) => player.clubId === "WPR" && player.age >= 16)!;
+  savedPlayer.clubHistory = [{ clubId: "WPR", clubName: savedClub.name, country: "England", fromSeason: 1, toSeason: null, squadLevel: "First team", appearances: 0, goals: 0, assists: 0, cleanSheets: 0 }];
+  career.history = [{ season: career.season, club: savedClub.name, clubId: "WPR", leagueId: savedClub.leagueId, position: 1, points: 0, wins: 0 }];
+  career.transferHistory = [{ id: "legacy-label-check", season: career.season, playerId: savedPlayer.id, playerName: savedPlayer.name, fromClubId: "WPR", fromClubName: savedClub.name, toClubId: "WPR", toClubName: savedClub.name, fee: 0, date: "Today" }];
+  career.news.unshift({ id: "legacy-coded-club-story", date: "Today", headline: `A new chapter for ${savedClub.name}`, body: `${savedClub.name} have confirmed their plans for the season.`, type: "club", relatedClubIds: ["WPR"] });
+  const normalized = normalizeCareer(career);
+  assert.equal(getClub(normalized, "WPR").name, "Plymouth Sound", "legacy club names lose their internal numeric suffix");
+  assert.equal(normalized.players.find((player) => player.id === savedPlayer.id)?.clubHistory?.[0]?.clubName, "Plymouth Sound", "old player histories point to the readable club name");
+  assert.equal(normalized.history[0]?.club, "Plymouth Sound", "archived club records point to the readable club name");
+  assert.equal(normalized.transferHistory?.[0]?.fromClubName, "Plymouth Sound", "transfer records repair coded club labels");
+  assert.match(normalized.news[0]?.headline ?? "", /Plymouth Sound/);
+  assert.doesNotMatch(`${normalized.news[0]?.headline} ${normalized.news[0]?.body}`, /\d/);
+
+  const concatenatedLegacy = structuredClone(normalized);
+  const concatenatedClub = concatenatedLegacy.clubs.find((club) => club.id === "WPR")!;
+  concatenatedClub.name = "PlymouthSound206";
+  concatenatedClub.shortName = "PlymouthSound206";
+  assert.equal(getClub(normalizeCareer(concatenatedLegacy), "WPR").name, "Plymouth Sound", "legacy identifiers joined directly to club names are repaired too");
+
+  const codedSuffixCareer = structuredClone(normalized);
+  const codedSuffixClub = codedSuffixCareer.clubs.find((club) => club.id === "WPR")!;
+  codedSuffixClub.name = "Plymouth Sound WPR";
+  codedSuffixClub.shortName = "Plymouth Sound WPR";
+  assert.equal(getClub(normalizeCareer(codedSuffixCareer), "WPR").name, "Plymouth Sound", "legacy saved labels drop a separated internal club code");
+  codedSuffixClub.name = "PlymouthSoundWPR";
+  assert.equal(getClub(normalizeCareer(codedSuffixCareer), "WPR").name, "Plymouth Sound", "legacy saved labels drop a joined internal club code");
+
+  const opaqueNameCareer = structuredClone(normalized);
+  const opaqueNameClub = opaqueNameCareer.clubs.find((club) => club.id === "WPR")!;
+  opaqueNameClub.name = "PIN158";
+  assert.equal(getClub(normalizeCareer(opaqueNameCareer), "WPR").name, "Plymouth Sound", "opaque migrated club codes resolve back to the known club identity");
+
+  const alphaCodeCareer = structuredClone(normalized);
+  const alphaCodeClub = alphaCodeCareer.clubs.find((club) => club.id === "WPR")!;
+  alphaCodeClub.name = "WKV";
+  alphaCodeClub.shortName = "SABO68";
+  assert.equal(getClub(alphaCodeCareer, "WPR").name, "Plymouth Sound", "unrelated uppercase fixture keys never become club names");
+  assert.equal(getClub(alphaCodeCareer, "WPR").shortName, "Plymouth Sound", "numeric fixture keys never become badge labels");
+});
+
+test("legacy scoreboard codes resolve to readable club identities", () => {
+  const career = createCareer("Jordan Ellis", "WPR");
+  const seededClub = CLUB_OPTIONS.find((club) => club.id.includes("0") && !club.id.includes("O"));
+  assert.ok(seededClub, "the catalogue includes numeric stable IDs to exercise old scoreboard labels");
+  const oldLabel = seededClub.id.replace("0", "O");
+  assert.equal(getClub(career, oldLabel).id, seededClub.id);
+  assert.equal(getReadableClubLabel(career, oldLabel), getClub(career, seededClub.id).name);
 });
 
 test("inactive world leagues play complete seasons and keep promotion routes between years", () => {
@@ -1824,6 +1930,25 @@ test("TC-002: 10,000 seeded matches measure home edge, tactical counters, favour
 test("TC-001 foundation: identical team and tactical inputs keep equal baseline strength and deterministic replays", () => {
   const managed = createCareer("TC-001 parity check", "ASH118");
   const aiManaged = structuredClone(managed);
+  const parityFixture = managed.fixtures.find((fixture) => fixture.round === 1 && [fixture.homeClubId, fixture.awayClubId].includes(managed.clubId));
+  assert.ok(parityFixture, "the selected club must have a first-round league fixture");
+  const parityFixtureId: string = parityFixture.id;
+  const participatingClubs = new Set([parityFixture.homeClubId, parityFixture.awayClubId]);
+  const fixturePlayers = managed.players.filter((player) => player.clubId && participatingClubs.has(player.clubId));
+  assert.ok(fixturePlayers.length >= 22, "both clubs need full squads for the parity replay");
+  const nonParticipant = managed.players.find((player) => player.clubId && !participatingClubs.has(player.clubId));
+  assert.ok(nonParticipant, "the full world includes players outside this fixture");
+  nonParticipant.injury = "calibration knock";
+  nonParticipant.injuryWeeksRemaining = 3;
+  nonParticipant.condition = 41;
+  nonParticipant.suspensionMatchesRemaining = 2;
+  const fixtureAndControlPlayers = [...fixturePlayers, nonParticipant];
+  managed.players = fixtureAndControlPlayers;
+  aiManaged.players = structuredClone(fixtureAndControlPlayers);
+  // The parity invariant concerns this fixture only; keeping the unrelated 200,000-player
+  // database and every other league match in each replay made this regression prohibitively slow.
+  managed.fixtures = [structuredClone(parityFixture)];
+  aiManaged.fixtures = [structuredClone(parityFixture)];
   aiManaged.unemployed = true;
   const aiClub = aiManaged.clubs.find((club) => club.id === aiManaged.clubId)!;
   aiClub.aiTactics = {
@@ -1854,10 +1979,16 @@ test("TC-001 foundation: identical team and tactical inputs keep equal baseline 
     const managedReplay = playMatchday(structuredClone(managed), seed);
     const aiResult = playMatchday(structuredClone(aiManaged), seed);
     const aiReplay = playMatchday(structuredClone(aiManaged), seed);
-    const managedFixture = managedResult.fixtures.find((fixture) => fixture.round === 1 && [fixture.homeClubId, fixture.awayClubId].includes(managed.clubId))!;
-    const managedReplayFixture = managedReplay.fixtures.find((fixture) => fixture.id === managedFixture.id)!;
-    const aiFixture = aiResult.fixtures.find((fixture) => fixture.id === managedFixture.id)!;
-    const aiReplayFixture = aiReplay.fixtures.find((fixture) => fixture.id === managedFixture.id)!;
+    const managedFixture: Career["fixtures"][number] = managedResult.fixtures.find((fixture) => fixture.id === parityFixtureId)!;
+    const managedReplayFixture: Career["fixtures"][number] = managedReplay.fixtures.find((fixture) => fixture.id === parityFixtureId)!;
+    const aiFixture: Career["fixtures"][number] = aiResult.fixtures.find((fixture) => fixture.id === parityFixtureId)!;
+    const aiReplayFixture: Career["fixtures"][number] = aiReplay.fixtures.find((fixture) => fixture.id === parityFixtureId)!;
+    if (seed === 1_442_001) {
+      const recoveredWorldPlayer: Career["players"][number] = managedResult.players.find((player) => player.id === nonParticipant.id)!;
+      assert.equal(recoveredWorldPlayer.injuryWeeksRemaining, 2, "injury weeks advance globally when a different league fixture is simulated");
+      assert.equal(recoveredWorldPlayer.condition, 41, "a non-playing club does not receive matchday recovery");
+      assert.equal(recoveredWorldPlayer.suspensionMatchesRemaining, 2, "a non-playing club does not serve a match suspension");
+    }
     assert.deepEqual(
       [managedFixture.homeGoals, managedFixture.awayGoals],
       [managedReplayFixture.homeGoals, managedReplayFixture.awayGoals],
@@ -2452,7 +2583,7 @@ test("career migration removes mentorship links to staff who are no longer at th
   assert.equal(migratedApprentice.mentorStaffId, undefined);
   assert.equal(migratedApprentice.mentorshipProgress, undefined);
   assert.equal(migratedApprentice.mentorshipIdea, undefined);
-  assert.equal(restored.schemaVersion, 52);
+  assert.equal(restored.schemaVersion, 54);
 });
 
 test("all generated world player portraits have their own render identity", () => {
@@ -2582,7 +2713,7 @@ test("academy intake can carry a senior player's football family into a saved yo
   const restoredParent = savedAndLoaded.players.find((player) => player.id === parent.id)!;
   assert.equal(restoredChild.parentPlayerId, parent.id);
   assert.ok(restoredParent.childrenPlayerIds?.includes(restoredChild.id), "the parent and academy player remain linked after save migration");
-  assert.equal(savedAndLoaded.schemaVersion, 52);
+  assert.equal(savedAndLoaded.schemaVersion, 54);
 });
 
 test("currency and pitch-unit settings change the displayed values", () => {
@@ -3624,7 +3755,7 @@ test("supporter generations grow locally and move young fans into the regular cr
   assert.ok(groups.heritage.averageAge > 64, "the older supporter cohort ages with the calendar");
   const restored = normalizeCareer(JSON.parse(JSON.stringify(next)) as typeof next);
   assert.deepEqual(getClub(restored).supporterGroups, evolved.supporterGroups, "fan cohorts and aging survive career saves");
-  assert.equal(restored.schemaVersion, 52);
+  assert.equal(restored.schemaVersion, 54);
 });
 
 test("legacy saves receive a seeded supporter base and sustainable ticket price", () => {
@@ -3686,7 +3817,7 @@ test("ownership careers begin with a priced controlling stake and separate capit
   assert.equal(career.manager, club.staff?.find((person) => person.role === "First-Team Manager")?.name, "an owner career appoints an in-world manager");
   const restored = normalizeCareer(JSON.parse(JSON.stringify(career)) as typeof career);
   assert.deepEqual(restored.ownershipCareer, ownership, "ownership portfolio state survives save normalization");
-  assert.equal(restored.schemaVersion, 52);
+  assert.equal(restored.schemaVersion, 54);
 });
 
 test("owners can acquire clubs, invest capital, set manager mandates and sell holdings", () => {
@@ -3842,26 +3973,21 @@ test("generated English grounds get smaller down the pyramid while legacy lower-
   assert.ok(averageCapacity("national-north") < averageCapacity("national"));
   assert.ok(averageCapacity("national-south") < averageCapacity("national"));
   assert.ok(ENGLISH_CLUB_SEEDS.find((club) => club.short === "MCA")!.capacity > 20_000, "Manchester Exchange stays a fallen giant with a large historic ground");
-  assert.ok(ENGLISH_CLUB_SEEDS.find((club) => club.short === "RCB")!.capacity > 18_000, "Birmingham Engine Works retains its oversized legacy stadium");
+  assert.ok(ENGLISH_CLUB_SEEDS.find((club) => club.short === "RCB")!.capacity > 18_000, "Birmingham Borough retains its oversized legacy stadium");
   assert.ok(ENGLISH_CLUB_SEEDS.filter((club) => club.leagueId === "national-south").some((club) => club.capacity < 5_000), "regional clubs include properly compact grounds");
   assert.equal(new Set(ENGLISH_CLUB_SEEDS.map((club) => club.city.toLocaleLowerCase("en"))).size, ENGLISH_CLUB_SEEDS.length, "English clubs use distinct towns and cities rather than repeating the same place");
   assert.ok(ENGLISH_CLUB_SEEDS.every((club) => club.name.includes(club.city)), "each English club identity keeps its town or city visible");
   const englishNameForms = new Set(ENGLISH_CLUB_SEEDS.map((club) => {
-    if (club.name.startsWith("The ")) return "article-first";
-    if (club.name.startsWith("Sporting Club ")) return "sporting-club-first";
-    if (club.name.startsWith("Association of ")) return "association-first";
-    if (club.name.includes(" & District ")) return "district-name";
-    if (club.name.endsWith(`of ${club.city}`)) return "of-city";
-    return "city-first";
+    return club.name.indexOf(club.city) === 0 ? "place-first" : "club-identity-first";
   }));
-  assert.ok(englishNameForms.size >= 5, "English club names should use a broad mix of local naming forms");
+  assert.equal(englishNameForms.size, 2, "English clubs should mix identity-first and place-first forms");
   for (const league of ENGLISH_LEAGUES) {
     const clubs = ENGLISH_CLUB_SEEDS.filter((club) => club.leagueId === league.id);
     const namingForms = new Set(clubs.map((club) => club.name.split(club.city).join("{city}").toLocaleLowerCase("en").replace(/\s+/g, " ").trim()));
     assert.ok(namingForms.size >= Math.min(8, Math.ceil(league.clubs / 2)), `${league.name} should retain varied fictional naming forms`);
   }
-  assert.ok(ENGLISH_CLUB_SEEDS.some((club) => club.city === "Sunderland" && club.name === "Sunderland Wear"));
-  assert.ok(ENGLISH_CLUB_SEEDS.some((club) => club.city === "Reading" && club.name === "Royal Reading"));
+  assert.ok(ENGLISH_CLUB_SEEDS.some((club) => club.city === "Sunderland" && club.name === "Sunderland Wearside"));
+  assert.ok(ENGLISH_CLUB_SEEDS.some((club) => club.city === "Reading" && club.name === "Reading Vale"));
   for (const city of ["London", "Manchester", "Liverpool", "Birmingham", "Bradford", "Blackpool", "Brighton", "Exeter"]) {
     assert.ok(ENGLISH_CLUB_SEEDS.some((club) => club.city === city), `${city} should be represented in the English pyramid`);
   }
@@ -4097,6 +4223,187 @@ test("incoming loans require scouting, share weekly wages and return automatical
   assert.equal(sharedWageMatch.playerLoans?.find((item) => item.id === loan.id)?.status, "Completed");
   assert.equal(sharedWageMatch.players.find((item) => item.id === target.id)?.clubId, target.clubId);
   assert.equal(sharedWageMatch.playerLoans?.find((item) => item.id === loan.id)?.appearances, sharedWageMatch.players.find((item) => item.id === target.id)?.seasonStats?.appearances ?? 0);
+});
+
+test("loan agreements record expected minutes and an exercisable optional transfer", () => {
+  const career = createCareer("Alex Morgan", "WPR");
+  const managedClub = getClub(career);
+  const target = career.players.find((player) => player.age >= 18 && player.contractYears > 0 && player.value < 500_000 && Boolean(player.clubId) && player.clubId !== career.clubId
+    && career.clubs.find((club) => club.id === player.clubId)?.country === managedClub.country)!;
+  assert.ok(target, "an adult, contracted domestic target is available for a loan request");
+  const report = advanceCareerDays(scoutPlayer(career, target.id), 5);
+  const optionFee = Math.max(10_000, Math.round(target.value * 1.25 / 10_000) * 10_000);
+  const loanFee = Math.max(5_000, Math.round(target.value * 0.012 / 1_000) * 1_000);
+  const offer = {
+    loanClubId: career.clubId,
+    loanFee,
+    wageContributionPercent: 50,
+    durationRounds: 2,
+    expectedPlayingTime: "Regular starter" as const,
+    expectedPosition: target.position,
+    purchaseOptionFee: optionFee,
+  };
+  const counter = negotiatePlayerLoan(report, target.id, { ...offer, purchaseOptionFee: Math.max(1, Math.round(optionFee * 0.8 / 1_000) * 1_000) });
+  assert.equal(counter.status, "countered", `a discounted optional transfer fee prompts a counter rather than silently changing the clause: ${counter.message}`);
+  assert.equal(counter.counterOffer?.purchaseOptionFee, optionFee);
+  const accepted = negotiatePlayerLoan(report, target.id, offer);
+  assert.equal(accepted.status, "accepted", accepted.message);
+  const loan = getActivePlayerLoans(accepted.career).find((item) => item.playerId === target.id)!;
+  assert.equal(loan.expectedPlayingTime, "Regular starter");
+  assert.equal(loan.expectedPosition, target.position);
+  assert.equal(loan.purchaseOptionFee, optionFee);
+  assert.deepEqual(normalizeCareer(JSON.parse(JSON.stringify(accepted.career)) as Career).playerLoans, accepted.career.playerLoans,
+    "playing expectations and purchase clauses survive the career-save normalization path");
+
+  const noFunds = structuredClone(accepted.career);
+  getClub(noFunds).balance = optionFee - 1;
+  getClub(noFunds).transferBudget = optionFee - 1;
+  assert.equal(exercisePlayerLoanPurchaseOption(noFunds, loan.id), noFunds, "an unaffordable clause does not mutate the career");
+  const parentBalance = getClub(accepted.career, loan.parentClubId).balance;
+  const borrowerBalance = getClub(accepted.career).balance;
+  const purchased = exercisePlayerLoanPurchaseOption(accepted.career, loan.id);
+  assert.notEqual(purchased, accepted.career);
+  assert.equal(getClub(purchased, loan.parentClubId).balance, parentBalance + optionFee);
+  assert.equal(getClub(purchased).balance, borrowerBalance - optionFee);
+  assert.equal(purchased.playerLoans?.find((item) => item.id === loan.id)?.status, "Purchased");
+  assert.equal(purchased.players.find((player) => player.id === target.id)?.clubId, career.clubId);
+  assert.equal(purchased.transferHistory?.filter((move) => move.playerId === target.id && move.fee === optionFee).length, 1,
+    "the permanent transfer is written once to the transfer ledger");
+  assert.equal(exercisePlayerLoanPurchaseOption(purchased, loan.id), purchased, "a completed option cannot be exercised twice");
+});
+
+test("parent clubs can review loan development and receive one linked progress report every four rounds", () => {
+  const career = createCareer("Alex Morgan", "WPR");
+  const parent = getClub(career);
+  const player = career.players.find((item) => item.clubId === parent.id && item.age >= 18 && item.contractYears > 0
+    && item.id !== parent.captainId && !career.lineup.includes(item.id))!;
+  const destination = getLoanDestinationOptions(career, player.id).find((club) => club.id !== parent.id)!;
+  const scouted = advanceCareerDays(scoutPlayer(career, player.id), 5);
+  const result = negotiatePlayerLoan(scouted, player.id, {
+    loanClubId: destination.id,
+    loanFee: Math.max(5_000, Math.round(player.value * .012 / 1_000) * 1_000),
+    wageContributionPercent: 50,
+    durationRounds: 10,
+    expectedPlayingTime: "Regular starter",
+  });
+  assert.equal(result.status, "accepted", result.message);
+  const loan = getActivePlayerLoans(result.career).find((item) => item.playerId === player.id)!;
+  assert.equal(loan.startOverall, player.overall, "the move records a development baseline");
+
+  const reportCareer = structuredClone(result.career);
+  reportCareer.round = loan.startRound + 3;
+  const reportPlayer = reportCareer.players.find((item) => item.id === player.id)!;
+  reportPlayer.overall = (loan.startOverall ?? reportPlayer.overall) + 1;
+  reportPlayer.morale = 30;
+  reportPlayer.seasonStats = { ...reportPlayer.seasonStats!, appearances: (loan.startAppearances ?? 0) + 1 };
+  const report = getPlayerLoanMonitoringReport(reportCareer, loan);
+  assert.equal(report?.appearances, 1);
+  assert.equal(report?.developmentChange, 1);
+  assert.equal(report?.morale, 30);
+  assert.equal(report?.status, "review");
+  assert.ok((report?.trainingQuality ?? 0) > 0, "the report rates the borrowing club's coaching and training facilities");
+  assert.ok(report?.recommendationTitle.includes("Wellbeing"));
+
+  const afterMatchday = playMatchday(reportCareer, 77123);
+  const bulletin = afterMatchday.news.find((item) => item.id.startsWith(`loan-monitoring-${parent.id}-`));
+  assert.ok(bulletin, "the parent manager receives a scheduled check-in in the club inbox/news feed");
+  assert.deepEqual(bulletin.relatedPlayerIds, [player.id], "the report remains linked to its player dossier");
+  const inboxItem = getManagerInbox(afterMatchday).find((item) => item.subject === bulletin.headline);
+  assert.equal(inboxItem?.category, "Player welfare");
+  assert.equal(inboxItem?.route, "squad");
+  assert.ok(inboxItem?.references?.some((reference) => reference.kind === "player" && reference.id === player.id));
+  const nextRound = playMatchday(afterMatchday, 77123);
+  assert.equal(nextRound.news.filter((item) => item.id.startsWith(`loan-monitoring-${parent.id}-`)).length, 1,
+    "a loan report is not duplicated on the following matchday");
+});
+
+test("loan rules block cross-border moves for under-18 players", () => {
+  const career = createCareer("Alex Morgan", "WPR");
+  const managedClub = getClub(career);
+  const parent = { ...structuredClone(managedClub), id: "foreign-loan-parent", name: "Foreign Academy", country: "France" };
+  const target = structuredClone(career.players.find((player) => player.clubId === career.clubId && player.age >= 16)!);
+  target.id = "cross-border-under-18-loanee";
+  target.name = "Young academy player";
+  target.age = 17;
+  target.clubId = parent.id;
+  target.contractYears = 2;
+  career.clubs.push(parent);
+  career.players.push(target);
+  const result = negotiatePlayerLoan(career, target.id, {
+    loanClubId: career.clubId,
+    loanFee: 0,
+    wageContributionPercent: 35,
+    durationRounds: 1,
+  });
+  assert.equal(result.status, "rejected");
+  assert.match(result.message, /under 18.*within their current country/i);
+  assert.equal(result.career, career);
+  assert.notEqual(parent.country, managedClub.country);
+});
+
+test("AI clubs make deterministic domestic youth loans to lower-tier clubs", () => {
+  const source = createCareer("Loan market calibration", "WPR");
+  const parentSource = source.clubs.find((club) => club.id !== source.clubId && club.country === "England" && leagueDefinition(club.leagueId).tier === 1)!;
+  const borrowerSource = source.clubs.find((club) => club.id !== source.clubId && club.country === "England" && leagueDefinition(club.leagueId).tier === 2)!;
+  assert.ok(parentSource && borrowerSource, "the career world includes two domestic professional tiers");
+
+  const parent = structuredClone(parentSource);
+  const borrower = structuredClone(borrowerSource);
+  parent.reputation = 95;
+  borrower.reputation = 40;
+  borrower.balance = 100_000;
+  borrower.transferBudget = 10_000;
+  borrower.wageBudget = 100_000;
+  const template = source.players.find((player) => player.clubId === parent.id)!;
+  const cover = structuredClone(template);
+  cover.id = "loan-market-parent-cover";
+  cover.name = "Senior midfield cover";
+  cover.age = 24;
+  cover.position = "MID";
+  cover.overall = 76;
+  cover.potential = 78;
+  cover.clubId = parent.id;
+  cover.squadLevel = "First team";
+  const prospect = structuredClone(template);
+  prospect.id = "loan-market-youth-prospect";
+  prospect.name = "Academy midfield prospect";
+  prospect.age = 19;
+  prospect.position = "MID";
+  prospect.overall = 45;
+  prospect.potential = 75;
+  prospect.value = 45_000;
+  prospect.wage = 500;
+  prospect.contractYears = 2;
+  prospect.clubId = parent.id;
+  prospect.squadLevel = "Reserves";
+  prospect.injuryWeeksRemaining = 0;
+  prospect.clubHistory = [{ clubId: parent.id, clubName: parent.name, country: parent.country, fromSeason: source.season, toSeason: null, squadLevel: "Reserves", appearances: 0, goals: 0, assists: 0, cleanSheets: 0 }];
+  const baseMarket: Career = {
+    ...source,
+    unemployed: true,
+    clubs: [parent, borrower],
+    players: [cover, prospect],
+    playerLoans: [],
+    news: [],
+    round: 1,
+  };
+  const first = structuredClone(baseMarket);
+  const second = structuredClone(baseMarket);
+  const firstCount = simulateAIDomesticYouthLoans(first);
+  const secondCount = simulateAIDomesticYouthLoans(second);
+  assert.ok(firstCount > 0, "a lower-tier club with a vacancy can recruit a contracted domestic prospect");
+  assert.equal(firstCount, secondCount);
+  assert.deepEqual(first.playerLoans, second.playerLoans, "the same career seed creates identical loan records");
+  const loan = first.playerLoans?.find((item) => item.playerId === prospect.id);
+  assert.ok(loan);
+  assert.equal(loan.parentClubId, parent.id);
+  assert.equal(loan.loanClubId, borrower.id);
+  assert.equal(loan.status, "Active");
+  assert.equal(loan.endSeason, first.season, "the loan is scheduled to return at season end");
+  assert.equal(loan.wageContributionPercent, 35, "the borrower takes a bounded share of wages");
+  assert.equal(first.players.find((player) => player.id === prospect.id)?.clubId, borrower.id);
+  assert.equal(first.players.find((player) => player.id === prospect.id)?.clubHistory?.at(-1)?.clubId, borrower.id);
+  assert.ok(first.news.some((item) => item.id === loan.id && item.relatedPlayerIds?.includes(prospect.id) && item.relatedClubIds?.includes(parent.id)));
 });
 
 test("contract requests adapt to player potential, personality and time remaining", () => {
@@ -4788,6 +5095,46 @@ test("AI clubs select and progress one attribute-led position conversion at a ti
   assert.equal(runAIPositionDevelopmentWeek(career, career.clubId, career.players.filter((player) => player.clubId === career.clubId)), undefined, "AI development does not overwrite the user's individual plan controls");
 });
 
+test("AI clubs run deterministic weekly player training alongside the managed club", () => {
+  const career = createCareer("AI Weekly Training Test", "WPR");
+  const fixture = career.fixtures.find((item) => item.round === career.round && [item.homeClubId, item.awayClubId].includes(career.clubId));
+  assert.ok(fixture);
+  const rivalId = fixture.homeClubId === career.clubId ? fixture.awayClubId : fixture.homeClubId;
+  const rival = career.clubs.find((club) => club.id === rivalId)!;
+  const roster = career.players.filter((player) => player.clubId === rival.id);
+  for (const player of roster) {
+    player.age = 38;
+    player.trainingFocus = "Rest";
+  }
+  const prospect = roster[0];
+  prospect.age = 23;
+  prospect.potential = prospect.overall;
+  prospect.trainingFocus = "Technical";
+  prospect.roleFamiliarity = 60;
+  prospect.attributeTrainingProgress = {};
+  prospect.attributeGrowth = {};
+  const replayRoster = structuredClone(roster);
+  const replayCareer = { ...career, players: replayRoster };
+
+  runAIPlayerTrainingWeek(career, rival.id, roster, [prospect.id]);
+  runAIPlayerTrainingWeek(replayCareer, rival.id, replayRoster, [prospect.id]);
+
+  const trained = roster.find((player) => player.id === prospect.id)!;
+  const replayed = replayRoster.find((player) => player.id === prospect.id)!;
+  assert.ok((trained.attributeTrainingProgress?.passing ?? 0) > 0, "technical training accumulates progress for an AI player");
+  assert.equal(trained.attributeTrainingProgress?.pace, undefined, "technical training advances only its assigned attributes");
+  assert.equal(trained.roleFamiliarity, 61.15, "AI starters build role familiarity as they train and play");
+  assert.deepEqual(trained.attributeTrainingProgress, replayed.attributeTrainingProgress, "the same club, week and player produce repeatable development");
+  assert.deepEqual(trained.attributeGrowth, replayed.attributeGrowth, "weekly attribute gains are deterministic");
+  assert.equal(runAIPlayerTrainingWeek(career, career.clubId, career.players.filter((player) => player.clubId === career.clubId)), undefined, "the AI routine leaves manager-controlled training to the manager path");
+
+  career.fixtures = [structuredClone(fixture)];
+  const progressBeforeMatchday = trained.attributeTrainingProgress?.passing ?? 0;
+  const advanced = playMatchday(career, 1_442_006);
+  const progressedAfterMatchday = advanced.players.find((player) => player.id === prospect.id)!;
+  assert.ok((progressedAfterMatchday.attributeTrainingProgress?.passing ?? 0) > progressBeforeMatchday, "AI weekly training runs as part of ordinary matchday processing");
+});
+
 test("AI position conversion preserves the old position and only promotes into a squad need", () => {
   const career = createCareer("AI Conversion Completion Test", "WPR");
   const rival = career.clubs.find((club) => club.id !== career.clubId && club.leagueId === getClub(career).leagueId)!;
@@ -4884,7 +5231,7 @@ test("individual tactical instructions are position-safe, learned through match 
   assert.ok(getPlayerInstructionAssessment(played, defender.id).familiarity > 42, "match minutes improve understanding of an individual instruction");
   const restored = normalizeCareer(JSON.parse(JSON.stringify(played)) as typeof played);
   assert.deepEqual(restored.individualInstructions?.[defender.id], played.individualInstructions?.[defender.id], "instruction and understanding survive save/load");
-  assert.equal(restored.schemaVersion, 52);
+  assert.equal(restored.schemaVersion, 54);
   assert.equal(getPlayerInstructionMatchImpact({ ...restored, individualInstructions: { [defender.id]: { instruction: "Step into midfield", familiarity: 900 } } }, defender.id) <= 0.42, true, "instruction impact is capped");
   assert.ok(balanced.fit >= 50);
 });
@@ -4956,7 +5303,7 @@ test("saved tactical systems restore the full plan, safely replace unavailable s
   assert.equal(updated.tacticalSystems![0].name, "Press and pin v2");
   const normalized = normalizeCareer(JSON.parse(JSON.stringify(updated)) as typeof updated);
   assert.equal(normalized.tacticalSystems!.length, 8);
-  assert.equal(normalized.schemaVersion, 52);
+  assert.equal(normalized.schemaVersion, 54);
   const deleted = deleteTacticalSystem({ ...normalized, activeTacticalSystemId: normalized.tacticalSystems![0].id }, normalized.tacticalSystems![0].id);
   assert.equal(deleted.tacticalSystems!.length, 7);
   assert.equal(deleted.activeTacticalSystemId, null);
@@ -5112,7 +5459,7 @@ test("older local saves gain the new optional stadium, badge and pressure data",
   assert.ok(restored.clubs[0].dna);
   assert.equal(restored.clubs[0].aiTactics?.style, restored.clubs[0].dna?.tacticalIdentity, "older saves inherit the club's established tactical identity");
   assert.deepEqual(restored.clubs[0].projectHistory, []);
-  assert.equal(restored.schemaVersion, 52);
+  assert.equal(restored.schemaVersion, 54);
   assert.equal(restored.calendarDate, "2026-07-01");
   assert.equal(restored.managerLeave, null);
   assert.deepEqual(restored.scoutingReports, []);
@@ -5282,7 +5629,7 @@ test("professional standards combine distinct player habits, coaches and a selec
   const migrated = normalizeCareer(legacy);
   assert.equal(getClub(migrated).trainingCulture, getClub(balanced).trainingCulture, "old saves get stable club culture defaults");
   assert.deepEqual(migrated.players.map((player) => [player.id, player.professionalism]), balanced.players.map((player) => [player.id, player.professionalism]), "player standards migrate deterministically");
-  assert.equal(migrated.schemaVersion, 52);
+  assert.equal(migrated.schemaVersion, 54);
 });
 
 test("captain and vice-captain appointments update the saved hierarchy", () => {
@@ -6237,6 +6584,27 @@ test("a month of daily briefings stays in the inbox after the public newsroom fe
   assert.ok(daily.some((message) => message.id.endsWith(advanced.calendarDate ?? "")), "the final game day has a fresh briefing");
 });
 
+test("staff can take routine inbox briefings while urgent and decision messages remain with the manager", () => {
+  const career = createCareer("Delegated Inbox Test", "WPR");
+  career.news.unshift(
+    { id: "routine-training-update", date: "02 Jul", headline: "Training schedule confirmed", body: "Coaches have filed their routine report.", type: "club", inboxCategory: "Training", inboxPriority: "Update" },
+    { id: "training-decision", date: "02 Jul", headline: "Training plan needs approval", body: "A change requires the manager's decision.", type: "club", inboxCategory: "Training", inboxPriority: "Action needed" },
+  );
+  const routineId = "news:routine-training-update";
+  const decisionId = "news:training-decision";
+  assert.ok(getManagerInbox(career).some((message) => message.id === routineId));
+
+  const delegated = setManagerInboxDelegation(career, "Training", true);
+  assert.notEqual(delegated, career, "an assigned training lead can receive routine updates");
+  assert.ok(delegated.delegatedInboxCategories?.includes("Training"));
+  assert.ok(!getManagerInbox(delegated).some((message) => message.id === routineId), "routine update is filed with newsroom rather than the manager's inbox");
+  assert.ok(getManagerInbox(delegated).some((message) => message.id === decisionId), "action-required items are never delegated away");
+  assert.ok(normalizeCareer({ ...delegated, players: delegated.players.slice(0, 16) }).delegatedInboxCategories?.includes("Training"), "delegation survives save normalization");
+
+  const withoutLead = setClubResponsibility(career, "firstTeamTraining", null);
+  assert.equal(setManagerInboxDelegation(withoutLead, "Training", true), withoutLead, "delegation is refused without an eligible staff lead");
+});
+
 test("arriving on league matchday files the same-day tactical briefing before selection", () => {
   const career = createCareer("Matchday Briefing Test", "WPR");
   const fixture = career.fixtures.find((item) => item.round === 1 && item.competition !== "national-cup" && (item.homeClubId === career.clubId || item.awayClubId === career.clubId))!;
@@ -6262,6 +6630,68 @@ test("arriving on league matchday files the same-day tactical briefing before se
   assert.equal(repeatedArrival.career.news.filter((item) => item.id === `daily-office-${career.id}-${fixture.date}`).length, 1, "reopening the same matchday does not duplicate the dated bulletin");
   const weeklyIds = repeatedArrival.career.news.filter((item) => item.id.startsWith(`weekly-desk-s${career.season}-`)).map((item) => item.id);
   assert.equal(new Set(weeklyIds).size, weeklyIds.length, "reprocessing the calendar does not repeat a weekly desk report");
+});
+
+test("pre-match briefings use scheduled fixtures and public results without exposing unscouted tactics", () => {
+  const career = createCareer("Accurate Match Briefing", "WPR");
+  const fixture = career.fixtures.find((item) => item.round === 1 && item.competition !== "national-cup" && (item.homeClubId === career.clubId || item.awayClubId === career.clubId))!;
+  career.domesticCupFixtures = [];
+  career.continentalFixtures = [];
+  const opponentId = fixture.homeClubId === career.clubId ? fixture.awayClubId : fixture.homeClubId;
+  const opponent = career.clubs.find((item) => item.id === opponentId)!;
+  const otherClub = career.clubs.find((item) => item.id !== career.clubId && item.id !== opponentId)!;
+  career.fixtures.unshift({
+    ...fixture,
+    id: "known-opponent-result",
+    round: 0,
+    homeClubId: opponentId,
+    awayClubId: otherClub.id,
+    date: addCalendarDays(fixture.date, -10),
+    played: true,
+    homeGoals: 2,
+    awayGoals: 0,
+  });
+  const suspended = career.players.find((player) => player.clubId === career.clubId && player.age >= 18)!;
+  suspended.suspensionMatchesRemaining = 1;
+  for (const player of career.players.filter((item) => item.clubId === career.clubId && item.age >= 16)) {
+    player.morale = 70;
+    player.managerRapport = 70;
+  }
+  career.calendarDate = addCalendarDays(fixture.date, -4);
+
+  const withoutReport = advanceCareerDays(career, 1);
+  const firstBriefing = getManagerInbox(withoutReport).find((message) => message.id === `news:daily-office-${career.id}-${withoutReport.calendarDate}`);
+  assert.equal(firstBriefing?.category, "Match analysis");
+  assert.ok(firstBriefing?.body.includes(`${opponent.name}`));
+  assert.ok(firstBriefing?.body.includes(`W 2–0 vs ${otherClub.name}`), "the briefing uses the opponent's recorded competitive result");
+  assert.ok(firstBriefing?.body.includes("1 unavailable"));
+  assert.ok(firstBriefing?.references?.some((reference) => reference.kind === "player" && reference.id === suspended.id));
+  assert.ok(firstBriefing?.body.includes("No opposition scouting report has been filed"));
+  assert.ok(!firstBriefing?.body.includes("4-3-3"), "opponent formation remains hidden before scouting completes");
+
+  withoutReport.oppositionScoutingReports = [{
+    id: "completed-opposition-report",
+    fixtureId: fixture.id,
+    opponentClubId: opponentId,
+    managerId: career.id,
+    clubId: career.clubId,
+    commissionedDate: addCalendarDays(fixture.date, -8),
+    completedDate: withoutReport.calendarDate!,
+    opponentStyle: "Possession",
+    opponentFormation: "4-3-3",
+    opponentMentality: "Balanced",
+    opponentForm: ["W"],
+    opponentConfidence: 72,
+    opponentSampleSize: 1,
+    opponentPattern: "Build from the back",
+    opponentStrength: "Central progression",
+    opponentWeakness: "Space behind the full-backs",
+    recommendedPlan: "Break the press",
+  }];
+  const withReport = advanceCareerDays(withoutReport, 1);
+  const secondBriefing = getManagerInbox(withReport).find((message) => message.id === `news:daily-office-${career.id}-${withReport.calendarDate}`);
+  assert.ok(secondBriefing?.body.includes("observed using possession in a 4-3-3"));
+  assert.ok(secondBriefing?.body.includes("staff recommend break the press"));
 });
 
 test("pre-career history contains 30 reconciled seasons and moves every club between divisions", () => {
@@ -6584,11 +7014,13 @@ test("continental competitions generate, progress to champions and roll into the
   const competitionNames = new Set(competitions.map((competition) => competition.name));
   const managedClubQualified = competitions.some((competition) => competition.entrants.some((entrant) => entrant.clubId === career.clubId));
   assert.equal(competitions.length, new Set(WORLD_COUNTRIES.map((country) => country.continent)).size + 2, "Europe runs the Champions, Europa and Conference equivalents alongside one cup for each other confederation");
+  assert.deepEqual(new Set(competitions.filter((competition) => competition.continent === "Europe").map((competition) => competition.name)), new Set(["European Champions Cup", "European League Trophy", "European Conference Trophy"]), "European competitions have distinct fictional names for all three tiers");
+  assert.ok([...competitionNames].every((name) => !name.startsWith("The Club ")), "competition names read as football competitions rather than product placeholders");
   assert.equal(allCupCompetitions.length, competitions.length + 2, "England also receives its senior League Cup and lower-league Trophy");
   const englishLeagueCup = allCupCompetitions.find((competition) => competition.scope === "league-cup");
   const lowerLeagueCup = allCupCompetitions.find((competition) => competition.scope === "lower-league-cup");
-  assert.equal(englishLeagueCup?.name, "The Club League Cup");
-  assert.equal(lowerLeagueCup?.name, "The Club Trophy");
+  assert.equal(englishLeagueCup?.name, "English League Cup");
+  assert.equal(lowerLeagueCup?.name, "National League Trophy");
   assert.ok(englishLeagueCup?.entrants.every((entrant) => leagueDefinition(entrant.leagueId).tier <= 2), "the senior League Cup draws from the top two divisions");
   assert.deepEqual(new Set(lowerLeagueCup?.entrants.map((entrant) => leagueDefinition(entrant.leagueId).tier)), new Set([3, 4, 5, 6]), "the lower-league Trophy gives League One through National League North and South a route");
   const progressedLeagueCup = playMatchday(career, 922_001, undefined, undefined, { competition: "continental-cup", competitionRound: 1, competitionName: englishLeagueCup!.name });
@@ -6630,9 +7062,29 @@ test("continental competitions generate, progress to champions and roll into the
   delete legacySave.continentalFixtures;
   delete legacySave.continentalHistory;
   const upgradedLegacySave = normalizeCareer(legacySave);
-  assert.equal(upgradedLegacySave.schemaVersion, 52, "the live competition data receives a saved schema version");
+  assert.equal(upgradedLegacySave.schemaVersion, 54, "legacy careers are upgraded to the current saved schema version");
   assert.equal(upgradedLegacySave.continentalCompetitions?.length, allCupCompetitions.length, "an early legacy save receives the current continental and English cup schedule");
   assert.ok(upgradedLegacySave.continentalFixtures?.every((fixture) => !fixture.played), "the legacy migration keeps only future competition ties");
+
+  const legacyCompetitionLabels = structuredClone(career);
+  const legacyCompetitionNames: Record<string, string> = {
+    "European Champions Cup": "The Club Champions Cup",
+    "European League Trophy": "The Club Europa Trophy",
+    "European Conference Trophy": "The Club Conference Trophy",
+    "English League Cup": "The Club League Cup",
+    "National League Trophy": "The Club Trophy",
+  };
+  legacyCompetitionLabels.continentalCompetitions = legacyCompetitionLabels.continentalCompetitions?.map((competition) => ({
+    ...competition,
+    name: legacyCompetitionNames[competition.name] ?? competition.name,
+  }));
+  legacyCompetitionLabels.continentalFixtures = legacyCompetitionLabels.continentalFixtures?.map((fixture) => ({
+    ...fixture,
+    competitionName: legacyCompetitionNames[fixture.competitionName ?? ""] ?? fixture.competitionName,
+  }));
+  const migratedCompetitionLabels = normalizeCareer(legacyCompetitionLabels);
+  assert.ok(migratedCompetitionLabels.continentalCompetitions?.every((competition) => !competition.name.startsWith("The Club ")), "saved competition records migrate away from placeholder titles");
+  assert.ok(migratedCompetitionLabels.continentalFixtures?.every((fixture) => !fixture.competitionName?.startsWith("The Club ")), "saved fixture records use the same readable competition identity");
 
   const leagueRound = career.round;
   const initialLeagueTable = getTable(career).map((row) => [row.clubId, row.played, row.points]);
@@ -6706,7 +7158,7 @@ test("continental competitions generate, progress to champions and roll into the
   });
   legacyCompletedSave.awardHistory = legacyCompletedSave.awardHistory!.filter((award) => !award.award.startsWith("Continental Cup "));
   const migratedCompletedSave = normalizeCareer(legacyCompletedSave);
-  assert.equal(migratedCompletedSave.schemaVersion, 52, "finished tournament histories upgrade to the player-record schema");
+  assert.equal(migratedCompletedSave.schemaVersion, 54, "finished tournament histories upgrade to the current player-record schema");
   assert.ok(migratedCompletedSave.continentalHistory?.every((record) => record.playerStats?.length && record.awards?.length), "legacy completed cups calculate their player tables and awards from archived fixtures");
   assert.ok(migratedCompletedSave.awardHistory?.some((award) => award.award === "Continental Cup Golden Boot"), "legacy cup awards migrate into the career honours ledger");
 
@@ -6722,4 +7174,30 @@ test("continental competitions generate, progress to champions and roll into the
   assert.ok(nextSeason.continentalFixtures?.every((fixture) => fixture.season === career.season + 1 && fixture.competitionRound === 1), "the next season receives new continental fixtures");
   assert.equal(nextSeason.continentalHistory?.length, competitions.length, "previous continental champions stay in the record book");
   assert.equal(nextSeason.matchArchive?.some((fixture) => fixture.competition === "continental-cup" && [fixture.homeClubId, fixture.awayClubId].includes(career.clubId)), managedClubQualified, "the managed club's continental ties enter its permanent match archive when qualified");
+});
+
+test("deadline desk advances deterministically, saves deal outcomes and uses finer closing-time steps", () => {
+  const opening = createCareer("Deadline desk QA", "WPR");
+  assert.deepEqual(getNextTransferDeadline(opening), { date: "2026-08-31", window: "Summer", country: "England" });
+
+  const deadline = advanceCareerDays(opening, 61);
+  assert.equal(deadline.calendarDate, "2026-08-31", "the regular calendar arrives at the league deadline date");
+  assert.equal(getNextTransferDeadline(deadline).date, deadline.calendarDate, "the active deadline is shown on its local calendar date");
+
+  const opened = advanceTransferDeadline(deadline, 60);
+  assert.equal(opened.deadlineDay?.minute, 10 * 60, "the desk opens at 09:00 and an hour advance reaches 10:00");
+  const closed = advanceTransferDeadline(deadline, 14 * 60);
+  assert.equal(closed.deadlineDay?.minute, 23 * 60, "skipping resolves each hour and quarter-hour interval through 23:00");
+  assert.equal(closed.deadlineDay?.closed, true, "the registration desk closes exactly at 23:00");
+  assert.ok(closed.deadlineDay?.events.some((event) => event.id === "deadline-close:2026-08-31"), "the close is preserved as a final activity entry");
+  assert.equal(advanceTransferDeadline(closed, 60), closed, "closed deadlines cannot be processed or charged twice");
+  assert.equal(getNextTransferDeadline(closed).date, "2027-01-31", "the next local registration deadline follows the completed summer window");
+
+  const replay = advanceTransferDeadline(structuredClone(deadline), 14 * 60);
+  assert.deepEqual(replay.deadlineDay, closed.deadlineDay, "delegated/skip processing produces the same stable activity feed on replay");
+  assert.deepEqual(replay.transferHistory, closed.transferHistory, "AI deal records are idempotent across save/reload replay");
+  assert.equal(new Set((closed.transferHistory ?? []).map((record) => record.id)).size, closed.transferHistory?.length, "deadline activity never duplicates a deal ledger identity");
+
+  const reloaded = JSON.parse(JSON.stringify(closed)) as typeof closed;
+  assert.deepEqual(reloaded.deadlineDay, closed.deadlineDay, "deal desk state survives the career save format");
 });

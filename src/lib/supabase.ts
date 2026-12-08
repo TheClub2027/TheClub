@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Career } from "./game";
 import { summarizeCareerSave, type CareerSaveSummary } from "./career-save-store";
+import { serializeCareerWrite } from "./career-save-queue";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -15,6 +16,9 @@ export type OnlineCareerSave = {
 
 function fromRow(row: { career_id: string; career_payload: Career; updated_at: string }): OnlineCareerSave {
   const career = row.career_payload;
+  if (!career || typeof career !== "object" || career.id !== row.career_id) {
+    throw new Error("The cloud career record is incomplete or does not match its save ID.");
+  }
   return {
     career,
     summary: summarizeCareerSave(career, row.updated_at),
@@ -23,18 +27,20 @@ function fromRow(row: { career_id: string; career_payload: Career; updated_at: s
 
 export async function saveOnlineCareer(userId: string, career: Career): Promise<OnlineCareerSave> {
   if (!supabase) throw new Error("Online saves are not configured for this deployment.");
-  const updatedAt = new Date().toISOString();
-  const { data, error } = await supabase.from("career_saves").upsert(
-    {
-      user_id: userId,
-      career_id: career.id,
-      career_payload: career,
-      updated_at: updatedAt,
-    },
-    { onConflict: "user_id,career_id" },
-  ).select("career_id,career_payload,updated_at").single();
-  if (error) throw error;
-  return fromRow(data as { career_id: string; career_payload: Career; updated_at: string });
+  return serializeCareerWrite(`${userId}:${career.id}`, async () => {
+    const updatedAt = new Date().toISOString();
+    const { data, error } = await supabase!.from("career_saves").upsert(
+      {
+        user_id: userId,
+        career_id: career.id,
+        career_payload: career,
+        updated_at: updatedAt,
+      },
+      { onConflict: "user_id,career_id" },
+    ).select("career_id,career_payload,updated_at").single();
+    if (error) throw error;
+    return fromRow(data as { career_id: string; career_payload: Career; updated_at: string });
+  });
 }
 
 export async function listOnlineCareerSaves(userId: string): Promise<OnlineCareerSave[]> {

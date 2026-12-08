@@ -29,7 +29,7 @@ export type SocialFeedPost = {
   relatedPlayerIds: string[];
 };
 
-type SocialClub = { id: string; name: string; shortName: string };
+type SocialClub = { id: string; name: string };
 type SocialPlayer = { id: string; name: string };
 
 const SUPPORTERS = [
@@ -119,7 +119,7 @@ export function buildSocialFeedPosts(
 
     if (includesClub && !isRumour) {
       const handle = `@${club.id.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(-18)}official`;
-      add(source, `${club.shortName} Official`, handle, "Club", `Club update: ${source.headline}. ${source.body}`, "neutral", true);
+      add(source, `${club.name} Official`, handle, "Club", `Club update: ${source.headline}. ${source.body}`, "neutral", true);
     }
 
     if (localSource) {

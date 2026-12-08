@@ -46,6 +46,9 @@ for (let seasonIndex = 0; seasonIndex < seasons; seasonIndex += 1) {
     Object.assign(career, next);
     rounds += 1;
     assert.ok(rounds <= getSeasonWeekCount(career), `season ${season} cannot loop past its calendar`);
+    if (rounds % 10 === 0 || rounds === getSeasonWeekCount(career)) {
+      console.error(`calibration progress · season ${season} · round ${rounds}/${getSeasonWeekCount(career)}`);
+    }
   }
 
   const league = leagueDefinition(leagueId);

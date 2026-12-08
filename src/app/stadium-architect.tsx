@@ -215,7 +215,7 @@ export default function StadiumArchitect({ career, setCareer }: Props) {
   const [selectedStand, setSelectedStand] = useState<StandSide | null>(null);
   const [selectedFacility, setSelectedFacility] = useState<StadiumFacilityKey | null>(null);
   const [placementFacility, setPlacementFacility] = useState<StadiumFacilityKey | null>(null);
-  const [activeUpgradeTool, setActiveUpgradeTool] = useState<(typeof UPGRADE_TOOLS)[number]["id"]>("stands");
+  const [activeUpgradeTool, setActiveUpgradeTool] = useState<(typeof UPGRADE_TOOLS)[number]["id"] | null>("stands");
   const [summaryTab, setSummaryTab] = useState<(typeof FACILITY_SUMMARY_TABS)[number]["id"]>("overview");
   const [placementBaseline, setPlacementBaseline] = useState<{ key: StadiumFacilityKey; levelKey: keyof Stadium; beforeLevel: number; before?: { x: number; z: number } } | null>(null);
   const [placementDecision, setPlacementDecision] = useState<{ key: StadiumFacilityKey; levelKey: keyof Stadium; beforeLevel: number; before?: { x: number; z: number }; placed: { x: number; z: number } } | null>(null);
@@ -401,10 +401,10 @@ export default function StadiumArchitect({ career, setCareer }: Props) {
       setMessage(`${PROGRAM_FACILITIES.find((item) => item.key === facility)?.name} improved to level ${getClub(next)[facility]}.`);
     }
   };
-  const goToUpgrade = (toolId: (typeof UPGRADE_TOOLS)[number]["id"]) => setActiveUpgradeTool(toolId);
+  const goToUpgrade = (toolId: (typeof UPGRADE_TOOLS)[number]["id"]) => setActiveUpgradeTool((current) => current === toolId ? null : toolId);
   return <div className="club-facilities-screen">
     <div className="section-heading facilities-heading"><div><p className="eyebrow">GROUND · CAMPUS · DEVELOPMENT</p><h1>Club Facilities</h1><p className="muted section-detail">Design the ground and the club campus. Preview every project before it reaches the board.</p></div><div className="venue-league-check"><BadgeCheck size={16} /><span>LEAGUE REQUIREMENTS</span><small>5,000 capacity · floodlights</small></div></div>
-    <div className="stadium-layout stadium-layout-rich">
+    <div className={`stadium-layout stadium-layout-rich ${activeUpgradeTool === null ? "stadium-controls-collapsed" : ""}`}>
       <section className="stadium-preview-panel"><div className="stadium-preview-header"><div><p className="eyebrow">LIVE ARCHITECTURAL PREVIEW</p><h2>{stadium.name}</h2><span>{club.city} · {club.country}</span></div><div className="capacity-chip"><small>PROJECTED CAPACITY</small><strong>{capacity.toLocaleString("en-GB")}</strong></div></div>
         <div className="stadium-canvas rich-stadium-canvas"><StadiumScene club={club} draft={draft} selectedStand={selectedStand} onSelectStand={selectStand} placementFacility={placementFacility} onPlaceFacility={placeFacility} /></div>
         {placementDecision && <div className="facility-placement-confirmation" role="status"><div><small>LOCATION PREVIEW · {FACILITY_DESIGNS[placementDecision.key].label.toUpperCase()}</small><strong>Keep this plot?</strong><span>Campus coordinates {Math.round(placementDecision.placed.x)}, {Math.round(placementDecision.placed.z)}. The building remains a preview until board approval.</span></div><div><button type="button" className="button button-secondary button-small" onClick={undoFacilityPlacement}>Undo move</button><button type="button" className="button button-primary button-small" onClick={confirmFacilityPlacement}>Confirm location</button></div></div>}
@@ -419,7 +419,7 @@ export default function StadiumArchitect({ career, setCareer }: Props) {
           {summaryTab === "finances" && <><div><small>CLUB CASH</small><strong>{MONEY(club.balance)}</strong></div><div><small>TRANSFER BUDGET</small><strong>{MONEY(club.transferBudget)}</strong></div><div><small>WAGE BUDGET / WEEK</small><strong>{MONEY(club.wageBudget)}</strong></div><div><small>PLANNED INVESTMENT</small><strong>{changed ? MONEY(cost) : "No changes"}</strong></div></>}
         </div>
       </section>
-      <section className="architect-controls" data-active-tool={activeUpgradeTool}><nav className="facility-upgrade-toolbar" aria-label="Upgrade tools"><span>UPGRADE</span>{UPGRADE_TOOLS.map(({ id, label, icon: Icon }) => <button type="button" key={id} className={activeUpgradeTool === id ? "active" : ""} aria-pressed={activeUpgradeTool === id} onClick={() => goToUpgrade(id)}><Icon size={16} /><span>{label}</span></button>)}</nav><div className="architect-control-content"><div id="upgrade-stands" className={`panel card-pad rich-controls architect-tool-section ${activeUpgradeTool === "stands" ? "is-active" : ""}`}>
+      <section className="architect-controls" data-active-tool={activeUpgradeTool ?? "closed"}><nav className="facility-upgrade-toolbar" aria-label="Upgrade tools. Select a category again to close its panel."><span>UPGRADE</span>{UPGRADE_TOOLS.map(({ id, label, icon: Icon }) => <button type="button" key={id} className={activeUpgradeTool === id ? "active" : ""} aria-pressed={activeUpgradeTool === id} aria-expanded={activeUpgradeTool === id} onClick={() => goToUpgrade(id)}><Icon size={16} /><span>{label}</span></button>)}</nav><div className="architect-control-content"><div id="upgrade-stands" className={`panel card-pad rich-controls architect-tool-section ${activeUpgradeTool === "stands" ? "is-active" : ""}`}>
         <div className="control-card-head"><div><p className="eyebrow">STAND DESIGN LIBRARY</p><h2>Build each side of the bowl</h2><small className="stand-live-note">Select a stand in the 360° view, choose Upgrade, then compare designs live. Preview changes only enter the plan; construction starts after board approval.</small></div><Building2 size={17} /></div>
         <label className="field-label" htmlFor="rich-roof">Apply one roof to all stands</label><select id="rich-roof" className="field-select" value={roofSelection} onChange={(event) => changeEveryRoof(event.target.value as Roof)}>{roofSelection === "Mixed roofs" && <option disabled>Mixed roofs</option>}{ROOF_OPTIONS.map((roof) => <option key={roof}>{roof}</option>)}</select>
         <div className="stand-tier-list">{SIDES.map((side) => {

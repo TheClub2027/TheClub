@@ -1,0 +1,2186 @@
+/* Shared broadcast-inspired interface for every management workspace.
+   Stadium artwork and the live pitch retain their own scene styling. */
+:root {
+  --bg: #070d16;
+  --bg-soft: #0b1420;
+  --panel: #111d2b;
+  --panel-raised: #19283a;
+  --line: #33495f;
+  --line-soft: #263a4e;
+  --text: #f2f4f6;
+  --muted: #adbac6;
+  --muted-2: #8193a4;
+  --teal: #e6bd51;
+  --teal-bright: #ffdf7b;
+  --teal-dim: #4b3d20;
+  --gold: #efc75f;
+  color-scheme: dark;
+}
+
+body {
+  color: var(--text);
+  background:
+    radial-gradient(ellipse at 68% -10%, #31517432 0%, transparent 42%),
+    #070d16;
+  font-family: var(--sans);
+}
+
+.app-shell:not(.app-shell-stadium) {
+  color: var(--text);
+  background: radial-gradient(ellipse at 80% 0, #27476d1c, transparent 36%), #080f19;
+}
+
+.sidebar:not(.sidebar-stadium) {
+  color: #dce4ea;
+  background: linear-gradient(180deg, #0b1420 0%, #08111c 72%, #070f18 100%);
+  border-color: #293d52;
+}
+
+.sidebar-brand { border-color: #2d4156; }
+.sidebar .club-selector,
+.sidebar .nav-search-wrap {
+  color: #edf1f4;
+  border-color: #33495f;
+  background: linear-gradient(130deg, #142338, #0f1b29);
+}
+.sidebar .club-selector:hover,
+.sidebar .nav-search-wrap:focus-within { border-color: #cba944; background: #19283a; }
+.sidebar .nav-label { color: #8397a9; }
+.sidebar .nav-link {
+  min-height: 38px;
+  border-radius: 7px;
+  color: #b9c5cf;
+  transition: color .16s ease, background .16s ease, box-shadow .16s ease;
+}
+.sidebar .nav-link:hover { color: #f5f5ef; background: #ffffff0a; }
+.sidebar .nav-link.active {
+  color: #ffe18a;
+  background: linear-gradient(90deg, #d4a83c2b, #d4a83c08);
+  box-shadow: inset 3px 0 #e9c258;
+}
+.sidebar .nav-link.active svg { color: #ffdb70; }
+.sidebar-bottom,
+.sidebar .user-row { border-color: #293d52; }
+.sidebar .progress-track > span { background: linear-gradient(90deg, #d9ac42, #ffe17b); }
+
+.topbar {
+  color: #edf1f5;
+  background: linear-gradient(180deg, #0c1724, #09131f);
+  border-color: #3b5066;
+  box-shadow: 0 1px #e5bd5312, 0 8px 24px #0004;
+}
+.top-crumb > span { color: #8da0b2; }
+.round-indicator,
+.save-indicator { color: #b7c5d1; }
+.topbar .button-secondary {
+  color: #e9eef2;
+  border-color: #4a5f72;
+  background: linear-gradient(180deg, #1a2a3b, #101d2b);
+}
+.topbar .button-primary,
+.content-area:not(.content-area-stadium) .button-primary {
+  color: #171a1f;
+  border: 1px solid #ffe18a;
+  background: linear-gradient(180deg, #ffe487, #d7aa3b);
+  box-shadow: inset 0 1px #fff7cd, 0 4px 14px #d5aa3b29;
+  font-weight: 800;
+}
+.topbar .button-primary:hover,
+.content-area:not(.content-area-stadium) .button-primary:hover { filter: brightness(1.06); }
+
+.content-area:not(.content-area-stadium) {
+  color: #edf1f4;
+  background: transparent;
+  line-height: 1.48;
+}
+.content-area:not(.content-area-stadium) :is(.section-heading, .newsroom-heading, .profile-section-heading) {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 22px;
+  min-width: 0;
+  padding: 2px 0 13px;
+  border-bottom: 1px solid #31465b;
+}
+.content-area:not(.content-area-stadium) :is(.section-heading, .newsroom-heading, .profile-section-heading) > :first-child { min-width: 0; }
+.content-area:not(.content-area-stadium) :is(.section-heading h1, .newsroom-heading h1, .profile-section-heading h1, .player-profile-heading h1, .page-title) {
+  color: #f5f3ed;
+  font-family: var(--display);
+  font-size: clamp(26px, 2.2vw, 36px);
+  font-weight: 800;
+  letter-spacing: -.025em;
+  line-height: 1.03;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+.content-area:not(.content-area-stadium) :is(.eyebrow, .section-kicker, .panel-kicker) {
+  color: #efc85d;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .13em;
+  line-height: 1.35;
+}
+.content-area:not(.content-area-stadium) :is(.section-detail, .panel p, .table-card p, .news-card p, .profile-panel p, .academy-panel p, .finance-panel p, .calendar-panel p) {
+  color: #bac6d0;
+  line-height: 1.52;
+  overflow-wrap: break-word;
+}
+.content-area:not(.content-area-stadium) :is(.panel, .table-card, .news-card, .club-focus-card, .metric-card, .profile-panel, .academy-panel, .finance-panel, .calendar-panel, .world-club-profile, .player-profile-card, .club-history-panel, .inbox-detail, .news-lead, .news-race-card, .news-story-row, .news-awards-desk, .league-panel, .clubhouse-panel, .international-panel, .manager-panel, .commercial-panel) {
+  min-width: 0;
+  color: #edf1f5;
+  border-color: #344a60;
+  border-radius: 10px;
+  background: linear-gradient(155deg, #152538 0%, #101c2a 62%, #0c1723 100%);
+  box-shadow: inset 0 1px #ffffff09, 0 8px 24px #02081235;
+}
+.content-area:not(.content-area-stadium) :is(.panel h2, .panel h3, .table-card h2, .news-card h2, .profile-panel h2, .profile-panel h3, .academy-panel h2, .finance-panel h2, .calendar-panel h2, .clubhouse-panel h2, .international-panel h2) {
+  color: #f4f5f2;
+  font-family: var(--display);
+  font-weight: 750;
+  line-height: 1.14;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+.content-area:not(.content-area-stadium) :is(.panel-toolbar, .card-heading, .news-block-heading, .archive-panel-heading, .table-toolbar, .world-directory-list-head, .club-match-archive-heading) {
+  min-width: 0;
+  border-color: #30455b;
+}
+.content-area:not(.content-area-stadium) :is(.data-table, .mini-table, .world-directory-table) {
+  color: #e7edf2;
+  font-variant-numeric: tabular-nums;
+}
+.content-area:not(.content-area-stadium) :is(.data-table th, .mini-table th, .world-directory-table th) {
+  color: #e8c864;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .06em;
+}
+.content-area:not(.content-area-stadium) :is(.data-table tbody tr, .mini-table tbody tr, .world-directory-table tbody tr, .inbox-message, .news-story-row, .world-roster-player, .world-club-row, .league-history-result, .profile-history-row, .international-player-row) { border-color: #2b4056; }
+.content-area:not(.content-area-stadium) :is(.data-table tbody tr:hover, .mini-table tbody tr:hover, .world-directory-table tbody tr:hover, .inbox-message:hover, .news-story-row:hover, .world-roster-player:hover, .world-club-row:hover, .league-history-result:hover, .international-player-row:hover) { background-color: #edc45a12; }
+.content-area:not(.content-area-stadium) :is(input, select, textarea, .compact-select, .compact-input, .field-select) {
+  min-width: 0;
+  max-width: 100%;
+  color: #f0f3f6;
+  border: 1px solid #40566c;
+  border-radius: 7px;
+  background: #0b1521;
+}
+.content-area:not(.content-area-stadium) :is(input, select, textarea)::placeholder { color: #8798a8; }
+.content-area:not(.content-area-stadium) :is(button, a, input, select, textarea):focus-visible { outline: 2px solid #f0c85d; outline-offset: 2px; }
+.content-area:not(.content-area-stadium) :is(.button-secondary, .text-button, .news-read-button, .league-club-profile-link, .player-profile-link) {
+  color: #e0e7ec;
+  border-color: #41566b;
+  background-color: #142338;
+}
+.content-area:not(.content-area-stadium) :is(.button-secondary:hover, .news-read-button:hover) { border-color: #d8b34d; background-color: #1a2c40; }
+.content-area:not(.content-area-stadium) :is(.selected-tab, [aria-pressed="true"], [aria-selected="true"]) {
+  color: #ffe18a;
+  border-color: #d7b34e;
+  background-color: #332a19;
+}
+.content-area:not(.content-area-stadium) .data-table-wrap,
+.content-area:not(.content-area-stadium) .owner-finance-table-wrap { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
+
+/* Carry the broadcast system through the supporting information desks as well
+   as the live-match view: consistent contrast, readable records and headers
+   that wrap instead of colliding when a page has a narrow action rail. */
+.content-area:not(.content-area-stadium) :is(.section-heading, .newsroom-heading, .profile-section-heading, .panel-toolbar, .card-heading, .news-block-heading, .archive-panel-heading, .table-toolbar, .world-directory-list-head, .club-match-archive-heading) {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.content-area:not(.content-area-stadium) :is(.section-heading, .newsroom-heading, .profile-section-heading) > :last-child { min-width: 0; }
+.content-area:not(.content-area-stadium) :is(.panel, .table-card, .news-card, .club-focus-card, .metric-card, .profile-panel, .academy-panel, .finance-panel, .calendar-panel, .world-club-profile, .player-profile-card, .club-history-panel, .inbox-detail, .news-lead, .news-race-card, .news-story-row, .news-awards-desk, .league-panel, .clubhouse-panel, .international-panel, .manager-panel, .commercial-panel) :is(h2, h3, strong, p, small, span) {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.content-area:not(.content-area-stadium) :is(.panel, .table-card, .news-card, .club-focus-card) :is(h2, h3) { line-height: 1.18; }
+.content-area:not(.content-area-stadium) :is(.news-item, .inbox-message, .staff-directory-row, .vacancy-card, .owner-holding-card, .owner-manager-card, .active-loan-card, .archive-record-card, .world-club-row, .world-roster-player, .international-player-row, .profile-history-row) {
+  min-width: 0;
+  border-color: #2e4358;
+}
+.content-area:not(.content-area-stadium) :is(.news-item, .inbox-message, .staff-directory-row, .vacancy-card, .owner-holding-card, .owner-manager-card, .active-loan-card, .archive-record-card, .world-club-row, .world-roster-player, .international-player-row, .profile-history-row):hover {
+  border-color: #967c3e;
+  background-color: #dcb74612;
+}
+.content-area:not(.content-area-stadium) .metric-card { background: linear-gradient(145deg, #15263a, #101b29); }
+.content-area:not(.content-area-stadium) .metric-accent {
+  border-color: #7a6838;
+  background: linear-gradient(145deg, #2c2b28, #182234 76%);
+}
+.content-area:not(.content-area-stadium) .metric-accent > strong { color: #f2d275; }
+.content-area:not(.content-area-stadium) :is(.metric-top, .metric-card > small, .section-detail, .muted) { color: #9eafbe; }
+.content-area:not(.content-area-stadium) :is(.league-club-profile-link, .player-profile-link, .text-button) { min-width: 0; }
+.content-area:not(.content-area-stadium) :is(.league-club-profile-link, .player-profile-link) strong { overflow-wrap: anywhere; }
+.content-area:not(.content-area-stadium) :is(button, a) { overflow-wrap: break-word; }
+.content-area:not(.content-area-stadium) :is(input, select, textarea) { accent-color: #e4bc50; }
+.content-area:not(.content-area-stadium) :is(.data-table, .mini-table, .world-directory-table) td { line-height: 1.35; }
+.content-area:not(.content-area-stadium) :is(.data-table tbody tr, .mini-table tbody tr, .world-directory-table tbody tr):focus-within { background: #edc45a12; }
+
+/* Restore comfortable reading widths on pages with long records or reports. */
+.content-area:not(.content-area-stadium) :is(.newsroom-page, .club-archive-page, .world-directory-page, .finance-page, .calendar-page, .profile-page) { min-width: 0; }
+.content-area:not(.content-area-stadium) :is(.news-lead-copy p, .section-detail, .club-history-copy, .archive-documentary p) { max-width: 72ch; }
+.content-area:not(.content-area-stadium) :is(.panel, .table-card, .news-card, .profile-panel) > :is(p, .panel-copy, .section-detail) { margin-block: 8px; }
+
+@media (max-width: 760px) {
+  .topbar { gap: 8px; }
+  .topbar-right { gap: 6px; }
+  .content-area:not(.content-area-stadium) :is(.section-heading, .newsroom-heading, .profile-section-heading) { align-items: flex-start; flex-direction: column; }
+  .content-area:not(.content-area-stadium) :is(.panel, .table-card, .news-card, .profile-panel) { border-radius: 8px; }
+}
+
+/* Live match: keep the actual saved 3D ground in the centre column. The old
+   display:contents rules flattened these two layout regions, so their grid
+   areas could not hold the pitch, match controls and information rail. */
+@media (min-width: 781px) {
+  .live-match-dialog {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: auto auto 3px auto minmax(0, 1fr) 104px !important;
+    gap: 7px !important;
+    width: min(1760px, calc(100vw - 20px)) !important;
+    height: min(1040px, calc(100dvh - 20px)) !important;
+    max-height: calc(100dvh - 20px) !important;
+    overflow: hidden !important;
+  }
+
+  .live-match-dialog > .live-match-header { grid-row: 1; }
+  .live-match-dialog > .live-match-score { grid-row: 2; }
+  .live-match-dialog > .live-match-progress { grid-row: 3; }
+  .live-match-dialog > .live-goal-alert { grid-row: 4; margin: 0; }
+  .live-match-content {
+    grid-row: 5 !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    grid-template-columns: minmax(168px, .72fr) minmax(0, 2.8fr) minmax(236px, .86fr) !important;
+    grid-template-rows: minmax(0, 1fr) !important;
+    grid-template-areas: "overview centre rail" !important;
+    align-items: stretch;
+    gap: 8px !important;
+  }
+
+  .live-match-content > .live-match-overview {
+    grid-area: overview !important;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    align-content: stretch;
+    gap: 7px;
+    min-height: 0;
+  }
+  .live-match-content > .live-match-pitch-panel {
+    display: grid !important;
+    grid-area: centre !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, 1fr) auto minmax(72px, 17%) !important;
+    min-width: 0;
+    min-height: 0;
+    gap: 6px;
+  }
+  .live-match-content > .live-match-sidebar {
+    display: flex !important;
+    grid-area: rail !important;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    max-height: 100%;
+  }
+  .live-match-sidebar .live-match-info-body { min-height: 0; flex: 1 1 auto; overflow: auto; overscroll-behavior: contain; }
+  .live-match-pitch-panel > .live-match-stadium {
+    position: relative;
+    grid-row: 1;
+    min-height: 0 !important;
+    height: 100% !important;
+  }
+  .live-match-pitch-panel > .live-match-control-row { grid-row: 2; min-width: 0; }
+  .live-match-pitch-panel > .livewire-panel {
+    grid-row: 3;
+    min-height: 0;
+    max-height: 100%;
+    overflow: hidden;
+  }
+  .live-match-pitch-panel > .livewire-panel .matchday-livewire-list { min-height: 0; max-height: 62px; }
+  .live-match-dialog > .live-match-below-scores {
+    grid-row: 6 !important;
+    grid-column: 1 !important;
+    min-height: 104px !important;
+    height: 104px !important;
+    overflow: hidden;
+  }
+  .live-match-dialog .live-match-below-scores .matchday-score-strip {
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+    grid-template-rows: repeat(2, minmax(0, 1fr)) !important;
+    gap: 4px !important;
+  }
+}
+
+@media (min-width: 781px) and (max-height: 760px) {
+  .live-match-dialog { grid-template-rows: auto auto 3px auto minmax(0, 1fr) 84px !important; }
+  .live-match-dialog > .live-match-below-scores { height: 84px !important; min-height: 84px !important; }
+  .live-match-pitch-panel { grid-template-rows: minmax(0, 1fr) auto minmax(58px, 15%) !important; }
+}
+
+@media (max-width: 780px) {
+  .live-match-dialog {
+    height: auto !important;
+    max-height: calc(100dvh - 10px) !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+  }
+  .live-match-content {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: auto minmax(320px, 56vh) auto !important;
+    grid-template-areas: "centre" "overview" "rail" !important;
+  }
+  .live-match-content > .live-match-overview { grid-area: overview !important; }
+  .live-match-content > .live-match-pitch-panel {
+    display: grid !important;
+    grid-area: centre !important;
+    grid-template-rows: minmax(260px, 52vh) auto minmax(78px, auto) !important;
+    min-width: 0;
+    min-height: 0;
+  }
+  .live-match-content > .live-match-sidebar { display: flex !important; grid-area: rail !important; flex-direction: column; min-height: 320px; }
+  .live-match-pitch-panel > .live-match-stadium { grid-row: 1; height: 100% !important; min-height: 260px !important; }
+  .live-match-pitch-panel > .live-match-control-row { grid-row: 2; }
+  .live-match-pitch-panel > .livewire-panel { grid-row: 3; min-height: 78px; }
+}
+
+/* Information pages: one readable hierarchy across club, squad, world and
+   career screens. Older theme fragments treated several headings like cards,
+   which created boxed titles and made neighbouring labels collide. */
+:root {
+  --info-ink: #edf2f6;
+  --info-muted: #adbac6;
+  --info-line: #30465c;
+  --info-panel: #111d2b;
+  --info-panel-raised: #17263a;
+  --info-accent: #e9c45c;
+}
+
+.content-area:not(.content-area-stadium) {
+  min-width: 0;
+  padding: clamp(16px, 1.6vw, 26px) clamp(16px, 2vw, 32px) 34px;
+  color: var(--info-ink);
+  line-height: 1.55;
+}
+
+.content-area:not(.content-area-stadium) :is(h1, h2, h3, h4) {
+  min-width: 0;
+  margin-block: 0;
+  padding: 0 !important;
+  color: #f3f3ed !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  line-height: 1.22 !important;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.content-area:not(.content-area-stadium) .section-heading {
+  align-items: flex-end;
+  gap: 12px 24px;
+  margin: 0 0 18px;
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--info-line);
+}
+
+.content-area:not(.content-area-stadium) .section-heading h1,
+.content-area:not(.content-area-stadium) .newsroom-heading h1,
+.content-area:not(.content-area-stadium) .profile-section-heading h1 {
+  max-width: 28ch;
+  font: 800 clamp(26px, 2vw, 34px)/1.08 var(--display);
+  letter-spacing: -.025em;
+}
+
+.content-area:not(.content-area-stadium) :is(.section-heading, .newsroom-heading, .profile-section-heading) .section-detail {
+  max-width: 76ch;
+  margin: 7px 0 0;
+  color: var(--info-muted) !important;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.content-area:not(.content-area-stadium) :is(.eyebrow, .section-kicker, .panel-kicker) {
+  color: var(--info-accent) !important;
+  font: 650 10px/1.4 var(--mono);
+  letter-spacing: .13em;
+}
+
+.content-area:not(.content-area-stadium) :is(.panel, .table-card, .news-card, .club-focus-card, .metric-card, .setup-card, .welcome-card, .profile-panel, .academy-panel, .finance-panel, .calendar-panel, .world-club-profile, .player-profile-card, .club-history-panel, .inbox-detail, .inbox-message, .news-lead, .news-race-card, .league-panel, .clubhouse-panel, .international-panel, .manager-panel, .commercial-panel) {
+  min-width: 0;
+  color: var(--info-ink);
+  border-color: var(--info-line) !important;
+  border-radius: 10px;
+  background: linear-gradient(150deg, #142337 0%, #101c2a 65%, #0d1723 100%);
+  box-shadow: inset 0 1px #ffffff08, 0 8px 24px #0208122b;
+}
+
+.content-area:not(.content-area-stadium) :is(.panel, .table-card, .news-card, .profile-panel, .academy-panel, .finance-panel, .calendar-panel, .clubhouse-panel, .international-panel) :is(h2, h3, h4) {
+  display: block;
+  max-width: 100%;
+  font-family: var(--display);
+  font-weight: 750;
+  letter-spacing: -.012em;
+}
+
+.content-area:not(.content-area-stadium) :is(.panel h2, .table-card h2, .news-card h2, .profile-panel h2, .academy-panel h2, .finance-panel h2, .clubhouse-panel h2, .international-panel h2) { font-size: 19px; }
+.content-area:not(.content-area-stadium) :is(.panel h3, .news-card h3, .profile-panel h3, .academy-panel h3, .finance-panel h3) { font-size: 15px; }
+
+.content-area:not(.content-area-stadium) :is(.card-heading, .panel-toolbar, .news-block-heading, .archive-panel-heading, .table-toolbar, .world-directory-list-head, .club-match-archive-heading, .profile-section-heading) {
+  min-width: 0;
+  align-items: center;
+  gap: 9px 14px;
+}
+
+.content-area:not(.content-area-stadium) :is(.card-heading, .panel-toolbar, .news-block-heading, .archive-panel-heading) > :first-child { min-width: 0; }
+.content-area:not(.content-area-stadium) :is(.panel p, .table-card p, .news-card p, .profile-panel p, .academy-panel p, .finance-panel p, .calendar-panel p, .clubhouse-panel p, .international-panel p) {
+  color: #bcc8d2;
+  line-height: 1.58;
+  overflow-wrap: break-word;
+}
+
+.content-area:not(.content-area-stadium) :is(input, select, textarea, .compact-select, .compact-input, .field-select) {
+  min-width: 0;
+  max-width: 100%;
+  color: #edf2f6;
+  border: 1px solid #40566c;
+  border-radius: 7px;
+  background: #0b1521;
+}
+
+.content-area:not(.content-area-stadium) :is(button, a, input, select, textarea):focus-visible { outline: 2px solid #efca62; outline-offset: 2px; }
+.content-area:not(.content-area-stadium) :is(.data-table-wrap, .owner-finance-table-wrap, .fixture-list) { max-width: 100%; }
+.content-area:not(.content-area-stadium) :is(.data-table, .mini-table, .world-directory-table) { font-variant-numeric: tabular-nums; }
+.content-area:not(.content-area-stadium) :is(.data-table th, .mini-table th, .world-directory-table th) { color: #e9c45c; }
+.content-area:not(.content-area-stadium) :is(.world-club-row, .world-roster-player, .fixture-row, .news-story-row, .inbox-message, .league-history-result, .profile-history-row) { min-width: 0; }
+.content-area:not(.content-area-stadium) :is(.club-selector-copy strong, .mini-club-name, .matchday-score-team-name, .fixture-home strong, .fixture-away strong, .world-club-row strong, .news-score-card strong, .live-match-team-card strong, .vacancy-card strong) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 760px) {
+  .content-area:not(.content-area-stadium) { padding: 14px 12px 28px; }
+  .content-area:not(.content-area-stadium) .section-heading { align-items: flex-start; flex-direction: column; }
+  .content-area:not(.content-area-stadium) :is(.card-heading, .panel-toolbar, .news-block-heading, .archive-panel-heading) { align-items: flex-start; flex-wrap: wrap; }
+}
+
+/* Shared finishing pass for the information desks. Individual workspaces keep
+   their own grids, while typography, surfaces and controls now feel like one
+   deliberately designed game rather than a stack of unrelated admin screens. */
+.content-area:not(.content-area-stadium) {
+  --desk-surface: #111d2b;
+  --desk-surface-raised: #18283b;
+  --desk-border: #344b62;
+  --desk-gold: #e7c35b;
+  --desk-copy: #dce4eb;
+  --desk-muted: #a8b6c3;
+  isolation: isolate;
+}
+
+.content-area:not(.content-area-stadium) :is(.section-heading, .newsroom-heading, .profile-section-heading) {
+  position: relative;
+  margin-block: 0 18px;
+  padding-bottom: 14px;
+  border-color: var(--desk-border);
+}
+
+.content-area:not(.content-area-stadium) :is(.section-heading, .newsroom-heading, .profile-section-heading) h1 {
+  max-width: 30ch;
+  color: #f8f6ef !important;
+  font-size: clamp(27px, 2.15vw, 36px) !important;
+  line-height: 1.08 !important;
+  letter-spacing: -.03em;
+}
+
+.content-area:not(.content-area-stadium) :is(.section-heading, .newsroom-heading, .profile-section-heading) .section-detail {
+  max-width: 74ch;
+  margin-top: 8px;
+  color: var(--desk-muted) !important;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.content-area:not(.content-area-stadium) :is(.eyebrow, .section-kicker, .panel-kicker) {
+  display: block;
+  margin: 0 0 6px;
+  color: var(--desk-gold) !important;
+  font: 650 10px/1.35 var(--mono);
+  letter-spacing: .14em;
+}
+
+.content-area:not(.content-area-stadium) :is(.overview-workspace, .newsroom-page, .manager-inbox-page, .finance-page, .club-archive-page, .world-directory-page, .academy-page, .squad-page, .tactics-page, .competition-page, .career-page, .clubhouse-page, .commercial-layout, .international-page) {
+  min-width: 0;
+  color: var(--desk-copy);
+}
+
+.content-area:not(.content-area-stadium) :is(.overview-grid, .lower-grid, .finance-grid, .newsroom-top-grid, .newsroom-lower-grid, .world-directory-layout, .academy-layout, .commercial-layout, .club-profile-grid, .profile-layout, .competition-grid, .career-grid) > * {
+  min-width: 0;
+}
+
+.content-area:not(.content-area-stadium) :is(.panel, .table-card, .news-card, .club-focus-card, .metric-card, .setup-card, .welcome-card, .profile-panel, .academy-panel, .finance-panel, .calendar-panel, .world-club-profile, .player-profile-card, .club-history-panel, .inbox-detail, .news-lead, .news-race-card, .league-panel, .clubhouse-panel, .international-panel, .manager-panel, .commercial-panel) {
+  border-color: var(--desk-border) !important;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #16263a 0%, #111d2b 58%, #0d1723 100%);
+  box-shadow: inset 0 1px #ffffff09, 0 8px 22px #02081230;
+}
+
+.content-area:not(.content-area-stadium) :is(.card-heading, .panel-toolbar, .news-block-heading, .archive-panel-heading, .table-toolbar, .world-directory-list-head, .club-match-archive-heading, .news-feed-heading, .news-match-heading, .academy-pathway-heading) {
+  min-width: 0;
+  gap: 8px 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #30465c;
+}
+
+.content-area:not(.content-area-stadium) :is(.card-heading, .panel-toolbar, .news-block-heading, .archive-panel-heading, .table-toolbar, .world-directory-list-head, .club-match-archive-heading, .news-feed-heading, .news-match-heading, .academy-pathway-heading) > :first-child {
+  min-width: 0;
+}
+
+.content-area:not(.content-area-stadium) :is(.panel, .table-card, .news-card, .profile-panel, .academy-panel, .finance-panel, .calendar-panel, .clubhouse-panel, .international-panel) :is(h2, h3, h4) {
+  max-width: 100%;
+  color: #f3f4ef !important;
+  line-height: 1.2 !important;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.content-area:not(.content-area-stadium) :is(.data-table, .mini-table, .world-directory-table) {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: var(--desk-copy);
+}
+
+.content-area:not(.content-area-stadium) :is(.data-table th, .mini-table th, .world-directory-table th) {
+  padding-block: 10px;
+  color: var(--desk-gold) !important;
+  background: #0d1825;
+  font: 650 10px/1.3 var(--mono);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.content-area:not(.content-area-stadium) :is(.data-table td, .mini-table td, .world-directory-table td) {
+  padding-block: 10px;
+  border-bottom: 1px solid #2b4056;
+  vertical-align: middle;
+}
+
+.content-area:not(.content-area-stadium) :is(.data-table tbody tr, .mini-table tbody tr, .world-directory-table tbody tr) { transition: background-color .16s ease; }
+.content-area:not(.content-area-stadium) :is(.data-table tbody tr:hover, .mini-table tbody tr:hover, .world-directory-table tbody tr:hover) { background: #e5bc4c12; }
+
+.content-area:not(.content-area-stadium) :is(.button, .button-primary, .button-secondary, .button-small, .text-button, .news-read-button, .league-club-profile-link, .player-profile-link, .compact-workspace-tabs button, .news-filters button, .academy-stage-filters button) {
+  font-family: var(--sans);
+  font-weight: 650;
+  transition: color .16s ease, border-color .16s ease, background-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+
+.content-area:not(.content-area-stadium) :is(.button-secondary, .news-read-button, .compact-workspace-tabs button, .news-filters button, .academy-stage-filters button) {
+  color: #dce4eb;
+  border-color: #40566c;
+  background: linear-gradient(180deg, #1a2a3b, #111d2b);
+}
+
+.content-area:not(.content-area-stadium) :is(.button-secondary:hover, .news-read-button:hover, .compact-workspace-tabs button:hover, .news-filters button:hover, .academy-stage-filters button:hover) {
+  border-color: #d8b64f;
+  background: #202f42;
+}
+
+.content-area:not(.content-area-stadium) :is(.compact-workspace-tabs button[aria-selected="true"], .news-filters button.active, .academy-stage-filters button.selected, [aria-pressed="true"], [aria-selected="true"]) {
+  color: #fff1bd;
+  border-color: #d8b64f;
+  background: linear-gradient(180deg, #41351c, #282315);
+  box-shadow: inset 0 1px #ffefad17;
+}
+
+.content-area:not(.content-area-stadium) :is(input, select, textarea, .compact-select, .compact-input, .field-select) {
+  min-width: 0;
+  max-width: 100%;
+  color: #eef2f5;
+  border-color: #40566c;
+  border-radius: 7px;
+  background-color: #0b1521;
+  accent-color: #e4bd51;
+}
+
+.content-area:not(.content-area-stadium) :is(input, select, textarea, .compact-select, .compact-input, .field-select):hover { border-color: #718398; }
+.content-area:not(.content-area-stadium) :is(input, select, textarea, .compact-select, .compact-input, .field-select):disabled { color: #8391a0; background-color: #111a24; }
+.content-area:not(.content-area-stadium) :is(button, a, input, select, textarea):focus-visible { outline: 2px solid #f0ca62; outline-offset: 2px; }
+
+.content-area:not(.content-area-stadium) :is(.world-club-row, .world-roster-player, .fixture-row, .news-story-row, .inbox-message, .league-history-result, .profile-history-row, .international-player-row, .academy-candidate, .youth-player-card, .ledger-row) {
+  min-width: 0;
+  border-color: #2b4056;
+}
+
+.content-area:not(.content-area-stadium) :is(.club-selector-copy strong, .mini-club-name, .matchday-score-team-name, .fixture-home strong, .fixture-away strong, .world-club-row strong, .news-score-card strong, .live-match-team-card strong, .vacancy-card strong) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .content-area:not(.content-area-stadium) :is(.section-heading, .newsroom-heading, .profile-section-heading) { gap: 9px; margin-bottom: 14px; }
+  .content-area:not(.content-area-stadium) :is(.section-heading, .newsroom-heading, .profile-section-heading) h1 { font-size: 27px !important; }
+  .content-area:not(.content-area-stadium) :is(.data-table th, .data-table td, .mini-table th, .mini-table td) { padding-inline: 8px; }
+}
+
+/* Final presentation pass across the management desks. Let long reports scroll
+   naturally, keep every control inside its own column, and use the reference's
+   match-night navy, bright gold and restrained panel treatment consistently. */
+.content-area:not(.content-area-stadium) {
+  box-sizing: border-box;
+  width: 100%;
+  overflow-x: clip;
+  padding: clamp(16px, 1.5vw, 26px) clamp(16px, 1.7vw, 30px) 36px;
+  color: #edf2f6;
+  line-height: 1.52;
+}
+
+.content-area:not(.content-area-stadium) :is(*, *::before, *::after) { box-sizing: border-box; }
+.content-area:not(.content-area-stadium) :is(.overview-workspace, .newsroom-page, .club-archive-page, .world-directory-page, .finance-page, .calendar-page, .academy-page, .squad-page, .tactics-page, .competition-page, .career-page, .clubhouse-page, .international-page, .commercial-layout) {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  gap: 14px;
+}
+.content-area:not(.content-area-stadium) :is(.overview-grid, .lower-grid, .finance-grid, .newsroom-top-grid, .newsroom-lower-grid, .world-directory-layout, .academy-layout, .commercial-layout, .club-profile-grid, .profile-layout, .competition-grid, .career-grid, .clubhouse-grid, .archive-content-grid) > * { min-width: 0; }
+
+.content-area:not(.content-area-stadium) :is(.section-heading, .newsroom-heading, .profile-section-heading, .card-heading, .panel-toolbar, .news-block-heading, .archive-panel-heading, .table-toolbar, .world-directory-list-head, .club-match-archive-heading, .news-feed-heading, .news-match-heading, .academy-pathway-heading) {
+  min-width: 0;
+  gap: 8px 14px;
+}
+.content-area:not(.content-area-stadium) :is(.section-heading, .newsroom-heading, .profile-section-heading) h1 { max-width: 32ch; }
+.content-area:not(.content-area-stadium) :is(.section-detail, .newsroom-heading > div > p:not(.eyebrow), .profile-summary, .news-lead-copy p) { max-width: 76ch; }
+.content-area:not(.content-area-stadium) :is(.panel, .table-card, .news-card, .profile-panel, .academy-panel, .finance-panel, .calendar-panel, .clubhouse-panel, .international-panel, .manager-panel, .commercial-panel) { min-width: 0; }
+.content-area:not(.content-area-stadium) :is(.panel, .table-card, .news-card, .profile-panel, .academy-panel, .finance-panel, .calendar-panel, .clubhouse-panel, .international-panel) > :is(p, .panel-copy, .section-detail) { max-width: 78ch; }
+.content-area:not(.content-area-stadium) :is(button, a, input, select, textarea) { min-width: 0; }
+.content-area:not(.content-area-stadium) :is(.data-table-wrap, .owner-finance-table-wrap, .fixture-list, .archive-record-grid, .news-scores) { min-width: 0; max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
+.content-area:not(.content-area-stadium) :is(.data-table, .mini-table, .world-directory-table) { min-width: 620px; }
+.content-area:not(.content-area-stadium) :is(.world-club-row, .world-roster-player, .fixture-row, .news-story-row, .inbox-message, .league-history-result, .profile-history-row, .international-player-row, .academy-candidate, .youth-player-card, .ledger-row) { min-width: 0; }
+
+/* The kit room keeps the large three-shirt collection as its focal point while
+   controls and club details live in orderly, readable side rails. */
+.content-area:not(.content-area-stadium) .clubhouse-workspace-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid #344b62;
+  border-radius: 9px;
+  background: #0d1825;
+}
+.content-area:not(.content-area-stadium) .clubhouse-workspace-tabs button {
+  min-height: 38px;
+  padding: 8px 14px;
+  color: #d8e1e9 !important;
+  border: 1px solid #3b5268 !important;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #1a2a3b, #111d2b) !important;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+.content-area:not(.content-area-stadium) .clubhouse-workspace-tabs button.active,
+.content-area:not(.content-area-stadium) .clubhouse-workspace-tabs button[aria-pressed="true"] {
+  color: #151922 !important;
+  border-color: #f0d46d !important;
+  background: linear-gradient(180deg, #ffe78b, #d9ad43) !important;
+  box-shadow: inset 0 1px #fff8d9;
+}
+.content-area:not(.content-area-stadium) .kit-room-layout {
+  display: grid !important;
+  grid-template-columns: minmax(220px, .78fr) minmax(0, 2.1fr) minmax(245px, .82fr) !important;
+  align-items: stretch;
+  gap: 12px;
+  min-width: 0;
+}
+.content-area:not(.content-area-stadium) .kit-room-layout > * { min-width: 0; }
+
+/* Tactic navigation, formation and saved systems should wrap into rows rather
+   than allowing long tab names to overlap controls beside them. */
+.content-area:not(.content-area-stadium) .tactics-toolbar {
+  display: grid !important;
+  grid-template-columns: minmax(170px, .78fr) minmax(300px, 1.35fr) minmax(132px, .5fr) minmax(255px, 1fr) !important;
+  grid-template-areas: "title tabs formation save" !important;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px;
+}
+.content-area:not(.content-area-stadium) .tactics-toolbar-title { grid-area: title; min-width: 0; flex-wrap: wrap; gap: 5px 8px; }
+.content-area:not(.content-area-stadium) .tactics-tab-buttons { grid-area: tabs; display: flex; min-width: 0; flex-wrap: wrap; gap: 5px; }
+.content-area:not(.content-area-stadium) .tactics-formation-picker { grid-area: formation; min-width: 0; }
+.content-area:not(.content-area-stadium) .tactics-save-actions { grid-area: save; display: grid; grid-template-columns: minmax(88px, 1fr) auto minmax(125px, 1fr); min-width: 0; gap: 5px; }
+.content-area:not(.content-area-stadium) :is(.tactics-tab-buttons button, .tactics-save-actions button, .tactics-save-actions select, .tactics-formation-picker select) { min-width: 0; max-width: 100%; }
+.content-area:not(.content-area-stadium) .tactics-tab-buttons button { min-height: 34px; padding: 6px 9px; white-space: normal; line-height: 1.2; }
+
+@media (max-width: 1400px) {
+  .content-area:not(.content-area-stadium) .tactics-toolbar {
+    grid-template-columns: minmax(0, 1fr) minmax(150px, .55fr) !important;
+    grid-template-areas: "title formation" "tabs tabs" "save save" !important;
+  }
+  .content-area:not(.content-area-stadium) .kit-room-layout { grid-template-columns: minmax(205px, .78fr) minmax(0, 1.65fr) !important; }
+  .content-area:not(.content-area-stadium) .kit-room-layout .kit-detail-rail { grid-column: 1 / -1; display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .content-area:not(.content-area-stadium) { padding: 14px 12px 28px; }
+  .content-area:not(.content-area-stadium) .tactics-toolbar { grid-template-columns: minmax(0, 1fr) !important; grid-template-areas: "title" "formation" "tabs" "save" !important; }
+  .content-area:not(.content-area-stadium) .tactics-save-actions { grid-template-columns: minmax(0, 1fr) auto !important; }
+  .content-area:not(.content-area-stadium) .kit-room-layout { grid-template-columns: minmax(0, 1fr) !important; }
+  .content-area:not(.content-area-stadium) .kit-room-layout .kit-detail-rail { grid-column: auto; grid-template-columns: minmax(0, 1fr); }
+  .content-area:not(.content-area-stadium) .clubhouse-workspace-tabs button { flex: 1 1 auto; }
+}
+
+/* Keep the squad list content-sized. An old compact grid assigned the roster
+   a fractional row with no fixed-height parent, so the cards had zero height. */
+.content-area:not(.content-area-stadium):has(.team-area-tabs) .team-tab-panel,
+.content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-workspace {
+  display: block !important;
+  width: 100%;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+.content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-workspace > .squad-roster-card-section {
+  display: grid !important;
+  grid-template-rows: auto auto auto !important;
+  grid-auto-rows: auto !important;
+  align-content: start !important;
+  align-items: stretch;
+  width: 100%;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+.content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-card-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)) !important;
+  grid-auto-rows: auto !important;
+  align-content: start !important;
+  align-items: stretch;
+  height: auto !important;
+  min-height: 110px !important;
+  max-height: none !important;
+  overflow: visible !important;
+  visibility: visible !important;
+}
+.content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-card {
+  display: grid !important;
+  grid-template-rows: auto auto auto auto !important;
+  align-content: start !important;
+  height: auto !important;
+  min-height: 0 !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+.content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-card-grid:empty::after {
+  content: "No players match this position filter.";
+  grid-column: 1 / -1;
+  padding: 20px;
+  border: 1px dashed #52677c;
+  border-radius: 9px;
+  color: #b9c6d1;
+  background: #0c1825;
+  text-align: center;
+}
+
+/* A shared information-desk system: explicit page titles, quiet utility text,
+   and contained controls keep reports readable at laptop and wide-screen sizes. */
+.content-area:not(.content-area-stadium) > :is(.section-heading, .newsroom-heading, .profile-section-heading) {
+  position: relative;
+  min-width: 0;
+  margin: 0 0 14px;
+  padding: 0 2px 12px;
+  border-bottom: 1px solid #31475d;
+}
+.content-area:not(.content-area-stadium) > :is(.section-heading, .newsroom-heading, .profile-section-heading) h1 {
+  max-width: 100%;
+  font-size: clamp(25px, 2vw, 34px);
+  line-height: 1.08;
+  letter-spacing: -.035em;
+}
+.content-area:not(.content-area-stadium) :is(.panel, .table-card, .news-card, .profile-panel, .academy-panel, .finance-panel, .calendar-panel, .clubhouse-panel, .international-panel, .manager-panel, .commercial-panel) {
+  min-width: 0;
+  border: 1px solid #344b61;
+  border-radius: 10px;
+  box-shadow: inset 0 1px #ffffff08, 0 10px 26px #02071035;
+}
+.content-area:not(.content-area-stadium) :is(.panel, .table-card, .news-card, .profile-panel, .academy-panel, .finance-panel, .calendar-panel, .clubhouse-panel) :is(h2, h3, h4) {
+  line-height: 1.22;
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+.content-area:not(.content-area-stadium) :is(.panel, .table-card, .news-card, .profile-panel, .academy-panel, .finance-panel, .calendar-panel, .clubhouse-panel) :is(p, li) {
+  color: #bac7d2;
+  line-height: 1.52;
+  overflow-wrap: break-word;
+}
+.content-area:not(.content-area-stadium) :is(.data-table-wrap, .owner-finance-table-wrap, .fixture-list, .archive-record-grid, .news-scores, .player-list, .squad-list) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #526a80 transparent;
+}
+.content-area:not(.content-area-stadium) :is(.data-table, .mini-table, .world-directory-table) {
+  min-width: 600px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.content-area:not(.content-area-stadium) :is(.data-table thead th, .mini-table thead th, .world-directory-table thead th) {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #0c1825;
+}
+.content-area:not(.content-area-stadium) :is(.data-table td, .mini-table td, .world-directory-table td) {
+  padding-block: 9px;
+  border-bottom: 1px solid #293f54;
+  vertical-align: middle;
+}
+
+@media (max-width: 760px) {
+  .content-area:not(.content-area-stadium) :is(.data-table, .mini-table, .world-directory-table) { min-width: 540px; }
+  .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-card-grid { grid-template-columns: minmax(0, 1fr) !important; }
+}
+
+/* Content-first management desks. The fixed shell keeps navigation in place;
+   the active page can grow and scroll so cards never sit on top of one another. */
+.app-shell:not(.app-shell-stadium) > .main-shell { min-height: 0; }
+.content-area:not(.content-area-stadium) {
+  align-items: stretch;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+  scrollbar-color: #526a80 #0b1521;
+  padding: clamp(16px, 1.55vw, 26px) clamp(16px, 1.8vw, 30px) 36px;
+  gap: 16px;
+}
+.content-area:not(.content-area-stadium) > * {
+  flex: 0 0 auto !important;
+  width: 100%;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+.content-area:not(.content-area-stadium) :is(
+  .overview-grid, .lower-grid, .world-directory-layout, .calendar-layout,
+  .finance-grid, .academy-layout, .commercial-layout, .clubhouse-grid,
+  .international-page, .manager-inbox-page, .manager-career-page,
+  .newsroom-page, .club-archive-page, .team-tab-panel, .squad-workspace,
+  .tactics-screen, .transfers-page, .fixtures-page, .league-table-page
+) {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+  align-content: start;
+}
+.content-area:not(.content-area-stadium) :is(.panel, .table-card, .news-card, .club-focus-card, .profile-panel, .academy-panel, .finance-panel, .calendar-panel, .clubhouse-panel, .international-panel) {
+  min-width: 0;
+  overflow: visible;
+}
+.content-area:not(.content-area-stadium) :is(.section-heading, .newsroom-heading, .profile-section-heading) {
+  flex: 0 0 auto;
+  margin-bottom: 0;
+  padding-bottom: 14px;
+}
+.content-area:not(.content-area-stadium) :is(.section-heading h1, .newsroom-heading h1, .profile-section-heading h1) {
+  max-width: 34ch;
+  font-size: clamp(25px, 2vw, 34px) !important;
+  line-height: 1.08;
+}
+.content-area:not(.content-area-stadium) :is(.section-detail, .newsroom-heading > div > p:not(.eyebrow)) {
+  max-width: 72ch;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.content-area:not(.content-area-stadium) :is(h1, h2, h3, h4, p, li, small, label, strong, span, td, th) {
+  min-width: 0;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.content-area:not(.content-area-stadium) :is(.club-name, .club-label, .mini-club-name, .matchday-score-team-name, .fixture-home strong, .fixture-away strong, .world-club-row strong, .news-score-card strong, .live-match-team-card strong, .vacancy-card strong) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Shared controls read as part of the game, including buttons without a
+   component-specific class. Active states use the same gold used in matchday. */
+.content-area:not(.content-area-stadium) :is(
+  .compact-workspace-tabs button, .filter-tabs button, .squad-workspace-tabs button,
+  .archive-workspace-tabs button, .world-roster-tabs button, .team-area-tabs button,
+  .tactics-tab-buttons button, .clubhouse-workspace-tabs button,
+  .news-filters button, .academy-stage-filters button, .kit-variant-switcher button,
+  .kit-tool-tabs button, .kit-view-toggle button, .kit-mini-preview button
+) {
+  min-height: 36px;
+  padding: 7px 12px;
+  color: #d8e2ec !important;
+  border: 1px solid #3a5066 !important;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #1b2b3d, #101b29) !important;
+  box-shadow: inset 0 1px #ffffff08;
+  font: 650 12px/1.2 var(--sans);
+  transition: border-color .16s ease, background .16s ease, color .16s ease, transform .16s ease;
+}
+.content-area:not(.content-area-stadium) :is(
+  .compact-workspace-tabs button:hover, .filter-tabs button:hover,
+  .squad-workspace-tabs button:hover, .archive-workspace-tabs button:hover,
+  .world-roster-tabs button:hover, .team-area-tabs button:hover,
+  .tactics-tab-buttons button:hover, .clubhouse-workspace-tabs button:hover,
+  .news-filters button:hover, .academy-stage-filters button:hover,
+  .kit-variant-switcher button:hover, .kit-tool-tabs button:hover,
+  .kit-view-toggle button:hover, .kit-mini-preview button:hover
+) {
+  border-color: #a88a44 !important;
+  background: #202f42 !important;
+}
+.content-area:not(.content-area-stadium) :is(
+  .compact-workspace-tabs button.active, .compact-workspace-tabs button[aria-pressed="true"],
+  .filter-tabs button.active, .squad-workspace-tabs button.active,
+  .archive-workspace-tabs button.active, .world-roster-tabs button.active,
+  .team-area-tabs button.active, .tactics-tab-buttons button.active,
+  .tactics-tab-buttons button[aria-selected="true"], .clubhouse-workspace-tabs button.active,
+  .clubhouse-workspace-tabs button[aria-pressed="true"], .news-filters button.active,
+  .academy-stage-filters button.selected, .kit-variant-switcher button.active,
+  .kit-variant-switcher button[aria-pressed="true"], .kit-tool-tabs button.active,
+  .kit-tool-tabs button[aria-selected="true"], .kit-view-toggle button.active,
+  .kit-view-toggle button[aria-pressed="true"], .kit-mini-preview button.active
+) {
+  color: #171a20 !important;
+  border-color: #ffe18a !important;
+  background: linear-gradient(180deg, #ffe78b, #d9ad43) !important;
+  box-shadow: inset 0 1px #fff9dc, 0 3px 12px #c99c3524;
+}
+.content-area:not(.content-area-stadium) :is(.compact-select, .compact-input, .field-select, input:not([type="checkbox"]):not([type="radio"]):not([type="color"]), select, textarea) {
+  min-height: 38px;
+  padding: 8px 11px;
+  color: #f0f4f7;
+  border: 1px solid #40576d;
+  border-radius: 8px;
+  background: #0c1724;
+  font: 500 13px/1.3 var(--sans);
+}
+.content-area:not(.content-area-stadium) :is(.data-table-wrap, .owner-finance-table-wrap, .fixture-list, .archive-record-grid, .news-scores, .player-list, .squad-list) {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+
+/* Kit studio: a clean control rail, large collection preview and a separate
+   information rail, with the old facility summary kept on its own tab. */
+.content-area:not(.content-area-stadium) .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid,
+.content-area:not(.content-area-stadium) .clubhouse-workspace-tabs[data-workspace="badge"] + .clubhouse-grid {
+  display: block !important;
+  min-height: 0;
+}
+.content-area:not(.content-area-stadium) .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid > .facility-overview-panel,
+.content-area:not(.content-area-stadium) .clubhouse-workspace-tabs[data-workspace="badge"] + .clubhouse-grid > .facility-overview-panel {
+  display: none !important;
+}
+.content-area:not(.content-area-stadium) .kit-panel[data-kit-studio="true"] {
+  display: grid;
+  grid-template-rows: auto auto auto auto;
+  gap: 14px;
+  width: 100%;
+  padding: clamp(14px, 1.5vw, 22px);
+  overflow: visible;
+  border: 1px solid #3b536b;
+  border-radius: 14px;
+  background: linear-gradient(155deg, #101d2c, #0b1623 76%);
+}
+.content-area:not(.content-area-stadium) .kit-designer-masthead {
+  display: grid;
+  grid-template-columns: 52px minmax(180px, 1fr) minmax(175px, auto) minmax(140px, auto);
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 13px 15px;
+  border: 1px solid #3b536b;
+  border-radius: 11px;
+  background: linear-gradient(105deg, #101d2d, #152a42 53%, #0d1826);
+}
+.content-area:not(.content-area-stadium) .kit-masthead-title { min-width: 0; }
+.content-area:not(.content-area-stadium) .kit-masthead-title > span,
+.content-area:not(.content-area-stadium) .kit-rail-heading > span,
+.content-area:not(.content-area-stadium) .kit-detail-season > span,
+.content-area:not(.content-area-stadium) .kit-sponsor-card > span,
+.content-area:not(.content-area-stadium) .kit-detail-description > span {
+  color: #f0cb65;
+  font: 750 10px/1.35 var(--mono);
+  letter-spacing: .12em;
+}
+.content-area:not(.content-area-stadium) .kit-masthead-title h2 { margin: 4px 0; font-size: clamp(22px, 2vw, 30px); }
+.content-area:not(.content-area-stadium) .kit-masthead-title small { color: #afbfce; font-size: 13px; }
+.content-area:not(.content-area-stadium) .kit-masthead-club { min-width: 0; padding-left: 10px; border-left: 1px solid #3a5167; }
+.content-area:not(.content-area-stadium) .kit-masthead-club strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.content-area:not(.content-area-stadium) .kit-masthead-club small { color: #a9b9c9; }
+.content-area:not(.content-area-stadium) .kit-masthead-tagline { color: #f2d17b; font: italic 20px/1.1 Georgia, serif; text-align: right; }
+.content-area:not(.content-area-stadium) .kit-room-layout {
+  display: grid !important;
+  grid-template-columns: minmax(225px, .74fr) minmax(420px, 1.9fr) minmax(235px, .78fr) !important;
+  align-items: start;
+  gap: 12px;
+  min-width: 0;
+  height: auto !important;
+}
+.content-area:not(.content-area-stadium) :is(.kit-tool-rail, .kit-detail-rail) {
+  display: grid;
+  align-content: start;
+  gap: 11px;
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid #344b62;
+  border-radius: 11px;
+  background: linear-gradient(155deg, #142338, #0e1a29 80%);
+}
+.content-area:not(.content-area-stadium) .kit-rail-heading { display: grid; gap: 5px; min-width: 0; }
+.content-area:not(.content-area-stadium) .kit-rail-heading strong { font-size: 18px; line-height: 1.2; }
+.content-area:not(.content-area-stadium) .kit-variant-switcher { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.content-area:not(.content-area-stadium) .kit-tool-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 7px; border: 1px solid #344b62; border-radius: 10px; background: #0b1724; }
+.content-area:not(.content-area-stadium) .kit-tool-tabs button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; }
+.content-area:not(.content-area-stadium) .kit-tool-content { display: grid; align-content: start; gap: 11px; min-width: 0; padding: 12px; border: 1px solid #344b62; border-radius: 10px; background: #0c1826; }
+.content-area:not(.content-area-stadium) .kit-control-label,
+.content-area:not(.content-area-stadium) .kit-name-field { display: grid; gap: 6px; color: #dce5ed; font-size: 12px; font-weight: 650; }
+.content-area:not(.content-area-stadium) .kit-control-label select,
+.content-area:not(.content-area-stadium) .kit-name-field input { width: 100%; }
+.content-area:not(.content-area-stadium) .kit-collection-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: auto minmax(440px, 1fr);
+  gap: 10px;
+  min-width: 0;
+  min-height: 500px;
+  padding: 13px;
+  margin: 0;
+  border: 1px solid #4b6073;
+  border-radius: 12px;
+  background-color: #0b1722;
+  background-size: cover;
+  background-position: center 58%;
+}
+.content-area:not(.content-area-stadium) .kit-view-toggle { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.content-area:not(.content-area-stadium) .kit-view-toggle > span { margin-right: auto; color: #d8c57d; font: 700 9px var(--mono); letter-spacing: .1em; }
+.content-area:not(.content-area-stadium) .kit-card {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 8px;
+  border: 1px solid #c1d3df35;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #06111a58, #06131b65 72%, #071510b5);
+  box-shadow: inset 0 1px #ffffff12;
+}
+.content-area:not(.content-area-stadium) .kit-card-focused { border-color: #f0ce67; box-shadow: inset 0 0 0 1px #f0d47466, 0 0 20px #e9ca5b2a; }
+.content-area:not(.content-area-stadium) .kit-art-button { display: grid; align-content: center; justify-items: center; min-width: 0; min-height: 0; padding: 8px; border: 0; border-radius: 8px; color: #f3f5f7; background: transparent; cursor: pointer; }
+.content-area:not(.content-area-stadium) .kit-shirt-illustration { width: min(100%, 300px); max-height: 430px; filter: drop-shadow(0 16px 12px #000c) drop-shadow(0 0 9px #d8ebff2c); }
+.content-area:not(.content-area-stadium) .kit-edit-ribbon { padding: 5px 10px; border: 1px solid #e4cb77; border-radius: 99px; color: #fff2bf; background: #0a1422dd; font: 750 9px var(--mono); letter-spacing: .1em; }
+.content-area:not(.content-area-stadium) .kit-card-caption { display: grid; gap: 4px; padding: 8px 4px 3px; text-align: center; }
+.content-area:not(.content-area-stadium) .kit-card-caption strong { color: #fff5d4; font: 800 14px var(--display); }
+.content-area:not(.content-area-stadium) .kit-card-caption small { color: #c0ccd7; font: 8px var(--mono); letter-spacing: .08em; }
+.content-area:not(.content-area-stadium) :is(.kit-detail-season, .kit-sponsor-card, .kit-detail-description, .kit-mini-preview) { padding: 11px; border: 1px solid #344b62; border-radius: 9px; background: #0c1826; }
+.content-area:not(.content-area-stadium) .kit-detail-season { display: grid; gap: 5px; }
+.content-area:not(.content-area-stadium) .kit-detail-season strong { font-size: 18px; }
+.content-area:not(.content-area-stadium) .kit-mini-preview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; padding: 7px; }
+.content-area:not(.content-area-stadium) .kit-mini-preview button { display: grid; justify-items: center; gap: 3px; min-width: 0; padding: 5px; }
+.content-area:not(.content-area-stadium) .kit-mini-preview .kit-shirt-illustration { width: 100%; height: 78px; }
+.content-area:not(.content-area-stadium) .kit-mini-preview button span { font-size: 9px; }
+.content-area:not(.content-area-stadium) .kit-sponsor-card { display: grid; gap: 5px; }
+.content-area:not(.content-area-stadium) .kit-sponsor-card small,
+.content-area:not(.content-area-stadium) .kit-detail-description p { color: #aebdcc; line-height: 1.45; }
+.content-area:not(.content-area-stadium) .kit-detail-description { display: grid; gap: 5px; }
+.content-area:not(.content-area-stadium) .kit-edit-window-note { margin: 0; padding: 11px; border-left: 3px solid #e5bf4e; background: #202a35; color: #bdc9d3; font-size: 12px; }
+.content-area:not(.content-area-stadium) .kit-release-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; min-width: 0; padding: 10px 12px; border: 1px solid #344b62; border-radius: 10px; background: #101d2c; }
+
+/* Squad cards and tactical controls stay readable when the screen is narrow. */
+.content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-card-section {
+  display: grid !important;
+  grid-template-rows: auto auto auto !important;
+  align-content: start;
+  min-height: 0 !important;
+  height: auto !important;
+}
+.content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-card-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)) !important;
+  grid-auto-rows: auto !important;
+  align-content: start;
+  height: auto !important;
+  min-height: 150px !important;
+  overflow: visible !important;
+}
+.content-area:not(.content-area-stadium) .squad-roster-card { min-width: 0; align-self: start; }
+.content-area:not(.content-area-stadium) .tactics-screen { display: grid; grid-template-rows: auto auto; height: auto !important; min-height: 0; overflow: visible !important; }
+.content-area:not(.content-area-stadium) .tactics-toolbar {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(150px, .35fr) minmax(280px, .8fr) !important;
+  grid-template-areas: "title formation save" "tabs tabs tabs" !important;
+  grid-template-rows: auto auto !important;
+  align-items: center;
+  gap: 9px 12px !important;
+  min-height: 0 !important;
+  height: auto !important;
+  padding: 11px !important;
+}
+.content-area:not(.content-area-stadium) .tactics-toolbar-title { grid-area: title; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 9px; min-width: 0; }
+.content-area:not(.content-area-stadium) .tactics-toolbar-title strong { font-size: 17px; }
+.content-area:not(.content-area-stadium) .tactics-toolbar-title > span { color: #aebdcb; font: 650 10px/1.3 var(--mono); letter-spacing: .06em; }
+.content-area:not(.content-area-stadium) .tactics-formation-picker { grid-area: formation; display: grid; gap: 4px; min-width: 0; }
+.content-area:not(.content-area-stadium) .tactics-save-actions { grid-area: save; display: grid; grid-template-columns: minmax(100px, 1fr) auto minmax(140px, 1fr); gap: 6px; min-width: 0; margin: 0; }
+.content-area:not(.content-area-stadium) .tactics-tab-buttons { grid-area: tabs; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; padding-top: 8px; border-top: 1px solid #30465b; }
+.content-area:not(.content-area-stadium) .tactics-layout { height: auto !important; min-height: 650px; overflow: visible !important; }
+.content-area:not(.content-area-stadium) .tactics-layout :is(.tactics-squad-rail, .pitch-panel, .tactic-controls, .role-learning-panel) { height: auto !important; min-height: 0; overflow: visible !important; }
+
+/* News and history read like editorial pages, never as overlapping floating cards. */
+.content-area:not(.content-area-stadium) .newsroom-page {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 16px !important;
+  height: auto !important;
+  overflow: visible !important;
+}
+.content-area:not(.content-area-stadium) .newsroom-page > :is(.newsroom-top-grid, .newsroom-lower-grid) {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.45fr) minmax(280px, .8fr) !important;
+  align-items: stretch;
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+}
+.content-area:not(.content-area-stadium) .newsroom-page :is(.news-lead, .news-side-desk, .news-race-card, .news-match-centre, .news-feed-panel, .news-transfer-desk, .news-rumour-desk, .news-awards-desk, .news-pressure-desk) {
+  position: relative !important;
+  inset: auto !important;
+  transform: none !important;
+  min-width: 0;
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+.content-area:not(.content-area-stadium) .newsroom-page .news-lead { min-height: 280px; }
+.content-area:not(.content-area-stadium) .club-archive-page { display: grid; align-content: start; gap: 14px; }
+.content-area:not(.content-area-stadium) .club-archive-page > * { position: relative; inset: auto; transform: none; min-width: 0; height: auto; max-height: none; }
+
+@media (max-width: 1280px) {
+  .content-area:not(.content-area-stadium) .kit-room-layout { grid-template-columns: minmax(210px, .7fr) minmax(0, 1.55fr) !important; }
+  .content-area:not(.content-area-stadium) .kit-detail-rail { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .content-area:not(.content-area-stadium) .kit-detail-rail > .kit-rail-heading,
+  .content-area:not(.content-area-stadium) .kit-detail-rail > .kit-mini-preview { grid-column: 1 / -1; }
+  .content-area:not(.content-area-stadium) .tactics-toolbar { grid-template-columns: minmax(0, 1fr) minmax(150px, .35fr) !important; grid-template-areas: "title formation" "tabs tabs" "save save" !important; }
+}
+@media (max-width: 900px) {
+  .content-area:not(.content-area-stadium) .newsroom-page > :is(.newsroom-top-grid, .newsroom-lower-grid) { grid-template-columns: minmax(0, 1fr) !important; }
+  .content-area:not(.content-area-stadium) .kit-room-layout { grid-template-columns: minmax(0, 1fr) !important; }
+  .content-area:not(.content-area-stadium) .kit-detail-rail { grid-column: auto; }
+  .content-area:not(.content-area-stadium) .kit-collection-board { grid-template-rows: auto minmax(360px, 1fr); min-height: 420px; }
+  .content-area:not(.content-area-stadium) .kit-shirt-illustration { max-height: 360px; }
+}
+@media (max-width: 620px) {
+  .content-area:not(.content-area-stadium) { padding: 14px 11px 28px; gap: 12px; }
+  .content-area:not(.content-area-stadium) .kit-designer-masthead { grid-template-columns: 42px minmax(0, 1fr); }
+  .content-area:not(.content-area-stadium) .kit-masthead-club { grid-column: 1 / -1; border-left: 0; padding: 8px 0 0; border-top: 1px solid #3a5167; }
+  .content-area:not(.content-area-stadium) .kit-masthead-tagline { display: none; }
+  .content-area:not(.content-area-stadium) .kit-collection-board { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto repeat(3, minmax(310px, auto)); }
+  .content-area:not(.content-area-stadium) .kit-view-toggle { grid-column: auto; }
+  .content-area:not(.content-area-stadium) .kit-detail-rail { grid-template-columns: minmax(0, 1fr); }
+  .content-area:not(.content-area-stadium) .kit-detail-rail > .kit-rail-heading,
+  .content-area:not(.content-area-stadium) .kit-detail-rail > .kit-mini-preview { grid-column: auto; }
+  .content-area:not(.content-area-stadium) .tactics-toolbar { grid-template-columns: minmax(0, 1fr) !important; grid-template-areas: "title" "formation" "tabs" "save" !important; }
+  .content-area:not(.content-area-stadium) .tactics-save-actions { grid-template-columns: minmax(0, 1fr) auto !important; }
+}
+
+/* Final shared finish for management pages: the same navy, steel and brass
+   broadcast system as the stadium reference, with content allowed to flow. */
+.content-area:not(.content-area-stadium) {
+  --page-ink: #edf2f7;
+  --page-muted: #b5c2cf;
+  --page-line: #344a60;
+  --page-panel: #101c2a;
+  --page-panel-raised: #152538;
+  --page-accent: #efc75f;
+  color: var(--page-ink);
+  line-height: 1.5;
+  overflow-x: clip;
+}
+.content-area:not(.content-area-stadium) :is(h1, h2, h3, h4, p, li, small, label, strong, span, td, th) {
+  min-width: 0;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+.content-area:not(.content-area-stadium) :is(h1, h2, h3, h4) {
+  color: #f5f3ed;
+  line-height: 1.18;
+  text-wrap: balance;
+}
+.content-area:not(.content-area-stadium) :is(p, .muted, .panel-copy, .section-detail) {
+  color: var(--page-muted);
+  line-height: 1.55;
+}
+.content-area:not(.content-area-stadium) :is(.section-heading, .newsroom-heading, .profile-section-heading, .panel-toolbar, .card-heading, .news-block-heading, .archive-panel-heading, .table-toolbar) {
+  min-width: 0;
+  gap: 10px 16px;
+  flex-wrap: wrap;
+}
+.content-area:not(.content-area-stadium) :is(.eyebrow, .section-kicker, .panel-kicker) { color: var(--page-accent); }
+.content-area:not(.content-area-stadium) :is(.panel, .table-card, .news-card, .news-lead, .club-focus-card, .metric-card, .setup-card, .next-match-card, .world-club-profile, .player-profile-card, .club-history-panel, .inbox-detail, .inbox-message, .league-panel, .academy-panel, .finance-panel, .commercial-panel) {
+  min-width: 0;
+  border-color: var(--page-line);
+  border-radius: 12px;
+  box-shadow: inset 0 1px #ffffff09, 0 9px 24px #02081235;
+}
+.content-area:not(.content-area-stadium) button:not(.kit-art-button) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  color: #e2e9ef;
+  border-color: var(--page-line);
+  background-color: #142338;
+  font-family: var(--sans);
+  line-height: 1.25;
+}
+.content-area:not(.content-area-stadium) button:hover:not(:disabled) {
+  border-color: #d8b34d;
+}
+.content-area:not(.content-area-stadium) button:disabled {
+  cursor: not-allowed;
+  opacity: .56;
+}
+.content-area:not(.content-area-stadium) :is(
+  .compact-workspace-tabs button[aria-pressed="true"], .compact-workspace-tabs button.active,
+  .filter-tabs button.active, .squad-workspace-tabs button.active,
+  .archive-workspace-tabs button.active, .world-roster-tabs button.active,
+  .team-area-tabs button.active, .tactics-tab-buttons button[aria-selected="true"],
+  .clubhouse-workspace-tabs button[aria-pressed="true"], .clubhouse-workspace-tabs button.active,
+  .news-filters button[aria-pressed="true"], .academy-stage-filters button.selected,
+  .kit-variant-switcher button[aria-pressed="true"], .kit-tool-tabs button[aria-selected="true"],
+  .kit-view-toggle button[aria-pressed="true"], .kit-mini-preview button.active,
+  .squad-roster-filters button[aria-pressed="true"]
+) {
+  color: #171a1f !important;
+  border-color: #ffe18a !important;
+  background: linear-gradient(180deg, #ffe487, #d7aa3b) !important;
+  box-shadow: inset 0 1px #fff7cd, 0 4px 14px #d5aa3b29;
+}
+.content-area:not(.content-area-stadium) button:is([aria-pressed="true"], [aria-selected="true"], .active, .selected, .is-active):not(.kit-art-button) {
+  color: #171a1f !important;
+  border-color: #ffe18a !important;
+  background: linear-gradient(180deg, #ffe487, #d7aa3b) !important;
+  box-shadow: inset 0 1px #fff7cd, 0 4px 14px #d5aa3b29;
+}
+.content-area:not(.content-area-stadium) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]), select, textarea, .compact-select, .compact-input, .field-select) {
+  min-width: 0;
+  max-width: 100%;
+  color: #edf2f7;
+  border-color: #3a5067;
+  border-radius: 8px;
+  background-color: #0b1725;
+}
+.content-area:not(.content-area-stadium) :is(.data-table, .mini-table, .world-directory-table) { width: 100%; border-collapse: separate; border-spacing: 0; }
+.content-area:not(.content-area-stadium) :is(.data-table th, .mini-table th, .world-directory-table th) { color: #e8c864; font-family: var(--mono); font-size: 10px; letter-spacing: .06em; }
+.content-area:not(.content-area-stadium) :is(.data-table td, .mini-table td, .world-directory-table td) { border-color: #293d52; }
+.content-area:not(.content-area-stadium) :is(.data-table-wrap, .owner-finance-table-wrap, .world-roster-list, .tactics-player-pool) { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-color: #52657a #101c2a; }
+.content-area:not(.content-area-stadium) :is(.overview-grid, .overview-workspace, .world-directory-layout, .calendar-layout, .finance-grid, .academy-layout, .commercial-layout, .clubhouse-grid, .international-page, .manager-inbox-page, .manager-career-page, .newsroom-page, .club-archive-page, .team-tab-panel, .squad-workspace, .tactics-screen, .transfers-page, .fixtures-page, .league-table-page, .people-workspace) {
+  min-width: 0;
+  max-width: 100%;
+  height: auto !important;
+  max-height: none !important;
+}
+.content-area:not(.content-area-stadium) :is(.squad-roster-card-section, .squad-roster-card-grid) {
+  min-width: 0;
+  max-width: 100%;
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+.content-area:not(.content-area-stadium) .squad-roster-card-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)) !important;
+  grid-auto-rows: minmax(0, auto) !important;
+  align-content: start !important;
+}
+.content-area:not(.content-area-stadium) :is(.newsroom-page, .club-archive-page) {
+  position: relative !important;
+  align-content: start !important;
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+.content-area:not(.content-area-stadium) :is(.news-lead, .news-side-desk, .news-race-card, .news-match-centre, .news-feed-panel, .news-transfer-desk, .news-rumour-desk, .news-awards-desk, .news-pressure-desk, .archive-panel, .archive-documentary, .archive-milestones) {
+  position: relative !important;
+  inset: auto !important;
+  transform: none !important;
+  min-width: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+}
+.content-area:not(.content-area-stadium) :is(.kit-tool-rail, .kit-detail-rail, .kit-tool-content, .kit-collection-board, .kit-card) {
+  min-width: 0;
+  overflow: visible;
+}
+.content-area:not(.content-area-stadium) .kit-room-layout {
+  grid-template-columns: minmax(220px, .72fr) minmax(0, 2.2fr) minmax(240px, .8fr) !important;
+  align-items: stretch;
+}
+.content-area:not(.content-area-stadium) .kit-rail-heading strong,
+.content-area:not(.content-area-stadium) .kit-detail-season strong,
+.content-area:not(.content-area-stadium) .kit-sponsor-card strong { overflow-wrap: break-word; }
+.content-area:not(.content-area-stadium) :is(.clubhouse-workspace-tabs, .squad-workspace-tabs, .team-area-tabs, .filter-tabs, .archive-workspace-tabs, .world-roster-tabs, .news-filters, .tactics-tab-buttons) {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+/* Carry the broadcast system through the career setup screens too, so the
+   game does not switch palettes between its landing page and club workspaces. */
+.start-screen {
+  color: #edf2f7;
+  background: radial-gradient(ellipse at 22% 42%, #25466d47, transparent 42%), #07111e;
+}
+.start-top, .start-footer { border-color: #293d52; }
+.start-footer { color: #8da0b2; }
+.start-copy h1 em, .start-proof strong { color: #ffe18a; }
+.live-pill { color: #ffe18a; border-color: #d7b34e66; background: #d7aa3b17; }
+.live-pill > span { background: #efc75f; box-shadow: 0 0 0 4px #efc75f20; }
+.setup-card, .welcome-card, .landing-tool-panel {
+  color: #edf2f7;
+  border-color: #344a60;
+  background: linear-gradient(155deg, #152538, #101c2a 68%, #0c1723);
+  box-shadow: inset 0 1px #ffffff09, 0 14px 38px #02081270;
+}
+.setup-heading h2, .welcome-card h2 { color: #f5f3ed; }
+.step-count { color: #ffe18a; background: #493c1f; }
+.field-label, .club-picker-heading { color: #d2dce4; }
+.text-input, .field-select, .start-screen :is(input, select) {
+  color: #edf2f7;
+  border-color: #3a5067;
+  background: #0b1725;
+}
+.club-picker { scrollbar-color: #52657a #101c2a; }
+.club-choice { color: #e7edf2; border-color: #344a60; background: #101c2a; }
+.club-choice:hover { border-color: #718296; background: #18283a; }
+.club-choice.selected { color: #fff4d0; border-color: #e2bd56; background: #d7aa3b20; box-shadow: inset 0 0 0 1px #e2bd5635; }
+.choice-check { color: #ffe18a; }
+.start-screen .button-primary { color: #171a1f; border-color: #ffe18a; background: linear-gradient(180deg, #ffe487, #d7aa3b); }
+.start-screen .button-secondary { color: #e2e9ef; border-color: #41566b; background: linear-gradient(180deg, #18283a, #101c2a); }
+.start-screen .button-quiet { color: #b5c2cf; }
+.start-screen .button-quiet:hover:not(:disabled) { color: #f5f3ed; background: #1a2c40; }
+
+.live-match-pitch-panel > .live-match-stadium {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid #536b69;
+  border-radius: 8px;
+  background: #15231e;
+  box-shadow: inset 0 0 0 1px #e4d78a22, 0 8px 26px #0008;
+}
+.live-match-stadium .stadium-scene-match-mode .stadium-scene-stage { background: #18251f; }
+.live-match-view-switch {
+  position: absolute;
+  z-index: 20;
+  top: 9px;
+  right: 9px;
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid #ffffff42;
+  border-radius: 7px;
+  background: #08131de8;
+  box-shadow: 0 3px 10px #0008;
+}
+.live-match-view-switch button {
+  min-height: 27px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  color: #d2dce4;
+  background: transparent;
+  font: 700 9px/1.2 var(--sans);
+  cursor: pointer;
+}
+.live-match-view-switch button[aria-pressed="true"] {
+  color: #171810;
+  border-color: #f4d26e;
+  background: linear-gradient(180deg, #ffe18a, #d9ad42);
+}
+.live-match-view-switch button:focus-visible { outline: 2px solid #fff3bd; outline-offset: 2px; }
+.live-match-dialog .live-match-team-card { min-width: 0; }
+.live-match-dialog .live-match-team-card strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Keep page copy readable in narrow cards. `anywhere` makes every short word
+   eligible for line breaks and causes headings, names and labels to fragment. */
+.content-area:not(.content-area-stadium) :is(h1, h2, h3, h4, p, li, small, label, strong, span, td, th) {
+  min-width: 0;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+.content-area:not(.content-area-stadium) :is(.section-heading h1, .section-heading h2, .newsroom-heading h1, .panel h2, .panel h3, .table-card h2, .news-card h2) {
+  text-wrap: pretty;
+  line-height: 1.2;
+}
+
+@media (max-width: 1280px) {
+  .content-area:not(.content-area-stadium) .kit-room-layout { grid-template-columns: minmax(205px, .68fr) minmax(0, 1.6fr) !important; }
+  .content-area:not(.content-area-stadium) .kit-detail-rail { grid-column: 1 / -1; display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .content-area:not(.content-area-stadium) .kit-detail-rail > :is(.kit-rail-heading, .kit-mini-preview, .kit-edit-window-note) { grid-column: 1 / -1; }
+}
+@media (max-width: 900px) {
+  .content-area:not(.content-area-stadium) .kit-room-layout { grid-template-columns: minmax(0, 1fr) !important; }
+  .content-area:not(.content-area-stadium) .kit-detail-rail { grid-column: auto; }
+  .content-area:not(.content-area-stadium) .kit-detail-rail > * { grid-column: auto; }
+}
+@media (max-width: 640px) {
+  .live-match-view-switch { top: 6px; right: 6px; }
+  .live-match-view-switch button { min-height: 24px; padding-inline: 6px; font-size: 8px; }
+}
+
+/* Shared information-page finish. Keep one broadcast-inspired design system
+   across club, squad, competition, recruitment, academy and career screens. */
+.content-area:not(.content-area-stadium) {
+  --info-ink: #f1f4f6;
+  --info-muted: #aebdca;
+  --info-line: #344b62;
+  --info-surface: #101c2a;
+  --info-surface-raised: #17283b;
+  --info-gold: #efc75f;
+  color: var(--info-ink);
+  background: transparent;
+}
+.content-area:not(.content-area-stadium) :is(
+  .panel:not(.kit-panel), .table-card, .news-card, .club-focus-card, .metric-card, .profile-panel,
+  .academy-panel, .finance-panel, .calendar-panel, .world-club-profile,
+  .world-club-list, .player-profile-card, .club-history-panel, .inbox-detail,
+  .inbox-message, .league-panel, .clubhouse-panel, .international-panel,
+  .manager-panel, .commercial-panel, .news-lead, .news-race-card,
+  .news-match-centre, .news-feed-panel, .news-side-desk > section,
+  .archive-documentary, .archive-panel, .world-market-panel
+) {
+  color: var(--info-ink);
+  border: 1px solid var(--info-line);
+  border-radius: 11px;
+  background: linear-gradient(155deg, #17283b 0%, var(--info-surface) 62%, #0c1723 100%);
+  box-shadow: inset 0 1px #ffffff0a, 0 8px 24px #02081230;
+}
+.content-area:not(.content-area-stadium) :is(h1, h2, h3, h4) {
+  color: #f5f3ed;
+  line-height: 1.2;
+  text-wrap: pretty;
+}
+.content-area:not(.content-area-stadium) :is(p, li, .muted, .section-detail, .panel-copy) {
+  color: var(--info-muted);
+  line-height: 1.55;
+}
+.content-area:not(.content-area-stadium) :is(.eyebrow, .section-kicker, .panel-kicker, .table-card th) { color: var(--info-gold); }
+.content-area:not(.content-area-stadium) :is(.data-table, .mini-table, .world-directory-table) {
+  color: #e7edf2;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.content-area:not(.content-area-stadium) :is(.data-table tbody tr, .mini-table tbody tr, .world-directory-table tbody tr) {
+  border-color: #2b4056;
+}
+.content-area:not(.content-area-stadium) :is(.data-table tbody tr:hover, .mini-table tbody tr:hover, .world-directory-table tbody tr:hover) {
+  background: #efc75f12;
+}
+.content-area:not(.content-area-stadium) button:not(.kit-art-button):not(.button-primary):not(.advance-button):not(.active):not(.selected):not([aria-pressed="true"]):not([aria-selected="true"]) {
+  color: #e4ebf1;
+  border-color: #3a5067;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #192a3c, #101c2a);
+  line-height: 1.3;
+  transition: border-color .16s ease, background-color .16s ease, color .16s ease;
+}
+.content-area:not(.content-area-stadium) button:not(:disabled):hover { border-color: #e0bd58; }
+.content-area:not(.content-area-stadium) :is(.selected, .active, [aria-pressed="true"], [aria-selected="true"]) {
+  border-color: #f0d277;
+  box-shadow: inset 0 0 0 1px #f0d27736;
+}
+.content-area:not(.content-area-stadium) :is(.newsroom-top-grid, .newsroom-lower-grid, .archive-content-grid, .world-directory-layout, .finance-grid, .academy-layout, .clubhouse-grid) > * {
+  min-width: 0;
+}
+.content-area:not(.content-area-stadium) :is(.section-heading, .newsroom-heading, .profile-section-heading, .panel-toolbar, .card-heading, .news-block-heading, .archive-panel-heading, .table-toolbar) {
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+.content-area:not(.content-area-stadium) :is(.league-club-profile-link, .player-profile-link, .world-club-row, .world-roster-player, .news-story-row, .inbox-message) { min-width: 0; }
+
+@media (max-width: 900px) {
+  .content-area:not(.content-area-stadium) :is(.newsroom-top-grid, .newsroom-lower-grid, .archive-content-grid, .world-directory-layout, .finance-grid, .academy-layout, .clubhouse-grid) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+/* Active information-desk controls need a deliberate fill. Several older
+   tabs only received a gold border, leaving the browser's white button face
+   visible against the broadcast palette. */
+.content-area:not(.content-area-stadium) :is(
+  button.active:not(.kit-art-button), button.selected:not(.kit-art-button),
+  button[aria-pressed="true"]:not(.kit-art-button),
+  button[aria-selected="true"]:not(.kit-art-button)
+) {
+  color: #171a20;
+  border-color: #ffe18a;
+  background: linear-gradient(180deg, #ffe78b, #d9ad43);
+  box-shadow: inset 0 1px #fff8d9, 0 3px 12px #c99c3524;
+}
+
+.content-area:not(.content-area-stadium) :is(
+  .section-heading, .newsroom-heading, .profile-section-heading,
+  .panel-toolbar, .card-heading, .news-block-heading, .archive-panel-heading,
+  .table-toolbar, .world-directory-list-head
+) > :first-child { min-width: 0; }
+
+/* Information desks use a document flow. The old compact shell pinned every
+   page to the viewport and clipped anything below the fold, which made cards
+   collide or disappear as data grew. Keep the match and facilities canvases
+   fixed, while normal club pages expand and scroll together. */
+.app-shell:not(.app-shell-stadium) {
+  min-height: 100vh;
+  height: auto;
+  align-items: stretch;
+}
+.app-shell:not(.app-shell-stadium) > .main-shell {
+  height: auto !important;
+  min-height: 100vh;
+  overflow: visible !important;
+}
+.content-area:not(.content-area-stadium) {
+  display: block !important;
+  flex: 0 0 auto !important;
+  width: 100%;
+  height: auto !important;
+  min-height: 0 !important;
+  max-width: none;
+  margin: 0;
+  padding: clamp(18px, 2.1vw, 30px) clamp(18px, 2.4vw, 36px) 42px !important;
+  overflow: visible !important;
+}
+.content-area:not(.content-area-stadium) :is(h1, h2, h3, h4, p, li, small, label, strong, span, td, th) {
+  min-width: 0;
+  overflow-wrap: break-word !important;
+  word-break: normal !important;
+}
+.content-area:not(.content-area-stadium) :is(.section-heading, .newsroom-heading) {
+  align-items: center;
+  margin: 0 0 18px;
+  padding: 0 1px;
+}
+.content-area:not(.content-area-stadium) :is(.section-heading h1, .newsroom-heading h1, .panel h2, .panel h3, .table-card h2, .news-card h2, .page-title) {
+  line-height: 1.2 !important;
+  letter-spacing: -.025em;
+  text-wrap: balance;
+}
+.content-area:not(.content-area-stadium) :is(
+  .panel:not(.kit-panel), .table-card, .news-card, .club-focus-card,
+  .metric-card, .profile-panel, .academy-panel, .finance-panel,
+  .calendar-panel, .world-club-profile, .world-club-list,
+  .player-profile-card, .club-history-panel, .inbox-detail,
+  .inbox-message, .league-panel, .clubhouse-panel, .international-panel,
+  .manager-panel, .commercial-panel, .news-lead, .news-race-card,
+  .news-match-centre, .news-feed-panel, .news-transfer-desk,
+  .news-rumour-desk, .news-awards-desk, .news-pressure-desk,
+  .archive-documentary, .archive-panel, .world-market-panel
+) {
+  min-width: 0;
+  height: auto;
+  border-color: #344a60;
+  border-radius: 11px;
+  background: linear-gradient(155deg, #17283b 0%, #101c2a 66%, #0c1723 100%);
+  box-shadow: inset 0 1px #ffffff0a, 0 8px 24px #02081230;
+}
+.content-area:not(.content-area-stadium) :is(.eyebrow, .section-kicker, .panel-kicker) {
+  color: #efc75f;
+}
+.content-area:not(.content-area-stadium) :is(.section-detail, .panel p, .table-card p, .news-card p, .club-focus-card p) {
+  color: #b5c2cf;
+  line-height: 1.55;
+}
+.content-area:not(.content-area-stadium) :is(.data-table-wrap, .owner-finance-table-wrap, .world-roster-list, .tactics-player-pool) {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: visible;
+  overscroll-behavior-inline: contain;
+  scrollbar-color: #52657a #101c2a;
+}
+.content-area:not(.content-area-stadium) :is(.data-table, .mini-table, .world-directory-table) {
+  color: #e7edf2;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.content-area:not(.content-area-stadium) :is(.data-table th, .mini-table th, .world-directory-table th) {
+  color: #e6c76c;
+  background: #121f2e;
+  border-color: #2e435a;
+}
+.content-area:not(.content-area-stadium) :is(.data-table td, .mini-table td, .world-directory-table td) {
+  border-color: #293d52;
+  line-height: 1.4;
+}
+.content-area:not(.content-area-stadium) :is(.data-table tbody tr:hover, .mini-table tbody tr:hover, .world-directory-table tbody tr:hover) {
+  background: #efc75f12;
+}
+.content-area:not(.content-area-stadium) :is(input, select, textarea, .compact-select, .compact-input, .field-select) {
+  color: #f3f4f5;
+  background-color: #0b1725;
+  border-color: #3a5067;
+}
+.content-area:not(.content-area-stadium) :is(.button-secondary, .text-button, .news-read-button) {
+  color: #e2e9ef;
+  border-color: #3b5066;
+  background: linear-gradient(180deg, #18283a, #101c2a);
+}
+.content-area:not(.content-area-stadium) :is(.button-primary, .advance-button) {
+  color: #171810;
+  border-color: #f4d26e;
+  background: linear-gradient(180deg, #ffe18a, #d9ad42);
+  box-shadow: inset 0 1px #fff3c0aa, 0 4px 14px #d9ad4220;
+}
+.content-area:not(.content-area-stadium) :is(.clubhouse-workspace-tabs, .squad-workspace-tabs, .team-area-tabs, .filter-tabs, .archive-workspace-tabs, .world-roster-tabs, .news-filters, .tactics-tab-buttons) {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+@media (max-width: 760px) {
+  .content-area:not(.content-area-stadium) {
+    padding: 17px 12px 28px !important;
+  }
+  .content-area:not(.content-area-stadium) :is(.section-heading, .newsroom-heading, .panel-toolbar, .card-heading, .news-block-heading, .profile-section-heading, .archive-panel-heading, .table-toolbar) {
+    align-items: flex-start;
+  }
+}
+
+/* One readable information-page system: deep matchday panels, clear headings,
+   natural page flow, and text that wraps at word boundaries. */
+.content-area:not(.content-area-stadium) {
+  flex: 1 1 auto !important;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-color: #5a6c80 #101b29;
+  color: #edf1f5;
+  line-height: 1.5;
+}
+.content-area:not(.content-area-stadium) :is(h1, h2, h3, h4, p, li, small, label, strong, span, td, th) {
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: auto;
+}
+.content-area:not(.content-area-stadium) :is(.section-heading, .newsroom-heading) {
+  gap: 12px 18px;
+  padding: 2px 0 12px;
+  border-bottom: 1px solid #bf9e4a55;
+}
+.content-area:not(.content-area-stadium) :is(.section-heading h1, .newsroom-heading h1) {
+  color: #f4f2e9;
+  font-size: clamp(23px, 2vw, 31px);
+  line-height: 1.15 !important;
+  letter-spacing: -.035em;
+}
+.content-area:not(.content-area-stadium) :is(.eyebrow, .section-kicker, .panel-kicker) {
+  color: #ebc55b;
+  line-height: 1.35;
+  letter-spacing: .12em;
+}
+.content-area:not(.content-area-stadium) :is(.panel, .table-card, .news-card, .club-focus-card, .metric-card, .profile-panel, .academy-panel, .finance-panel, .calendar-panel, .world-club-profile, .world-club-list, .player-profile-card, .club-history-panel, .inbox-detail, .inbox-message, .league-panel, .clubhouse-panel, .international-panel, .manager-panel, .commercial-panel, .news-lead, .news-race-card, .news-match-centre, .news-feed-panel, .news-transfer-desk, .news-rumour-desk, .news-awards-desk, .news-pressure-desk, .archive-documentary, .archive-panel, .world-market-panel) {
+  min-width: 0;
+  height: auto;
+  border-color: #344a60;
+  border-radius: 11px;
+  background: linear-gradient(155deg, #17283b 0%, #101c2a 68%, #0c1723 100%);
+  box-shadow: inset 0 1px #ffffff0a, 0 8px 24px #02081230;
+}
+.content-area:not(.content-area-stadium) :is(.panel-toolbar, .card-heading, .news-block-heading, .profile-section-heading, .archive-panel-heading, .table-toolbar) {
+  gap: 8px 14px;
+  min-width: 0;
+  line-height: 1.4;
+}
+.content-area:not(.content-area-stadium) :is(.section-detail, .panel p, .table-card p, .news-card p, .club-focus-card p, .profile-panel p, .academy-panel p, .finance-panel p, .inbox-detail p, .news-story-row p) {
+  color: #b9c6d3;
+  line-height: 1.55;
+}
+.content-area:not(.content-area-stadium) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]), select, textarea, .compact-select, .compact-input, .field-select) {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 38px;
+  border-radius: 7px;
+  line-height: 1.35;
+}
+.content-area:not(.content-area-stadium) :is(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid #f1c958;
+  outline-offset: 2px;
+}
+.content-area:not(.content-area-stadium) :is(.overview-grid, .lower-grid, .clubhouse-grid, .world-directory-layout, .calendar-layout, .finance-grid, .academy-layout, .commercial-layout, .international-layout, .newsroom-top-grid, .newsroom-lower-grid, .archive-content-grid, .profile-layout, .squad-workspace, .tactics-screen, .transfers-page) > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.content-area:not(.content-area-stadium) :is(.data-table-wrap, .owner-finance-table-wrap, .world-roster-list, .tactics-player-pool) {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+
+/* Match information is finished as a compact broadcast desk around the saved
+   club ground: distinct sections, quieter metadata and a clear gold selection. */
+.live-match-dialog :is(.live-match-venue-card, .live-match-sidebar, .live-match-below-scores) {
+  border: 1px solid #354a61 !important;
+  border-radius: 10px !important;
+  background: linear-gradient(155deg, #111f30, #0a1522 74%) !important;
+  box-shadow: inset 0 1px #ffffff0a, 0 6px 18px #02081240;
+}
+.live-match-dialog .live-match-venue-card,
+.live-match-dialog .live-match-sidebar :is(.live-match-tactics, .live-match-roundup, .live-match-ratings, .live-match-timeline, .live-match-touchline) {
+  padding: 10px !important;
+}
+.live-match-dialog .live-match-side-heading {
+  align-items: center;
+  gap: 8px 12px;
+  padding: 0 0 8px;
+  margin: 0 0 8px !important;
+  border-bottom: 1px solid #30445a;
+}
+.live-match-dialog .live-match-side-heading .eyebrow {
+  color: #e8c15a !important;
+  font-size: 9px !important;
+  letter-spacing: .13em;
+}
+.live-match-dialog .live-match-side-heading h3 {
+  color: #f2f1e9 !important;
+  font-size: 14px !important;
+  line-height: 1.25 !important;
+}
+.live-match-dialog .live-match-venue-details > div {
+  padding: 7px 0;
+  border-bottom: 1px solid #283b50;
+}
+.live-match-dialog .live-match-venue-details > div:last-child { border-bottom: 0; }
+.live-match-dialog .live-match-venue-details small,
+.live-match-dialog .live-match-statstrip > span > small {
+  color: #94a7b8 !important;
+  font: 700 9px/1.3 var(--mono) !important;
+  letter-spacing: .08em;
+}
+.live-match-dialog .live-match-venue-details strong { color: #edf2f6 !important; line-height: 1.3; }
+.live-match-dialog .live-match-venue-details strong span { color: #e8c15a; }
+.live-match-dialog .live-match-statstrip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.live-match-dialog .live-match-statstrip > span {
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid #2e4358;
+  border-radius: 7px;
+  background: linear-gradient(150deg, #142438, #0c1825);
+}
+.live-match-dialog .live-match-statstrip > span > strong {
+  color: #f3f2ed !important;
+  font: 750 12px/1.3 var(--display) !important;
+  white-space: nowrap;
+}
+.live-match-dialog .live-match-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 7px !important;
+}
+.live-match-dialog .live-match-info-tabs {
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid #2d4258 !important;
+  border-radius: 8px !important;
+  background: #081421 !important;
+}
+.live-match-dialog .live-match-info-tabs button {
+  color: #bac6d1 !important;
+  border: 1px solid transparent !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  font: 700 10px/1.15 var(--sans) !important;
+  transition: color .16s ease, background .16s ease, border-color .16s ease;
+}
+.live-match-dialog .live-match-info-tabs button:hover { color: #fff !important; background: #18293c !important; }
+.live-match-dialog .live-match-info-tabs button[aria-selected="true"] {
+  color: #171a20 !important;
+  border-color: #f4d16e !important;
+  background: linear-gradient(180deg, #ffe58a, #d9ad42) !important;
+  box-shadow: inset 0 1px #fff8d8;
+}
+.live-match-dialog .live-match-info-body { min-width: 0; padding: 0 !important; }
+.live-match-dialog .live-match-mini-table > div {
+  min-width: 0;
+  border-bottom: 1px solid #24394e;
+  color: #d7e0e8;
+}
+.live-match-dialog .live-match-mini-table > div.is-user {
+  border-color: #9a7a35 !important;
+  background: linear-gradient(90deg, #9b7b3228, #9b7b3208) !important;
+}
+.live-match-dialog .live-match-mini-table > div > span:first-child { color: #91a4b7; font: 700 10px/1 var(--mono); }
+.live-match-dialog .live-match-mini-table > div > strong { color: #edf1f4 !important; font-weight: 650 !important; }
+.live-match-dialog .live-match-mini-table > div.is-user > strong,
+.live-match-dialog .live-match-mini-table > div.is-user > small:first-of-type { color: #f2d16f !important; }
+.live-match-dialog .live-match-table-note { color: #93a4b4; font-size: 10px; line-height: 1.45; }
+.live-match-dialog .live-match-rating-columns > div {
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid #2d4258;
+  border-radius: 8px;
+  background: #0d1a28;
+}
+.live-match-dialog .live-match-rating-columns > div > span {
+  display: block;
+  overflow: hidden;
+  margin-bottom: 6px;
+  color: #e8c15a;
+  font-size: 11px;
+  font-weight: 750;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.live-match-dialog .live-match-rating-row { min-width: 0; border-top: 1px solid #26394d; }
+.live-match-dialog .live-match-rating-row b { color: #16212a; background: #e8c45d; }
+.live-match-dialog .live-match-rating-row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-match-dialog .live-match-timeline ol { gap: 6px; }
+.live-match-dialog .live-match-timeline li {
+  min-width: 0;
+  padding: 7px;
+  border: 1px solid #263b50;
+  border-radius: 7px;
+  background: #0d1927;
+}
+.live-match-dialog .live-match-timeline li > div { min-width: 0; }
+.live-match-dialog .live-match-timeline li strong { color: #ecf0f3; line-height: 1.4; }
+.live-match-dialog .live-match-timeline li small { color: #9eb0c0; }
+.live-match-dialog .live-match-touchline { display: grid; gap: 10px; }
+.live-match-dialog .live-match-shouts,
+.live-match-dialog .live-match-sub-controls {
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid #2d4258;
+  border-radius: 8px;
+  background: #0d1927;
+}
+.live-match-dialog .live-match-shouts > span,
+.live-match-dialog .live-match-sub-controls > span {
+  color: #e8c15a;
+  font: 750 9px/1.35 var(--mono);
+  letter-spacing: .1em;
+}
+.live-match-dialog .live-match-shouts button,
+.live-match-dialog .live-match-sub-controls button {
+  min-height: 30px;
+  color: #e2e9ef;
+  border: 1px solid #344b62;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #182a3e, #101c2a);
+}
+.live-match-dialog .live-match-shouts button:hover:not(:disabled),
+.live-match-dialog .live-match-sub-controls button:hover:not(:disabled) {
+  color: #ffe18a;
+  border-color: #b18e3e;
+}
+.live-match-dialog .matchday-score-strip-heading strong { color: #e9c65f; letter-spacing: .12em; }
+.live-match-dialog .matchday-score-strip-heading > span { color: #91a4b7; }
+.live-match-dialog .live-match-below-scores .matchday-score-card {
+  box-shadow: inset 0 1px #ffffff08;
+  transition: border-color .16s ease, background .16s ease;
+}
+.live-match-dialog .live-match-below-scores .matchday-score-card:hover { border-color: #8f7840 !important; }
+.live-match-dialog :is(button, select, input):focus-visible { outline: 2px solid #f1c958; outline-offset: 2px; }
+
+/* Reuse the match console’s legible title and card rhythm on every information
+   desk, letting columns wrap at tablet widths instead of compressing text. */
+.content-area:not(.content-area-stadium) :is(.owner-holding-card, .owner-manager-card, .vacancy-card, .staff-directory-row, .active-loan-card, .archive-record-card) {
+  border: 1px solid #344a60;
+  border-radius: 10px;
+  background: linear-gradient(150deg, #17283b, #101b29 72%);
+  box-shadow: inset 0 1px #ffffff08, 0 5px 16px #02081225;
+}
+.content-area:not(.content-area-stadium) :is(.owner-holding-card, .owner-manager-card, .vacancy-card, .staff-directory-row, .active-loan-card) :is(h2, h3, strong) { line-height: 1.3; text-wrap: pretty; }
+.content-area:not(.content-area-stadium) :is(.owner-holding-card, .owner-manager-card, .vacancy-card, .staff-directory-row, .active-loan-card) :is(small, p, span) { line-height: 1.45; }
+.content-area:not(.content-area-stadium) :is(.owner-holding-card, .owner-manager-card, .vacancy-card, .staff-directory-row, .active-loan-card) :is(select, input) { max-width: 100%; }
+@media (max-width: 900px) {
+  .content-area:not(.content-area-stadium) :is(.owner-holding-top, .owner-manager-card, .vacancy-card, .staff-directory-row, .active-loan-card) { min-width: 0; }
+  .live-match-dialog .live-match-rating-columns { grid-template-columns: minmax(0, 1fr) !important; }
+}
+
+/* Final shared polish for information desks: the reference's navy steel and
+   brass hierarchy, with flexible headings and legible controls at every width. */
+.content-area:not(.content-area-stadium) :is(.section-heading, .newsroom-heading, .panel-toolbar, .card-heading, .news-block-heading, .profile-section-heading, .archive-panel-heading, .table-toolbar, .world-directory-heading, .club-match-archive-heading, .domestic-cup-heading) {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.content-area:not(.content-area-stadium) :is(.section-heading, .newsroom-heading, .panel-toolbar, .card-heading, .news-block-heading, .profile-section-heading, .archive-panel-heading, .table-toolbar, .world-directory-heading, .club-match-archive-heading, .domestic-cup-heading) > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.content-area:not(.content-area-stadium) :is(.panel, .table-card, .news-card, .club-focus-card, .metric-card, .profile-panel, .academy-panel, .finance-panel, .calendar-panel, .world-club-profile, .world-club-list, .player-profile-card, .club-history-panel, .inbox-detail, .inbox-message, .league-panel, .clubhouse-panel, .international-panel, .manager-panel, .commercial-panel, .news-lead, .news-race-card, .news-match-centre, .news-feed-panel, .news-transfer-desk, .news-rumour-desk, .news-awards-desk, .news-pressure-desk, .archive-documentary, .archive-panel, .world-market-panel) {
+  min-width: 0;
+  border: 1px solid #344b63;
+  border-radius: 10px;
+  background-color: #101c2b;
+}
+.content-area:not(.content-area-stadium) :is(.compact-workspace-tabs, .squad-workspace-tabs, .team-area-tabs, .filter-tabs, .archive-workspace-tabs, .world-roster-tabs, .news-filters, .tactics-tab-buttons) button {
+  min-width: 0;
+  min-height: 36px;
+  color: #d1dbe4;
+  border: 1px solid #354b60;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #192a3d, #101c2a);
+  line-height: 1.25;
+  white-space: normal;
+}
+.content-area:not(.content-area-stadium) :is(.compact-workspace-tabs, .squad-workspace-tabs, .team-area-tabs, .filter-tabs, .archive-workspace-tabs, .world-roster-tabs, .news-filters, .tactics-tab-buttons) button:is(.active, .selected, [aria-pressed="true"], [aria-selected="true"]) {
+  color: #171a1f;
+  border-color: #f4d26e;
+  background: linear-gradient(180deg, #ffe58a, #d9ad42);
+  box-shadow: inset 0 1px #fff7d1, 0 2px 8px #d9ad4226;
+  font-weight: 800;
+}
+.content-area:not(.content-area-stadium) :is(.data-table tbody tr, .mini-table tbody tr, .world-directory-table tbody tr, .world-club-row, .world-roster-player, .international-player-row, .news-story-row, .profile-history-row) > * {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.content-area:not(.content-area-stadium) :is(.data-table th, .mini-table th, .world-directory-table th) {
+  color: #f0d16f;
+  background: linear-gradient(180deg, #18283a, #111e2c);
+  letter-spacing: .06em;
+}
+.content-area:not(.content-area-stadium) :is(.data-table td, .mini-table td, .world-directory-table td) {
+  color: #d7e0e8;
+  border-color: #2d4359;
+}
+.content-area:not(.content-area-stadium) :is(.news-story-row, .inbox-message, .world-club-row, .world-roster-player, .international-player-row, .profile-history-row):hover {
+  border-color: #967b3d;
+  background-color: #d7ae4020;
+}
+.content-area:not(.content-area-stadium) :is(.section-detail, .card-description, .news-story-row p, .profile-panel p, .archive-panel p) {
+  color: #b8c6d3;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.content-area:not(.content-area-stadium) :is(.button, button, select, input, textarea) { font-family: var(--sans); }
+.content-area:not(.content-area-stadium) :is(.button, button):focus-visible,
+.content-area:not(.content-area-stadium) :is(input, select, textarea):focus-visible {
+  outline-color: #f0cb62;
+}
+
+/* Stadium page chrome follows the same broadcast palette while leaving the
+   saved club ground and its live 3D rendering untouched. */
+.app-shell-stadium {
+  color: #edf2f7;
+  background: radial-gradient(ellipse at 68% -12%, #31517432, transparent 42%), #080f19;
+}
+.app-shell-stadium .sidebar {
+  color: #dce4ea;
+  background: linear-gradient(180deg, #0b1420, #08111c 72%, #070f18);
+  border-color: #293d52;
+}
+.app-shell-stadium .sidebar-brand,
+.app-shell-stadium .sidebar-bottom,
+.app-shell-stadium .sidebar .user-row { border-color: #293d52; }
+.app-shell-stadium .sidebar .club-selector,
+.app-shell-stadium .sidebar .nav-search-wrap {
+  color: #edf1f4;
+  border-color: #33495f;
+  background: linear-gradient(130deg, #142338, #0f1b29);
+}
+.app-shell-stadium .sidebar .nav-link { color: #b9c5cf; }
+.app-shell-stadium .sidebar .nav-link.active {
+  color: #ffe18a;
+  background: linear-gradient(90deg, #d4a83c2b, #d4a83c08);
+  box-shadow: inset 3px 0 #e9c258;
+}
+.content-area-stadium {
+  color: #edf1f5;
+  background: linear-gradient(145deg, #0a1421, #080f19 66%);
+}
+.content-area-stadium .club-facilities-screen { color: #edf2f7; }
+.content-area-stadium .facilities-heading { align-items: center; gap: 12px 20px; }
+.content-area-stadium .facilities-heading h1 { color: #f4f2e9; line-height: 1.12; }
+.content-area-stadium .facilities-heading .eyebrow { color: #edc45a; }
+.content-area-stadium .facilities-heading .section-detail { color: #aebdcb; }
+.content-area-stadium .venue-league-check {
+  color: #f2d36f;
+  border-color: #705b2e;
+  background: linear-gradient(145deg, #282718, #151d25);
+}
+.content-area-stadium .venue-league-check small { color: #b9c6d0; }
+.content-area-stadium .stadium-preview-panel {
+  color: #edf2f7;
+  border: 1px solid #354b63;
+  border-radius: 11px;
+  background: linear-gradient(155deg, #132338, #0b1724 76%);
+  box-shadow: 0 12px 30px #02071155, inset 0 1px #ffffff0a;
+}
+.content-area-stadium .stadium-preview-header {
+  color: #edf2f7;
+  border-bottom: 1px solid #354b63;
+  background: linear-gradient(115deg, #152840, #101b29 70%);
+}
+.content-area-stadium .stadium-preview-header .eyebrow,
+.content-area-stadium .capacity-chip small { color: #e8c15a; }
+.content-area-stadium .stadium-preview-header h2 { color: #f4f2e9; }
+.content-area-stadium .stadium-preview-header > div > span { color: #aebdcb; }
+.content-area-stadium .capacity-chip {
+  color: #ffdf7b;
+  border-color: #546577;
+  background: linear-gradient(145deg, #1b3348, #122231);
+}
+.content-area-stadium .stadium-selection-bar {
+  color: #edf2f7;
+  border-color: #354b63 !important;
+  background: linear-gradient(95deg, #111f30, #0c1724) !important;
+}
+.content-area-stadium .stadium-selection-bar small,
+.content-area-stadium .facility-summary-panel > div > small { color: #e8c15a; }
+.content-area-stadium .stadium-selection-bar strong,
+.content-area-stadium .facility-summary-panel > div > strong { color: #edf2f7; }
+.content-area-stadium .stadium-selection-bar span { color: #aebdcb; }
+.content-area-stadium .facility-summary-tabs { border-color: #354b63 !important; background: #101c2a !important; }
+.content-area-stadium .facility-summary-tabs button {
+  color: #bac7d3;
+  border-color: transparent;
+  background: transparent;
+}
+.content-area-stadium .facility-summary-tabs button:hover { color: #fff0bc; background: #ffffff0a; }
+.content-area-stadium .facility-summary-tabs button.active {
+  color: #171a1f !important;
+  border-color: #f4d26e !important;
+  background: linear-gradient(180deg, #ffe58a, #d9ad42) !important;
+}
+.content-area-stadium .architect-controls,
+.content-area-stadium .architect-tool-section,
+.content-area-stadium .facility-upgrade-toolbar,
+.content-area-stadium .rich-approval,
+.content-area-stadium .facility-summary-panel {
+  color: #e9eff4;
+  border-color: #354b63;
+  background: linear-gradient(155deg, #15263a, #101c2a 67%, #0d1723);
+}
+.content-area-stadium .architect-tool-section.is-active { border-color: #9e8139; box-shadow: 0 0 0 1px #d4ae4733, 0 8px 24px #02081238; }
+.content-area-stadium .control-card-head h2,
+.content-area-stadium .stand-option-copy strong,
+.content-area-stadium .facility-level-copy strong,
+.content-area-stadium .site-land-copy strong { color: #f0f2f4; }
+.content-area-stadium .control-card-head .eyebrow,
+.content-area-stadium .stand-option-copy .eyebrow,
+.content-area-stadium .facility-group-heading,
+.content-area-stadium .site-land-district { color: #e8c15a; }
+.content-area-stadium .stand-live-note,
+.content-area-stadium .facility-level-copy small,
+.content-area-stadium .site-land-copy small,
+.content-area-stadium .site-land-note { color: #aebdcb; }
+.content-area-stadium .stand-tier-row,
+.content-area-stadium .facility-level-entry,
+.content-area-stadium .site-land-card,
+.content-area-stadium .stand-option-adjustments,
+.content-area-stadium .facility-layout-editor {
+  color: #e5ebf0;
+  border-color: #354b63;
+  background: linear-gradient(145deg, #132236, #0e1927);
+}
+.content-area-stadium :is(.field-select, .field-input, input, select, textarea) {
+  color: #f0f2f4;
+  border-color: #41586f;
+  background-color: #0b1725;
+}
+.content-area-stadium .stepper button,
+.content-area-stadium .facility-config-toggle,
+.content-area-stadium .facility-size-choice,
+.content-area-stadium .facility-check,
+.content-area-stadium .stand-gallery-check {
+  color: #dbe4ec;
+  border-color: #3a5067;
+  background: linear-gradient(150deg, #1a2c40, #111d2b);
+}
+.content-area-stadium :is(.stepper button:hover, .facility-config-toggle:hover, .facility-size-choice:hover, .facility-check:hover, .stand-gallery-check:hover) {
+  border-color: #cba944;
+  background: linear-gradient(150deg, #2b2a20, #172538);
+}
+.content-area-stadium :is(.facility-size-choice.selected, .facility-check.checked, .stand-gallery-check[aria-pressed="true"]) {
+  border-color: #e7bd50;
+  box-shadow: inset 0 0 0 1px #e7bd5040, 0 3px 12px #e7bd5018;
+}
+.content-area-stadium .facility-upgrade-toolbar {
+  border-color: #354b63 !important;
+  background: #0d1927ed !important;
+  box-shadow: 0 12px 28px #02071166;
+}
+.content-area-stadium .facility-upgrade-toolbar > span { color: #edc45a !important; }
+.content-area-stadium .facility-upgrade-toolbar button { color: #c1ccd7 !important; }
+.content-area-stadium .facility-upgrade-toolbar button svg { color: #edc45a !important; }
+.content-area-stadium .facility-upgrade-toolbar button:hover,
+.content-area-stadium .facility-upgrade-toolbar button.active {
+  color: #fff7df !important;
+  border-color: #c99b38 !important;
+  background: linear-gradient(145deg, #302a1e, #1c2632) !important;
+}
+.content-area-stadium .rich-approval .approval-row { color: #aebdcb; border-color: #354b63; }
+.content-area-stadium .rich-approval .approval-row strong { color: #edf2f7; }
+.content-area-stadium .rich-approval .approval-row .approval-yes { color: #70d4b3; }
+.content-area-stadium .rich-approval .button-primary {
+  color: #171a1f;
+  border-color: #ffe18a;
+  background: linear-gradient(180deg, #ffe18a, #d6aa3e);
+}
+.content-area-stadium :is(.facility-placement-confirmation, .construction-progress) {
+  color: #e9eff4;
+  border-color: #8b7339;
+  background: linear-gradient(145deg, #252719, #142235);
+}
+.content-area-stadium .stadium-scene-toolbar {
+  border-color: #cba944;
+  background: #101c2de8;
+  box-shadow: 0 8px 20px #03091555;
+}
+.content-area-stadium .stadium-scene-toolbar button { color: #d5e0e9; }
+.content-area-stadium .stadium-scene-toolbar button.active {
+  color: #181a1e;
+  background: linear-gradient(180deg, #ffe58a, #d9ad42);
+}
+.content-area-stadium .stadium-scene-tip { color: #f2e5b4; border-color: #6b5b35; background: #0d1927d9; }
+.content-area-stadium .button-primary {
+  color: #171a1f;
+  border-color: #ffe18a;
+  background: linear-gradient(180deg, #ffe18a, #d9ad42);
+  box-shadow: inset 0 1px #fff5c5a8, 0 4px 14px #d9ad4225;
+}
+.content-area-stadium .button-secondary {
+  color: #e2e9ef;
+  border-color: #3b5066;
+  background: linear-gradient(180deg, #18283a, #101c2a);
+}
+.start-screen {
+  color: #f2f4f6;
+  background: radial-gradient(ellipse at 22% 44%, #3151743b, transparent 42%), #080f19;
+}
+.start-top { border-color: #ffffff13; }
+.start-screen .live-pill { color: #f3d16f; border-color: #ad893a66; background: #c29b2b14; }
+.start-screen .live-pill > span { background: #ecc459; box-shadow: 0 0 0 4px #ecc45922; }
+.start-screen .setup-card,
+.start-screen .welcome-card { border-color: #354b63; background: linear-gradient(150deg, #15263a, #101c2a 72%); box-shadow: 0 20px 60px #02081266; }
+.start-screen .setup-card .eyebrow,
+.start-screen .welcome-card .eyebrow { color: #edc45a; }
+.start-screen .text-input,
+.start-screen .field-select { border-color: #3a5067; background: #0b1725; }
+.start-screen .button-primary { color: #171a1f; border-color: #ffe18a; background: linear-gradient(180deg, #ffe18a, #d9ad42); }
+@media (max-width: 900px) {
+  .content-area-stadium .facilities-heading { align-items: flex-start; }
+  .content-area-stadium .facility-summary-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

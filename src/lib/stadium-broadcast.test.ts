@@ -2,25 +2,47 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { getBroadcastPlayerMotion, getStadiumBroadcastFrame } from "./stadium-broadcast";
 
-test("broadcast camera fits a small lower-league ground and keeps a visible pitch-side angle", () => {
-  const frame = getStadiumBroadcastFrame({ innerWidth: 82, innerDepth: 62, maxStandHeight: 20, viewportAspect: 1.7 });
+test("broadcast camera frames the match from a main-stand position", () => {
+  const frame = getStadiumBroadcastFrame({ innerWidth: 82, innerDepth: 62, maxStandHeight: 20, viewportAspect: 1.7, verticalFovDegrees: 52 });
 
-  assert.equal(frame.viewAngleDegrees, 27);
-  assert.ok(frame.viewAngleDegrees > 20 && frame.viewAngleDegrees < 32, "the pitch is framed from a clear touchline broadcast view rather than a top-down architect view");
-  assert.ok(frame.targetY >= 8 && frame.targetY <= 18);
-  assert.ok(frame.distance < 150, "the view frames the ground without fitting the full exterior campus");
-  assert.ok(frame.position[0] > 0, "the camera has a slight broadcast-side offset instead of a flat head-on view");
+  assert.equal(frame.viewAngleDegrees, 28);
+  assert.ok(frame.distance >= 54, "the camera sits far enough back to read as a stand-side broadcast position");
+  assert.ok(frame.position[2] > 34, "the camera remains beside the near touchline, not inside the playing area");
+  assert.ok(frame.position[1] > 20, "the camera clears the saved near-side canopy for an unobstructed view of play");
+  assert.ok(frame.viewAngleDegrees > 25 && frame.viewAngleDegrees < 31, "the broadcast angle reads the full pitch without a top-down view");
+  assert.ok(frame.targetY >= 4 && frame.targetY <= 9);
+  assert.ok(frame.distance < 85, "the frame prioritizes the pitch and near seating bowl over the campus footprint");
+  assert.ok(frame.position[0] / frame.position[2] > 0.1 && frame.position[0] / frame.position[2] < 0.2, "the camera looks across the pitch from near the centre of the main stand");
   assert.ok(frame.minDistance < frame.distance && frame.maxDistance > frame.distance);
 });
 
-test("broadcast camera pulls back for a wider multi-tier stadium while preserving zoom bounds", () => {
-  const small = getStadiumBroadcastFrame({ innerWidth: 82, innerDepth: 62, maxStandHeight: 20, viewportAspect: 1.7 });
-  const large = getStadiumBroadcastFrame({ innerWidth: 158, innerDepth: 124, maxStandHeight: 68, viewportAspect: 1.7 });
+test("broadcast framing adapts to the saved ground footprint without abandoning the pitch", () => {
+  const compactGround = getStadiumBroadcastFrame({ innerWidth: 76, innerDepth: 57, maxStandHeight: 16, viewportAspect: 1.7, verticalFovDegrees: 52 });
+  const largerGround = getStadiumBroadcastFrame({ innerWidth: 108, innerDepth: 86, maxStandHeight: 30, viewportAspect: 1.7, verticalFovDegrees: 52 });
 
-  assert.ok(large.distance > small.distance, "taller stands receive extra breathing room in the broadcast frame");
-  assert.ok(large.distance < 400, "the broadcast camera fits a large multi-tier ground");
+  assert.ok(largerGround.distance > compactGround.distance, "a larger saved bowl receives enough room to stay in frame");
+  assert.ok(largerGround.distance < 110, "the larger-bowl view remains close enough to follow play");
+  assert.ok(largerGround.position[1] < 30 + 35, "the camera remains integrated with the main stand");
+});
+
+test("broadcast camera follows multi-tier grounds while keeping a pitch-focused frame", () => {
+  const small = getStadiumBroadcastFrame({ innerWidth: 82, innerDepth: 62, maxStandHeight: 20, viewportAspect: 1.7, verticalFovDegrees: 52 });
+  const large = getStadiumBroadcastFrame({ innerWidth: 158, innerDepth: 124, maxStandHeight: 68, viewportAspect: 1.7, verticalFovDegrees: 52 });
+
+  assert.ok(large.distance > small.distance, "larger stands receive enough space to remain in the broadcast frame");
+  assert.ok(large.distance < 125, "the broadcast camera remains close enough to read the match");
+  assert.ok(large.position[1] < 68 + 8, "the camera sits under the large ground's roofline");
+  assert.ok(large.position[2] < 124, "the camera remains within the saved stadium bowl");
   assert.ok(large.maxDistance > large.distance);
   assert.ok(large.minDistance < large.distance);
+});
+
+test("broadcast camera pulls back for a narrow match canvas without falling back to an exterior-wide shot", () => {
+  const frame = getStadiumBroadcastFrame({ innerWidth: 145, innerDepth: 116, maxStandHeight: 48, viewportAspect: 1.05, verticalFovDegrees: 52 });
+
+  assert.ok(frame.distance > 80, "narrower match views pull back enough to retain the pitch");
+  assert.ok(frame.distance < 180, "narrow screens still prioritize the match instead of the surrounding site");
+  assert.ok(frame.maxDistance > frame.distance, "manual zoom retains room to pull back further");
 });
 
 test("broadcast player motion gives the ball carrier, support runners and defensive line distinct jobs", () => {
