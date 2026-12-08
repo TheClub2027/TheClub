@@ -612,6 +612,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
   const matchActionsRef = useRef(matchActions);
   const matchSpeedRef = useRef(matchSpeed);
   const sequenceStartedAtRef = useRef(0);
+  const latestMatchSimulationRef = useRef<LiveSimulationState | null>(null);
   const selectionIndicatorsRef = useRef<Partial<Record<StandSide, THREE.Object3D>>>({});
   selectedStandRef.current = selectedStand;
   selectStandRef.current = onSelectStand;
@@ -1082,7 +1083,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     let simulationSequenceStart = sequenceStartedAtRef.current;
     let simulationElapsed = 0;
     let simulationRemainder = 0;
-    let liveSimulation = createLiveSimulationState(simulationPlayers, firstMatchAction ? { x: firstMatchAction.x, y: firstMatchAction.y } : undefined);
+    let liveSimulation = createLiveSimulationState(simulationPlayers, firstMatchAction ? { x: firstMatchAction.x, y: firstMatchAction.y } : undefined, latestMatchSimulationRef.current ?? undefined);
+    latestMatchSimulationRef.current = liveSimulation;
     let previousLiveSimulation: LiveSimulationState = liveSimulation;
 
     // The same compact dimensions carry through to the corners and upper decks.
@@ -2628,7 +2630,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           simulationElapsed = 0;
           simulationRemainder = 0;
           const firstAction = actions[0];
-          liveSimulation = createLiveSimulationState(simulationPlayers, firstAction ? { x: firstAction.x, y: firstAction.y } : undefined);
+          liveSimulation = createLiveSimulationState(simulationPlayers, firstAction ? { x: firstAction.x, y: firstAction.y } : undefined, latestMatchSimulationRef.current ?? liveSimulation);
+          latestMatchSimulationRef.current = liveSimulation;
           previousLiveSimulation = liveSimulation;
         }
         simulationRemainder += frameDelta * Math.max(1, Math.min(16, matchSpeedRef.current));
@@ -2642,6 +2645,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           const stepSettle = THREE.MathUtils.smoothstep(simulationElapsed, LIVE_MATCH_ACTION_SECONDS, LIVE_MATCH_SEQUENCE_SECONDS);
           previousLiveSimulation = liveSimulation;
           liveSimulation = stepLiveSimulation(liveSimulation, simulationPlayers, stepAction, stepActionProgress, LIVE_SIMULATION_STEP_SECONDS, stepSettle);
+          latestMatchSimulationRef.current = liveSimulation;
         }
         const sequenceProgress = Math.min(1, simulationElapsed / LIVE_MATCH_ACTION_SECONDS);
         const actionIndex = actions.length ? Math.min(actions.length - 1, Math.floor(sequenceProgress * actions.length)) : -1;
