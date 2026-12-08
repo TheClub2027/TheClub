@@ -1129,3 +1129,10 @@ Verification: `pnpm typecheck`, production `pnpm build` with an isolated Next ou
 Matched the broadcast animation to its 15-minute game-time step: at 1×, each passage now runs for 15 real seconds, with the last fraction reserved for the team shape to settle. The existing pace buttons scale both the match clock and the animated passage together. This gives passes, carries, shots and restart routines enough screen time to read as distinct actions.
 
 Verification: `pnpm typecheck` and production `pnpm build` passed. Automated tests and browser screenshot review were not run; the Vercel preview is pending.
+
+
+## 8 December continuation — on-pitch contact and touchline safety
+
+Added a brief kicking contact for pass, shot, corner and free-kick takers, plus a raised-arm throw-in motion. Player bodies and boots now keep a small clearance from the painted touchlines, including after player-collision separation. At 1×, each 15-minute match segment animates over 15 seconds.
+
+Verification: `pnpm typecheck` passed. This increment has not had browser screenshot acceptance; the MOV could not be inspected in this workspace, so review is based on the supplied still references. The current Vercel preview covers the preceding pace increment; a new preview is pending for these animation and boundary changes.
