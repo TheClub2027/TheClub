@@ -1,10 +1,22 @@
 # The Club — Development Status
 
+## 8 December continuation — six-entry matchday LiveWire
+
+The matchday rail now displays the six newest score updates from the synchronized fixture event stream instead of cutting the list off at three. Removed the repeated event heading and tightened the rows so the extra updates can sit beneath the stadium without a separate scrolling panel.
+
+Verification: source changes are recorded, but no test suite, typecheck, build or rendered screenshot was run in this pass. Visual fit and ticker ordering still need browser review; the full matchday requirement remains in progress.
+
+## 8 December continuation — tactics-driven match movement
+
+The live stadium movement now receives each side's tactical style, mentality, pressing intensity, defensive line, attacking width and compactness, plus each player's assigned role. These inputs change support runs and lane width when attacking and pressing movement and defensive spread when out of possession. Human and AI teams use the same rendering inputs.
+
+Verification: implementation and data flow were inspected in source only. No test suite, typecheck, build or live-match screenshot was run in this pass. Fixed-step team-level tactical movement, marking, phase transitions, collision evidence and performance acceptance remain open.
+
 ## 8 December continuation — match view and fixture club identity
 
-The match centre now opens on the stadium broadcast presentation, with the saved club 3D ground still available as an alternate camera. Added a constrained legacy-key repair for transposed letters such as `WLI115`; the repaired value is accepted only when it maps to a single exact club in the world directory, so internal keys do not leak into match and score labels.
+The match centre now opens on the home club's saved 3D ground by default, with the broadcast camera still available as an alternate view. Added a constrained legacy-key repair for transposed letters such as `WLI115`; the repaired value is accepted only when it maps to a single exact club in the world directory, so internal keys do not leak into match and score labels.
 
-Verification: the focused legacy scoreboard identity check, `pnpm typecheck` and `pnpm build` passed. A local screenshot could not be captured because the desktop browser cannot reach the loopback preview in this environment. Preview deployment is the next step; visual acceptance against the supplied image remains open.
+Verification: the focused legacy scoreboard identity check, `pnpm typecheck` and `pnpm build` passed for the preceding commit. The latest preview opens, but a match screenshot has not yet been reviewed against the supplied image. Visual acceptance remains open.
 
 ## 8 December continuation — matchday ground detail
 
@@ -1069,3 +1081,9 @@ Verification: `pnpm typecheck`, PostCSS parsing of both application stylesheets 
 Unified the information pages, Club Facilities controls and career setup screen around the reference's deep navy, steel and brass palette. Page and card headings now wrap instead of colliding, table headings and rows have clearer contrast, and workspace tabs use consistent inactive and selected states. The stadium canvas itself remains rendered from the selected club's saved stadium; only the surrounding controls and panels receive the broadcast styling. Club display-name normalization now removes numeric database fragments even when they were embedded in a saved name, while keeping the readable words and resolving known clubs through their stable IDs.
 
 Verification: `pnpm typecheck`, PostCSS parsing of both application stylesheets and CRLF-aware `git diff --check` passed after this change. Browser screenshot review is unavailable in this environment, so the visual result is not marked accepted against the supplied reference. No automated tests or full production build were run. A Vercel preview deployment was requested and remains pending verification of the connected project and deployment tools.
+
+## 8 December continuation — compact squad, Inbox and readability pass
+
+Replaced the first-team card wall with a compact, paginated player ledger for number, name, position, age, current ability, potential ability and morale. First-team faces remain visible in the rows; selecting a name opens the player dossier, while lineup, role, training and contract controls stay available in a small per-player menu. The Inbox now opens the first visible message when the user changes category or enters the page, so its detail pane is not blank. The selected tactics slot has a dedicated high-contrast gold state to keep the player name legible.
+
+Verification: `pnpm typecheck` and `pnpm build` passed. No automated tests or browser screenshot review were run. The match broadcast still uses a capacity-based photographic stadium backdrop with the selected club's ground name, colours and identity overlaid; the photo architecture does not yet reflect each club's saved stadium design. Visual acceptance against the supplied match reference remains open.

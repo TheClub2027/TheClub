@@ -23,6 +23,13 @@ export type BroadcastPlayerMotion = {
   baseX: number;
   baseZ: number;
   phase: number;
+  style?: "Possession" | "High press" | "Counter attack";
+  mentality?: "Attacking" | "Balanced" | "Cautious";
+  pressingIntensity?: number;
+  defensiveLine?: number;
+  attackingWidth?: number;
+  defensiveCompactness?: number;
+  role?: string;
 };
 
 export type BroadcastActionMotion = {
@@ -60,6 +67,17 @@ export function getBroadcastPlayerMotion(
   const recovery = clamp(settle, 0, 1);
   const direction = player.attacksRight ? 1 : -1;
   const hasBall = player.clubId === action.clubId;
+  const width = clamp(player.attackingWidth ?? 50, 0, 100);
+  const compactness = clamp(player.defensiveCompactness ?? 55, 0, 100) / 100;
+  const pressIntensity = clamp(player.pressingIntensity ?? 55, 0, 100) / 100;
+  const defensiveLine = clamp(player.defensiveLine ?? 50, 0, 100);
+  const widthScale = 0.72 + width * 0.0056;
+  const role = (player.role ?? "").toLowerCase();
+  const wideRole = /wing|wide|full.?back|wing.?back|lateral/.test(role);
+  const insideRole = /inside|inverted|roam/.test(role);
+  const styleRunScale = player.style === "Counter attack" ? 1.32 : player.style === "Possession" ? 0.9 : 1;
+  const mentalityRunScale = player.mentality === "Attacking" ? 1.18 : player.mentality === "Cautious" ? 0.72 : 1;
+  const laneExpansion = base.z * (widthScale - 1) * (wideRole ? 1 : player.position === "FWD" ? 0.72 : 0.42);
   const ball = {
     x: source.x + (target.x - source.x) * smoothstep(progress, 0.18, 1),
     z: source.z + (target.z - source.z) * smoothstep(progress, 0.18, 1),
@@ -79,15 +97,16 @@ export function getBroadcastPlayerMotion(
       const runAhead = player.position === "FWD" ? 2.2 : player.position === "MID" ? 0.8 : 0;
       const receiving = smoothstep(progress, 0.08, 0.9);
       desired = {
-        x: base.x + (target.x + direction * runAhead - base.x) * receiving,
-        z: base.z + (target.z - base.z) * receiving,
+        x: base.x + (target.x + direction * runAhead * styleRunScale * mentalityRunScale - base.x) * receiving,
+        z: base.z + laneExpansion + (target.z - base.z) * receiving,
       };
     } else {
-      const forwardRun = player.position === "FWD" ? 3.2 : player.position === "MID" ? 1.7 : player.position === "DEF" ? 0.65 : 0.08;
-      const lateralShift = player.position === "FWD" ? 0.24 : player.position === "MID" ? 0.16 : player.position === "DEF" ? 0.08 : 0.02;
+      const forwardRun = (player.position === "FWD" ? 3.2 : player.position === "MID" ? 1.7 : player.position === "DEF" ? 0.65 : 0.08) * styleRunScale * mentalityRunScale;
+      const lateralShift = wideRole ? 0.32 : insideRole ? 0.1 : player.position === "FWD" ? 0.24 : player.position === "MID" ? 0.16 : player.position === "DEF" ? 0.08 : 0.02;
+      const laneTarget = base.z * (wideRole ? widthScale : 1 + (widthScale - 1) * 0.55);
       desired = {
         x: base.x + direction * forwardRun * smoothstep(progress, 0.05, 0.8) + lateral * lateralShift,
-        z: base.z + clamp((ball.z - base.z) * lateralShift, -4.2, 4.2) + phaseOffset * (player.position === "FWD" ? 1.1 : 0.65),
+        z: laneTarget + clamp((ball.z - base.z) * lateralShift, -4.2, 4.2) + phaseOffset * (player.position === "FWD" ? 1.1 : 0.65),
       };
     }
   } else if (player.position === "GK") {
@@ -99,11 +118,16 @@ export function getBroadcastPlayerMotion(
     };
   } else {
     const distance = Math.hypot(ball.x - base.x, ball.z - base.z);
-    const press = player.position === "DEF" ? clamp(1 - distance / 30, 0, 1) * 0.22 : 0;
-    const follow = player.position === "DEF" ? 0.27 + press : player.position === "MID" ? 0.2 : 0.1;
+    const pressWindow = clamp((34 - distance) / 24, 0, 1);
+    const rolePress = player.position === "FWD" ? 0.72 : player.position === "MID" ? 0.9 : player.position === "DEF" ? 0.68 : 0.12;
+    const press = pressWindow * pressIntensity * rolePress;
+    const lineAdvance = (defensiveLine - 50) * 0.075;
+    const follow = (player.position === "DEF" ? 0.2 : player.position === "MID" ? 0.16 : player.position === "FWD" ? 0.08 : 0.035) + press * 0.27;
+    const lateralFollow = (0.16 + compactness * 0.28) + press * 0.09;
+    const defensiveLaneScale = 1.22 - compactness * 0.44;
     desired = {
-      x: base.x + (ball.x - base.x) * follow + direction * (player.position === "FWD" ? 0.5 : 0),
-      z: base.z + clamp((ball.z - base.z) * (follow + 0.08), -4.6, 4.6) + phaseOffset * 0.35,
+      x: base.x + (ball.x - base.x) * follow + direction * (lineAdvance + (player.position === "FWD" ? 0.5 : 0)),
+      z: base.z * defensiveLaneScale + clamp((ball.z - base.z) * lateralFollow, -4.6, 4.6) + phaseOffset * 0.35,
     };
   }
 

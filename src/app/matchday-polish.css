@@ -80,6 +80,62 @@
   .live-match-pitch-panel { gap: 5px !important; }
 }
 
+/* Keep the live match inside the viewport. The two-row score rail has a
+   dedicated track, so match cards never slide underneath the pitch. */
+@media (min-width: 761px) {
+  .live-match-dialog {
+    box-sizing: border-box !important;
+    height: calc(100dvh - 16px) !important;
+    max-height: calc(100dvh - 16px) !important;
+    grid-template-rows: auto auto 3px auto minmax(0, 1fr) clamp(92px, 13vh, 116px) !important;
+    align-content: stretch !important;
+  }
+  .live-match-content,
+  .live-match-pitch-panel,
+  .live-match-below-scores { min-height: 0 !important; }
+  .live-match-pitch-panel { grid-template-rows: minmax(0, 1fr) auto minmax(56px, 11%) !important; }
+  .live-match-dialog > .live-match-below-scores {
+    display: grid !important;
+    grid-template-rows: auto minmax(0, 1fr) !important;
+    gap: 3px !important;
+    height: 100% !important;
+    padding: 5px 8px !important;
+    overflow: hidden !important;
+  }
+  .live-match-dialog .live-match-below-scores .matchday-score-strip {
+    display: grid !important;
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+    grid-template-rows: repeat(2, minmax(0, 1fr)) !important;
+    grid-auto-rows: minmax(0, 1fr) !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    overflow: hidden !important;
+  }
+  .live-match-dialog .matchday-score-card {
+    min-height: 0 !important;
+    height: 100% !important;
+    overflow: hidden !important;
+    padding: 3px 5px !important;
+  }
+  .live-match-dialog .matchday-score-card > div { min-height: 0 !important; gap: 3px !important; }
+  .live-match-dialog .matchday-score-card > div > .matchday-score-team { min-width: 0 !important; gap: 3px !important; font-size: 8px !important; }
+  .live-match-dialog .matchday-score-card > div > .matchday-score-team .club-crest { flex-basis: 15px !important; width: 15px !important; height: 17px !important; }
+  .live-match-dialog .matchday-score-card > div > strong { font-size: 10px !important; }
+  .live-match-dialog .matchday-score-card > small { font-size: 7px !important; }
+}
+
+/* The active player slot uses a bright gold fill so the name stays readable. */
+.content-area:not(.content-area-stadium) .tactics-roster-player.slot-active {
+  color: #111a22 !important;
+  background: linear-gradient(180deg, #ffe38a, #d8ad42) !important;
+  border-color: #fff0ad !important;
+  text-shadow: none !important;
+}
+.content-area:not(.content-area-stadium) .tactics-roster-player.slot-active :is(strong, span, small, b) {
+  color: inherit !important;
+  text-shadow: none !important;
+}
+
 /* The saved ground is the hero of the Facilities workspace. Start on a
    matchday aerial, give the bowl more vertical room, and keep site metrics
    compact beneath the model instead of competing with it. */
@@ -105,5 +161,213 @@
     min-height: 42px;
     padding: 6px 9px;
   }
+
+  /* Show the six newest round updates that the match event stream already
+     provides. Compact rows preserve the full-screen broadcast composition. */
+  .live-match-pitch-panel > .livewire-panel {
+    min-height: 0;
+    margin-top: 0;
+    padding: 5px 8px;
+    gap: 2px;
+  }
+  .live-match-pitch-panel > .livewire-panel .livewire-heading {
+    min-height: 18px;
+    padding-bottom: 2px;
+    border-bottom: 0;
+  }
+  .live-match-pitch-panel > .livewire-panel .livewire-heading > div {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .live-match-pitch-panel > .livewire-panel .livewire-heading .eyebrow {
+    font-size: 8px;
+  }
+  .live-match-pitch-panel > .livewire-panel .livewire-heading strong {
+    font-size: 11px;
+  }
+  .live-match-pitch-panel > .livewire-panel .matchday-events-strip-heading {
+    display: none;
+  }
+  .live-match-pitch-panel > .livewire-panel .matchday-livewire-list {
+    display: grid;
+    min-height: 0;
+    max-height: 114px;
+    gap: 0;
+    overflow: hidden;
+  }
+  .live-match-pitch-panel > .livewire-panel .livewire-row {
+    grid-template-columns: 36px 52px minmax(0, 1fr);
+    min-height: 18px;
+    padding: 1px 3px;
+    gap: 5px;
+  }
+  .live-match-pitch-panel > .livewire-panel .livewire-status {
+    padding: 2px 3px;
+    font-size: 6px;
+  }
+  .live-match-pitch-panel > .livewire-panel .livewire-row > div {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .live-match-pitch-panel > .livewire-panel .livewire-row > div > strong {
+    overflow: hidden;
+    flex: 0 1 auto;
+    font-size: 9px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .live-match-pitch-panel > .livewire-panel .livewire-row > div > strong b {
+    font-size: 9px;
+  }
+  .live-match-pitch-panel > .livewire-panel .livewire-row > div > small {
+    min-width: 0;
+    flex: 1 1 auto;
+    font-size: 8px;
+  }
 }
 
+/* Squad information is a compact player ledger: one clean row per player,
+   with the controls available from a small disclosure at the row edge. */
+.content-area:not(.content-area-stadium) .squad-roster-table-section {
+  display: grid !important;
+  grid-template-rows: auto minmax(0, 1fr) auto !important;
+  gap: 10px !important;
+  padding: 13px !important;
+  background: linear-gradient(160deg, #12243a, #0e1a2a) !important;
+  border: 1px solid #354d65 !important;
+}
+.squad-roster-table-section .squad-roster-card-heading {
+  align-items: center;
+  padding-bottom: 8px;
+}
+.squad-roster-table-wrap {
+  min-width: 0;
+  overflow-x: auto;
+  border: 1px solid #30465c;
+  border-radius: 8px;
+  background: #0b1827;
+}
+.squad-roster-table {
+  width: 100%;
+  min-width: 780px;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  color: #e2e9ef;
+  font-size: 12px;
+}
+.squad-roster-table th {
+  height: 34px;
+  padding: 7px 10px;
+  color: #c1ceda;
+  background: #15273a;
+  border-bottom: 1px solid #354d65;
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1.2;
+  text-align: left;
+  white-space: nowrap;
+}
+.squad-roster-table th:first-child,
+.squad-roster-table td:first-child { width: 54px; text-align: center; }
+.squad-roster-table th:nth-child(2) { width: 31%; }
+.squad-roster-table th:nth-child(3) { width: 86px; }
+.squad-roster-table th:nth-child(4) { width: 56px; }
+.squad-roster-table th:nth-child(5),
+.squad-roster-table th:nth-child(6) { width: 130px; }
+.squad-roster-table th:nth-child(7) { width: 92px; }
+.squad-roster-table th:last-child { width: 62px; }
+.squad-roster-table td {
+  height: 43px;
+  padding: 5px 10px;
+  border-bottom: 1px solid #263b50;
+  color: #d7e0e9;
+  line-height: 1.25;
+  vertical-align: middle;
+}
+.squad-roster-table tbody tr:last-child td { border-bottom: 0; }
+.squad-roster-table tbody tr:hover { background: #152a40; }
+.squad-roster-table tbody tr.in-starting-xi { background: linear-gradient(90deg, #dcb54b16, #dcb54b06); }
+.squad-roster-table tbody tr.in-starting-xi:hover { background: #dcb54b20; }
+.squad-roster-number {
+  display: inline-grid;
+  min-width: 25px;
+  height: 25px;
+  place-items: center;
+  color: #e5edf4;
+  background: #1b3046;
+  border: 1px solid #3b546c;
+  border-radius: 6px;
+  font: 600 11px var(--mono);
+}
+.squad-roster-table-player {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 2px 0;
+  color: #f1f4f4;
+  background: none;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+.squad-roster-table-identity { display: grid; min-width: 0; gap: 2px; }
+.squad-roster-table-player > .player-portrait { flex: 0 0 28px; width: 28px; height: 28px; }
+.squad-roster-table-player:hover .squad-roster-table-player-name,
+.squad-roster-table-player:focus-visible .squad-roster-table-player-name { color: #ffe18a; text-decoration: underline; text-underline-offset: 3px; }
+.squad-roster-table-player:focus-visible { outline: 2px solid #f0c754; outline-offset: 3px; border-radius: 3px; }
+.squad-roster-table-player-name { overflow: hidden; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.squad-roster-table-player-meta { color: #93a8bc; font-size: 9px; }
+.squad-position-tag {
+  display: inline-flex;
+  min-width: 40px;
+  min-height: 23px;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 7px;
+  color: #d6e3ed;
+  background: #1a2c40;
+  border: 1px solid #385169;
+  border-radius: 5px;
+  font: 600 10px var(--mono);
+}
+.squad-ability-value { color: #e4ecf2; font: 650 12px var(--mono); }
+.squad-potential-value { color: #cbd8e4; }
+.squad-morale-value { display: inline-flex; align-items: center; gap: 7px; color: #c4d1db; font: 600 11px var(--mono); }
+.squad-morale-value i { width: 8px; height: 8px; background: currentColor; border-radius: 50%; box-shadow: 0 0 8px currentColor; }
+.squad-morale-value.morale-good { color: #77d5a0; }
+.squad-morale-value.morale-steady { color: #efc95b; }
+.squad-morale-value.morale-low { color: #f17e73; }
+.squad-row-actions { position: relative; }
+.squad-row-actions > summary {
+  display: grid;
+  width: 30px;
+  height: 28px;
+  place-items: center;
+  color: #c9d7e3;
+  background: #14273b;
+  border: 1px solid #385169;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 700;
+  letter-spacing: .08em;
+  list-style: none;
+}
+.squad-row-actions > summary::-webkit-details-marker { display: none; }
+.squad-row-actions[open] > summary { color: #171a1e; background: linear-gradient(180deg, #ffe38a, #d8ad42); border-color: #ffe38a; }
+.squad-row-action-menu { display: grid; min-width: 205px; gap: 7px; padding: 9px; background: #0d1b2a; border: 1px solid #3b5369; border-radius: 7px; box-shadow: 0 10px 25px #0008; }
+.squad-row-action-menu label { display: grid; gap: 4px; color: #b9c8d6; font-size: 10px; }
+.squad-row-action-menu .compact-select { width: 100%; min-height: 30px; }
+.squad-row-action-menu .button { justify-content: center; }
+.squad-roster-empty { margin: 0; padding: 24px; color: #b7c5d2; text-align: center; }
+.squad-roster-table-section .squad-roster-pagination { margin-top: 0; }
+
+@media (max-width: 760px) {
+  .content-area:not(.content-area-stadium) .squad-roster-table-section { padding: 9px !important; }
+  .squad-roster-table { min-width: 760px; }
+  .squad-roster-table-section .squad-roster-card-heading { align-items: flex-start; }
+}
