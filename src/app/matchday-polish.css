@@ -1,0 +1,82 @@
+/* Keep the club's ground prominent while making the match centre read like a broadcast. */
+@media (min-width: 1241px) {
+  .app-shell-stadium > .sidebar {
+    width: 226px;
+    flex-basis: 226px;
+    padding: 12px 10px 10px;
+  }
+  .app-shell-stadium > .main-shell-stadium > .topbar {
+    box-sizing: border-box;
+    min-height: 62px;
+    height: 62px;
+    padding: 6px 14px;
+  }
+  .app-shell-stadium .content-area-stadium { padding: 8px; }
+  .app-shell-stadium .club-facilities-screen {
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 6px;
+  }
+  .app-shell-stadium .facilities-heading { min-height: 38px; }
+  .app-shell-stadium .facilities-heading .section-detail { display: none; }
+  .app-shell-stadium .stadium-layout-rich {
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 27%);
+    gap: 8px;
+  }
+  .app-shell-stadium .stadium-layout-rich > .stadium-preview-panel {
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  }
+  .app-shell-stadium .stadium-layout-rich .stadium-preview-header { min-height: 56px; padding: 9px 13px; }
+  .app-shell-stadium .stadium-layout-rich .stadium-canvas { min-height: 0; }
+  .app-shell-stadium .stadium-layout-rich .stadium-selection-bar { min-height: 44px; padding: 6px 10px; }
+  .app-shell-stadium .stadium-layout-rich .facility-summary-tabs { min-height: 34px; }
+  .app-shell-stadium .stadium-layout-rich .facility-summary-panel { min-height: 44px; padding: 7px 10px; }
+
+  .live-match-dialog {
+    width: min(1840px, calc(100vw - 16px)) !important;
+    height: min(1040px, calc(100dvh - 16px)) !important;
+    grid-template-rows: auto auto 3px auto minmax(0, 1fr) minmax(112px, 136px) !important;
+    padding: 9px !important;
+    gap: 6px !important;
+  }
+  .live-match-content {
+    grid-template-columns: minmax(210px, .68fr) minmax(0, 2.75fr) minmax(260px, .84fr) !important;
+    grid-template-rows: minmax(0, 1fr) !important;
+    grid-template-areas: "overview centre rail" !important;
+    align-items: stretch;
+    gap: 8px !important;
+  }
+  .live-match-pitch-panel {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, 1fr) auto auto !important;
+    gap: 7px !important;
+    min-height: 0 !important;
+    padding: 7px !important;
+  }
+  .live-match-stadium {
+    position: relative;
+    height: 100% !important;
+    min-height: 0 !important;
+    aspect-ratio: auto !important;
+    border: 1px solid #536c85 !important;
+    border-radius: 8px !important;
+    box-shadow: inset 0 1px #ffffff18, 0 10px 24px #02070d99 !important;
+  }
+  .live-match-overview { display: grid; grid-template-rows: minmax(0, 1.1fr) minmax(0, .9fr); gap: 8px; }
+  .live-match-sidebar { display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; }
+  .live-match-tactics, .live-match-roundup, .live-match-ratings, .live-match-timeline { min-height: 0; }
+  .live-match-below-scores { min-width: 0; overflow: hidden; }
+  .live-match-below-scores .matchday-score-strip { min-width: 0; }
+  .stadium-match-photo-player > b { width: 22px; height: 22px; font-size: 9px; }
+  .stadium-match-photo-player > small { max-width: 64px; padding: 2px 4px; font-size: 7px; }
+}
+
+@media (min-width: 1241px) and (max-height: 820px) {
+  .app-shell-stadium > .main-shell-stadium > .topbar { min-height: 54px; height: 54px; }
+  .app-shell-stadium .facilities-heading { min-height: 32px; }
+  .live-match-dialog { grid-template-rows: auto auto 3px auto minmax(0, 1fr) minmax(84px, 100px) !important; }
+  .live-match-overview .live-match-venue-card,
+  .live-match-overview .live-match-statstrip { padding: 7px !important; }
+  .live-match-pitch-panel { gap: 5px !important; }
+}
+
