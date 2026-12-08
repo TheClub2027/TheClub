@@ -1,0 +1,80 @@
+/* Tactics are grouped by what the team does in each match phase. */
+.content-area:not(.content-area-stadium) .tactics-navigation {
+  grid-area: tabs;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(150px, 190px);
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding-top: 8px;
+  border-top: 1px solid #30465b;
+}
+
+.content-area:not(.content-area-stadium) .tactics-navigation .tactics-tab-buttons {
+  grid-area: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.content-area:not(.content-area-stadium) .tactics-navigation .tactics-tab-buttons button {
+  min-height: 34px;
+  padding: 7px 11px;
+  color: #d8e4e8;
+  background: #101e2a;
+  border: 1px solid #30465b;
+  border-radius: 8px;
+  font: 700 12px/1.2 var(--font-sans, Arial, sans-serif);
+  white-space: nowrap;
+}
+
+.content-area:not(.content-area-stadium) .tactics-navigation .tactics-tab-buttons button[aria-selected="true"] {
+  color: #11190e;
+  background: linear-gradient(180deg, #ffe27b, #d8ae3f);
+  border-color: #fff0aa;
+  box-shadow: 0 0 0 1px rgb(255 224 119 / 20%);
+}
+
+.content-area:not(.content-area-stadium) .tactics-navigation .tactics-tab-buttons button:focus-visible,
+.content-area:not(.content-area-stadium) .tactics-utility-picker select:focus-visible {
+  outline: 2px solid #d6ed72;
+  outline-offset: 2px;
+}
+
+.content-area:not(.content-area-stadium) .tactics-utility-picker {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  color: #b7c8cf;
+  font: 700 10px/1.2 var(--font-sans, Arial, sans-serif);
+}
+
+.content-area:not(.content-area-stadium) .tactics-utility-picker select {
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  padding: 6px 9px;
+  color: #eff3e9;
+  background: #101e2a;
+  border: 1px solid #30465b;
+  border-radius: 8px;
+}
+
+.tactics-screen [hidden] {
+  display: none !important;
+}
+
+@media (max-width: 880px) {
+  .content-area:not(.content-area-stadium) .tactics-navigation {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .content-area:not(.content-area-stadium) .tactics-utility-picker {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
+}
+
