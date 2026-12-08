@@ -6,6 +6,9 @@ export const LIVE_SIMULATION_STEP_SECONDS = 1 / 20;
 // 15 real seconds, giving each pass, run and restart time to read clearly.
 export const LIVE_MATCH_SEQUENCE_SECONDS = 15;
 export const LIVE_MATCH_ACTION_SECONDS = LIVE_MATCH_SEQUENCE_SECONDS - 0.6;
+// Keep each player model and its boots inside the painted touchlines.
+const PLAYER_PITCH_LIMIT_X = 51.7;
+const PLAYER_PITCH_LIMIT_Z = 33.2;
 
 export type LiveSimulationPlayer = BroadcastPlayerMotion & {
   pace?: number;
@@ -55,8 +58,8 @@ export function createLiveSimulationState(players: LiveSimulationPlayer[], ballS
       id: player.id,
       clubId: player.clubId,
       position: player.position,
-      x: player.baseX,
-      z: player.baseZ,
+      x: clamp(player.baseX, -PLAYER_PITCH_LIMIT_X, PLAYER_PITCH_LIMIT_X),
+      z: clamp(player.baseZ, -PLAYER_PITCH_LIMIT_Z, PLAYER_PITCH_LIMIT_Z),
       vx: 0,
       vz: 0,
     }])),
@@ -125,8 +128,8 @@ export function stepLiveSimulation(
       id: player.id,
       clubId: player.clubId,
       position: player.position,
-      x: clamp(current.x + vx * dt, -52.3, 52.3),
-      z: clamp(current.z + vz * dt, -33.7, 33.7),
+      x: clamp(current.x + vx * dt, -PLAYER_PITCH_LIMIT_X, PLAYER_PITCH_LIMIT_X),
+      z: clamp(current.z + vz * dt, -PLAYER_PITCH_LIMIT_Z, PLAYER_PITCH_LIMIT_Z),
       vx,
       vz,
     };
@@ -144,10 +147,10 @@ export function stepLiveSimulation(
       if (distance >= 1.08) continue;
       const angle = distance > 0.001 ? Math.atan2(dz, dx) : ((index * 17 + otherIndex * 31) % 360) * Math.PI / 180;
       const separation = (1.08 - distance) * 0.5;
-      first.x = clamp(first.x - Math.cos(angle) * separation, -52.3, 52.3);
-      first.z = clamp(first.z - Math.sin(angle) * separation, -33.7, 33.7);
-      second.x = clamp(second.x + Math.cos(angle) * separation, -52.3, 52.3);
-      second.z = clamp(second.z + Math.sin(angle) * separation, -33.7, 33.7);
+      first.x = clamp(first.x - Math.cos(angle) * separation, -PLAYER_PITCH_LIMIT_X, PLAYER_PITCH_LIMIT_X);
+      first.z = clamp(first.z - Math.sin(angle) * separation, -PLAYER_PITCH_LIMIT_Z, PLAYER_PITCH_LIMIT_Z);
+      second.x = clamp(second.x + Math.cos(angle) * separation, -PLAYER_PITCH_LIMIT_X, PLAYER_PITCH_LIMIT_X);
+      second.z = clamp(second.z + Math.sin(angle) * separation, -PLAYER_PITCH_LIMIT_Z, PLAYER_PITCH_LIMIT_Z);
     }
   }
 
