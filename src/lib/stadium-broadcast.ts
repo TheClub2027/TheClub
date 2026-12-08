@@ -153,10 +153,11 @@ export function getBroadcastPlayerMotion(
     };
   }
 
-  // Out-of-play transitions should settle back into the player's own shape.
+  // Let the team recover its shape between passages without teleporting back
+  // to the starting formation every time a 15-minute segment advances.
   return {
-    x: clamp(base.x + (desired.x - base.x) * (1 - recovery), -52, 52),
-    z: clamp(base.z + (desired.z - base.z) * (1 - recovery), -34, 34),
+    x: clamp(base.x + (desired.x - base.x) * (1 - recovery * 0.16), -52, 52),
+    z: clamp(base.z + (desired.z - base.z) * (1 - recovery * 0.16), -34, 34),
   };
 }
 
