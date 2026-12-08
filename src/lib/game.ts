@@ -14041,6 +14041,17 @@ export function resolveClubDirectoryId(reference: string | undefined | null) {
       if (character !== "O" && character !== "0") continue;
       variants.add(`${source.slice(0, index)}${character === "O" ? "0" : "O"}${source.slice(index + 1)}`);
     }
+    // A handful of old fixture exports transposed adjacent letters in a
+    // compact club key (WLI115 for WIL115). Consider swaps only in the
+    // alphabetic prefix, then require one exact directory match below.
+    const firstDigit = source.search(/\d/);
+    const prefixLength = firstDigit < 0 ? source.length : firstDigit;
+    for (let index = 0; index < prefixLength - 1; index += 1) {
+      const first = source[index];
+      const second = source[index + 1];
+      if (!/[A-Z]/i.test(first) || !/[A-Z]/i.test(second)) continue;
+      variants.add(`${source.slice(0, index)}${second}${first}${source.slice(index + 2)}`);
+    }
   }
   const candidates = new Set([...variants]
     .map((candidate) => CLUB_DIRECTORY_BY_ID.get(candidate)?.id)

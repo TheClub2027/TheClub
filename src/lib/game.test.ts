@@ -1530,6 +1530,11 @@ test("legacy scoreboard codes resolve to readable club identities", () => {
   const oldLabel = seededClub.id.replace("0", "O");
   assert.equal(getClub(career, oldLabel).id, seededClub.id);
   assert.equal(getReadableClubLabel(career, oldLabel), getClub(career, seededClub.id).name);
+
+  // A legacy live-score row used this transposed key for Borough Swindon.
+  // It must resolve to the saved club identity instead of exposing the code.
+  assert.equal(getClub(career, "WLI115").id, "WIL115");
+  assert.equal(getReadableClubLabel(career, "WLI115"), getClub(career, "WIL115").name);
 });
 
 test("inactive world leagues play complete seasons and keep promotion routes between years", () => {

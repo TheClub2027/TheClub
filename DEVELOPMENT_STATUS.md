@@ -1,5 +1,11 @@
 # The Club — Development Status
 
+## 8 December continuation — match view and fixture club identity
+
+The match centre now opens on the stadium broadcast presentation, with the saved club 3D ground still available as an alternate camera. Added a constrained legacy-key repair for transposed letters such as `WLI115`; the repaired value is accepted only when it maps to a single exact club in the world directory, so internal keys do not leak into match and score labels.
+
+Verification: the focused legacy scoreboard identity check, `pnpm typecheck` and `pnpm build` passed. A local screenshot could not be captured because the desktop browser cannot reach the loopback preview in this environment. Preview deployment is the next step; visual acceptance against the supplied image remains open.
+
 ## 8 December continuation — matchday ground detail
 
 Improved the saved-ground match broadcast rather than substituting a stock stadium photo. The stadium crowd banks now retain more detail from the photographic source, respond to scene lighting instead of appearing fully self-lit, and remain mapped across each configured stand and tier. Added roof portal return braces and longitudinal purlins so the roof reads as supported steelwork. Raised the broadcast gantry to a 28° pitch-side view to show more of the bowl around the full field.
