@@ -969,31 +969,88 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     if (mode === "match") {
       const markerBaseGeometry = new THREE.CylinderGeometry(1.02, 1.12, 0.13, 32);
       const markerDiscGeometry = new THREE.CylinderGeometry(0.94, 0.94, 0.12, 32);
+      const playerBodyGeometry = new THREE.CapsuleGeometry(0.34, 0.54, 3, 8);
+      const playerShortsGeometry = new THREE.CylinderGeometry(0.31, 0.34, 0.35, 8);
+      const playerArmGeometry = new THREE.CylinderGeometry(0.1, 0.12, 0.58, 7);
+      const playerLegGeometry = new THREE.CylinderGeometry(0.12, 0.15, 0.57, 7);
+      const playerNeckGeometry = new THREE.CylinderGeometry(0.09, 0.1, 0.16, 8);
+      const playerHeadGeometry = new THREE.SphereGeometry(0.2, 10, 8);
+      const playerBootGeometry = new THREE.BoxGeometry(0.16, 0.1, 0.28);
       const markerEdgeMaterial = new THREE.MeshStandardMaterial({ color: "#f6f4e9", roughness: 0.38, metalness: 0.02 });
+      const skinPalette = ["#e8b78f", "#c9926e", "#efc9a5", "#a96f52", "#dca27e"];
       for (const [index, marker] of matchPlayers.entries()) {
         const player = new THREE.Group();
-        player.position.set(marker.x, 0.04, marker.z);
+        // The pitch surface is at y=0.22. Keep the player's feet on the grass
+        // and build a small, team-coloured figure above it instead of showing
+        // floating labels over an empty pitch.
+        player.position.set(marker.x, 0.235, marker.z);
+        player.rotation.y = marker.team === "home" ? Math.PI / 2 : -Math.PI / 2;
         player.userData.baseX = marker.x;
         player.userData.baseZ = marker.z;
-        const kit = new THREE.MeshStandardMaterial({ color: marker.color, emissive: marker.color, emissiveIntensity: 0.12, roughness: 0.4, metalness: 0.02 });
+        const kit = material(marker.color, 0.58, 0.01);
+        const shortsColor = new THREE.Color(marker.color).multiplyScalar(0.56).getStyle();
+        const shorts = material(shortsColor, 0.7, 0.01);
+        const skinIndex = [...marker.id].reduce((total, character) => total + character.charCodeAt(0), 0) % skinPalette.length;
+        const skin = material(skinPalette[skinIndex], 0.78, 0);
         const shadow = new THREE.Mesh(new THREE.CircleGeometry(1.32, 28), new THREE.MeshBasicMaterial({ color: "#061018", transparent: true, opacity: 0.42, depthWrite: false }));
         shadow.rotation.x = -Math.PI / 2;
-        shadow.position.y = 0.03;
-        // The numbered broadcast badges below are the match markers; hide the
-        // old oversized pucks so they do not read as scattered white debris.
-        shadow.visible = false;
+        shadow.position.y = -0.2;
+        shadow.scale.set(0.42, 0.25, 1);
         player.add(shadow);
         const ring = new THREE.Mesh(markerBaseGeometry, markerEdgeMaterial.clone());
-        ring.position.y = 0.12;
+        ring.position.y = -0.08;
         ring.visible = false;
         const disc = new THREE.Mesh(markerDiscGeometry, kit);
-        disc.position.y = 0.2;
+        disc.position.y = 0.01;
         disc.visible = false;
         disc.castShadow = true;
         player.add(disc);
         player.add(ring);
+
+        const torso = new THREE.Mesh(playerBodyGeometry, kit);
+        torso.position.y = 1.15;
+        torso.castShadow = true;
+        player.add(torso);
+        const shortsMesh = new THREE.Mesh(playerShortsGeometry, shorts);
+        shortsMesh.position.y = 0.61;
+        shortsMesh.castShadow = true;
+        player.add(shortsMesh);
+        const neck = new THREE.Mesh(playerNeckGeometry, skin);
+        neck.position.y = 1.78;
+        player.add(neck);
+        const head = new THREE.Mesh(playerHeadGeometry, skin);
+        head.position.set(0, 1.98, 0.015);
+        head.castShadow = true;
+        player.add(head);
+        const arms: THREE.Group[] = [];
+        const legs: THREE.Group[] = [];
+        for (const side of [-1, 1]) {
+          const arm = new THREE.Group();
+          arm.position.set(side * 0.37, 1.42, 0);
+          const armMesh = new THREE.Mesh(playerArmGeometry, kit);
+          armMesh.position.y = -0.27;
+          armMesh.castShadow = true;
+          arm.add(armMesh);
+          const hand = new THREE.Mesh(new THREE.SphereGeometry(0.095, 7, 6), skin);
+          hand.position.y = -0.56;
+          arm.add(hand);
+          player.add(arm);
+          arms.push(arm);
+
+          const leg = new THREE.Group();
+          leg.position.set(side * 0.15, 0.52, 0);
+          const legMesh = new THREE.Mesh(playerLegGeometry, shorts);
+          legMesh.position.y = -0.27;
+          legMesh.castShadow = true;
+          leg.add(legMesh);
+          const boot = new THREE.Mesh(playerBootGeometry, material("#18212a", 0.62, 0.02));
+          boot.position.set(0, -0.55, 0.08);
+          leg.add(boot);
+          player.add(leg);
+          legs.push(leg);
+        }
         scene.add(player);
-        movingPlayers.push({ group: player, ring, arms: [], legs: [], x: marker.x, z: marker.z, phase: index * 1.73, id: marker.id, clubId: marker.clubId, position: marker.position, attacksRight: marker.team === "home", role: marker.role, pace: marker.pace, stamina: marker.stamina, condition: marker.condition, style: marker.style, mentality: marker.mentality, pressingIntensity: marker.pressingIntensity, defensiveLine: marker.defensiveLine, attackingWidth: marker.attackingWidth, defensiveCompactness: marker.defensiveCompactness });
+        movingPlayers.push({ group: player, ring, arms, legs, x: marker.x, z: marker.z, phase: index * 1.73, id: marker.id, clubId: marker.clubId, position: marker.position, attacksRight: marker.team === "home", role: marker.role, pace: marker.pace, stamina: marker.stamina, condition: marker.condition, style: marker.style, mentality: marker.mentality, pressingIntensity: marker.pressingIntensity, defensiveLine: marker.defensiveLine, attackingWidth: marker.attackingWidth, defensiveCompactness: marker.defensiveCompactness });
       }
     }
     const matchBall = mode === "match" ? new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 14), new THREE.MeshStandardMaterial({ color: "#fffdf2", emissive: "#8f997b", emissiveIntensity: 0.16, roughness: 0.4, metalness: 0.01 })) : null;
@@ -2603,7 +2660,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           matchBallElement.style.opacity = point.depth >= -1 && point.depth <= 1 ? "1" : "0";
         }
         if (action) {
-          const carrierId = action.type === "pass" && actionProgress >= 0.92 ? action.targetPlayerId : action.playerId;
+          const carrierId = action.type === "pass" || action.type === "corner" || action.type === "throw-in" || action.type === "free-kick"
+            ? actionProgress >= 0.92 ? action.targetPlayerId : action.playerId
+            : action.playerId;
           movingPlayers.forEach((player) => {
             const isCarrier = player.id === carrierId;
             player.ring.material.color.set(isCarrier ? "#f4d052" : "#f0f2ec");
@@ -2613,17 +2672,21 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
             if (!destination) return;
             const previousX = player.group.position.x;
             const previousZ = player.group.position.z;
-            player.group.position.set(destination.x, 0.04, destination.z);
             const deltaX = destination.x - previousX;
             const deltaZ = destination.z - previousZ;
             const travel = Math.hypot(deltaX, deltaZ);
+            player.group.position.set(destination.x, 0.235 + Math.min(0.035, travel * 0.12), destination.z);
             if (travel > 0.004) player.group.rotation.y = Math.atan2(deltaX, deltaZ);
-            if (travel > 0.004) player.group.position.y = 0.04 + Math.min(0.035, travel * 0.12);
+            const gait = travel > 0.004 ? Math.sin(simulationElapsed * 10 + player.phase) * 0.34 : 0;
+            player.arms.forEach((arm, armIndex) => { arm.rotation.z = armIndex === 0 ? gait : -gait; });
+            player.legs.forEach((leg, legIndex) => { leg.rotation.z = legIndex === 0 ? -gait : gait; });
           });
         } else {
           movingPlayers.forEach((player) => {
             const destination = simulationView.players[player.id];
-            if (destination) player.group.position.set(destination.x, 0.04, destination.z);
+            if (destination) player.group.position.set(destination.x, 0.235, destination.z);
+            player.arms.forEach((arm) => { arm.rotation.z = 0; });
+            player.legs.forEach((leg) => { leg.rotation.z = 0; });
           });
         }
         matchBall.position.copy(ballTarget);
@@ -2652,7 +2715,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         for (const player of movingPlayers) {
           const tag = matchTagElements.get(player.id);
           if (!tag) continue;
-          const marker = projectToStage(player.group.position.x, 0.25, player.group.position.z, width, height);
+          const marker = projectToStage(player.group.position.x, 2.32, player.group.position.z, width, height);
           const markerX = marker.left;
           const markerY = marker.top;
           const tagBounds = matchTagBounds.get(player.id) ?? { width: 64, height: 42 };

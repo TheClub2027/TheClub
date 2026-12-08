@@ -97,7 +97,12 @@ export function stepLiveSimulation(
   if (dt === 0) return state;
   const progress = clamp(actionProgress, 0, 1);
   const newAction = action?.playerId && action.id !== state.activeActionId;
-  const actionStart = newAction ? { x: state.ball.x, z: state.ball.z } : state.actionStart;
+  const isRestart = action?.type === "corner" || action?.type === "throw-in" || action?.type === "free-kick";
+  // The ball is dead between passages. A restart deliberately begins from the
+  // marked touchline/foul location instead of continuing a previous move.
+  const actionStart = newAction
+    ? isRestart && action ? broadcastPitchPoint(action.x, action.y) : { x: state.ball.x, z: state.ball.z }
+    : state.actionStart;
   const nextPlayers: Record<string, LiveSimulationPlayerState> = {};
 
   for (const player of players) {
@@ -167,9 +172,10 @@ export function stepLiveSimulation(
         x: actionStart.x + (endpoint.x - actionStart.x) * travel,
         z: actionStart.z + (endpoint.z - actionStart.z) * travel,
       };
-      ballMaxSpeed = action.type === "shot" ? 39 : 34;
-      ballHeight = 0.2 + Math.sin(Math.PI * travel) * (action.type === "shot" ? 0.62 : 0.2);
-      if (action.type === "pass" && progress >= 0.92 && action.targetPlayerId) {
+      ballMaxSpeed = action.type === "shot" ? 39 : action.type === "corner" ? 26 : action.type === "throw-in" ? 18 : action.type === "free-kick" ? 30 : 34;
+      const lift = action.type === "shot" ? 0.62 : action.type === "corner" ? 1.55 : action.type === "throw-in" ? 1.1 : action.type === "free-kick" ? 0.85 : 0.2;
+      ballHeight = 0.2 + Math.sin(Math.PI * travel) * lift;
+      if ((action.type === "pass" || isRestart) && progress >= 0.92 && action.targetPlayerId) {
         possessionPlayerId = action.targetPlayerId;
         possessionClubId = action.clubId;
       }

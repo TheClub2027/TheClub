@@ -124,6 +124,49 @@
   .live-match-dialog .matchday-score-card > small { font-size: 7px !important; }
 }
 
+/* Show the live XI as compact shirt markers above grounded player models. */
+.stadium-scene-match-mode .stadium-match-name-layer > span {
+  display: grid !important;
+  grid-template-rows: 22px 12px !important;
+  justify-items: center !important;
+  align-content: center !important;
+  gap: 1px !important;
+  width: 54px !important;
+  max-width: 54px !important;
+  min-height: 35px !important;
+  transform: translate(-50%, -50%) !important;
+}
+.stadium-scene-match-mode .stadium-match-name-layer > span > b {
+  width: 21px !important;
+  height: 21px !important;
+  min-width: 21px !important;
+  font-size: 9px !important;
+}
+.stadium-scene-match-mode .stadium-match-name-layer > span > small {
+  max-width: 52px !important;
+  min-height: 11px !important;
+  padding: 0 3px !important;
+  font-size: 7px !important;
+}
+@media (max-width: 760px) {
+  .stadium-scene-match-mode .stadium-match-name-layer > span {
+    grid-template-rows: 20px 10px !important;
+    width: 46px !important;
+    max-width: 46px !important;
+    min-height: 32px !important;
+  }
+  .stadium-scene-match-mode .stadium-match-name-layer > span > b {
+    width: 19px !important;
+    height: 19px !important;
+    min-width: 19px !important;
+    font-size: 8px !important;
+  }
+  .stadium-scene-match-mode .stadium-match-name-layer > span > small {
+    max-width: 44px !important;
+    font-size: 6px !important;
+  }
+}
+
 /* The active player slot uses a bright gold fill so the name stays readable. */
 .content-area:not(.content-area-stadium) .tactics-roster-player.slot-active {
   color: #111a22 !important;

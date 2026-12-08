@@ -37,7 +37,7 @@ export type BroadcastActionMotion = {
   clubId: string;
   playerId: string;
   targetPlayerId?: string;
-  type: "pass" | "carry" | "shot";
+  type: "pass" | "carry" | "shot" | "corner" | "throw-in" | "free-kick";
   x: number;
   y: number;
   targetX: number;
@@ -67,6 +67,8 @@ export function getBroadcastPlayerMotion(
   const recovery = clamp(settle, 0, 1);
   const direction = player.attacksRight ? 1 : -1;
   const hasBall = player.clubId === action.clubId;
+  const isRestart = action.type === "corner" || action.type === "throw-in" || action.type === "free-kick";
+  const attackDirection = hasBall ? direction : -direction;
   const width = clamp(player.attackingWidth ?? 50, 0, 100);
   const compactness = clamp(player.defensiveCompactness ?? 55, 0, 100) / 100;
   const pressIntensity = clamp(player.pressingIntensity ?? 55, 0, 100) / 100;
@@ -86,7 +88,27 @@ export function getBroadcastPlayerMotion(
   const phaseOffset = Math.sin(player.phase + progress * Math.PI * 1.5);
   let desired = base;
 
-  if (hasBall) {
+  if (isRestart) {
+    if (player.position === "GK") {
+      const ownGoalSide = player.attacksRight ? -1 : 1;
+      const ownGoalBounds = ownGoalSide < 0 ? [-48.5, -38] as const : [38, 48.5] as const;
+      desired = { x: clamp(base.x + (ball.x - base.x) * 0.06, ownGoalBounds[0], ownGoalBounds[1]), z: clamp(base.z + (ball.z - base.z) * 0.16, -5.4, 5.4) };
+    } else if (hasBall && player.id === action.playerId) {
+      // The taker sets the ball on the line, then follows through after delivery.
+      const followThrough = smoothstep(progress, 0.8, 1) * 1.1;
+      desired = { x: source.x + attackDirection * followThrough, z: source.z };
+    } else {
+      const lane = clamp(base.z * 0.26 + Math.sin(player.phase) * 2.2, -8.5, 8.5);
+      const deliveryX = target.x;
+      if (hasBall) {
+        const depth = player.position === "FWD" ? 2 : player.position === "MID" ? 9 : 16;
+        desired = { x: deliveryX - attackDirection * depth, z: clamp(target.z + lane, -25, 25) };
+      } else {
+        const depth = player.position === "DEF" ? 3 : player.position === "MID" ? 8 : 13;
+        desired = { x: deliveryX + attackDirection * depth, z: clamp(target.z + lane * 0.82, -25, 25) };
+      }
+    }
+  } else if (hasBall) {
     if (player.id === action.playerId) {
       const carrierProgress = action.type === "carry" ? smoothstep(progress, 0.18, 0.96) * 0.82 : smoothstep(progress, 0, 0.48) * 0.1;
       desired = {
