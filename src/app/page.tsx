@@ -1579,7 +1579,7 @@ function matchFormationPoints(formation: string, attacksRight: boolean, settings
 function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setCareer: (career: Career) => void; onFinish: () => void }) {
   const live = career.activeMatch!;
   const [playing, setPlaying] = useState(false);
-  const [matchView, setMatchView] = useState<"broadcast" | "club-ground">("broadcast");
+  const [matchView, setMatchView] = useState<"broadcast" | "club-ground">("club-ground");
   const [speed, setSpeed] = useState<1 | 2 | 4 | 8 | 16>(1);
   const [feedMode, setFeedMode] = useState<"Commentary" | "Highlights" | "Off">("Commentary");
   const [matchInfoPanel, setMatchInfoPanel] = useState<"tactics" | "table" | "players" | "commentary" | "touchline">("tactics");

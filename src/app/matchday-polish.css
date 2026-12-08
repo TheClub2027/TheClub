@@ -80,3 +80,30 @@
   .live-match-pitch-panel { gap: 5px !important; }
 }
 
+/* The saved ground is the hero of the Facilities workspace. Start on a
+   matchday aerial, give the bowl more vertical room, and keep site metrics
+   compact beneath the model instead of competing with it. */
+@media (min-width: 1241px) {
+  .app-shell-stadium .stadium-layout-rich > .stadium-preview-panel {
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  }
+  .app-shell-stadium .stadium-layout-rich .stadium-preview-header {
+    min-height: 50px;
+    padding: 8px 12px;
+  }
+  .app-shell-stadium .stadium-layout-rich .stadium-selection-bar:not(.has-selection) {
+    display: none;
+  }
+  .app-shell-stadium .stadium-layout-rich .stadium-selection-bar {
+    min-height: 38px;
+    padding: 5px 9px;
+  }
+  .app-shell-stadium .stadium-layout-rich .facility-summary-tabs {
+    min-height: 32px;
+  }
+  .app-shell-stadium .stadium-layout-rich .facility-summary-panel {
+    min-height: 42px;
+    padding: 6px 9px;
+  }
+}
+

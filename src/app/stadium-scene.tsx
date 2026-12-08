@@ -599,8 +599,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
   const viewLayoutSignature = `${club.id}:${draft.capacity}:${(draft.acquiredLand ?? []).slice().sort().join(",")}`;
   const cameraLayoutSignatureRef = useRef(viewLayoutSignature);
   cameraLayoutSignatureRef.current = viewLayoutSignature;
-  const [preset, setPreset] = useState<ViewPreset>(mode === "match" ? "Matchday" : "Broadcast");
-  const [matchdayCrowd, setMatchdayCrowd] = useState(false);
+  const [preset, setPreset] = useState<ViewPreset>(mode === "match" ? "Matchday" : "Aerial");
+  const [matchdayCrowd, setMatchdayCrowd] = useState(mode === "facilities");
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
   const renderedFrameRef = useRef(false);
@@ -623,6 +623,14 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
   useEffect(() => {
     sequenceStartedAtRef.current = performance.now();
   }, [matchActions, matchMinute]);
+
+  useEffect(() => {
+    if (sceneReady || webglUnavailable) return;
+    const fallbackTimer = window.setTimeout(() => {
+      if (!renderedFrameRef.current) setWebglUnavailable(true);
+    }, 7000);
+    return () => window.clearTimeout(fallbackTimer);
+  }, [matchdayCrowd, mode, preset, sceneReady, webglUnavailable]);
 
   useEffect(() => {
     selectionIndicatorsRef.current = {};
