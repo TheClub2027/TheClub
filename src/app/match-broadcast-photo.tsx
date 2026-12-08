@@ -74,6 +74,7 @@ export default function MatchBroadcastPhoto({ club, draft, matchMinute, matchSpe
   const hostRef = useRef<HTMLDivElement>(null);
   const playerRefs = useRef(new Map<string, HTMLDivElement>());
   const ballRef = useRef<HTMLSpanElement>(null);
+  const latestSimulationRef = useRef<LiveSimulationState | null>(null);
   const playersRef = useRef(matchPlayers);
   const actionsRef = useRef(matchActions);
   const speedRef = useRef(matchSpeed);
@@ -121,7 +122,8 @@ export default function MatchBroadcastPhoto({ club, draft, matchMinute, matchSpe
       condition: player.condition,
     }));
     const firstAction = actions[0];
-    let simulation = createLiveSimulationState(simulationPlayers, firstAction ? { x: firstAction.x, y: firstAction.y } : undefined);
+    let simulation = createLiveSimulationState(simulationPlayers, firstAction ? { x: firstAction.x, y: firstAction.y } : undefined, latestSimulationRef.current ?? undefined);
+    latestSimulationRef.current = simulation;
     let previousSimulation: LiveSimulationState = simulation;
     let elapsed = 0;
     let remainder = 0;
@@ -147,6 +149,7 @@ export default function MatchBroadcastPhoto({ club, draft, matchMinute, matchSpe
         const actionProgress = action ? (progress >= 1 ? 1 : progress * actions.length - actionIndex) : 0;
         previousSimulation = simulation;
         simulation = stepLiveSimulation(simulation, simulationPlayers, action, actionProgress, LIVE_SIMULATION_STEP_SECONDS, smoothstep(elapsed, LIVE_MATCH_ACTION_SECONDS, LIVE_MATCH_SEQUENCE_SECONDS));
+        latestSimulationRef.current = simulation;
       }
 
       if (now - lastDomUpdate < 26) return;
