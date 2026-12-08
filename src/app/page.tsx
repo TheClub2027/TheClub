@@ -1581,7 +1581,7 @@ function matchFormationPoints(formation: string, attacksRight: boolean, settings
 function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setCareer: (career: Career) => void; onFinish: () => void }) {
   const live = career.activeMatch!;
   const [playing, setPlaying] = useState(false);
-  const [matchView, setMatchView] = useState<"broadcast" | "club-ground">("broadcast");
+  const [matchView, setMatchView] = useState<"broadcast" | "club-ground">("club-ground");
   const [speed, setSpeed] = useState<1 | 2 | 4 | 8 | 16>(1);
   const [feedMode, setFeedMode] = useState<"Commentary" | "Highlights" | "Off">("Commentary");
   const [matchInfoPanel, setMatchInfoPanel] = useState<"tactics" | "table" | "players" | "commentary" | "touchline">("tactics");
@@ -1800,8 +1800,8 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
         </section>
       <div className="live-match-statstrip"><span><small>SHOTS</small><strong>{live.stats.home.shots} – {live.stats.away.shots}</strong></span><span><small>ON TARGET</small><strong>{live.stats.home.shotsOnTarget} – {live.stats.away.shotsOnTarget}</strong></span><span><small>POSSESSION</small><strong>{live.stats.home.possession}% – {live.stats.away.possession}%</strong></span><span><small>EXPECTED GOALS</small><strong>{live.stats.home.expectedGoals.toFixed(1)} – {live.stats.away.expectedGoals.toFixed(1)}</strong></span></div></aside><section className="live-match-pitch-panel"><div className={`live-match-stadium live-match-stadium-${matchView}`}>
         <div className="live-match-view-switch" role="group" aria-label="Stadium camera">
-          <button type="button" aria-pressed={matchView === "broadcast"} onClick={() => setMatchView("broadcast")}>Club stadium · broadcast</button>
-          <button type="button" aria-pressed={matchView === "club-ground"} onClick={() => setMatchView("club-ground")}>Club model · 3D</button>
+          <button type="button" aria-pressed={matchView === "broadcast"} onClick={() => setMatchView("broadcast")}>Photo broadcast</button>
+          <button type="button" aria-pressed={matchView === "club-ground"} onClick={() => setMatchView("club-ground")}>Your stadium · live 3D</button>
         </div>
         {matchView === "broadcast" ? <MatchBroadcastPhoto club={sceneSnapshot.club} draft={sceneSnapshot.draft} matchMinute={replay?.minute ?? live.minute} matchSpeed={replay ? 1 : speed} matchPlaying={playing && !replay} matchPlayers={sceneMarkers} matchActions={replay?.actions ?? live.playSequence ?? []} crowdFill={matchdayGate.attendance / Math.max(1, home.stadium.capacity)} /> : <MatchStadiumScene key={`match-broadcast-v8-${fixture.id}`} club={sceneSnapshot.club} draft={sceneSnapshot.draft} selectedStand={null} onSelectStand={() => undefined} placementFacility={null} onPlaceFacility={() => undefined} mode="match" matchPlaying={playing} matchMinute={replay?.minute ?? live.minute} matchSpeed={replay ? 1 : speed} matchPlayers={sceneMarkers} matchActions={replay?.actions ?? live.playSequence ?? []} crowdFill={matchdayGate.attendance / Math.max(1, home.stadium.capacity)} />}
         {replay && <div className="live-match-replay-banner"><span><i /> GOAL REPLAY · {formatMatchMinute(replay.minute)}</span><button type="button" onClick={() => setReplay(null)}>Return to live match <X size={13} /></button></div>}
