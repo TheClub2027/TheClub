@@ -2660,6 +2660,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           matchBallElement.style.opacity = point.depth >= -1 && point.depth <= 1 ? "1" : "0";
         }
         if (action) {
+          // Show a contact beat so a pass or shot has a visible action behind it.
+          const contact = Math.sin(Math.PI * THREE.MathUtils.smoothstep(actionProgress, 0.18, 0.48));
           const carrierId = action.type === "pass" || action.type === "corner" || action.type === "throw-in" || action.type === "free-kick"
             ? actionProgress >= 0.92 ? action.targetPlayerId : action.playerId
             : action.playerId;
@@ -2678,8 +2680,18 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
             player.group.position.set(destination.x, 0.235 + Math.min(0.035, travel * 0.12), destination.z);
             if (travel > 0.004) player.group.rotation.y = Math.atan2(deltaX, deltaZ);
             const gait = travel > 0.004 ? Math.sin(simulationElapsed * 10 + player.phase) * 0.34 : 0;
-            player.arms.forEach((arm, armIndex) => { arm.rotation.z = armIndex === 0 ? gait : -gait; });
-            player.legs.forEach((leg, legIndex) => { leg.rotation.z = legIndex === 0 ? -gait : gait; });
+            const isTaker = player.id === action.playerId && actionProgress < 0.92;
+            const throwInLift = isTaker && action.type === "throw-in" ? contact * 1.05 : 0;
+            const kick = isTaker && action.type !== "throw-in" ? contact * (action.type === "shot" ? 1.2 : 0.72) : 0;
+            const kickingLeg = player.phase % 2 < 1 ? 0 : 1;
+            player.arms.forEach((arm, armIndex) => {
+              const runSwing = armIndex === 0 ? gait : -gait;
+              arm.rotation.z = runSwing + (armIndex === 0 ? -throwInLift : throwInLift);
+            });
+            player.legs.forEach((leg, legIndex) => {
+              const runSwing = legIndex === 0 ? -gait : gait;
+              leg.rotation.z = runSwing + (legIndex === kickingLeg ? kick : -kick * 0.16);
+            });
           });
         } else {
           movingPlayers.forEach((player) => {
