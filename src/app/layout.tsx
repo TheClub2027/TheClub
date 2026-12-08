@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import "./experience.css";
 import "./matchday-polish.css";
+import "./training.css";
 
 export const metadata: Metadata = {
   title: "The Club · Football Management",
