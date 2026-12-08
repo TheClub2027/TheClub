@@ -232,7 +232,11 @@
    with the controls available from a small disclosure at the row edge. */
 .content-area:not(.content-area-stadium) .squad-roster-table-section {
   display: grid !important;
-  grid-template-rows: auto minmax(0, 1fr) auto !important;
+  grid-template-rows: auto minmax(220px, auto) auto !important;
+  grid-auto-rows: min-content;
+  align-content: start;
+  min-height: 0 !important;
+  height: auto !important;
   gap: 10px !important;
   padding: 13px !important;
   background: linear-gradient(160deg, #12243a, #0e1a2a) !important;
@@ -244,7 +248,10 @@
 }
 .squad-roster-table-wrap {
   min-width: 0;
-  overflow-x: auto;
+  min-height: 220px;
+  max-height: min(56vh, 650px);
+  overflow: auto;
+  scrollbar-gutter: stable;
   border: 1px solid #30465c;
   border-radius: 8px;
   background: #0b1827;
