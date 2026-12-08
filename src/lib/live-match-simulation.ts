@@ -51,17 +51,18 @@ export function broadcastPitchPoint(x: number, y: number) {
   };
 }
 
-export function createLiveSimulationState(players: LiveSimulationPlayer[], ballStart?: LiveSimulationBallStart): LiveSimulationState {
-  const ball = ballStart ? broadcastPitchPoint(ballStart.x, ballStart.y) : { x: 0, z: 0 };
+export function createLiveSimulationState(players: LiveSimulationPlayer[], ballStart?: LiveSimulationBallStart, previous?: LiveSimulationState): LiveSimulationState {
+  const restartBall = ballStart ? broadcastPitchPoint(ballStart.x, ballStart.y) : null;
+  const ball = restartBall ?? (previous ? { x: previous.ball.x, z: previous.ball.z } : { x: 0, z: 0 });
   return {
     players: Object.fromEntries(players.map((player) => [player.id, {
       id: player.id,
       clubId: player.clubId,
       position: player.position,
-      x: clamp(player.baseX, -PLAYER_PITCH_LIMIT_X, PLAYER_PITCH_LIMIT_X),
-      z: clamp(player.baseZ, -PLAYER_PITCH_LIMIT_Z, PLAYER_PITCH_LIMIT_Z),
-      vx: 0,
-      vz: 0,
+      x: clamp(previous?.players[player.id]?.x ?? player.baseX, -PLAYER_PITCH_LIMIT_X, PLAYER_PITCH_LIMIT_X),
+      z: clamp(previous?.players[player.id]?.z ?? player.baseZ, -PLAYER_PITCH_LIMIT_Z, PLAYER_PITCH_LIMIT_Z),
+      vx: previous?.players[player.id]?.vx ?? 0,
+      vz: previous?.players[player.id]?.vz ?? 0,
     }])),
     ball: { x: ball.x, y: 0.2, z: ball.z, vx: 0, vy: 0, vz: 0 },
     activeActionId: null,
@@ -144,9 +145,9 @@ export function stepLiveSimulation(
       const dx = second.x - first.x;
       const dz = second.z - first.z;
       const distance = Math.hypot(dx, dz);
-      if (distance >= 1.08) continue;
+      if (distance >= 1.42) continue;
       const angle = distance > 0.001 ? Math.atan2(dz, dx) : ((index * 17 + otherIndex * 31) % 360) * Math.PI / 180;
-      const separation = (1.08 - distance) * 0.5;
+      const separation = (1.42 - distance) * 0.5;
       first.x = clamp(first.x - Math.cos(angle) * separation, -PLAYER_PITCH_LIMIT_X, PLAYER_PITCH_LIMIT_X);
       first.z = clamp(first.z - Math.sin(angle) * separation, -PLAYER_PITCH_LIMIT_Z, PLAYER_PITCH_LIMIT_Z);
       second.x = clamp(second.x + Math.cos(angle) * separation, -PLAYER_PITCH_LIMIT_X, PLAYER_PITCH_LIMIT_X);
@@ -162,6 +163,9 @@ export function stepLiveSimulation(
   if (action) {
     const endpoint = broadcastPitchPoint(action.targetX, action.targetY);
     const travel = smoothstep(progress, 0.06, 1);
+    const pathX = endpoint.x - actionStart.x;
+    const pathZ = endpoint.z - actionStart.z;
+    const pathLength = Math.hypot(pathX, pathZ);
     if (action.type === "carry") {
       const carrier = nextPlayers[action.playerId];
       const source = players.find((player) => player.id === action.playerId);
@@ -175,12 +179,23 @@ export function stepLiveSimulation(
       }
       ballMaxSpeed = 10;
     } else {
+      const identity = action.id ?? `${action.playerId}:${action.x}:${action.y}:${action.targetX}:${action.targetY}`;
+      const identitySeed = [...identity].reduce((seed, character) => (Math.imul(seed, 33) + character.charCodeAt(0)) | 0, 5381);
+      const curveDirection = identitySeed % 2 === 0 ? 1 : -1;
+      const curveStrength = action.type === "corner" ? clamp(pathLength * 0.055, 1.1, 2.8)
+        : action.type === "free-kick" ? clamp(pathLength * 0.035, 0.45, 1.8)
+          : action.type === "shot" ? clamp(pathLength * 0.012, 0.2, 0.65)
+            : action.type === "throw-in" ? clamp(pathLength * 0.018, 0.15, 0.7)
+              : clamp(pathLength * 0.014, 0.12, 0.8);
+      const curve = Math.sin(Math.PI * travel) * curveStrength * curveDirection;
+      const normalX = pathLength > 0.01 ? -pathZ / pathLength : 0;
+      const normalZ = pathLength > 0.01 ? pathX / pathLength : 0;
       ballTarget = {
-        x: actionStart.x + (endpoint.x - actionStart.x) * travel,
-        z: actionStart.z + (endpoint.z - actionStart.z) * travel,
+        x: actionStart.x + (endpoint.x - actionStart.x) * travel + normalX * curve,
+        z: actionStart.z + (endpoint.z - actionStart.z) * travel + normalZ * curve,
       };
-      ballMaxSpeed = action.type === "shot" ? 39 : action.type === "corner" ? 26 : action.type === "throw-in" ? 18 : action.type === "free-kick" ? 30 : 34;
-      const lift = action.type === "shot" ? 0.62 : action.type === "corner" ? 1.55 : action.type === "throw-in" ? 1.1 : action.type === "free-kick" ? 0.85 : 0.2;
+      ballMaxSpeed = action.type === "shot" ? 39 : action.type === "corner" ? 26 : action.type === "throw-in" ? 18 : action.type === "free-kick" ? 30 : pathLength > 20 ? 23 : 17;
+      const lift = action.type === "shot" ? 0.62 : action.type === "corner" ? 1.55 : action.type === "throw-in" ? 1.1 : action.type === "free-kick" ? 0.85 : action.type === "pass" && pathLength > 18 ? 0.32 : 0.08;
       ballHeight = 0.2 + Math.sin(Math.PI * travel) * lift;
       if ((action.type === "pass" || isRestart) && progress >= 0.92 && action.targetPlayerId) {
         possessionPlayerId = action.targetPlayerId;
