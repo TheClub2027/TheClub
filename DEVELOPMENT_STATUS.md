@@ -1136,3 +1136,10 @@ Verification: `pnpm typecheck` and production `pnpm build` passed. Automated tes
 Added a brief kicking contact for pass, shot, corner and free-kick takers, plus a raised-arm throw-in motion. Player bodies and boots now keep a small clearance from the painted touchlines, including after player-collision separation. At 1×, each 15-minute match segment animates over 15 seconds.
 
 Verification: `pnpm typecheck` passed. This increment has not had browser screenshot acceptance; the MOV could not be inspected in this workspace, so review is based on the supplied still references. The current Vercel preview covers the preceding pace increment; a new preview is pending for these animation and boundary changes.
+
+
+## 8 December continuation — continuous match passages and varied ball flight
+
+Carried each player's live position and velocity forward when a 15-minute passage or view refresh starts, instead of restarting the whole XI from the opening shape. Teams now recover only part of the way toward their formation between passages. Passes, shots and set pieces use distinct speeds, lifts and subtle action-specific bends, and the minimum player spacing was increased to reduce overlapping bodies in crowded areas.
+
+Verification: `pnpm typecheck` passed after this increment. FIFA Training Centre guidance on organised defensive shape and transitions, and the IFAB Laws on fouls, misconduct and restarts informed the movement and set-piece work. A visual browser review is still required before calling the match view accepted against the reference.
