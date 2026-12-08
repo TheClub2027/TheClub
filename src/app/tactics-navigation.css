@@ -109,4 +109,35 @@
     align-items: center;
   }
 }
-
+.chemistry-pitch-link-halo {
+  fill: none;
+  stroke: #06120e;
+  stroke-width: 8;
+  stroke-linecap: round;
+  stroke-opacity: .88;
+}
+.chemistry-pitch-link-line {
+  fill: none;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-opacity: .98;
+}
+.pitch-legend .chemistry-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #e8eee7;
+  font-size: 8px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.pitch-legend .chemistry-legend-item i {
+  display: inline-block;
+  width: 11px;
+  height: 3px;
+  border-radius: 4px;
+  box-shadow: 0 0 4px currentColor;
+}
+.pitch-legend .chemistry-key-excellent { color: #39df88; background: #39df88; }
+.pitch-legend .chemistry-key-average { color: #ffd34f; background: #ffd34f; }
+.pitch-legend .chemistry-key-low { color: #ff625f; background: #ff625f; }
