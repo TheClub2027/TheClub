@@ -1594,6 +1594,14 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
     return () => desktop.removeEventListener("change", onBreakpointChange);
   }, []);
   const [scorePage, setScorePage] = useState(0);
+  const [scorePageSize, setScorePageSize] = useState(6);
+  useEffect(() => {
+    const updateScorePageSize = () => setScorePageSize(window.innerWidth < 1241 ? 4 : 6);
+    updateScorePageSize();
+    window.addEventListener("resize", updateScorePageSize);
+    return () => window.removeEventListener("resize", updateScorePageSize);
+  }, []);
+  useEffect(() => setScorePage(0), [scorePageSize]);
   const [replay, setReplay] = useState<{ minute: number; actions: LiveMatchAction[] } | null>(null);
   const [tacticDraft, setTacticDraft] = useState<LiveMatchTacticalChanges>(() => ({
     attackingFocus: live.plan.attackingFocus ?? "Middle",
@@ -1629,6 +1637,8 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
   const liveWireEntries = getLiveWireEntries(live, home.id, away.id);
   const goalAlertEntry = goalQueue[0] ? getLiveWireEntries(live, home.id, away.id, 12).find(({ event }) => event.id === goalQueue[0].id) : undefined;
   const userIsHome = fixture?.homeClubId === career.clubId;
+  const homeName = getReadableClubLabel(career, home.id, home.name);
+  const awayName = getReadableClubLabel(career, away.id, away.name);
   const homeFormation = userIsHome ? career.formation : home.aiTactics?.formation ?? "4-2-3-1";
   const awayFormation = userIsHome ? away.aiTactics?.formation ?? "4-2-3-1" : career.formation;
   const homeTactics = home.id === career.clubId ? career : home.aiTactics;
@@ -1645,7 +1655,7 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
   const managerTactics = userIsHome ? homeTactics : awayTactics;
   const managerShapeReadiness = userIsHome ? homeShapeReadiness : awayShapeReadiness;
   const managerShapeMetrics = getMatchShapeMetrics(managerFormation, userIsHome, { phase: shapePhase, defensiveLine: managerTactics?.defensiveLine, defensiveCompactness: managerTactics?.defensiveCompactness, attackingWidth: managerTactics?.attackingWidth, pressingIntensity: managerTactics?.pressingIntensity, ...managerShapeReadiness });
-  const teamName = (clubId: string | null) => clubId ? getClub(career, clubId).name : "THE MATCH";
+  const teamName = (clubId: string | null) => clubId ? getReadableClubLabel(career, clubId, getClub(career, clubId).name) : "THE MATCH";
   const directiveEffect = getSecondHalfDirectiveEffects(career, live.plan.secondHalfDirective);
   const feedEvents = [...live.events].reverse().filter((event) => feedMode === "Commentary" || (feedMode === "Highlights" && ["goal", "shot", "yellow-card", "red-card", "injury", "substitution", "shout", "full-time"].includes(event.type)));
   const liveRatings = getManagedMatchPlayerRatings(career);
@@ -1660,7 +1670,7 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
     if (!fixture || !liveRatings) return null;
     const homeSide = getClub(career, fixture.homeClubId);
     return {
-      club: homeSide,
+      club: { ...homeSide, name: getReadableClubLabel(career, homeSide.id, homeSide.name) },
       draft: createStadiumDraft(homeSide.stadium, homeSide.colors[0], homeSide.id),
     };
   });
@@ -1671,17 +1681,29 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
   const sceneMarkerSignature = `${home.id}:${home.colors[0]}:${homeFormation}:${homeTactics?.style}:${homeTactics?.mentality}:${homeTactics?.pressingIntensity}:${homeTactics?.defensiveLine}:${homeTactics?.attackingWidth}:${homeTactics?.defensiveCompactness}:${shapeSignature(sceneHomeShape)}:${awaySide?.id}:${awaySide?.colors[0]}:${awayFormation}:${awayTactics?.style}:${awayTactics?.mentality}:${awayTactics?.pressingIntensity}:${awayTactics?.defensiveLine}:${awayTactics?.attackingWidth}:${awayTactics?.defensiveCompactness}:${shapeSignature(sceneAwayShape)}:${[...(liveRatings?.home ?? []), ...(liveRatings?.away ?? [])].map((player) => `${player.id}/${player.position}/${player.pace}/${player.role}`).join(":")}`;
   const sceneMarkers = useMemo(() => {
     if (!fixture || !liveRatings || !awaySide) return [];
-    const markersFor = (players: NonNullable<typeof liveRatings>["home"], shape: ReturnType<typeof matchFormationPoints>, tactics: typeof homeTactics, color: string, team: "home" | "away", clubId: string): MatchSceneMarker[] => players.slice(0, 11).map((player, index) => {
-      const formationX = shape[index]?.x ?? 50;
-      // Keep each side's starting shape in its own half. The shape helper is
-      // also used by the tactics board, where the full pitch is useful; at
-      // broadcast scale, mirroring those uncompressed coordinates made the
-      // two formations stack on top of one another at kick-off.
-      const matchX = team === "home"
-        ? 8 + (formationX - 8) * 0.55
-        : 92 - (92 - formationX) * 0.55;
-      return { id: player.id, name: player.name, clubId, number: index + 1, color, team, position: player.position, role: player.role, pace: player.pace, stamina: player.stamina, condition: player.condition, style: (tactics?.style ?? "Possession") as MatchSceneMarker["style"], mentality: (tactics?.mentality ?? "Balanced") as MatchSceneMarker["mentality"], pressingIntensity: tactics?.pressingIntensity ?? 55, defensiveLine: tactics?.defensiveLine ?? 50, attackingWidth: tactics?.attackingWidth ?? 50, defensiveCompactness: tactics?.defensiveCompactness ?? 55, x: (matchX - 50) * 1.05, z: ((shape[index]?.y ?? 32) - 32) * 1.0625 };
-    });
+    const markersFor = (players: NonNullable<typeof liveRatings>["home"], shape: ReturnType<typeof matchFormationPoints>, tactics: typeof homeTactics, color: string, team: "home" | "away", clubId: string): MatchSceneMarker[] => {
+      // The live player list is a Map of starters followed by substitutes.
+      // Keep each replacement in the vacated formation slot so the visual XI
+      // stays spread across the saved ground after a change.
+      const slots = new Map((live.startingPlayerIdsByClub?.[clubId] ?? []).map((id, index) => [id, index]));
+      const substitutions = clubId === career.clubId
+        ? live.plan.substitutions
+        : (live.aiSubstitutions ?? []).filter((substitution) => substitution.clubId === clubId);
+      for (const substitution of [...substitutions].sort((first, second) => first.minute - second.minute)) {
+        const slot = slots.get(substitution.playerOffId);
+        if (slot !== undefined) slots.set(substitution.playerOnId, slot);
+      }
+      return players.slice(0, 11).map((player, index) => {
+        const slot = slots.get(player.id);
+        const slotIndex = slot ?? index;
+        const formationPoint = shape[slotIndex] ?? shape[index];
+        // The formation is already mirrored for the away team. Mapping its
+        // original coordinates to the full 105 × 68m pitch keeps both goals,
+        // defensive lines and forwards in the correct thirds of the ground.
+        const formationX = formationPoint?.x ?? 50;
+        return { id: player.id, name: player.name, clubId, number: slotIndex + 1, color, team, position: player.position, role: player.role, pace: player.pace, stamina: player.stamina, condition: player.condition, style: (tactics?.style ?? "Possession") as MatchSceneMarker["style"], mentality: (tactics?.mentality ?? "Balanced") as MatchSceneMarker["mentality"], pressingIntensity: tactics?.pressingIntensity ?? 55, defensiveLine: tactics?.defensiveLine ?? 50, attackingWidth: tactics?.attackingWidth ?? 50, defensiveCompactness: tactics?.defensiveCompactness ?? 55, x: (formationX - 50) * 1.05, z: ((formationPoint?.y ?? 32) - 32) * 1.0625 };
+      });
+    };
     const hexRgb = (value: string) => value.replace("#", "").match(/.{2}/g)?.map((part) => Number.parseInt(part, 16)) ?? [0, 0, 0];
     const homeRgb = hexRgb(home.colors[0]);
     const distinct = (color: string) => {
@@ -1719,7 +1741,6 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
     const status = finished ? "FULL TIME" : live.minute === 45 ? "HALF TIME" : live.minute >= 90 ? "STOPPAGE TIME" : hasStarted && live.minute > 0 ? `LIVE · ${formatMatchMinute(live.minute)}` : "KICK-OFF";
     return { id: roundFixture.id, home: roundHome, away: roundAway, homeGoals, awayGoals, hasScore, status, isCurrent };
   });
-  const scorePageSize = 12;
   const scorePageCount = Math.max(1, Math.ceil(matchdayScoreRows.length / scorePageSize));
   const visibleScoreRows = matchdayScoreRows.slice(scorePage * scorePageSize, (scorePage + 1) * scorePageSize);
   const liveFixtures = fixture && !isCupMatch ? career.fixtures.map((item) => {
@@ -1761,7 +1782,7 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
 
   return <div className="modal-backdrop live-match-backdrop"><section className="live-match-dialog" role="dialog" aria-modal="true" aria-labelledby="live-match-title">
     <header className="live-match-header"><div><p className="eyebrow">{isCupMatch ? fixture.competitionName : "THE CLUB"} · LIVE MATCH CENTRE</p><h2 id="live-match-title">{isCupMatch ? `${fixture.competition === "continental-cup" ? CONTINENTAL_STAGE_NAMES[Math.max(0, (fixture.competitionRound ?? 1) - 1)] : "Cup Round " + fixture.competitionRound}` : `Game Week ${fixture.round}`}</h2></div><div className="live-match-phase"><span className={isManagedMatchComplete(live) ? "live-match-live-dot is-full-time" : "live-match-live-dot"} />{isManagedMatchComplete(live) ? "FULL TIME" : live.minute >= 90 ? "STOPPAGE TIME" : live.minute === 45 ? "HALF TIME" : "LIVE"}</div></header>
-    <div className="live-match-score"><div className="live-match-team-card live-match-team-card-home" style={{ "--match-team-primary": home.colors[0], "--match-team-secondary": home.colors[1] } as CSSProperties}><ClubCrest club={home} size="large" /><strong>{home.name}</strong><small>HOME</small></div><div className="live-score-number"><span>{live.minute === 45 ? "HT" : formatMatchMinute(live.minute)}</span><strong>{live.homeGoals}<i>–</i>{live.awayGoals}</strong><small>{pageDate(fixture.date)}</small></div><div className="live-match-team-card live-match-team-card-away" style={{ "--match-team-primary": away.colors[0], "--match-team-secondary": away.colors[1] } as CSSProperties}><ClubCrest club={away} size="large" /><strong>{away.name}</strong><small>AWAY</small></div></div>
+    <div className="live-match-score"><div className="live-match-team-card live-match-team-card-home" style={{ "--match-team-primary": home.colors[0], "--match-team-secondary": home.colors[1] } as CSSProperties}><ClubCrest club={home} size="large" /><strong>{homeName}</strong><small>HOME</small></div><div className="live-score-number"><span>{live.minute === 45 ? "HT" : formatMatchMinute(live.minute)}</span><strong>{live.homeGoals}<i>–</i>{live.awayGoals}</strong><small>{pageDate(fixture.date)}</small></div><div className="live-match-team-card live-match-team-card-away" style={{ "--match-team-primary": away.colors[0], "--match-team-secondary": away.colors[1] } as CSSProperties}><ClubCrest club={away} size="large" /><strong>{awayName}</strong><small>AWAY</small></div></div>
     <div className="live-match-progress" aria-label={`Match time ${live.minute} of ${getManagedMatchDuration(live)} minutes`}><span style={{ width: `${Math.min(100, live.minute / getManagedMatchDuration(live) * 100)}%` }} /></div>
     {goalQueue[0] && <div className="live-goal-alert" role="alert"><span className="live-goal-alert-flare"><Flag size={18} /></span><div><p className="eyebrow">GOAL · {teamName(goalQueue[0].clubId)}</p><strong>{goalQueue[0].playerName} scores</strong><span>{goalQueue[0].description}</span></div><b>{goalAlertEntry?.homeGoals ?? live.homeGoals} – {goalAlertEntry?.awayGoals ?? live.awayGoals}</b><button type="button" aria-label="Dismiss goal alert" onClick={() => setGoalQueue((queue) => queue.slice(1))}><X size={16} /></button></div>}
 
@@ -1790,8 +1811,8 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
         const eventHome = getClub(career, entry.homeClubId);
         const eventAway = getClub(career, entry.awayClubId);
         const typeLabel = entry.event.type === "goal" ? "GOAL" : entry.event.type === "red-card" ? "RED CARD" : entry.event.type === "half-time" ? "HALF TIME" : "FULL TIME";
-        return <li className={`livewire-row livewire-${entry.event.type}`} key={`${entry.fixtureId}:${entry.event.id}`}><time>{formatMatchMinute(entry.event.minute)}</time><span className={`livewire-status livewire-status-${entry.event.type}`}>{typeLabel}</span><div><strong>{eventHome.name} <b>{entry.homeGoals}–{entry.awayGoals}</b> {eventAway.name}</strong><small>{entry.event.playerName ? `${entry.event.playerName} · ` : ""}{entry.event.description}</small></div></li>;
-      }) : <li className="matchday-livewire-empty"><time>{live.minute === 0 ? "KICK-OFF" : formatMatchMinute(live.minute)}</time><strong>{home.name} {live.homeGoals}–{live.awayGoals} {away.name}</strong><span>No goals, dismissals or break-time updates yet.</span></li>}</ol>
+        return <li className={`livewire-row livewire-${entry.event.type}`} key={`${entry.fixtureId}:${entry.event.id}`}><time>{formatMatchMinute(entry.event.minute)}</time><span className={`livewire-status livewire-status-${entry.event.type}`}>{typeLabel}</span><div><strong>{getReadableClubLabel(career, eventHome.id, eventHome.name)} <b>{entry.homeGoals}–{entry.awayGoals}</b> {getReadableClubLabel(career, eventAway.id, eventAway.name)}</strong><small>{entry.event.playerName ? `${entry.event.playerName} · ` : ""}{entry.event.description}</small></div></li>;
+      }) : <li className="matchday-livewire-empty"><time>{live.minute === 0 ? "KICK-OFF" : formatMatchMinute(live.minute)}</time><strong>{homeName} {live.homeGoals}–{live.awayGoals} {awayName}</strong><span>No goals, dismissals or break-time updates yet.</span></li>}</ol>
     </section></section><aside className={`live-match-sidebar ${matchInfoOpen ? "is-open" : ""}`} aria-label="More match information">
         <nav className="live-match-info-tabs" role="tablist" aria-label="Match information" onClick={() => setMatchInfoOpen(true)}>
           {([["tactics", "Tactics"], ["table", "League"], ["players", "Players"], ["commentary", "Events"], ["touchline", "Touchline"]] as const).map(([panel, label]) => <button type="button" role="tab" key={panel} id={`live-match-tab-${panel}`} aria-selected={matchInfoPanel === panel} aria-controls={`live-match-panel-${panel}`} onClick={() => setMatchInfoPanel(panel)}>{label}</button>)}
