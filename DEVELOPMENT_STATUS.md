@@ -1,5 +1,11 @@
 # The Club — Development Status
 
+## 8 December continuation — phase-first tactics desk
+
+Replaced the mixed Tactics tabs with six clear sections: Overview, On the Ball, Off the Ball, Transition, Set Pieces and Team Chemistry. The selected match phase now controls the pitch shape and shows its relevant instructions and sliders. Player roles, saved plans and match analysis remain accessible under More tools, keeping the main headings focused on how the team plays.
+
+Verification: `pnpm typecheck`, `pnpm build` and CRLF-aware `git diff --check` passed. Browser screenshot review is still needed to confirm fit and contrast at the user's screen size. The supplied-reference Live Match and stadium visuals remain open roadmap work.
+
 ## 8 December continuation — six-entry matchday LiveWire
 
 The matchday rail now displays the six newest score updates from the synchronized fixture event stream instead of cutting the list off at three. Removed the repeated event heading and tightened the rows so the extra updates can sit beneath the stadium without a separate scrolling panel.
