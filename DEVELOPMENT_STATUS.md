@@ -1123,3 +1123,9 @@ Verification: production build passed with `NEXT_DIST_DIR=.next-live-match-verif
 Made the photographic stadium broadcast the default live-match camera, using the saved ground's capacity and stand-tier profile plus its name, capacity and club identity; the saved 3D ground remains selectable. The match timeline now varies its passing, carrying and shot sequences, begins corners/throw-ins/free kicks from the correct marked location, links free kicks to the foul that earned them, and moves the taker and receiving players into the next phase. Fouls can lead to bookings, second-yellow dismissals or rare straight reds, with the incident timeline ordered before its restart. The pitch view keeps every player marker inside the playing surface and shows shirt numbers.
 
 Verification: `pnpm typecheck`, production `pnpm build` with an isolated Next output directory, and CRLF-aware `git diff --check` passed. Automated tests and direct video review were not available; visual acceptance still needs the Vercel preview. The attached MOV could not be opened by the local browser, so exact camera comparison against that clip remains outstanding.
+
+## 8 December continuation — readable live-match pace
+
+Matched the broadcast animation to its 15-minute game-time step: at 1×, each passage now runs for 15 real seconds, with the last fraction reserved for the team shape to settle. The existing pace buttons scale both the match clock and the animated passage together. This gives passes, carries, shots and restart routines enough screen time to read as distinct actions.
+
+Verification: `pnpm typecheck` and production `pnpm build` passed. Automated tests and browser screenshot review were not run; the Vercel preview is pending.

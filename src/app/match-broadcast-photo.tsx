@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import type { Club, LiveMatchAction } from "@/lib/game";
-import { LIVE_SIMULATION_STEP_SECONDS, createLiveSimulationState, interpolateLiveSimulation, stepLiveSimulation } from "@/lib/live-match-simulation";
+import { LIVE_MATCH_ACTION_SECONDS, LIVE_MATCH_SEQUENCE_SECONDS, LIVE_SIMULATION_STEP_SECONDS, createLiveSimulationState, interpolateLiveSimulation, stepLiveSimulation } from "@/lib/live-match-simulation";
 import type { LiveSimulationPlayer, LiveSimulationState } from "@/lib/live-match-simulation";
 import type { Draft } from "./stadium-architect";
 import type { MatchSceneMarker } from "./stadium-scene";
@@ -141,12 +141,12 @@ export default function MatchBroadcastPhoto({ club, draft, matchMinute, matchSpe
       while (remainder >= LIVE_SIMULATION_STEP_SECONDS) {
         remainder -= LIVE_SIMULATION_STEP_SECONDS;
         elapsed += LIVE_SIMULATION_STEP_SECONDS;
-        const progress = Math.min(1, elapsed / 3.9);
+        const progress = Math.min(1, elapsed / LIVE_MATCH_ACTION_SECONDS);
         const actionIndex = actions.length ? Math.min(actions.length - 1, Math.floor(progress * actions.length)) : -1;
         const action = actionIndex >= 0 ? actions[actionIndex] : undefined;
         const actionProgress = action ? (progress >= 1 ? 1 : progress * actions.length - actionIndex) : 0;
         previousSimulation = simulation;
-        simulation = stepLiveSimulation(simulation, simulationPlayers, action, actionProgress, LIVE_SIMULATION_STEP_SECONDS, smoothstep(elapsed, 3.9, 4.55));
+        simulation = stepLiveSimulation(simulation, simulationPlayers, action, actionProgress, LIVE_SIMULATION_STEP_SECONDS, smoothstep(elapsed, LIVE_MATCH_ACTION_SECONDS, LIVE_MATCH_SEQUENCE_SECONDS));
       }
 
       if (now - lastDomUpdate < 26) return;

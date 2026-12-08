@@ -2,6 +2,10 @@ import { getBroadcastPlayerMotion } from "@/lib/stadium-broadcast";
 import type { BroadcastActionMotion, BroadcastPlayerMotion } from "@/lib/stadium-broadcast";
 
 export const LIVE_SIMULATION_STEP_SECONDS = 1 / 20;
+// A match segment advances 15 game minutes. At 1× that segment plays over
+// 15 real seconds, giving each pass, run and restart time to read clearly.
+export const LIVE_MATCH_SEQUENCE_SECONDS = 15;
+export const LIVE_MATCH_ACTION_SECONDS = LIVE_MATCH_SEQUENCE_SECONDS - 0.6;
 
 export type LiveSimulationPlayer = BroadcastPlayerMotion & {
   pace?: number;

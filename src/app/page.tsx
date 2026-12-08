@@ -1758,7 +1758,7 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
       const next = advanceManagedMatch(career);
       setCareer(next);
       if ((next.activeMatch?.minute ?? 90) === 45 || (next.activeMatch && isManagedMatchComplete(next.activeMatch))) setPlaying(false);
-    }, 4000 / speed);
+    }, 15_000 / speed);
     return () => window.clearTimeout(timer);
   }, [career, live.minute, playing, setCareer, speed]);
   const addSubstitution = () => {

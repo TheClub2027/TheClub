@@ -13,7 +13,7 @@ import type { Draft } from "./stadium-architect";
 import { addStadiumContext } from "./stadium-context";
 import type { LiveMatchAction } from "@/lib/game";
 import { getStadiumBroadcastFrame } from "@/lib/stadium-broadcast";
-import { LIVE_SIMULATION_STEP_SECONDS, createLiveSimulationState, interpolateLiveSimulation, stepLiveSimulation } from "@/lib/live-match-simulation";
+import { LIVE_MATCH_ACTION_SECONDS, LIVE_MATCH_SEQUENCE_SECONDS, LIVE_SIMULATION_STEP_SECONDS, createLiveSimulationState, interpolateLiveSimulation, stepLiveSimulation } from "@/lib/live-match-simulation";
 import type { LiveSimulationPlayer, LiveSimulationState } from "@/lib/live-match-simulation";
 
 export type MatchSceneMarker = { id: string; clubId: string; team: "home" | "away"; position: Position; role?: string; pace?: number; stamina?: number; condition?: number; style?: "Possession" | "High press" | "Counter attack"; mentality?: "Attacking" | "Balanced" | "Cautious"; pressingIntensity?: number; defensiveLine?: number; attackingWidth?: number; defensiveCompactness?: number; x: number; z: number; color: string; number: number; name: string };
@@ -2635,19 +2635,19 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         while (simulationRemainder >= LIVE_SIMULATION_STEP_SECONDS) {
           simulationRemainder -= LIVE_SIMULATION_STEP_SECONDS;
           simulationElapsed += LIVE_SIMULATION_STEP_SECONDS;
-          const stepProgress = Math.min(1, simulationElapsed / 3.9);
+          const stepProgress = Math.min(1, simulationElapsed / LIVE_MATCH_ACTION_SECONDS);
           const stepActionIndex = actions.length ? Math.min(actions.length - 1, Math.floor(stepProgress * actions.length)) : -1;
           const stepAction = stepActionIndex >= 0 ? actions[stepActionIndex] : undefined;
           const stepActionProgress = stepAction ? (stepProgress >= 1 ? 1 : stepProgress * actions.length - stepActionIndex) : 0;
-          const stepSettle = THREE.MathUtils.smoothstep(simulationElapsed, 3.9, 4.55);
+          const stepSettle = THREE.MathUtils.smoothstep(simulationElapsed, LIVE_MATCH_ACTION_SECONDS, LIVE_MATCH_SEQUENCE_SECONDS);
           previousLiveSimulation = liveSimulation;
           liveSimulation = stepLiveSimulation(liveSimulation, simulationPlayers, stepAction, stepActionProgress, LIVE_SIMULATION_STEP_SECONDS, stepSettle);
         }
-        const sequenceProgress = Math.min(1, simulationElapsed / 3.9);
+        const sequenceProgress = Math.min(1, simulationElapsed / LIVE_MATCH_ACTION_SECONDS);
         const actionIndex = actions.length ? Math.min(actions.length - 1, Math.floor(sequenceProgress * actions.length)) : -1;
         const action = actionIndex >= 0 ? actions[actionIndex] : undefined;
         const actionProgress = action ? (sequenceProgress >= 1 ? 1 : sequenceProgress * actions.length - actionIndex) : 0;
-        const settle = THREE.MathUtils.smoothstep(simulationElapsed + simulationRemainder, 3.9, 4.55);
+        const settle = THREE.MathUtils.smoothstep(simulationElapsed + simulationRemainder, LIVE_MATCH_ACTION_SECONDS, LIVE_MATCH_SEQUENCE_SECONDS);
         const simulationView = interpolateLiveSimulation(previousLiveSimulation, liveSimulation, simulationRemainder / LIVE_SIMULATION_STEP_SECONDS);
         const ballTarget = new THREE.Vector3(simulationView.ball.x, simulationView.ball.y, simulationView.ball.z);
         if (matchBallElement) {
