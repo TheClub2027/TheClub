@@ -378,3 +378,111 @@
   .squad-roster-table { min-width: 760px; }
   .squad-roster-table-section .squad-roster-card-heading { align-items: flex-start; }
 }
+
+/* Keep the match view tied to the saved XI and let the score rail breathe. */
+@media (min-width: 761px) {
+  .live-match-dialog {
+    grid-template-rows: auto auto 3px auto minmax(0, 1fr) clamp(92px, 12vh, 112px) !important;
+  }
+  .live-match-dialog > .live-match-below-scores {
+    display: grid !important;
+    grid-template-rows: auto minmax(0, 1fr) !important;
+    gap: 5px !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    padding: 5px 8px !important;
+    overflow: hidden !important;
+  }
+  .live-match-dialog .live-match-below-scores .matchday-score-strip {
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+    grid-template-rows: minmax(0, 1fr) !important;
+    grid-auto-flow: row !important;
+    gap: 6px !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+  .live-match-dialog .matchday-score-card {
+    display: grid !important;
+    grid-template-rows: auto minmax(0, 1fr) !important;
+    align-content: center !important;
+    gap: 5px !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    padding: 5px 7px !important;
+    overflow: hidden !important;
+  }
+  .live-match-dialog .matchday-score-card > small {
+    overflow: hidden !important;
+    color: #edcb65 !important;
+    font: 700 8px/1.1 var(--mono) !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+  .live-match-dialog .matchday-score-card > div {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) !important;
+    align-items: center !important;
+    gap: 5px !important;
+    min-width: 0 !important;
+  }
+  .live-match-dialog .matchday-score-card > div > .matchday-score-team {
+    display: flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+    min-width: 0 !important;
+    color: #e8edf2 !important;
+    font: 600 9px/1.2 var(--sans) !important;
+  }
+  .live-match-dialog .matchday-score-card > div > .matchday-score-team:last-child { justify-content: flex-end; }
+  .live-match-dialog .matchday-score-card .matchday-score-team-name {
+    display: block !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    color: #e8edf2 !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+  .live-match-dialog .matchday-score-card > div > .matchday-score-team .club-crest {
+    flex: 0 0 17px !important;
+    width: 17px !important;
+    height: 19px !important;
+  }
+  .live-match-dialog .matchday-score-card > div > strong {
+    color: #fff !important;
+    font: 800 11px/1 var(--mono) !important;
+    white-space: nowrap !important;
+  }
+  .live-match-dialog .live-match-team-card > strong {
+    color: #f4f6f8 !important;
+    font-size: clamp(12px, 1vw, 17px) !important;
+    line-height: 1.2 !important;
+    overflow-wrap: anywhere;
+  }
+  .live-match-dialog .live-match-team-card > small,
+  .live-match-dialog .live-match-overview :is(small, .eyebrow),
+  .live-match-dialog .live-match-statstrip small {
+    color: #b6c5d2 !important;
+  }
+  .stadium-match-photo-player > b {
+    width: 21px !important;
+    height: 21px !important;
+    border-width: 2px !important;
+    font-size: 9px !important;
+  }
+  .stadium-match-photo-player > small {
+    max-width: 58px !important;
+    padding: 2px 4px !important;
+    color: #fff !important;
+    background: #07111df2 !important;
+    font-size: 8px !important;
+    line-height: 1.1 !important;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1240px) {
+  .live-match-dialog .live-match-below-scores .matchday-score-strip {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+}
