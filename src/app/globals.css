@@ -4452,6 +4452,7 @@ a { color: inherit; }
 .live-event-mark.event-pass { color: #c8e7ce; background: #365d48; }
 .live-event-mark.event-carry { color: #e2edb6; background: #555d32; }
 .live-event-mark.event-shot { color: #fff0b5; background: #735d2c; }
+.live-event-mark.event-save { color: #d3fff1; background: #246b5a; }
 .live-event-mark.event-shout { color: #d4ddaa; background: #3f4c31; }
 @media (max-width: 850px) {
   .live-match-touchline { grid-template-columns: minmax(0,1fr); }
