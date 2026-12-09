@@ -82,6 +82,19 @@ test("broadcast movement reflects the selected defensive style and tactical line
   assert.ok(deepLine.x > highLine.x, "the manager's line setting changes where the defending team holds its shape");
 });
 
+test("each off-ball instruction changes the defending team's live shape", () => {
+  const action = { clubId: "home", playerId: "keeper", type: "pass" as const, x: 8, y: 32, targetX: 20, targetY: 26 };
+  const base = { id: "opponent-cb", clubId: "away", position: "DEF" as const, attacksRight: false, baseX: 22, baseZ: -14, phase: 0.8, style: "Possession" as const, defensiveLine: 50, pressingIntensity: 70, defensiveCompactness: 55 };
+  const instructions = ["High press", "Mid block", "Low block", "Press on goal kicks", "Force play wide", "Protect the centre"] as const;
+  const motions = instructions.map((offBall) => getBroadcastPlayerMotion({
+    ...base,
+    tacticalPhasePlan: { onBall: "Patient build-up" as const, transition: "Regroup" as const, offBall },
+  }, action, 0.55));
+
+  assert.equal(new Set(motions.map(({ x, z }) => `${x.toFixed(4)},${z.toFixed(4)}`)).size, instructions.length,
+    "high and low blocks, goal-kick pressing, wide traps and central protection each move the defence differently");
+});
+
 test("each transition instruction changes the live movement when possession changes", () => {
   const action = { clubId: "home", playerId: "carrier", targetPlayerId: "runner", type: "pass" as const, x: 56, y: 28, targetX: 73, targetY: 17 };
   const transitions = ["Counter-press", "Counter-attack", "Regroup", "Hold shape", "Release quickly", "Secure possession"] as const;
