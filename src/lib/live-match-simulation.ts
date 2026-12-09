@@ -192,14 +192,30 @@ function assignPressingRoles(
     }
     if (!pressers) continue;
 
+    const laneEnd = broadcastPitchPoint(action.targetX, action.targetY);
     const ranked = defenders.map((player) => {
       const position = state.players[player.id] ?? { x: player.baseX, z: player.baseZ };
       const distance = Math.hypot(position.x - state.ball.x, position.z - state.ball.z);
       const roleBias = favorFrontPlayers ? player.position === "FWD" ? 4 : player.position === "MID" ? 2 : 0 : 0;
-      return { player, distance, rank: distance - roleBias };
+      const laneX = laneEnd.x - source.x;
+      const laneZ = laneEnd.z - source.z;
+      const laneLengthSquared = laneX * laneX + laneZ * laneZ;
+      const projection = laneLengthSquared > 0.001
+        ? clamp(((position.x - source.x) * laneX + (position.z - source.z) * laneZ) / laneLengthSquared, 0, 1)
+        : 0;
+      const laneDistance = Math.hypot(position.x - (source.x + laneX * projection), position.z - (source.z + laneZ * projection));
+      return { player, distance, laneDistance, rank: distance - roleBias };
     }).filter((item) => item.distance <= maximumRange).sort((first, second) => first.rank - second.rank);
-
-    ranked.slice(0, pressers).forEach(({ player }, index) => roles.set(player.id, index === 0 ? "primary" : "cover"));
+    const primary = ranked[0];
+    if (!primary) continue;
+    roles.set(primary.player.id, "primary");
+    // The first defender pressures the carrier. The next wave positions on
+    // the likely pass lane, giving a coordinated press a chance to screen an
+    // outlet instead of sending every player toward the same point.
+    ranked.filter((item) => item.player.id !== primary.player.id)
+      .sort((first, second) => first.laneDistance + first.distance * 0.12 - (second.laneDistance + second.distance * 0.12))
+      .slice(0, Math.max(0, pressers - 1))
+      .forEach(({ player }) => roles.set(player.id, "cover"));
   }
   return roles;
 }
@@ -439,3 +455,4 @@ export function interpolateLiveSimulation(previous: LiveSimulationState, current
     },
   };
 }
+
