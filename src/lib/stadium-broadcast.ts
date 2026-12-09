@@ -97,6 +97,14 @@ export function getBroadcastPlayerMotion(
       // The taker sets the ball on the line, then follows through after delivery.
       const followThrough = smoothstep(progress, 0.8, 1) * 1.1;
       desired = { x: source.x + attackDirection * followThrough, z: source.z };
+    } else if (hasBall && player.id === action.targetPlayerId) {
+      // A nominated runner attacks the delivery point on corners, free kicks
+      // and throws, just as the receiver does for an open-play pass.
+      const arriving = smoothstep(progress, 0.08, 0.92);
+      desired = {
+        x: base.x + (target.x - base.x) * arriving,
+        z: base.z + (target.z - base.z) * arriving,
+      };
     } else {
       const lane = clamp(base.z * 0.26 + Math.sin(player.phase) * 2.2, -8.5, 8.5);
       const deliveryX = target.x;
@@ -158,8 +166,8 @@ export function getBroadcastPlayerMotion(
   // Let the team recover its shape between passages without teleporting back
   // to the starting formation every time a 15-minute segment advances.
   return {
-    x: clamp(base.x + (desired.x - base.x) * (1 - recovery * 0.16), -52, 52),
-    z: clamp(base.z + (desired.z - base.z) * (1 - recovery * 0.16), -34, 34),
+    x: clamp(base.x + (desired.x - base.x) * (1 - recovery), -52, 52),
+    z: clamp(base.z + (desired.z - base.z) * (1 - recovery), -34, 34),
   };
 }
 
@@ -171,9 +179,9 @@ export function getStadiumBroadcastFrame({
   viewportAspect,
   verticalFovDegrees = 54,
 }: StadiumBroadcastFrameInput): StadiumBroadcastFrame {
-  // Use a closer, lower main-stand television angle so the home ground fills
-  // the broadcast window while its own roof, stands and crowd remain visible.
-  const viewAngleDegrees = 27;
+  // Raise the main-stand camera so the full playing surface reads clearly in
+  // the compact laptop broadcast window, while keeping the saved bowl visible.
+  const viewAngleDegrees = 36;
   const viewAngle = (viewAngleDegrees * Math.PI) / 180;
   const targetY = Math.max(4, Math.min(9, maxStandHeight * 0.14));
   const verticalFov = (verticalFovDegrees * Math.PI) / 180;

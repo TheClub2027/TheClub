@@ -995,7 +995,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         const skin = material(skinPalette[skinIndex], 0.78, 0);
         const shadow = new THREE.Mesh(new THREE.CircleGeometry(1.32, 28), new THREE.MeshBasicMaterial({ color: "#061018", transparent: true, opacity: 0.42, depthWrite: false }));
         shadow.rotation.x = -Math.PI / 2;
-        shadow.position.y = -0.2;
+        // The pitch surface is at world y=0.22. Keep the shadow just above it;
+        // putting a child shadow below the group made players look airborne.
+        shadow.position.y = -0.014;
         shadow.scale.set(0.42, 0.25, 1);
         player.add(shadow);
         const ring = new THREE.Mesh(markerBaseGeometry, markerEdgeMaterial.clone());
@@ -1039,7 +1041,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           arms.push(arm);
 
           const leg = new THREE.Group();
-          leg.position.set(side * 0.15, 0.52, 0);
+          // The boot extends 0.6m below this pivot. Place the sole at the turf.
+          leg.position.set(side * 0.15, 0.582, 0);
           const legMesh = new THREE.Mesh(playerLegGeometry, shorts);
           legMesh.position.y = -0.27;
           legMesh.castShadow = true;
@@ -1050,6 +1053,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           player.add(leg);
           legs.push(leg);
         }
+        // Scale the primitive broadcast figures to a believable pitch height.
+        // They were nearly goal height and visually dominated the pitch.
+        player.scale.setScalar(0.84);
         scene.add(player);
         movingPlayers.push({ group: player, ring, arms, legs, x: marker.x, z: marker.z, phase: index * 1.73, id: marker.id, clubId: marker.clubId, position: marker.position, attacksRight: marker.attacksRight, role: marker.role, pace: marker.pace, stamina: marker.stamina, condition: marker.condition, style: marker.style, mentality: marker.mentality, pressingIntensity: marker.pressingIntensity, defensiveLine: marker.defensiveLine, attackingWidth: marker.attackingWidth, defensiveCompactness: marker.defensiveCompactness });
       }
@@ -2681,7 +2687,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
             const deltaX = destination.x - previousX;
             const deltaZ = destination.z - previousZ;
             const travel = Math.hypot(deltaX, deltaZ);
-            player.group.position.set(destination.x, 0.235 + Math.min(0.035, travel * 0.12), destination.z);
+            // Keep the body rooted to the turf while the legs animate. A
+            // vertical hop on every movement made the players appear to float.
+            player.group.position.set(destination.x, 0.235, destination.z);
             if (travel > 0.004) player.group.rotation.y = Math.atan2(deltaX, deltaZ);
             const gait = travel > 0.004 ? Math.sin(simulationElapsed * 10 + player.phase) * 0.34 : 0;
             const isTaker = player.id === action.playerId && actionProgress < 0.92;
@@ -2731,10 +2739,10 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         for (const player of movingPlayers) {
           const tag = matchTagElements.get(player.id);
           if (!tag) continue;
-          // Anchor the shirt number and surname to the turf point beneath the
-          // player. Projecting at head height made labels look like they were
-          // suspended above the far touchline in the shallow laptop view.
-          const marker = projectToStage(player.group.position.x, 0.62, player.group.position.z, width, height);
+          // Keep the number/name badge on the lower shirt and close to the
+          // grounded model. Chest-high anchors lifted the labels off the pitch
+          // in the shallow laptop broadcast view.
+          const marker = projectToStage(player.group.position.x, player.group.position.y + 0.92 * player.group.scale.y, player.group.position.z, width, height);
           const markerX = marker.left;
           const markerY = marker.top;
           const tagBounds = matchTagBounds.get(player.id) ?? { width: 64, height: 42 };
@@ -2749,14 +2757,14 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           // convention for bounds and collision checks below.
           const minTagTop = tagHeight / 2 + 4;
           const maxTagTop = Math.max(minTagTop, height - tagHeight / 2 - 4);
-          // Keep labels close to their turf anchor. A large vertical fan made
-          // players appear to float into the stands on compact screens.
-          const horizontalOffsets = [0, -0.56, 0.56].map((lane) => lane * tagWidth);
-          const verticalOffsets = [0, -(tagHeight * 0.22), tagHeight * 0.22];
-          const tagCandidates = horizontalOffsets.flatMap((offsetX) => verticalOffsets.map((offsetY) => ({
+          // Resolve close player labels sideways only. A vertical fan across
+          // the broadcast image looked like players were floating above the
+          // far touchline; crowded labels collapse to a number badge below.
+          const horizontalOffsets = [0, -0.34, 0.34].map((lane) => lane * tagWidth);
+          const tagCandidates = horizontalOffsets.map((offsetX) => ({
             left: THREE.MathUtils.clamp(markerX + offsetX, minTagLeft, maxTagLeft),
-            top: THREE.MathUtils.clamp(markerY + offsetY, minTagTop, maxTagTop),
-          }))).filter((candidate, index, candidates) => candidates.findIndex((other) => Math.abs(other.left - candidate.left) < 0.5 && Math.abs(other.top - candidate.top) < 0.5) === index);
+            top: THREE.MathUtils.clamp(markerY, minTagTop, maxTagTop),
+          })).filter((candidate, index, candidates) => candidates.findIndex((other) => Math.abs(other.left - candidate.left) < 0.5 && Math.abs(other.top - candidate.top) < 0.5) === index);
           const overlapCount = (candidate: { left: number; top: number }) => placedTags.filter((placed) => candidate.left - tagWidth / 2 < placed.right + 2
             && candidate.left + tagWidth / 2 > placed.left - 2
             && candidate.top - tagHeight / 2 < placed.bottom + 2

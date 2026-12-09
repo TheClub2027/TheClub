@@ -2,17 +2,17 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { getBroadcastPlayerMotion, getStadiumBroadcastFrame } from "./stadium-broadcast";
 
-test("broadcast camera frames the match from a main-stand position", () => {
+test("broadcast camera frames the match from an elevated main-stand position", () => {
   const frame = getStadiumBroadcastFrame({ innerWidth: 82, innerDepth: 62, maxStandHeight: 20, viewportAspect: 1.7, verticalFovDegrees: 52 });
 
-  assert.equal(frame.viewAngleDegrees, 28);
+  assert.equal(frame.viewAngleDegrees, 36);
   assert.ok(frame.distance >= 54, "the camera sits far enough back to read as a stand-side broadcast position");
   assert.ok(frame.position[2] > 34, "the camera remains beside the near touchline, not inside the playing area");
   assert.ok(frame.position[1] > 20, "the camera clears the saved near-side canopy for an unobstructed view of play");
-  assert.ok(frame.viewAngleDegrees > 25 && frame.viewAngleDegrees < 31, "the broadcast angle reads the full pitch without a top-down view");
+  assert.ok(frame.viewAngleDegrees > 33 && frame.viewAngleDegrees < 40, "the raised broadcast angle keeps the grass and player positions readable without becoming top-down");
   assert.ok(frame.targetY >= 4 && frame.targetY <= 9);
   assert.ok(frame.distance < 85, "the frame prioritizes the pitch and near seating bowl over the campus footprint");
-  assert.ok(frame.position[0] / frame.position[2] > 0.1 && frame.position[0] / frame.position[2] < 0.2, "the camera looks across the pitch from near the centre of the main stand");
+  assert.ok(frame.position[0] / frame.position[2] > 0.08 && frame.position[0] / frame.position[2] < 0.1, "the camera looks across the pitch from near the centre of the main stand");
   assert.ok(frame.minDistance < frame.distance && frame.maxDistance > frame.distance);
 });
 

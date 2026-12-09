@@ -182,12 +182,17 @@ export function stepLiveSimulation(
       const identity = action.id ?? `${action.playerId}:${action.x}:${action.y}:${action.targetX}:${action.targetY}`;
       const identitySeed = [...identity].reduce((seed, character) => (Math.imul(seed, 33) + character.charCodeAt(0)) | 0, 5381);
       const curveDirection = identitySeed % 2 === 0 ? 1 : -1;
+      // Keep repeatable match replays, but give each passage its own flight
+      // shape: some deliveries bend early, others late; long passes can stay
+      // low or travel as a deliberate clipped ball.
+      const arcExponent = 0.78 + ((identitySeed >>> 2) % 6) * 0.09;
+      const curveProgress = Math.pow(travel, arcExponent);
       const curveStrength = action.type === "corner" ? clamp(pathLength * 0.055, 1.1, 2.8)
         : action.type === "free-kick" ? clamp(pathLength * 0.035, 0.45, 1.8)
           : action.type === "shot" ? clamp(pathLength * 0.012, 0.2, 0.65)
             : action.type === "throw-in" ? clamp(pathLength * 0.018, 0.15, 0.7)
               : clamp(pathLength * 0.014, 0.12, 0.8);
-      const curve = Math.sin(Math.PI * travel) * curveStrength * curveDirection;
+      const curve = Math.sin(Math.PI * curveProgress) * curveStrength * curveDirection;
       const normalX = pathLength > 0.01 ? -pathZ / pathLength : 0;
       const normalZ = pathLength > 0.01 ? pathX / pathLength : 0;
       ballTarget = {
@@ -195,8 +200,13 @@ export function stepLiveSimulation(
         z: actionStart.z + (endpoint.z - actionStart.z) * travel + normalZ * curve,
       };
       ballMaxSpeed = action.type === "shot" ? 39 : action.type === "corner" ? 26 : action.type === "throw-in" ? 18 : action.type === "free-kick" ? 30 : pathLength > 20 ? 23 : 17;
-      const lift = action.type === "shot" ? 0.62 : action.type === "corner" ? 1.55 : action.type === "throw-in" ? 1.1 : action.type === "free-kick" ? 0.85 : action.type === "pass" && pathLength > 18 ? 0.32 : 0.08;
-      ballHeight = 0.2 + Math.sin(Math.PI * travel) * lift;
+      const clippedPass = action.type === "pass" && pathLength > 18 && ((identitySeed >>> 1) & 1) === 1;
+      const lift = action.type === "shot" ? 0.48 + ((identitySeed >>> 1) % 5) * 0.11
+        : action.type === "corner" ? 1.25 + ((identitySeed >>> 1) % 5) * 0.12
+          : action.type === "throw-in" ? 0.9 + ((identitySeed >>> 1) % 4) * 0.12
+            : action.type === "free-kick" ? 0.58 + ((identitySeed >>> 1) % 5) * 0.12
+              : clippedPass ? 0.3 + ((identitySeed >>> 1) % 3) * 0.08 : 0.055;
+      ballHeight = 0.2 + Math.sin(Math.PI * curveProgress) * lift;
       if ((action.type === "pass" || isRestart) && progress >= 0.92 && action.targetPlayerId) {
         possessionPlayerId = action.targetPlayerId;
         possessionClubId = action.clubId;

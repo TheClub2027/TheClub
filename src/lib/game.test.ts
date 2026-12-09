@@ -3136,6 +3136,11 @@ test("defensive compactness and width produce measurable team-shape changes", ()
   const awayPoints = getMatchFormationPoints("4-3-3", false, { phase: "Out of possession", defensiveCompactness: 70 });
   assert.deepEqual(awayPoints.map((point) => point.x), homePoints.map((point) => 100 - point.x), "the away shape mirrors the home shape along the pitch");
 
+  const broadcastShape = getMatchFormationPoints("4-3-3", true, { phase: "In possession" });
+  assert.ok(broadcastShape[1].x < 30, "the back line stays in its own half");
+  assert.ok(broadcastShape[5].x > 45 && broadcastShape[5].x < 60, "the midfield line occupies the centre third");
+  assert.ok(broadcastShape[8].x > 78, "the front line stretches toward the opposition penalty area");
+
   const career = createCareer("Morgan Lee", "EMT");
   const originalStyle = career.style;
   const originalPress = career.pressingIntensity;
@@ -3185,7 +3190,7 @@ test("defensive compactness and width produce measurable team-shape changes", ()
   Reflect.deleteProperty(oldSave, "defensiveCompactness");
   const restored = normalizeCareer(oldSave);
   assert.equal(restored.defensiveCompactness, 55, "older careers receive a balanced compactness default");
-  assert.equal(restored.schemaVersion, 53);
+  assert.equal(restored.schemaVersion, 54, "older careers migrate to the current save schema");
 });
 
 test("live tactical changes are saved to the match record and direct attacking play into the chosen lane", () => {
@@ -6387,34 +6392,36 @@ test("a failed contract review ends the appointment and returns the manager to t
   assert.equal(appointed.managerCareerHistory?.at(-1)?.clubId, nextClub.id);
 });
 
-test("manager job applications stay within a domestic career step and require ten interview answers", () => {
+test("manager job applications cover a capped worldwide market and require ten interview answers", () => {
   const career = createCareer("Riley Hart", "WPR");
   career.unemployed = true;
   career.managerReputation = 100;
-  const formerLeague = getCurrentLeague(career);
   const vacancies = getManagerJobVacancies(career);
-  assert.ok(vacancies.length > 0, "a National League manager should see suitable domestic openings");
-  assert.ok(vacancies.every((club) => club.country === getClub(career).country), "the shortlist stays in the manager's country");
-  assert.ok(vacancies.every((club) => {
-    const tier = getCurrentLeague({ ...career, clubId: club.id }).tier;
-    return tier === formerLeague.tier || tier === formerLeague.tier + 1;
-  }), "the shortlist includes only the current level or one division below");
-  assert.ok(!vacancies.some((club) => getCurrentLeague({ ...career, clubId: club.id }).tier === 1), "a National League manager cannot jump to the Premier League");
+  assert.ok(vacancies.length > 0, "an unemployed manager should see suitable openings");
+  assert.ok(vacancies.some((club) => club.country === getClub(career).country), "the shortlist includes domestic posts");
+  assert.ok(vacancies.some((club) => club.country !== getClub(career).country), "the shortlist includes international posts");
+  assert.ok(vacancies.every((club) => club.reputation <= career.managerReputation + 30), "openings stay within the manager's reputation range");
+  assert.equal(new Set(vacancies.map((club) => club.leagueId)).size, vacancies.length, "only one opening appears per league");
+  assert.ok([...new Set(vacancies.map((club) => club.country))].every((country) => vacancies.filter((club) => club.country === country).length <= 2), "no country dominates the worldwide shortlist");
   assert.equal(applyForJob(career, vacancies[0].id), career, "a direct appointment without an interview is rejected");
   assert.equal(getJobInterviewQuestions(career).length, 10);
   assert.match(getJobInterviewQuestions(career)[0].prompt, new RegExp(getClub(career).name));
 
-  let interview = startJobInterview(career, vacancies[0].id);
+  const internationalPost = vacancies.find((club) => club.country !== getClub(career).country)!;
+  let interview = startJobInterview(career, internationalPost.id);
   for (let question = 0; question < 9; question += 1) interview = answerJobInterviewQuestion(interview, 0);
   assert.equal(interview.pendingJobInterview?.questionIndex, 9);
   assert.equal(interview.pendingJobInterview?.status, "in-progress");
-  assert.equal(applyForJob(interview, vacancies[0].id), interview, "the contract cannot be accepted before question ten");
+  assert.equal(applyForJob(interview, internationalPost.id), interview, "the contract cannot be accepted before question ten");
   interview = answerJobInterviewQuestion(interview, 0);
   assert.equal(interview.pendingJobInterview?.status, "offered");
   assert.equal(interview.pendingJobInterview?.score, 100);
-  const appointed = applyForJob(interview, vacancies[0].id);
+  const appointed = applyForJob(interview, internationalPost.id);
   assert.equal(appointed.unemployed, false);
-  assert.equal(appointed.clubId, vacancies[0].id);
+  assert.equal(appointed.clubId, internationalPost.id);
+  assert.ok(appointed.clubs.some((club) => club.id === internationalPost.id && club.country === internationalPost.country), "the new country is added to the playable career");
+  assert.ok(appointed.players.some((player) => player.clubId === internationalPost.id), "the new club gets its own squad");
+  assert.ok(appointed.fixtures.some((fixture) => fixture.homeClubId === internationalPost.id || fixture.awayClubId === internationalPost.id), "the new league has scheduled fixtures");
 });
 
 test("area scouting costs money, takes time and files player leads without revealing ratings", () => {

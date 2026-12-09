@@ -1208,7 +1208,10 @@ export function getMatchFormationPoints(formation: string, attacksRight: boolean
   const ballShift = Number.isFinite(settings.ballY) ? Math.max(-6, Math.min(6, (settings.ballY! - 32) * 0.18)) : 0;
   const points: { x: number; y: number; role: string }[] = [{ x: attacksRight ? 8 : 92, y: 32, role: "GK" }];
   lanes.forEach((count, laneIndex) => {
-    const x = [25, 48, 72, 84][laneIndex] ?? 84;
+    // Spread the outfield lines across the playable length for every shape.
+    // The old fixed array stopped a 4-3-3 at x=72, so its front line sat near
+    // midfield and both teams compressed into the centre of the broadcast.
+    const x = lanes.length <= 1 ? 82 : 24 + laneIndex * (58 / (lanes.length - 1));
     for (let index = 0; index < count; index += 1) {
       const role = laneIndex === 0 ? "DEF" : laneIndex === lanes.length - 1 ? "FWD" : "MID";
       const axisX = 50 + (x - 50) * lineScale + lineAdvance * (laneIndex === 0 ? 1 : laneIndex === lanes.length - 1 ? 0.3 : 0.65);
@@ -14016,25 +14019,63 @@ export function getClubFacilityUpgradeCost(currentLevel: number, facility: "acad
   return Math.round(base * progression / 1000) * 1000;
 }
 
-export function getManagerJobVacancies(career: Career) {
+export type ManagerJobVacancy = {
+  id: string;
+  name: string;
+  shortName: string;
+  city: string;
+  country: string;
+  leagueId: string;
+  leagueName: string;
+  reputation: number;
+  targetPosition: number;
+  boardTrust: number;
+  colors: [string, string];
+  badge?: ClubBadge;
+  foundedYear?: number;
+};
+
+export function getManagerJobVacancies(career: Career): ManagerJobVacancy[] {
   if (!career.unemployed || career.ownershipCareer) return [];
   const formerClub = career.clubs.find((club) => club.id === career.clubId);
   const refreshWindow = Math.floor(career.round / 5);
   const managerCeiling = career.managerReputation + 30;
-  const market = career.clubs
-    .filter((club) => club.id !== formerClub?.id && club.reputation <= managerCeiling)
-    .map((club) => {
-      const pressure = Math.max(0, Math.min(100, club.aiTactics?.managerPressure ?? 0));
-      const boardRisk = Math.max(0, Math.min(100, 100 - club.boardTrust));
-      const randomScore = stableSeed(`${career.id}:jobs:${career.season}:${refreshWindow}:${club.id}`) / 0xffffffff;
-      // Poor board confidence and a manager under pressure make a post more
-      // likely to open, while the stable seed keeps the market still all week.
-      const openingScore = randomScore - pressure / 700 - boardRisk / 1200;
-      return { club, openingScore };
+  const savedClubs = new Map(career.clubs.map((club) => [club.id, club]));
+  const market = CLUB_OPTIONS
+    .map((directory) => {
+      const club = savedClubs.get(directory.id);
+      const profile = club ?? getClubDirectoryProfile(career, directory.id) ?? directory;
+      const league = leagueDefinition(profile.leagueId);
+      const reputation = club?.reputation ?? profile.reputation;
+      const openingPressure = club?.aiTactics?.managerPressure ?? 25 + stableSeed(`${career.id}:job-pressure:${directory.id}`) % 45;
+      const boardTrust = club?.boardTrust ?? 42 + stableSeed(`${career.id}:job-trust:${directory.id}`) % 31;
+      const targetPosition = club?.targetPosition ?? Math.max(1, Math.min(league.clubs, Math.round(league.clubs * (reputation >= 70 ? 0.28 : reputation >= 50 ? 0.5 : 0.57))));
+      const vacancy: ManagerJobVacancy = {
+        id: directory.id,
+        name: profile.name,
+        shortName: profile.shortName,
+        city: profile.city,
+        country: profile.country,
+        leagueId: profile.leagueId,
+        leagueName: league.name,
+        reputation,
+        targetPosition,
+        boardTrust,
+        colors: profile.colors,
+        badge: profile.badge,
+        foundedYear: profile.foundedYear,
+      };
+      const randomScore = stableSeed(`${career.id}:jobs:${career.season}:${refreshWindow}:${directory.id}`) / 0xffffffff;
+      // Saved club pressure opens local posts; inactive world clubs use a
+      // stable seeded board profile so the international market feels alive
+      // without requiring thousands of extra squads in every career file.
+      const openingScore = randomScore - openingPressure / 700 - Math.max(0, 100 - boardTrust) / 1200;
+      return { club: vacancy, openingScore };
     })
+    .filter(({ club }) => club.id !== formerClub?.id && club.reputation <= managerCeiling)
     .sort((first, second) => first.openingScore - second.openingScore || second.club.reputation - first.club.reputation || first.club.name.localeCompare(second.club.name));
 
-  const vacancies: Club[] = [];
+  const vacancies: ManagerJobVacancy[] = [];
   const leagues = new Set<string>();
   const countries = new Map<string, number>();
   // Only a small, changing sample of posts is open at once. Each league can
@@ -14128,8 +14169,57 @@ export function declineJobInterviewOffer(career: Career) {
   return next;
 }
 
+function prepareCareerForInternationalAppointment(career: Career, clubId: string) {
+  const seed = WORLD_CLUB_SEED_BY_SHORT.get(clubId);
+  const country = seed?.country;
+  if (!country || country === "England" || career.clubs.some((club) => club.id === clubId)) return career;
+
+  // A worldwide job can point to a club whose league is not active in this
+  // career yet. Build that country's normal club, squad and academy data once,
+  // then merge it into the existing save so the appointment is fully playable.
+  const countryCareer = createCareer(career.manager, clubId);
+  const existingIds = new Set(career.clubs.map((club) => club.id));
+  const addedClubs = countryCareer.clubs
+    .filter((club) => club.country === country && !existingIds.has(club.id))
+    .map((club) => ({
+      ...club,
+      leagueId: worldLeagueIdForClub(club.id, career.worldLeagueOverrides) ?? club.leagueId,
+    }));
+  if (!addedClubs.length) return career;
+
+  const next: Career = structuredClone(career);
+  const addedIds = new Set(addedClubs.map((club) => club.id));
+  next.clubs.push(...addedClubs);
+  next.players.push(...countryCareer.players.filter((player) => player.clubId && addedIds.has(player.clubId)));
+  next.playerRelationships = [
+    ...(next.playerRelationships ?? []),
+    ...(countryCareer.playerRelationships ?? []).filter((link) => addedIds.has(link.playerId) && addedIds.has(link.linkedPlayerId)),
+  ];
+
+  const countryClubs = next.clubs.filter((club) => club.country === country);
+  const today = getCalendarDate(next);
+  const fixtures = generateCareerFixtures(next.season, countryClubs)
+    .filter((fixture) => fixture.round >= next.round && fixture.date >= today);
+  if (fixtures.length) {
+    const firstFixtureDate = fixtures.reduce((earliest, fixture) => fixture.date < earliest ? fixture.date : earliest, fixtures[0].date);
+    const current = new Date(`${today}T12:00:00.000Z`);
+    const daysUntilSaturday = (6 - current.getUTCDay() + 7) % 7 || 7;
+    const nextMatchDate = addCalendarDays(today, daysUntilSaturday);
+    const firstCountryMatch = firstFixtureDate > nextMatchDate ? firstFixtureDate : nextMatchDate;
+    const shiftDays = Math.round((new Date(`${firstCountryMatch}T12:00:00.000Z`).getTime() - new Date(`${firstFixtureDate}T12:00:00.000Z`).getTime()) / 86_400_000);
+    next.fixtures.push(...fixtures.map((fixture) => ({ ...fixture, date: addCalendarDays(fixture.date, shiftDays) })));
+  }
+
+  // The new manager's national cup follows the country of the appointed club.
+  // Scheduling from today avoids inserting cup ties into dates already played.
+  const nationalCup = createDomesticCupSeason(next.season, countryClubs, country, today);
+  next.domesticCup = nationalCup.cup;
+  next.domesticCupFixtures = nationalCup.fixtures;
+  return next;
+}
+
 function completeManagerAppointment(career: Career, clubId: string) {
-  const next = normalizeCareer(career);
+  const next = normalizeCareer(prepareCareerForInternationalAppointment(career, clubId));
   next.clubId = clubId;
   next.unemployed = false;
   const appointedClub = getClub(next);
@@ -14311,11 +14401,11 @@ export function resolveCareerClubId(career: Career, reference: string | undefine
 /** Render a readable identity when a legacy row only retained an ID/label. */
 export function getReadableClubLabel(career: Career, reference?: string | null, fallbackLabel?: string | null) {
   const resolvedId = resolveCareerClubId(career, reference) ?? resolveCareerClubId(career, fallbackLabel);
-  if (resolvedId) return getClub(career, resolvedId).name;
+  if (resolvedId) return career.clubs.find((club) => club.id === resolvedId)?.name ?? CLUB_DIRECTORY_BY_ID.get(resolvedId)?.name ?? "Club";
   const label = (fallbackLabel ?? reference ?? "").trim();
   if (!label) return "Club";
   const labelClubId = resolveClubDirectoryId(label);
-  if (labelClubId) return getClub(career, labelClubId).name;
+  if (labelClubId) return career.clubs.find((club) => club.id === labelClubId)?.name ?? CLUB_DIRECTORY_BY_ID.get(labelClubId)?.name ?? "Club";
   const legacyName = LEGACY_DEFAULT_CLUB_NAMES[label.toUpperCase()];
   if (legacyName) return cleanClubDisplayName(legacyName, label, "") || "Club";
   const readable = cleanClubDisplayName(label, reference ?? "", "");
