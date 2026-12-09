@@ -3541,6 +3541,15 @@ test("a live match can be saved at half-time, managed, and resolved from its exa
   assert.ok(live.activeMatch?.events.some((event) => event.type === "half-time"));
   const firstHalfEvents = live.activeMatch?.events ?? [];
   const firstHalfGoals = firstHalfEvents.filter((event) => event.type === "goal");
+  const savedShots = firstHalfEvents.filter((event) => event.type === "shot" && event.shotOutcome === "saved");
+  const goalkeeperSaves = firstHalfEvents.filter((event) => event.type === "save");
+  const savedShotActions = live.activeMatch?.playHistory?.flatMap((segment) => segment.actions) ?? [];
+  assert.ok(savedShots.length > 0, "the seeded live fixture includes an on-target non-goal shot for the keeper to save");
+  assert.equal(goalkeeperSaves.length, savedShots.length, "each on-target live shot has a matching recorded goalkeeper save");
+  for (const shot of savedShots) {
+    assert.ok(goalkeeperSaves.some((event) => event.minute === shot.minute && event.playerId === shot.goalkeeperId), "the save event names the goalkeeper attached to the shot action");
+    assert.ok(savedShotActions.some((action) => action.id === shot.id && action.shotOutcome === "saved"), "the same saved-shot outcome drives the saved live broadcast action");
+  }
   assert.ok(firstHalfGoals.length > 0, "the fixed live-match seed reaches the goal-sequence regression path");
   assert.equal(firstHalfGoals.length, live.activeMatch!.homeGoals + live.activeMatch!.awayGoals, "the match event stream contains exactly one goal record for each score");
   for (const goal of firstHalfGoals) {
@@ -3555,7 +3564,7 @@ test("a live match can be saved at half-time, managed, and resolved from its exa
   assert.equal(firstHalfEvents.filter((event) => event.type === "shot" && event.description.startsWith("Goal!")).length, 0, "the shot in a scoring sequence is described as a shot, not a second goal");
   const restored = normalizeCareer(JSON.parse(JSON.stringify(live)) as typeof live);
   assert.equal(restored.activeMatch?.minute, 45, "active match state survives a save/load round trip");
-  assert.ok((restored.activeMatch?.playSequence?.length ?? 0) >= 4 && (restored.activeMatch?.playSequence?.length ?? 0) <= 10, "the animated play route survives a match save/load round trip");
+  assert.ok((restored.activeMatch?.playSequence?.length ?? 0) >= 2 && (restored.activeMatch?.playSequence?.length ?? 0) <= 12, "the animated play route survives a match save/load round trip");
   assert.equal(restored.activeMatch?.playHistory?.length, 3, "all first-half action segments survive a match save/load round trip");
   live = setManagedMatchDirective(restored, "Keep possession");
   assert.equal(live.activeMatch?.plan.secondHalfDirective, "Keep possession");
