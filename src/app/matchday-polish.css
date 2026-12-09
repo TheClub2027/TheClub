@@ -529,3 +529,228 @@
     grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
   }
 }
+
+/* Give the club-ground broadcast room at laptop heights. The photo camera is
+   the default: it shows the home ground at broadcast quality while the live
+   simulation projects its numbered players onto the painted pitch. */
+@media (min-width: 761px) {
+  .live-match-dialog {
+    grid-template-rows: minmax(28px, auto) minmax(58px, 70px) 2px minmax(0, 1fr) clamp(64px, 10vh, 82px) !important;
+    gap: 5px !important;
+    padding: 7px !important;
+  }
+  .live-match-header { min-height: 26px !important; }
+  .live-match-score { min-height: 56px !important; padding: 4px 7px !important; }
+  .live-match-score .club-crest { width: 30px !important; height: 34px !important; }
+  .live-match-content { grid-row: 4 !important; }
+  .live-match-dialog > .live-match-below-scores { grid-row: 5 !important; min-height: 0 !important; }
+  .live-match-dialog > .live-goal-alert {
+    position: absolute !important;
+    z-index: 30 !important;
+    top: clamp(152px, 24vh, 192px) !important;
+    right: auto !important;
+    left: clamp(196px, 20vw, 280px) !important;
+    width: min(370px, calc(100% - clamp(196px, 20vw, 280px) - 14px)) !important;
+    margin: 0 !important;
+    padding: 7px 9px !important;
+    grid-template-columns: 28px minmax(0, 1fr) auto 24px !important;
+    gap: 7px !important;
+  }
+  .live-match-dialog > .live-goal-alert .live-goal-alert-flare { width: 26px; height: 26px; }
+  .live-match-dialog > .live-goal-alert > div > strong { font-size: 13px; }
+  .live-match-dialog > .live-goal-alert > div > span { font-size: 8px; }
+  .live-match-content {
+    grid-template-columns: minmax(150px, .68fr) minmax(0, 3.35fr) minmax(220px, .9fr) !important;
+    gap: 7px !important;
+  }
+  .live-match-venue-details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 8px !important;
+  }
+  .live-match-venue-details > div:first-child,
+  .live-match-venue-details > div:last-child { grid-column: 1 / -1; }
+  .live-match-venue-details > div { padding-bottom: 4px !important; }
+  .live-match-pitch-panel {
+    grid-template-rows: minmax(0, 1fr) auto minmax(48px, 58px) !important;
+    gap: 4px !important;
+    padding: 5px !important;
+  }
+  .live-match-control-row { min-height: 31px !important; }
+  .live-match-control-row .live-match-pace button { height: 28px !important; min-width: 34px !important; }
+  .live-match-control-row .live-match-footer-actions .button { min-height: 28px !important; }
+  .live-match-pitch-panel > .livewire-panel { min-height: 0 !important; padding: 3px 6px !important; }
+  .live-match-pitch-panel > .livewire-panel .matchday-livewire-list { max-height: 30px !important; overflow: hidden !important; }
+  .live-match-pitch-panel > .livewire-panel .livewire-row { padding-block: 2px !important; }
+  .live-match-info-tabs {
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  }
+  .live-match-info-tabs button:nth-child(-n + 3) { grid-column: span 2; }
+  .live-match-info-tabs button:nth-child(n + 4) { grid-column: span 3; }
+  .live-match-info-tabs button { min-height: 30px !important; padding-inline: 3px !important; font-size: 9px !important; }
+}
+
+@media (min-width: 761px) and (max-height: 700px) {
+  .live-match-dialog {
+    grid-template-rows: 25px minmax(54px, 64px) 2px minmax(0, 1fr) 62px !important;
+    gap: 4px !important;
+    padding: 6px !important;
+  }
+  .live-match-pitch-panel { grid-template-rows: minmax(0, 1fr) auto 48px !important; }
+  .live-match-dialog > .live-match-below-scores { padding-block: 3px !important; }
+  .live-match-dialog > .live-match-below-scores .matchday-score-strip-heading { min-height: 15px !important; }
+  .live-match-header .eyebrow { display: none; }
+}
+
+/* Mobile keeps the pitch and score in view. Match tools open as a readable
+   two-row tab panel over the scene; fixtures use a compact two-by-two rail. */
+@media (max-width: 760px) {
+  .live-match-backdrop {
+    align-items: stretch !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
+  .live-match-dialog {
+    box-sizing: border-box !important;
+    width: 100vw !important;
+    height: 100dvh !important;
+    min-height: 0 !important;
+    max-height: 100dvh !important;
+    grid-template-rows: minmax(28px, auto) minmax(62px, 74px) 2px minmax(0, 1fr) minmax(84px, 102px) !important;
+    gap: 5px !important;
+    padding: 6px !important;
+    overflow: hidden !important;
+    border-radius: 0 !important;
+  }
+  .live-match-header { min-height: 26px !important; }
+  .live-match-header .eyebrow { font-size: 7px !important; }
+  .live-match-header h2 { font-size: 16px !important; }
+  .live-match-score {
+    min-height: 60px !important;
+    grid-template-columns: minmax(0, 1fr) 70px minmax(0, 1fr) !important;
+    gap: 3px !important;
+    padding: 4px !important;
+  }
+  .live-match-team-card { min-height: 46px !important; grid-template-columns: 24px minmax(0, 1fr) !important; column-gap: 4px !important; padding: 3px 5px !important; }
+  .live-match-team-card .club-crest { width: 22px !important; height: 26px !important; }
+  .live-match-team-card > strong { font-size: 10px !important; }
+  .live-match-team-card > small { font-size: 7px !important; }
+  .live-score-number > strong { font-size: 28px !important; }
+  .live-match-content {
+    grid-row: 4 !important;
+    display: grid !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, 1fr) !important;
+    grid-template-areas: "centre" !important;
+    gap: 0 !important;
+    overflow: hidden !important;
+  }
+  .live-match-overview { display: none !important; }
+  .live-match-pitch-panel {
+    grid-area: centre !important;
+    display: grid !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    grid-template-rows: minmax(0, 1fr) minmax(54px, auto) 58px !important;
+    gap: 4px !important;
+    padding: 4px !important;
+  }
+  .live-match-stadium { min-height: 0 !important; height: 100% !important; }
+  .live-match-control-row {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 3px !important;
+    min-height: 54px !important;
+    padding: 0 2px !important;
+  }
+  .live-match-control-row .live-match-pace { justify-content: center !important; gap: 4px !important; }
+  .live-match-control-row .live-match-pace > span { font-size: 8px !important; }
+  .live-match-control-row .live-match-pace button { min-width: 32px !important; height: 24px !important; padding-inline: 4px !important; font-size: 9px !important; }
+  .live-match-footer-actions { justify-content: space-between !important; gap: 4px !important; }
+  .live-match-control-row .live-match-footer-actions .button { min-height: 24px !important; padding-inline: 7px !important; font-size: 8px !important; }
+  .live-match-pitch-panel > .livewire-panel { min-height: 0 !important; padding: 3px 6px !important; }
+  .live-match-pitch-panel > .livewire-panel .livewire-heading { min-height: 16px !important; padding: 1px !important; }
+  .live-match-pitch-panel > .livewire-panel .livewire-heading .eyebrow { font-size: 7px !important; }
+  .live-match-pitch-panel > .livewire-panel .livewire-heading strong { font-size: 10px !important; }
+  .live-match-pitch-panel > .livewire-panel .livewire-heading > span { display: none !important; }
+  .live-match-pitch-panel > .livewire-panel .matchday-livewire-list { max-height: 31px !important; overflow: hidden !important; }
+  .live-match-sidebar {
+    position: absolute !important;
+    z-index: 18 !important;
+    top: 5px !important;
+    right: 5px !important;
+    display: grid !important;
+    width: min(340px, calc(100vw - 10px)) !important;
+    max-height: min(72dvh, 560px) !important;
+    min-height: 0 !important;
+    grid-template-rows: auto minmax(0, 1fr) !important;
+    padding: 4px !important;
+    overflow: hidden !important;
+    border: 1px solid #526271 !important;
+    border-radius: 8px !important;
+    background: #08131fee !important;
+    box-shadow: 0 8px 26px #000b !important;
+  }
+  .live-match-info-tabs {
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+    gap: 3px !important;
+    padding: 3px !important;
+  }
+  .live-match-info-tabs button:nth-child(-n + 3) { grid-column: span 2; }
+  .live-match-info-tabs button:nth-child(n + 4) { grid-column: span 3; }
+  .live-match-info-tabs button { min-height: 31px !important; padding: 4px !important; font-size: 10px !important; }
+  .live-match-sidebar:not(.is-open) .live-match-info-body { display: none !important; }
+  .live-match-sidebar.is-open .live-match-info-body { display: block !important; max-height: calc(72dvh - 52px) !important; overflow: auto !important; }
+  .live-match-dialog > .live-match-below-scores {
+    grid-row: 5 !important;
+    display: grid !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    grid-template-rows: auto minmax(0, 1fr) !important;
+    gap: 3px !important;
+    padding: 4px 5px !important;
+    overflow: hidden !important;
+  }
+  .live-match-below-scores .matchday-score-strip-heading { min-height: 16px !important; font-size: 8px !important; }
+  .live-match-below-scores .matchday-score-strip-heading strong { font-size: 9px !important; }
+  .live-match-below-scores .matchday-score-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-template-rows: repeat(2, minmax(0, 1fr)) !important;
+    gap: 3px !important;
+  }
+  .live-match-dialog .matchday-score-card { gap: 2px !important; padding: 3px 4px !important; }
+  .live-match-dialog .matchday-score-card > small { font-size: 7px !important; }
+  .live-match-dialog .matchday-score-card > div { gap: 3px !important; }
+  .live-match-dialog .matchday-score-card > div > .matchday-score-team { gap: 2px !important; font-size: 8px !important; }
+  .live-match-dialog .matchday-score-card > div > .matchday-score-team .club-crest { flex-basis: 14px !important; width: 14px !important; height: 16px !important; }
+  .live-match-dialog .matchday-score-card > div > strong { font-size: 9px !important; }
+  .live-match-dialog .live-goal-alert {
+    top: clamp(126px, 18vh, 148px) !important;
+    right: auto !important;
+    left: 8px !important;
+    width: min(300px, calc(100% - 16px)) !important;
+    grid-template-columns: 24px minmax(0, 1fr) auto 22px !important;
+    gap: 5px !important;
+    padding: 6px !important;
+  }
+  .live-match-dialog .live-goal-alert-flare { width: 22px !important; height: 22px !important; }
+  .live-match-dialog .live-goal-alert > div > strong { font-size: 11px !important; }
+  .live-match-dialog .live-goal-alert > div > span { font-size: 7px !important; }
+  .live-match-dialog .live-goal-alert > b { font-size: 11px !important; }
+  .stadium-match-photo-player > b { width: 22px !important; height: 22px !important; font-size: 9px !important; }
+  .stadium-match-photo-player > small { max-width: 56px !important; font-size: 7px !important; }
+}
+
+@media (max-width: 430px) {
+  .live-match-dialog { grid-template-rows: 25px 66px 2px minmax(0, 1fr) 88px !important; gap: 4px !important; padding: 4px !important; }
+  .live-match-content { grid-row: 4 !important; }
+  .live-match-score { grid-template-columns: minmax(0, 1fr) 62px minmax(0, 1fr) !important; }
+  .live-match-team-card { grid-template-columns: 20px minmax(0, 1fr) !important; column-gap: 3px !important; }
+  .live-match-team-card .club-crest { width: 19px !important; height: 22px !important; }
+  .live-match-team-card > strong { font-size: 9px !important; }
+  .live-match-control-row .live-match-pace { gap: 2px !important; }
+  .live-match-control-row .live-match-pace button { min-width: 28px !important; padding-inline: 3px !important; }
+  .live-match-control-row .live-match-footer-actions .button { padding-inline: 5px !important; font-size: 7px !important; }
+  .live-match-info-tabs button { font-size: 9px !important; }
+}

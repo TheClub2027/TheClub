@@ -44,10 +44,10 @@ function projectPitchPoint(x: number, z: number, profile: PhotoProfile, size: Ph
   // Touchline bounds measured on the source photographs. The terrace photo
   // has a noticeably lower far touchline than the roofed bowl; sharing one
   // trapezoid makes every player appear too low on small grounds.
-  const farLeft = profile === "roofed" ? 0.405 : 0.286;
-  const farRight = profile === "roofed" ? 0.405 : 0.286;
-  const nearLeft = profile === "roofed" ? 0.778 : 0.638;
-  const nearRight = profile === "roofed" ? 0.778 : 0.638;
+  const farLeft = profile === "roofed" ? 0.405 : 0.315;
+  const farRight = profile === "roofed" ? 0.405 : 0.315;
+  const nearLeft = profile === "roofed" ? 0.778 : 0.744;
+  const nearRight = profile === "roofed" ? 0.778 : 0.744;
   const sourceX = 0.018 + length * 0.964;
   const farY = farLeft + (farRight - farLeft) * length;
   const nearY = nearLeft + (nearRight - nearLeft) * length;
