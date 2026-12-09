@@ -1046,7 +1046,6 @@ export default function TheClub() {
   if (mode !== "game" || !career) {
     return (
       <div className={`start-screen ${landingPage ? "start-screen-landing" : ""}`}>
-        {landingPage && <div className="landing-hero-art" aria-hidden="true"><img src="/scenes/match-broadcast-v1.webp" alt="" /></div>}
         <div className="start-top"><div className="wordmark"><ClubMark size={56} /><ClubWordmark /></div>{landingPage && <nav className="start-nav" aria-label="Main navigation"><a href="#home">Home</a><a href="#features">Features</a><a href="#gameplay">Gameplay</a></nav>}<button className="button button-quiet" onClick={() => setAuthOpen(true)}><Cloud size={16} /> {session ? session.user.email : "Cloud saves"}</button></div>
         <div id="home" className={`start-layout ${mode === "new" ? "start-layout-setup" : ""}`}>
           <div className="start-copy"><div className="live-pill"><span /> A CLUB IS BUILT EVERY DAY</div><h1>Football is a game.<br /><em>Building a club</em> is everything.</h1><p>Pick your ground. Build a squad. Put your name on a season that belongs to you.</p><div className="start-proof"><div><strong>{CLUB_OPTIONS.length.toLocaleString("en-GB")}</strong><span>clubs across the world</span></div><div><strong>{WORLD_PLAYER_COUNTRIES.length}</strong><span>countries · six continents</span></div><div><strong>∞</strong><span>seasons to build</span></div></div><div className="start-stadium-glow" /></div>
