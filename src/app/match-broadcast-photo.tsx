@@ -85,7 +85,7 @@ export default function MatchBroadcastPhoto({ club, draft, matchMinute, matchSpe
   speedRef.current = matchSpeed;
   playingRef.current = matchPlaying;
   const profile = getPhotoProfile(draft);
-  const playerSignature = matchPlayers.map((player) => `${player.id}:${player.x}:${player.z}:${player.team}:${player.style}:${player.mentality}:${player.pressingIntensity}:${player.defensiveLine}:${player.attackingWidth}:${player.defensiveCompactness}`).join("|");
+  const playerSignature = matchPlayers.map((player) => `${player.id}:${player.x}:${player.z}:${player.team}:${player.style}:${player.mentality}:${player.pressingIntensity}:${player.defensiveLine}:${player.passingTempo}:${player.attackingWidth}:${player.defensiveCompactness}:${JSON.stringify(player.tacticalPhasePlan)}`).join("|");
   const actionSignature = matchActions.map((action) => `${action.id}:${action.type}:${action.playerId}:${action.targetPlayerId}:${action.x}:${action.y}:${action.targetX}:${action.targetY}`).join("|");
   const imageSource = profile === "roofed" ? "/scenes/match-broadcast-v1.webp" : "/scenes/match-broadcast-lower-tier-v1.png";
   const stadiumLabelStyle = {
@@ -124,8 +124,10 @@ export default function MatchBroadcastPhoto({ club, draft, matchMinute, matchSpe
       mentality: player.mentality,
       pressingIntensity: player.pressingIntensity,
       defensiveLine: player.defensiveLine,
+      passingTempo: player.passingTempo,
       attackingWidth: player.attackingWidth,
       defensiveCompactness: player.defensiveCompactness,
+      tacticalPhasePlan: player.tacticalPhasePlan,
     }));
     const firstAction = actions[0];
     const priorSegmentSimulation = latestSimulationRef.current ?? undefined;
@@ -210,3 +212,4 @@ export default function MatchBroadcastPhoto({ club, draft, matchMinute, matchSpe
     <div className="match-broadcast-caption"><span>LIVE FROM</span><strong>{club.stadium.name}</strong><i>{matchMinute}′ · {Math.round(Math.max(0, Math.min(1, crowdFill)) * 100)}% ATTENDANCE</i></div>
   </div>;
 }
+
