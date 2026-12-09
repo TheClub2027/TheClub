@@ -5,6 +5,7 @@ import {
   type Career,
   type AIClubTactics,
   type FootballStyle,
+  type TacticalPhasePlan,
   type LiveMatchAction,
   type LeagueSeasonArchive,
   acceptSponsor,
@@ -145,6 +146,7 @@ import {
   getReadableClubLabel,
   getClubMatchStrength,
   getMatchFormationPoints,
+  getTacticalPressInterceptionChance,
   getMatchKickoffFormationPoints,
   assignMatchFormationSlots,
   getMatchShapeReadiness,
@@ -3166,6 +3168,35 @@ test("offside is decided from the ball, halfway line and second-last opponent in
   assert.equal(isOffsideAtPass(49, 45, [18, 58, 34], true), false, "a player in their own half cannot be offside");
   assert.equal(isOffsideAtPass(62, 66, [58, 56, 34], true), false, "a player behind the ball when it is played is onside");
   assert.equal(isOffsideAtPass(38, 45, [82, 42, 66], false), true, "the same law is mirrored when attacking toward the left goal");
+});
+
+test("pressing plans change the chance of winning a live pass", () => {
+  const chance = (
+    offBall: TacticalPhasePlan["offBall"],
+    transition: TacticalPhasePlan["transition"] = "Regroup",
+    nearestDefenderDistance = 6,
+    pressingIntensity = 80,
+    centrality = 0.5,
+    isGoalKickLike = false,
+  ) => getTacticalPressInterceptionChance({
+    plan: { onBall: "Patient build-up", transition, offBall },
+    pressingIntensity,
+    defensiveLine: 50,
+    defensiveCompactness: 55,
+    nearestDefenderDistance,
+    pressingQuality: 65,
+    centrality,
+    isGoalKickLike,
+  });
+
+  assert.ok(chance("High press") > chance("Mid block"), "a high press attempts more lane interceptions than a mid block");
+  assert.ok(chance("Mid block") > chance("Low block"), "a low block protects space instead of hunting every pass");
+  assert.ok(chance("Press on goal kicks", "Regroup", 6, 80, 0.5, true) > chance("Press on goal kicks", "Regroup", 6, 80, 0.5, false), "the goal-kick press focuses its pressure on the goalkeeper's first pass");
+  assert.ok(chance("Mid block", "Counter-press") > chance("Mid block", "Regroup"), "counter-press increases the immediate pressure attempt");
+  assert.ok(chance("High press", "Regroup", 6, 95) > chance("High press", "Regroup", 6, 35), "higher pressing intensity increases the chance of a turnover");
+  assert.ok(chance("High press", "Regroup", 5) > chance("High press", "Regroup", 22), "nearby defenders are more likely to affect the pass");
+  assert.ok(chance("Force play wide", "Regroup", 6, 80, 0.95) > chance("Force play wide", "Regroup", 6, 80, 0.05), "forcing wide makes central passing lanes harder to use");
+  assert.ok(chance("Protect the centre", "Regroup", 6, 80, 0.95) > chance("Protect the centre", "Regroup", 6, 80, 0.05), "protecting the centre directs pressure toward central lanes");
 });
 
 test("the defensive line tracks the ball in both directions and stays level", () => {
