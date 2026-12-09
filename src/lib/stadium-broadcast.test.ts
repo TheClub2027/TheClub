@@ -163,4 +163,15 @@ test("each on-ball instruction changes support movement in the live view", () =>
     "patient support, combinations, direct runs, press-breaking, flank overloads and early switches each produce distinct movement");
 });
 
+test("the defending goalkeeper reads the shot path and moves across the goalmouth", () => {
+  const keeper = { id: "away-keeper", clubId: "away", position: "GK" as const, attacksRight: false, baseX: 43, baseZ: 0, phase: 0.5 };
+  const shot = { clubId: "home", playerId: "striker", type: "shot" as const, x: 83, y: 32, targetX: 97, targetY: 28 };
+  const pass = { ...shot, type: "pass" as const, targetPlayerId: "receiver" };
+  const shotResponse = getBroadcastPlayerMotion(keeper, shot, 0.72);
+  const openPlayResponse = getBroadcastPlayerMotion(keeper, pass, 0.72);
 
+  assert.ok(shotResponse.x > 47, "the keeper closes the angle instead of staying eight metres off the goal line");
+  assert.ok(shotResponse.z < -3, "the keeper anticipates the ball crossing toward the near side of the goal");
+  assert.ok(Math.abs(shotResponse.z) > Math.abs(openPlayResponse.z) + 2, "a shot prompts a goalmouth reaction distinct from ordinary ball tracking");
+  assert.ok(shotResponse.x <= 48.5 && Math.abs(shotResponse.z) <= 5.4, "the response stays inside the goal area");
+});

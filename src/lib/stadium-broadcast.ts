@@ -188,10 +188,29 @@ export function getBroadcastPlayerMotion(
   } else if (player.position === "GK") {
     const ownGoalSide = player.attacksRight ? -1 : 1;
     const ownGoalBounds = ownGoalSide < 0 ? [-48.5, -38] as const : [38, 48.5] as const;
-    desired = {
-      x: clamp(base.x + (ball.x - base.x) * 0.075, ownGoalBounds[0], ownGoalBounds[1]),
-      z: clamp(base.z + (ball.z - base.z) * 0.24, -5.4, 5.4),
-    };
+    if (action.type === "shot") {
+      // Read the shot's path and get across the goal before it arrives. The
+      // keeper is still driven through the same acceleration-limited match
+      // simulation as every other player, so this is an attempted save rather
+      // than a teleport or a guaranteed outcome.
+      const shotEnd = worldPoint(action.targetX, action.targetY);
+      const goalLineX = ownGoalSide * 48.2;
+      const shotTravelX = shotEnd.x - source.x;
+      const goalLineProgress = Math.abs(shotTravelX) > 0.01
+        ? clamp((goalLineX - source.x) / shotTravelX, 0, 1)
+        : 1;
+      const predictedCrossingZ = source.z + (shotEnd.z - source.z) * goalLineProgress;
+      const reaction = smoothstep(progress, 0.12, 0.58);
+      desired = {
+        x: clamp(base.x + (goalLineX - base.x) * reaction, ownGoalBounds[0], ownGoalBounds[1]),
+        z: clamp(base.z + (clamp(predictedCrossingZ, -4.4, 4.4) - base.z) * reaction, -5.4, 5.4),
+      };
+    } else {
+      desired = {
+        x: clamp(base.x + (ball.x - base.x) * 0.075, ownGoalBounds[0], ownGoalBounds[1]),
+        z: clamp(base.z + (ball.z - base.z) * 0.24, -5.4, 5.4),
+      };
+    }
   } else {
     const distance = Math.hypot(ball.x - base.x, ball.z - base.z);
     const isGoalKickLike = action.type === "pass" && source.x * direction > 30;
