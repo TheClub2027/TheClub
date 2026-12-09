@@ -13,8 +13,8 @@ import type { Draft } from "./stadium-architect";
 import { addStadiumContext } from "./stadium-context";
 import type { LiveMatchAction, TacticalPhasePlan } from "@/lib/game";
 import { getStadiumBroadcastFrame } from "@/lib/stadium-broadcast";
-import { LIVE_MATCH_ACTION_SECONDS, LIVE_MATCH_SEQUENCE_SECONDS, LIVE_SIMULATION_STEP_SECONDS, createLiveSimulationState, interpolateLiveSimulation, stepLiveSimulation } from "@/lib/live-match-simulation";
-import type { LiveSimulationPlayer, LiveSimulationState } from "@/lib/live-match-simulation";
+import { LIVE_MATCH_ACTION_SECONDS, LIVE_MATCH_SEQUENCE_SECONDS, LIVE_SIMULATION_STEP_SECONDS, createLiveSimulationState, interpolateLiveSimulation, resumeLiveSimulationPlaybackClock, stepLiveSimulation } from "@/lib/live-match-simulation";
+import type { LiveSimulationPlaybackClock, LiveSimulationPlayer, LiveSimulationState } from "@/lib/live-match-simulation";
 
 export type MatchSceneMarker = { id: string; clubId: string; team: "home" | "away"; attacksRight: boolean; position: Position; role?: string; pace?: number; stamina?: number; condition?: number; style?: "Possession" | "High press" | "Counter attack"; mentality?: "Attacking" | "Balanced" | "Cautious"; pressingIntensity?: number; defensiveLine?: number; passingTempo?: number; tacticalPhasePlan?: TacticalPhasePlan; attackingWidth?: number; defensiveCompactness?: number; x: number; z: number; color: string; number: number; name: string };
 type Props = { club: Club; draft: Draft; selectedStand: StandSide | null; onSelectStand: (side: StandSide) => void; placementFacility: StadiumFacilityKey | null; onPlaceFacility: (key: StadiumFacilityKey, position: { x: number; z: number }) => void; mode?: "facilities" | "match"; matchMinute?: number; matchSpeed?: number; matchPlaying?: boolean; matchPlayers?: MatchSceneMarker[]; matchActions?: LiveMatchAction[]; crowdFill?: number };
@@ -29,6 +29,10 @@ const CAMERA: Record<ViewPreset, [number, number, number]> = {
   // This fallback keeps the match view aimed at the pitch while it initializes.
   Matchday: [0, 28, 38],
 };
+
+function getLiveActionSignature(actions: LiveMatchAction[]) {
+  return actions.map((action) => `${action.id}:${action.clubId}:${action.type}:${action.playerId}:${action.targetPlayerId}:${action.goalkeeperId}:${action.shotOutcome}:${action.x}:${action.y}:${action.targetX}:${action.targetY}`).join("|");
+}
 
 function StadiumSceneFallback({ club, draft, selectedStand, placementFacility, onSelectStand, onPlaceFacility, mode = "facilities", unavailable }: Props & { unavailable: boolean }) {
   const primary = club.colors?.[0] ?? "#315c49";
@@ -613,6 +617,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
   const matchSpeedRef = useRef(matchSpeed);
   const sequenceStartedAtRef = useRef(0);
   const latestMatchSimulationRef = useRef<LiveSimulationState | null>(null);
+  const playbackClockRef = useRef<LiveSimulationPlaybackClock | null>(null);
   const selectionIndicatorsRef = useRef<Partial<Record<StandSide, THREE.Object3D>>>({});
   selectedStandRef.current = selectedStand;
   selectStandRef.current = onSelectStand;
@@ -1089,8 +1094,11 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     }));
     const firstMatchAction = matchActionsRef.current[0];
     let simulationSequenceStart = sequenceStartedAtRef.current;
-    let simulationElapsed = 0;
-    let simulationRemainder = 0;
+    let simulationActionSignature = getLiveActionSignature(matchActionsRef.current);
+    const initialPlaybackClock = resumeLiveSimulationPlaybackClock(playbackClockRef.current, simulationActionSignature);
+    playbackClockRef.current = initialPlaybackClock;
+    let simulationElapsed = initialPlaybackClock.elapsed;
+    let simulationRemainder = initialPlaybackClock.remainder;
     const previousMatchSimulation = latestMatchSimulationRef.current ?? undefined;
     const startsWithRestart = firstMatchAction?.type === "kickoff" || firstMatchAction?.type === "corner" || firstMatchAction?.type === "throw-in" || firstMatchAction?.type === "free-kick";
     let liveSimulation = createLiveSimulationState(simulationPlayers, firstMatchAction ? { x: firstMatchAction.x, y: firstMatchAction.y } : undefined, previousMatchSimulation, startsWithRestart);
@@ -2639,6 +2647,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           simulationSequenceStart = sequenceStart;
           simulationElapsed = 0;
           simulationRemainder = 0;
+          simulationActionSignature = getLiveActionSignature(actions);
+          playbackClockRef.current = { actionSignature: simulationActionSignature, elapsed: 0, remainder: 0 };
           const firstAction = actions[0];
           const startsWithRestart = firstAction?.type === "kickoff" || firstAction?.type === "corner" || firstAction?.type === "throw-in" || firstAction?.type === "free-kick";
           liveSimulation = createLiveSimulationState(simulationPlayers, firstAction ? { x: firstAction.x, y: firstAction.y } : undefined, latestMatchSimulationRef.current ?? liveSimulation, startsWithRestart);
@@ -2657,6 +2667,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           previousLiveSimulation = liveSimulation;
           liveSimulation = stepLiveSimulation(liveSimulation, simulationPlayers, stepAction, stepActionProgress, LIVE_SIMULATION_STEP_SECONDS, stepSettle);
           latestMatchSimulationRef.current = liveSimulation;
+          playbackClockRef.current = { actionSignature: simulationActionSignature, elapsed: simulationElapsed, remainder: simulationRemainder };
         }
         const sequenceProgress = Math.min(1, simulationElapsed / LIVE_MATCH_ACTION_SECONDS);
         const actionIndex = actions.length ? Math.min(actions.length - 1, Math.floor(sequenceProgress * actions.length)) : -1;
