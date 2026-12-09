@@ -265,6 +265,27 @@ export function stepLiveSimulation(
     }
   }
 
+  // A saved shot is gathered only as it reaches the keeper, after the keeper
+  // has reacted through the same acceleration-limited movement as every player.
+  if (action?.type === "shot" && action.shotOutcome === "saved" && action.goalkeeperId && progress >= 0.76) {
+    const goalkeeper = nextPlayers[action.goalkeeperId];
+    const goalkeeperSource = players.find((player) => player.id === action.goalkeeperId);
+    if (goalkeeper && goalkeeperSource) {
+      const gather = smoothstep(progress, 0.76, 0.98);
+      const controlledPoint = { x: goalkeeper.x + (goalkeeperSource.attacksRight ? 0.34 : -0.34), z: goalkeeper.z };
+      ballTarget = {
+        x: ballTarget.x + (controlledPoint.x - ballTarget.x) * gather,
+        z: ballTarget.z + (controlledPoint.z - ballTarget.z) * gather,
+      };
+      ballHeight = 0.34;
+      ballMaxSpeed = Math.min(ballMaxSpeed, progress >= 0.94 ? 2.2 : 9);
+      if (progress >= 0.94) {
+        possessionPlayerId = goalkeeper.id;
+        possessionClubId = goalkeeper.clubId;
+      }
+    }
+  }
+
   const ballDesired = cappedVelocity(ballTarget.x - state.ball.x, ballTarget.z - state.ball.z, 9, ballMaxSpeed);
   const ballAcceleration = 92 * dt;
   const ballVx = approachVelocity(state.ball.vx, ballDesired.x, ballAcceleration);
