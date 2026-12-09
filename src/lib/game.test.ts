@@ -3357,7 +3357,7 @@ test("live tactical changes are saved to the match record and direct attacking p
   const left = applyLiveMatchTactics(opening, { attackingFocus: "Left" });
   const rightAdvanced = advanceManagedMatch(right);
   const leftAdvanced = advanceManagedMatch(left);
-  assert.ok(rightAdvanced.activeMatch?.playSequence.some((action) => action.clubId === career.clubId && action.description.includes("combines quickly with")), "the active match attempts the chosen on-ball instruction in its next passage");
+  assert.ok(rightAdvanced.activeMatch?.playSequence?.some((action) => action.clubId === career.clubId && action.description.includes("combines quickly with")), "the active match attempts the chosen on-ball instruction in its next passage");
   const meanLane = (actions: LiveMatchAction[]) => {
     const userActions = actions.filter((action) => action.clubId === career.clubId && action.type !== "shot");
     return userActions.reduce((sum, action) => sum + action.targetY, 0) / Math.max(1, userActions.length);
