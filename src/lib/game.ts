@@ -80,10 +80,10 @@ export type StadiumSiteSetting = "Dense terraces" | "Railway quarter" | "Watersi
 export type SponsorSlot = "shirt" | "stadium" | "boards" | "training" | "academy";
 export type ClubBadgeShape = "shield" | "roundel" | "diamond" | "crest" | "heater" | "hexagon" | "oval" | "arch" | "banner" | "lozenge";
 export type ClubBadgeField = "vertical" | "horizontal" | "diagonal" | "quartered" | "sash" | "chevron" | "hoops" | "saltire";
-export type ClubBadgeEmblem = "star" | "oak" | "tower" | "eagle" | "anchor" | "bridge" | "crown" | "ship" | "lighthouse" | "mountain" | "rose" | "wheel" | "flame" | "lion" | "stag" | "compass" | "mill" | "torch";
+export type ClubBadgeEmblem = "star" | "oak" | "tower" | "eagle" | "anchor" | "bridge" | "crown" | "ship" | "lighthouse" | "mountain" | "rose" | "wheel" | "flame" | "lion" | "stag" | "compass" | "mill" | "torch" | "falcon" | "horse" | "fox" | "boar" | "badger" | "ram" | "heron" | "cross" | "football" | "castle" | "fern" | "bell" | "key" | "crescent" | "pine" | "knot" | "river" | "phoenix";
 export const CLUB_BADGE_SHAPES: ClubBadgeShape[] = ["shield", "roundel", "diamond", "crest", "heater", "hexagon", "oval", "arch", "banner", "lozenge"];
 export const CLUB_BADGE_FIELDS: ClubBadgeField[] = ["vertical", "horizontal", "diagonal", "quartered", "sash", "chevron", "hoops", "saltire"];
-export const CLUB_BADGE_EMBLEMS: ClubBadgeEmblem[] = ["star", "oak", "tower", "eagle", "anchor", "bridge", "crown", "ship", "lighthouse", "mountain", "rose", "wheel", "flame", "lion", "stag", "compass", "mill", "torch"];
+export const CLUB_BADGE_EMBLEMS: ClubBadgeEmblem[] = ["star", "oak", "tower", "eagle", "anchor", "bridge", "crown", "ship", "lighthouse", "mountain", "rose", "wheel", "flame", "lion", "stag", "compass", "mill", "torch", "falcon", "horse", "fox", "boar", "badger", "ram", "heron", "cross", "football", "castle", "fern", "bell", "key", "crescent", "pine", "knot", "river", "phoenix"];
 export type ClubBadge = { shape: ClubBadgeShape; emblem: ClubBadgeEmblem; field?: ClubBadgeField; accent?: string; colors: [string, string]; foundingYear: number };
 export type SponsorContract = { id: string; company: string; slot: SponsorSlot; annual: number; yearsRemaining: number; signedSeason: number };
 export type SponsorOffer = { id: string; company: string; slot: SponsorSlot; annual: number; years: number; signingBonus: number };
@@ -15219,4 +15219,5 @@ export function getPlayerTrainingSummary(player: Player) {
   };
 }
 export const ROOF_OPTIONS: Roof[] = ["Open sky", "Flat canopy", "Cantilever", "Continuous bowl"];
+
 

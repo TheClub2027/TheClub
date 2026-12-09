@@ -387,6 +387,24 @@ function ClubBadgeEmblemArt({ emblem, metal, ink, accent }: { emblem: ClubBadge[
     case "compass": return <g fill={metal} stroke={ink} strokeWidth="2" strokeLinejoin="round"><circle cx="64" cy="54" r="29" fill="none" stroke={metal} strokeWidth="3"/><path d="m64 25 8 29-8 29-8-29z"/><path d="m35 54 29-7 29 7-29 7z" fill={accent}/><circle cx="64" cy="54" r="5" fill={ink}/></g>;
     case "mill": return <g fill="none" stroke={metal} strokeWidth="4" strokeLinejoin="round"><path d="M47 78V56h34v22M43 53h42L64 36z" fill={accent}/><circle cx="64" cy="35" r="5" fill={metal}/><path d="M64 35 41 22m23 13 23-13M64 35l-2-25m2 25 2 26"/><path d="M51 64h8v14m10-14h8v14" strokeWidth="2"/></g>;
     case "torch": return <g fill={metal} stroke={ink} strokeWidth="2" strokeLinejoin="round"><path d="M64 25c12 12 14 21 0 29-14-8-12-17 0-29z" fill={accent}/><path d="M56 54h16l-3 24H59zM51 80h26v7H51z"/><path d="M64 59v16" stroke={accent} strokeWidth="3"/></g>;
+    case "falcon": return <g fill={metal} stroke={ink} strokeWidth="2" strokeLinejoin="round"><path d="M18 39 45 45 60 30l4 15 12-15 7 17 29-10-17 25-22 6-10 13-11-13-22-6z"/><path d="m71 48 15 2-11 10-9-2z" fill={accent}/><circle cx="70" cy="49" r="2.6" fill={ink}/></g>;
+    case "horse": return <g fill={metal} stroke={ink} strokeWidth="2" strokeLinejoin="round"><path d="m42 83 3-19-12-16 11-21 18 8 16-7 12 13-10 13-2 29-11 5-2-25-11 3-2 21z"/><path d="m38 31-8-14 19 6m29 5 8-15 3 20" fill={accent}/><circle cx="76" cy="43" r="2.5" fill={ink}/><path d="m82 61 12 5-12 4" fill="none" stroke={accent} strokeWidth="3"/></g>;
+    case "fox": return <g fill={metal} stroke={ink} strokeWidth="2" strokeLinejoin="round"><path d="m30 32 24 8 10-8 10 8 24-8-7 34-27 21-27-21z"/><path d="m34 36 16 7-10 12zm60 0-16 7 10 12z" fill={accent}/><path d="m53 62 11-6 11 6-11 12z" fill={ink}/><circle cx="51" cy="55" r="2.5" fill={ink}/><circle cx="77" cy="55" r="2.5" fill={ink}/></g>;
+    case "boar": return <g fill={metal} stroke={ink} strokeWidth="2" strokeLinejoin="round"><path d="M31 43 42 31l15 4 8-8 8 8 15-4 11 12-6 24-19 16H49L30 67z"/><path d="m32 44-12-10 4 25m72-15 12-10-4 25" fill={accent}/><path d="M49 59q15-9 30 0v15q-15 11-30 0z" fill={accent}/><circle cx="48" cy="49" r="2.4" fill={ink}/><circle cx="80" cy="49" r="2.4" fill={ink}/></g>;
+    case "badger": return <g fill={metal} stroke={ink} strokeWidth="2" strokeLinejoin="round"><path d="M28 47q10-18 36-18t36 18l-9 28q-10 12-27 12T37 75z"/><path d="M53 34h22l-5 31-6 13-7-13z" fill={accent}/><path d="M30 51 16 45l8 18m80-12 8-6-5 19" fill={metal}/><circle cx="47" cy="58" r="2.5" fill={ink}/><circle cx="81" cy="58" r="2.5" fill={ink}/><path d="M60 73h8" stroke={ink} strokeWidth="3"/></g>;
+    case "ram": return <g fill="none" stroke={metal} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"><path d="M46 54q-22 1-19-17 4-18 20-7l9 14m26 10q22 1 19-17-4-18-20-7l-9 14"/><path d="M51 42q-10-16 4-23m22 23q10-16-4-23"/><path d="M48 52q0 27 16 34 16-7 16-34M55 62l9 7 9-7"/><circle cx="56" cy="56" r="2" fill={accent}/><circle cx="72" cy="56" r="2" fill={accent}/></g>;
+    case "heron": return <g fill="none" stroke={metal} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><path d="M35 82h56M47 78q8-20 4-35-3-11 8-19 3 18 14 20 13 2 7 17l-7 17m-13-37q-9-7-15-16m15 16 13-11"/><path d="m70 49 25-5-20 12" fill={accent} stroke={accent}/><path d="m57 79-8 10m28-10 7 10"/></g>;
+    case "cross": return <g fill={metal} stroke={ink} strokeWidth="2"><path d="M55 24h18v20h20v18H73v29H55V62H35V44h20z"/><path d="M64 28v57M39 53h50" stroke={accent} strokeWidth="2.5"/></g>;
+    case "football": return <g fill={metal} stroke={ink} strokeWidth="2.5" strokeLinejoin="round"><circle cx="64" cy="55" r="31"/><path d="m64 38 13 9-5 15H56l-5-15zm0-14 12 4 3 11m16 1-8 9m-2 22-12-2m-27 1-2-16m-9-18 13 4m8 30 8-10m16-24-9 2" fill={accent}/><path d="m64 38 13 9-5 15H56l-5-15z" fill={ink}/></g>;
+    case "castle": return <g fill={metal} stroke={ink} strokeWidth="2" strokeLinejoin="round"><path d="M31 82V49h12V34h15v15h12V34h15v15h12v33z"/><path d="M24 84h80v7H24zM52 65h24v17H52z" fill={accent}/><path d="M37 57h7v9h-7zm46 0h7v9h-7z" fill={ink}/><path d="M60 27h8v8h-8z" fill={accent}/></g>;
+    case "fern": return <g fill="none" stroke={metal} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M64 87V28m0 52q-18-5-28-19m28 10q17-6 27-21M64 61Q48 58 41 44m23 6q14-5 20-18M64 42q-10-5-13-15m13 8q10-5 14-13"/><path d="M64 87q-10-10-24-8m24 8q11-10 24-8" stroke={accent}/></g>;
+    case "bell": return <g fill={metal} stroke={ink} strokeWidth="2" strokeLinejoin="round"><path d="M39 70q8-10 8-29 2-18 17-18t17 18q0 19 8 29l8 7H31z"/><path d="M27 81h74v7H27z" fill={accent}/><circle cx="64" cy="90" r="5" fill={accent}/><path d="M59 22q5-8 10 0" fill="none" stroke={accent} strokeWidth="3"/></g>;
+    case "key": return <g fill="none" stroke={metal} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round"><circle cx="45" cy="52" r="17"/><path d="m59 64 35 26m-12-9 8-9m-17 2 8-9"/><circle cx="45" cy="52" r="6" fill={accent} stroke={accent}/></g>;
+    case "crescent": return <g fill={metal} stroke={ink} strokeWidth="2" strokeLinejoin="round"><path d="M78 22q-34 5-35 33 0 30 33 37-21 17-43 1-24-17-13-46 11-30 58-25z"/><circle cx="87" cy="39" r="4" fill={accent} stroke="none"/><circle cx="98" cy="59" r="2.8" fill={accent} stroke="none"/></g>;
+    case "pine": return <g fill={metal} stroke={ink} strokeWidth="2" strokeLinejoin="round"><path d="m64 18 16 24H70l18 24H74l19 22H35l19-22H40l18-24H48z"/><path d="M59 71h10v20H59z" fill={accent}/><path d="M64 25 54 43h10L51 63h13L46 82h18" fill="none" stroke={accent} strokeWidth="2.5"/></g>;
+    case "knot": return <g fill="none" stroke={metal} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"><path d="M39 36h50v38H39zM39 55h50m-25-19v38"/><path d="M39 36q25 0 25 19t25 19M89 36Q64 36 64 55t-25 19" stroke={accent} strokeWidth="3"/><circle cx="64" cy="55" r="6" fill={metal} stroke={ink}/></g>;
+    case "river": return <g fill="none" stroke={metal} strokeWidth="6" strokeLinecap="round"><path d="M32 38q16-12 32 0t32 0m-64 17q16-12 32 0t32 0m-64 17q16-12 32 0t32 0"/><path d="M64 23v57" stroke={accent} strokeWidth="3"/><path d="m54 69 10 13 10-13" stroke={accent} strokeWidth="3"/></g>;
+    case "phoenix": return <g fill={metal} stroke={ink} strokeWidth="2" strokeLinejoin="round"><path d="M64 82q-21-15-7-37-1 15 8 18 11-12 7-35 27 25 15 50l14-6-17 24H44L27 72l15 8-13-26 25 16-8-24z"/><path d="M64 44q8 15 0 31-8-9-8-17" fill={accent}/><path d="M39 87h50" fill="none" stroke={accent} strokeWidth="3"/></g>;
     default: return <g fill={metal} stroke={ink} strokeWidth="1.5"><path d="m64 25 8 17 19 3-14 13 4 19-17-9-17 9 4-19-14-13 19-3z"/><circle cx="64" cy="54" r="5" fill={accent}/></g>;
   }
 }
@@ -3610,13 +3628,13 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
     </defs>
     {showShorts && <g transform={`translate(0 ${shirtHeight - 300})`}>
     <ellipse cx="100" cy="375" rx="43" ry="3.5" fill="#010609" opacity=".3" />
+    <image href={shortsSource} x={shortsX} y={shortsY} width={shortsWidth} height={shortsHeight} preserveAspectRatio="none" filter={"url(#" + id + "-shorts-recolor)"} />
     <g className="kit-socks" stroke={trim} strokeLinecap="round" strokeLinejoin="round">
       <path d="M63 315q11 5 25 0l-2 31q-1 8-7 13l-1 15q-1 4-6 4h-8q-5-1-3-6l4-17q4-5 3-12z" fill={`url(#${id}-socks-shade)`} stroke="#0c1720" strokeWidth="1.2" />
       <path d="M112 315q13 5 25 0l-5 28q-1 7 4 13l4 17q2 5-3 6h-8q-5 0-6-4l-1-15q-6-5-7-13z" fill={`url(#${id}-socks-shade)`} stroke="#0c1720" strokeWidth="1.2" />
       <path d="M64 322q12 4 24 0m24 0q13 4 24 0" fill="none" strokeWidth="3" />
       <path d="M67 329v10m4-9v11m12-12v10m30-10v10m5-10v10m13-11v10" fill="none" stroke="#ffffff" strokeOpacity=".22" strokeWidth=".8" />
     </g>
-    <image href={shortsSource} x={shortsX} y={shortsY} width={shortsWidth} height={shortsHeight} preserveAspectRatio="none" filter={"url(#" + id + "-shorts-recolor)"} />
     </g>}
     <image href={source} x={shirtX} y={shirtY} width={shirtWidth} height={shirtHeight} preserveAspectRatio="none" filter={"url(#" + id + "-recolor)"} />
       <g transform="translate(0 5) scale(1 1.08)" mask={"url(#" + id + "-silhouette)"} opacity=".25">{patternOverlay}</g>
@@ -3845,5 +3863,6 @@ function handleCareerNavigation(setView: (view: View) => void) {
     return () => document.removeEventListener("the-club-view", listener);
   }, [setView]);
 }
+
 
 

@@ -1199,4 +1199,11 @@ Verification: `pnpm typecheck`, `pnpm exec tsx scripts/audit-club-names.ts`, and
 
 The first-career landing page now uses the existing stadium broadcast artwork as its hero, with a compact navigation, clear manager/owner entry points and feature cards for stadium building, match tactics, the world and ownership. The landing page can scroll to its feature section, while the club selection flow keeps its separate one-screen layout. The feature grid and hero reflow for phones.
 
-Verification: `pnpm typecheck` and CRLF-aware `git diff --check` passed. The local development server could not be reached from the in-app browser, so a preview browser review remains outstanding; the existing preview still needs a fresh deployment to include this landing page increment.
+Verification: `pnpm typecheck`, production `pnpm build` and CRLF-aware `git diff --check` passed. The Vercel preview at `https://the-club-4ezsbcctv-the-club5.vercel.app/` was checked in the browser; the stadium image renders behind the landing content on desktop. Phone-width acceptance remains part of the next visual pass.
+
+## 9 December continuation — clearer stadium planning, kit socks and badge variety
+
+The stand design library now puts its plan price, capacity change and board-submission action beside the stand choices, instead of making the manager scroll to the bottom of the long controls. Its instructions explain the side selection and tier controls. Kit socks render above the shorts artwork so they remain visible. The generated badge catalogue has 36 heraldic motifs across its 10 shapes, 8 field treatments and 10 accent colours, giving the 5,652 seeded clubs more visible combinations.
+
+Verification: `pnpm typecheck` and production `pnpm build` passed. The seeded club audit found 5,652 clubs across 200 countries with no duplicate names, numeric names, overlong names or missing city anchors; Grimsby is `Grimsby Mariners`. A fresh Vercel preview and phone-width browser review are still required before visual acceptance.
+
