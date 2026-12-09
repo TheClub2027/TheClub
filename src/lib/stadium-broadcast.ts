@@ -31,6 +31,7 @@ export type BroadcastPlayerMotion = {
   defensiveCompactness?: number;
   passingTempo?: number;
   tacticalPhasePlan?: TacticalPhasePlan;
+  pressingRole?: "primary" | "cover" | "hold";
   role?: string;
 };
 
@@ -237,7 +238,12 @@ export function getBroadcastPlayerMotion(
             : transitionPlan === "Hold shape" ? 0.68
               : transitionPlan === "Release quickly" ? 0.9 : 1.12
       : 1;
-    const press = pressWindow * pressIntensity * rolePress * stylePressScale * instructionPressScale * transitionPressBoost;
+    // A press is coordinated: one player closes the carrier, nearby teammates screen
+    // the next pass, and everyone else protects the block instead of crowding the ball.
+    const pressingRoleScale = player.pressingRole === "primary" ? 1.35
+      : player.pressingRole === "cover" ? 0.52
+        : player.pressingRole === "hold" ? 0.04 : 1;
+    const press = pressWindow * pressIntensity * rolePress * stylePressScale * instructionPressScale * transitionPressBoost * pressingRoleScale;
     const styleLineBias = player.style === "Counter attack" ? -4 : player.style === "High press" ? 1.5 : 0;
     const instructionLineBias = offBall === "High press" ? 5 : offBall === "Low block" ? -8.5 : offBall === "Press on goal kicks" && isGoalKickLike ? 3.5 : 0;
     const transitionLineBias = transition === "defending"
@@ -274,7 +280,9 @@ export function getBroadcastPlayerMotion(
     // Pressing instructions affect pursuit distance, not only commentary.
     // Lower intensity and a low block leave the opponent room; a press steps
     // the front line out and brings midfield support behind it.
-    const chase = pressWindow * pressIntensity * instructionChase * transitionChase
+    // The first presser steps in; cover players screen passing lanes while
+    // the rest of the team retain their spacing.
+    const chase = pressWindow * pressIntensity * instructionChase * transitionChase * pressingRoleScale
       * (player.position === "FWD" ? 0.76 : player.position === "MID" ? 0.64 : 0.34);
     const follow = clamp((roleFollow + press * 0.22 + chase) * transitionFollowScale, 0, 0.82);
     const forceWideCentrality = clamp(1 - Math.abs(ball.z) / 19, 0, 1);
