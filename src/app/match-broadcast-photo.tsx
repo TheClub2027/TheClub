@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import type { Club, LiveMatchAction } from "@/lib/game";
-import { LIVE_MATCH_ACTION_SECONDS, LIVE_MATCH_SEQUENCE_SECONDS, LIVE_SIMULATION_STEP_SECONDS, createLiveSimulationState, interpolateLiveSimulation, stepLiveSimulation } from "@/lib/live-match-simulation";
-import type { LiveSimulationPlayer, LiveSimulationState } from "@/lib/live-match-simulation";
+import { LIVE_MATCH_ACTION_SECONDS, LIVE_MATCH_SEQUENCE_SECONDS, LIVE_SIMULATION_STEP_SECONDS, createLiveSimulationState, interpolateLiveSimulation, resumeLiveSimulationPlaybackClock, stepLiveSimulation } from "@/lib/live-match-simulation";
+import type { LiveSimulationPlaybackClock, LiveSimulationPlayer, LiveSimulationState } from "@/lib/live-match-simulation";
 import type { Draft } from "./stadium-architect";
 import type { MatchSceneMarker } from "./stadium-scene";
 
@@ -75,6 +75,7 @@ export default function MatchBroadcastPhoto({ club, draft, matchMinute, matchSpe
   const playerRefs = useRef(new Map<string, HTMLDivElement>());
   const ballRef = useRef<HTMLSpanElement>(null);
   const latestSimulationRef = useRef<LiveSimulationState | null>(null);
+  const playbackClockRef = useRef<LiveSimulationPlaybackClock | null>(null);
   const playersRef = useRef(matchPlayers);
   const actionsRef = useRef(matchActions);
   const speedRef = useRef(matchSpeed);
@@ -132,11 +133,13 @@ export default function MatchBroadcastPhoto({ club, draft, matchMinute, matchSpe
     const firstAction = actions[0];
     const priorSegmentSimulation = latestSimulationRef.current ?? undefined;
     const startsWithRestart = firstAction?.type === "kickoff" || firstAction?.type === "corner" || firstAction?.type === "throw-in" || firstAction?.type === "free-kick";
+    const playbackClock = resumeLiveSimulationPlaybackClock(playbackClockRef.current, actionSignature);
+    playbackClockRef.current = playbackClock;
     let simulation = createLiveSimulationState(simulationPlayers, firstAction ? { x: firstAction.x, y: firstAction.y } : undefined, priorSegmentSimulation, startsWithRestart);
     latestSimulationRef.current = simulation;
     let previousSimulation: LiveSimulationState = simulation;
-    let elapsed = 0;
-    let remainder = 0;
+    let elapsed = playbackClock.elapsed;
+    let remainder = playbackClock.remainder;
     let lastFrame = performance.now();
     let animationFrame = 0;
     let lastDomUpdate = 0;
@@ -160,6 +163,7 @@ export default function MatchBroadcastPhoto({ club, draft, matchMinute, matchSpe
         previousSimulation = simulation;
         simulation = stepLiveSimulation(simulation, simulationPlayers, action, actionProgress, LIVE_SIMULATION_STEP_SECONDS, smoothstep(elapsed, LIVE_MATCH_ACTION_SECONDS, LIVE_MATCH_SEQUENCE_SECONDS));
         latestSimulationRef.current = simulation;
+        playbackClockRef.current = { actionSignature, elapsed, remainder };
       }
 
       if (now - lastDomUpdate < 26) return;
