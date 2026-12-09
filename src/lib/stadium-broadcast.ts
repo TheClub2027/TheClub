@@ -94,9 +94,12 @@ export function getBroadcastPlayerMotion(
         : onBall === "Play through the press" ? 1.16
           : onBall === "Overload the flanks" ? 1.04 : 0.96;
   const transitionRunScale = transition === "attacking"
-    ? transitionPlan === "Counter-attack" ? 1.48
-      : transitionPlan === "Release quickly" ? 1.3
-        : transitionPlan === "Secure possession" ? 0.62 : 1
+    ? transitionPlan === "Counter-press" ? 1.1
+      : transitionPlan === "Counter-attack" ? 1.48
+        : transitionPlan === "Regroup" ? 0.84
+          : transitionPlan === "Hold shape" ? 0.68
+            : transitionPlan === "Release quickly" ? 1.3
+              : 0.62
     : 1;
   const laneExpansion = base.z * (widthScale - 1) * (wideRole ? 1 : player.position === "FWD" ? 0.72 : 0.42);
   const ball = {
@@ -169,7 +172,9 @@ export function getBroadcastPlayerMotion(
               : onBall === "Switch play early" ? 0.12 : 0.045;
       const transitionSupport = transition === "attacking"
         ? transitionPlan === "Secure possession" ? 0.28
-          : transitionPlan === "Counter-attack" || transitionPlan === "Release quickly" ? -0.08 : 0.04
+          : transitionPlan === "Counter-attack" || transitionPlan === "Release quickly" ? -0.08
+            : transitionPlan === "Hold shape" ? 0.16
+              : transitionPlan === "Regroup" ? 0.1 : 0.04
         : 0;
       const supportWeight = action.type !== "shot"
         ? clamp((32 - supportDistance) / 32, 0, 1) * clamp(supportBase + transitionSupport, 0, 0.4)
@@ -204,14 +209,32 @@ export function getBroadcastPlayerMotion(
         : offBall === "Press on goal kicks" ? (isGoalKickLike ? 1.5 : 0.32)
           : offBall === "Protect the centre" ? 0.76
             : 0.96;
-    const transitionPressBoost = transition === "defending" && transitionPlan === "Counter-press" ? 1.65
-      : transition === "defending" && (transitionPlan === "Regroup" || transitionPlan === "Hold shape") ? 0.52 : 1;
+    const transitionPressBoost = transition === "defending"
+      ? transitionPlan === "Counter-press" ? 1.65
+        : transitionPlan === "Counter-attack" ? 0.72
+          : transitionPlan === "Regroup" ? 0.42
+            : transitionPlan === "Hold shape" ? 0.68
+              : transitionPlan === "Release quickly" ? 0.9 : 1.12
+      : 1;
     const press = pressWindow * pressIntensity * rolePress * stylePressScale * instructionPressScale * transitionPressBoost;
     const styleLineBias = player.style === "Counter attack" ? -2.5 : player.style === "High press" ? 1.5 : 0;
     const instructionLineBias = offBall === "High press" ? 4.5 : offBall === "Low block" ? -5.5 : offBall === "Press on goal kicks" && isGoalKickLike ? 3.5 : 0;
-    const transitionLineBias = transition === "defending" && (transitionPlan === "Regroup" || transitionPlan === "Hold shape") ? -2 : 0;
+    const transitionLineBias = transition === "defending"
+      ? transitionPlan === "Counter-press" ? 1
+        : transitionPlan === "Counter-attack" ? -1.5
+          : transitionPlan === "Regroup" ? -3.5
+            : transitionPlan === "Hold shape" ? 0
+              : transitionPlan === "Release quickly" ? 0.5 : -0.5
+      : 0;
     const lineAdvance = (defensiveLine - 50) * 0.14 + styleLineBias + instructionLineBias + transitionLineBias;
-    const follow = (player.position === "DEF" ? 0.2 : player.position === "MID" ? 0.16 : player.position === "FWD" ? 0.08 : 0.035) + press * 0.27;
+    const transitionFollowScale = transition === "defending"
+      ? transitionPlan === "Counter-press" ? 1.12
+        : transitionPlan === "Counter-attack" ? 0.82
+          : transitionPlan === "Regroup" ? 0.68
+            : transitionPlan === "Hold shape" ? 0.48
+              : transitionPlan === "Release quickly" ? 0.92 : 0.76
+      : 1;
+    const follow = ((player.position === "DEF" ? 0.2 : player.position === "MID" ? 0.16 : player.position === "FWD" ? 0.08 : 0.035) + press * 0.27) * transitionFollowScale;
     const forceWideCentrality = clamp(1 - Math.abs(ball.z) / 19, 0, 1);
     const lateralFollow = (0.16 + compactness * 0.28) + press * 0.09
       + (offBall === "Force play wide" ? -0.085 * forceWideCentrality : 0);
@@ -279,4 +302,5 @@ export function getStadiumBroadcastFrame({
 }
 
 import type { TacticalPhasePlan } from "./game";
+
 
