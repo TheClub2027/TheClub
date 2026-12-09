@@ -105,11 +105,12 @@ export function stepLiveSimulation(
   if (dt === 0) return state;
   const progress = clamp(actionProgress, 0, 1);
   const newAction = action?.playerId && action.id !== state.activeActionId;
+  const isKickoff = action?.type === "kickoff";
   const isRestart = action?.type === "corner" || action?.type === "throw-in" || action?.type === "free-kick";
   // The ball is dead between passages. A restart deliberately begins from the
   // marked touchline/foul location instead of continuing a previous move.
   const actionStart = newAction
-    ? isRestart && action ? broadcastPitchPoint(action.x, action.y) : { x: state.ball.x, z: state.ball.z }
+    ? (isRestart || isKickoff) && action ? broadcastPitchPoint(action.x, action.y) : { x: state.ball.x, z: state.ball.z }
     : state.actionStart;
   const nextPlayers: Record<string, LiveSimulationPlayerState> = {};
 
@@ -200,14 +201,14 @@ export function stepLiveSimulation(
         z: actionStart.z + (endpoint.z - actionStart.z) * travel + normalZ * curve,
       };
       ballMaxSpeed = action.type === "shot" ? 39 : action.type === "corner" ? 26 : action.type === "throw-in" ? 18 : action.type === "free-kick" ? 30 : pathLength > 20 ? 23 : 17;
-      const clippedPass = action.type === "pass" && pathLength > 18 && ((identitySeed >>> 1) & 1) === 1;
+      const clippedPass = (action.type === "pass" || isKickoff) && pathLength > 18 && ((identitySeed >>> 1) & 1) === 1;
       const lift = action.type === "shot" ? 0.48 + ((identitySeed >>> 1) % 5) * 0.11
         : action.type === "corner" ? 1.25 + ((identitySeed >>> 1) % 5) * 0.12
           : action.type === "throw-in" ? 0.9 + ((identitySeed >>> 1) % 4) * 0.12
             : action.type === "free-kick" ? 0.58 + ((identitySeed >>> 1) % 5) * 0.12
               : clippedPass ? 0.3 + ((identitySeed >>> 1) % 3) * 0.08 : 0.055;
       ballHeight = 0.2 + Math.sin(Math.PI * curveProgress) * lift;
-      if ((action.type === "pass" || isRestart) && progress >= 0.92 && action.targetPlayerId) {
+      if ((action.type === "pass" || isKickoff || isRestart) && progress >= 0.92 && action.targetPlayerId) {
         possessionPlayerId = action.targetPlayerId;
         possessionClubId = action.clubId;
       }

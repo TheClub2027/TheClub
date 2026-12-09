@@ -6,18 +6,9 @@ import {
   getClub,
   getMatchdaySubstitutionOptions,
   getNextFixture,
-  getSecondHalfDirectiveEffects,
   validateMatchdayManagementPlan,
 } from "@/lib/game";
-import type { Career, MatchdayManagementPlan, MatchdaySubstitution, SecondHalfDirective } from "@/lib/game";
-
-const DIRECTIVES: { value: SecondHalfDirective; detail: string }[] = [
-  { value: "Balanced", detail: "Keep the current approach and manage the game." },
-  { value: "Raise the press", detail: "Ask the team to press higher after the break." },
-  { value: "Protect the lead", detail: "Drop the line and make the centre harder to play through." },
-  { value: "Overload the wings", detail: "Stretch their defence and attack the wide areas." },
-  { value: "Keep possession", detail: "Slow the match down with safer circulation." },
-];
+import type { Career, MatchdayManagementPlan, MatchdaySubstitution } from "@/lib/game";
 
 type Props = {
   career: Career;
@@ -27,13 +18,12 @@ type Props = {
 
 export default function MatchdayManagementModal({ career, onClose, onConfirm }: Props) {
   const [substitutions, setSubstitutions] = useState<MatchdaySubstitution[]>([]);
-  const [directive, setDirective] = useState<SecondHalfDirective>("Balanced");
   const [teamTalk, setTeamTalk] = useState<NonNullable<Career["teamTalk"]>>(career.teamTalk ?? "Encouraging");
   const [message, setMessage] = useState("");
   const fixture = getNextFixture(career);
   const options = useMemo(() => getMatchdaySubstitutionOptions(career), [career]);
   const opponent = fixture ? getClub(career, fixture.homeClubId === career.clubId ? fixture.awayClubId : fixture.homeClubId) : null;
-  const plan: MatchdayManagementPlan = { substitutions, secondHalfDirective: directive, teamTalk };
+  const plan: MatchdayManagementPlan = { substitutions, secondHalfDirective: "Balanced", teamTalk };
   const availableOutgoing = options.starting.filter((player) => !substitutions.some((entry) => entry.playerOffId === player.id));
   const availableIncoming = options.bench.filter((player) => !substitutions.some((entry) => entry.playerOnId === player.id));
   const completedWindows = new Set(substitutions.map((item) => item.minute)).size;
@@ -89,18 +79,6 @@ export default function MatchdayManagementModal({ career, onClose, onConfirm }: 
       </div>
 
       <div className="matchday-form-section">
-        <div className="matchday-section-heading"><div><p className="eyebrow">SECOND HALF</p><strong>Half-time instruction</strong></div><span>Applied to your team</span></div>
-        <div className="matchday-directive-grid">{DIRECTIVES.map((option) => {
-          const effects = getSecondHalfDirectiveEffects(career, option.value);
-          return <button type="button" key={option.value} className={`matchday-directive ${directive === option.value ? "selected" : ""}`} aria-pressed={directive === option.value} onClick={() => { setDirective(option.value); setMessage(""); }}>
-            <strong>{option.value}</strong>
-            <small>{option.detail}</small>
-            <small className="matchday-directive-effect">Team impact · attack {effects.attack > 0 ? "+" : ""}{effects.attack.toFixed(1)} · defence {effects.defence > 0 ? "+" : ""}{effects.defence.toFixed(1)}</small>
-          </button>;
-        })}</div>
-      </div>
-
-      <div className="matchday-form-section">
         <div className="matchday-section-heading"><div><p className="eyebrow">SUBSTITUTIONS</p><strong>Plan up to five changes</strong></div><span>{substitutions.length} / 5 · three windows</span></div>
         <p className="matchday-help">Choose a like-for-like player from the squad. Changes affect who is on the pitch, recorded minutes, and the match timeline.</p>
         {substitutions.length ? <div className="matchday-substitution-list">{substitutions.map((substitution, index) => {
@@ -115,7 +93,7 @@ export default function MatchdayManagementModal({ career, onClose, onConfirm }: 
             <label className="matchday-minute"><span>MINUTE</span><select value={substitution.minute} onChange={(event) => { const minute = Number(event.target.value) as MatchdaySubstitution["minute"]; const usedElsewhere = substitutions.some((item, itemIndex) => itemIndex !== index && item.minute === minute); if (!usedElsewhere || substitutions.some((item, itemIndex) => itemIndex !== index && item.minute === substitution.minute)) updateSubstitution(index, { minute }); }}><option value={45}>45′</option><option value={60}>60′</option><option value={75}>75′</option></select></label>
             <button className="matchday-remove" type="button" aria-label={`Remove substitution ${index + 1}`} onClick={() => setSubstitutions((current) => current.filter((_, itemIndex) => itemIndex !== index))}><X size={15} /></button>
           </div>;
-        })}</div> : <div className="matchday-empty-subs">No planned substitutions. You can still set a half-time instruction.</div>}
+        })}</div> : <div className="matchday-empty-subs">No planned substitutions. Your second-half plan and team talk are set during the half-time break.</div>}
         <button className="matchday-add-sub" type="button" disabled={!canAddSubstitution} onClick={addSubstitution}><Plus size={15} /> Add substitution</button>
         {message && <p className="form-message matchday-error" role="alert">{message}</p>}
       </div>

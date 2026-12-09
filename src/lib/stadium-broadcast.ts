@@ -37,7 +37,7 @@ export type BroadcastActionMotion = {
   clubId: string;
   playerId: string;
   targetPlayerId?: string;
-  type: "pass" | "carry" | "shot" | "corner" | "throw-in" | "free-kick";
+  type: "kickoff" | "pass" | "carry" | "shot" | "corner" | "throw-in" | "free-kick";
   x: number;
   y: number;
   targetX: number;
@@ -123,7 +123,7 @@ export function getBroadcastPlayerMotion(
         x: source.x + (target.x - source.x) * carrierProgress,
         z: source.z + (target.z - source.z) * carrierProgress,
       };
-    } else if (player.id === action.targetPlayerId && action.type === "pass") {
+    } else if (player.id === action.targetPlayerId && (action.type === "pass" || action.type === "kickoff")) {
       const receiving = smoothstep(progress, 0.08, 0.9);
       desired = {
         // The pass target already accounts for the receiver's forward run.

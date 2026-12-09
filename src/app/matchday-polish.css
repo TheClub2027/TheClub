@@ -754,3 +754,76 @@
   .live-match-control-row .live-match-footer-actions .button { padding-inline: 5px !important; font-size: 7px !important; }
   .live-match-info-tabs button { font-size: 9px !important; }
 }
+
+/* Mobile match centre: keep the saved-ground camera unobstructed, then place
+   match information in a compact drawer beneath the pitch. */
+@media (max-width: 760px) {
+  .live-match-content {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, 1fr) auto !important;
+    grid-template-areas: "centre" "rail" !important;
+    align-content: stretch !important;
+    gap: 4px !important;
+    overflow: hidden !important;
+  }
+  .live-match-pitch-panel {
+    grid-area: centre !important;
+    min-height: 0 !important;
+    grid-template-rows: minmax(0, 1fr) 48px 48px !important;
+  }
+  .live-match-sidebar {
+    position: relative !important;
+    inset: auto !important;
+    z-index: 2 !important;
+    grid-area: rail !important;
+    width: 100% !important;
+    max-height: 40px !important;
+    min-height: 0 !important;
+    grid-template-rows: auto minmax(0, 1fr) !important;
+    border: 1px solid #354b62 !important;
+    background: #0b1725 !important;
+    box-shadow: none !important;
+    transition: max-height 180ms ease !important;
+  }
+  .live-match-sidebar.is-open { max-height: min(31dvh, 245px) !important; }
+  .live-match-info-tabs {
+    display: flex !important;
+    min-width: 0 !important;
+    overflow-x: auto !important;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+  .live-match-info-tabs button,
+  .live-match-info-tabs button:nth-child(n) {
+    flex: 0 0 auto !important;
+    min-width: 58px !important;
+    grid-column: auto !important;
+    white-space: nowrap !important;
+  }
+  .live-match-sidebar:not(.is-open) .live-match-info-body { display: none !important; }
+  .live-match-sidebar.is-open .live-match-info-body {
+    display: block !important;
+    min-height: 0 !important;
+    max-height: calc(min(31dvh, 245px) - 48px) !important;
+    overflow: auto !important;
+  }
+  .live-match-below-scores .matchday-score-strip {
+    display: grid !important;
+    grid-auto-flow: column !important;
+    grid-auto-columns: minmax(154px, 52vw) !important;
+    grid-template-columns: none !important;
+    grid-template-rows: minmax(0, 1fr) !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+  }
+  .live-match-below-scores .matchday-score-card { scroll-snap-align: start; }
+  .stadium-match-photo-player > small { display: none !important; }
+}
+
+@media (max-width: 430px) {
+  .live-match-pitch-panel { grid-template-rows: minmax(0, 1fr) 46px 44px !important; }
+  .live-match-sidebar { max-height: 38px !important; }
+  .live-match-sidebar.is-open { max-height: min(30dvh, 220px) !important; }
+}
