@@ -85,7 +85,7 @@ export default function MatchBroadcastPhoto({ club, draft, matchMinute, matchSpe
   speedRef.current = matchSpeed;
   playingRef.current = matchPlaying;
   const profile = getPhotoProfile(draft);
-  const playerSignature = matchPlayers.map((player) => `${player.id}:${player.x}:${player.z}:${player.team}`).join("|");
+  const playerSignature = matchPlayers.map((player) => `${player.id}:${player.x}:${player.z}:${player.team}:${player.style}:${player.mentality}:${player.pressingIntensity}:${player.defensiveLine}:${player.attackingWidth}:${player.defensiveCompactness}`).join("|");
   const actionSignature = matchActions.map((action) => `${action.id}:${action.type}:${action.playerId}:${action.targetPlayerId}:${action.x}:${action.y}:${action.targetX}:${action.targetY}`).join("|");
   const imageSource = profile === "roofed" ? "/scenes/match-broadcast-v1.webp" : "/scenes/match-broadcast-lower-tier-v1.png";
   const stadiumLabelStyle = {
@@ -120,9 +120,17 @@ export default function MatchBroadcastPhoto({ club, draft, matchMinute, matchSpe
       pace: player.pace,
       stamina: player.stamina,
       condition: player.condition,
+      style: player.style,
+      mentality: player.mentality,
+      pressingIntensity: player.pressingIntensity,
+      defensiveLine: player.defensiveLine,
+      attackingWidth: player.attackingWidth,
+      defensiveCompactness: player.defensiveCompactness,
     }));
     const firstAction = actions[0];
-    let simulation = createLiveSimulationState(simulationPlayers, firstAction ? { x: firstAction.x, y: firstAction.y } : undefined, latestSimulationRef.current ?? undefined);
+    const priorSegmentSimulation = latestSimulationRef.current ?? undefined;
+    const startsWithRestart = firstAction?.type === "kickoff" || firstAction?.type === "corner" || firstAction?.type === "throw-in" || firstAction?.type === "free-kick";
+    let simulation = createLiveSimulationState(simulationPlayers, firstAction ? { x: firstAction.x, y: firstAction.y } : undefined, priorSegmentSimulation, startsWithRestart);
     latestSimulationRef.current = simulation;
     let previousSimulation: LiveSimulationState = simulation;
     let elapsed = 0;

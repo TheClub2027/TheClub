@@ -51,9 +51,17 @@ export function broadcastPitchPoint(x: number, y: number) {
   };
 }
 
-export function createLiveSimulationState(players: LiveSimulationPlayer[], ballStart?: LiveSimulationBallStart, previous?: LiveSimulationState): LiveSimulationState {
+export function createLiveSimulationState(players: LiveSimulationPlayer[], ballStart?: LiveSimulationBallStart, previous?: LiveSimulationState, restartAtBallStart = false): LiveSimulationState {
   const restartBall = ballStart ? broadcastPitchPoint(ballStart.x, ballStart.y) : null;
-  const ball = restartBall ?? (previous ? { x: previous.ball.x, z: previous.ball.z } : { x: 0, z: 0 });
+  // Keep the live ball, including its height and velocity, across each
+  // broadcast segment. Only a genuine restart should reset it to a marked
+  // location; otherwise the previous code snapped it to the next action's
+  // planned origin every 15 minutes and made open play look like a loop.
+  const continueBall = previous && !restartAtBallStart ? previous.ball : null;
+  const ball = continueBall ?? (restartBall
+    ? { ...restartBall, y: 0.34, vx: 0, vy: 0, vz: 0 }
+    : { x: 0, y: 0.34, z: 0, vx: 0, vy: 0, vz: 0 });
+  const continuingPossession = previous && !restartAtBallStart;
   return {
     players: Object.fromEntries(players.map((player) => [player.id, {
       id: player.id,
@@ -67,11 +75,11 @@ export function createLiveSimulationState(players: LiveSimulationPlayer[], ballS
     // The Three.js pitch is at world y=0.22 and the ball radius is 0.12m.
     // Keep the centre above the turf so ground passes are visible instead of
     // being clipped by the grass plane.
-    ball: { x: ball.x, y: 0.34, z: ball.z, vx: 0, vy: 0, vz: 0 },
+    ball: { ...ball },
     activeActionId: null,
     actionStart: { x: ball.x, z: ball.z },
-    possessionPlayerId: null,
-    possessionClubId: null,
+    possessionPlayerId: continuingPossession ? previous.possessionPlayerId : null,
+    possessionClubId: continuingPossession ? previous.possessionClubId : null,
   };
 }
 

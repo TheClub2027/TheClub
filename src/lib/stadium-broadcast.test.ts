@@ -67,3 +67,28 @@ test("broadcast player motion gives the ball carrier, support runners and defens
   assert.deepEqual(settled, { x: 23, z: -10 }, "players recover their formation anchors when a passage ends");
 });
 
+test("broadcast movement reflects the selected defensive style and tactical line", () => {
+  const action = { clubId: "home", playerId: "carrier", targetPlayerId: "runner", type: "pass" as const, x: 56, y: 28, targetX: 73, targetY: 17 };
+  const base = { id: "opponent-cb", clubId: "away", position: "DEF" as const, attacksRight: false, baseX: 23, baseZ: -14, phase: 0.8, defensiveLine: 50, pressingIntensity: 70, defensiveCompactness: 55 };
+  const counter = getBroadcastPlayerMotion({ ...base, style: "Counter attack" as const }, action, 0.55);
+  const possession = getBroadcastPlayerMotion({ ...base, style: "Possession" as const }, action, 0.55);
+  const highPress = getBroadcastPlayerMotion({ ...base, style: "High press" as const }, action, 0.55);
+
+  assert.ok(counter.x > possession.x && possession.x > highPress.x, "counter teams drop, while high pressing teams step toward the ball");
+  assert.ok(Math.abs(counter.z) < Math.abs(highPress.z), "counter teams protect central space with a narrower block");
+
+  const deepLine = getBroadcastPlayerMotion({ ...base, style: "Possession" as const, defensiveLine: 15 }, action, 0.55);
+  const highLine = getBroadcastPlayerMotion({ ...base, style: "Possession" as const, defensiveLine: 85 }, action, 0.55);
+  assert.ok(deepLine.x > highLine.x, "the manager's line setting changes where the defending team holds its shape");
+});
+
+test("possession style brings nearby teammates closer as passing options", () => {
+  const action = { clubId: "home", playerId: "carrier", targetPlayerId: "runner", type: "pass" as const, x: 48, y: 28, targetX: 58, targetY: 30 };
+  const supportingPlayer = { id: "support", clubId: "home", position: "MID" as const, attacksRight: true, baseX: 9, baseZ: -4, phase: 1.2 };
+  const possession = getBroadcastPlayerMotion({ ...supportingPlayer, style: "Possession" as const }, action, 0.6);
+  const counter = getBroadcastPlayerMotion({ ...supportingPlayer, style: "Counter attack" as const }, action, 0.6);
+  const ballX = ((48 + (58 - 48) * (0.6 - 0.18) / (1 - 0.18)) - 50) * 1.05;
+
+  assert.ok(Math.abs(possession.x - ballX) < Math.abs(counter.x - ballX), "possession players move to offer shorter nearby options");
+});
+

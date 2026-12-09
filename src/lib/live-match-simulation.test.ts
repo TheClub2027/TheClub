@@ -86,6 +86,26 @@ test("ball movement is continuous across action changes", () => {
   assert.equal(state.possessionPlayerId, nextAction.playerId);
 });
 
+test("open play keeps the live ball across broadcast segments while restarts use the marked spot", () => {
+  const players = makePlayers();
+  const previous = runPassage();
+  const plannedNextAction = { x: 72, y: 12 };
+  const continued = createLiveSimulationState(players, plannedNextAction, previous);
+  assert.deepEqual(continued.ball, previous.ball, "open play must not snap to the next action's planned origin");
+  assert.equal(continued.possessionPlayerId, previous.possessionPlayerId, "the receiving player's control continues through the segment boundary");
+  assert.equal(continued.possessionClubId, previous.possessionClubId);
+
+  const restarted = createLiveSimulationState(players, plannedNextAction, previous, true);
+  const markedPoint = { x: (plannedNextAction.x - 50) * 1.05, z: (plannedNextAction.y - 32) * 1.0625 };
+  assert.equal(restarted.ball.x, markedPoint.x);
+  assert.equal(restarted.ball.z, markedPoint.z);
+  assert.equal(restarted.ball.y, 0.34);
+  assert.equal(restarted.ball.vx, 0);
+  assert.equal(restarted.ball.vz, 0);
+  assert.equal(restarted.possessionPlayerId, null, "a dead-ball restart clears the previous carrier");
+  assert.equal(restarted.possessionClubId, null);
+});
+
 test("a short open-play pass stays on the turf and is controlled by its receiver", () => {
   const players = makePlayers();
   const shortPass: BroadcastActionMotion = {

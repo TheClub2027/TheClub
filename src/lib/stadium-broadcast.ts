@@ -135,10 +135,17 @@ export function getBroadcastPlayerMotion(
     } else {
       const forwardRun = (player.position === "FWD" ? 3.2 : player.position === "MID" ? 1.7 : player.position === "DEF" ? 0.65 : 0.08) * styleRunScale * mentalityRunScale;
       const lateralShift = wideRole ? 0.32 : insideRole ? 0.1 : player.position === "FWD" ? 0.24 : player.position === "MID" ? 0.16 : player.position === "DEF" ? 0.08 : 0.02;
+      // Possession teams offer short angles around the current ball position.
+      // The shift is deliberately modest so players try to keep the ball while
+      // retaining their lanes and original position responsibilities.
+      const supportDistance = Math.hypot(ball.x - base.x, ball.z - base.z);
+      const supportWeight = player.style === "Possession" && action.type !== "shot"
+        ? clamp((28 - supportDistance) / 28, 0, 1) * 0.18
+        : 0;
       const laneTarget = base.z * (wideRole ? widthScale : 1 + (widthScale - 1) * 0.55);
       desired = {
-        x: base.x + direction * forwardRun * smoothstep(progress, 0.05, 0.8) + lateral * lateralShift,
-        z: laneTarget + clamp((ball.z - base.z) * lateralShift, -4.2, 4.2) + phaseOffset * (player.position === "FWD" ? 1.1 : 0.65),
+        x: base.x + direction * forwardRun * smoothstep(progress, 0.05, 0.8) + (ball.x - base.x) * supportWeight + lateral * lateralShift,
+        z: laneTarget + clamp((ball.z - base.z) * (lateralShift + supportWeight), -4.2, 4.2) + phaseOffset * (player.position === "FWD" ? 1.1 : 0.65),
       };
     }
   } else if (player.position === "GK") {
@@ -152,11 +159,19 @@ export function getBroadcastPlayerMotion(
     const distance = Math.hypot(ball.x - base.x, ball.z - base.z);
     const pressWindow = clamp((34 - distance) / 24, 0, 1);
     const rolePress = player.position === "FWD" ? 0.72 : player.position === "MID" ? 0.9 : player.position === "DEF" ? 0.68 : 0.12;
-    const press = pressWindow * pressIntensity * rolePress;
-    const lineAdvance = (defensiveLine - 50) * 0.075;
+    // Style is an instruction about defensive behaviour as well as the next
+    // attack: counter teams hold a deeper block and concede harmless space,
+    // while high press teams squeeze higher and close passing options sooner.
+    const stylePressScale = player.style === "Counter attack" ? 0.52
+      : player.style === "High press" ? 1.28
+        : 0.88;
+    const press = pressWindow * pressIntensity * rolePress * stylePressScale;
+    const styleLineBias = player.style === "Counter attack" ? -1.8 : player.style === "High press" ? 1 : 0;
+    const lineAdvance = (defensiveLine - 50) * 0.075 + styleLineBias;
     const follow = (player.position === "DEF" ? 0.2 : player.position === "MID" ? 0.16 : player.position === "FWD" ? 0.08 : 0.035) + press * 0.27;
     const lateralFollow = (0.16 + compactness * 0.28) + press * 0.09;
-    const defensiveLaneScale = 1.22 - compactness * 0.44;
+    const styleBlockWidth = player.style === "Counter attack" ? -0.1 : player.style === "High press" ? 0.035 : 0;
+    const defensiveLaneScale = clamp(1.22 - compactness * 0.44 + styleBlockWidth, 0.62, 1.3);
     desired = {
       x: base.x + (ball.x - base.x) * follow + direction * (lineAdvance + (player.position === "FWD" ? 0.5 : 0)),
       z: base.z * defensiveLaneScale + clamp((ball.z - base.z) * lateralFollow, -4.6, 4.6) + phaseOffset * 0.35,
