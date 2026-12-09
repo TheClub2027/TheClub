@@ -39,6 +39,8 @@ export type BroadcastActionMotion = {
   clubId: string;
   playerId: string;
   targetPlayerId?: string;
+  goalkeeperId?: string;
+  shotOutcome?: "goal" | "saved" | "missed";
   type: "kickoff" | "pass" | "carry" | "shot" | "corner" | "throw-in" | "free-kick";
   x: number;
   y: number;
