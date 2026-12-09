@@ -204,6 +204,37 @@ export function normalizeTacticalPhasePlan(plan?: Partial<TacticalPhasePlan> | n
     offBall: offBall.includes(plan?.offBall as (typeof offBall)[number]) ? plan!.offBall! : DEFAULT_TACTICAL_PHASE_PLAN.offBall,
   };
 }
+export function getTacticalPressInterceptionChance(settings: {
+  plan: TacticalPhasePlan;
+  pressingIntensity: number;
+  defensiveLine: number;
+  defensiveCompactness: number;
+  nearestDefenderDistance: number;
+  pressingQuality?: number;
+  centrality?: number;
+  isGoalKickLike?: boolean;
+}) {
+  const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+  const centrality = clamp(settings.centrality ?? 0.5, 0, 1);
+  const offBallBase = settings.plan.offBall === "High press" ? 0.25
+    : settings.plan.offBall === "Mid block" ? 0.12
+      : settings.plan.offBall === "Low block" ? 0.055
+        : settings.plan.offBall === "Press on goal kicks" ? settings.isGoalKickLike ? 0.32 : 0.025
+          : settings.plan.offBall === "Force play wide" ? 0.11 * (0.55 + centrality * 0.55)
+            : 0.12 * (0.55 + centrality * 0.75);
+  const transitionMultiplier = settings.plan.transition === "Counter-press" ? 1.45
+    : settings.plan.transition === "Counter-attack" ? 0.72
+      : settings.plan.transition === "Regroup" ? 0.78
+        : settings.plan.transition === "Hold shape" ? 0.75
+          : settings.plan.transition === "Release quickly" ? 0.92 : 0.86;
+  const intensityScale = 0.55 + clamp(settings.pressingIntensity, 0, 100) * 0.0075;
+  const lineScale = 0.82 + clamp(settings.defensiveLine, 0, 100) * 0.0036;
+  const compactnessScale = 0.82 + clamp(settings.defensiveCompactness, 0, 100) * 0.0036;
+  const qualityScale = 0.7 + clamp(settings.pressingQuality ?? 50, 0, 100) * 0.006;
+  const proximity = clamp((27 - settings.nearestDefenderDistance) / 27, 0, 1);
+  return Math.round(clamp(offBallBase * transitionMultiplier * intensityScale * lineScale * compactnessScale * qualityScale * proximity, 0, 0.38) * 10_000) / 10_000;
+}
+
 export type TacticalSystem = {
   id: string;
   name: string;
@@ -8796,10 +8827,14 @@ export function advanceManagedMatch(career: Career) {
       pressingIntensity: oppositionTactics?.pressingIntensity ?? 55,
     } as const;
     const oppositionSlotIndex = matchFormationSlotIndices(next, defendingClub.id, defendingPlayers, plans, oppositionFormation);
-    const opponentXsAtPass = (ballX: number, ballY: number) => {
+    const opponentsAtPass = (ballX: number, ballY: number) => {
       const shape = getMatchFormationPoints(oppositionFormation, !attacksRight, { ...oppositionShape, ballX, ballY });
-      return defendingPlayers.map((player, index) => shape[oppositionSlotIndex.get(player.id) ?? index]?.x ?? (attacksRight ? 78 : 22));
+      return defendingPlayers.map((player, index) => {
+        const point = shape[oppositionSlotIndex.get(player.id) ?? index] ?? { x: attacksRight ? 78 : 22, y: 32 };
+        return { player, x: point.x, y: point.y };
+      });
     };
+    const opponentXsAtPass = (ballX: number, ballY: number) => opponentsAtPass(ballX, ballY).map((opponent) => opponent.x);
     const oppositionCompactness = Math.max(0, Math.min(100, oppositionTactics?.defensiveCompactness ?? 55));
     const attackingFocus = isAIControlledClub(next, club.id) ? "Middle" : plans.attackingFocus ?? "Middle";
     const focusLane = attackingFocus === "Middle" ? 32
@@ -8938,6 +8973,7 @@ export function advanceManagedMatch(career: Career) {
     // every side's attack to the centre circle every fifteen minutes.
     let sequenceGoal = events.find((event) => event.type === "goal");
     let offsideStoppedMove = false;
+    let turnoverStoppedMove = false;
     const sequenceLength = hasShot ? 3 + Math.floor(random() * 3) : 2 + Math.floor(random() * 3);
     for (let step = 0; step < sequenceLength; step += 1) {
       const isFinalAction = step === sequenceLength - 1;
@@ -9107,6 +9143,94 @@ export function advanceManagedMatch(career: Career) {
         }
         break;
       }
+      // Pressure is a real action in the broadcast: a defender closes the
+      // intended passing lane, can win the ball, then carries into transition.
+      // Keep the chance tied to the defending manager's phase plan, intensity,
+      // shape, player quality and distance so a tactic changes the attempt,
+      // without guaranteeing success.
+      if (type === "pass" && receiver && !isFinalAction && goals === 0) {
+        const interceptionX = Math.max(3, Math.min(97, sourceX + (targetX - sourceX) * 0.72));
+        const interceptionY = Math.max(3, Math.min(61, sourceY + (targetY - sourceY) * 0.72));
+        const nearestDefender = opponentsAtPass(interceptionX, interceptionY)
+          .filter(({ player }) => player.position !== "GK")
+          .map((opponent) => ({
+            ...opponent,
+            distance: Math.hypot((opponent.x - interceptionX) * 1.05, (opponent.y - interceptionY) * 1.0625),
+          }))
+          .sort((left, right) => left.distance - right.distance)[0];
+        const defenderAttributes = nearestDefender?.player.attributes;
+        const pressingQuality = defenderAttributes
+          ? ((defenderAttributes.defending ?? 50) + (defenderAttributes.tackling ?? 50) + (defenderAttributes.reactions ?? 50)) / 3
+          : 50;
+        const isGoalKickLike = step === 0 && passer.position === "GK" && !receivedRestart;
+        const interceptionChance = getTacticalPressInterceptionChance({
+          plan: oppositionShape.tacticalPhasePlan,
+          pressingIntensity: oppositionShape.pressingIntensity,
+          defensiveLine: oppositionShape.defensiveLine,
+          defensiveCompactness: oppositionShape.defensiveCompactness,
+          nearestDefenderDistance: nearestDefender?.distance ?? 40,
+          pressingQuality,
+          centrality: 1 - Math.abs(interceptionY - 32) / 32,
+          isGoalKickLike,
+        });
+        if (nearestDefender && random() < interceptionChance) {
+          const interceptor = nearestDefender.player;
+          const interruptedPass: LiveMatchAction = {
+            id: `${fixture.id}-${club.id}-intercepted-pass-${minute}-${step}`,
+            minute,
+            clubId: club.id,
+            type: "pass",
+            playerId: passer.id,
+            playerName: passer.name,
+            x: sourceX,
+            y: sourceY,
+            targetX: interceptionX,
+            targetY: interceptionY,
+            description: `${passer.name} tries to find ${receiver.name}, but ${interceptor.name} reads the pass and intercepts.`,
+          };
+          playSequence.push(interruptedPass);
+          events.push({ ...interruptedPass, type: "pass" });
+
+          const carryDistance = 5 + Math.floor(random() * 6);
+          const carryTargetX = Math.max(3, Math.min(97, interceptionX - direction * carryDistance));
+          const carryTargetY = Math.max(4, Math.min(60, Math.round(interceptionY + (32 - interceptionY) * 0.22)));
+          const pressingDescription = oppositionShape.tacticalPhasePlan.offBall === "Press on goal kicks" && isGoalKickLike
+            ? "jumps on the goalkeeper's first pass"
+            : oppositionShape.tacticalPhasePlan.offBall === "Low block"
+              ? "wins the ball from a compact, deep block"
+              : oppositionShape.tacticalPhasePlan.offBall === "Protect the centre"
+                ? "steps across the central passing lane"
+                : oppositionShape.tacticalPhasePlan.offBall === "Force play wide"
+                  ? "closes the inside lane and wins the ball"
+                  : oppositionShape.tacticalPhasePlan.offBall === "High press"
+                    ? "wins it high after the press forces a loose pass"
+                    : oppositionShape.tacticalPhasePlan.transition === "Counter-press"
+                      ? "wins it with an immediate counter-press"
+                      : "steps in to win the ball";
+          const counterCarry: LiveMatchAction = {
+            id: `${fixture.id}-${defendingClub.id}-press-carry-${minute}-${step}`,
+            minute,
+            clubId: defendingClub.id,
+            type: "carry",
+            playerId: interceptor.id,
+            playerName: interceptor.name,
+            x: interceptionX,
+            y: interceptionY,
+            targetX: carryTargetX,
+            targetY: carryTargetY,
+            description: `${interceptor.name} ${pressingDescription} and carries into the counter.`,
+          };
+          playSequence.push(counterCarry);
+          events.push({ ...counterCarry, type: "carry" });
+          previousPasser = interceptor;
+          previousReceiver = undefined;
+          previousAction = counterCarry;
+          ballX = carryTargetX;
+          ballY = carryTargetY;
+          turnoverStoppedMove = true;
+          break;
+        }
+      }
       const roleAction: Record<string, { pass?: string; carry?: string; shot?: string }> = {
         "Ball-playing defender": { pass: "steps into midfield and threads a progressive pass" },
         "Sweeper keeper": { pass: "moves beyond the defensive line and starts the attack with a driven pass" },
@@ -9136,9 +9260,21 @@ export function advanceManagedMatch(career: Career) {
       };
       const instructionDescription = instructionAction[passerInstruction]?.[type];
       const roleDescription = roleAction[passer.role ?? ""]?.[type];
+      const phaseDescription = type === "pass" && receiver
+        ? phasePlan.onBall === "Patient build-up" ? `keeps possession with a patient pass to ${receiver.name}`
+          : phasePlan.onBall === "Quick combinations" ? `combines quickly with ${receiver.name}`
+            : phasePlan.onBall === "Direct play" ? `plays direct towards ${receiver.name}`
+              : phasePlan.onBall === "Play through the press" ? `tries to play through the press to ${receiver.name}`
+                : phasePlan.onBall === "Overload the flanks" ? `moves the ball wide to ${receiver.name}`
+                  : `switches play early to ${receiver.name}`
+        : type === "carry" && phasePlan.transition === "Counter-attack" ? "drives forward to launch the counter-attack"
+          : type === "carry" && phasePlan.transition === "Release quickly" ? "accelerates into space as the team breaks quickly"
+            : type === "carry" && phasePlan.transition === "Secure possession" ? "carries into space while teammates offer safe passing options"
+              : undefined;
       const scoredGoal = isFinalAction && hasShot ? sequenceGoal : undefined;
       const description = scoredGoal ? `${passer.name} drives a shot towards goal.`
         : instructionDescription ? `${passer.name} ${instructionDescription}.`
+        : phaseDescription ? `${passer.name} ${phaseDescription}.`
         : roleDescription ? `${passer.name} ${roleDescription}.`
         : type === "carry" ? `${passer.name} carries the ball into space.`
           : type === "shot" ? `${passer.name} drives a shot towards goal.`
@@ -9198,10 +9334,10 @@ export function advanceManagedMatch(career: Career) {
         goal.description = assister ? `Goal! ${shot.playerName} scores after a pass from ${assister.name}.` : `Goal! ${shot.playerName} finishes the move.`;
       }
     }
-    const shots = offsideStoppedMove ? 0 : hasShot ? goals + 1 + Math.floor(random() * 3) : goals;
+    const shots = offsideStoppedMove || turnoverStoppedMove ? 0 : hasShot ? goals + 1 + Math.floor(random() * 3) : goals;
     const shotsOnTarget = Math.min(shots, goals + Math.floor(random() * 2));
     const stylePossession = style === "Possession" ? 4 : style === "High press" ? 2 : -3;
-    const possession = Math.max(35, Math.min(65, Math.round(50 + (attack - defence) * 0.42 + stylePossession + (random() - 0.5) * 6)));
+    const possession = Math.max(35, Math.min(65, Math.round(50 + (attack - defence) * 0.42 + stylePossession - (turnoverStoppedMove ? 4 : 0) + (random() - 0.5) * 6)));
     return { goals, expected, shots, shotsOnTarget, corners, possession, events, playSequence, random };
   };
   const previousLiveAction = state.playSequence?.at(-1);
