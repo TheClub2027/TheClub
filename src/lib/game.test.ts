@@ -3179,6 +3179,7 @@ test("pressing plans change the chance of winning a live pass", () => {
     pressingIntensity = 80,
     centrality = 0.5,
     isGoalKickLike = false,
+    nearbyDefenderCount = 1,
   ) => getTacticalPressInterceptionChance({
     plan: { onBall: "Patient build-up", transition, offBall },
     pressingIntensity,
@@ -3188,6 +3189,7 @@ test("pressing plans change the chance of winning a live pass", () => {
     pressingQuality: 65,
     centrality,
     isGoalKickLike,
+    nearbyDefenderCount,
   });
 
   assert.ok(chance("High press") > chance("Mid block"), "a high press attempts more lane interceptions than a mid block");
@@ -3196,6 +3198,9 @@ test("pressing plans change the chance of winning a live pass", () => {
   assert.ok(chance("Mid block", "Counter-press") > chance("Mid block", "Regroup"), "counter-press increases the immediate pressure attempt");
   assert.ok(chance("High press", "Regroup", 6, 95) > chance("High press", "Regroup", 6, 35), "higher pressing intensity increases the chance of a turnover");
   assert.ok(chance("High press", "Regroup", 5) > chance("High press", "Regroup", 22), "nearby defenders are more likely to affect the pass");
+  assert.ok(chance("High press", "Regroup", 8, 80, 0.5, false, 3) > chance("High press", "Regroup", 8, 80, 0.5, false, 1), "supporting players closing the passing lane strengthen a coordinated press");
+  assert.ok(chance("High press", "Regroup", 8, 80, 0.5, false, 20) <= 0.38, "collective pressure remains a difficult attempt rather than a guaranteed turnover");
+  assert.ok(chance("High press", "Regroup", 8, 80, 0.5, false, 3) > chance("Low block", "Counter-attack", 8, 80, 0.5, false, 3), "a low-block counter team is less likely to crowd the same passing lane");
   assert.ok(chance("Force play wide", "Regroup", 6, 80, 0.95) > chance("Force play wide", "Regroup", 6, 80, 0.05), "forcing wide makes central passing lanes harder to use");
   assert.ok(chance("Protect the centre", "Regroup", 6, 80, 0.95) > chance("Protect the centre", "Regroup", 6, 80, 0.05), "protecting the centre directs pressure toward central lanes");
 });
