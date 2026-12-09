@@ -119,6 +119,32 @@ test("a high press sends the front line further toward the ball than a low block
   assert.ok(highPress.x < lowBlock.x - 4, "the pressing forward should close the ball while the low-block forward holds its outlet position");
 });
 
+test("pressing responsibility separates the ball hunter from teammates holding the block", () => {
+  const action = { clubId: "home", playerId: "carrier", type: "pass" as const, x: 42, y: 32, targetX: 46, targetY: 32 };
+  const base = {
+    id: "pressing-midfielder",
+    clubId: "away",
+    position: "MID" as const,
+    attacksRight: false,
+    baseX: 15,
+    baseZ: 0,
+    phase: 0.8,
+    style: "High press" as const,
+    pressingIntensity: 90,
+    defensiveLine: 58,
+    defensiveCompactness: 60,
+    tacticalPhasePlan: { onBall: "Patient build-up" as const, offBall: "High press" as const, transition: "Counter-press" as const },
+  };
+  const primary = getBroadcastPlayerMotion({ ...base, pressingRole: "primary" as const }, action, 0.55);
+  const cover = getBroadcastPlayerMotion({ ...base, pressingRole: "cover" as const }, action, 0.55);
+  const holding = getBroadcastPlayerMotion({ ...base, pressingRole: "hold" as const }, action, 0.55);
+  const ballX = ((42 + (46 - 42) * (0.55 - 0.18) / (1 - 0.18)) - 50) * 1.05;
+  const distance = (point: typeof primary) => Math.hypot(point.x - ballX, point.z);
+
+  assert.ok(distance(primary) < distance(cover), "the first presser closes the carrier first");
+  assert.ok(distance(cover) < distance(holding), "cover players screen nearby while the rest keep their shape");
+});
+
 test("each transition instruction changes the live movement when possession changes", () => {
   const action = { clubId: "home", playerId: "carrier", targetPlayerId: "runner", type: "pass" as const, x: 56, y: 28, targetX: 73, targetY: 17 };
   const transitions = ["Counter-press", "Counter-attack", "Regroup", "Hold shape", "Release quickly", "Secure possession"] as const;
