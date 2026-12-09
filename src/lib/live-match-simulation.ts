@@ -1,4 +1,4 @@
-import { getBroadcastPlayerMotion } from "@/lib/stadium-broadcast";
+import { broadcastPitchPoint, getBroadcastPlayerMotion } from "@/lib/stadium-broadcast";
 import type { BroadcastActionMotion, BroadcastPlayerMotion } from "@/lib/stadium-broadcast";
 
 export const LIVE_SIMULATION_STEP_SECONDS = 1 / 20;
@@ -109,6 +109,90 @@ function playerTopSpeed(player: LiveSimulationPlayer) {
   return positionSpeed * (0.8 + pace / 250) * (0.86 + stamina / 750) * (0.74 + condition / 385);
 }
 
+type PressingRole = NonNullable<BroadcastPlayerMotion["pressingRole"]>;
+
+function assignPressingRoles(
+  players: LiveSimulationPlayer[],
+  state: LiveSimulationState,
+  action: BroadcastActionMotion | undefined,
+  transitionActive: boolean,
+  transitionLosingClubId: string | null,
+) {
+  const roles = new Map<string, PressingRole>();
+  if (!action) return roles;
+
+  const source = broadcastPitchPoint(action.x, action.y);
+  for (const clubId of new Set(players.map((player) => player.clubId).filter((id) => id !== action.clubId))) {
+    const defenders = players.filter((player) => player.clubId === clubId && player.position !== "GK");
+    if (!defenders.length) continue;
+    defenders.forEach((player) => roles.set(player.id, "hold"));
+
+    const exemplar = defenders[0];
+    const plan = exemplar.tacticalPhasePlan;
+    const offBall = plan?.offBall ?? (exemplar.style === "High press" ? "High press" : exemplar.style === "Counter attack" ? "Low block" : "Mid block");
+    const transition = plan?.transition ?? (exemplar.style === "Counter attack" ? "Counter-attack" : "Regroup");
+    const isGoalKick = action.type === "pass" && source.x * (exemplar.attacksRight ? 1 : -1) > 30;
+    const losingTeamTransition = transitionActive && transitionLosingClubId === clubId;
+    let pressers = 0;
+    let maximumRange = 0;
+    let favorFrontPlayers = false;
+
+    if (losingTeamTransition) {
+      if (transition === "Counter-press") {
+        pressers = 3;
+        maximumRange = 52;
+        favorFrontPlayers = true;
+      } else if (transition === "Regroup" || transition === "Hold shape" || transition === "Counter-attack") {
+        // These instructions recover a compact block; a counter team keeps
+        // outlets high so it can break forward after the next regain.
+        continue;
+      } else {
+        pressers = 1;
+        maximumRange = 24;
+      }
+    } else if (offBall === "High press") {
+      pressers = 3;
+      maximumRange = 52;
+      favorFrontPlayers = true;
+    } else if (offBall === "Press on goal kicks" && isGoalKick) {
+      pressers = 4;
+      maximumRange = 58;
+      favorFrontPlayers = true;
+    } else if (offBall === "Mid block") {
+      pressers = 2;
+      maximumRange = 34;
+      favorFrontPlayers = true;
+    } else if (offBall === "Force play wide") {
+      pressers = 2;
+      maximumRange = 28;
+    } else if (offBall === "Protect the centre") {
+      pressers = 1;
+      maximumRange = 22;
+    } else if (offBall === "Press on goal kicks") {
+      pressers = 1;
+      maximumRange = 18;
+    } else if (offBall === "Low block") {
+      pressers = 1;
+      maximumRange = 13;
+    }
+
+    if (action.type === "kickoff" || action.type === "corner" || action.type === "throw-in" || action.type === "free-kick") {
+      pressers = 0;
+    }
+    if (!pressers) continue;
+
+    const ranked = defenders.map((player) => {
+      const position = state.players[player.id] ?? { x: player.baseX, z: player.baseZ };
+      const distance = Math.hypot(position.x - state.ball.x, position.z - state.ball.z);
+      const roleBias = favorFrontPlayers ? player.position === "FWD" ? 4 : player.position === "MID" ? 2 : 0 : 0;
+      return { player, distance, rank: distance - roleBias };
+    }).filter((item) => item.distance <= maximumRange).sort((first, second) => first.rank - second.rank);
+
+    ranked.slice(0, pressers).forEach(({ player }, index) => roles.set(player.id, index === 0 ? "primary" : "cover"));
+  }
+  return roles;
+}
+
 /** One deterministic physics tick for the current saved action and all 22 players. */
 export function stepLiveSimulation(
   state: LiveSimulationState,
@@ -126,8 +210,9 @@ export function stepLiveSimulation(
   const transitionActionId = transitionStarted ? action!.id ?? null
     : !newAction && action?.id && action.id === state.transitionActionId ? state.transitionActionId : null;
   const transitionAttackClubId = transitionStarted ? action!.clubId : transitionActionId ? state.transitionAttackClubId : null;
-  const transitionLosingClubId = transitionStarted ? state.possessionClubId : transitionActionId ? state.transitionLosingClubId : null;
+  const transitionLosingClubId = transitionStarted ? state.possessionClubId ?? null : transitionActionId ? state.transitionLosingClubId ?? null : null;
   const transitionActive = Boolean(transitionActionId && action && actionProgress <= 0.32);
+  const pressingRoles = assignPressingRoles(players, state, action, transitionActive, transitionLosingClubId);
   const isKickoff = action?.type === "kickoff";
   const isRestart = action?.type === "corner" || action?.type === "throw-in" || action?.type === "free-kick";
   // The ball is dead between passages. A restart deliberately begins from the
@@ -145,7 +230,7 @@ export function stepLiveSimulation(
     const playerTransition = transitionActive && player.clubId === transitionAttackClubId ? "attacking"
       : transitionActive && player.clubId === transitionLosingClubId ? "defending" : null;
     const target = action
-      ? getBroadcastPlayerMotion(player, action, progress, settle, playerTransition)
+      ? getBroadcastPlayerMotion({ ...player, ...(pressingRoles.has(player.id) ? { pressingRole: pressingRoles.get(player.id) } : {}) }, action, progress, settle, playerTransition)
       : { x: player.baseX, z: player.baseZ };
     const desired = cappedVelocity(target.x - current.x, target.z - current.z, 3.6, playerTopSpeed(player));
     const acceleration = 20 * dt;
