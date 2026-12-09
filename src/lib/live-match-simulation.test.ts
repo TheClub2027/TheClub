@@ -130,6 +130,35 @@ test("a short open-play pass stays on the turf and is controlled by its receiver
   assert.ok(distanceToFoot < 1.2, `the received ball is ${distanceToFoot.toFixed(2)} metres from the receiver's feet`);
 });
 
+test("a saved shot reaches the goalkeeper and ends in keeper control", () => {
+  const players = makePlayers();
+  const goalkeeper = players.find((player) => player.id === "player-11")!;
+  const shot: BroadcastActionMotion = {
+    id: "fixture-saved-shot",
+    clubId: "home",
+    playerId: "player-8",
+    goalkeeperId: goalkeeper.id,
+    shotOutcome: "saved",
+    type: "shot",
+    x: 70,
+    y: 32,
+    targetX: 96,
+    targetY: 32,
+  };
+  let state = createLiveSimulationState(players, { x: shot.x, y: shot.y });
+  for (let frame = 1; frame <= 100; frame += 1) {
+    state = stepLiveSimulation(state, players, shot, frame / 100, LIVE_SIMULATION_STEP_SECONDS);
+  }
+
+  const keeperState = state.players[goalkeeper.id];
+  assert.ok(keeperState.x > goalkeeper.baseX + 4, "the keeper attempts to get across toward the shot path");
+  assert.equal(state.possessionPlayerId, goalkeeper.id);
+  assert.equal(state.possessionClubId, goalkeeper.clubId);
+  assert.equal(state.ball.y, 0.34, "the keeper gathers the saved shot at ground height");
+  assert.ok(Math.hypot(state.ball.x - (keeperState.x - 0.34), state.ball.z - keeperState.z) < 1.3,
+    "the ball finishes at the keeper feet rather than continuing through the goal");
+});
+
 test("crowded marker positions separate without leaving the pitch", () => {
   const players = makePlayers().map((player, index) => index < 3 ? { ...player, baseX: 0, baseZ: 0 } : player);
   let state = createLiveSimulationState(players);
