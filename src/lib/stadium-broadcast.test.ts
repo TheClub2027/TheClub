@@ -95,6 +95,30 @@ test("each off-ball instruction changes the defending team's live shape", () => 
     "high and low blocks, goal-kick pressing, wide traps and central protection each move the defence differently");
 });
 
+test("a deep low block drops the back line while keeping forwards available to counter", () => {
+  const action = { clubId: "home", playerId: "keeper", type: "pass" as const, x: 8, y: 32, targetX: 20, targetY: 26 };
+  const plan = { onBall: "Patient build-up" as const, transition: "Counter-attack" as const };
+  const back = { id: "opponent-cb", clubId: "away", position: "DEF" as const, attacksRight: false, baseX: 23, baseZ: -14, phase: 0.8, style: "Counter attack" as const, pressingIntensity: 35, defensiveCompactness: 55, tacticalPhasePlan: { ...plan, offBall: "Low block" as const } };
+  const midfield = { ...back, id: "opponent-mid", position: "MID" as const, baseX: 7 };
+  const forward = { ...back, id: "opponent-forward", position: "FWD" as const, baseX: -12 };
+  const deepBack = getBroadcastPlayerMotion({ ...back, defensiveLine: 20 }, action, 0.55);
+  const mediumBack = getBroadcastPlayerMotion({ ...back, defensiveLine: 50, tacticalPhasePlan: { ...plan, offBall: "Mid block" as const } }, action, 0.55);
+  const deepMidfield = getBroadcastPlayerMotion({ ...midfield, defensiveLine: 20 }, action, 0.55);
+  const deepForward = getBroadcastPlayerMotion({ ...forward, defensiveLine: 20 }, action, 0.55);
+
+  assert.ok(deepBack.x > mediumBack.x + 7, "the back line should visibly retreat behind a mid block when defending left-to-right attacks");
+  assert.ok(deepForward.x < deepMidfield.x, "forwards should stay higher than the midfield as outlets for a counter");
+});
+
+test("a high press sends the front line further toward the ball than a low block", () => {
+  const action = { clubId: "home", playerId: "keeper", type: "pass" as const, x: 8, y: 32, targetX: 20, targetY: 26 };
+  const base = { id: "pressing-forward", clubId: "away", position: "FWD" as const, attacksRight: false, baseX: 5, baseZ: 1, phase: 0.8, style: "Possession" as const, defensiveLine: 50, pressingIntensity: 80, defensiveCompactness: 55, tacticalPhasePlan: { onBall: "Patient build-up" as const, transition: "Regroup" as const, offBall: "Mid block" as const } };
+  const highPress = getBroadcastPlayerMotion({ ...base, tacticalPhasePlan: { ...base.tacticalPhasePlan, offBall: "High press" as const } }, action, 0.55);
+  const lowBlock = getBroadcastPlayerMotion({ ...base, tacticalPhasePlan: { ...base.tacticalPhasePlan, offBall: "Low block" as const } }, action, 0.55);
+
+  assert.ok(highPress.x < lowBlock.x - 4, "the pressing forward should close the ball while the low-block forward holds its outlet position");
+});
+
 test("each transition instruction changes the live movement when possession changes", () => {
   const action = { clubId: "home", playerId: "carrier", targetPlayerId: "runner", type: "pass" as const, x: 56, y: 28, targetX: 73, targetY: 17 };
   const transitions = ["Counter-press", "Counter-attack", "Regroup", "Hold shape", "Release quickly", "Secure possession"] as const;
@@ -124,6 +148,19 @@ test("possession style brings nearby teammates closer as passing options", () =>
   const ballX = ((48 + (58 - 48) * (0.6 - 0.18) / (1 - 0.18)) - 50) * 1.05;
 
   assert.ok(Math.abs(possession.x - ballX) < Math.abs(counter.x - ballX), "possession players move to offer shorter nearby options");
+});
+
+test("each on-ball instruction changes support movement in the live view", () => {
+  const action = { clubId: "home", playerId: "carrier", targetPlayerId: "receiver", type: "pass" as const, x: 44, y: 26, targetX: 59, targetY: 18 };
+  const support = { id: "wide-forward", clubId: "home", position: "FWD" as const, attacksRight: true, baseX: 10, baseZ: 16, phase: 1.1, role: "Wide winger" };
+  const instructions = ["Patient build-up", "Quick combinations", "Direct play", "Play through the press", "Overload the flanks", "Switch play early"] as const;
+  const motions = instructions.map((onBall) => getBroadcastPlayerMotion({
+    ...support,
+    tacticalPhasePlan: { onBall, transition: "Regroup" as const, offBall: "Mid block" as const },
+  }, action, 0.62, 0, "attacking"));
+
+  assert.equal(new Set(motions.map(({ x, z }) => `${x.toFixed(4)},${z.toFixed(4)}`)).size, instructions.length,
+    "patient support, combinations, direct runs, press-breaking, flank overloads and early switches each produce distinct movement");
 });
 
 
