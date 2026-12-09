@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   LIVE_SIMULATION_STEP_SECONDS,
   createLiveSimulationState,
+  resumeLiveSimulationPlaybackClock,
   stepLiveSimulation,
 } from "./live-match-simulation";
 import type { BroadcastActionMotion } from "./stadium-broadcast";
@@ -38,6 +39,15 @@ const passAction: BroadcastActionMotion = {
   targetX: 66,
   targetY: 22,
 };
+
+test("live tactical edits and responsive layout changes keep the current playhead", () => {
+  const current = { actionSignature: "passage-1", elapsed: 6.425, remainder: 0.0125 };
+  assert.deepEqual(resumeLiveSimulationPlaybackClock(current, "passage-1"), current,
+    "changing a player's tactical instructions must continue the current match action");
+  assert.deepEqual(resumeLiveSimulationPlaybackClock(current, "passage-2"),
+    { actionSignature: "passage-2", elapsed: 0, remainder: 0 },
+    "a newly generated highlight passage must begin at its own kick-off time");
+});
 
 function runPassage() {
   const players = makePlayers();
