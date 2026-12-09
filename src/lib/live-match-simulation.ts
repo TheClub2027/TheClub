@@ -6,6 +6,17 @@ export const LIVE_SIMULATION_STEP_SECONDS = 1 / 20;
 // 15 real seconds, giving each pass, run and restart time to read clearly.
 export const LIVE_MATCH_SEQUENCE_SECONDS = 15;
 export const LIVE_MATCH_ACTION_SECONDS = LIVE_MATCH_SEQUENCE_SECONDS - 0.6;
+export type LiveSimulationPlaybackClock = { actionSignature: string; elapsed: number; remainder: number };
+
+/** Keep the current highlight time when tactics or layout change mid-action. */
+export function resumeLiveSimulationPlaybackClock(
+  previous: LiveSimulationPlaybackClock | null,
+  actionSignature: string,
+): LiveSimulationPlaybackClock {
+  return previous?.actionSignature === actionSignature
+    ? previous
+    : { actionSignature, elapsed: 0, remainder: 0 };
+}
 // Keep each player model and its boots inside the painted touchlines.
 const PLAYER_PITCH_LIMIT_X = 51.7;
 const PLAYER_PITCH_LIMIT_Z = 33.2;
