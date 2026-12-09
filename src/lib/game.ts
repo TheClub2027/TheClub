@@ -15220,4 +15220,3 @@ export function getPlayerTrainingSummary(player: Player) {
 }
 export const ROOF_OPTIONS: Roof[] = ["Open sky", "Flat canopy", "Cantilever", "Continuous bowl"];
 
-

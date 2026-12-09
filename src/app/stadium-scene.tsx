@@ -694,7 +694,6 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     let matchTagElements = new Map<string, HTMLElement>();
     const matchColors = new Map(matchPlayers.map((marker) => [marker.id, marker.color]));
     const matchBallElement = mode === "match" ? host.querySelector<HTMLElement>("[data-match-ball]") : null;
-    let matchTagBounds = new Map<string, { width: number; height: number }>();
     const refreshMatchTagElements = () => {
       if (mode !== "match") return;
       const currentTags = [...host.querySelectorAll<HTMLElement>("[data-match-player-id]")];
@@ -702,10 +701,6 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const unchanged = matchTagElements.size === nextTags.size && [...nextTags].every(([id, tag]) => matchTagElements.get(id) === tag);
       if (unchanged) return;
       matchTagElements = nextTags;
-      matchTagBounds = new Map([...nextTags].map(([id, tag]) => [id, {
-        width: Math.min(104, Math.max(34, tag.offsetWidth || 58)),
-        height: Math.max(30, tag.offsetHeight || 42),
-      }]));
     };
     let sceneDisposed = false;
     const crowdBankTargets: { mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>; side: StandSide; tier: number; span: number; bankHeight: number }[] = [];
@@ -2636,6 +2631,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     };
     const renderFrame = () => {
       animation = window.requestAnimationFrame(renderFrame);
+      let namedPlayerIds = new Set<string>();
       refreshMatchTagElements();
       if (renderer.domElement.clientWidth !== host.clientWidth || renderer.domElement.clientHeight !== host.clientHeight) {
         syncRendererSize();
@@ -2675,6 +2671,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         const sequenceProgress = Math.min(1, simulationElapsed / LIVE_MATCH_ACTION_SECONDS);
         const actionIndex = actions.length ? Math.min(actions.length - 1, Math.floor(sequenceProgress * actions.length)) : -1;
         const action = actionIndex >= 0 ? actions[actionIndex] : undefined;
+        namedPlayerIds = new Set([action?.playerId, action?.targetPlayerId].filter((id): id is string => Boolean(id)));
         const actionProgress = action ? (sequenceProgress >= 1 ? 1 : sequenceProgress * actions.length - actionIndex) : 0;
         const settle = THREE.MathUtils.smoothstep(simulationElapsed + simulationRemainder, LIVE_MATCH_ACTION_SECONDS, LIVE_MATCH_SEQUENCE_SECONDS);
         const simulationView = interpolateLiveSimulation(previousLiveSimulation, liveSimulation, simulationRemainder / LIVE_SIMULATION_STEP_SECONDS);
@@ -2754,7 +2751,6 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         const width = Math.max(host.clientWidth, 1);
         const height = Math.max(host.clientHeight, 1);
         camera.updateMatrixWorld();
-        const placedTags: { left: number; top: number; right: number; bottom: number }[] = [];
         for (const player of movingPlayers) {
           const tag = matchTagElements.get(player.id);
           if (!tag) continue;
@@ -2764,47 +2760,19 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           const marker = projectToStage(player.group.position.x, player.group.position.y + 0.92 * player.group.scale.y, player.group.position.z, width, height);
           const markerX = marker.left;
           const markerY = marker.top;
-          const tagBounds = matchTagBounds.get(player.id) ?? { width: 64, height: 42 };
-          const { width: tagWidth, height: tagHeight } = tagBounds;
           const onScreen = marker.depth >= -1 && marker.depth <= 1
             && markerX >= 0 && markerX <= width
             && markerY >= 0 && markerY <= height;
-          // CSS positions each marker by its centre (translate(-50%, -50%)).
-          // Keep the complete badge inside the screen and use the same centre
-          // convention for bounds and collision checks below.
-          // Dense groups fall back to compact numbered badges after trying
-          // nearby screen positions for the full surname plate.
-          const makeTagCandidates = (candidateWidth: number, candidateHeight: number) => {
-            // Broadcast cameras foreshorten the far side of the pitch. Try a
-            // small ring of nearby positions so a crowded line keeps readable
-            // shirt numbers instead of stacking every badge on the player.
-            const offsets = [[0, 0], [-0.6, 0], [0.6, 0], [0, -0.62], [0, 0.62], [-1.12, 0], [1.12, 0], [-0.58, -0.62], [0.58, -0.62], [-0.58, 0.62], [0.58, 0.62]] as const;
-            const candidateMinX = candidateWidth / 2 + 4;
-            const candidateMaxX = Math.max(candidateMinX, width - candidateWidth / 2 - 4);
-            const candidateMinY = candidateHeight / 2 + 4;
-            const candidateMaxY = Math.max(candidateMinY, height - candidateHeight / 2 - 4);
-            return offsets.map(([offsetX, offsetY]) => ({
-              left: THREE.MathUtils.clamp(markerX + offsetX * candidateWidth, candidateMinX, candidateMaxX),
-              top: THREE.MathUtils.clamp(markerY + offsetY * candidateHeight, candidateMinY, candidateMaxY),
-            })).filter((candidate, index, candidates) => candidates.findIndex((other) => Math.abs(other.left - candidate.left) < 0.5 && Math.abs(other.top - candidate.top) < 0.5) === index);
-          };
-          const overlapCount = (candidate: { left: number; top: number }, candidateWidth: number, candidateHeight: number) => placedTags.filter((placed) => candidate.left - candidateWidth / 2 < placed.right + 2
-            && candidate.left + candidateWidth / 2 > placed.left - 2
-            && candidate.top - candidateHeight / 2 < placed.bottom + 2
-            && candidate.top + candidateHeight / 2 > placed.top - 2).length;
-          const tagCandidates = makeTagCandidates(tagWidth, tagHeight);
-          const clearTag = tagCandidates.find((candidate) => overlapCount(candidate, tagWidth, tagHeight) === 0);
-          const compactTag = clearTag ? undefined : makeTagCandidates(25, 25)
-            .find((candidate) => overlapCount(candidate, 25, 25) === 0);
-          const selectedTag = clearTag ?? compactTag ?? makeTagCandidates(25, 25)
-            .sort((first, second) => overlapCount(first, 25, 25) - overlapCount(second, 25, 25))[0] ?? { left: markerX, top: markerY };
-          const displayedTagWidth = clearTag ? tagWidth : 25;
-          const displayedTagHeight = clearTag ? tagHeight : 25;
-          tag.style.left = `${selectedTag.left}px`;
-          tag.style.top = `${selectedTag.top}px`;
+          // Number markers stay attached to their player. The old collision
+          // avoidance moved them several badge-widths away from the player,
+          // which made the shape hard to read and could look like players were
+          // floating off the pitch. Keep surnames for the active passer and
+          // receiver; use clean shirt numbers for everyone else.
+          tag.style.left = `${markerX}px`;
+          tag.style.top = `${markerY}px`;
           tag.style.visibility = onScreen ? "visible" : "hidden";
           tag.style.display = "grid";
-          tag.dataset.labelCrowded = clearTag ? "false" : "true";
+          tag.dataset.labelCrowded = namedPlayerIds.has(player.id) ? "false" : "true";
           const teamColor = matchColors.get(player.id) ?? "#e8edf4";
           const teamRgb = teamColor.replace("#", "").match(/.{2}/g)?.map((part) => Number.parseInt(part, 16)) ?? [232, 237, 244];
           const teamLuma = teamRgb[0] * 0.2126 + teamRgb[1] * 0.7152 + teamRgb[2] * 0.0722;
@@ -2812,7 +2780,6 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           tag.style.setProperty("--match-number-ink", teamLuma > 154 ? "#11212a" : "#fff");
           tag.style.opacity = onScreen ? "1" : "0";
           tag.dataset.onPitchScreen = onScreen ? "true" : "false";
-          if (onScreen) placedTags.push({ left: selectedTag.left - displayedTagWidth / 2, right: selectedTag.left + displayedTagWidth / 2, top: selectedTag.top - displayedTagHeight / 2, bottom: selectedTag.top + displayedTagHeight / 2 });
         }
       }
       try {

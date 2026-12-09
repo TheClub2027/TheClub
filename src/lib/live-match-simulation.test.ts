@@ -183,6 +183,42 @@ test("the live press sends a first wave while a low-block counter team protects 
     "the counter side holds a deeper back line while leaving its forwards available for the break");
 });
 
+test("high-press cover moves to screen the live passing route", () => {
+  const action: BroadcastActionMotion = {
+    id: "fixture-screened-pass",
+    clubId: "home",
+    playerId: "player-5",
+    targetPlayerId: "player-8",
+    type: "pass",
+    x: 42,
+    y: 32,
+    targetX: 70,
+    targetY: 42,
+  };
+  const run = (offBall: "High press" | "Low block") => {
+    const players = makePlayers().map((player) => player.clubId !== "away" ? player : {
+      ...player,
+      style: "High press" as const,
+      pressingIntensity: 88,
+      tacticalPhasePlan: { onBall: "Patient build-up" as const, offBall, transition: "Counter-press" as const },
+    });
+    let state = createLiveSimulationState(players, { x: action.x, y: action.y });
+    for (let frame = 0; frame < 80; frame += 1) {
+      state = stepLiveSimulation(state, players, action, 0.55, 0.05);
+    }
+    const endpoint = { x: (action.targetX - 50) * 1.05, z: (action.targetY - 32) * 1.0625 };
+    const screenPoint = { x: state.ball.x + (endpoint.x - state.ball.x) * 0.42, z: state.ball.z + (endpoint.z - state.ball.z) * 0.42 };
+    const defenders = players.filter((player) => player.clubId === "away" && player.position !== "GK")
+      .map((player) => state.players[player.id])
+      .sort((first, second) => Math.hypot(first.x - state.ball.x, first.z - state.ball.z) - Math.hypot(second.x - state.ball.x, second.z - state.ball.z));
+    const supportingPresser = defenders[1];
+    return Math.hypot(supportingPresser.x - screenPoint.x, supportingPresser.z - screenPoint.z);
+  };
+
+  assert.ok(run("High press") < run("Low block"),
+    "a high-press supporting defender should screen the pass route while a low block protects its shape");
+});
+
 test("a saved shot reaches the goalkeeper and ends in keeper control", () => {
   const players = makePlayers();
   const goalkeeper = players.find((player) => player.id === "player-11")!;

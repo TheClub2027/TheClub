@@ -1207,3 +1207,8 @@ The stand design library now puts its plan price, capacity change and board-subm
 
 Verification: `pnpm typecheck` and production `pnpm build` passed. The seeded club audit found 5,652 clubs across 200 countries with no duplicate names, numeric names, overlong names or missing city anchors; Grimsby is `Grimsby Mariners`. A fresh Vercel preview and phone-width browser review are still required before visual acceptance.
 
+## 9 December continuation — match markers anchored to players
+
+The live broadcast keeps each shirt number at the projected position of its player instead of shifting crowded labels away from the pitch action. Surname plates are reserved for the active passer and receiver, so the team shape stays readable on laptop and phone layouts while the key action remains identifiable.
+
+Verification: the focused live simulation and broadcast suite passed (25 tests), `pnpm run typecheck` passed, and `pnpm build` passed in a separate Next output directory. Browser visual acceptance remains open; the isolated in-app browser could not reach the local dev server.

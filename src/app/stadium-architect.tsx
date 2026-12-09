@@ -488,4 +488,3 @@ export default function StadiumArchitect({ career, setCareer }: Props) {
     </div>
   </div>;
 }
-

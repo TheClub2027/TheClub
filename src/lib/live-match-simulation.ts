@@ -455,4 +455,3 @@ export function interpolateLiveSimulation(previous: LiveSimulationState, current
     },
   };
 }
-

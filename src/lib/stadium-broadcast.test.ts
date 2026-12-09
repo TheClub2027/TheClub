@@ -145,6 +145,37 @@ test("pressing responsibility separates the ball hunter from teammates holding t
   assert.ok(distance(cover) < distance(holding), "cover players screen nearby while the rest keep their shape");
 });
 
+test("cover players move toward the active pass lane instead of only chasing the ball", () => {
+  const action = { clubId: "home", playerId: "carrier", targetPlayerId: "runner", type: "pass" as const, x: 42, y: 32, targetX: 72, targetY: 44 };
+  const base = {
+    id: "covering-midfielder",
+    clubId: "away",
+    position: "MID" as const,
+    attacksRight: false,
+    baseX: 15,
+    baseZ: 0,
+    phase: 0.8,
+    style: "High press" as const,
+    pressingIntensity: 90,
+    defensiveLine: 58,
+    defensiveCompactness: 60,
+    tacticalPhasePlan: { onBall: "Patient build-up" as const, offBall: "High press" as const, transition: "Counter-press" as const },
+    pressingRole: "cover" as const,
+  };
+  const coveredPass = getBroadcastPlayerMotion(base, action, 0.55);
+  const ordinaryChase = getBroadcastPlayerMotion(base, { ...action, type: "carry" }, 0.55);
+  const toWorld = (x: number, y: number) => ({ x: (x - 50) * 1.05, z: (y - 32) * 1.0625 });
+  const start = toWorld(action.x, action.y);
+  const end = toWorld(action.targetX, action.targetY);
+  const normalized = (0.55 - 0.18) / (1 - 0.18);
+  const smooth = normalized * normalized * (3 - 2 * normalized);
+  const ball = { x: start.x + (end.x - start.x) * smooth, z: start.z + (end.z - start.z) * smooth };
+  const screenPoint = { x: ball.x + (end.x - ball.x) * 0.42, z: ball.z + (end.z - ball.z) * 0.42 };
+  const distance = (point: typeof coveredPass) => Math.hypot(point.x - screenPoint.x, point.z - screenPoint.z);
+
+  assert.ok(distance(coveredPass) < distance(ordinaryChase), "the supporting presser should shade the passing lane beyond the ball's current position");
+});
+
 test("each transition instruction changes the live movement when possession changes", () => {
   const action = { clubId: "home", playerId: "carrier", targetPlayerId: "runner", type: "pass" as const, x: 56, y: 28, targetX: 73, targetY: 17 };
   const transitions = ["Counter-press", "Counter-attack", "Regroup", "Hold shape", "Release quickly", "Secure possession"] as const;
