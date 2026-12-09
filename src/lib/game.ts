@@ -796,7 +796,7 @@ export type OwnershipEventKind = "Acquisition" | "Investment" | "Mandate" | "Sal
 export type OwnershipEvent = { id: string; season: number; clubId: string; clubName: string; kind: OwnershipEventKind; title: string; detail: string; amount: number };
 export type OwnershipCareer = { ownerName: string; capital: number; reputation: number; ownedClubIds: string[]; mandates: Record<string, number>; history: OwnershipEvent[]; lastReviewedSeason: number };
 
-export type ManagerJobInterview = { clubId: string; questionIndex: number; answers: number[]; status: "in-progress" | "offered" | "unsuccessful" | "declined"; score?: number };
+export type ManagerJobInterview = { clubId: string; questionIndex: number; answers: number[]; status: "shortlisted" | "not-shortlisted" | "in-progress" | "offered" | "unsuccessful" | "declined"; score?: number; applicationScore?: number };
 export type JobInterviewQuestion = { prompt: string; options: { label: string; score: number }[] };
 export type AreaScoutingScope = "academy" | "region" | "continent" | "nation" | "league";
 export type AreaScoutingAgeBand = "Any age" | "Foundation · 5–8" | "Academy · 9–11" | "U16 · 12–15" | "U18 · 16–17" | "Senior · 18+";
@@ -1666,6 +1666,9 @@ export type Career = {
   managerContract?: ManagerContract | null;
   ownershipCareer?: OwnershipCareer | null;
   pendingJobInterview?: ManagerJobInterview | null;
+  jobApplicationSequence?: number;
+  /** Contract alerts the manager has explicitly decided not to renew this season. */
+  contractReviewDecisions?: string[];
   transferHistory?: TransferRecord[];
   /** Full, permanent final tables for every active domestic division each season. */
   leagueHistory?: LeagueSeasonArchive[];
@@ -3852,8 +3855,10 @@ export function createCareer(manager: string, chosenClubId: string): Career {
     kitCollectionSeason: 0,
     scoutingReports: [],
     inboxReadIds: [],
+    contractReviewDecisions: [],
     pressConferenceResponses: {},
     incomingTransferOffers: [],
+    jobApplicationSequence: 0,
     staffChanges: {},
   };
   runSummerTransferWindow(career);
@@ -4616,6 +4621,8 @@ export function normalizeCareer(career: Career): Career {
     && ["In progress", "Complete", "Signed"].includes(trial.status));
   next.playerTrials ??= [];
   next.pendingJobInterview ??= null;
+  next.jobApplicationSequence ??= 0;
+  next.contractReviewDecisions ??= [];
   next.inboxReadIds ??= [];
   const delegableInboxCategories = new Set<ManagerInboxCategory>(MANAGER_INBOX_DELEGATION_OPTIONS.map((option) => option.category));
   next.delegatedInboxCategories = [...new Set((next.delegatedInboxCategories ?? []).filter((category): category is ManagerInboxCategory => delegableInboxCategories.has(category)))];
@@ -6639,6 +6646,8 @@ function simulateInternationalCalendarEvent(career: Career, date: string, fromDa
 export function advanceCareerCalendarDay(career: Career): DailyAdvanceResult {
   if (career.activeMatch && !isManagedMatchComplete(career.activeMatch)) return { career, event: "unavailable", advancedDays: 0, message: "Finish the live match before advancing the calendar." };
   if (isSeasonComplete(career)) return { career, event: "unavailable", advancedDays: 0, message: "The season is complete. Start pre-season to continue." };
+  const requiredInboxActions = getRequiredManagerInboxActions(career);
+  if (requiredInboxActions.length) return { career, event: "inbox", advancedDays: 0, message: `Resolve ${requiredInboxActions.length} required inbox decision${requiredInboxActions.length === 1 ? "" : "s"} before advancing the calendar.` };
   const currentDate = getCalendarDate(career);
   const unresolvedBid = (career.incomingTransferOffers ?? []).find((offer) => offer.status === "Pending" && offer.expiresDate >= currentDate);
   if (unresolvedBid && !career.unemployed) {
@@ -6778,6 +6787,8 @@ export function advanceToNextCalendarEvent(career: Career, seed?: number): Calen
   if (career.activeMatch && !isManagedMatchComplete(career.activeMatch)) {
     return { career, advancedDays: 0, event: "unavailable", urgentNews: [], message: "Finish the live match before advancing the calendar." };
   }
+  const requiredInboxActions = getRequiredManagerInboxActions(career);
+  if (requiredInboxActions.length) return { career, advancedDays: 0, event: "unavailable", urgentNews: [], message: `Resolve ${requiredInboxActions.length} required inbox decision${requiredInboxActions.length === 1 ? "" : "s"} before advancing the calendar.` };
   const scheduledWeek = career.fixtures.filter((fixture) => fixture.round === career.round && !fixture.played && fixture.competition !== "national-cup");
   const leagueDate = scheduledWeek[0]?.date;
   const nextCupFixture = (career.domesticCupFixtures ?? []).filter((fixture) => !fixture.played).sort((first, second) => first.date.localeCompare(second.date))[0];
@@ -7351,7 +7362,7 @@ export function getManagerInbox(career: Career): ManagerInboxMessage[] {
     .filter((player) => player.clubId === career.clubId && player.age >= 16 && player.contractYears <= 1)
     .sort((first, second) => second.overall - first.overall || first.name.localeCompare(second.name))
     .slice(0, 8);
-  for (const player of expiring) add({
+  for (const player of expiring.filter((item) => !(career.contractReviewDecisions ?? []).includes(`contract:${career.season}:${item.id}`))) add({
     id: `contract:${career.season}:${player.id}`,
     date: dateLabel(today),
     category: "Contracts",
@@ -7398,6 +7409,32 @@ export function getManagerInbox(career: Career): ManagerInboxMessage[] {
 
 export function getUnreadManagerInboxCount(career: Career) {
   return getManagerInbox(career).filter((message) => !message.read).length;
+}
+
+/** Decisions that must be answered before the manager can advance the career. */
+export function getRequiredManagerInboxActions(career: Career) {
+  if (career.unemployed) return [] as ManagerInboxMessage[];
+  return getManagerInbox(career).filter((message) => message.id.startsWith("press-conference:") || message.id.startsWith("transfer-bid:") || message.id.startsWith("commercial-offers:") || (message.id.startsWith("contract:") && message.priority !== "Update"));
+}
+
+/** Record the explicit decision to let an expiring player leave. */
+export function resolveContractReview(career: Career, playerId: string) {
+  const player = career.players.find((item) => item.id === playerId && item.clubId === career.clubId && item.age >= 16 && item.contractYears <= 1);
+  const decisionId = `contract:${career.season}:${playerId}`;
+  if (!player || (career.contractReviewDecisions ?? []).includes(decisionId)) return career;
+  const next = structuredClone(career);
+  next.contractReviewDecisions = [...(next.contractReviewDecisions ?? []), decisionId].slice(-500);
+  next.news.unshift({
+    id: `contract-not-renewing-${career.season}-${playerId}`,
+    date: dateLabel(getCalendarDate(career)),
+    headline: `${player.name} will leave when their contract expires`,
+    body: `The club has decided not to offer ${player.name} a new deal. The contract alert has been closed and the player will leave at the end of the current agreement.`,
+    type: "transfer",
+    inboxCategory: "Contracts",
+    inboxPriority: "Update",
+    relatedPlayerIds: [player.id],
+  });
+  return next;
 }
 
 export function markManagerInboxRead(career: Career, ids: string[]) {
@@ -8581,9 +8618,13 @@ export function advanceManagedMatch(career: Career) {
       if (!scorer) continue;
       const assistPool = onField.filter((player) => player.id !== scorer!.id && player.position !== "GK");
       const assister = assistPool.length && random() < 0.72 ? assistPool[Math.floor(random() * assistPool.length)] : undefined;
-      events.push({ id: `${fixture.id}-${club.id}-live-${minute}-goal-${index + 1}`, minute, type: "goal", clubId: club.id, playerId: scorer.id, playerName: scorer.name, assistPlayerId: assister?.id, assistPlayerName: assister?.name, x: club.id === home.id ? 90 + Math.floor(random() * 8) : 2 + Math.floor(random() * 8), y: 43 + Math.floor(random() * 14), description: assister ? `Goal! ${scorer.name} finishes a move created by ${assister.name}.` : `Goal! ${scorer.name} finds the net.` });
+      const attacksRight = (club.id === home.id) !== (from >= 45);
+      events.push({ id: `${fixture.id}-${club.id}-live-${minute}-goal-${index + 1}`, minute, type: "goal", clubId: club.id, playerId: scorer.id, playerName: scorer.name, assistPlayerId: assister?.id, assistPlayerName: assister?.name, x: attacksRight ? 90 + Math.floor(random() * 8) : 2 + Math.floor(random() * 8), y: 43 + Math.floor(random() * 14), description: assister ? `Goal! ${scorer.name} finishes a move created by ${assister.name}.` : `Goal! ${scorer.name} finds the net.` });
     }
-    const direction = club.id === home.id ? 1 : -1;
+    // Teams change ends at half-time. Keep the action coordinates, player
+    // shape, restarts and goal targets aligned with the players on screen.
+    const attacksRight = (club.id === home.id) !== (from >= 45);
+    const direction = attacksRight ? 1 : -1;
     const style = isAIControlledClub(next, club.id) ? club.aiTactics?.style ?? club.dna?.tacticalIdentity ?? "Possession" : safeFootballStyle(next.style);
     const roleGroups = [players.filter((player) => player.position === "DEF" || player.position === "GK"), players.filter((player) => player.position === "MID"), players.filter((player) => player.position === "MID"), players.filter((player) => player.position === "MID" || player.position === "FWD"), players.filter((player) => player.position === "FWD")];
     const formation = isAIControlledClub(next, club.id) ? club.aiTactics?.formation ?? "4-2-3-1" : next.formation;
@@ -8597,7 +8638,7 @@ export function advanceManagedMatch(career: Career) {
     };
     let ballX = startingBall?.x ?? 50;
     let ballY = startingBall?.y ?? 32;
-    let formationPoints = getMatchFormationPoints(formation, club.id === home.id, { ...shapeSettings, phase: "In possession", ballY });
+    let formationPoints = getMatchFormationPoints(formation, attacksRight, { ...shapeSettings, phase: "In possession", ballY });
     let playerSlots = new Map(players.map((player, index) => [player.id, formationPoints[index] ?? { x: 50, y: 32, role: player.position }]));
     const opposingClub = defendingClub;
     const oppositionTactics = isAIControlledClub(next, opposingClub.id) ? opposingClub.aiTactics : next;
@@ -8643,9 +8684,14 @@ export function advanceManagedMatch(career: Career) {
     // statistics still count every corner, but the broadcast animates one of
     // them so the set-piece shape remains readable.
     const corners = Math.floor(random() * 3);
-    const restartType: LiveMatchAction["type"] = corners > 0
+    // A match segment is a short broadcast highlight. Show a restart only
+    // when one is likely in that passage instead of forcing a set piece for
+    // each team every fifteen minutes.
+    const showRestart = random() < 0.52;
+    const restartRoll = random();
+    const restartType: LiveMatchAction["type"] = corners > 0 && restartRoll < 0.34
       ? "corner"
-      : random() < 0.72 ? "free-kick" : "throw-in";
+      : foulIncidents.length && restartRoll < 0.76 ? "free-kick" : "throw-in";
     const setPiecePlan = getSetPiecePlan(next, club.id);
     const restartDuty: SetPieceDuty = restartType === "corner"
       ? random() < 0.5 ? "leftCorner" : "rightCorner"
@@ -8656,7 +8702,7 @@ export function advanceManagedMatch(career: Career) {
       .find((player): player is Player => Boolean(player))
       ?? players.find((player) => player.position !== "GK");
     const awardedFoul = restartType === "free-kick" ? foulIncidents[Math.floor(random() * Math.max(1, foulIncidents.length))] : undefined;
-    const restartMinute = awardedFoul?.minute ?? from + 1 + Math.floor(random() * Math.min(3, duration));
+    const restartMinute = awardedFoul?.minute ?? from + 1 + Math.floor(random() * duration);
     const cornerY = random() < 0.5 ? 1 : 63;
     const restartSource = restartType === "corner"
       ? { x: direction > 0 ? 99 : 1, y: cornerY }
@@ -8674,7 +8720,7 @@ export function advanceManagedMatch(career: Career) {
     const restartTargetPlayer = namedCornerTarget && namedCornerTarget.id !== restartTaker?.id
       ? namedCornerTarget
       : restartTargetCandidates[Math.floor(random() * Math.max(1, restartTargetCandidates.length))];
-    if (restartTaker) {
+    if (restartTaker && showRestart) {
       const description = restartType === "corner"
         ? `${restartTaker.name} swings in a corner; ${restartTargetPlayer?.name ?? "the attack"} attacks the box.`
         : restartType === "throw-in"
@@ -8710,7 +8756,7 @@ export function advanceManagedMatch(career: Career) {
     for (let step = 0; step < sequenceLength; step += 1) {
       const isFinalAction = step === sequenceLength - 1;
       const phase: MatchShapePhase = step === 0 ? "In transition" : "In possession";
-      formationPoints = getMatchFormationPoints(formation, club.id === home.id, { ...shapeSettings, phase, ballY });
+      formationPoints = getMatchFormationPoints(formation, attacksRight, { ...shapeSettings, phase, ballY });
       playerSlots = new Map(players.map((player, index) => [player.id, formationPoints[index] ?? { x: 50, y: 32, role: player.position }]));
       const roleStep = Math.min(step, roleGroups.length - 1);
       const group = roleGroups[roleStep];
@@ -13944,20 +13990,39 @@ export function getClubFacilityUpgradeCost(currentLevel: number, facility: "acad
 export function getManagerJobVacancies(career: Career) {
   if (!career.unemployed || career.ownershipCareer) return [];
   const formerClub = career.clubs.find((club) => club.id === career.clubId);
-  if (!formerClub) return [];
-  const currentTier = leagueDefinition(formerClub.leagueId).tier;
-  return career.clubs
-    .filter((club) => {
-      if (club.id === formerClub.id || club.country !== formerClub.country) return false;
-      const tier = leagueDefinition(club.leagueId).tier;
-      return tier >= currentTier && tier <= currentTier + 1 && club.reputation <= career.managerReputation + 28;
+  const refreshWindow = Math.floor(career.round / 5);
+  const managerCeiling = career.managerReputation + 30;
+  const market = career.clubs
+    .filter((club) => club.id !== formerClub?.id && club.reputation <= managerCeiling)
+    .map((club) => {
+      const pressure = Math.max(0, Math.min(100, club.aiTactics?.managerPressure ?? 0));
+      const boardRisk = Math.max(0, Math.min(100, 100 - club.boardTrust));
+      const randomScore = stableSeed(`${career.id}:jobs:${career.season}:${refreshWindow}:${club.id}`) / 0xffffffff;
+      // Poor board confidence and a manager under pressure make a post more
+      // likely to open, while the stable seed keeps the market still all week.
+      const openingScore = randomScore - pressure / 700 - boardRisk / 1200;
+      return { club, openingScore };
     })
-    .sort((first, second) => {
-      const firstTier = leagueDefinition(first.leagueId).tier;
-      const secondTier = leagueDefinition(second.leagueId).tier;
-      return firstTier - secondTier || second.reputation - first.reputation || first.name.localeCompare(second.name);
-    })
-    .slice(0, 6);
+    .sort((first, second) => first.openingScore - second.openingScore || second.club.reputation - first.club.reputation || first.club.name.localeCompare(second.club.name));
+
+  const vacancies: Club[] = [];
+  const leagues = new Set<string>();
+  const countries = new Map<string, number>();
+  // Only a small, changing sample of posts is open at once. Each league can
+  // offer one post and no country can dominate the worldwide list.
+  for (const cutoff of [0.18, 0.34, 0.5, 1]) {
+    for (const candidate of market) {
+      if (vacancies.length >= 18) break;
+      if (candidate.openingScore > cutoff) continue;
+      const { club } = candidate;
+      if (leagues.has(club.leagueId) || (countries.get(club.country) ?? 0) >= 2) continue;
+      vacancies.push(club);
+      leagues.add(club.leagueId);
+      countries.set(club.country, (countries.get(club.country) ?? 0) + 1);
+    }
+    if (vacancies.length >= 18) break;
+  }
+  return vacancies;
 }
 
 export function getJobInterviewQuestions(career: Career): JobInterviewQuestion[] {
@@ -13978,10 +14043,33 @@ export function getJobInterviewQuestions(career: Career): JobInterviewQuestion[]
   ];
 }
 
+export function applyForManagerJob(career: Career, clubId: string) {
+  const activeApplication = career.pendingJobInterview && ["shortlisted", "in-progress", "offered"].includes(career.pendingJobInterview.status);
+  const club = getManagerJobVacancies(career).find((item) => item.id === clubId);
+  if (!career.unemployed || activeApplication || !club) return career;
+  const previousSeason = career.managerCareerHistory?.at(-1)?.seasons.at(-1);
+  const achievement = previousSeason?.champion ? 12
+    : previousSeason?.promoted ? 9
+      : previousSeason && previousSeason.position <= Math.max(2, Math.ceil(previousSeason.clubCount * 0.25)) ? 5 : 0;
+  const applicationRoll = stableSeed(`${career.id}:application:${clubId}:${career.jobApplicationSequence ?? 0}`) / 0xffffffff;
+  const applicationScore = Math.max(0, Math.min(100, Math.round(50 + (career.managerReputation - club.reputation) * 0.28 + achievement + (applicationRoll - 0.5) * 30)));
+  const next = structuredClone(career);
+  next.jobApplicationSequence = (career.jobApplicationSequence ?? 0) + 1;
+  next.pendingJobInterview = {
+    clubId,
+    questionIndex: 0,
+    answers: [],
+    applicationScore,
+    status: applicationScore >= 55 ? "shortlisted" : "not-shortlisted",
+  };
+  return next;
+}
+
 export function startJobInterview(career: Career, clubId: string) {
+  if (career.pendingJobInterview?.clubId !== clubId || career.pendingJobInterview.status !== "shortlisted") return career;
   if (!getManagerJobVacancies(career).some((club) => club.id === clubId)) return career;
   const next = structuredClone(career);
-  next.pendingJobInterview = { clubId, questionIndex: 0, answers: [], status: "in-progress" };
+  next.pendingJobInterview = { ...next.pendingJobInterview!, questionIndex: 0, answers: [], status: "in-progress" };
   return next;
 }
 

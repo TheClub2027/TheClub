@@ -116,11 +116,13 @@ export function getBroadcastPlayerMotion(
         z: source.z + (target.z - source.z) * carrierProgress,
       };
     } else if (player.id === action.targetPlayerId && action.type === "pass") {
-      const runAhead = player.position === "FWD" ? 2.2 : player.position === "MID" ? 0.8 : 0;
       const receiving = smoothstep(progress, 0.08, 0.9);
       desired = {
-        x: base.x + (target.x + direction * runAhead * styleRunScale * mentalityRunScale - base.x) * receiving,
-        z: base.z + laneExpansion + (target.z - base.z) * receiving,
+        // The pass target already accounts for the receiver's forward run.
+        // Sending the player beyond it made the ball repeatedly arrive behind
+        // or inside the runner, so meet the ball at its actual endpoint.
+        x: base.x + (target.x - base.x) * receiving,
+        z: base.z + (target.z - base.z) * receiving,
       };
     } else {
       const forwardRun = (player.position === "FWD" ? 3.2 : player.position === "MID" ? 1.7 : player.position === "DEF" ? 0.65 : 0.08) * styleRunScale * mentalityRunScale;
@@ -167,12 +169,11 @@ export function getStadiumBroadcastFrame({
   innerDepth,
   maxStandHeight,
   viewportAspect,
-  verticalFovDegrees = 52,
+  verticalFovDegrees = 54,
 }: StadiumBroadcastFrameInput): StadiumBroadcastFrame {
-  // Place the camera at a main-stand broadcast gantry. Keep it beyond the
-  // saved near-side roof line so the stadium itself cannot mask the pitch.
-  // The diagonal remains restrained, like a real television camera.
-  const viewAngleDegrees = 28;
+  // Use a closer, lower main-stand television angle so the home ground fills
+  // the broadcast window while its own roof, stands and crowd remain visible.
+  const viewAngleDegrees = 27;
   const viewAngle = (viewAngleDegrees * Math.PI) / 180;
   const targetY = Math.max(4, Math.min(9, maxStandHeight * 0.14));
   const verticalFov = (verticalFovDegrees * Math.PI) / 180;
@@ -181,15 +182,16 @@ export function getStadiumBroadcastFrame({
   // Fit the playing area first, then pull the camera back far enough to clear
   // the home ground's own near stand and roof. This keeps large custom bowls
   // from placing the broadcast camera inside a tier or concourse.
-  const pitchWidthWithContext = Math.max(112, Math.min(aspect < 1.3 ? 132 : 124, innerWidth * 1.08));
+  const pitchWidthWithContext = Math.max(108, Math.min(aspect < 1.3 ? 122 : 114, innerWidth * 1.02));
   const pitchDepthWithContext = Math.max(80, Math.min(aspect < 1.3 ? 116 : 94, innerDepth * 1.02));
   const projectedPitchDepth = pitchDepthWithContext * Math.sin(viewAngle);
   const fitDepth = projectedPitchDepth / (2 * Math.tan(verticalFov / 2)) * 1.04;
   const fitWidth = pitchWidthWithContext / (2 * Math.tan(horizontalFov / 2)) * 1.02;
-  // A minimum stand-side setback avoids the near-touchline, wide-lens look on
-  // small grounds. Larger saved stadiums still determine their own framing.
+  // Put the broadcast camera in the saved near-side stand, not beyond the
+  // whole stadium footprint. Framing from outside the bowl made the far stand
+  // sit behind the projected players and left too much roof and sky visible.
   const yaw = (5 * Math.PI) / 180;
-  const nearStandClearance = (innerDepth + 8) / (Math.cos(viewAngle) * Math.cos(yaw));
+  const nearStandClearance = Math.max(48, (innerDepth * 0.52 - 4) / (Math.cos(viewAngle) * Math.cos(yaw)));
   const distance = Math.max(54, fitDepth, fitWidth, nearStandClearance);
   const horizontalDistance = distance * Math.cos(viewAngle);
 

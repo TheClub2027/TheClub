@@ -112,7 +112,7 @@ export default function MatchBroadcastPhoto({ club, draft, matchMinute, matchSpe
       id: player.id,
       clubId: player.clubId,
       position: player.position,
-      attacksRight: player.team === "home",
+      attacksRight: player.attacksRight,
       baseX: player.x,
       baseZ: player.z,
       phase: index * 1.73,

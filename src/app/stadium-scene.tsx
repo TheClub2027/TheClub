@@ -16,7 +16,7 @@ import { getStadiumBroadcastFrame } from "@/lib/stadium-broadcast";
 import { LIVE_MATCH_ACTION_SECONDS, LIVE_MATCH_SEQUENCE_SECONDS, LIVE_SIMULATION_STEP_SECONDS, createLiveSimulationState, interpolateLiveSimulation, stepLiveSimulation } from "@/lib/live-match-simulation";
 import type { LiveSimulationPlayer, LiveSimulationState } from "@/lib/live-match-simulation";
 
-export type MatchSceneMarker = { id: string; clubId: string; team: "home" | "away"; position: Position; role?: string; pace?: number; stamina?: number; condition?: number; style?: "Possession" | "High press" | "Counter attack"; mentality?: "Attacking" | "Balanced" | "Cautious"; pressingIntensity?: number; defensiveLine?: number; attackingWidth?: number; defensiveCompactness?: number; x: number; z: number; color: string; number: number; name: string };
+export type MatchSceneMarker = { id: string; clubId: string; team: "home" | "away"; attacksRight: boolean; position: Position; role?: string; pace?: number; stamina?: number; condition?: number; style?: "Possession" | "High press" | "Counter attack"; mentality?: "Attacking" | "Balanced" | "Cautious"; pressingIntensity?: number; defensiveLine?: number; attackingWidth?: number; defensiveCompactness?: number; x: number; z: number; color: string; number: number; name: string };
 type Props = { club: Club; draft: Draft; selectedStand: StandSide | null; onSelectStand: (side: StandSide) => void; placementFacility: StadiumFacilityKey | null; onPlaceFacility: (key: StadiumFacilityKey, position: { x: number; z: number }) => void; mode?: "facilities" | "match"; matchMinute?: number; matchSpeed?: number; matchPlaying?: boolean; matchPlayers?: MatchSceneMarker[]; matchActions?: LiveMatchAction[]; crowdFill?: number };
 type ViewPreset = "Aerial" | "Campus" | "Broadcast" | "Pitch" | "Matchday";
 
@@ -985,7 +985,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         // and build a small, team-coloured figure above it instead of showing
         // floating labels over an empty pitch.
         player.position.set(marker.x, 0.235, marker.z);
-        player.rotation.y = marker.team === "home" ? Math.PI / 2 : -Math.PI / 2;
+        player.rotation.y = marker.attacksRight ? Math.PI / 2 : -Math.PI / 2;
         player.userData.baseX = marker.x;
         player.userData.baseZ = marker.z;
         const kit = material(marker.color, 0.58, 0.01);
@@ -1051,7 +1051,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           legs.push(leg);
         }
         scene.add(player);
-        movingPlayers.push({ group: player, ring, arms, legs, x: marker.x, z: marker.z, phase: index * 1.73, id: marker.id, clubId: marker.clubId, position: marker.position, attacksRight: marker.team === "home", role: marker.role, pace: marker.pace, stamina: marker.stamina, condition: marker.condition, style: marker.style, mentality: marker.mentality, pressingIntensity: marker.pressingIntensity, defensiveLine: marker.defensiveLine, attackingWidth: marker.attackingWidth, defensiveCompactness: marker.defensiveCompactness });
+        movingPlayers.push({ group: player, ring, arms, legs, x: marker.x, z: marker.z, phase: index * 1.73, id: marker.id, clubId: marker.clubId, position: marker.position, attacksRight: marker.attacksRight, role: marker.role, pace: marker.pace, stamina: marker.stamina, condition: marker.condition, style: marker.style, mentality: marker.mentality, pressingIntensity: marker.pressingIntensity, defensiveLine: marker.defensiveLine, attackingWidth: marker.attackingWidth, defensiveCompactness: marker.defensiveCompactness });
       }
     }
     const matchBall = mode === "match" ? new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 14), new THREE.MeshStandardMaterial({ color: "#fffdf2", emissive: "#8f997b", emissiveIntensity: 0.16, roughness: 0.4, metalness: 0.01 })) : null;
@@ -2746,8 +2746,11 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           // convention for bounds and collision checks below.
           const minTagTop = tagHeight / 2 + 4;
           const maxTagTop = Math.max(minTagTop, height - tagHeight / 2 - 4);
-          const horizontalOffsets = [0, -0.72, 0.72, -1.4, 1.4].map((lane) => lane * tagWidth);
-          const verticalOffsets = [4, -tagHeight - 4, tagHeight + 5, -2 * (tagHeight + 2), 2 * (tagHeight + 2), -3 * (tagHeight + 2), 3 * (tagHeight + 2), -4 * (tagHeight + 2), 4 * (tagHeight + 2)];
+          // Give labels only a small local nudge. Large multi-row offsets made
+          // several players look as though their names were floating in the
+          // stadium roof rather than tracking the player on the grass.
+          const horizontalOffsets = [0, -0.56, 0.56].map((lane) => lane * tagWidth);
+          const verticalOffsets = [4, -(tagHeight * 0.82), tagHeight * 0.82];
           const tagCandidates = horizontalOffsets.flatMap((offsetX) => verticalOffsets.map((offsetY) => ({
             left: THREE.MathUtils.clamp(markerX + offsetX, minTagLeft, maxTagLeft),
             top: THREE.MathUtils.clamp(markerY + offsetY, minTagTop, maxTagTop),
