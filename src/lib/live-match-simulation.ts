@@ -1,4 +1,4 @@
-import { broadcastPitchPoint, getBroadcastPlayerMotion } from "@/lib/stadium-broadcast";
+import { getBroadcastPlayerMotion } from "@/lib/stadium-broadcast";
 import type { BroadcastActionMotion, BroadcastPlayerMotion } from "@/lib/stadium-broadcast";
 
 export const LIVE_SIMULATION_STEP_SECONDS = 1 / 20;
