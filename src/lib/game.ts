@@ -1186,7 +1186,7 @@ function recordClubStyleResult(club: Club, style: string, outcome: "win" | "draw
   club.dna.styleAdaptation[activeStyle] = Math.max(0, Math.min(100, current + progress));
 }
 
-export type MatchEventType = "goal" | "yellow-card" | "red-card" | "injury" | "substitution" | "tactical-change" | "pass" | "carry" | "shot" | "foul" | "offside" | "corner" | "throw-in" | "free-kick" | "shout" | "half-time" | "full-time";
+export type MatchEventType = "goal" | "save" | "yellow-card | "red-card" | "injury" | "substitution" | "tactical-change" | "pass" | "carry" | "shot" | "foul" | "offside" | "corner" | "throw-in" | "free-kick" | "shout" | "half-time" | "full-time";
 export type MatchEvent = {
   id: string;
   minute: number;
@@ -1194,6 +1194,8 @@ export type MatchEvent = {
   clubId: string | null;
   playerId?: string;
   playerName?: string;
+  goalkeeperId?: string;
+  shotOutcome?: "goal" | "saved" | "missed";
   playerOffId?: string;
   assistPlayerId?: string;
   assistPlayerName?: string;
@@ -1203,7 +1205,7 @@ export type MatchEvent = {
 };
 export type MatchTeamStats = { shots: number; shotsOnTarget: number; possession: number; corners: number; expectedGoals: number };
 export type MatchStats = { home: MatchTeamStats; away: MatchTeamStats };
-export type LiveMatchAction = { id: string; minute: number; clubId: string; type: "kickoff" | "pass" | "carry" | "shot" | "corner" | "throw-in" | "free-kick"; playerId: string; playerName: string; targetPlayerId?: string; targetPlayerName?: string; x: number; y: number; targetX: number; targetY: number; description: string };
+export type LiveMatchAction = { id: string; minute: number; clubId: string; type: "kickoff" | "pass" | "carry" | "shot" | "corner" | "throw-in" | "free-kick"; playerId: string; playerName: string; targetPlayerId?: string; targetPlayerName?: string; goalkeeperId?: string; shotOutcome?: "goal" | "saved" | "missed"; x: number; y: number; targetX: number; targetY: number; description: string };
 
 export type MatchShapePhase = "In possession" | "In transition" | "Out of possession";
 export type MatchShapeSettings = {
@@ -8416,7 +8418,7 @@ export function getTeamTalkPerformanceAdjustment(career: Career, talk: NonNullab
 }
 
 function sortMatchEvents(events: MatchEvent[]) {
-  const priority = (type: MatchEventType) => type === "foul" ? 0 : type === "goal" || type === "yellow-card" || type === "red-card" || type === "injury" ? 1 : type === "offside" || type === "corner" || type === "throw-in" || type === "free-kick" ? 2 : type === "half-time" ? 3 : type === "tactical-change" ? 4 : type === "substitution" ? 5 : 6;
+  const priority = (type: MatchEventType) => type === "foul" ? 0 : type === "goal" || type === "yellow-card" || type === "red-card" || type === "injury" ? 1 : type === "offside" || type === "corner" || type === "throw-in" || type === "free-kick" || type === "shot" || type === "save" ? 2 : type === "half-time" ? 3 : type === "tactical-change" ? 4 : type === "substitution" ? 5 : 6;
   return events.sort((first, second) => first.minute - second.minute || priority(first.type) - priority(second.type));
 }
 
@@ -8457,7 +8459,7 @@ export function getLiveFixtureScore(result: LockedFixtureResult, homeClubId: str
 export function getLiveWireEntries(match: Pick<ActiveManagedMatch, "minute" | "events">, homeClubId: string, awayClubId: string, limit = 6): LiveWireEntry[] {
   const safeLimit = Math.max(0, Math.min(12, Number.isFinite(limit) ? Math.floor(limit) : 6));
   if (!safeLimit) return [];
-  const eventPriority = (type: MatchEventType) => type === "foul" ? 0 : type === "goal" || type === "yellow-card" || type === "red-card" || type === "injury" ? 1 : type === "offside" || type === "corner" || type === "throw-in" || type === "free-kick" ? 2 : type === "half-time" ? 3 : type === "tactical-change" ? 4 : type === "substitution" ? 5 : 6;
+  const eventPriority = (type: MatchEventType) => type === "foul" ? 0 : type === "goal" || type === "yellow-card" || type === "red-card" || type === "injury" ? 1 : type === "offside" || type === "corner" || type === "throw-in" || type === "free-kick" || type === "shot" || type === "save" ? 2 : type === "half-time" ? 3 : type === "tactical-change" ? 4 : type === "substitution" ? 5 : 6;
   const events = match.events
     .map((event, order) => ({ event, order }))
     .filter(({ event }) => event.minute <= match.minute)
@@ -8906,6 +8908,9 @@ export function advanceManagedMatch(career: Career) {
     // The old picker invented a dead-ball action for most passages, even when
     // the ball had not gone out and no foul had been awarded.
     const hasShot = goals > 0 || random() < 0.46;
+    const goalkeeper = defendingPlayers.find((player) => player.position === "GK");
+    const shotOutcome: LiveMatchAction["shotOutcome"] = goals > 0 ? "goal"
+      : hasShot ? Math.abs(stableSeed(`${state.seed}:${fixture.id}:shot:${club.id}:${from}-${to}`)) % 100 < 52 ? "saved" : "missed" : undefined;
     // A corner comes from a missed attacking effort that is turned behind,
     // while fouls always award a free kick. Keep the scoreboard count tied to
     // the actual restart shown in the broadcast instead of inventing corners.
@@ -9074,7 +9079,9 @@ export function advanceManagedMatch(career: Career) {
       const switchedLane = passerInstruction === "Switch play" || phasePlan.onBall === "Switch play early" ? (sourceY < 32 ? 17 : -17) : 0;
       const flankLane = phasePlan.onBall === "Overload the flanks" ? (sourceY < 32 ? -13 : 13) : 0;
       const baseTargetY = type === "shot" && sequenceGoal ? Math.round((sequenceGoal.y ?? 50) * 64 / 100)
-        : type === "shot" ? Math.max(19, Math.min(45, Math.round(32 + laneDrift)))
+        : type === "shot" && shotOutcome === "saved" ? 32 + Math.max(-3, Math.min(3, laneDrift))
+          : type === "shot" && shotOutcome === "missed" ? (laneDrift < 0 ? 17 : 41) + Math.min(7, Math.abs(laneDrift) * 2)
+            : type === "shot" ? Math.max(19, Math.min(45, Math.round(32 + laneDrift)))
           : type === "carry" ? Math.max(6, Math.min(58, Math.round(sourceY + laneDrift * 0.6 + channelOffset)))
           : Math.max(6, Math.min(58, Math.round((receiverSlot?.y ?? sourceY) + laneDrift * 0.45 + channelOffset + switchedLane + flankLane)));
       const centralBlockFactor = 0.86 + oppositionCompactness * 0.0028;
@@ -9272,16 +9279,21 @@ export function advanceManagedMatch(career: Career) {
             : type === "carry" && phasePlan.transition === "Secure possession" ? "carries into space while teammates offer safe passing options"
               : undefined;
       const scoredGoal = isFinalAction && hasShot ? sequenceGoal : undefined;
-      const description = scoredGoal ? `${passer.name} drives a shot towards goal.`
+      const description = type === "shot" && shotOutcome === "saved" ? `${passer.name} shoots on target; ${goalkeeper?.name ?? "the goalkeeper"} makes the save.`
+        : type === "shot" && shotOutcome === "missed" ? `${passer.name} shoots, but the effort goes wide.`
+          : scoredGoal ? `${passer.name} drives a shot towards goal.`
         : phaseDescription ? `${passer.name} ${phaseDescription}.`
         : instructionDescription ? `${passer.name} ${instructionDescription}.`
         : roleDescription ? `${passer.name} ${roleDescription}.`
         : type === "carry" ? `${passer.name} carries the ball into space.`
           : type === "shot" ? `${passer.name} drives a shot towards goal.`
             : receiver ? `${passer.name} passes forward to ${receiver.name}.` : `${passer.name} moves the ball on.`;
-      const action: LiveMatchAction = { id: `${fixture.id}-${club.id}-action-${from}-${step}`, minute, clubId: club.id, type, playerId: passer.id, playerName: passer.name, ...(receiver ? { targetPlayerId: receiver.id, targetPlayerName: receiver.name } : {}), x: sourceX, y: sourceY, targetX, targetY, description };
+      const action: LiveMatchAction = { id: `${fixture.id}-${club.id}-action-${from}-${step}`, minute, clubId: club.id, type, playerId: passer.id, playerName: passer.name, ...(receiver ? { targetPlayerId: receiver.id, targetPlayerName: receiver.name } : {}), ...(type === "shot" && goalkeeper ? { goalkeeperId: goalkeeper.id, shotOutcome } : {}), x: sourceX, y: sourceY, targetX, targetY, description };
       playSequence.push(action);
-      events.push({ id: action.id, minute, type, clubId: club.id, playerId: passer.id, playerName: passer.name, x: targetX, y: targetY, description });
+      events.push({ id: action.id, minute, type, clubId: club.id, playerId: passer.id, playerName: passer.name, ...(type === "shot" && goalkeeper ? { goalkeeperId: goalkeeper.id, shotOutcome } : {}), x: targetX, y: targetY, description });
+      if (type === "shot" && shotOutcome === "saved" && goalkeeper) {
+        events.push({ id: `${action.id}-save`, minute, type: "save", clubId: defendingClub.id, playerId: goalkeeper.id, playerName: goalkeeper.name, goalkeeperId: goalkeeper.id, x: targetX, y: Math.round(targetY * 100 / 64), description: `${goalkeeper.name} gets behind the shot from ${passer.name} and gathers cleanly.` });
+      }
       previousPasser = passer;
       previousReceiver = receiver;
       previousAction = action;
@@ -9310,6 +9322,7 @@ export function advanceManagedMatch(career: Career) {
             type: "shot",
             playerId: scorer.id,
             playerName: scorer.name,
+            ...(goalkeeper ? { goalkeeperId: goalkeeper.id, shotOutcome: "goal" as const } : {}),
             x: slot.x,
             y: slot.y,
             targetX,
@@ -9335,7 +9348,7 @@ export function advanceManagedMatch(career: Career) {
       }
     }
     const shots = offsideStoppedMove || turnoverStoppedMove ? 0 : hasShot ? goals + 1 + Math.floor(random() * 3) : goals;
-    const shotsOnTarget = Math.min(shots, goals + Math.floor(random() * 2));
+    const shotsOnTarget = Math.min(shots, goals + (shotOutcome === "saved" ? 1 : 0) + Math.floor(random() * 2));
     const stylePossession = style === "Possession" ? 4 : style === "High press" ? 2 : -3;
     const possession = Math.max(35, Math.min(65, Math.round(50 + (attack - defence) * 0.42 + stylePossession - (turnoverStoppedMove ? 4 : 0) + (random() - 0.5) * 6)));
     return { goals, expected, shots, shotsOnTarget, corners, possession, events, playSequence, random };
