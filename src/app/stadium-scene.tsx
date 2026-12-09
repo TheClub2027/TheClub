@@ -2731,7 +2731,10 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         for (const player of movingPlayers) {
           const tag = matchTagElements.get(player.id);
           if (!tag) continue;
-          const marker = projectToStage(player.group.position.x, 2.32, player.group.position.z, width, height);
+          // Anchor the shirt number and surname to the turf point beneath the
+          // player. Projecting at head height made labels look like they were
+          // suspended above the far touchline in the shallow laptop view.
+          const marker = projectToStage(player.group.position.x, 0.62, player.group.position.z, width, height);
           const markerX = marker.left;
           const markerY = marker.top;
           const tagBounds = matchTagBounds.get(player.id) ?? { width: 64, height: 42 };
@@ -2746,11 +2749,10 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           // convention for bounds and collision checks below.
           const minTagTop = tagHeight / 2 + 4;
           const maxTagTop = Math.max(minTagTop, height - tagHeight / 2 - 4);
-          // Give labels only a small local nudge. Large multi-row offsets made
-          // several players look as though their names were floating in the
-          // stadium roof rather than tracking the player on the grass.
+          // Keep labels close to their turf anchor. A large vertical fan made
+          // players appear to float into the stands on compact screens.
           const horizontalOffsets = [0, -0.56, 0.56].map((lane) => lane * tagWidth);
-          const verticalOffsets = [4, -(tagHeight * 0.82), tagHeight * 0.82];
+          const verticalOffsets = [0, -(tagHeight * 0.22), tagHeight * 0.22];
           const tagCandidates = horizontalOffsets.flatMap((offsetX) => verticalOffsets.map((offsetY) => ({
             left: THREE.MathUtils.clamp(markerX + offsetX, minTagLeft, maxTagLeft),
             top: THREE.MathUtils.clamp(markerY + offsetY, minTagTop, maxTagTop),
@@ -2762,7 +2764,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           // Keep each compact surname label near its player while fanning
           // close markers sideways and vertically to avoid a stack of text.
           const clearTag = tagCandidates.find((candidate) => overlapCount(candidate) === 0);
-          const selectedTag = clearTag ?? { left: markerX, top: markerY - 14 };
+          const selectedTag = clearTag ?? { left: markerX, top: markerY };
           const displayedTagWidth = clearTag ? tagWidth : 25;
           const displayedTagHeight = clearTag ? tagHeight : 25;
           tag.style.left = `${selectedTag.left}px`;
