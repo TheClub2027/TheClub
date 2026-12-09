@@ -213,6 +213,7 @@ export function getTacticalPressInterceptionChance(settings: {
   pressingQuality?: number;
   centrality?: number;
   isGoalKickLike?: boolean;
+  nearbyDefenderCount?: number;
 }) {
   const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
   const centrality = clamp(settings.centrality ?? 0.5, 0, 1);
@@ -232,6 +233,13 @@ export function getTacticalPressInterceptionChance(settings: {
   const compactnessScale = 0.82 + clamp(settings.defensiveCompactness, 0, 100) * 0.0036;
   const qualityScale = 0.7 + clamp(settings.pressingQuality ?? 50, 0, 100) * 0.006;
   const proximity = clamp((27 - settings.nearestDefenderDistance) / 27, 0, 1);
+  const supportingDefenders = clamp(Math.floor(settings.nearbyDefenderCount ?? 1) - 1, 0, 3);
+  const collectivePressIntent = settings.plan.transition === "Counter-press" ? 1
+    : settings.plan.offBall === "High press" || (settings.plan.offBall === "Press on goal kicks" && settings.isGoalKickLike) ? 0.9
+      : settings.plan.offBall === "Mid block" ? 0.55 : 0.25;
+  // A press is more dangerous when nearby players can cover the next pass,
+  // but it still depends on player quality, distance and the team's plan.
+  const coverSupportScale = 1 + supportingDefenders * 0.045 * collectivePressIntent;
   return Math.round(clamp(offBallBase * transitionMultiplier * intensityScale * lineScale * compactnessScale * qualityScale * proximity, 0, 0.38) * 10_000) / 10_000;
 }
 
@@ -9263,13 +9271,15 @@ export function advanceManagedMatch(career: Career) {
       if (type === "pass" && receiver && !isFinalAction && goals === 0) {
         const interceptionX = Math.max(3, Math.min(97, sourceX + (targetX - sourceX) * 0.72));
         const interceptionY = Math.max(3, Math.min(61, sourceY + (targetY - sourceY) * 0.72));
-        const nearestDefender = opponentsAtPass(interceptionX, interceptionY)
+        const laneDefenders = opponentsAtPass(interceptionX, interceptionY)
           .filter(({ player }) => player.position !== "GK")
           .map((opponent) => ({
             ...opponent,
             distance: Math.hypot((opponent.x - interceptionX) * 1.05, (opponent.y - interceptionY) * 1.0625),
           }))
-          .sort((left, right) => left.distance - right.distance)[0];
+          .sort((left, right) => left.distance - right.distance);
+        const nearestDefender = laneDefenders[0];
+        const nearbyDefenderCount = laneDefenders.filter(({ distance }) => distance <= 12).length;
         const defenderAttributes = nearestDefender?.player.attributes;
         const pressingQuality = defenderAttributes
           ? ((defenderAttributes.defending ?? 50) + (defenderAttributes.tackling ?? 50) + (defenderAttributes.reactions ?? 50)) / 3
@@ -9284,6 +9294,7 @@ export function advanceManagedMatch(career: Career) {
           pressingQuality,
           centrality: 1 - Math.abs(interceptionY - 32) / 32,
           isGoalKickLike,
+          nearbyDefenderCount,
         });
         if (nearestDefender && random() < interceptionChance) {
           const interceptor = nearestDefender.player;
