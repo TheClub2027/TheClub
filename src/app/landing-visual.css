@@ -1,0 +1,44 @@
+/* Keep the landing hero and links above the shared career theme overrides. */
+.start-screen-landing { position: relative !important; display: block !important; min-height: 100svh !important; overflow: hidden auto !important; isolation: isolate; background: #07111e !important; }
+.start-screen-landing::before {
+  position: absolute !important;
+  z-index: 0 !important;
+  inset: 62px 0 auto !important;
+  height: min(790px,calc(100svh - 35px)) !important;
+  content: "" !important;
+  pointer-events: none;
+  background-image: linear-gradient(90deg,rgba(5,11,19,.77) 0%,rgba(5,11,19,.52) 40%,rgba(5,11,19,.16) 74%,rgba(5,11,19,.32) 100%),linear-gradient(0deg,#07111e 0%,transparent 36%),url('/kits/kit-stadium-background-v2.webp') !important;
+  background-position: center,center,center 56% !important;
+  background-size: cover !important;
+  background-repeat: no-repeat !important;
+}
+.start-screen-landing .start-top {
+  position: sticky !important;
+  z-index: 5 !important;
+  top: 0;
+  display: grid !important;
+  grid-template-columns: minmax(190px,1fr) auto minmax(130px,1fr) !important;
+  height: 62px !important;
+  background: rgba(5,12,21,.9) !important;
+  border-bottom: 1px solid #d9b84b52 !important;
+  backdrop-filter: blur(14px);
+}
+.start-screen-landing .start-nav {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(20px,3vw,40px) !important;
+  white-space: nowrap;
+}
+.start-screen-landing .start-nav a { display: inline-block; padding: 8px 2px; color: #e4eaf0 !important; font-size: 12px; font-weight: 700; text-decoration: none !important; }
+.start-screen-landing .start-nav a:first-child { color: #f1ce60 !important; }
+.start-screen-landing .start-layout,
+.start-screen-landing .landing-showcase,
+.start-screen-landing .start-footer { position: relative; z-index: 1; }
+.start-screen-landing .start-layout { min-height: min(760px,calc(100svh - 62px)); }
+@media (max-width: 760px) {
+  .start-screen-landing .start-top { grid-template-columns: minmax(0,1fr) auto !important; height: 52px !important; }
+  .start-screen-landing .start-nav { display: none !important; }
+  .start-screen-landing::before { inset-block-start: 52px !important; height: 710px !important; background-image: linear-gradient(180deg,rgba(5,11,19,.2) 0%,rgba(5,11,19,.48) 38%,#07111e 100%),url('/kits/kit-stadium-background-v2.webp') !important; background-position: center,center 52% !important; }
+  .start-screen-landing .start-layout { min-height: 0; }
+}
