@@ -188,9 +188,10 @@ export type TacticalPhasePlan = {
   offBall: "High press" | "Mid block" | "Low block" | "Press on goal kicks" | "Force play wide" | "Protect the centre";
 };
 export const DEFAULT_TACTICAL_PHASE_PLAN: TacticalPhasePlan = { onBall: "Patient build-up", transition: "Regroup", offBall: "Mid block" };
-function tacticalPhasePlanForStyle(style: FootballStyle): TacticalPhasePlan {
-  if (style === "High press") return { onBall: "Quick combinations", transition: "Counter-press", offBall: "High press" };
-  if (style === "Counter attack") return { onBall: "Direct play", transition: "Counter-attack", offBall: "Low block" };
+export function tacticalPhasePlanForStyle(style: FootballStyle | string | undefined): TacticalPhasePlan {
+  const identity = safeFootballStyle(style ?? "Possession");
+  if (identity === "High press") return { onBall: "Quick combinations", transition: "Counter-press", offBall: "High press" };
+  if (identity === "Counter attack") return { onBall: "Direct play", transition: "Counter-attack", offBall: "Low block" };
   return DEFAULT_TACTICAL_PHASE_PLAN;
 }
 export function normalizeTacticalPhasePlan(plan?: Partial<TacticalPhasePlan> | null): TacticalPhasePlan {
@@ -1175,6 +1176,8 @@ export type LiveMatchAction = { id: string; minute: number; clubId: string; type
 
 export type MatchShapePhase = "In possession" | "In transition" | "Out of possession";
 export type MatchShapeSettings = {
+  style?: string;
+  tacticalPhasePlan?: TacticalPhasePlan;
   attackingWidth?: number;
   defensiveLine?: number;
   defensiveCompactness?: number;
@@ -1200,13 +1203,19 @@ export function getMatchFormationPoints(formation: string, attacksRight: boolean
   const familiarity = bounded(settings.tacticalFamiliarity, 55);
   const fatigue = bounded(settings.teamFatigue) / 100;
   const defensivePhase = phase === "Out of possession";
+  const style = settings.style ?? "Possession";
+  const phasePlan = settings.tacticalPhasePlan ?? tacticalPhasePlanForStyle(style);
   const coordinationLoss = (100 - familiarity) * 0.00055 + fatigue * 0.14;
   const widthScale = (defensivePhase ? 1.24 - compactness * 0.0048 : 0.68 + width * 0.0064)
     + coordinationLoss * (defensivePhase ? 0.55 : 0.25);
   const lineScale = (defensivePhase ? 1.22 - compactness * 0.0044 : phase === "In transition" ? 1.08 - compactness * 0.0016 : 1)
     + coordinationLoss;
   const effectivePress = press * (1 - fatigue * 0.32) * (0.78 + familiarity * 0.0022);
-  const lineAdvance = defensivePhase ? (lineHeight - 50) * 0.095 + (effectivePress - 50) * 0.035 : 0;
+  const instructionLineBias = phasePlan.offBall === "High press" ? 4.5
+    : phasePlan.offBall === "Low block" ? -5.5
+      : phasePlan.offBall === "Press on goal kicks" ? 1.5 : 0;
+  const styleLineBias = style === "Counter attack" ? -2.5 : style === "High press" ? 1.5 : 0;
+  const lineAdvance = defensivePhase ? (lineHeight - 50) * 0.12 + (effectivePress - 50) * 0.035 + instructionLineBias + styleLineBias : 0;
   const ballProgress = Number.isFinite(settings.ballX)
     ? Math.max(-1, Math.min(1, ((attacksRight ? settings.ballX! : 100 - settings.ballX!) - 50) / 50))
     : 0;
@@ -1372,6 +1381,7 @@ export type LiveMatchTacticalChanges = {
   passingTempo?: number;
   attackingWidth?: number;
   defensiveCompactness?: number;
+  tacticalPhasePlan?: TacticalPhasePlan;
 };
 export type ActiveManagedMatch = {
   fixtureId: string;
@@ -8597,19 +8607,30 @@ export function applyLiveMatchTactics(career: Career, changes: LiveMatchTactical
   if (changes.attackingFocus && ["Left", "Middle", "Right"].includes(changes.attackingFocus)) accepted.attackingFocus = changes.attackingFocus;
   if (changes.mentality && ["Attacking", "Balanced", "Cautious"].includes(changes.mentality)) accepted.mentality = changes.mentality;
   if (changes.style && FOOTBALL_STYLES.includes(changes.style)) accepted.style = changes.style;
+  if (changes.tacticalPhasePlan) accepted.tacticalPhasePlan = normalizeTacticalPhasePlan(changes.tacticalPhasePlan);
   const currentFocus = state.plan.attackingFocus ?? "Middle";
+  const currentPhasePlan = normalizeTacticalPhasePlan(career.tacticalPhasePlan);
+  const phasePlanChanged = accepted.tacticalPhasePlan !== undefined
+    && (["onBall", "transition", "offBall"] as const).some((phase) => accepted.tacticalPhasePlan![phase] !== currentPhasePlan[phase]);
   const changed = numericFields.some((field) => accepted[field] !== undefined && accepted[field] !== (career[field] ?? (field === "pressingIntensity" || field === "defensiveCompactness" ? 55 : 50)))
     || (accepted.attackingFocus !== undefined && accepted.attackingFocus !== currentFocus)
     || (accepted.mentality !== undefined && accepted.mentality !== career.mentality)
-    || (accepted.style !== undefined && accepted.style !== career.style);
+    || (accepted.style !== undefined && accepted.style !== career.style)
+    || phasePlanChanged;
   if (!changed) return career;
   for (const field of numericFields) if (accepted[field] !== undefined) next[field] = accepted[field];
   if (accepted.mentality) next.mentality = accepted.mentality;
   if (accepted.style) next.style = accepted.style;
+  if (phasePlanChanged && accepted.tacticalPhasePlan) next.tacticalPhasePlan = accepted.tacticalPhasePlan;
   if (accepted.attackingFocus) state.plan.attackingFocus = accepted.attackingFocus;
   const focus = accepted.attackingFocus ?? currentFocus;
   const details = [
     accepted.style ? `${accepted.style} style` : "",
+    ...(phasePlanChanged && accepted.tacticalPhasePlan ? [
+      `on-ball ${accepted.tacticalPhasePlan.onBall.toLowerCase()}`,
+      `transition ${accepted.tacticalPhasePlan.transition.toLowerCase()}`,
+      `off-ball ${accepted.tacticalPhasePlan.offBall.toLowerCase()}`,
+    ] : []),
     accepted.mentality ? `${accepted.mentality.toLowerCase()} mentality` : "",
     accepted.attackingFocus ? `${focus.toLowerCase()} channel` : "",
     ...numericFields.filter((field) => accepted[field] !== undefined).map((field) => `${field.replace(/([A-Z])/g, " $1").toLowerCase()} ${accepted[field]}`),
@@ -8744,10 +8765,13 @@ export function advanceManagedMatch(career: Career) {
     const attacksRight = (club.id === home.id) !== (from >= 45);
     const direction = attacksRight ? 1 : -1;
     const style = isAIControlledClub(next, club.id) ? club.aiTactics?.style ?? club.dna?.tacticalIdentity ?? "Possession" : safeFootballStyle(next.style);
+    const shapeTactics = isAIControlledClub(next, club.id) ? club.aiTactics : next;
+    const phasePlan = shapeTactics?.tacticalPhasePlan ? normalizeTacticalPhasePlan(shapeTactics.tacticalPhasePlan) : tacticalPhasePlanForStyle(style);
     const roleGroups = [players.filter((player) => player.position === "DEF" || player.position === "GK"), players.filter((player) => player.position === "MID"), players.filter((player) => player.position === "MID"), players.filter((player) => player.position === "MID" || player.position === "FWD"), players.filter((player) => player.position === "FWD")];
     const formation = isAIControlledClub(next, club.id) ? club.aiTactics?.formation ?? "4-2-3-1" : next.formation;
-    const shapeTactics = isAIControlledClub(next, club.id) ? club.aiTactics : next;
     const shapeSettings = {
+      style,
+      tacticalPhasePlan: phasePlan,
       attackingWidth: shapeTactics?.attackingWidth ?? 50,
       defensiveLine: shapeTactics?.defensiveLine ?? 50,
       defensiveCompactness: shapeTactics?.defensiveCompactness ?? 55,
@@ -8764,6 +8788,8 @@ export function advanceManagedMatch(career: Career) {
     const oppositionFormation = isAIControlledClub(next, opposingClub.id) ? oppositionTactics?.formation ?? "4-2-3-1" : next.formation;
     const oppositionShape = {
       phase: "Out of possession",
+      style: oppositionTactics?.style ?? "Possession",
+      tacticalPhasePlan: oppositionTactics?.tacticalPhasePlan ? normalizeTacticalPhasePlan(oppositionTactics.tacticalPhasePlan) : tacticalPhasePlanForStyle(oppositionTactics?.style ?? "Possession"),
       defensiveLine: oppositionTactics?.defensiveLine ?? 50,
       defensiveCompactness: oppositionTactics?.defensiveCompactness ?? 55,
       attackingWidth: oppositionTactics?.attackingWidth ?? 50,
@@ -8921,13 +8947,25 @@ export function advanceManagedMatch(career: Career) {
       const roleStep = Math.min(step, roleGroups.length - 1);
       const group = roleGroups[roleStep];
       const preferredRoles = roleStep === 0 ? ["Ball-playing defender", "Sweeper keeper"]
-        : roleStep === 1 || roleStep === 2 ? style === "Possession" ? ["Playmaker", "Holding midfielder"] : ["Box-to-box", "Playmaker", "Wide midfielder"]
-          : roleStep === 3 ? ["Inside forward", "Wide midfielder", "Pressing forward"]
+        : roleStep === 1 || roleStep === 2
+          ? phasePlan.onBall === "Patient build-up" ? ["Playmaker", "Holding midfielder"]
+            : phasePlan.onBall === "Direct play" || phasePlan.transition === "Counter-attack" ? ["Box-to-box", "Playmaker", "Target forward"]
+              : ["Box-to-box", "Playmaker", "Wide midfielder"]
+          : roleStep === 3 ? phasePlan.onBall === "Overload the flanks" || phasePlan.onBall === "Switch play early" ? ["Wide midfielder", "Inside forward", "Wing-back"] : ["Inside forward", "Wide midfielder", "Pressing forward"]
             : ["Inside forward", "Target forward", "Pressing forward"];
       const preferredInstructions = roleStep === 0 ? ["Step into midfield", "Switch play", "Distribute quickly"]
-        : roleStep === 1 || roleStep === 2 ? style === "Possession" ? ["Take more risks", "Switch play", "Come short"] : style === "High press" ? ["Press aggressively", "Get forward", "Press from front"] : ["Get forward", "Run in behind"]
-          : roleStep === 3 ? ["Overlap", "Roam wide", "Stay wider", "Get forward"]
-            : ["Stay central", "Run in behind", "Press from front"];
+        : roleStep === 1 || roleStep === 2
+          ? phasePlan.onBall === "Patient build-up" ? ["Come short", "Hold position", "Switch play"]
+            : phasePlan.onBall === "Quick combinations" ? ["Take more risks", "Get forward", "Come short"]
+              : phasePlan.onBall === "Direct play" ? ["Distribute quickly", "Run in behind", "Get forward"]
+                : phasePlan.onBall === "Play through the press" ? ["Take more risks", "Step into midfield", "Switch play"]
+                  : phasePlan.onBall === "Overload the flanks" ? ["Overlap", "Stay wider", "Roam wide"]
+                    : ["Switch play", "Distribute quickly", "Stay wider"]
+          : roleStep === 3 ? phasePlan.onBall === "Overload the flanks" ? ["Overlap", "Roam wide", "Stay wider", "Get forward"]
+            : phasePlan.onBall === "Switch play early" ? ["Switch play", "Stay wider", "Roam wide"]
+              : ["Overlap", "Roam wide", "Stay wider", "Get forward"]
+            : phasePlan.onBall === "Patient build-up" ? ["Come short", "Stay central", "Hold position"]
+              : ["Stay central", "Run in behind", "Press from front"];
       const preferredPlayers = group.filter((player) => preferredRoles.includes(player.role ?? ""));
       const instructionPlayers = group.filter((player) => preferredInstructions.includes(next.individualInstructions?.[player.id]?.instruction ?? "Balanced"));
       const roleAndInstructionPlayers = preferredPlayers.filter((player) => instructionPlayers.some((item) => item.id === player.id));
@@ -8949,9 +8987,11 @@ export function advanceManagedMatch(career: Career) {
           : instructionPrefersPass ? "pass"
         : step === 0 && ["Ball-playing defender", "Sweeper keeper"].includes(passer.role ?? "") ? "pass"
           : rolePrefersCarry ? "carry"
-          : style === "Counter attack" ? (step === 0 || step === 2 ? "carry" : "pass")
-            : style === "High press" ? (step === 1 || step === 3 ? "carry" : "pass")
-              : step === 2 ? "carry" : "pass";
+          : phasePlan.onBall === "Patient build-up" ? "pass"
+            : phasePlan.onBall === "Quick combinations" ? (random() < 0.24 ? "carry" : "pass")
+              : phasePlan.onBall === "Direct play" || phasePlan.onBall === "Play through the press" || phasePlan.onBall === "Switch play early" ? "pass"
+                : phasePlan.onBall === "Overload the flanks" ? (/[Ww]ide|[Ff]ull.?back|[Ww]ing.?back/.test(passer.role ?? "") ? "carry" : "pass")
+                  : style === "Counter attack" ? (step === 0 || step === 2 ? "carry" : "pass") : step === 2 ? "carry" : "pass";
       if (!isFinalAction && step >= 2 && previousAction?.type === "carry") type = "pass";
       if (step === sequenceLength - 2 && sequenceGoal && sequenceGoal.playerId !== passer.id) type = "pass";
       const following = roleGroups[Math.min(step + 1, roleGroups.length - 1)] ?? [];
@@ -8966,8 +9006,11 @@ export function advanceManagedMatch(career: Career) {
       const receiverSlot = receiver ? playerSlots.get(receiver.id) ?? { x: 50, y: 32, role: receiver.position } : undefined;
       const receiverInstruction = receiver ? next.individualInstructions?.[receiver.id]?.instruction : undefined;
       const runBehindChance = receiverInstruction === "Run in behind" ? 1
-        : style === "Counter attack" ? 0.28
-          : receiver?.position === "FWD" ? 0.12 : 0;
+        : phasePlan.onBall === "Direct play" ? 0.52
+          : phasePlan.transition === "Counter-attack" || phasePlan.transition === "Release quickly" ? 0.42
+            : phasePlan.onBall === "Patient build-up" || phasePlan.transition === "Secure possession" ? 0.04
+              : style === "Counter attack" ? 0.28
+                : receiver?.position === "FWD" ? 0.12 : 0;
       const receiverRunsInBehind = type === "pass" && receiver?.position === "FWD" && random() < runBehindChance;
       const receiverAtPassX = receiverSlot
         ? Math.max(0, Math.min(100, receiverSlot.x + direction * (receiverRunsInBehind ? 14 : 0)))
@@ -8975,18 +9018,29 @@ export function advanceManagedMatch(career: Career) {
       const instructionDepth = ["Run in behind", "Get forward", "Step into midfield"].includes(passerInstruction) ? 5
         : passerInstruction === "Come short" || passerInstruction === "Hold position" ? -3 : 0;
       const channelOffset = ["Overlap", "Stay wider", "Roam wide"].includes(passerInstruction) ? (passerSlot.y < 32 ? -8 : 8) : 0;
-      const lineBreak = style === "Counter attack" ? 9 + Math.floor(random() * 7)
-        : style === "High press" ? 5 + Math.floor(random() * 7)
-          : 2 + Math.floor(random() * 6);
-      const laneDrift = style === "Possession" ? Math.floor(random() * 15) - 7 : Math.floor(random() * 21) - 10;
+      const baseLineBreak = phasePlan.onBall === "Patient build-up" ? 2 + Math.floor(random() * 4)
+        : phasePlan.onBall === "Quick combinations" ? 4 + Math.floor(random() * 6)
+          : phasePlan.onBall === "Direct play" ? 12 + Math.floor(random() * 8)
+            : phasePlan.onBall === "Play through the press" ? 8 + Math.floor(random() * 8)
+              : phasePlan.onBall === "Overload the flanks" ? 4 + Math.floor(random() * 7)
+                : 5 + Math.floor(random() * 8);
+      const transitionLineBreak = phasePlan.transition === "Counter-attack" ? 6
+        : phasePlan.transition === "Release quickly" ? 4
+          : phasePlan.transition === "Secure possession" || phasePlan.transition === "Hold shape" ? -3 : 0;
+      const lineBreak = Math.max(1, baseLineBreak + transitionLineBreak + (style === "Counter attack" ? 2 : 0));
+      const laneDrift = phasePlan.onBall === "Patient build-up" ? Math.floor(random() * 7) - 3
+        : phasePlan.onBall === "Quick combinations" ? Math.floor(random() * 13) - 6
+          : phasePlan.onBall === "Direct play" ? Math.floor(random() * 21) - 10
+            : Math.floor(random() * 17) - 8;
       const targetX = type === "shot" ? (sequenceGoal?.x ?? (direction > 0 ? 97 : 3))
         : type === "carry" ? Math.max(3, Math.min(97, Math.round(sourceX + direction * (lineBreak + Math.floor(random() * 6) + instructionDepth))))
           : Math.max(3, Math.min(97, Math.round((receiverAtPassX ?? sourceX + direction * 8) + direction * (lineBreak * 0.45 + instructionDepth))));
-      const switchedLane = passerInstruction === "Switch play" ? (sourceY < 32 ? 13 : -13) : 0;
+      const switchedLane = passerInstruction === "Switch play" || phasePlan.onBall === "Switch play early" ? (sourceY < 32 ? 17 : -17) : 0;
+      const flankLane = phasePlan.onBall === "Overload the flanks" ? (sourceY < 32 ? -13 : 13) : 0;
       const baseTargetY = type === "shot" && sequenceGoal ? Math.round((sequenceGoal.y ?? 50) * 64 / 100)
         : type === "shot" ? Math.max(19, Math.min(45, Math.round(32 + laneDrift)))
           : type === "carry" ? Math.max(6, Math.min(58, Math.round(sourceY + laneDrift * 0.6 + channelOffset)))
-            : Math.max(6, Math.min(58, Math.round((receiverSlot?.y ?? sourceY) + laneDrift * 0.45 + channelOffset + switchedLane)));
+          : Math.max(6, Math.min(58, Math.round((receiverSlot?.y ?? sourceY) + laneDrift * 0.45 + channelOffset + switchedLane + flankLane)));
       const centralBlockFactor = 0.86 + oppositionCompactness * 0.0028;
       const targetY = type === "shot" ? baseTargetY : Math.max(6, Math.min(58, Math.round(32 + (baseTargetY * 0.4 + focusLane * 0.6 - 32) * centralBlockFactor)));
       const actionWindowDuration = Math.max(1, actionWindow.to - actionWindow.from);

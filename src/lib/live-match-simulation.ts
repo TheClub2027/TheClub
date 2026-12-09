@@ -34,6 +34,9 @@ export type LiveSimulationState = {
   actionStart: { x: number; z: number };
   possessionPlayerId: string | null;
   possessionClubId: string | null;
+  transitionActionId?: string | null;
+  transitionAttackClubId?: string | null;
+  transitionLosingClubId?: string | null;
 };
 
 export type LiveSimulationBallStart = { x: number; y: number };
@@ -80,6 +83,9 @@ export function createLiveSimulationState(players: LiveSimulationPlayer[], ballS
     actionStart: { x: ball.x, z: ball.z },
     possessionPlayerId: continuingPossession ? previous.possessionPlayerId : null,
     possessionClubId: continuingPossession ? previous.possessionClubId : null,
+    transitionActionId: continuingPossession ? previous.transitionActionId : null,
+    transitionAttackClubId: continuingPossession ? previous.transitionAttackClubId : null,
+    transitionLosingClubId: continuingPossession ? previous.transitionLosingClubId : null,
   };
 }
 
@@ -116,6 +122,12 @@ export function stepLiveSimulation(
   if (dt === 0) return state;
   const progress = clamp(actionProgress, 0, 1);
   const newAction = action?.playerId && action.id !== state.activeActionId;
+  const transitionStarted = Boolean(newAction && action && state.possessionClubId && state.possessionClubId !== action.clubId);
+  const transitionActionId = transitionStarted ? action!.id ?? null
+    : !newAction && action?.id && action.id === state.transitionActionId ? state.transitionActionId : null;
+  const transitionAttackClubId = transitionStarted ? action!.clubId : transitionActionId ? state.transitionAttackClubId : null;
+  const transitionLosingClubId = transitionStarted ? state.possessionClubId : transitionActionId ? state.transitionLosingClubId : null;
+  const transitionActive = Boolean(transitionActionId && action && actionProgress <= 0.32);
   const isKickoff = action?.type === "kickoff";
   const isRestart = action?.type === "corner" || action?.type === "throw-in" || action?.type === "free-kick";
   // The ball is dead between passages. A restart deliberately begins from the
@@ -130,8 +142,10 @@ export function stepLiveSimulation(
       id: player.id, clubId: player.clubId, position: player.position,
       x: player.baseX, z: player.baseZ, vx: 0, vz: 0,
     };
+    const playerTransition = transitionActive && player.clubId === transitionAttackClubId ? "attacking"
+      : transitionActive && player.clubId === transitionLosingClubId ? "defending" : null;
     const target = action
-      ? getBroadcastPlayerMotion(player, action, progress, settle)
+      ? getBroadcastPlayerMotion(player, action, progress, settle, playerTransition)
       : { x: player.baseX, z: player.baseZ };
     const desired = cappedVelocity(target.x - current.x, target.z - current.z, 3.6, playerTopSpeed(player));
     const acceleration = 20 * dt;
@@ -271,6 +285,9 @@ export function stepLiveSimulation(
     actionStart,
     possessionPlayerId,
     possessionClubId,
+    transitionActionId,
+    transitionAttackClubId,
+    transitionLosingClubId,
   };
 }
 

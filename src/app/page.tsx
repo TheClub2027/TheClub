@@ -126,6 +126,7 @@ import {
   getLeadershipDynamics,
   getTacticalChemistry,
   normalizeTacticalPhasePlan,
+  tacticalPhasePlanForStyle,
   getAcademyPlayers,
   fundLocalFootballPathways,
   getLocalFootballPathwayEffects,
@@ -1651,6 +1652,7 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
     passingTempo: career.passingTempo ?? 50,
     attackingWidth: career.attackingWidth ?? 50,
     defensiveCompactness: career.defensiveCompactness ?? 55,
+    tacticalPhasePlan: career.tacticalPhasePlan ? normalizeTacticalPhasePlan(career.tacticalPhasePlan) : tacticalPhasePlanForStyle(career.style),
   }));
   const seenGoalIds = useRef(new Set(live.events.filter((event) => event.type === "goal").map((event) => event.id)));
   const [goalQueue, setGoalQueue] = useState<MatchEvent[]>([]);
@@ -1698,7 +1700,7 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
   };
   const buildSceneShape = (formation: string, attacksRight: boolean, clubId: string, tactics: typeof homeTactics) => kickoffClubId
     ? getMatchKickoffFormationPoints(formation, attacksRight, kickerSlotFor(formation, clubId))
-    : matchFormationPoints(formation, attacksRight, { phase: shapePhase, defensiveLine: tactics?.defensiveLine, defensiveCompactness: tactics?.defensiveCompactness, attackingWidth: tactics?.attackingWidth, pressingIntensity: tactics?.pressingIntensity });
+    : matchFormationPoints(formation, attacksRight, { phase: shapePhase, style: tactics?.style, tacticalPhasePlan: tactics?.tacticalPhasePlan ? normalizeTacticalPhasePlan(tactics.tacticalPhasePlan) : undefined, defensiveLine: tactics?.defensiveLine, defensiveCompactness: tactics?.defensiveCompactness, attackingWidth: tactics?.attackingWidth, pressingIntensity: tactics?.pressingIntensity });
   const homeShape = buildSceneShape(homeFormation, homeAttacksRight, home.id, homeTactics);
   const awayShape = buildSceneShape(awayFormation, awayAttacksRight, away.id, awayTactics);
   const sceneHomeShape = homeShape;
@@ -1707,7 +1709,8 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
   const managerFormation = userIsHome ? homeFormation : awayFormation;
   const managerTactics = userIsHome ? homeTactics : awayTactics;
   const managerShapeReadiness = userIsHome ? homeShapeReadiness : awayShapeReadiness;
-  const managerShapeMetrics = getMatchShapeMetrics(managerFormation, userIsHome ? homeAttacksRight : awayAttacksRight, { phase: shapePhase, defensiveLine: managerTactics?.defensiveLine, defensiveCompactness: managerTactics?.defensiveCompactness, attackingWidth: managerTactics?.attackingWidth, pressingIntensity: managerTactics?.pressingIntensity, ...managerShapeReadiness });
+  const managerPhasePlan = managerTactics?.tacticalPhasePlan ? normalizeTacticalPhasePlan(managerTactics.tacticalPhasePlan) : tacticalPhasePlanForStyle(managerTactics?.style ?? "Possession");
+  const managerShapeMetrics = getMatchShapeMetrics(managerFormation, userIsHome ? homeAttacksRight : awayAttacksRight, { phase: shapePhase, style: managerTactics?.style, tacticalPhasePlan: managerTactics?.tacticalPhasePlan ? normalizeTacticalPhasePlan(managerTactics.tacticalPhasePlan) : undefined, defensiveLine: managerTactics?.defensiveLine, defensiveCompactness: managerTactics?.defensiveCompactness, attackingWidth: managerTactics?.attackingWidth, pressingIntensity: managerTactics?.pressingIntensity, ...managerShapeReadiness });
   const teamName = (clubId: string | null) => clubId ? getReadableClubLabel(career, clubId, getClub(career, clubId).name) : "THE MATCH";
   const directiveEffect = getSecondHalfDirectiveEffects(career, live.plan.secondHalfDirective);
   const feedEvents = [...live.events].reverse().filter((event) => feedMode === "Commentary" || (feedMode === "Highlights" && ["goal", "shot", "yellow-card", "red-card", "offside", "corner", "throw-in", "free-kick", "injury", "substitution", "shout", "full-time"].includes(event.type)));
@@ -1731,7 +1734,7 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
   const shapeSignature = (shape: ReturnType<typeof matchFormationPoints>) => shape.map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`).join(";");
   // Stamina and condition move every match tick. Keep them out of the scene
   // identity so the Three.js stadium remains mounted while the match advances.
-  const sceneMarkerSignature = `${home.id}:${home.colors[0]}:${homeFormation}:${homeTactics?.style}:${homeTactics?.mentality}:${homeTactics?.pressingIntensity}:${homeTactics?.defensiveLine}:${homeTactics?.attackingWidth}:${homeTactics?.defensiveCompactness}:${shapeSignature(sceneHomeShape)}:${awaySide?.id}:${awaySide?.colors[0]}:${awayFormation}:${awayTactics?.style}:${awayTactics?.mentality}:${awayTactics?.pressingIntensity}:${awayTactics?.defensiveLine}:${awayTactics?.attackingWidth}:${awayTactics?.defensiveCompactness}:${shapeSignature(sceneAwayShape)}:${secondHalf ? "second-half" : "first-half"}:${kickoffClubId ?? "open-play"}:${[...(liveRatings?.home ?? []), ...(liveRatings?.away ?? [])].map((player) => `${player.id}/${player.position}/${player.pace}/${player.role}`).join(":")}`;
+  const sceneMarkerSignature = `${home.id}:${home.colors[0]}:${homeFormation}:${homeTactics?.style}:${homeTactics?.mentality}:${homeTactics?.pressingIntensity}:${homeTactics?.defensiveLine}:${homeTactics?.passingTempo}:${homeTactics?.attackingWidth}:${homeTactics?.defensiveCompactness}:${JSON.stringify(homeTactics?.tacticalPhasePlan)}:${shapeSignature(sceneHomeShape)}:${awaySide?.id}:${awaySide?.colors[0]}:${awayFormation}:${awayTactics?.style}:${awayTactics?.mentality}:${awayTactics?.pressingIntensity}:${awayTactics?.defensiveLine}:${awayTactics?.passingTempo}:${awayTactics?.attackingWidth}:${awayTactics?.defensiveCompactness}:${JSON.stringify(awayTactics?.tacticalPhasePlan)}:${shapeSignature(sceneAwayShape)}:${secondHalf ? "second-half" : "first-half"}:${kickoffClubId ?? "open-play"}:${[...(liveRatings?.home ?? []), ...(liveRatings?.away ?? [])].map((player) => `${player.id}/${player.position}/${player.pace}/${player.role}`).join(":")}`;
   const sceneMarkers = useMemo(() => {
     if (!fixture || !liveRatings || !awaySide) return [];
     const markersFor = (players: NonNullable<typeof liveRatings>["home"], shape: ReturnType<typeof matchFormationPoints>, formation: string, tactics: typeof homeTactics, color: string, team: "home" | "away", attacksRight: boolean, clubId: string): MatchSceneMarker[] => {
@@ -1755,7 +1758,8 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
         // original coordinates to the full 105 × 68m pitch keeps both goals,
         // defensive lines and forwards in the correct thirds of the ground.
         const formationX = formationPoint?.x ?? 50;
-        return { id: player.id, name: player.name, clubId, number: slotIndex + 1, color, team, attacksRight, position: player.position, role: player.role, pace: player.pace, stamina: player.stamina, condition: player.condition, style: (tactics?.style ?? "Possession") as MatchSceneMarker["style"], mentality: (tactics?.mentality ?? "Balanced") as MatchSceneMarker["mentality"], pressingIntensity: tactics?.pressingIntensity ?? 55, defensiveLine: tactics?.defensiveLine ?? 50, attackingWidth: tactics?.attackingWidth ?? 50, defensiveCompactness: tactics?.defensiveCompactness ?? 55, x: (formationX - 50) * 1.05, z: ((formationPoint?.y ?? 32) - 32) * 1.0625 };
+        const style = tactics?.style ?? "Possession";
+        return { id: player.id, name: player.name, clubId, number: slotIndex + 1, color, team, attacksRight, position: player.position, role: player.role, pace: player.pace, stamina: player.stamina, condition: player.condition, style: style as MatchSceneMarker["style"], mentality: (tactics?.mentality ?? "Balanced") as MatchSceneMarker["mentality"], pressingIntensity: tactics?.pressingIntensity ?? 55, defensiveLine: tactics?.defensiveLine ?? 50, passingTempo: tactics?.passingTempo ?? 50, tacticalPhasePlan: tactics?.tacticalPhasePlan ? normalizeTacticalPhasePlan(tactics.tacticalPhasePlan) : tacticalPhasePlanForStyle(style), attackingWidth: tactics?.attackingWidth ?? 50, defensiveCompactness: tactics?.defensiveCompactness ?? 55, x: (formationX - 50) * 1.05, z: ((formationPoint?.y ?? 32) - 32) * 1.0625 };
       });
     };
     const hexRgb = (value: string) => value.replace("#", "").match(/.{2}/g)?.map((part) => Number.parseInt(part, 16)) ?? [0, 0, 0];
@@ -1835,8 +1839,16 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
     passingTempo: career.passingTempo ?? 50,
     attackingWidth: career.attackingWidth ?? 50,
     defensiveCompactness: career.defensiveCompactness ?? 55,
+    tacticalPhasePlan: career.tacticalPhasePlan ? normalizeTacticalPhasePlan(career.tacticalPhasePlan) : tacticalPhasePlanForStyle(career.style),
   };
-  const tacticDraftChanged = Object.keys(currentTactics).some((key) => tacticDraft[key as keyof LiveMatchTacticalChanges] !== currentTactics[key as keyof LiveMatchTacticalChanges]);
+  const tacticDraftChanged = Object.keys(currentTactics).some((key) => key !== "tacticalPhasePlan" && tacticDraft[key as keyof LiveMatchTacticalChanges] !== currentTactics[key as keyof LiveMatchTacticalChanges])
+    || (["onBall", "transition", "offBall"] as const).some((phase) => tacticDraft.tacticalPhasePlan?.[phase] !== currentTactics.tacticalPhasePlan?.[phase]);
+  const chooseLiveStyle = (style: FootballStyle) => setTacticDraft((draft) => {
+    const plan = normalizeTacticalPhasePlan(draft.tacticalPhasePlan);
+    const previousStylePlan = tacticalPhasePlanForStyle(draft.style ?? career.style);
+    const followsStyle = (["onBall", "transition", "offBall"] as const).every((phase) => plan[phase] === previousStylePlan[phase]);
+    return { ...draft, style, tacticalPhasePlan: followsStyle ? tacticalPhasePlanForStyle(style) : plan };
+  });
 
   if (!fixture || !sceneSnapshot) return null;
   const secondHalfKicker = live.minute === 45
@@ -1894,6 +1906,9 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
   <strong className="live-match-style">{career.style} · {career.mentality}</strong>
   <span>Press {career.pressingIntensity ?? 50} · line {career.defensiveLine ?? 50}</span>
   <span>Tempo {career.passingTempo ?? 50} · width {career.attackingWidth ?? 50}</span>
+  <span>With ball · {managerPhasePlan.onBall}</span>
+  <span>Transition · {managerPhasePlan.transition}</span>
+  <span>Without ball · {managerPhasePlan.offBall}</span>
   <details className="live-match-tactic-details">
     <summary>Shape &amp; readiness</summary>
     <div>
@@ -1903,7 +1918,8 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
   </details>
 </div></div>
           <div className="live-match-live-instructions"><p className="eyebrow">ADJUST IN PLAY</p><div className="live-match-focus" role="group" aria-label="Attacking focus">{(["Left", "Middle", "Right"] as const).map((focus) => <button type="button" key={focus} aria-pressed={tacticDraft.attackingFocus === focus} disabled={isManagedMatchComplete(live) || Boolean(replay)} onClick={() => setTacticDraft((draft) => ({ ...draft, attackingFocus: focus }))}>{focus}</button>)}</div>
-            <div className="live-match-choice-grid"><label><span>Playing style</span><select aria-label="Live playing style" disabled={isManagedMatchComplete(live) || Boolean(replay)} value={tacticDraft.style ?? "Possession"} onChange={(event) => setTacticDraft((draft) => ({ ...draft, style: event.target.value as FootballStyle }))}><option>Possession</option><option>High press</option><option>Counter attack</option></select></label><label><span>Mentality</span><select aria-label="Live mentality" disabled={isManagedMatchComplete(live) || Boolean(replay)} value={tacticDraft.mentality ?? "Balanced"} onChange={(event) => setTacticDraft((draft) => ({ ...draft, mentality: event.target.value as LiveMatchTacticalChanges["mentality"] }))}><option>Attacking</option><option>Balanced</option><option>Cautious</option></select></label></div>
+            <div className="live-match-choice-grid"><label><span>Playing style</span><select aria-label="Live playing style" disabled={isManagedMatchComplete(live) || Boolean(replay)} value={tacticDraft.style ?? "Possession"} onChange={(event) => chooseLiveStyle(event.target.value as FootballStyle)}><option>Possession</option><option>High press</option><option>Counter attack</option></select></label><label><span>Mentality</span><select aria-label="Live mentality" disabled={isManagedMatchComplete(live) || Boolean(replay)} value={tacticDraft.mentality ?? "Balanced"} onChange={(event) => setTacticDraft((draft) => ({ ...draft, mentality: event.target.value as LiveMatchTacticalChanges["mentality"] }))}><option>Attacking</option><option>Balanced</option><option>Cautious</option></select></label></div>
+            <div className="live-match-phase-grid" aria-label="Live instructions by phase"><label><span>With ball</span><select aria-label="Live on-ball instruction" disabled={isManagedMatchComplete(live) || Boolean(replay)} value={tacticDraft.tacticalPhasePlan?.onBall ?? "Patient build-up"} onChange={(event) => setTacticDraft((draft) => ({ ...draft, tacticalPhasePlan: { ...normalizeTacticalPhasePlan(draft.tacticalPhasePlan), onBall: event.target.value as TacticalPhasePlan["onBall"] } }))}><option>Patient build-up</option><option>Quick combinations</option><option>Direct play</option><option>Play through the press</option><option>Overload the flanks</option><option>Switch play early</option></select></label><label><span>In transition</span><select aria-label="Live transition instruction" disabled={isManagedMatchComplete(live) || Boolean(replay)} value={tacticDraft.tacticalPhasePlan?.transition ?? "Regroup"} onChange={(event) => setTacticDraft((draft) => ({ ...draft, tacticalPhasePlan: { ...normalizeTacticalPhasePlan(draft.tacticalPhasePlan), transition: event.target.value as TacticalPhasePlan["transition"] } }))}><option>Counter-press</option><option>Counter-attack</option><option>Regroup</option><option>Hold shape</option><option>Release quickly</option><option>Secure possession</option></select></label><label><span>Without ball</span><select aria-label="Live off-ball instruction" disabled={isManagedMatchComplete(live) || Boolean(replay)} value={tacticDraft.tacticalPhasePlan?.offBall ?? "Mid block"} onChange={(event) => setTacticDraft((draft) => ({ ...draft, tacticalPhasePlan: { ...normalizeTacticalPhasePlan(draft.tacticalPhasePlan), offBall: event.target.value as TacticalPhasePlan["offBall"] } }))}><option>High press</option><option>Mid block</option><option>Low block</option><option>Press on goal kicks</option><option>Force play wide</option><option>Protect the centre</option></select></label></div>
             <div className="live-match-live-sliders">{([ ["pressingIntensity", "Press"], ["defensiveLine", "Defensive line"], ["passingTempo", "Tempo"], ["attackingWidth", "Width"], ["defensiveCompactness", "Compactness"] ] as const).map(([field, label]) => <label key={field}><span>{label}<b>{tacticDraft[field] ?? (field === "defensiveCompactness" ? 55 : 50)}</b></span><input type="range" min="0" max="100" value={tacticDraft[field] ?? (field === "defensiveCompactness" ? 55 : 50)} disabled={isManagedMatchComplete(live) || Boolean(replay)} onChange={(event) => setTacticDraft((draft) => ({ ...draft, [field]: Number(event.target.value) }))} /></label>)}</div><small className="live-match-control-hint">Compactness closes the gaps between lines. A higher line and press push the shape towards the ball; width controls your attacking spread.</small>
             <button type="button" className="button primary live-match-apply-tactics" disabled={isManagedMatchComplete(live) || Boolean(replay) || !tacticDraftChanged} onClick={() => setCareer(applyLiveMatchTactics(career, tacticDraft))}>Apply touchline changes</button><small>{isManagedMatchComplete(live) ? "The match has finished." : replay ? "Live instructions pause during a goal replay." : tacticDraftChanged ? "Changes are recorded now and shape the next 15-minute passage." : "Choose an instruction to prepare your next change."}</small>
           </div>
@@ -2459,7 +2475,16 @@ function Tactics({ career, setCareer, isMatchday, onPlayerProfile }: { career: C
   const remaining = [...selected];
   const assignments = lines.flatMap((line, lineIndex) => line.map((position) => {
     const matchIndex = remaining.findIndex((player) => player.position === position);
-    const player = remaining.splice(matchIndex >= 0 ? matchIndex : 0, 1)[0];
+    const outfieldFallback = remaining.findIndex((player) => player.position !== "GK");
+    const goalkeeperFallback = remaining.reduce((bestIndex, player, index) => {
+      const keeperQuality = player.attributes ? player.attributes.handling * 0.4 + player.attributes.positioning * 0.35 + player.attributes.reactions * 0.25 : 0;
+      const bestAttributes = remaining[bestIndex]?.attributes;
+      const bestQuality = bestAttributes ? bestAttributes.handling * 0.4 + bestAttributes.positioning * 0.35 + bestAttributes.reactions * 0.25 : -1;
+      return keeperQuality > bestQuality ? index : bestIndex;
+    }, -1);
+    const fallbackIndex = position === "GK" ? goalkeeperFallback : outfieldFallback;
+    const playerIndex = matchIndex >= 0 ? matchIndex : fallbackIndex >= 0 ? fallbackIndex : 0;
+    const player = remaining.splice(playerIndex, 1)[0];
     return { position, player, lineIndex, lineSize: line.length };
   }));
   const chemistry = getTacticalChemistry(career, career.lineup);
@@ -2467,12 +2492,19 @@ function Tactics({ career, setCareer, isMatchday, onPlayerProfile }: { career: C
   const update = (field: "formation" | "mentality" | "style", value: string) => {
     const next = { ...career, [field]: value };
     if (field === "formation") next.playerPositions = {};
+    if (field === "style") {
+      const currentPlan = career.tacticalPhasePlan ? normalizeTacticalPhasePlan(career.tacticalPhasePlan) : tacticalPhasePlanForStyle(career.style);
+      const currentStylePlan = tacticalPhasePlanForStyle(career.style);
+      if ((["onBall", "transition", "offBall"] as const).every((phase) => currentPlan[phase] === currentStylePlan[phase])) {
+        next.tacticalPhasePlan = tacticalPhasePlanForStyle(value as FootballStyle);
+      }
+    }
     next.tacticalFamiliarity = Math.max(0, (career.tacticalFamiliarity ?? 55) - (field === "formation" ? 9 : 5));
     next.activeTacticalSystemId = null;
     setCareer(next);
   };
   const adjust = (field: "pressingIntensity" | "defensiveLine" | "passingTempo" | "attackingWidth" | "defensiveCompactness", value: number) => setCareer({ ...career, [field]: value, tacticalFamiliarity: Math.max(0, (career.tacticalFamiliarity ?? 55) - 2), activeTacticalSystemId: null });
-  const phasePlan = normalizeTacticalPhasePlan(career.tacticalPhasePlan);
+  const phasePlan = career.tacticalPhasePlan ? normalizeTacticalPhasePlan(career.tacticalPhasePlan) : tacticalPhasePlanForStyle(career.style);
   const shapeReadiness = getMatchShapeReadiness(career, career.clubId, 0);
   const updatePhasePlan = <K extends keyof TacticalPhasePlan>(key: K, value: TacticalPhasePlan[K]) => setCareer({ ...career, tacticalPhasePlan: { ...phasePlan, [key]: value }, tacticalFamiliarity: Math.max(0, (career.tacticalFamiliarity ?? 55) - 1), activeTacticalSystemId: null });
   const movePlayer = (playerId: string, x: number, y: number) => {

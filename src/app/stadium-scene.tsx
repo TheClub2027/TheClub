@@ -11,12 +11,12 @@ import { campusPlotIsOwned, facilitySiteHasCollision, facilitySizeFactor, getSta
 import type { FacilitySiteFootprint, StadiumFacilityKey, StadiumLandSide } from "@/lib/stadium-facilities";
 import type { Draft } from "./stadium-architect";
 import { addStadiumContext } from "./stadium-context";
-import type { LiveMatchAction } from "@/lib/game";
+import type { LiveMatchAction, TacticalPhasePlan } from "@/lib/game";
 import { getStadiumBroadcastFrame } from "@/lib/stadium-broadcast";
 import { LIVE_MATCH_ACTION_SECONDS, LIVE_MATCH_SEQUENCE_SECONDS, LIVE_SIMULATION_STEP_SECONDS, createLiveSimulationState, interpolateLiveSimulation, stepLiveSimulation } from "@/lib/live-match-simulation";
 import type { LiveSimulationPlayer, LiveSimulationState } from "@/lib/live-match-simulation";
 
-export type MatchSceneMarker = { id: string; clubId: string; team: "home" | "away"; attacksRight: boolean; position: Position; role?: string; pace?: number; stamina?: number; condition?: number; style?: "Possession" | "High press" | "Counter attack"; mentality?: "Attacking" | "Balanced" | "Cautious"; pressingIntensity?: number; defensiveLine?: number; attackingWidth?: number; defensiveCompactness?: number; x: number; z: number; color: string; number: number; name: string };
+export type MatchSceneMarker = { id: string; clubId: string; team: "home" | "away"; attacksRight: boolean; position: Position; role?: string; pace?: number; stamina?: number; condition?: number; style?: "Possession" | "High press" | "Counter attack"; mentality?: "Attacking" | "Balanced" | "Cautious"; pressingIntensity?: number; defensiveLine?: number; passingTempo?: number; tacticalPhasePlan?: TacticalPhasePlan; attackingWidth?: number; defensiveCompactness?: number; x: number; z: number; color: string; number: number; name: string };
 type Props = { club: Club; draft: Draft; selectedStand: StandSide | null; onSelectStand: (side: StandSide) => void; placementFacility: StadiumFacilityKey | null; onPlaceFacility: (key: StadiumFacilityKey, position: { x: number; z: number }) => void; mode?: "facilities" | "match"; matchMinute?: number; matchSpeed?: number; matchPlaying?: boolean; matchPlayers?: MatchSceneMarker[]; matchActions?: LiveMatchAction[]; crowdFill?: number };
 type ViewPreset = "Aerial" | "Campus" | "Broadcast" | "Pitch" | "Matchday";
 
@@ -966,7 +966,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       for (const post of posts) post.castShadow = true;
     }
 
-    const movingPlayers: { group: THREE.Group; ring: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshStandardMaterial>; arms: THREE.Group[]; legs: THREE.Group[]; x: number; z: number; phase: number; id: string; clubId: string; position: Position; attacksRight: boolean; role?: string; pace?: number; stamina?: number; condition?: number; style?: MatchSceneMarker["style"]; mentality?: MatchSceneMarker["mentality"]; pressingIntensity?: number; defensiveLine?: number; attackingWidth?: number; defensiveCompactness?: number }[] = [];
+    const movingPlayers: { group: THREE.Group; ring: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshStandardMaterial>; arms: THREE.Group[]; legs: THREE.Group[]; x: number; z: number; phase: number; id: string; clubId: string; position: Position; attacksRight: boolean; role?: string; pace?: number; stamina?: number; condition?: number; style?: MatchSceneMarker["style"]; mentality?: MatchSceneMarker["mentality"]; pressingIntensity?: number; defensiveLine?: number; passingTempo?: number; tacticalPhasePlan?: TacticalPhasePlan; attackingWidth?: number; defensiveCompactness?: number }[] = [];
     if (mode === "match") {
       const markerBaseGeometry = new THREE.CylinderGeometry(1.02, 1.12, 0.13, 32);
       const markerDiscGeometry = new THREE.CylinderGeometry(0.94, 0.94, 0.12, 32);
@@ -1057,7 +1057,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         // They were nearly goal height and visually dominated the pitch.
         player.scale.setScalar(0.84);
         scene.add(player);
-        movingPlayers.push({ group: player, ring, arms, legs, x: marker.x, z: marker.z, phase: index * 1.73, id: marker.id, clubId: marker.clubId, position: marker.position, attacksRight: marker.attacksRight, role: marker.role, pace: marker.pace, stamina: marker.stamina, condition: marker.condition, style: marker.style, mentality: marker.mentality, pressingIntensity: marker.pressingIntensity, defensiveLine: marker.defensiveLine, attackingWidth: marker.attackingWidth, defensiveCompactness: marker.defensiveCompactness });
+        movingPlayers.push({ group: player, ring, arms, legs, x: marker.x, z: marker.z, phase: index * 1.73, id: marker.id, clubId: marker.clubId, position: marker.position, attacksRight: marker.attacksRight, role: marker.role, pace: marker.pace, stamina: marker.stamina, condition: marker.condition, style: marker.style, mentality: marker.mentality, pressingIntensity: marker.pressingIntensity, defensiveLine: marker.defensiveLine, passingTempo: marker.passingTempo, tacticalPhasePlan: marker.tacticalPhasePlan, attackingWidth: marker.attackingWidth, defensiveCompactness: marker.defensiveCompactness });
       }
     }
     const matchBall = mode === "match" ? new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 14), new THREE.MeshStandardMaterial({ color: "#fffdf2", emissive: "#8f997b", emissiveIntensity: 0.16, roughness: 0.4, metalness: 0.01 })) : null;
@@ -1082,6 +1082,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       mentality: player.mentality,
       pressingIntensity: player.pressingIntensity,
       defensiveLine: player.defensiveLine,
+      passingTempo: player.passingTempo,
+      tacticalPhasePlan: player.tacticalPhasePlan,
       attackingWidth: player.attackingWidth,
       defensiveCompactness: player.defensiveCompactness,
     }));

@@ -29,6 +29,8 @@ export type BroadcastPlayerMotion = {
   defensiveLine?: number;
   attackingWidth?: number;
   defensiveCompactness?: number;
+  passingTempo?: number;
+  tacticalPhasePlan?: TacticalPhasePlan;
   role?: string;
 };
 
@@ -50,6 +52,7 @@ export function getBroadcastPlayerMotion(
   action: BroadcastActionMotion,
   actionProgress: number,
   settle = 0,
+  transition: "attacking" | "defending" | null = null,
 ) {
   const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
   const smoothstep = (value: number, min: number, max: number) => {
@@ -73,12 +76,28 @@ export function getBroadcastPlayerMotion(
   const compactness = clamp(player.defensiveCompactness ?? 55, 0, 100) / 100;
   const pressIntensity = clamp(player.pressingIntensity ?? 55, 0, 100) / 100;
   const defensiveLine = clamp(player.defensiveLine ?? 50, 0, 100);
-  const widthScale = 0.72 + width * 0.0056;
+  const passingTempo = clamp(player.passingTempo ?? 50, 0, 100) / 100;
+  const plan = player.tacticalPhasePlan;
+  const onBall = plan?.onBall ?? "Patient build-up";
+  const transitionPlan = plan?.transition ?? (player.style === "Counter attack" ? "Counter-attack" : "Regroup");
+  const offBall = plan?.offBall ?? (player.style === "High press" ? "High press" : player.style === "Counter attack" ? "Low block" : "Mid block");
+  const widthInstruction = onBall === "Overload the flanks" ? 0.15 : onBall === "Switch play early" ? 0.1 : 0;
+  const widthScale = 0.72 + width * 0.0056 + widthInstruction;
   const role = (player.role ?? "").toLowerCase();
   const wideRole = /wing|wide|full.?back|wing.?back|lateral/.test(role);
   const insideRole = /inside|inverted|roam/.test(role);
-  const styleRunScale = player.style === "Counter attack" ? 1.32 : player.style === "Possession" ? 0.9 : 1;
+  const styleRunScale = player.style === "Counter attack" ? 1.12 : player.style === "Possession" ? 0.9 : 1;
   const mentalityRunScale = player.mentality === "Attacking" ? 1.18 : player.mentality === "Cautious" ? 0.72 : 1;
+  const onBallRunScale = onBall === "Patient build-up" ? 0.72
+    : onBall === "Quick combinations" ? 1.08
+      : onBall === "Direct play" ? 1.32
+        : onBall === "Play through the press" ? 1.16
+          : onBall === "Overload the flanks" ? 1.04 : 0.96;
+  const transitionRunScale = transition === "attacking"
+    ? transitionPlan === "Counter-attack" ? 1.48
+      : transitionPlan === "Release quickly" ? 1.3
+        : transitionPlan === "Secure possession" ? 0.62 : 1
+    : 1;
   const laneExpansion = base.z * (widthScale - 1) * (wideRole ? 1 : player.position === "FWD" ? 0.72 : 0.42);
   const ball = {
     x: source.x + (target.x - source.x) * smoothstep(progress, 0.18, 1),
@@ -133,14 +152,27 @@ export function getBroadcastPlayerMotion(
         z: base.z + (target.z - base.z) * receiving,
       };
     } else {
-      const forwardRun = (player.position === "FWD" ? 3.2 : player.position === "MID" ? 1.7 : player.position === "DEF" ? 0.65 : 0.08) * styleRunScale * mentalityRunScale;
-      const lateralShift = wideRole ? 0.32 : insideRole ? 0.1 : player.position === "FWD" ? 0.24 : player.position === "MID" ? 0.16 : player.position === "DEF" ? 0.08 : 0.02;
+      const flankRun = onBall === "Overload the flanks" && wideRole ? 1.9 : 0;
+      const earlySwitchRun = onBall === "Switch play early" && Math.sign(base.z) !== Math.sign(source.z) && wideRole ? 1.2 : 0;
+      const directRun = onBall === "Direct play" && player.position === "FWD" ? 1.4 : 0;
+      const forwardRun = ((player.position === "FWD" ? 3.2 : player.position === "MID" ? 1.7 : player.position === "DEF" ? 0.65 : 0.08) * styleRunScale * onBallRunScale * transitionRunScale * (0.78 + passingTempo * 0.44)) + flankRun + earlySwitchRun + directRun;
+      const lateralShift = onBall === "Quick combinations" ? (wideRole ? 0.38 : 0.23)
+        : wideRole ? 0.32 : insideRole ? 0.1 : player.position === "FWD" ? 0.24 : player.position === "MID" ? 0.16 : player.position === "DEF" ? 0.08 : 0.02;
       // Possession teams offer short angles around the current ball position.
       // The shift is deliberately modest so players try to keep the ball while
       // retaining their lanes and original position responsibilities.
       const supportDistance = Math.hypot(ball.x - base.x, ball.z - base.z);
-      const supportWeight = player.style === "Possession" && action.type !== "shot"
-        ? clamp((28 - supportDistance) / 28, 0, 1) * 0.18
+      const supportBase = onBall === "Patient build-up" ? 0.34
+        : onBall === "Quick combinations" ? 0.24
+          : onBall === "Play through the press" ? 0.17
+            : onBall === "Overload the flanks" ? 0.18
+              : onBall === "Switch play early" ? 0.12 : 0.045;
+      const transitionSupport = transition === "attacking"
+        ? transitionPlan === "Secure possession" ? 0.28
+          : transitionPlan === "Counter-attack" || transitionPlan === "Release quickly" ? -0.08 : 0.04
+        : 0;
+      const supportWeight = action.type !== "shot"
+        ? clamp((32 - supportDistance) / 32, 0, 1) * clamp(supportBase + transitionSupport, 0, 0.4)
         : 0;
       const laneTarget = base.z * (wideRole ? widthScale : 1 + (widthScale - 1) * 0.55);
       desired = {
@@ -157,21 +189,35 @@ export function getBroadcastPlayerMotion(
     };
   } else {
     const distance = Math.hypot(ball.x - base.x, ball.z - base.z);
-    const pressWindow = clamp((34 - distance) / 24, 0, 1);
+    const isGoalKickLike = action.type === "pass" && source.x * direction > 30;
+    const pressTrigger = offBall === "High press" ? 46 : offBall === "Low block" ? 27 : offBall === "Press on goal kicks" ? (isGoalKickLike ? 48 : 20) : 35;
+    const pressWindow = clamp((pressTrigger - distance) / Math.max(12, pressTrigger * 0.68), 0, 1);
     const rolePress = player.position === "FWD" ? 0.72 : player.position === "MID" ? 0.9 : player.position === "DEF" ? 0.68 : 0.12;
     // Style is an instruction about defensive behaviour as well as the next
     // attack: counter teams hold a deeper block and concede harmless space,
     // while high press teams squeeze higher and close passing options sooner.
-    const stylePressScale = player.style === "Counter attack" ? 0.52
-      : player.style === "High press" ? 1.28
-        : 0.88;
-    const press = pressWindow * pressIntensity * rolePress * stylePressScale;
-    const styleLineBias = player.style === "Counter attack" ? -1.8 : player.style === "High press" ? 1 : 0;
-    const lineAdvance = (defensiveLine - 50) * 0.075 + styleLineBias;
+    const stylePressScale = player.style === "Counter attack" ? 0.72
+      : player.style === "High press" ? 1.18
+        : 0.82;
+    const instructionPressScale = offBall === "High press" ? 1.42
+      : offBall === "Low block" ? 0.62
+        : offBall === "Press on goal kicks" ? (isGoalKickLike ? 1.5 : 0.32)
+          : offBall === "Protect the centre" ? 0.76
+            : 0.96;
+    const transitionPressBoost = transition === "defending" && transitionPlan === "Counter-press" ? 1.65
+      : transition === "defending" && (transitionPlan === "Regroup" || transitionPlan === "Hold shape") ? 0.52 : 1;
+    const press = pressWindow * pressIntensity * rolePress * stylePressScale * instructionPressScale * transitionPressBoost;
+    const styleLineBias = player.style === "Counter attack" ? -2.5 : player.style === "High press" ? 1.5 : 0;
+    const instructionLineBias = offBall === "High press" ? 4.5 : offBall === "Low block" ? -5.5 : offBall === "Press on goal kicks" && isGoalKickLike ? 3.5 : 0;
+    const transitionLineBias = transition === "defending" && (transitionPlan === "Regroup" || transitionPlan === "Hold shape") ? -2 : 0;
+    const lineAdvance = (defensiveLine - 50) * 0.14 + styleLineBias + instructionLineBias + transitionLineBias;
     const follow = (player.position === "DEF" ? 0.2 : player.position === "MID" ? 0.16 : player.position === "FWD" ? 0.08 : 0.035) + press * 0.27;
-    const lateralFollow = (0.16 + compactness * 0.28) + press * 0.09;
-    const styleBlockWidth = player.style === "Counter attack" ? -0.1 : player.style === "High press" ? 0.035 : 0;
-    const defensiveLaneScale = clamp(1.22 - compactness * 0.44 + styleBlockWidth, 0.62, 1.3);
+    const forceWideCentrality = clamp(1 - Math.abs(ball.z) / 19, 0, 1);
+    const lateralFollow = (0.16 + compactness * 0.28) + press * 0.09
+      + (offBall === "Force play wide" ? -0.085 * forceWideCentrality : 0);
+    const styleBlockWidth = player.style === "Counter attack" ? -0.12 : player.style === "High press" ? 0.02 : 0;
+    const instructionBlockWidth = offBall === "Protect the centre" ? -0.22 : offBall === "Force play wide" ? -0.13 : 0;
+    const defensiveLaneScale = clamp(1.22 - compactness * 0.44 + styleBlockWidth + instructionBlockWidth, 0.58, 1.3);
     desired = {
       x: base.x + (ball.x - base.x) * follow + direction * (lineAdvance + (player.position === "FWD" ? 0.5 : 0)),
       z: base.z * defensiveLaneScale + clamp((ball.z - base.z) * lateralFollow, -4.6, 4.6) + phaseOffset * 0.35,
@@ -231,4 +277,6 @@ export function getStadiumBroadcastFrame({
     viewAngleDegrees,
   };
 }
+
+import type { TacticalPhasePlan } from "./game";
 
