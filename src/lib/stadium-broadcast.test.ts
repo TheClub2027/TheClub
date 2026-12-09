@@ -82,6 +82,27 @@ test("broadcast movement reflects the selected defensive style and tactical line
   assert.ok(deepLine.x > highLine.x, "the manager's line setting changes where the defending team holds its shape");
 });
 
+test("each transition instruction changes the live movement when possession changes", () => {
+  const action = { clubId: "home", playerId: "carrier", targetPlayerId: "runner", type: "pass" as const, x: 56, y: 28, targetX: 73, targetY: 17 };
+  const transitions = ["Counter-press", "Counter-attack", "Regroup", "Hold shape", "Release quickly", "Secure possession"] as const;
+  const defendingPlayer = { id: "opponent-cb", clubId: "away", position: "DEF" as const, attacksRight: false, baseX: 23, baseZ: -14, phase: 0.8, style: "Possession" as const, tacticalPhasePlan: { onBall: "Patient build-up" as const, offBall: "Mid block" as const, transition: "Regroup" as const }, defensiveLine: 50, pressingIntensity: 70, defensiveCompactness: 55 };
+  const attackingPlayer = { id: "support", clubId: "home", position: "MID" as const, attacksRight: true, baseX: 9, baseZ: -4, phase: 1.2, style: "Possession" as const, tacticalPhasePlan: { onBall: "Patient build-up" as const, offBall: "Mid block" as const, transition: "Regroup" as const }, defensiveLine: 50, pressingIntensity: 70, defensiveCompactness: 55 };
+
+  const defendingMotion = transitions.map((transition) => getBroadcastPlayerMotion({
+    ...defendingPlayer,
+    tacticalPhasePlan: { ...defendingPlayer.tacticalPhasePlan, transition },
+  }, action, 0.55, 0, "defending"));
+  const attackingMotion = transitions.map((transition) => getBroadcastPlayerMotion({
+    ...attackingPlayer,
+    tacticalPhasePlan: { ...attackingPlayer.tacticalPhasePlan, transition },
+  }, action, 0.55, 0, "attacking"));
+
+  assert.equal(new Set(defendingMotion.map(({ x, z }) => `${x.toFixed(4)},${z.toFixed(4)}`)).size, transitions.length,
+    "defending players respond differently to counter-press, counter, regroup, hold shape, release quickly and secure possession");
+  assert.equal(new Set(attackingMotion.map(({ x, z }) => `${x.toFixed(4)},${z.toFixed(4)}`)).size, transitions.length,
+    "attacking players respond differently to each manager transition instruction");
+});
+
 test("possession style brings nearby teammates closer as passing options", () => {
   const action = { clubId: "home", playerId: "carrier", targetPlayerId: "runner", type: "pass" as const, x: 48, y: 28, targetX: 58, targetY: 30 };
   const supportingPlayer = { id: "support", clubId: "home", position: "MID" as const, attacksRight: true, baseX: 9, baseZ: -4, phase: 1.2 };
@@ -91,4 +112,5 @@ test("possession style brings nearby teammates closer as passing options", () =>
 
   assert.ok(Math.abs(possession.x - ballX) < Math.abs(counter.x - ballX), "possession players move to offer shorter nearby options");
 });
+
 
