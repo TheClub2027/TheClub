@@ -201,3 +201,4 @@ test("the defending goalkeeper reads the shot path and moves across the goalmout
   assert.ok(Math.abs(shotResponse.z) > Math.abs(openPlayResponse.z) + 2, "a shot prompts a goalmouth reaction distinct from ordinary ball tracking");
   assert.ok(shotResponse.x <= 48.5 && Math.abs(shotResponse.z) <= 5.4, "the response stays inside the goal area");
 });
+

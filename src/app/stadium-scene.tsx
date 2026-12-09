@@ -1648,7 +1648,10 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         const screenWidth = 13 + Math.min(5, draft.scoreboardLevel * 0.45);
         const screenHeight = 6 + Math.min(2.5, draft.scoreboardLevel * 0.24);
         const screenY = topY + (mode === "match" ? 5.1 : 6.1);
-        const screenZ = sign * (mode === "match" ? outerRadius - 4.8 : outerRadius + structure.overhang + 6.5);
+        // Keep the display on the bowl-facing edge in both the architect and
+        // match views. Placing the facilities version beyond the roof showed
+        // the back of the scoreboard from inside the stadium.
+        const screenZ = sign * (outerRadius - 4.8);
         const attachmentZ = sign * (mode === "match" ? outerRadius + 2 : outerRadius + 2.1);
         const anchorY = Math.max(facadeHeight + 1.2, topY - 3.4);
         addBox(screenWidth + 1.1, screenHeight + 0.9, 1.25, 0, screenY, screenZ, "#252d2a", group, 0.42);
@@ -1661,7 +1664,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         const screenMap = labelTexture(`${club.name} · ${draft.scoreboardLevel} HD`, "#10231c");
         const screenFace = new THREE.Mesh(new THREE.PlaneGeometry(screenWidth, screenHeight), new THREE.MeshBasicMaterial({ map: screenMap, side: THREE.DoubleSide, toneMapped: false }));
         // The board face must point into the bowl: the north stand looks south,
-        // and the south stand looks north. The old rotation showed a blank back.
+        // and the south stand looks north.
         screenFace.position.set(0, screenY, screenZ - sign * 0.68);
         if (sign > 0) screenFace.rotation.y = Math.PI;
         group.add(screenFace);

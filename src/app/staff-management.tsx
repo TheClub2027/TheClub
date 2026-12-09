@@ -9,10 +9,16 @@ import { countWorldStaff, searchWorldStaff, STAFF_ROLES } from "@/lib/world-staf
 import { StaffPortrait } from "./player-portrait";
 import type { StaffMember, StaffRole } from "@/lib/world-staff-database";
 
-type Props = { career: Career; setCareer: (career: Career) => void };
+type Workspace = "responsibilities" | "projects" | "agenda" | "board" | "football" | "development" | "career" | "directory";
+type Props = { career: Career; setCareer: (career: Career) => void; mode: "staff" | "board" };
 
-export default function StaffManagement({ career, setCareer }: Props) {
-  const [workspace, setWorkspace] = useState<"responsibilities" | "projects" | "agenda" | "board" | "football" | "development" | "career" | "directory">("responsibilities");
+const STAFF_TABS: readonly [Workspace, string][] = [
+  ["responsibilities", "Responsibilities"], ["football", "Football staff"], ["development", "Professional development"], ["career", "Career requests"], ["directory", "Staff directory"],
+];
+const BOARD_TABS: readonly [Workspace, string][] = [["agenda", "Board requests"], ["projects", "Projects"], ["board", "Directors"]];
+
+export default function StaffManagement({ career, setCareer, mode }: Props) {
+  const [workspace, setWorkspace] = useState<Workspace>(mode === "board" ? "agenda" : "responsibilities");
   const [developmentStaffId, setDevelopmentStaffId] = useState("");
   const [courseConsentStaffId, setCourseConsentStaffId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -39,6 +45,7 @@ export default function StaffManagement({ career, setCareer }: Props) {
   const board = club.board ?? [];
   const responsibilities = getClubResponsibilities(career);
   const boardAgenda = getCurrentBoardAgenda(career);
+  const workspaceTabs = mode === "board" ? BOARD_TABS : STAFF_TABS;
   const appointed = (staffId: string) => {
     const next = hireStaff(career, staffId);
     if (next === career) setNotice("The appointment needs more available funds or the person is already employed.");
@@ -116,10 +123,10 @@ export default function StaffManagement({ career, setCareer }: Props) {
     <button className="button button-secondary button-small" onClick={() => release(person.id, person.name)} aria-label={"Release " + person.name}>Release</button>
   </article>})}{!people.length && <p className="people-empty">No appointments in this group.</p>}</div>;
   return <>
-    <div className="section-heading"><div><p className="eyebrow">PEOPLE & FOOTBALL OPERATIONS</p><h1>Staff & board</h1><p className="muted section-detail">Recruit football expertise and shape the leadership around {club.name}.</p></div><span className="people-club-tag"><Shield size={15} /> {club.name}</span></div>
-    <div className="people-metrics"><article><Users size={17} /><span><strong>{worldCounts.total.toLocaleString("en-GB")}</strong><small>FICTIONAL STAFF DATABASE</small></span></article><article><BriefcaseBusiness size={17} /><span><strong>{worldCounts.atClub.toLocaleString("en-GB")}</strong><small>EMPLOYED WORLDWIDE</small></span></article><article><Search size={17} /><span><strong>{worldCounts.available.toLocaleString("en-GB")}</strong><small>AVAILABLE TO APPROACH</small></span></article><article><Crown size={17} /><span><strong>{club.boardTrust}%</strong><small>BOARD TRUST</small></span></article></div>
+    <div className="section-heading"><div><p className="eyebrow">{mode === "board" ? "CLUB GOVERNANCE" : "PEOPLE & FOOTBALL OPERATIONS"}</p><h1>{mode === "board" ? "Board" : "Staff"}</h1><p className="muted section-detail">{mode === "board" ? `Review requests, direct club projects and see who represents ${club.name}.` : `Recruit football expertise, manage development and assign operational leads at ${club.name}.`}</p></div><span className="people-club-tag"><Shield size={15} /> {club.name}</span></div>
+    {mode === "board" ? <div className="people-metrics people-metrics-board"><article><Crown size={17} /><span><strong>{board.length}</strong><small>DIRECTORS</small></span></article><article><BriefcaseBusiness size={17} /><span><strong>{boardAgenda.filter((agenda) => agenda.status === "Open").length}</strong><small>OPEN REQUESTS</small></span></article><article><Shield size={17} /><span><strong>{club.boardTrust}%</strong><small>BOARD TRUST</small></span></article><article><Check size={17} /><span><strong>{club.project?.status === "Active" ? "Active" : "None"}</strong><small>CLUB PROJECT</small></span></article></div> : <div className="people-metrics people-metrics-staff"><article><Users size={17} /><span><strong>{worldCounts.total.toLocaleString("en-GB")}</strong><small>FICTIONAL STAFF DATABASE</small></span></article><article><BriefcaseBusiness size={17} /><span><strong>{worldCounts.atClub.toLocaleString("en-GB")}</strong><small>EMPLOYED WORLDWIDE</small></span></article><article><Search size={17} /><span><strong>{worldCounts.available.toLocaleString("en-GB")}</strong><small>AVAILABLE TO APPROACH</small></span></article></div>}
     {notice && <div className="inline-notice"><Check size={15} />{notice}<button onClick={() => setNotice("")}>Dismiss</button></div>}
-    <nav className="compact-workspace-tabs people-workspace-tabs" aria-label="Staff and board workspaces">{([["responsibilities", "Responsibilities"], ["projects", "Club projects"], ["agenda", "Board agenda"], ["board", "Board members"], ["football", "Football staff"], ["development", "Professional development"], ["career", "Career requests"], ["directory", "Staff directory"]] as const).map(([id, label]) => <button key={id} type="button" className={workspace === id ? "active" : ""} aria-pressed={workspace === id} onClick={() => setWorkspace(id)}>{label}</button>)}</nav>
+    <nav className="compact-workspace-tabs people-workspace-tabs" aria-label={`${mode === "board" ? "Board" : "Staff"} workspaces`}>{workspaceTabs.map(([id, label]) => <button key={id} type="button" className={workspace === id ? "active" : ""} aria-pressed={workspace === id} onClick={() => setWorkspace(id)}>{label}</button>)}</nav>
     <div className={`people-workspace-panel people-workspace-${workspace}`}>
     {workspace === "responsibilities" && <>
     <section className="panel people-panel responsibilities-panel"><div className="people-section-heading"><div><p className="eyebrow">DELEGATION & AUTHORITY</p><h2>Club responsibilities</h2></div><span>Staff ability improves their area · extra duties reduce focus</span></div><p className="responsibilities-intro">Choose who leads each operation. Their experience feeds directly into match preparation, player development, scouting, sponsor negotiations and supporter confidence.</p><div className="responsibility-grid">{responsibilities.map((item) => <article className="responsibility-card" key={item.id}>

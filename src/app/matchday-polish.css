@@ -301,7 +301,7 @@
 }
 .squad-roster-table {
   width: 100%;
-  min-width: 780px;
+  min-width: 900px;
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
@@ -321,14 +321,15 @@
   white-space: nowrap;
 }
 .squad-roster-table th:first-child,
-.squad-roster-table td:first-child { width: 54px; text-align: center; }
-.squad-roster-table th:nth-child(2) { width: 31%; }
-.squad-roster-table th:nth-child(3) { width: 86px; }
-.squad-roster-table th:nth-child(4) { width: 56px; }
+.squad-roster-table td:first-child { width: 44px; text-align: center; }
+.squad-roster-table th:nth-child(2) { width: 27%; }
+.squad-roster-table th:nth-child(3) { width: 112px; }
+.squad-roster-table th:nth-child(4) { width: 50px; }
 .squad-roster-table th:nth-child(5),
-.squad-roster-table th:nth-child(6) { width: 130px; }
-.squad-roster-table th:nth-child(7) { width: 92px; }
-.squad-roster-table th:last-child { width: 62px; }
+.squad-roster-table th:nth-child(6) { width: 98px; }
+.squad-roster-table th:nth-child(7) { width: 70px; }
+.squad-roster-table th:nth-child(8) { width: 95px; }
+.squad-roster-table th:last-child { width: 84px; }
 .squad-roster-table td {
   height: 43px;
   padding: 5px 10px;
@@ -392,7 +393,10 @@
 .squad-morale-value.morale-good { color: #77d5a0; }
 .squad-morale-value.morale-steady { color: #efc95b; }
 .squad-morale-value.morale-low { color: #f17e73; }
-.squad-row-actions { position: relative; }
+.squad-row-action-cell { white-space: nowrap; }
+.squad-row-profile-action { min-height: 28px; padding: 3px 6px; color: #cbd8e4; background: #14273b; border: 1px solid #385169; border-radius: 6px; cursor: pointer; font: 600 9px var(--mono); }
+.squad-row-profile-action:hover, .squad-row-profile-action:focus-visible { color: #171a1e; background: #f0c754; border-color: #f0c754; outline: none; }
+.squad-row-actions { position: relative; display: inline-block; margin-left: 4px; vertical-align: middle; }
 .squad-row-actions > summary {
   display: grid;
   width: 30px;
@@ -418,7 +422,7 @@
 
 @media (max-width: 760px) {
   .content-area:not(.content-area-stadium) .squad-roster-table-section { padding: 9px !important; }
-  .squad-roster-table { min-width: 760px; }
+  .squad-roster-table { min-width: 900px; }
   .squad-roster-table-section .squad-roster-card-heading { align-items: flex-start; }
 }
 

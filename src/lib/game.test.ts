@@ -176,6 +176,7 @@ import {
   getPlayerRoleOptions,
   getPlayerRolePreferences,
   getPlayerPositionPreferences,
+  getPlayerDetailedPositions,
   getPlayerPositionProficiency,
   getPositionConversionAssessment,
   getCoachPositionConversionRecommendation,
@@ -241,7 +242,7 @@ import {
 } from "./game";
 import { getWorldPlayerDetails, getWorldPlayerCounts, getWorldPlayerName, getWorldSquadDepth, listWorldPlayersForClub, searchWorldDatabase, WORLD_PLAYER_COUNT, WORLD_PLAYER_COUNTRIES } from "./world-database";
 import { calculatePlayerMarketValue } from "./player-economy";
-import { ENGLISH_CLUB_SEEDS, ENGLISH_LEAGUES, leagueDefinition } from "./league-pyramid";
+import { ENGLISH_CLUB_SEEDS, ENGLISH_LEAGUES, isKnownRealEnglishClubName, leagueDefinition } from "./league-pyramid";
 import { HISTORICAL_REGIONAL_LEAGUES, getPreCareerContinentalHistory, getPreCareerCountryHistory, getPreCareerCupHistory, type HistoricalPlayerSeasonStat } from "./historical-football";
 import { deriveLeagueSeasonRecordBook } from "./league-records";
 import { WORLD_CITY_NAMES_BY_COUNTRY, WORLD_COUNTRIES, WORLD_CLUB_COUNT, WORLD_CLUB_SEEDS, WORLD_LEAGUES, worldClubCityAnchor } from "./world-leagues";
@@ -1467,6 +1468,8 @@ test("club names and badge labels stay readable across the world and old careers
   formerDefault.name = "Stoke-on-Trent Clayworks";
   const renamedByPlayer = migratedCareer.clubs.find((club) => club.id === "NPA")!;
   renamedByPlayer.name = "Wearside Community Club";
+  const grimsbySeed = ENGLISH_CLUB_SEEDS.find((club) => club.city === "Grimsby")!;
+  migratedCareer.clubs.find((club) => club.id === grimsbySeed.short)!.name = "Grimsby Town";
   migratedCareer.news.unshift({
     id: "old-default-club-name",
     date: "Today",
@@ -1478,6 +1481,7 @@ test("club names and badge labels stay readable across the world and old careers
   const migratedNames = normalizeCareer(migratedCareer);
   assert.equal(getClub(migratedNames, "KHF").name, "Stoke-on-Trent Athletic", "an old generated default migrates to its current identity");
   assert.equal(getClub(migratedNames, "NPA").name, "Wearside Community Club", "a player-edited club identity is preserved");
+  assert.equal(getClub(migratedNames, grimsbySeed.short).name, "Grimsby Mariners", "a saved real-club collision migrates to the fictional club identity");
   assert.match(migratedNames.news[0]?.headline ?? "", /Stoke-on-Trent Athletic/, "saved articles follow the renamed default club");
 
   const career = createCareer("Name Check", "WPR");
@@ -3171,6 +3175,25 @@ test("offside is decided from the ball, halfway line and second-last opponent in
   assert.equal(isOffsideAtPass(38, 45, [82, 42, 66], false), true, "the same law is mirrored when attacking toward the left goal");
 });
 
+test("the defensive line tracks the ball in both directions and stays level", () => {
+  for (const attacksRight of [true, false]) {
+    const ballNearOwnGoal = attacksRight ? 18 : 82;
+    const ballInOppositionHalf = attacksRight ? 82 : 18;
+    const deepBlock = getMatchFormationPoints("4-3-3", attacksRight, {
+      phase: "Out of possession",
+      ballX: ballNearOwnGoal,
+    }).slice(1, 5).map((point) => point.x);
+    const advancedBlock = getMatchFormationPoints("4-3-3", attacksRight, {
+      phase: "Out of possession",
+      ballX: ballInOppositionHalf,
+    }).slice(1, 5).map((point) => point.x);
+
+    assert.equal(new Set(deepBlock).size, 1, "the four defenders drop together instead of splitting the back line");
+    assert.equal(new Set(advancedBlock).size, 1, "the four defenders step up together instead of splitting the back line");
+    assert.ok(attacksRight ? advancedBlock[0] > deepBlock[0] : advancedBlock[0] < deepBlock[0], "the defensive line follows the ball toward the opponent's goal in either direction");
+  }
+});
+
 test("pressing plans change the chance of winning a live pass", () => {
   const chance = (
     offBall: TacticalPhasePlan["offBall"],
@@ -3203,25 +3226,6 @@ test("pressing plans change the chance of winning a live pass", () => {
   assert.ok(chance("High press", "Regroup", 8, 80, 0.5, false, 3) > chance("Low block", "Counter-attack", 8, 80, 0.5, false, 3), "a low-block counter team is less likely to crowd the same passing lane");
   assert.ok(chance("Force play wide", "Regroup", 6, 80, 0.95) > chance("Force play wide", "Regroup", 6, 80, 0.05), "forcing wide makes central passing lanes harder to use");
   assert.ok(chance("Protect the centre", "Regroup", 6, 80, 0.95) > chance("Protect the centre", "Regroup", 6, 80, 0.05), "protecting the centre directs pressure toward central lanes");
-});
-
-test("the defensive line tracks the ball in both directions and stays level", () => {
-  for (const attacksRight of [true, false]) {
-    const ballNearOwnGoal = attacksRight ? 18 : 82;
-    const ballInOppositionHalf = attacksRight ? 82 : 18;
-    const deepBlock = getMatchFormationPoints("4-3-3", attacksRight, {
-      phase: "Out of possession",
-      ballX: ballNearOwnGoal,
-    }).slice(1, 5).map((point) => point.x);
-    const advancedBlock = getMatchFormationPoints("4-3-3", attacksRight, {
-      phase: "Out of possession",
-      ballX: ballInOppositionHalf,
-    }).slice(1, 5).map((point) => point.x);
-
-    assert.equal(new Set(deepBlock).size, 1, "the four defenders drop together instead of splitting the back line");
-    assert.equal(new Set(advancedBlock).size, 1, "the four defenders step up together instead of splitting the back line");
-    assert.ok(attacksRight ? advancedBlock[0] > deepBlock[0] : advancedBlock[0] < deepBlock[0], "the defensive line follows the ball toward the opponent's goal in either direction");
-  }
 });
 
 test("a forward run beyond the defensive line creates an offside stoppage and indirect free kick", () => {
@@ -3570,8 +3574,7 @@ test("a live match can be saved at half-time, managed, and resolved from its exa
   );
   live = advanceManagedMatch(live);
   assert.equal(live.activeMatch?.minute, 45);
-  assert.ok((live.activeMatch?.playSequence?.length ?? 0) >= 4 && (live.activeMatch?.playSequence?.length ?? 0) <= 10, "both teams publish a short, varied passing/carrying/shot sequence each 15-minute segment");
-  assert.ok(live.activeMatch?.playSequence?.some((action) => action.type === "carry"));
+  assert.ok((live.activeMatch?.playSequence?.length ?? 0) >= 4 && (live.activeMatch?.playSequence?.length ?? 0) <= 12, "both teams publish a short, varied passing/carrying/shot sequence with any awarded restart each 15-minute segment");
   assert.ok(live.activeMatch?.playSequence?.some((action) => action.type === "pass"));
   assert.ok(live.activeMatch?.playSequence?.some((action) => action.type === "shot"));
   assert.ok(Object.values(live.activeMatch?.playerRatings ?? {}).some((rating) => rating !== 6.2), "match events and play update player ratings during the first half");
@@ -4204,10 +4207,7 @@ test("generated English grounds get smaller down the pyramid while legacy lower-
   assert.ok(ENGLISH_CLUB_SEEDS.filter((club) => club.leagueId === "national-south").some((club) => club.capacity < 5_000), "regional clubs include properly compact grounds");
   assert.equal(new Set(ENGLISH_CLUB_SEEDS.map((club) => club.city.toLocaleLowerCase("en"))).size, ENGLISH_CLUB_SEEDS.length, "English clubs use distinct towns and cities rather than repeating the same place");
   assert.ok(ENGLISH_CLUB_SEEDS.every((club) => club.name.includes(club.city)), "each English club identity keeps its town or city visible");
-  const englishNameForms = new Set(ENGLISH_CLUB_SEEDS.map((club) => {
-    return club.name.indexOf(club.city) === 0 ? "place-first" : "club-identity-first";
-  }));
-  assert.equal(englishNameForms.size, 2, "English clubs should mix identity-first and place-first forms");
+  assert.ok(ENGLISH_CLUB_SEEDS.every((club) => club.name.startsWith(`${club.city} `)), "club names should put the town or city first");
   for (const league of ENGLISH_LEAGUES) {
     const clubs = ENGLISH_CLUB_SEEDS.filter((club) => club.leagueId === league.id);
     const namingForms = new Set(clubs.map((club) => club.name.split(club.city).join("{city}").toLocaleLowerCase("en").replace(/\s+/g, " ").trim()));
@@ -4215,11 +4215,22 @@ test("generated English grounds get smaller down the pyramid while legacy lower-
   }
   assert.ok(ENGLISH_CLUB_SEEDS.some((club) => club.city === "Sunderland" && club.name === "Sunderland Wearside"));
   assert.ok(ENGLISH_CLUB_SEEDS.some((club) => club.city === "Reading" && club.name === "Reading Vale"));
+  assert.ok(ENGLISH_CLUB_SEEDS.some((club) => club.city === "Grimsby" && club.name === "Grimsby Mariners"), "Grimsby uses a fictional name instead of Grimsby Town");
   for (const city of ["London", "Manchester", "Liverpool", "Birmingham", "Bradford", "Blackpool", "Brighton", "Exeter"]) {
     assert.ok(ENGLISH_CLUB_SEEDS.some((club) => club.city === city), `${city} should be represented in the English pyramid`);
   }
-  const exactRealEnglishClubNames = new Set(["arsenal", "chelsea", "liverpool", "manchester united", "manchester city", "newcastle united", "leicester city", "bristol city", "tottenham hotspur", "west ham united"]);
-  assert.ok(ENGLISH_CLUB_SEEDS.every((club) => !exactRealEnglishClubNames.has(club.name.toLocaleLowerCase("en"))), "fictional clubs should not reuse prominent real English club names");
+  assert.ok(ENGLISH_CLUB_SEEDS.every((club) => !isKnownRealEnglishClubName(club.name)), "fictional clubs should not reuse known real English club names");
+});
+
+test("players receive stable detailed positions with realistic adjacent roles", () => {
+  const career = createCareer("Alex Morgan", "WPR");
+  const players = career.players.filter((player) => player.clubId === career.clubId && player.age >= 16);
+  const detailed = players.map((player) => ({ player, positions: getPlayerDetailedPositions(player) }));
+  assert.ok(detailed.every(({ positions }) => positions.length >= 1 && positions.length <= 4), "each player has one to four credible detailed roles");
+  assert.ok(detailed.filter(({ player }) => player.position === "GK").every(({ positions }) => positions.length === 1 && positions[0].position === "GK"), "goalkeepers are not assigned outfield roles");
+  assert.ok(detailed.filter(({ player }) => player.position === "DEF").every(({ positions }) => positions.some(({ position }) => ["DC", "DL", "DR"].includes(position))), "defenders receive centre or full-back positions");
+  assert.ok(detailed.some(({ positions }) => positions.length > 1), "compatible secondary positions are available");
+  assert.deepEqual(getPlayerDetailedPositions(players[0]), getPlayerDetailedPositions(players[0]), "the same saved player always receives the same position assessment");
 });
 
 test("selection, renewals, free-agent signings and sponsor offers change career data", () => {

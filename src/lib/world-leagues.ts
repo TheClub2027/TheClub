@@ -439,6 +439,11 @@ export function worldClubCityAnchor(city: string) {
   return mainWords.slice(0, 3).join(" ") || words.slice(0, 3).join(" ");
 }
 
+function hasRepeatedAdjacentClubNameWords(value: string) {
+  const words = value.normalize("NFKC").toLocaleLowerCase("en").match(/[\p{L}\p{N}]+/gu) ?? [];
+  return words.some((word, index) => index > 0 && word === words[index - 1]);
+}
+
 function makeWorldClub(country: WorldCountry, league: WorldLeagueDefinition, countryIndex: number, clubIndex: number): WorldClubSeed {
   const cities = WORLD_CITY_NAMES_BY_COUNTRY[country.country];
   const tierOffset = league.tier - 1;
@@ -448,7 +453,10 @@ function makeWorldClub(country: WorldCountry, league: WorldLeagueDefinition, cou
   const templates = CURATED_COUNTRY_CLUB_NAME_TEMPLATES[country.country] ?? CURATED_CLUB_NAME_TEMPLATES[style] ?? CLUB_NAME_TEMPLATES[style];
   const wordCount = (value: string) => value.trim().split(/\s+/).filter(Boolean).length;
   const cityLabel = worldClubCityAnchor(city);
-  const readableTemplates = templates.filter((template) => wordCount(template.replace("{city}", cityLabel)) <= 5);
+  const readableTemplates = templates.filter((template) => {
+    const candidate = template.replace("{city}", cityLabel);
+    return wordCount(candidate) <= 5 && !hasRepeatedAdjacentClubNameWords(candidate);
+  });
   const cityOrdinal = cityNameOrdinal(country, countryIndex, cityIndex, tierOffset, clubIndex);
   // Choose a local naming form per club, not only per city's ordinal. The old
   // ordinal-only index made the first club in every town share one template,
@@ -457,7 +465,7 @@ function makeWorldClub(country: WorldCountry, league: WorldLeagueDefinition, cou
   const generatedName = readableTemplates[templateIndex].replace("{city}", cityLabel);
   const cityVariants = CURATED_CITY_CLUB_NAME_VARIANTS[country.country]?.[city];
   const cityVariant = cityVariants?.[cityOrdinal];
-  const name = cityVariant && wordCount(cityVariant) <= 5 ? cityVariant : generatedName;
+  const name = cityVariant && wordCount(cityVariant) <= 5 && !hasRepeatedAdjacentClubNameWords(cityVariant) ? cityVariant : generatedName;
   const short = `${String(countryIndex + 1).padStart(3, "0")}${String(clubIndex + 1).padStart(2, "0")}`;
   const globalFootballMarket = ["Argentina", "Australia", "Brazil", "China", "France", "Germany", "India", "Italy", "Japan", "Mexico", "Netherlands", "Portugal", "Saudi Arabia", "South Africa", "South Korea", "Spain", "Türkiye", "United States"].includes(country.country) ? 9 : 0;
   const continentalMarket = country.continent === "Europe" || country.continent === "South America" ? 4 : 0;
@@ -500,7 +508,7 @@ export const WORLD_CLUB_SEEDS = GENERATED_WORLD_CLUB_SEEDS.map((club, index) => 
         const base = template.replace("{city}", cityLabel);
         return [base, `${base} FC`, `FC ${base}`, `${base} SC`, `SC ${base}`];
       }),
-    ])].filter((candidate) => wordCount(candidate) <= 5);
+    ])].filter((candidate) => wordCount(candidate) <= 5 && !hasRepeatedAdjacentClubNameWords(candidate));
 
     for (let attempt = 0; attempt < candidates.length; attempt += 1) {
       const candidate = candidates[(index + attempt) % candidates.length];

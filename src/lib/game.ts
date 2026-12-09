@@ -3,7 +3,7 @@ import { calculatePlayerMarketValue } from "./player-economy";
 import { getPlayerNameParts, isLegacyGeneratedPlayerName, isPlayerNameCompatible } from "./player-names";
 import { BASE_CLUB_STAFF_COUNT, createClubPersonnel, getWorldStaffById, searchWorldStaff, staffStartIndexForClub, STAFF_ROLES } from "./world-staff-database";
 import type { StaffMember, StaffProfessionalQualification, StaffRole } from "./world-staff-database";
-import { ENGLISH_CLUB_SEEDS, ENGLISH_LEAGUES, ENGLISH_REGIONAL_FEEDERS, leagueDefinition } from "./league-pyramid";
+import { ENGLISH_CLUB_SEEDS, ENGLISH_LEAGUES, ENGLISH_REGIONAL_FEEDERS, isKnownRealEnglishClubName, leagueDefinition } from "./league-pyramid";
 import type { LeagueId } from "./league-pyramid";
 import { WORLD_CLUB_SEEDS, WORLD_COUNTRIES, WORLD_LEAGUES, type WorldContinent } from "./world-leagues";
 import legacyDefaultClubNames from "./legacy-club-default-names.json";
@@ -47,6 +47,7 @@ function leagueEconomy(tier: number) {
 }
 
 export type Position = "GK" | "DEF" | "MID" | "FWD";
+export type DetailedPosition = "GK" | "DL" | "DC" | "DR" | "CDM" | "CM" | "CAM" | "LW" | "RW" | "ST";
 export type PositionTrainingIntensity = "Steady" | "Focused" | "Intensive";
 export type TacticalRole = "Goalkeeper" | "Sweeper keeper" | "Defender" | "Centre-back" | "Ball-playing defender" | "Full-back" | "Wing-back" | "Midfielder" | "Holding midfielder" | "Box-to-box" | "Playmaker" | "Wide midfielder" | "Forward" | "Pressing forward" | "Target forward" | "Inside forward";
 export type Roof = "Open sky" | "Flat canopy" | "Cantilever" | "Continuous bowl" | "Retractable roof" | "Wave canopy" | "Glazed shell" | "Lattice roof";
@@ -204,6 +205,7 @@ export function normalizeTacticalPhasePlan(plan?: Partial<TacticalPhasePlan> | n
     offBall: offBall.includes(plan?.offBall as (typeof offBall)[number]) ? plan!.offBall! : DEFAULT_TACTICAL_PHASE_PLAN.offBall,
   };
 }
+
 export function getTacticalPressInterceptionChance(settings: {
   plan: TacticalPhasePlan;
   pressingIntensity: number;
@@ -240,7 +242,7 @@ export function getTacticalPressInterceptionChance(settings: {
   // A press is more dangerous when nearby players can cover the next pass,
   // but it still depends on player quality, distance and the team's plan.
   const coverSupportScale = 1 + supportingDefenders * 0.045 * collectivePressIntent;
-  return Math.round(clamp(offBallBase * transitionMultiplier * intensityScale * lineScale * compactnessScale * qualityScale * proximity, 0, 0.38) * 10_000) / 10_000;
+  return Math.round(clamp(offBallBase * transitionMultiplier * intensityScale * lineScale * compactnessScale * qualityScale * proximity * coverSupportScale, 0, 0.38) * 10_000) / 10_000;
 }
 
 export type TacticalSystem = {
@@ -510,6 +512,46 @@ export function getPlayerPositionProficiency(player: Player, position: Position)
     : 0;
   const variation = stableSeed(`${player.id}:secondary-position:${position}`) % 11 - 5;
   return Math.max(12, Math.min(82, Math.round(base + variation + roleExperience)));
+}
+
+/** Attribute-based natural and secondary positions, derived from stable player data. */
+export function getPlayerDetailedPositions(player: Pick<Player, "id" | "position"> & Partial<Pick<Player, "overall" | "attributes" | "attributeGrowth" | "preferredFoot">>): { position: DetailedPosition; proficiency: number }[] {
+  if (player.position === "GK") return [{ position: "GK", proficiency: 100 }];
+  const overall = player.overall ?? 50;
+  const attributes = player.attributes ?? profileAttributes(player.id, overall, player.position, player.attributeGrowth);
+  const skill = (key: PlayerAttributeKey) => attributes[key] ?? overall;
+  const eligible: Exclude<DetailedPosition, "GK">[] = player.position === "DEF"
+    ? ["DC", "DL", "DR", "CDM"]
+    : player.position === "MID"
+      ? ["CDM", "CM", "CAM", "LW", "RW"]
+      : ["CAM", "LW", "RW", "ST"];
+  const weights: Record<Exclude<DetailedPosition, "GK">, Partial<Record<PlayerAttributeKey, number>>> = {
+    DL: { defending: .2, tackling: .18, pace: .17, stamina: .13, crossing: .16, passing: .1, positioning: .06 },
+    DC: { defending: .25, positioning: .2, tackling: .2, physical: .13, strength: .12, pace: .05, passing: .05 },
+    DR: { defending: .2, tackling: .18, pace: .17, stamina: .13, crossing: .16, passing: .1, positioning: .06 },
+    CDM: { defending: .19, tackling: .18, passing: .19, positioning: .16, stamina: .12, vision: .1, strength: .06 },
+    CM: { passing: .22, vision: .19, stamina: .17, dribbling: .13, positioning: .12, composure: .1, tackling: .07 },
+    CAM: { vision: .2, dribbling: .18, finishing: .15, passing: .18, shooting: .12, composure: .1, positioning: .07 },
+    LW: { pace: .2, dribbling: .2, crossing: .17, finishing: .15, vision: .1, passing: .1, stamina: .08 },
+    RW: { pace: .2, dribbling: .2, crossing: .17, finishing: .15, vision: .1, passing: .1, stamina: .08 },
+    ST: { finishing: .26, shooting: .19, positioning: .18, pace: .13, strength: .09, composure: .1, physical: .05 },
+  };
+  const broadBias: Record<Position, Partial<Record<DetailedPosition, number>>> = {
+    GK: { GK: 100 },
+    DEF: { DC: 20, DL: 9, DR: 9, CDM: 4 },
+    MID: { CDM: 9, CM: 19, CAM: 10, LW: 4, RW: 4 },
+    FWD: { CAM: 3, LW: 12, RW: 12, ST: 19 },
+  };
+  const scored = eligible.map((position) => {
+    const attributesFit = Object.entries(weights[position]).reduce((sum, [key, weight]) => sum + skill(key as PlayerAttributeKey) * (weight ?? 0), 0);
+    const variation = (stableSeed(`${player.id}:natural-position:${position}`) % 7) - 3;
+    const flankBias = (position === "DL" || position === "LW") && player.preferredFoot === "Left" ? 3
+      : (position === "DR" || position === "RW") && player.preferredFoot === "Right" ? 3 : 0;
+    return { position, proficiency: Math.max(35, Math.min(99, Math.round(attributesFit + (broadBias[player.position][position] ?? 0) + variation + flankBias))) };
+  }).sort((first, second) => second.proficiency - first.proficiency);
+  const primary = scored[0];
+  if (!primary) return [];
+  return scored.filter((item, index) => index === 0 || (item.proficiency >= 58 && index < 4));
 }
 
 const POSITION_CONVERSION_ATTRIBUTE_WEIGHTS: Record<Exclude<Position, "GK">, Partial<Record<PlayerAttributeKey, number>>> = {
@@ -1202,13 +1244,13 @@ export type MatchEvent = {
   clubId: string | null;
   playerId?: string;
   playerName?: string;
-  goalkeeperId?: string;
-  shotOutcome?: "goal" | "saved" | "missed";
   playerOffId?: string;
   assistPlayerId?: string;
   assistPlayerName?: string;
   x?: number;
   y?: number;
+  shotOutcome?: "goal" | "saved" | "missed";
+  goalkeeperId?: string;
   description: string;
 };
 export type MatchTeamStats = { shots: number; shotsOnTarget: number; possession: number; corners: number; expectedGoals: number };
@@ -1287,29 +1329,73 @@ export function getMatchFormationPoints(formation: string, attacksRight: boolean
  * shape order. Mapping by array index put full-backs into midfield slots and
  * broke level defensive lines in the match view.
  */
-export function assignMatchFormationSlots(formation: string, players: Array<{ id: string; position: string }>) {
-  const slotRoles = getMatchFormationPoints(formation, true).map((point) => point.role);
-  const assigned = new Map<string, number>();
-  const usedSlots = new Set<number>();
-  const usedPlayers = new Set<string>();
+type MatchSlotPlayer = { id: string; position: string } & Partial<Pick<Player, "overall" | "attributes" | "attributeGrowth" | "preferredFoot">>;
 
-  for (const role of ["GK", "DEF", "MID", "FWD"]) {
-    const roleSlots = slotRoles.flatMap((slotRole, index) => slotRole === role ? [index] : []);
-    const rolePlayers = players.filter((player) => player.position === role && !usedPlayers.has(player.id));
-    const count = Math.min(roleSlots.length, rolePlayers.length);
-    for (let index = 0; index < count; index += 1) {
-      const player = rolePlayers[index];
-      const slot = roleSlots[index];
-      assigned.set(player.id, slot);
-      usedPlayers.add(player.id);
-      usedSlots.add(slot);
+export function assignMatchFormationSlots(formation: string, players: MatchSlotPlayer[], attacksRight = true) {
+  const lanes = formation.split("-").map(Number).filter((count) => Number.isFinite(count) && count > 0);
+  const slots: { index: number; role: string; preferences: DetailedPosition[]; specificity: number }[] = [
+    { index: 0, role: "GK", preferences: ["GK"], specificity: 100 },
+  ];
+  let shapeIndex = 1;
+  lanes.forEach((count, laneIndex) => {
+    const role = laneIndex === 0 ? "DEF" : laneIndex === lanes.length - 1 ? "FWD" : "MID";
+    for (let laneSlot = 0; laneSlot < count; laneSlot += 1) {
+      const fromLeft = laneSlot / Math.max(1, count - 1);
+      const leftSide = fromLeft < 0.5;
+      const leftBack: DetailedPosition = leftSide ? (attacksRight ? "DL" : "DR") : (attacksRight ? "DR" : "DL");
+      const rightBack: DetailedPosition = leftBack === "DL" ? "DR" : "DL";
+      let preferences: DetailedPosition[];
+      if (role === "DEF") {
+        const fullBackSlot = count >= 4 && (laneSlot === 0 || laneSlot === count - 1);
+        preferences = fullBackSlot ? [leftBack, rightBack, "DC"] : ["DC", leftBack, rightBack];
+      } else if (role === "FWD") {
+        const wideSlot = count >= 3 && (laneSlot === 0 || laneSlot === count - 1);
+        preferences = wideSlot ? [leftBack === "DL" ? "LW" : "RW", "CAM", "ST"] : ["ST", "CAM", "LW", "RW"];
+      } else {
+        const advancedMidfieldLine = laneIndex === lanes.length - 2 && lanes.length >= 3;
+        const wideSlot = advancedMidfieldLine && count >= 3 && (laneSlot === 0 || laneSlot === count - 1);
+        const centralCreator = advancedMidfieldLine && count >= 3 && laneSlot === Math.floor(count / 2);
+        const doublePivot = laneIndex === 1 && count === 2;
+        preferences = wideSlot
+          ? [leftBack === "DL" ? "LW" : "RW", "CAM", "CM"]
+          : centralCreator ? ["CAM", "CM", "CDM"]
+            : doublePivot ? [laneSlot === 0 ? "CDM" : "CM", "CM", "CDM"]
+              : count === 3 && laneIndex === 1 && laneSlot === Math.floor(count / 2) ? ["CDM", "CM"]
+                : ["CM", "CDM", "CAM", "LW", "RW"];
+      }
+      slots.push({ index: shapeIndex, role, preferences, specificity: preferences.length });
+      shapeIndex += 1;
+    }
+  });
+
+  const assigned = new Map<string, number>();
+  const usedPlayers = new Set<string>();
+  const unassignedSlots = new Set(slots.map((slot) => slot.index));
+  const roleOrder = ["GK", "DEF", "MID", "FWD"];
+  for (const role of roleOrder) {
+    const roleSlots = slots.filter((slot) => slot.role === role).sort((first, second) => first.specificity - second.specificity);
+    for (const slot of roleSlots) {
+      const available = players.filter((player) => !usedPlayers.has(player.id) && player.position === role);
+      if (!available.length) continue;
+      const ranked = available.map((player) => {
+        const proficiency = getPlayerDetailedPositions({ ...player, position: player.position as Position });
+        const score = Math.max(...slot.preferences.map((position) => proficiency.find((item) => item.position === position)?.proficiency ?? 18));
+        const preferredIndex = proficiency.findIndex((item) => item.position === slot.preferences[0]);
+        const preferredBonus = preferredIndex === 0 ? 5 : preferredIndex > 0 ? Math.max(0, 3 - preferredIndex) : 0;
+        return { player, score: score + preferredBonus };
+      }).sort((first, second) => second.score - first.score || first.player.id.localeCompare(second.player.id));
+      const selected = ranked[0]?.player;
+      if (!selected) continue;
+      assigned.set(selected.id, slot.index);
+      usedPlayers.add(selected.id);
+      unassignedSlots.delete(slot.index);
     }
   }
 
   const remainingPlayers = players.filter((player) => !usedPlayers.has(player.id));
-  const remainingSlots = slotRoles.flatMap((_, index) => usedSlots.has(index) ? [] : [index]);
+  const remainingSlots = slots.filter((slot) => unassignedSlots.has(slot.index));
   for (let index = 0; index < Math.min(remainingPlayers.length, remainingSlots.length); index += 1) {
-    assigned.set(remainingPlayers[index].id, remainingSlots[index]);
+    assigned.set(remainingPlayers[index].id, remainingSlots[index].index);
   }
   return assigned;
 }
@@ -3631,6 +3717,11 @@ function cleanClubDisplayName(name: string, clubId: string, city: string) {
     .replace(/(?<=\p{Ll})(?=\p{Lu})/gu, " ")
     .replace(/\s+/g, " ").trim();
   const place = city.trim().replace(/\d+/g, " ").replace(/\s+/g, " ").trim();
+  if (isKnownRealEnglishClubName(value)) {
+    const currentSeedName = CLUB_SEED_BY_SHORT.get(clubId.trim().toUpperCase())?.name;
+    if (currentSeedName && currentSeedName.toLocaleLowerCase("en") !== value.toLocaleLowerCase("en")) return currentSeedName;
+    return place ? `${place} Athletic` : "Independent Athletic Club";
+  }
   // Early generated English saves occasionally duplicated the old locality
   // ending when composing a town and club suffix (for example,
   // "Redhavenwick FC" in Redhaven). Repair only an exact city + "wick" join;
@@ -8196,8 +8287,8 @@ function playersOnPitch(career: Career, clubId: string, minute: number, plan: Ma
 }
 
 /** Keep substitutes in the formation slot of the player they replace. */
-function matchFormationSlotIndices(career: Career, clubId: string, players: Player[], plan: MatchdayManagementPlan, formation: string) {
-  const slotByPlayerId = assignMatchFormationSlots(formation, fixtureXI(career, clubId));
+function matchFormationSlotIndices(career: Career, clubId: string, players: Player[], plan: MatchdayManagementPlan, formation: string, attacksRight: boolean) {
+  const slotByPlayerId = assignMatchFormationSlots(formation, fixtureXI(career, clubId), attacksRight);
   const substitutions = clubId === career.clubId
     ? plan.substitutions
     : (career.activeMatch?.aiSubstitutions ?? []).filter((item) => item.clubId === clubId);
@@ -8557,7 +8648,7 @@ export function getLiveWireEntries(match: Pick<ActiveManagedMatch, "minute" | "e
       if (event.clubId === homeClubId) homeGoals += 1;
       else if (event.clubId === awayClubId) awayGoals += 1;
     }
-    if (event.type === "goal" || event.type === "yellow-card" || event.type === "red-card" || event.type === "corner" || event.type === "throw-in" || event.type === "free-kick" || event.type === "half-time" || event.type === "full-time") {
+    if (event.type === "goal" || event.type === "save" || event.type === "yellow-card" || event.type === "red-card" || event.type === "corner" || event.type === "throw-in" || event.type === "free-kick" || event.type === "half-time" || event.type === "full-time") {
       scored.push({ event, homeGoals, awayGoals });
     }
   }
@@ -8577,7 +8668,7 @@ export function getMatchdayLiveWireEntries(
   const fixtureMap = new Map<string, Pick<Fixture, "id" | "homeClubId" | "awayClubId" | "played" | "events">>();
   fixtureMap.set(currentFixture.id, { ...currentFixture, played: false, events: undefined });
   fixtures.forEach((fixture) => fixtureMap.set(fixture.id, fixture));
-  const eventPriority = (type: MatchEventType) => type === "goal" || type === "yellow-card" || type === "red-card" ? 0 : type === "offside" || type === "corner" || type === "throw-in" || type === "free-kick" ? 1 : type === "half-time" ? 2 : type === "full-time" ? 3 : 4;
+  const eventPriority = (type: MatchEventType) => type === "goal" || type === "yellow-card" || type === "red-card" || type === "save" ? 0 : type === "offside" || type === "corner" || type === "throw-in" || type === "free-kick" ? 1 : type === "half-time" ? 2 : type === "full-time" ? 3 : 4;
   const rows: Array<MatchdayLiveWireEntry & { order: number }> = [];
   for (const fixture of fixtureMap.values()) {
     const isCurrent = fixture.id === currentFixture.id;
@@ -8594,7 +8685,7 @@ export function getMatchdayLiveWireEntries(
         if (event.clubId === fixture.homeClubId) homeGoals += 1;
         else if (event.clubId === fixture.awayClubId) awayGoals += 1;
       }
-      if (event.type === "goal" || event.type === "yellow-card" || event.type === "red-card" || event.type === "corner" || event.type === "throw-in" || event.type === "free-kick" || event.type === "half-time" || event.type === "full-time") {
+      if (event.type === "goal" || event.type === "save" || event.type === "yellow-card" || event.type === "red-card" || event.type === "corner" || event.type === "throw-in" || event.type === "free-kick" || event.type === "half-time" || event.type === "full-time") {
         rows.push({ fixtureId: fixture.id, homeClubId: fixture.homeClubId, awayClubId: fixture.awayClubId, event, homeGoals, awayGoals, order });
       }
     }
@@ -8899,7 +8990,7 @@ export function advanceManagedMatch(career: Career) {
     let ballX = startingBall?.x ?? 50;
     let ballY = startingBall?.y ?? 32;
     let formationPoints = getMatchFormationPoints(formation, attacksRight, { ...shapeSettings, phase: "In possession", ballY });
-    const formationSlotIndex = matchFormationSlotIndices(next, club.id, players, plans, formation);
+    const formationSlotIndex = matchFormationSlotIndices(next, club.id, players, plans, formation, attacksRight);
     let playerSlots = new Map(players.map((player, index) => [player.id, formationPoints[formationSlotIndex.get(player.id) ?? index] ?? { x: 50, y: 32, role: player.position }]));
     const opposingClub = defendingClub;
     const oppositionTactics = isAIControlledClub(next, opposingClub.id) ? opposingClub.aiTactics : next;
@@ -8913,7 +9004,7 @@ export function advanceManagedMatch(career: Career) {
       attackingWidth: oppositionTactics?.attackingWidth ?? 50,
       pressingIntensity: oppositionTactics?.pressingIntensity ?? 55,
     } as const;
-    const oppositionSlotIndex = matchFormationSlotIndices(next, defendingClub.id, defendingPlayers, plans, oppositionFormation);
+    const oppositionSlotIndex = matchFormationSlotIndices(next, defendingClub.id, defendingPlayers, plans, oppositionFormation, !attacksRight);
     const opponentsAtPass = (ballX: number, ballY: number) => {
       const shape = getMatchFormationPoints(oppositionFormation, !attacksRight, { ...oppositionShape, ballX, ballY });
       return defendingPlayers.map((player, index) => {
@@ -9397,18 +9488,17 @@ export function advanceManagedMatch(career: Career) {
       const scoredGoal = isFinalAction && hasShot ? sequenceGoal : undefined;
       const description = type === "shot" && shotOutcome === "saved" ? `${passer.name} shoots on target; ${goalkeeper?.name ?? "the goalkeeper"} makes the save.`
         : type === "shot" && shotOutcome === "missed" ? `${passer.name} shoots, but the effort goes wide.`
-          : scoredGoal ? `${passer.name} drives a shot towards goal.`
-        : phaseDescription ? `${passer.name} ${phaseDescription}.`
+          : type === "shot" ? `${passer.name} drives a shot towards goal.`
+            : phaseDescription ? `${passer.name} ${phaseDescription}.`
         : instructionDescription ? `${passer.name} ${instructionDescription}.`
         : roleDescription ? `${passer.name} ${roleDescription}.`
         : type === "carry" ? `${passer.name} carries the ball into space.`
-          : type === "shot" ? `${passer.name} drives a shot towards goal.`
-            : receiver ? `${passer.name} passes forward to ${receiver.name}.` : `${passer.name} moves the ball on.`;
+          : receiver ? `${passer.name} passes forward to ${receiver.name}.` : `${passer.name} moves the ball on.`;
       const action: LiveMatchAction = { id: `${fixture.id}-${club.id}-action-${from}-${step}`, minute, clubId: club.id, type, playerId: passer.id, playerName: passer.name, ...(receiver ? { targetPlayerId: receiver.id, targetPlayerName: receiver.name } : {}), ...(type === "shot" && goalkeeper ? { goalkeeperId: goalkeeper.id, shotOutcome } : {}), x: sourceX, y: sourceY, targetX, targetY, description };
       playSequence.push(action);
       events.push({ id: action.id, minute, type, clubId: club.id, playerId: passer.id, playerName: passer.name, ...(type === "shot" && goalkeeper ? { goalkeeperId: goalkeeper.id, shotOutcome } : {}), x: targetX, y: targetY, description });
       if (type === "shot" && shotOutcome === "saved" && goalkeeper) {
-        events.push({ id: `${action.id}-save`, minute, type: "save", clubId: defendingClub.id, playerId: goalkeeper.id, playerName: goalkeeper.name, goalkeeperId: goalkeeper.id, x: targetX, y: Math.round(targetY * 100 / 64), description: `${goalkeeper.name} gets behind the shot from ${passer.name} and gathers cleanly.` });
+        events.push({ id: `${action.id}-save`, minute, type: "save", clubId: defendingClub.id, playerId: goalkeeper.id, playerName: goalkeeper.name, goalkeeperId: goalkeeper.id, x: targetX, y: Math.round(targetY * 100 / 64), description: `${goalkeeper.name} gets behind ${passer.name}'s shot and gathers the ball.` });
       }
       previousPasser = passer;
       previousReceiver = receiver;
@@ -13765,7 +13855,8 @@ export function releaseStaff(career: Career, staffId: string) {
 export function launchKitCollection(career: Career) {
   const next = normalizeCareer(career);
   const club = getClub(next);
-  if (next.round <= getSeasonWeekCount(next) || next.kitCollectionSeason === next.season || !next.kitDesignReady) return career;
+  const initialCollection = next.kitCollectionSeason === 0;
+  if ((!initialCollection && next.round <= getSeasonWeekCount(next)) || next.kitCollectionSeason === next.season || !next.kitDesignReady) return career;
   const patternCount = Object.values(next.kitPatterns!).filter((pattern) => pattern !== "Solid").length;
   const kitVariants: KitVariant[] = ["home", "away", "third"];
   const details = next.kitDesignDetails!;
@@ -13776,23 +13867,26 @@ export function launchKitCollection(career: Career) {
   club.balance += revenue;
   next.kitCollectionSeason = next.season;
   next.kitDesignReady = true;
-  next.finance.unshift({ date: "End of season", label: "New kit collection sales", amount: revenue });
-  next.news.unshift({ id: `kits-${next.season}`, date: "End of season", headline: `${club.name} launch next season's kit collection`, body: `The new home, away and third shirts generate ${formatMoney(revenue)} in launch sales.`, type: "club" });
+  const launchDate = initialCollection ? dateLabel(getCalendarDate(next)) : "End of season";
+  next.finance.unshift({ date: launchDate, label: "New kit collection sales", amount: revenue });
+  next.news.unshift({ id: `kits-${next.season}`, date: launchDate, headline: initialCollection ? `${club.name} unveil the season's first kit collection` : `${club.name} launch next season's kit collection`, body: `The new home, away and third shirts generate ${formatMoney(revenue)} in launch sales.`, type: "club" });
   return next;
 }
 
 export function submitKitDesignsToBoard(career: Career) {
   const next = normalizeCareer(career);
-  if (next.round <= getSeasonWeekCount(next) || next.kitCollectionSeason === next.season || next.kitDesignReady) return career;
+  const initialCollection = next.kitCollectionSeason === 0;
+  if ((!initialCollection && next.round <= getSeasonWeekCount(next)) || next.kitCollectionSeason === next.season || next.kitDesignReady) return career;
   const club = getClub(next);
   if (club.boardTrust < 30) return career;
   next.kitDesignReady = true;
   const nextSeasonYear = 2026 + next.season;
+  const approvalDate = initialCollection ? dateLabel(getCalendarDate(next)) : "End of season";
   next.news.unshift({
     id: `kit-approved-${next.season}`,
-    date: "End of season",
-    headline: `${club.name} board approves the new kit collection`,
-    body: `The board signs off the home, away and third kit designs for the ${nextSeasonYear}/${String(nextSeasonYear + 1).slice(-2)} season. The manager can now release them to the club superstore.`,
+    date: approvalDate,
+    headline: initialCollection ? `${club.name} board approves the manager's first kit collection` : `${club.name} board approves the new kit collection`,
+    body: initialCollection ? `The board signs off the home, away and third kits for the manager's first season. The collection can now be released to the club superstore.` : `The board signs off the home, away and third kit designs for the ${nextSeasonYear}/${String(nextSeasonYear + 1).slice(-2)} season. The manager can now release them to the club superstore.`,
     type: "club",
   });
   return next;

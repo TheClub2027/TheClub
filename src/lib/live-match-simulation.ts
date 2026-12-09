@@ -154,8 +154,8 @@ function assignPressingRoles(
         maximumRange = 52;
         favorFrontPlayers = true;
       } else if (transition === "Regroup" || transition === "Hold shape" || transition === "Counter-attack") {
-        // These instructions recover a compact block; a counter team keeps
-        // outlets high so it can break forward after the next regain.
+        // These transitions deliberately recover a compact block. A team set
+        // to counter must leave its forwards available to break after a regain.
         continue;
       } else {
         pressers = 1;
@@ -361,14 +361,18 @@ export function stepLiveSimulation(
     }
   }
 
-  // A saved shot is gathered only as it reaches the keeper, after the keeper
-  // has reacted through the same acceleration-limited movement as every player.
+  // On-target efforts marked as saved finish at the keeper's feet. The keeper
+  // still has to get across in the normal acceleration-limited simulation;
+  // this only resolves control once the shot reaches the keeper late in flight.
   if (action?.type === "shot" && action.shotOutcome === "saved" && action.goalkeeperId && progress >= 0.76) {
     const goalkeeper = nextPlayers[action.goalkeeperId];
     const goalkeeperSource = players.find((player) => player.id === action.goalkeeperId);
     if (goalkeeper && goalkeeperSource) {
       const gather = smoothstep(progress, 0.76, 0.98);
-      const controlledPoint = { x: goalkeeper.x + (goalkeeperSource.attacksRight ? 0.34 : -0.34), z: goalkeeper.z };
+      const controlledPoint = {
+        x: goalkeeper.x + (goalkeeperSource.attacksRight ? 0.34 : -0.34),
+        z: goalkeeper.z,
+      };
       ballTarget = {
         x: ballTarget.x + (controlledPoint.x - ballTarget.x) * gather,
         z: ballTarget.z + (controlledPoint.z - ballTarget.z) * gather,

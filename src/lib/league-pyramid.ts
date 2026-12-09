@@ -54,7 +54,7 @@ const LEGACY_SEEDS: ClubSeed[] = [
   { name: "Blackpool Seafront", short: "ALR", city: "Blackpool", reputation: 64, colors: ["#514383", "#f0e7ad"], capacity: 25_000, leagueId: "championship", region: "North West" },
   { name: "Plymouth Sound", short: "WPR", city: "Plymouth", reputation: 62, colors: ["#12a389", "#eef5f2"], capacity: 19_000, leagueId: "league-one", region: "South West" },
   { name: "Huddersfield Vale", short: "CDV", city: "Huddersfield", reputation: 60, colors: ["#728e41", "#e8e7d5"], capacity: 16_000, leagueId: "league-one", region: "Yorkshire" },
-  { name: "The Manchester Exchange", short: "MCA", city: "Manchester", reputation: 72, colors: ["#b33b43", "#d8b647"], capacity: 24_600, leagueId: "league-two", region: "North West" },
+  { name: "Manchester Exchange", short: "MCA", city: "Manchester", reputation: 72, colors: ["#b33b43", "#d8b647"], capacity: 24_600, leagueId: "league-two", region: "North West" },
   { name: "Birmingham Borough", short: "RCB", city: "Birmingham", reputation: 68, colors: ["#762d3b", "#e9e3d9"], capacity: 20_000, leagueId: "league-two", region: "South East" },
   { name: "Wickford Vale", short: "WKV", city: "Wickford", reputation: 54, colors: ["#37636e", "#efe9dc"], capacity: 9_000, leagueId: "national", region: "South Coast" },
   { name: "London Docklands", short: "SBU", city: "London", reputation: 52, colors: ["#d79837", "#263a4d"], capacity: 8_000, leagueId: "national-south", region: "South East" },
@@ -91,14 +91,28 @@ const SUFFIXES: Record<string, string[]> = {
   west: ["Athletic", "Rovers", "Town", "Albion", "United", "Rangers", "Wanderers", "County", "Vale", "Borough", "City", "Mariners", "Harriers", "Moor", "Heath", "Bridge"],
 };
 
-const ENGLISH_NAME_FORMS = [
-  "{city} {suffix}",
-  "{suffix} {city}",
-];
+const REAL_ENGLISH_CLUB_NAMES = new Set([
+  "arsenal", "aston villa", "barnsley", "birmingham city", "blackburn rovers", "blackpool", "bolton wanderers", "bournemouth",
+  "bradford city", "brentford", "brighton & hove albion", "bristol city", "bristol rovers", "burnley", "burton albion",
+  "cambridge united", "cardiff city", "charlton athletic", "chelsea", "cheltenham town", "colchester united", "coventry city",
+  "crawley town", "crewe alexandra", "crystal palace", "derby county", "doncaster rovers", "everton", "exeter city", "fleetwood town",
+  "fulham", "gillingham", "grimsby town", "hartlepool united", "huddersfield town", "hull city", "ipswich town", "leeds united",
+  "leicester city", "leyton orient", "lincoln city", "liverpool", "luton town", "macclesfield town", "manchester city",
+  "manchester united", "mansfield town", "middlesbrough", "millwall", "milton keynes dons", "newcastle united", "northampton town",
+  "nottingham forest", "notts county", "norwich city", "oldham athletic", "oxford united", "peterborough united", "plymouth argyle",
+  "portsmouth", "preston north end", "queens park rangers", "reading", "rochdale", "rotherham united", "salford city",
+  "scunthorpe united", "sheffield united", "sheffield wednesday", "shrewsbury town", "southampton", "st helens town", "stevenage",
+  "stoke city", "sunderland", "swansea city", "swindon town", "tottenham hotspur", "tranmere rovers", "watford",
+  "west bromwich albion", "west ham united", "wigan athletic", "wolverhampton wanderers", "wycombe wanderers", "york city",
+  "afc wimbledon", "accrington stanley", "barrow", "carlisle united", "harrogate town", "morecambe", "torquay united", "wrexham",
+]);
 
-function englishClubName(city: string, suffix: string, index: number, leagueIndex: number) {
-  const form = ENGLISH_NAME_FORMS[(index + leagueIndex * 3) % ENGLISH_NAME_FORMS.length];
-  return form.replace("{city}", city).replace("{suffix}", suffix);
+export function isKnownRealEnglishClubName(name: string) {
+  return REAL_ENGLISH_CLUB_NAMES.has(name.trim().replace(/\s+/g, " ").toLocaleLowerCase("en"));
+}
+
+function englishClubName(city: string, suffix: string) {
+  return `${city} ${suffix}`;
 }
 
 const PALETTES: [string, string][] = [
@@ -185,14 +199,19 @@ function makeClubSeeds(): ClubSeed[] {
       const region = regionFor(league.id, generatedIndex, city);
       const styleKey = styleFor(region);
       const suffixes = SUFFIXES[styleKey];
+      const suffixOrder = city === "Grimsby" ? ["Mariners", ...suffixes.filter((candidate) => candidate !== "Mariners")] : suffixes;
       let suffix = "Town";
       let name = "";
-      for (let offset = 0; offset < suffixes.length; offset += 1) {
-        const candidate = suffixes[(generatedIndex + offset + leagueIndex) % suffixes.length];
-        const candidateName = englishClubName(city, candidate, generatedIndex, leagueIndex);
-        if (!usedNames.has(candidateName.toLowerCase()) && !styles.has(candidateName.toLowerCase())) { suffix = candidate; name = candidateName; break; }
+      for (let offset = 0; offset < suffixOrder.length; offset += 1) {
+        const candidate = city === "Grimsby" ? suffixOrder[offset] : suffixOrder[(generatedIndex + offset + leagueIndex) % suffixOrder.length];
+        const candidateName = englishClubName(city, candidate);
+        if (!isKnownRealEnglishClubName(candidateName) && !usedNames.has(candidateName.toLowerCase()) && !styles.has(candidateName.toLowerCase())) { suffix = candidate; name = candidateName; break; }
       }
-      if (!name) name = englishClubName(city, suffix, generatedIndex, leagueIndex);
+      if (!name) {
+        const fallbackSuffixes = ["Mariners", "Foundry", "Harbour", "Athletic", "Rovers"];
+        name = fallbackSuffixes.map((candidate) => englishClubName(city, candidate)).find((candidateName) =>
+          !isKnownRealEnglishClubName(candidateName) && !usedNames.has(candidateName.toLowerCase()) && !styles.has(candidateName.toLowerCase())) ?? `${city} Sporting Club`;
+      }
       usedNames.add(name.toLowerCase());
       styles.add(name.toLowerCase());
       const areaRep = [79, 63, 51, 41, 33, 28, 28][leagueIndex];

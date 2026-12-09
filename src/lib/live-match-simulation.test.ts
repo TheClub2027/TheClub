@@ -209,7 +209,7 @@ test("a saved shot reaches the goalkeeper and ends in keeper control", () => {
   assert.equal(state.possessionClubId, goalkeeper.clubId);
   assert.equal(state.ball.y, 0.34, "the keeper gathers the saved shot at ground height");
   assert.ok(Math.hypot(state.ball.x - (keeperState.x - 0.34), state.ball.z - keeperState.z) < 1.3,
-    "the ball finishes at the keeper feet rather than continuing through the goal");
+    "the ball finishes at the keeper's feet rather than continuing through the goal");
 });
 
 test("crowded marker positions separate without leaving the pitch", () => {

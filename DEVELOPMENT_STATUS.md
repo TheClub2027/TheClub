@@ -1,5 +1,11 @@
 # The Club — Development Status
 
+## 9 December continuation — tactical intent in live movement
+
+The live movement now responds more distinctly to every current on-ball instruction, off-ball shape and transition choice. Patient build-up offers nearer passing support; direct play and flank/switch instructions alter forward runs and lanes. A high press sends the front line toward the carrier, while a low block and deep defensive line retreat the back line, keep forwards higher as counter outlets and leave more space before engaging. Regroup, hold shape, counter-press, counter-attack, release quickly and secure possession each shape movement differently on both sides of a turnover. These are attempts: player skill, opponent pressure and match events still determine whether the plan works.
+
+Verification: 18 focused broadcast/simulation tests pass; two tactical match-engine regressions pass; `pnpm typecheck` passes. The user-reviewed preview still showed a basic stadium model and flat player markers, so photo-level stadium quality, full-match physical simulation, and laptop/mobile visual acceptance remain open. The complete 22-player match and all tournament situations have not been validated as a finished football simulation.
+
 ## 8 December continuation — phase-first tactics desk
 
 Replaced the mixed Tactics tabs with six clear sections: Overview, On the Ball, Off the Ball, Transition, Set Pieces and Team Chemistry. The selected match phase now controls the pitch shape and shows its relevant instructions and sliders. Player roles, saved plans and match analysis remain accessible under More tools, keeping the main headings focused on how the team plays.
@@ -1180,3 +1186,11 @@ Verification: the both-directions defensive-line regression and pnpm run typeche
 Open-play ball position, height and momentum now carry across broadcast segments; only kick-offs and dead-ball restarts snap to the marked spot. The live movement model also differentiates tactical intent: counter-attacking sides defend in a deeper, narrower block with less aggressive pressure; high-press sides squeeze forward and close down harder; possession sides bring nearby teammates closer as short passing options. Defensive-line, pressing-intensity, compactness and attacking-width settings still adjust the movement. The mobile photographic broadcast now receives the same tactical settings as the 3D stadium, and changing a setting rebuilds its simulation input so the team can adapt during a match.
 
 Verification: `pnpm exec tsx --test src/lib/stadium-broadcast.test.ts src/lib/live-match-simulation.test.ts` — 13 passed; `pnpm run typecheck` and CRLF-aware `git diff --check` passed. The new Vercel preview build is still required before laptop/mobile acceptance. The action/result model remains partly scripted, so a team tries its selected approach but can still lack full player-by-player decision, interception and outcome causality.
+
+## 9 December continuation — role-aware lineups and club-name cleanup
+
+Formation slots now consider each player's detailed, attribute-derived roles and the team's direction of attack. This keeps suitable left and right backs in their lanes and gives central defenders, midfielders and forwards more appropriate slots when a saved XI is rearranged. The world-name generator now rejects repeated adjacent place/name words during template selection and collision fallback. The full club-name audit found 5,652 clubs across 200 countries, with zero duplicates, numeric names, overlong names or missing place anchors; the English set contains no Grimsby Town entry.
+
+The press model also uses nearby defenders to support pass-lane pressure. High-press and counter-press instructions gain more cover support than a low-block counter, while turnovers remain uncertain. These changes are merged with the latest preview-branch work.
+
+Verification: `pnpm typecheck`, `pnpm exec tsx scripts/audit-club-names.ts`, and CRLF-aware `git diff --check` passed before the branch merge. No browser visual review has been completed for this increment. Desktop and mobile review of the match centre, club layouts and stadium remains open, as do full player-by-player decisions, duels and event-derived outcomes.
