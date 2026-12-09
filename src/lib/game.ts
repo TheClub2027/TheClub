@@ -1208,10 +1208,11 @@ export function getMatchFormationPoints(formation: string, attacksRight: boolean
   const ballShift = Number.isFinite(settings.ballY) ? Math.max(-6, Math.min(6, (settings.ballY! - 32) * 0.18)) : 0;
   const points: { x: number; y: number; role: string }[] = [{ x: attacksRight ? 8 : 92, y: 32, role: "GK" }];
   lanes.forEach((count, laneIndex) => {
-    // Keep each unit inside its own tactical third. Spreading lines from 24 to
-    // 82 made both teams occupy the same space at kick-off and let the front
-    // line start several metres beyond the opponent's defence.
-    const x = lanes.length <= 1 ? 66 : 22 + laneIndex * (44 / (lanes.length - 1));
+    // Spread the defensive, midfield and attacking lines across the pitch,
+    // while leaving the front line just behind a typical opponent back four.
+    // The 22-66 range compressed every attack into midfield and left the
+    // forwards with no believable room to run in behind.
+    const x = lanes.length <= 1 ? 66 : 22 + laneIndex * (54 / (lanes.length - 1));
     for (let index = 0; index < count; index += 1) {
       const role = laneIndex === 0 ? "DEF" : laneIndex === lanes.length - 1 ? "FWD" : "MID";
       const axisX = 50 + (x - 50) * lineScale + lineAdvance * (laneIndex === 0 ? 1 : laneIndex === lanes.length - 1 ? 0.3 : 0.65);
@@ -8025,6 +8026,21 @@ function playersOnPitch(career: Career, clubId: string, minute: number, plan: Ma
   return [...players.values()];
 }
 
+/** Keep substitutes in the formation slot of the player they replace. */
+function matchFormationSlotIndices(career: Career, clubId: string, players: Player[], plan: MatchdayManagementPlan) {
+  const startingIds = career.activeMatch?.startingPlayerIdsByClub?.[clubId]
+    ?? fixtureXI(career, clubId).map((player) => player.id);
+  const slotByPlayerId = new Map(startingIds.map((id, index) => [id, index]));
+  const substitutions = clubId === career.clubId
+    ? plan.substitutions
+    : (career.activeMatch?.aiSubstitutions ?? []).filter((item) => item.clubId === clubId);
+  for (const substitution of [...substitutions].sort((first, second) => first.minute - second.minute)) {
+    const slot = slotByPlayerId.get(substitution.playerOffId);
+    if (slot !== undefined) slotByPlayerId.set(substitution.playerOnId, slot);
+  }
+  return new Map(players.map((player, index) => [player.id, slotByPlayerId.get(player.id) ?? index]));
+}
+
 function playerEntryMinutes(career: Career, clubId: string, minute: number, plan: MatchdayManagementPlan) {
   const dismissed = new Set(career.activeMatch?.events.filter((event) => event.type === "red-card" && event.clubId === clubId && event.playerId).map((event) => event.playerId) ?? []);
   const enteredAt = new Map(fixtureXI(career, clubId).filter((player) => !dismissed.has(player.id)).map((player) => [player.id, 0]));
@@ -8702,7 +8718,8 @@ export function advanceManagedMatch(career: Career) {
     let ballX = startingBall?.x ?? 50;
     let ballY = startingBall?.y ?? 32;
     let formationPoints = getMatchFormationPoints(formation, attacksRight, { ...shapeSettings, phase: "In possession", ballY });
-    let playerSlots = new Map(players.map((player, index) => [player.id, formationPoints[index] ?? { x: 50, y: 32, role: player.position }]));
+    const formationSlotIndex = matchFormationSlotIndices(next, club.id, players, plans);
+    let playerSlots = new Map(players.map((player, index) => [player.id, formationPoints[formationSlotIndex.get(player.id) ?? index] ?? { x: 50, y: 32, role: player.position }]));
     const opposingClub = defendingClub;
     const oppositionTactics = isAIControlledClub(next, opposingClub.id) ? opposingClub.aiTactics : next;
     const oppositionFormation = isAIControlledClub(next, opposingClub.id) ? oppositionTactics?.formation ?? "4-2-3-1" : next.formation;
@@ -8713,7 +8730,8 @@ export function advanceManagedMatch(career: Career) {
       attackingWidth: oppositionTactics?.attackingWidth ?? 50,
       pressingIntensity: oppositionTactics?.pressingIntensity ?? 55,
     });
-    const opponentXs = defendingPlayers.map((_, index) => oppositionFormationPoints[index]?.x ?? (attacksRight ? 78 : 22));
+    const oppositionSlotIndex = matchFormationSlotIndices(next, defendingClub.id, defendingPlayers, plans);
+    const opponentXs = defendingPlayers.map((player, index) => oppositionFormationPoints[oppositionSlotIndex.get(player.id) ?? index]?.x ?? (attacksRight ? 78 : 22));
     const oppositionCompactness = Math.max(0, Math.min(100, oppositionTactics?.defensiveCompactness ?? 55));
     const attackingFocus = isAIControlledClub(next, club.id) ? "Middle" : plans.attackingFocus ?? "Middle";
     const focusLane = attackingFocus === "Middle" ? 32
@@ -8857,7 +8875,7 @@ export function advanceManagedMatch(career: Career) {
       const isFinalAction = step === sequenceLength - 1;
       const phase: MatchShapePhase = step === 0 ? "In transition" : "In possession";
       formationPoints = getMatchFormationPoints(formation, attacksRight, { ...shapeSettings, phase, ballY });
-      playerSlots = new Map(players.map((player, index) => [player.id, formationPoints[index] ?? { x: 50, y: 32, role: player.position }]));
+      playerSlots = new Map(players.map((player, index) => [player.id, formationPoints[formationSlotIndex.get(player.id) ?? index] ?? { x: 50, y: 32, role: player.position }]));
       const roleStep = Math.min(step, roleGroups.length - 1);
       const group = roleGroups[roleStep];
       const preferredRoles = roleStep === 0 ? ["Ball-playing defender", "Sweeper keeper"]
@@ -8904,6 +8922,14 @@ export function advanceManagedMatch(career: Career) {
       const sourceX = step === 0 && !startingBall && !receivedRestart ? passerSlot.x : ballX;
       const sourceY = step === 0 && !startingBall && !receivedRestart ? passerSlot.y : ballY;
       const receiverSlot = receiver ? playerSlots.get(receiver.id) ?? { x: 50, y: 32, role: receiver.position } : undefined;
+      const receiverInstruction = receiver ? next.individualInstructions?.[receiver.id]?.instruction : undefined;
+      const runBehindChance = receiverInstruction === "Run in behind" ? 1
+        : style === "Counter attack" ? 0.28
+          : receiver?.position === "FWD" ? 0.12 : 0;
+      const receiverRunsInBehind = type === "pass" && receiver?.position === "FWD" && random() < runBehindChance;
+      const receiverAtPassX = receiverSlot
+        ? Math.max(0, Math.min(100, receiverSlot.x + direction * (receiverRunsInBehind ? 14 : 0)))
+        : undefined;
       const instructionDepth = ["Run in behind", "Get forward", "Step into midfield"].includes(passerInstruction) ? 5
         : passerInstruction === "Come short" || passerInstruction === "Hold position" ? -3 : 0;
       const channelOffset = ["Overlap", "Stay wider", "Roam wide"].includes(passerInstruction) ? (passerSlot.y < 32 ? -8 : 8) : 0;
@@ -8913,7 +8939,7 @@ export function advanceManagedMatch(career: Career) {
       const laneDrift = style === "Possession" ? Math.floor(random() * 15) - 7 : Math.floor(random() * 21) - 10;
       const targetX = type === "shot" ? (sequenceGoal?.x ?? (direction > 0 ? 97 : 3))
         : type === "carry" ? Math.max(3, Math.min(97, Math.round(sourceX + direction * (lineBreak + Math.floor(random() * 6) + instructionDepth))))
-          : Math.max(3, Math.min(97, Math.round((receiverSlot?.x ?? sourceX + direction * 8) + direction * (lineBreak * 0.45 + instructionDepth))));
+          : Math.max(3, Math.min(97, Math.round((receiverAtPassX ?? sourceX + direction * 8) + direction * (lineBreak * 0.45 + instructionDepth))));
       const switchedLane = passerInstruction === "Switch play" ? (sourceY < 32 ? 13 : -13) : 0;
       const baseTargetY = type === "shot" && sequenceGoal ? Math.round((sequenceGoal.y ?? 50) * 64 / 100)
         : type === "shot" ? Math.max(19, Math.min(45, Math.round(32 + laneDrift)))
@@ -8923,15 +8949,31 @@ export function advanceManagedMatch(career: Career) {
       const targetY = type === "shot" ? baseTargetY : Math.max(6, Math.min(58, Math.round(32 + (baseTargetY * 0.4 + focusLane * 0.6 - 32) * centralBlockFactor)));
       const actionWindowDuration = Math.max(1, actionWindow.to - actionWindow.from);
       const minute = actionWindow.from + Math.min(actionWindowDuration, Math.max(1, Math.ceil((step + 1) * actionWindowDuration / sequenceLength)));
-      if (type === "pass" && receiver && receiverSlot && isOffsideAtPass(receiverSlot.x, sourceX, opponentXs, attacksRight)) {
+      if (type === "pass" && receiver && receiverSlot && receiverAtPassX !== undefined && isOffsideAtPass(receiverAtPassX, sourceX, opponentXs, attacksRight)) {
         offsideStoppedMove = true;
         goals = 0;
         sequenceGoal = undefined;
         for (let index = events.length - 1; index >= 0; index -= 1) {
           if (events[index].type === "goal") events.splice(index, 1);
         }
-        const incidentX = receiverSlot.x;
+        const incidentX = receiverAtPassX;
         const incidentY = receiverSlot.y;
+        const attemptedPass: LiveMatchAction = {
+          id: `${fixture.id}-${club.id}-offside-pass-${minute}-${receiver.id}`,
+          minute,
+          clubId: club.id,
+          type: "pass",
+          playerId: passer.id,
+          playerName: passer.name,
+          targetPlayerId: receiver.id,
+          targetPlayerName: receiver.name,
+          x: sourceX,
+          y: sourceY,
+          targetX: incidentX,
+          targetY: incidentY,
+          description: `${passer.name} sends ${receiver.name} in behind; the assistant flags for offside.`,
+        };
+        playSequence.push(attemptedPass);
         events.push({
           id: `${fixture.id}-${club.id}-offside-${minute}-${receiver.id}`,
           minute,

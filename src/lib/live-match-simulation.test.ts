@@ -86,6 +86,30 @@ test("ball movement is continuous across action changes", () => {
   assert.equal(state.possessionPlayerId, nextAction.playerId);
 });
 
+test("a short open-play pass stays on the turf and is controlled by its receiver", () => {
+  const players = makePlayers();
+  const shortPass: BroadcastActionMotion = {
+    ...passAction,
+    id: "fixture-short-ground-pass",
+    x: 45,
+    y: 30,
+    targetX: 51,
+    targetY: 29,
+  };
+  let state = createLiveSimulationState(players, { x: shortPass.x, y: shortPass.y });
+  for (let frame = 1; frame <= 80; frame += 1) {
+    state = stepLiveSimulation(state, players, shortPass, frame / 80, LIVE_SIMULATION_STEP_SECONDS);
+    assert.ok(state.ball.y <= 0.37, `ordinary pass lifted to ${state.ball.y.toFixed(3)} metres`);
+  }
+
+  assert.equal(state.possessionPlayerId, shortPass.targetPlayerId);
+  assert.equal(state.ball.y, 0.34, "the ball returns to ground height at the controlled touch");
+  assert.ok(Math.hypot(state.ball.vx, state.ball.vz) <= 2.2, "the ball slows as the receiver takes control");
+  const receiver = state.players[shortPass.targetPlayerId!];
+  const distanceToFoot = Math.hypot(state.ball.x - (receiver.x + 0.28), state.ball.z - receiver.z);
+  assert.ok(distanceToFoot < 1.2, `the received ball is ${distanceToFoot.toFixed(2)} metres from the receiver's feet`);
+});
+
 test("crowded marker positions separate without leaving the pitch", () => {
   const players = makePlayers().map((player, index) => index < 3 ? { ...player, baseX: 0, baseZ: 0 } : player);
   let state = createLiveSimulationState(players);

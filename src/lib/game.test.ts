@@ -145,8 +145,10 @@ import {
   getReadableClubLabel,
   getClubMatchStrength,
   getMatchFormationPoints,
+  getMatchKickoffFormationPoints,
   getMatchShapeReadiness,
   getMatchShapeMetrics,
+  isOffsideAtPass,
   getAIManagerStartingXI,
   getCurrentLeague,
   getActivePlayerLoans,
@@ -3111,6 +3113,64 @@ test("full-management plans apply like-for-like substitutions, minutes and half-
   assert.equal(after.players.find((player) => player.id === substitutionPair.incoming.id)?.seasonStats?.appearances, 1);
 });
 
+test("kick-off shape obeys the halfway line and centre-circle restriction in either direction", () => {
+  for (const attacksRight of [true, false]) {
+    const points = getMatchKickoffFormationPoints("4-2-3-1", attacksRight, 10);
+    assert.equal(points.length, 11, "the starting formation contains a goalkeeper and ten outfield players");
+    const outfield = points.slice(1);
+    const kicker = outfield[9];
+    assert.deepEqual([kicker.x, kicker.y], [50, 32], "the named taker starts on the centre mark");
+    assert.ok(outfield.filter((_, index) => index !== 9).every((point) => attacksRight ? point.x < 50 : point.x > 50), "every non-kicker starts in their own half");
+    assert.ok(outfield.filter((_, index) => index !== 9).every((point) => Math.abs(point.x - 50) >= 9.5), "every non-kicker starts outside the centre circle");
+  }
+});
+
+test("offside is decided from the ball, halfway line and second-last opponent in either direction", () => {
+  assert.equal(isOffsideAtPass(62, 55, [58, 56, 34], true), true, "an attacker beyond the ball and second-last opponent in the opponent half is offside");
+  assert.equal(isOffsideAtPass(56, 55, [58, 56, 34], true), false, "level with the second-last opponent is onside");
+  assert.equal(isOffsideAtPass(57, 54, [59, 58, 40], true), false, "being beyond one opponent but behind the second-last opponent is onside");
+  assert.equal(isOffsideAtPass(49, 45, [18, 58, 34], true), false, "a player in their own half cannot be offside");
+  assert.equal(isOffsideAtPass(62, 66, [58, 56, 34], true), false, "a player behind the ball when it is played is onside");
+  assert.equal(isOffsideAtPass(38, 45, [82, 42, 66], false), true, "the same law is mirrored when attacking toward the left goal");
+});
+
+test("a forward run beyond the defensive line creates an offside stoppage and indirect free kick", () => {
+  const career = createCareer("Offside run check", "ASH118");
+  career.style = "Counter attack";
+  career.individualInstructions = {
+    ...career.individualInstructions,
+    ...Object.fromEntries(career.players
+      .filter((player) => player.clubId === career.clubId && player.position === "FWD")
+      .map((player) => [player.id, { instruction: "Run in behind" as const, familiarity: 100 }])),
+  };
+  const plan = { substitutions: [], secondHalfDirective: "Balanced" as const };
+  let live = startManagedMatch(career, plan, 8_081_246);
+  for (let passage = 0; passage < 6; passage += 1) {
+    live = advanceManagedMatch(live);
+    if (live.activeMatch?.events.some((event) => event.type === "offside")) break;
+  }
+
+  const fixture = live.activeMatch ? getCareerFixture(live, live.activeMatch.fixtureId) : undefined;
+  const offside = live.activeMatch?.events.find((event) => event.type === "offside");
+  assert.ok(offside, "the match engine flags a forward who runs past the second-last opponent");
+  const actions = (live.activeMatch?.playHistory ?? []).flatMap((passage) => passage.actions);
+  assert.ok(actions.some((action) => action.type === "pass" && action.id.includes("-offside-pass-")), "the broadcast shows the pass that triggered the flag");
+  assert.ok(actions.some((action) => action.type === "free-kick" && action.id.includes("-offside-free-kick-") && action.clubId !== offside.clubId), "the defending side restarts with an indirect free kick");
+  assert.ok(fixture, "the offside is recorded against the active fixture");
+});
+
+test("the managed live match starts each half with the correct team", () => {
+  const career = createCareer("Kick-off law check", "ASH118");
+  const plan = { substitutions: [], secondHalfDirective: "Balanced" as const };
+  let live = startManagedMatch(career, plan, 8_081_245);
+  const fixture = career.fixtures.find((item) => item.id === live.activeMatch?.fixtureId)!;
+  assert.ok(live.activeMatch?.playSequence?.some((action) => action.type === "kickoff" && action.clubId === fixture.homeClubId), "the home team takes the opening kick-off");
+  live = advanceManagedMatch(advanceManagedMatch(advanceManagedMatch(live)));
+  assert.equal(live.activeMatch?.minute, 45);
+  live = advanceManagedMatch(live);
+  assert.ok(live.activeMatch?.playSequence?.some((action) => action.type === "kickoff" && action.minute === 45 && action.clubId === fixture.awayClubId), "the away team takes the second-half kick-off");
+});
+
 test("defensive compactness and width produce measurable team-shape changes", () => {
   const compact = getMatchShapeMetrics("4-3-3", true, { phase: "Out of possession", defensiveCompactness: 92, defensiveLine: 50 });
   const stretched = getMatchShapeMetrics("4-3-3", true, { phase: "Out of possession", defensiveCompactness: 8, defensiveLine: 50 });
@@ -3139,7 +3199,8 @@ test("defensive compactness and width produce measurable team-shape changes", ()
   const broadcastShape = getMatchFormationPoints("4-3-3", true, { phase: "In possession" });
   assert.ok(broadcastShape[1].x < 30, "the back line stays in its own half");
   assert.ok(broadcastShape[5].x > 45 && broadcastShape[5].x < 60, "the midfield line occupies the centre third");
-  assert.ok(broadcastShape[8].x > 78, "the front line stretches toward the opposition penalty area");
+  assert.ok(broadcastShape[8].x > 70, "the front line occupies the attacking third while remaining onside of a standard back four");
+  assert.equal(new Set(broadcastShape.slice(1, 5).map((point) => point.x)).size, 1, "all four defenders, including both full-backs, hold the same line");
 
   const career = createCareer("Morgan Lee", "EMT");
   const originalStyle = career.style;

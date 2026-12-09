@@ -2750,29 +2750,35 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           const onScreen = marker.depth >= -1 && marker.depth <= 1
             && markerX >= 0 && markerX <= width
             && markerY >= 0 && markerY <= height;
-          const minTagLeft = tagWidth / 2 + 4;
-          const maxTagLeft = Math.max(minTagLeft, width - tagWidth / 2 - 4);
           // CSS positions each marker by its centre (translate(-50%, -50%)).
           // Keep the complete badge inside the screen and use the same centre
           // convention for bounds and collision checks below.
-          const minTagTop = tagHeight / 2 + 4;
-          const maxTagTop = Math.max(minTagTop, height - tagHeight / 2 - 4);
-          // Resolve close player labels sideways only. A vertical fan across
-          // the broadcast image looked like players were floating above the
-          // far touchline; crowded labels collapse to a number badge below.
-          const horizontalOffsets = [0, -0.34, 0.34].map((lane) => lane * tagWidth);
-          const tagCandidates = horizontalOffsets.map((offsetX) => ({
-            left: THREE.MathUtils.clamp(markerX + offsetX, minTagLeft, maxTagLeft),
-            top: THREE.MathUtils.clamp(markerY, minTagTop, maxTagTop),
-          })).filter((candidate, index, candidates) => candidates.findIndex((other) => Math.abs(other.left - candidate.left) < 0.5 && Math.abs(other.top - candidate.top) < 0.5) === index);
-          const overlapCount = (candidate: { left: number; top: number }) => placedTags.filter((placed) => candidate.left - tagWidth / 2 < placed.right + 2
-            && candidate.left + tagWidth / 2 > placed.left - 2
-            && candidate.top - tagHeight / 2 < placed.bottom + 2
-            && candidate.top + tagHeight / 2 > placed.top - 2).length;
-          // Keep each compact surname label near its player while fanning
-          // close markers sideways and vertically to avoid a stack of text.
-          const clearTag = tagCandidates.find((candidate) => overlapCount(candidate) === 0);
-          const selectedTag = clearTag ?? { left: markerX, top: markerY };
+          // Dense groups fall back to compact numbered badges after trying
+          // nearby screen positions for the full surname plate.
+          const makeTagCandidates = (candidateWidth: number, candidateHeight: number) => {
+            // Broadcast cameras foreshorten the far side of the pitch. Try a
+            // small ring of nearby positions so a crowded line keeps readable
+            // shirt numbers instead of stacking every badge on the player.
+            const offsets = [[0, 0], [-0.6, 0], [0.6, 0], [0, -0.62], [0, 0.62], [-1.12, 0], [1.12, 0], [-0.58, -0.62], [0.58, -0.62], [-0.58, 0.62], [0.58, 0.62]] as const;
+            const candidateMinX = candidateWidth / 2 + 4;
+            const candidateMaxX = Math.max(candidateMinX, width - candidateWidth / 2 - 4);
+            const candidateMinY = candidateHeight / 2 + 4;
+            const candidateMaxY = Math.max(candidateMinY, height - candidateHeight / 2 - 4);
+            return offsets.map(([offsetX, offsetY]) => ({
+              left: THREE.MathUtils.clamp(markerX + offsetX * candidateWidth, candidateMinX, candidateMaxX),
+              top: THREE.MathUtils.clamp(markerY + offsetY * candidateHeight, candidateMinY, candidateMaxY),
+            })).filter((candidate, index, candidates) => candidates.findIndex((other) => Math.abs(other.left - candidate.left) < 0.5 && Math.abs(other.top - candidate.top) < 0.5) === index);
+          };
+          const overlapCount = (candidate: { left: number; top: number }, candidateWidth: number, candidateHeight: number) => placedTags.filter((placed) => candidate.left - candidateWidth / 2 < placed.right + 2
+            && candidate.left + candidateWidth / 2 > placed.left - 2
+            && candidate.top - candidateHeight / 2 < placed.bottom + 2
+            && candidate.top + candidateHeight / 2 > placed.top - 2).length;
+          const tagCandidates = makeTagCandidates(tagWidth, tagHeight);
+          const clearTag = tagCandidates.find((candidate) => overlapCount(candidate, tagWidth, tagHeight) === 0);
+          const compactTag = clearTag ? undefined : makeTagCandidates(25, 25)
+            .find((candidate) => overlapCount(candidate, 25, 25) === 0);
+          const selectedTag = clearTag ?? compactTag ?? makeTagCandidates(25, 25)
+            .sort((first, second) => overlapCount(first, 25, 25) - overlapCount(second, 25, 25))[0] ?? { left: markerX, top: markerY };
           const displayedTagWidth = clearTag ? tagWidth : 25;
           const displayedTagHeight = clearTag ? tagHeight : 25;
           tag.style.left = `${selectedTag.left}px`;

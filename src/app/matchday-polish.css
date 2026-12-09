@@ -827,3 +827,109 @@
   .live-match-sidebar { max-height: 38px !important; }
   .live-match-sidebar.is-open { max-height: min(30dvh, 220px) !important; }
 }
+
+/* Phone pass: retain the complete day strip and expose ground facts from the
+   information drawer without taking space away from the live stadium view. */
+@media (max-width: 760px) {
+  .main-shell:not(.main-shell-stadium) > .calendar-ribbon {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 5px !important;
+    overflow: hidden !important;
+  }
+  .calendar-ribbon-days {
+    grid-auto-columns: minmax(48px, 1fr) !important;
+    padding-bottom: 2px !important;
+    scroll-padding-inline: 8px;
+  }
+  .calendar-ribbon-day:nth-child(n) { display: grid !important; }
+  .calendar-ribbon-day { min-height: 42px !important; }
+  .calendar-ribbon-day > small { font-size: 7px !important; }
+  .calendar-ribbon-day > strong { font-size: 14px !important; }
+  .calendar-ribbon-day > span { font-size: 6px !important; }
+  .calendar-ribbon-meta > button { min-height: 34px !important; }
+
+  .live-match-info-tabs button,
+  .live-match-info-tabs button:nth-child(n) {
+    min-height: 38px !important;
+    padding-inline: 9px !important;
+    font-size: 10px !important;
+  }
+  .live-match-sidebar.is-open .live-match-info-body {
+    min-height: 0 !important;
+    max-height: calc(min(30dvh, 220px) - 48px) !important;
+    overscroll-behavior: contain;
+  }
+  #live-match-panel-ground {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+  }
+  #live-match-panel-ground .live-match-venue-card,
+  #live-match-panel-ground .live-match-statstrip {
+    min-width: 0 !important;
+    padding: 7px !important;
+  }
+  #live-match-panel-ground .live-match-venue-details {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 5px 8px !important;
+  }
+  #live-match-panel-ground .live-match-venue-details > div:first-child,
+  #live-match-panel-ground .live-match-venue-details > div:last-child { grid-column: 1 / -1; }
+  #live-match-panel-ground .live-match-venue-details > div { min-width: 0; }
+  #live-match-panel-ground .live-match-statstrip {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 5px !important;
+  }
+  #live-match-panel-ground .live-match-statstrip > span { min-width: 0; padding: 6px !important; }
+  #live-match-panel-ground .live-match-statstrip strong { overflow-wrap: anywhere; }
+}
+
+@media (max-width: 380px) {
+  .calendar-ribbon { padding-inline: 4px !important; }
+  .calendar-ribbon-days { grid-auto-columns: minmax(47px, 1fr) !important; }
+  .calendar-ribbon-day > span { font-size: 5px !important; }
+  .live-match-team-card > strong { font-size: 8px !important; }
+  .live-match-score { grid-template-columns: minmax(0, 1fr) 58px minmax(0, 1fr) !important; }
+}
+
+/* Keep required actions and the new jobs desk usable on touch screens. */
+@media (max-width: 650px) {
+  .manager-inbox-page { gap: 8px !important; }
+  .inbox-summary-strip {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+  .inbox-summary-strip .button,
+  .inbox-summary-strip .button + .button {
+    width: 100%;
+    min-height: 40px !important;
+    margin: 0 !important;
+    font-size: 10px !important;
+  }
+  .inbox-filter-row {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overscroll-behavior-x: contain;
+    padding-bottom: 3px;
+    scrollbar-width: thin;
+  }
+  .inbox-filter-row button { flex: 0 0 auto; min-height: 38px !important; }
+  .inbox-workspace { min-height: 0 !important; overflow: visible !important; }
+  .inbox-message-list { max-height: min(36dvh, 300px) !important; }
+  .inbox-reading-pane { min-height: 0 !important; padding: 14px !important; }
+  .inbox-choice-actions { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; }
+  .inbox-choice-actions .button { min-height: 42px !important; }
+
+  .job-search { display: grid; gap: 12px; padding: 14px !important; }
+  .job-stats { flex-wrap: wrap; gap: 9px 14px; margin: 0; padding: 10px 0; }
+  .job-stats > div { flex: 1 1 120px; min-width: 0; }
+  .job-stats strong { font-size: 15px; overflow-wrap: anywhere; }
+  .vacancies-title { align-items: flex-start; flex-direction: column; gap: 3px; }
+  .vacancy-card { align-items: flex-start; flex-wrap: wrap; padding: 9px; }
+  .vacancy-card > div { flex-basis: calc(100% - 54px); }
+  .vacancy-card .button { min-height: 40px !important; margin-left: auto; }
+
+  .live-match-control-row .live-match-pace button { min-height: 30px !important; }
+  .live-match-control-row .live-match-footer-actions .button { min-height: 32px !important; }
+}

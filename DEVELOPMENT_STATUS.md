@@ -1143,3 +1143,21 @@ Verification: `pnpm typecheck` passed. This increment has not had browser screen
 Carried each player's live position and velocity forward when a 15-minute passage or view refresh starts, instead of restarting the whole XI from the opening shape. Teams now recover only part of the way toward their formation between passages. Passes, shots and set pieces use distinct speeds, lifts and subtle action-specific bends, and the minimum player spacing was increased to reduce overlapping bodies in crowded areas.
 
 Verification: `pnpm typecheck` passed after this increment. FIFA Training Centre guidance on organised defensive shape and transitions, and the IFAB Laws on fouls, misconduct and restarts informed the movement and set-piece work. A visual browser review is still required before calling the match view accepted against the reference.
+
+## 9 December continuation — match movement, offside and grounded passes
+
+Spread the live 4-3-3 across defensive, midfield and attacking thirds; the midfield line now occupies the centre third, the front line reaches x=76 just behind a standard back four, and all four defenders stay level. A forward told to run in behind, or selected for a counter-attacking pass, now moves ahead of the line; the engine judges their position against the ball and second-last opponent at the moment of the pass. An offside pass is shown in the sequence, play stops, and the defending side receives an indirect free kick. Ordinary passes now travel straight along the ground and settle into a controlled touch at the receiver. Clipped passes, shots and dead-ball deliveries retain their distinct flight.
+
+Verification: integrated seeded offside/free-kick and formation regressions passed (2 tests); kickoff and second-half restart/offside-law checks passed (3 tests); fixed-step simulation suite passed (5 tests); grounded-pass regression passed; `pnpm run typecheck` passed. The live movement/formation tests each build a full career and together took about 99 seconds. Laptop/mobile browser review, broad event/result causality and full match realism remain open; this increment is not visually accepted.
+
+## 9 December continuation — club ground and mobile match centre
+
+The live match now opens on the active club's saved 3D stadium instead of a generic broadcast photograph. On phones, the match drawer includes the venue, attendance, capacity, competition and live stats; the shared day ribbon keeps all seven dates available in a horizontal strip.
+
+Verification: `pnpm typecheck` and CRLF-aware `git diff --check` passed. The production bundle compiled and completed its TypeScript phase, but Next failed while prerendering `/_not-found` with Windows `EPERM` creating a directory in the Dropbox checkout; Next also rejects output directories outside the application workspace. No browser screenshot review was available, so mobile and desktop visual acceptance remains open.
+
+## 9 December continuation — pitch-height, substitutions and phone actions
+
+The live 3D ball now rests above the pitch plane so ground passes stay visible. Substitutes inherit the exact formation slot they replace in both the engine and stadium view, rather than being appended at midfield. When the stadium camera compresses a group, player nameplates try nearby positions and fall back to non-overlapping shirt numbers. Phone inbox filters and required-response buttons have larger touch targets; job details and the seven-day ribbon stay readable in narrow layouts.
+
+Verification: `pnpm run typecheck` passed after these changes. The work is ready for a Vercel preview build; a visual matchday review on desktop and mobile remains open.

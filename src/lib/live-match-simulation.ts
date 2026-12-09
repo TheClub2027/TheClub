@@ -64,7 +64,10 @@ export function createLiveSimulationState(players: LiveSimulationPlayer[], ballS
       vx: previous?.players[player.id]?.vx ?? 0,
       vz: previous?.players[player.id]?.vz ?? 0,
     }])),
-    ball: { x: ball.x, y: 0.2, z: ball.z, vx: 0, vy: 0, vz: 0 },
+    // The Three.js pitch is at world y=0.22 and the ball radius is 0.12m.
+    // Keep the centre above the turf so ground passes are visible instead of
+    // being clipped by the grass plane.
+    ball: { x: ball.x, y: 0.34, z: ball.z, vx: 0, vy: 0, vz: 0 },
     activeActionId: null,
     actionStart: { x: ball.x, z: ball.z },
     possessionPlayerId: null,
@@ -160,7 +163,7 @@ export function stepLiveSimulation(
   let possessionPlayerId: string | null = null;
   let possessionClubId: string | null = null;
   let ballMaxSpeed = 0;
-  let ballHeight = 0.2;
+  let ballHeight = 0.34;
   if (action) {
     const endpoint = broadcastPitchPoint(action.targetX, action.targetY);
     const travel = smoothstep(progress, 0.06, 1);
@@ -192,7 +195,7 @@ export function stepLiveSimulation(
         : action.type === "free-kick" ? clamp(pathLength * 0.035, 0.45, 1.8)
           : action.type === "shot" ? clamp(pathLength * 0.012, 0.2, 0.65)
             : action.type === "throw-in" ? clamp(pathLength * 0.018, 0.15, 0.7)
-              : clamp(pathLength * 0.014, 0.12, 0.8);
+              : action.type === "pass" || isKickoff ? 0 : clamp(pathLength * 0.014, 0.12, 0.8);
       const curve = Math.sin(Math.PI * curveProgress) * curveStrength * curveDirection;
       const normalX = pathLength > 0.01 ? -pathZ / pathLength : 0;
       const normalZ = pathLength > 0.01 ? pathX / pathLength : 0;
@@ -206,11 +209,36 @@ export function stepLiveSimulation(
         : action.type === "corner" ? 1.25 + ((identitySeed >>> 1) % 5) * 0.12
           : action.type === "throw-in" ? 0.9 + ((identitySeed >>> 1) % 4) * 0.12
             : action.type === "free-kick" ? 0.58 + ((identitySeed >>> 1) % 5) * 0.12
-              : clippedPass ? 0.3 + ((identitySeed >>> 1) % 3) * 0.08 : 0.055;
-      ballHeight = 0.2 + Math.sin(Math.PI * curveProgress) * lift;
+              : clippedPass ? 0.3 + ((identitySeed >>> 1) % 3) * 0.08 : 0.025;
+      ballHeight = 0.34 + Math.sin(Math.PI * curveProgress) * lift;
       if ((action.type === "pass" || isKickoff || isRestart) && progress >= 0.92 && action.targetPlayerId) {
         possessionPlayerId = action.targetPlayerId;
         possessionClubId = action.clubId;
+      }
+    }
+  }
+
+  // A completed pass should arrive at the receiver's feet and slow into a
+  // controlled touch. Previously the ball kept following its abstract spline
+  // even after the receiver had supposedly taken possession, which looked
+  // like an airborne ball with no player in control.
+  const isReceivingAction = action && (action.type === "pass" || isKickoff || isRestart)
+    && action.targetPlayerId && progress >= 0.86;
+  if (isReceivingAction && action) {
+    const receiver = nextPlayers[action.targetPlayerId!];
+    const receiverSource = players.find((player) => player.id === action.targetPlayerId);
+    if (receiver && receiverSource) {
+      const meetBall = smoothstep(progress, 0.86, 1);
+      const controlledPoint = { x: receiver.x + (receiverSource.attacksRight ? 0.28 : -0.28), z: receiver.z };
+      ballTarget = {
+        x: ballTarget.x + (controlledPoint.x - ballTarget.x) * meetBall,
+        z: ballTarget.z + (controlledPoint.z - ballTarget.z) * meetBall,
+      };
+      ballHeight = 0.34;
+      ballMaxSpeed = Math.min(ballMaxSpeed, progress >= 0.92 ? 2.2 : 8);
+      if (progress >= 0.92) {
+        possessionPlayerId = receiver.id;
+        possessionClubId = receiver.clubId;
       }
     }
   }
