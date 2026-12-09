@@ -1186,7 +1186,7 @@ function recordClubStyleResult(club: Club, style: string, outcome: "win" | "draw
   club.dna.styleAdaptation[activeStyle] = Math.max(0, Math.min(100, current + progress));
 }
 
-export type MatchEventType = "goal" | "save" | "yellow-card | "red-card" | "injury" | "substitution" | "tactical-change" | "pass" | "carry" | "shot" | "foul" | "offside" | "corner" | "throw-in" | "free-kick" | "shout" | "half-time" | "full-time";
+export type MatchEventType = "goal" | "save" | "yellow-card" | "red-card" | "injury" | "substitution" | "tactical-change" | "pass" | "carry" | "shot" | "foul" | "offside" | "corner" | "throw-in" | "free-kick" | "shout" | "half-time" | "full-time";
 export type MatchEvent = {
   id: string;
   minute: number;
