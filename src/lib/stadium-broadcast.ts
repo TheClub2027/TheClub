@@ -217,16 +217,20 @@ export function getBroadcastPlayerMotion(
               : transitionPlan === "Release quickly" ? 0.9 : 1.12
       : 1;
     const press = pressWindow * pressIntensity * rolePress * stylePressScale * instructionPressScale * transitionPressBoost;
-    const styleLineBias = player.style === "Counter attack" ? -2.5 : player.style === "High press" ? 1.5 : 0;
-    const instructionLineBias = offBall === "High press" ? 4.5 : offBall === "Low block" ? -5.5 : offBall === "Press on goal kicks" && isGoalKickLike ? 3.5 : 0;
+    const styleLineBias = player.style === "Counter attack" ? -4 : player.style === "High press" ? 1.5 : 0;
+    const instructionLineBias = offBall === "High press" ? 5 : offBall === "Low block" ? -8.5 : offBall === "Press on goal kicks" && isGoalKickLike ? 3.5 : 0;
     const transitionLineBias = transition === "defending"
-      ? transitionPlan === "Counter-press" ? 1
-        : transitionPlan === "Counter-attack" ? -1.5
-          : transitionPlan === "Regroup" ? -3.5
-            : transitionPlan === "Hold shape" ? 0
-              : transitionPlan === "Release quickly" ? 0.5 : -0.5
+      ? transitionPlan === "Counter-press" ? 2
+        : transitionPlan === "Counter-attack" ? -3.5
+          : transitionPlan === "Regroup" ? -5
+            : transitionPlan === "Hold shape" ? -1
+              : transitionPlan === "Release quickly" ? 0.5 : -1.5
       : 0;
-    const lineAdvance = (defensiveLine - 50) * 0.14 + styleLineBias + instructionLineBias + transitionLineBias;
+    // A deep line and low block must move the back four far enough that the
+    // difference is legible in the broadcast. The midfield follows more
+    // cautiously and forwards remain higher as counter outlets.
+    const blockLineFactor = player.position === "DEF" ? 1 : player.position === "MID" ? 0.68 : 0.28;
+    const lineAdvance = clamp((defensiveLine - 50) * 0.22 + styleLineBias + instructionLineBias + transitionLineBias, -23, 20);
     const transitionFollowScale = transition === "defending"
       ? transitionPlan === "Counter-press" ? 1.12
         : transitionPlan === "Counter-attack" ? 0.82
@@ -234,15 +238,32 @@ export function getBroadcastPlayerMotion(
             : transitionPlan === "Hold shape" ? 0.48
               : transitionPlan === "Release quickly" ? 0.92 : 0.76
       : 1;
-    const follow = ((player.position === "DEF" ? 0.2 : player.position === "MID" ? 0.16 : player.position === "FWD" ? 0.08 : 0.035) + press * 0.27) * transitionFollowScale;
+    const roleFollow = player.position === "DEF" ? 0.2 : player.position === "MID" ? 0.16 : player.position === "FWD" ? 0.08 : 0.035;
+    const instructionChase = offBall === "High press" ? 0.78
+      : offBall === "Press on goal kicks" ? (isGoalKickLike ? 0.82 : 0.08)
+        : offBall === "Mid block" ? 0.24
+          : offBall === "Low block" ? 0.1
+            : offBall === "Protect the centre" ? 0.16 : 0.2;
+    const transitionChase = transition === "defending"
+      ? transitionPlan === "Counter-press" ? 1.45
+        : transitionPlan === "Counter-attack" ? 0.48
+          : transitionPlan === "Regroup" ? 0.2
+            : transitionPlan === "Hold shape" ? 0.12 : 0.55
+      : 1;
+    // Pressing instructions affect pursuit distance, not only commentary.
+    // Lower intensity and a low block leave the opponent room; a press steps
+    // the front line out and brings midfield support behind it.
+    const chase = pressWindow * pressIntensity * instructionChase * transitionChase
+      * (player.position === "FWD" ? 0.76 : player.position === "MID" ? 0.64 : 0.34);
+    const follow = clamp((roleFollow + press * 0.22 + chase) * transitionFollowScale, 0, 0.82);
     const forceWideCentrality = clamp(1 - Math.abs(ball.z) / 19, 0, 1);
     const lateralFollow = (0.16 + compactness * 0.28) + press * 0.09
       + (offBall === "Force play wide" ? -0.085 * forceWideCentrality : 0);
-    const styleBlockWidth = player.style === "Counter attack" ? -0.12 : player.style === "High press" ? 0.02 : 0;
-    const instructionBlockWidth = offBall === "Protect the centre" ? -0.22 : offBall === "Force play wide" ? -0.13 : 0;
+    const styleBlockWidth = player.style === "Counter attack" ? -0.16 : player.style === "High press" ? 0.08 : 0;
+    const instructionBlockWidth = offBall === "Protect the centre" ? -0.24 : offBall === "Force play wide" ? -0.13 : offBall === "Low block" ? -0.08 : 0;
     const defensiveLaneScale = clamp(1.22 - compactness * 0.44 + styleBlockWidth + instructionBlockWidth, 0.58, 1.3);
     desired = {
-      x: base.x + (ball.x - base.x) * follow + direction * (lineAdvance + (player.position === "FWD" ? 0.5 : 0)),
+      x: base.x + (ball.x - base.x) * follow + direction * (lineAdvance * blockLineFactor + (player.position === "FWD" ? 0.5 : 0)),
       z: base.z * defensiveLaneScale + clamp((ball.z - base.z) * lateralFollow, -4.6, 4.6) + phaseOffset * 0.35,
     };
   }
