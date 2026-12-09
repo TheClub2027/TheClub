@@ -149,6 +149,7 @@ import {
   getTacticalPressInterceptionChance,
   getMatchKickoffFormationPoints,
   assignMatchFormationSlots,
+  rankLivePassCandidates,
   getMatchShapeReadiness,
   getMatchShapeMetrics,
   isOffsideAtPass,
@@ -3338,6 +3339,28 @@ test("defensive compactness and width produce measurable team-shape changes", ()
   assert.equal(restored.schemaVersion, 54, "older careers migrate to the current save schema");
 });
 
+test("live pass selection follows patient, direct, switch-play, flank and secure-possession instructions", () => {
+  const source = { x: 48, y: 12 };
+  const options = [
+    { id: "safe-mid", position: "MID" as const, role: "Playmaker", x: 55, y: 16, instruction: "Come short", passing: 76, vision: 74, pace: 58 },
+    { id: "runner", position: "FWD" as const, role: "Pressing forward", x: 77, y: 15, instruction: "Run in behind", passing: 60, vision: 58, pace: 88 },
+    { id: "weakside-wing", position: "FWD" as const, role: "Wide winger", x: 61, y: 54, instruction: "Stay wider", passing: 64, vision: 63, pace: 82 },
+    { id: "near-wing", position: "MID" as const, role: "Wide midfielder", x: 60, y: 17, instruction: "Stay wider", passing: 65, vision: 61, pace: 72 },
+    { id: "between-lines", position: "MID" as const, role: "Playmaker", x: 66, y: 31, instruction: "Take more risks", passing: 86, vision: 88, pace: 64 },
+  ];
+  const ranked = (onBall: TacticalPhasePlan["onBall"], transition: TacticalPhasePlan["transition"] = "Regroup", focusLane = 32) =>
+    rankLivePassCandidates(source, options, { onBall, transition, offBall: "Mid block" }, 1, focusLane, transition !== "Regroup").map((candidate) => candidate.id);
+
+  assert.equal(ranked("Patient build-up")[0], "safe-mid", "patient play finds a nearby support option");
+  assert.equal(ranked("Direct play")[0], "runner", "direct play finds the forward run beyond midfield");
+  assert.equal(ranked("Switch play early")[0], "weakside-wing", "early switches seek the far-side outlet");
+  assert.equal(ranked("Overload the flanks", "Regroup", 54)[0], "weakside-wing", "flank overloads seek the manager's chosen wide lane");
+  assert.equal(ranked("Patient build-up", "Secure possession")[0], "safe-mid", "secure possession prioritizes a short, controlled option");
+  assert.equal(ranked("Quick combinations")[0], "safe-mid", "quick combinations prefer close links");
+  assert.equal(ranked("Play through the press")[0], "between-lines", "playing through pressure targets a progressive central receiver");
+  assert.equal(ranked("Patient build-up", "Counter-attack")[0], "runner", "a counter attack sends the ball toward a forward runner");
+});
+
 test("live tactical changes are saved to the match record and direct attacking play into the chosen lane", () => {
   const career = createCareer("Morgan Lee", "EMT");
   const plan = { substitutions: [], secondHalfDirective: "Balanced" as const };
@@ -3357,6 +3380,8 @@ test("live tactical changes are saved to the match record and direct attacking p
   const left = applyLiveMatchTactics(opening, { attackingFocus: "Left" });
   const rightAdvanced = advanceManagedMatch(right);
   const leftAdvanced = advanceManagedMatch(left);
+  const directPlan = applyLiveMatchTactics(opening, { tacticalPhasePlan: { onBall: "Direct play", transition: "Counter-attack", offBall: "Low block" } });
+  const directAdvanced = advanceManagedMatch(directPlan);
   assert.ok(rightAdvanced.activeMatch?.playSequence?.some((action) => action.clubId === career.clubId && action.description.includes("combines quickly with")), "the active match attempts the chosen on-ball instruction in its next passage");
   const meanLane = (actions: LiveMatchAction[]) => {
     const userActions = actions.filter((action) => action.clubId === career.clubId && action.type !== "shot");
@@ -3365,6 +3390,13 @@ test("live tactical changes are saved to the match record and direct attacking p
   const rightLane = meanLane(rightAdvanced.activeMatch?.playSequence ?? []);
   const leftLane = meanLane(leftAdvanced.activeMatch?.playSequence ?? []);
   const fixture = career.fixtures.find((item) => item.id === opening.activeMatch?.fixtureId)!;
+  const attackDirection = fixture.homeClubId === career.clubId ? 1 : -1;
+  const meanForwardPass = (actions: LiveMatchAction[]) => {
+    const passes = actions.filter((action) => action.clubId === career.clubId && action.type === "pass");
+    return passes.reduce((sum, action) => sum + (action.targetX - action.x) * attackDirection, 0) / Math.max(1, passes.length);
+  };
+  assert.ok(meanForwardPass(directAdvanced.activeMatch?.playSequence ?? []) > meanForwardPass(leftAdvanced.activeMatch?.playSequence ?? []) + 3,
+    "direct play plus a counter-attack attempts longer forward passes than patient build-up");
   assert.ok(fixture.homeClubId === career.clubId ? rightLane > leftLane : rightLane < leftLane, "the left/right focus is interpreted from the managed team's attacking direction");
   const restored = normalizeCareer(JSON.parse(JSON.stringify(rightAdvanced)) as typeof rightAdvanced);
   assert.equal(restored.activeMatch?.plan.attackingFocus, "Right", "the chosen lane survives save/load normalization");
