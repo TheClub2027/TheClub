@@ -8595,7 +8595,7 @@ export function advanceManagedMatch(career: Career) {
   const userDirective = from >= 45 ? getSecondHalfDirectiveEffects(next, plans.secondHalfDirective) : { attack: 0, defence: 0 };
   const matchupPowers = getSecondHalfMatchupPowers(homeBasePower, awayBasePower, userHome, userDirective);
   const setPieceEffects = new Map([home, away].map((club) => [club.id, getSetPieceMatchEffects(next, club.id)]));
-  const simulateSide = (club: Club, attack: number, defence: number, homeAdvantage: number, startingBall?: { x: number; y: number }) => {
+  const simulateSide = (club: Club, attack: number, defence: number, homeAdvantage: number, startingBall?: { x: number; y: number }, actionWindow: { from: number; to: number } = { from, to }) => {
     const random = randomFrom(stableSeed(`${state.seed}:${fixture.id}:live:${from}-${to}:${club.id}`));
     const attackingEffects = setPieceEffects.get(club.id)!;
     const defendingEffects = setPieceEffects.get(club.id === home.id ? away.id : home.id)!;
@@ -8702,7 +8702,16 @@ export function advanceManagedMatch(career: Career) {
       .find((player): player is Player => Boolean(player))
       ?? players.find((player) => player.position !== "GK");
     const awardedFoul = restartType === "free-kick" ? foulIncidents[Math.floor(random() * Math.max(1, foulIncidents.length))] : undefined;
-    const restartMinute = awardedFoul?.minute ?? from + 1 + Math.floor(random() * duration);
+    const restartMinute = actionWindow.from + 1;
+    if (awardedFoul) {
+      const previousFoulMinute = awardedFoul.minute;
+      awardedFoul.minute = restartMinute;
+      for (const event of events) {
+        if (event.id === awardedFoul.id || (event.playerId === awardedFoul.playerId
+          && (event.type === "yellow-card" || event.type === "red-card")
+          && event.minute === previousFoulMinute)) event.minute = restartMinute;
+      }
+    }
     const cornerY = random() < 0.5 ? 1 : 63;
     const restartSource = restartType === "corner"
       ? { x: direction > 0 ? 99 : 1, y: cornerY }
@@ -8820,7 +8829,8 @@ export function advanceManagedMatch(career: Career) {
             : Math.max(6, Math.min(58, Math.round((receiverSlot?.y ?? sourceY) + laneDrift * 0.45 + channelOffset + switchedLane)));
       const centralBlockFactor = 0.86 + oppositionCompactness * 0.0028;
       const targetY = type === "shot" ? baseTargetY : Math.max(6, Math.min(58, Math.round(32 + (baseTargetY * 0.4 + focusLane * 0.6 - 32) * centralBlockFactor)));
-      const minute = from + Math.min(duration, Math.max(1, Math.ceil((step + 1) * duration / sequenceLength)));
+      const actionWindowDuration = Math.max(1, actionWindow.to - actionWindow.from);
+      const minute = actionWindow.from + Math.min(actionWindowDuration, Math.max(1, Math.ceil((step + 1) * actionWindowDuration / sequenceLength)));
       const roleAction: Record<string, { pass?: string; carry?: string; shot?: string }> = {
         "Ball-playing defender": { pass: "steps into midfield and threads a progressive pass" },
         "Sweeper keeper": { pass: "moves beyond the defensive line and starts the attack with a driven pass" },
@@ -8923,11 +8933,29 @@ export function advanceManagedMatch(career: Career) {
   const ballAtStart = previousPassageHadGoal
     ? { x: 50, y: 32 }
     : previousLiveAction ? { x: previousLiveAction.targetX, y: previousLiveAction.targetY } : undefined;
-  const homePeriod = simulateSide(home, matchupPowers.homeAttack, matchupPowers.awayDefence, 0.18, ballAtStart);
-  const homeLastAction = homePeriod.playSequence.at(-1);
-  const ballForAway = homePeriod.goals > 0 ? { x: 50, y: 32 }
-    : homeLastAction ? { x: homeLastAction.targetX, y: homeLastAction.targetY } : ballAtStart;
-  const awayPeriod = simulateSide(away, matchupPowers.awayAttack, matchupPowers.homeDefence, 0, ballForAway);
+  // Play the two broadcast passages in chronological order and alternate which
+  // side starts each interval. Previously the arrays were concatenated home
+  // then away, even when the away actions had earlier match minutes. The ball
+  // could visibly travel backwards in time and restart from an old position.
+  const splitMinute = from + Math.floor(duration / 2);
+  const firstWindow = { from, to: Math.max(from + 1, splitMinute) };
+  const secondWindow = { from: Math.min(to - 1, Math.max(from, splitMinute)), to };
+  const homeStartsPassage = Math.floor(from / 15) % 2 === 0;
+  let homePeriod: ReturnType<typeof simulateSide>;
+  let awayPeriod: ReturnType<typeof simulateSide>;
+  if (homeStartsPassage) {
+    homePeriod = simulateSide(home, matchupPowers.homeAttack, matchupPowers.awayDefence, 0.18, ballAtStart, firstWindow);
+    const homeLastAction = homePeriod.playSequence.at(-1);
+    const ballForAway = homePeriod.goals > 0 ? { x: 50, y: 32 }
+      : homeLastAction ? { x: homeLastAction.targetX, y: homeLastAction.targetY } : ballAtStart;
+    awayPeriod = simulateSide(away, matchupPowers.awayAttack, matchupPowers.homeDefence, 0, ballForAway, secondWindow);
+  } else {
+    awayPeriod = simulateSide(away, matchupPowers.awayAttack, matchupPowers.homeDefence, 0, ballAtStart, firstWindow);
+    const awayLastAction = awayPeriod.playSequence.at(-1);
+    const ballForHome = awayPeriod.goals > 0 ? { x: 50, y: 32 }
+      : awayLastAction ? { x: awayLastAction.targetX, y: awayLastAction.targetY } : ballAtStart;
+    homePeriod = simulateSide(home, matchupPowers.homeAttack, matchupPowers.awayDefence, 0.18, ballForHome, secondWindow);
+  }
   state.playerRatings ??= Object.fromEntries([...fixtureXI(next, home.id), ...fixtureXI(next, away.id)].map((player) => [player.id, 6.2]));
   const ratingRandom = randomFrom(stableSeed(`${state.seed}:${fixture.id}:ratings:${from}-${to}`));
   for (const [club, performance] of [[home, homePeriod], [away, awayPeriod]] as const) {
@@ -8951,7 +8979,8 @@ export function advanceManagedMatch(career: Career) {
   state.stats.home.possession = Math.round((state.stats.home.possession * from + homePeriod.possession * duration) / to);
   state.stats.away.possession = 100 - state.stats.home.possession;
   state.events.push(...homePeriod.events, ...awayPeriod.events);
-  state.playSequence = [...homePeriod.playSequence, ...awayPeriod.playSequence];
+  state.playSequence = [...homePeriod.playSequence, ...awayPeriod.playSequence]
+    .sort((first, second) => first.minute - second.minute);
   // Seven intervals can be needed when a match reaches the maximum stoppage time.
   // Keep one extra segment so every goal in a full match remains replayable.
   state.playHistory = [...(state.playHistory ?? []), { from, to, actions: state.playSequence.map((action) => ({ ...action })) }].slice(-8);
