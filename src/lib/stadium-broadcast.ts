@@ -294,6 +294,17 @@ export function getBroadcastPlayerMotion(
       x: base.x + (ball.x - base.x) * follow + direction * (lineAdvance * blockLineFactor + (player.position === "FWD" ? 0.5 : 0)),
       z: base.z * defensiveLaneScale + clamp((ball.z - base.z) * lateralFollow, -4.6, 4.6) + phaseOffset * 0.35,
     };
+    if (player.pressingRole === "cover" && action.type === "pass" && action.targetPlayerId) {
+      const screenPoint = {
+        x: ball.x + (target.x - ball.x) * 0.42,
+        z: ball.z + (target.z - ball.z) * 0.42,
+      };
+      const screenWeight = clamp(pressWindow * pressIntensity * instructionPressScale * transitionPressBoost * 0.42, 0, 0.34);
+      desired = {
+        x: desired.x + (screenPoint.x - desired.x) * screenWeight,
+        z: desired.z + (screenPoint.z - desired.z) * screenWeight,
+      };
+    }
   }
 
   // Let the team recover its shape between passages without teleporting back
@@ -351,4 +362,5 @@ export function getStadiumBroadcastFrame({
 }
 
 import type { TacticalPhasePlan } from "./game";
+
 
