@@ -9273,8 +9273,8 @@ export function advanceManagedMatch(career: Career) {
               : undefined;
       const scoredGoal = isFinalAction && hasShot ? sequenceGoal : undefined;
       const description = scoredGoal ? `${passer.name} drives a shot towards goal.`
-        : instructionDescription ? `${passer.name} ${instructionDescription}.`
         : phaseDescription ? `${passer.name} ${phaseDescription}.`
+        : instructionDescription ? `${passer.name} ${instructionDescription}.`
         : roleDescription ? `${passer.name} ${roleDescription}.`
         : type === "carry" ? `${passer.name} carries the ball into space.`
           : type === "shot" ? `${passer.name} drives a shot towards goal.`
