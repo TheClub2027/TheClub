@@ -3168,6 +3168,25 @@ test("offside is decided from the ball, halfway line and second-last opponent in
   assert.equal(isOffsideAtPass(38, 45, [82, 42, 66], false), true, "the same law is mirrored when attacking toward the left goal");
 });
 
+test("the defensive line tracks the ball in both directions and stays level", () => {
+  for (const attacksRight of [true, false]) {
+    const ballNearOwnGoal = attacksRight ? 18 : 82;
+    const ballInOppositionHalf = attacksRight ? 82 : 18;
+    const deepBlock = getMatchFormationPoints("4-3-3", attacksRight, {
+      phase: "Out of possession",
+      ballX: ballNearOwnGoal,
+    }).slice(1, 5).map((point) => point.x);
+    const advancedBlock = getMatchFormationPoints("4-3-3", attacksRight, {
+      phase: "Out of possession",
+      ballX: ballInOppositionHalf,
+    }).slice(1, 5).map((point) => point.x);
+
+    assert.equal(new Set(deepBlock).size, 1, "the four defenders drop together instead of splitting the back line");
+    assert.equal(new Set(advancedBlock).size, 1, "the four defenders step up together instead of splitting the back line");
+    assert.ok(attacksRight ? advancedBlock[0] > deepBlock[0] : advancedBlock[0] < deepBlock[0], "the defensive line follows the ball toward the opponent's goal in either direction");
+  }
+});
+
 test("a forward run beyond the defensive line creates an offside stoppage and indirect free kick", () => {
   const career = createCareer("Offside run check", "ASH118");
   career.style = "Counter attack";

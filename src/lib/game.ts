@@ -1182,11 +1182,13 @@ export type MatchShapeSettings = {
   tacticalFamiliarity?: number;
   teamFatigue?: number;
   phase?: MatchShapePhase;
+  ballX?: number;
   ballY?: number;
 };
 
 /** Shape points use a 100 × 64 metre-proportional pitch. Tactics alter the
- * team's actual spread and line spacing, with a small ball-side shift. */
+ * team's spread and line spacing; the defensive line also steps up or drops
+ * as the ball moves toward the opponent's goal or back into its own half. */
 export function getMatchFormationPoints(formation: string, attacksRight: boolean, settings: MatchShapeSettings = {}) {
   const lanes = formation.split("-").map(Number).filter((count) => Number.isFinite(count) && count > 0);
   const bounded = (value: number | undefined, fallback = 50) => Number.isFinite(value) ? Math.max(0, Math.min(100, value!)) : fallback;
@@ -1205,8 +1207,13 @@ export function getMatchFormationPoints(formation: string, attacksRight: boolean
     + coordinationLoss;
   const effectivePress = press * (1 - fatigue * 0.32) * (0.78 + familiarity * 0.0022);
   const lineAdvance = defensivePhase ? (lineHeight - 50) * 0.095 + (effectivePress - 50) * 0.035 : 0;
+  const ballProgress = Number.isFinite(settings.ballX)
+    ? Math.max(-1, Math.min(1, ((attacksRight ? settings.ballX! : 100 - settings.ballX!) - 50) / 50))
+    : 0;
+  const ballLineShift = defensivePhase ? ballProgress * 6 : 0;
   const ballShift = Number.isFinite(settings.ballY) ? Math.max(-6, Math.min(6, (settings.ballY! - 32) * 0.18)) : 0;
-  const points: { x: number; y: number; role: string }[] = [{ x: attacksRight ? 8 : 92, y: 32, role: "GK" }];
+  const goalkeeperAxis = 8 + ballLineShift * 0.2;
+  const points: { x: number; y: number; role: string }[] = [{ x: attacksRight ? goalkeeperAxis : 100 - goalkeeperAxis, y: 32, role: "GK" }];
   lanes.forEach((count, laneIndex) => {
     // Spread the defensive, midfield and attacking lines across the pitch,
     // while leaving the front line just behind a typical opponent back four.
@@ -1215,7 +1222,8 @@ export function getMatchFormationPoints(formation: string, attacksRight: boolean
     const x = lanes.length <= 1 ? 66 : 22 + laneIndex * (54 / (lanes.length - 1));
     for (let index = 0; index < count; index += 1) {
       const role = laneIndex === 0 ? "DEF" : laneIndex === lanes.length - 1 ? "FWD" : "MID";
-      const axisX = 50 + (x - 50) * lineScale + lineAdvance * (laneIndex === 0 ? 1 : laneIndex === lanes.length - 1 ? 0.3 : 0.65);
+      const lineResponsiveness = laneIndex === 0 ? 1 : laneIndex === lanes.length - 1 ? 0.3 : 0.65;
+      const axisX = 50 + (x - 50) * lineScale + (lineAdvance + ballLineShift) * lineResponsiveness;
       const y = 32 + (8 + (index + 1) * (48 / (count + 1)) - 32) * widthScale + ballShift;
       points.push({ x: attacksRight ? axisX : 100 - axisX, y: Math.max(2, Math.min(62, y)), role });
     }
@@ -8754,15 +8762,18 @@ export function advanceManagedMatch(career: Career) {
     const opposingClub = defendingClub;
     const oppositionTactics = isAIControlledClub(next, opposingClub.id) ? opposingClub.aiTactics : next;
     const oppositionFormation = isAIControlledClub(next, opposingClub.id) ? oppositionTactics?.formation ?? "4-2-3-1" : next.formation;
-    const oppositionFormationPoints = getMatchFormationPoints(oppositionFormation, !attacksRight, {
+    const oppositionShape = {
       phase: "Out of possession",
       defensiveLine: oppositionTactics?.defensiveLine ?? 50,
       defensiveCompactness: oppositionTactics?.defensiveCompactness ?? 55,
       attackingWidth: oppositionTactics?.attackingWidth ?? 50,
       pressingIntensity: oppositionTactics?.pressingIntensity ?? 55,
-    });
+    } as const;
     const oppositionSlotIndex = matchFormationSlotIndices(next, defendingClub.id, defendingPlayers, plans, oppositionFormation);
-    const opponentXs = defendingPlayers.map((player, index) => oppositionFormationPoints[oppositionSlotIndex.get(player.id) ?? index]?.x ?? (attacksRight ? 78 : 22));
+    const opponentXsAtPass = (ballX: number, ballY: number) => {
+      const shape = getMatchFormationPoints(oppositionFormation, !attacksRight, { ...oppositionShape, ballX, ballY });
+      return defendingPlayers.map((player, index) => shape[oppositionSlotIndex.get(player.id) ?? index]?.x ?? (attacksRight ? 78 : 22));
+    };
     const oppositionCompactness = Math.max(0, Math.min(100, oppositionTactics?.defensiveCompactness ?? 55));
     const attackingFocus = isAIControlledClub(next, club.id) ? "Middle" : plans.attackingFocus ?? "Middle";
     const focusLane = attackingFocus === "Middle" ? 32
@@ -8980,7 +8991,10 @@ export function advanceManagedMatch(career: Career) {
       const targetY = type === "shot" ? baseTargetY : Math.max(6, Math.min(58, Math.round(32 + (baseTargetY * 0.4 + focusLane * 0.6 - 32) * centralBlockFactor)));
       const actionWindowDuration = Math.max(1, actionWindow.to - actionWindow.from);
       const minute = actionWindow.from + Math.min(actionWindowDuration, Math.max(1, Math.ceil((step + 1) * actionWindowDuration / sequenceLength)));
-      if (type === "pass" && receiver && receiverSlot && receiverAtPassX !== undefined && isOffsideAtPass(receiverAtPassX, sourceX, opponentXs, attacksRight)) {
+      // Judge offside against the second-last opponent's live defensive line
+      // at this pass, not the line they held before the move started.
+      if (type === "pass" && receiver && receiverSlot && receiverAtPassX !== undefined
+        && isOffsideAtPass(receiverAtPassX, sourceX, opponentXsAtPass(sourceX, sourceY), attacksRight)) {
         offsideStoppedMove = true;
         goals = 0;
         sequenceGoal = undefined;

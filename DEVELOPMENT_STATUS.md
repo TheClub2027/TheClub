@@ -1167,3 +1167,10 @@ Verification: `pnpm run typecheck` passed after these changes. The work is ready
 Saved starting XIs are now assigned to formation slots by playing role instead of roster selection order. This keeps full-backs and centre-backs on the same defensive line even when a saved XI is shuffled. The same mapping drives the match simulation and stadium renderer, preserves the replaced slot for substitutions, and locates the actual forward at the opening kick-off.
 
 Verification: `pnpm run typecheck` passed; the focused shuffled-XI regression passed. A remote Vercel preview build and laptop/mobile visual review are still required. This fixes slot assignment, not continuous player-by-player match simulation; that larger roadmap item remains open.
+## 9 December continuation — ball-responsive defensive line
+
+The defending side now adjusts its line longitudinally as the ball advances or retreats, with the full back four stepping together. At each attempted through pass, the match engine recalculates the opponent's shape at the ball location and applies the offside check against that line. This keeps the offside decision tied to the moment the pass is played and works when teams attack either direction.
+
+[IFAB Law 11](https://theifab.com/laws/2025-26/offside/) defines offside position relative to the opponent half, ball and second-last opponent at the instant a teammate plays the ball; [FIFA Training Centre](https://www.fifatrainingcentre.com/en/game/game-analysis/out-of-possession/team-organisation--out-of-possession-.php) guidance describes coordinated compact shape, pressing and transition support. The implementation uses those principles as simulation inputs, without copying another game's interface or presentation.
+
+Verification: the both-directions defensive-line regression and pnpm run typecheck passed. The larger managed-match/event model and browser acceptance of player movement remain open.
