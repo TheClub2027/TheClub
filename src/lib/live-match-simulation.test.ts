@@ -130,6 +130,49 @@ test("a short open-play pass stays on the turf and is controlled by its receiver
   assert.ok(distanceToFoot < 1.2, `the received ball is ${distanceToFoot.toFixed(2)} metres from the receiver's feet`);
 });
 
+test("the live press sends a first wave while a low-block counter team protects its shape", () => {
+  const action: BroadcastActionMotion = {
+    id: "fixture-tactical-press",
+    clubId: "home",
+    playerId: "player-5",
+    targetPlayerId: "player-8",
+    type: "pass",
+    x: 45,
+    y: 29,
+    targetX: 51,
+    targetY: 29,
+  };
+  const run = (offBall: "High press" | "Low block", transition: "Counter-press" | "Counter-attack") => {
+    const players = makePlayers().map((player) => player.clubId !== "away" ? player : {
+      ...player,
+      style: "Counter attack" as const,
+      defensiveLine: 42,
+      pressingIntensity: 85,
+      tacticalPhasePlan: { onBall: "Direct play" as const, offBall, transition },
+    });
+    let state = createLiveSimulationState(players, { x: action.x, y: action.y });
+    for (let frame = 1; frame <= 50; frame += 1) {
+      state = stepLiveSimulation(state, players, action, frame / 50, LIVE_SIMULATION_STEP_SECONDS);
+    }
+    const ball = state.ball;
+    const nearestDefender = players.filter((player) => player.clubId === "away" && player.position !== "GK")
+      .map((player) => state.players[player.id])
+      .sort((first, second) => Math.hypot(first.x - ball.x, first.z - ball.z) - Math.hypot(second.x - ball.x, second.z - ball.z))[0];
+    return { players, state, nearestDefenderDistance: Math.hypot(nearestDefender.x - ball.x, nearestDefender.z - ball.z) };
+  };
+
+  const pressing = run("High press", "Counter-press");
+  const counter = run("Low block", "Counter-attack");
+  assert.ok(pressing.nearestDefenderDistance < counter.nearestDefenderDistance,
+    "a high press closes the live carrier sooner than a counter team sitting in its low block");
+  const counterBackFour = counter.players.filter((player) => player.clubId === "away" && player.position === "DEF");
+  const counterBackLineMean = counterBackFour.reduce((total, player) => total + counter.state.players[player.id].x, 0) / counterBackFour.length;
+  const pressingBackFour = pressing.players.filter((player) => player.clubId === "away" && player.position === "DEF");
+  const pressingBackLineMean = pressingBackFour.reduce((total, player) => total + pressing.state.players[player.id].x, 0) / pressingBackFour.length;
+  assert.ok(counterBackLineMean > pressingBackLineMean,
+    "the counter side holds a deeper back line while leaving its forwards available for the break");
+});
+
 test("a saved shot reaches the goalkeeper and ends in keeper control", () => {
   const players = makePlayers();
   const goalkeeper = players.find((player) => player.id === "player-11")!;
