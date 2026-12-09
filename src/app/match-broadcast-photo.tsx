@@ -86,7 +86,7 @@ export default function MatchBroadcastPhoto({ club, draft, matchMinute, matchSpe
   playingRef.current = matchPlaying;
   const profile = getPhotoProfile(draft);
   const playerSignature = matchPlayers.map((player) => `${player.id}:${player.x}:${player.z}:${player.team}:${player.style}:${player.mentality}:${player.pressingIntensity}:${player.defensiveLine}:${player.passingTempo}:${player.attackingWidth}:${player.defensiveCompactness}:${JSON.stringify(player.tacticalPhasePlan)}`).join("|");
-  const actionSignature = matchActions.map((action) => `${action.id}:${action.type}:${action.playerId}:${action.targetPlayerId}:${action.x}:${action.y}:${action.targetX}:${action.targetY}`).join("|");
+  const actionSignature = matchActions.map((action) => `${action.id}:${action.type}:${action.playerId}:${action.targetPlayerId}:${action.goalkeeperId}:${action.shotOutcome}:${action.x}:${action.y}:${action.targetX}:${action.targetY}`).join("|");
   const imageSource = profile === "roofed" ? "/scenes/match-broadcast-v1.webp" : "/scenes/match-broadcast-lower-tier-v1.png";
   const stadiumLabelStyle = {
     "--stadium-home-color": club.colors[0],
