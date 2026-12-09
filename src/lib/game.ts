@@ -1306,6 +1306,83 @@ export function assignMatchFormationSlots(formation: string, players: Array<{ id
   return assigned;
 }
 
+export type LivePassCandidate = {
+  id: string;
+  position: Position;
+  role?: string;
+  x: number;
+  y: number;
+  instruction?: string;
+  passing?: number;
+  vision?: number;
+  pace?: number;
+};
+
+/** Rank available teammates by the kind of pass the manager has asked for. */
+export function rankLivePassCandidates<T extends LivePassCandidate>(
+  source: { x: number; y: number },
+  candidates: T[],
+  plan: TacticalPhasePlan,
+  direction: 1 | -1,
+  focusLane: number,
+  inTransition = false,
+) {
+  const score = (candidate: T) => {
+    const progress = (candidate.x - source.x) * direction;
+    const width = Math.abs(candidate.y - source.y);
+    const distance = Math.hypot(progress, width);
+    const passingQuality = ((candidate.passing ?? 55) - 50) * 0.035 + ((candidate.vision ?? 55) - 50) * 0.02;
+    let value = -distance * 0.12 + Math.max(-8, Math.min(18, progress)) * 0.03 + passingQuality;
+
+    if (plan.onBall === "Patient build-up") {
+      value += 4 - Math.abs(distance - 10) * 0.18;
+      value += progress >= 0 && progress <= 12 ? 2.5 : progress < -4 ? -4 : progress > 20 ? -2 : 0;
+      if (candidate.position === "MID") value += 1.5;
+      if (candidate.instruction === "Come short" || candidate.instruction === "Hold position") value += 1;
+    } else if (plan.onBall === "Quick combinations") {
+      value += 4.5 - Math.abs(distance - 11) * 0.18;
+      if (progress > 0 && progress < 15) value += 1.5;
+      if (candidate.position === "MID" || candidate.role === "Playmaker") value += 1.5;
+    } else if (plan.onBall === "Direct play") {
+      value += progress * 0.14 + (progress >= 12 && progress <= 34 ? 3 : progress < 5 ? -4 : 0);
+      if (candidate.position === "FWD") value += 2.5;
+      if (candidate.role === "Target forward" || candidate.instruction === "Run in behind") value += 2.5;
+      value += Math.max(0, Math.min(99, candidate.pace ?? 55)) * 0.015;
+    } else if (plan.onBall === "Play through the press") {
+      value += Math.max(-5, Math.min(28, progress)) * 0.12;
+      value += progress >= 12 && progress <= 28 ? 2.5 : progress < 5 ? -2 : 0;
+      value += Math.abs(candidate.y - 32) <= 16 ? 1.75 : -0.5;
+      if (candidate.position === "MID" || candidate.role === "Playmaker") value += 1.5;
+    } else if (plan.onBall === "Overload the flanks") {
+      value += 5 - Math.abs(candidate.y - focusLane) * 0.17;
+      if (/wide|wing|full.?back/i.test(candidate.role ?? "")) value += 2.5;
+      if (progress >= 0 && progress <= 22) value += 1;
+    } else {
+      value += Math.min(26, width) * 0.19;
+      if ((source.y < 32 && candidate.y > 32) || (source.y > 32 && candidate.y < 32)) value += 3;
+      if (/wide|wing|full.?back/i.test(candidate.role ?? "")) value += 1.5;
+    }
+
+    if (inTransition && (plan.transition === "Counter-attack" || plan.transition === "Release quickly")) {
+      value += Math.max(-6, Math.min(28, progress)) * 0.24;
+      if (candidate.position === "FWD") value += 5;
+      if (candidate.instruction === "Run in behind") value += 5;
+    } else if (inTransition && plan.transition === "Secure possession") {
+      value -= distance * 0.1;
+      if (progress >= 0 && progress <= 10) value += 2;
+    } else if (inTransition && plan.transition === "Hold shape") {
+      value -= distance * 0.06;
+      if (progress >= 0 && progress <= 14) value += 1;
+    }
+    return value;
+  };
+
+  return candidates
+    .map((candidate) => ({ candidate, score: score(candidate) }))
+    .sort((first, second) => second.score - first.score || first.candidate.id.localeCompare(second.candidate.id))
+    .map(({ candidate }) => candidate);
+}
+
 /** Legal pre-kickoff shape: ten outfield players stay in their own half and
  * the named taker stands on the centre mark. The coordinates share the same
  * 100 × 64 scale as the live broadcast and are mirrored after half-time. */
@@ -9038,12 +9115,40 @@ export function advanceManagedMatch(career: Career) {
       const following = roleGroups[Math.min(step + 1, roleGroups.length - 1)] ?? [];
       const availableReceivers = following.filter((player) => player.id !== passer.id && player.id !== previousPasser?.id);
       const goalReceiver = step === sequenceLength - 2 && plannedScorerId ? players.find((player) => player.id === plannedScorerId && player.id !== passer.id) : undefined;
-      const receiver = type === "pass" && !isFinalAction
-        ? goalReceiver ?? (availableReceivers.length ? availableReceivers[Math.floor(random() * availableReceivers.length)] : undefined)
-        : undefined;
       const passerSlot = playerSlots.get(passer.id) ?? { x: 50, y: 32, role: passer.position };
       const sourceX = step === 0 && !startingBall && !receivedRestart ? passerSlot.x : ballX;
       const sourceY = step === 0 && !startingBall && !receivedRestart ? passerSlot.y : ballY;
+      const counterRoute = phasePlan.onBall === "Direct play"
+        || (step === 0 && (phasePlan.transition === "Counter-attack" || phasePlan.transition === "Release quickly"));
+      const receiverPool = counterRoute
+        ? players.filter((player) => player.id !== passer.id && player.id !== previousPasser?.id && player.position !== "GK")
+        : availableReceivers;
+      const rankedReceivers = rankLivePassCandidates(
+        { x: sourceX, y: sourceY },
+        receiverPool.map((player) => {
+          const slot = playerSlots.get(player.id) ?? { x: 50, y: 32 };
+          return {
+            id: player.id,
+            player,
+            position: player.position,
+            role: player.role,
+            x: slot.x,
+            y: slot.y,
+            instruction: next.individualInstructions?.[player.id]?.instruction,
+            passing: player.attributes?.passing ?? player.overall,
+            vision: player.attributes?.vision ?? player.overall,
+            pace: player.attributes?.pace ?? player.overall,
+          };
+        }),
+        phasePlan,
+        direction,
+        focusLane,
+        step === 0 && phase === "In transition",
+      );
+      const variedReceivers = rankedReceivers.slice(0, Math.min(3, rankedReceivers.length));
+      const receiver = type === "pass" && !isFinalAction
+        ? goalReceiver ?? (variedReceivers.length ? variedReceivers[Math.floor(random() * variedReceivers.length)]?.player : undefined)
+        : undefined;
       const receiverSlot = receiver ? playerSlots.get(receiver.id) ?? { x: 50, y: 32, role: receiver.position } : undefined;
       const receiverInstruction = receiver ? next.individualInstructions?.[receiver.id]?.instruction : undefined;
       const runBehindChance = receiverInstruction === "Run in behind" ? 1
