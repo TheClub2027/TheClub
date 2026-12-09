@@ -104,6 +104,7 @@ import {
   getClubBadgeDesign,
   getMatchFormationPoints,
   getMatchKickoffFormationPoints,
+  assignMatchFormationSlots,
   getMatchShapeReadiness,
   getMatchShapeMetrics,
   getClubArchive,
@@ -1688,14 +1689,15 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
   const homeAttacksRight = !secondHalf;
   const awayAttacksRight = secondHalf;
   const kickoffClubId = live.minute === 0 ? home.id : live.minute === 45 ? away.id : null;
-  const kickerSlotFor = (clubId: string) => {
+  const kickerSlotFor = (formation: string, clubId: string) => {
     if (kickoffClubId !== clubId) return -1;
     const starterIds = live.startingPlayerIdsByClub?.[clubId] ?? [];
-    const striker = starterIds.map((id) => career.players.find((player) => player.id === id)).find((player) => player?.position === "FWD");
-    return striker ? starterIds.indexOf(striker.id) : -1;
+    const starters = starterIds.map((id) => career.players.find((player) => player.id === id)).filter((player): player is NonNullable<typeof player> => Boolean(player));
+    const striker = starters.find((player) => player.position === "FWD");
+    return striker ? assignMatchFormationSlots(formation, starters).get(striker.id) ?? -1 : -1;
   };
   const buildSceneShape = (formation: string, attacksRight: boolean, clubId: string, tactics: typeof homeTactics) => kickoffClubId
-    ? getMatchKickoffFormationPoints(formation, attacksRight, kickerSlotFor(clubId))
+    ? getMatchKickoffFormationPoints(formation, attacksRight, kickerSlotFor(formation, clubId))
     : matchFormationPoints(formation, attacksRight, { phase: shapePhase, defensiveLine: tactics?.defensiveLine, defensiveCompactness: tactics?.defensiveCompactness, attackingWidth: tactics?.attackingWidth, pressingIntensity: tactics?.pressingIntensity });
   const homeShape = buildSceneShape(homeFormation, homeAttacksRight, home.id, homeTactics);
   const awayShape = buildSceneShape(awayFormation, awayAttacksRight, away.id, awayTactics);
@@ -1732,11 +1734,12 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
   const sceneMarkerSignature = `${home.id}:${home.colors[0]}:${homeFormation}:${homeTactics?.style}:${homeTactics?.mentality}:${homeTactics?.pressingIntensity}:${homeTactics?.defensiveLine}:${homeTactics?.attackingWidth}:${homeTactics?.defensiveCompactness}:${shapeSignature(sceneHomeShape)}:${awaySide?.id}:${awaySide?.colors[0]}:${awayFormation}:${awayTactics?.style}:${awayTactics?.mentality}:${awayTactics?.pressingIntensity}:${awayTactics?.defensiveLine}:${awayTactics?.attackingWidth}:${awayTactics?.defensiveCompactness}:${shapeSignature(sceneAwayShape)}:${secondHalf ? "second-half" : "first-half"}:${kickoffClubId ?? "open-play"}:${[...(liveRatings?.home ?? []), ...(liveRatings?.away ?? [])].map((player) => `${player.id}/${player.position}/${player.pace}/${player.role}`).join(":")}`;
   const sceneMarkers = useMemo(() => {
     if (!fixture || !liveRatings || !awaySide) return [];
-    const markersFor = (players: NonNullable<typeof liveRatings>["home"], shape: ReturnType<typeof matchFormationPoints>, tactics: typeof homeTactics, color: string, team: "home" | "away", attacksRight: boolean, clubId: string): MatchSceneMarker[] => {
+    const markersFor = (players: NonNullable<typeof liveRatings>["home"], shape: ReturnType<typeof matchFormationPoints>, formation: string, tactics: typeof homeTactics, color: string, team: "home" | "away", attacksRight: boolean, clubId: string): MatchSceneMarker[] => {
       // The live player list is a Map of starters followed by substitutes.
       // Keep each replacement in the vacated formation slot so the visual XI
       // stays spread across the saved ground after a change.
-      const slots = new Map((live.startingPlayerIdsByClub?.[clubId] ?? []).map((id, index) => [id, index]));
+      const starters = (live.startingPlayerIdsByClub?.[clubId] ?? []).map((id) => career.players.find((player) => player.id === id)).filter((player): player is NonNullable<typeof player> => Boolean(player));
+      const slots = assignMatchFormationSlots(formation, starters);
       const substitutions = clubId === career.clubId
         ? live.plan.substitutions
         : (live.aiSubstitutions ?? []).filter((substitution) => substitution.clubId === clubId);
@@ -1764,7 +1767,7 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
     const awayColor = [awaySide.colors[1], "#f4f2e8", "#d4493f", "#2c73cf", "#e0b943"]
       .filter((color): color is string => Boolean(color))
       .sort((first, second) => distinct(second) - distinct(first))[0] ?? awaySide.colors[0];
-    return [...markersFor(liveRatings.home, sceneHomeShape, homeTactics, home.colors[0], "home", homeAttacksRight, home.id), ...markersFor(liveRatings.away, sceneAwayShape, awayTactics, awayColor, "away", awayAttacksRight, awaySide.id)];
+    return [...markersFor(liveRatings.home, sceneHomeShape, homeFormation, homeTactics, home.colors[0], "home", homeAttacksRight, home.id), ...markersFor(liveRatings.away, sceneAwayShape, awayFormation, awayTactics, awayColor, "away", awayAttacksRight, awaySide.id)];
   }, [sceneMarkerSignature]);
   const isCupMatch = fixture?.competition === "national-cup" || fixture?.competition === "continental-cup";
   const roundFixtures = fixture ? isCupMatch

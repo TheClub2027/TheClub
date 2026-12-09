@@ -1223,6 +1223,39 @@ export function getMatchFormationPoints(formation: string, attacksRight: boolean
   return points;
 }
 
+/**
+ * Assign saved XI players to the slots their playing positions can fill.
+ * Career lineups are stored in selection order, which can differ from the
+ * shape order. Mapping by array index put full-backs into midfield slots and
+ * broke level defensive lines in the match view.
+ */
+export function assignMatchFormationSlots(formation: string, players: Array<{ id: string; position: string }>) {
+  const slotRoles = getMatchFormationPoints(formation, true).map((point) => point.role);
+  const assigned = new Map<string, number>();
+  const usedSlots = new Set<number>();
+  const usedPlayers = new Set<string>();
+
+  for (const role of ["GK", "DEF", "MID", "FWD"]) {
+    const roleSlots = slotRoles.flatMap((slotRole, index) => slotRole === role ? [index] : []);
+    const rolePlayers = players.filter((player) => player.position === role && !usedPlayers.has(player.id));
+    const count = Math.min(roleSlots.length, rolePlayers.length);
+    for (let index = 0; index < count; index += 1) {
+      const player = rolePlayers[index];
+      const slot = roleSlots[index];
+      assigned.set(player.id, slot);
+      usedPlayers.add(player.id);
+      usedSlots.add(slot);
+    }
+  }
+
+  const remainingPlayers = players.filter((player) => !usedPlayers.has(player.id));
+  const remainingSlots = slotRoles.flatMap((_, index) => usedSlots.has(index) ? [] : [index]);
+  for (let index = 0; index < Math.min(remainingPlayers.length, remainingSlots.length); index += 1) {
+    assigned.set(remainingPlayers[index].id, remainingSlots[index]);
+  }
+  return assigned;
+}
+
 /** Legal pre-kickoff shape: ten outfield players stay in their own half and
  * the named taker stands on the centre mark. The coordinates share the same
  * 100 × 64 scale as the live broadcast and are mirrored after half-time. */
@@ -8027,10 +8060,8 @@ function playersOnPitch(career: Career, clubId: string, minute: number, plan: Ma
 }
 
 /** Keep substitutes in the formation slot of the player they replace. */
-function matchFormationSlotIndices(career: Career, clubId: string, players: Player[], plan: MatchdayManagementPlan) {
-  const startingIds = career.activeMatch?.startingPlayerIdsByClub?.[clubId]
-    ?? fixtureXI(career, clubId).map((player) => player.id);
-  const slotByPlayerId = new Map(startingIds.map((id, index) => [id, index]));
+function matchFormationSlotIndices(career: Career, clubId: string, players: Player[], plan: MatchdayManagementPlan, formation: string) {
+  const slotByPlayerId = assignMatchFormationSlots(formation, fixtureXI(career, clubId));
   const substitutions = clubId === career.clubId
     ? plan.substitutions
     : (career.activeMatch?.aiSubstitutions ?? []).filter((item) => item.clubId === clubId);
@@ -8718,7 +8749,7 @@ export function advanceManagedMatch(career: Career) {
     let ballX = startingBall?.x ?? 50;
     let ballY = startingBall?.y ?? 32;
     let formationPoints = getMatchFormationPoints(formation, attacksRight, { ...shapeSettings, phase: "In possession", ballY });
-    const formationSlotIndex = matchFormationSlotIndices(next, club.id, players, plans);
+    const formationSlotIndex = matchFormationSlotIndices(next, club.id, players, plans, formation);
     let playerSlots = new Map(players.map((player, index) => [player.id, formationPoints[formationSlotIndex.get(player.id) ?? index] ?? { x: 50, y: 32, role: player.position }]));
     const opposingClub = defendingClub;
     const oppositionTactics = isAIControlledClub(next, opposingClub.id) ? opposingClub.aiTactics : next;
@@ -8730,7 +8761,7 @@ export function advanceManagedMatch(career: Career) {
       attackingWidth: oppositionTactics?.attackingWidth ?? 50,
       pressingIntensity: oppositionTactics?.pressingIntensity ?? 55,
     });
-    const oppositionSlotIndex = matchFormationSlotIndices(next, defendingClub.id, defendingPlayers, plans);
+    const oppositionSlotIndex = matchFormationSlotIndices(next, defendingClub.id, defendingPlayers, plans, oppositionFormation);
     const opponentXs = defendingPlayers.map((player, index) => oppositionFormationPoints[oppositionSlotIndex.get(player.id) ?? index]?.x ?? (attacksRight ? 78 : 22));
     const oppositionCompactness = Math.max(0, Math.min(100, oppositionTactics?.defensiveCompactness ?? 55));
     const attackingFocus = isAIControlledClub(next, club.id) ? "Middle" : plans.attackingFocus ?? "Middle";

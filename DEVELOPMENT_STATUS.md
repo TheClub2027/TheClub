@@ -1161,3 +1161,9 @@ Verification: `pnpm typecheck` and CRLF-aware `git diff --check` passed. The pro
 The live 3D ball now rests above the pitch plane so ground passes stay visible. Substitutes inherit the exact formation slot they replace in both the engine and stadium view, rather than being appended at midfield. When the stadium camera compresses a group, player nameplates try nearby positions and fall back to non-overlapping shirt numbers. Phone inbox filters and required-response buttons have larger touch targets; job details and the seven-day ribbon stay readable in narrow layouts.
 
 Verification: `pnpm run typecheck` passed after these changes. The work is ready for a Vercel preview build; a visual matchday review on desktop and mobile remains open.
+
+## 9 December continuation — formation-aware saved lineups
+
+Saved starting XIs are now assigned to formation slots by playing role instead of roster selection order. This keeps full-backs and centre-backs on the same defensive line even when a saved XI is shuffled. The same mapping drives the match simulation and stadium renderer, preserves the replaced slot for substitutions, and locates the actual forward at the opening kick-off.
+
+Verification: `pnpm run typecheck` passed; the focused shuffled-XI regression passed. A remote Vercel preview build and laptop/mobile visual review are still required. This fixes slot assignment, not continuous player-by-player match simulation; that larger roadmap item remains open.

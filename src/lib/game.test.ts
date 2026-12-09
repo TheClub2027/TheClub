@@ -146,6 +146,7 @@ import {
   getClubMatchStrength,
   getMatchFormationPoints,
   getMatchKickoffFormationPoints,
+  assignMatchFormationSlots,
   getMatchShapeReadiness,
   getMatchShapeMetrics,
   isOffsideAtPass,
@@ -3123,6 +3124,39 @@ test("kick-off shape obeys the halfway line and centre-circle restriction in eit
     assert.ok(outfield.filter((_, index) => index !== 9).every((point) => attacksRight ? point.x < 50 : point.x > 50), "every non-kicker starts in their own half");
     assert.ok(outfield.filter((_, index) => index !== 9).every((point) => Math.abs(point.x - 50) >= 9.5), "every non-kicker starts outside the centre circle");
   }
+});
+
+test("saved XI selection order cannot break formation lines or the kickoff taker slot", () => {
+  const shuffledXI = [
+    { id: "striker", position: "FWD" },
+    { id: "holding-mid", position: "MID" },
+    { id: "left-back", position: "DEF" },
+    { id: "keeper", position: "GK" },
+    { id: "right-back", position: "DEF" },
+    { id: "right-mid", position: "MID" },
+    { id: "centre-back-one", position: "DEF" },
+    { id: "left-mid", position: "MID" },
+    { id: "centre-back-two", position: "DEF" },
+    { id: "attacking-mid", position: "MID" },
+    { id: "second-mid", position: "MID" },
+  ];
+  const slots = assignMatchFormationSlots("4-2-3-1", shuffledXI);
+  const formation = getMatchFormationPoints("4-2-3-1", true);
+  assert.equal(slots.size, 11, "all starters receive a unique formation slot");
+  assert.equal(new Set(slots.values()).size, 11, "no two starters share a slot");
+  for (const player of shuffledXI) {
+    const slot = slots.get(player.id);
+    assert.notEqual(slot, undefined, `${player.id} has a slot`);
+    assert.equal(formation[slot!].role, player.position, `${player.id} stays in a position-compatible line`);
+  }
+  const defensiveLine = ["left-back", "right-back", "centre-back-one", "centre-back-two"]
+    .map((id) => formation[slots.get(id)!].x);
+  assert.equal(new Set(defensiveLine).size, 1, "left and right backs stay level with both centre-backs");
+
+  const strikerSlot = slots.get("striker")!;
+  const kickoff = getMatchKickoffFormationPoints("4-2-3-1", true, strikerSlot);
+  assert.deepEqual([kickoff[strikerSlot].x, kickoff[strikerSlot].y], [50, 32], "the actual striker starts on the centre mark even when saved XI order is shuffled");
+  assert.ok(kickoff.filter((_, index) => index !== strikerSlot).slice(1).every((point) => point.x < 50), "all other home players stay in their own half at kickoff");
 });
 
 test("offside is decided from the ball, halfway line and second-last opponent in either direction", () => {
