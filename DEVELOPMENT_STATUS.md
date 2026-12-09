@@ -1194,3 +1194,9 @@ Formation slots now consider each player's detailed, attribute-derived roles and
 The press model also uses nearby defenders to support pass-lane pressure. High-press and counter-press instructions gain more cover support than a low-block counter, while turnovers remain uncertain. These changes are merged with the latest preview-branch work.
 
 Verification: `pnpm typecheck`, `pnpm exec tsx scripts/audit-club-names.ts`, and CRLF-aware `git diff --check` passed before the branch merge. No browser visual review has been completed for this increment. Desktop and mobile review of the match centre, club layouts and stadium remains open, as do full player-by-player decisions, duels and event-derived outcomes.
+
+## 9 December continuation — image-led responsive landing page
+
+The first-career landing page now uses the existing stadium broadcast artwork as its hero, with a compact navigation, clear manager/owner entry points and feature cards for stadium building, match tactics, the world and ownership. The landing page can scroll to its feature section, while the club selection flow keeps its separate one-screen layout. The feature grid and hero reflow for phones.
+
+Verification: `pnpm typecheck` and CRLF-aware `git diff --check` passed. The local development server could not be reached from the in-app browser, so a preview browser review remains outstanding; the existing preview still needs a fresh deployment to include this landing page increment.
