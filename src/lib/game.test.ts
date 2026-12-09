@@ -3343,7 +3343,7 @@ test("live tactical changes are saved to the match record and direct attacking p
   const plan = { substitutions: [], secondHalfDirective: "Balanced" as const };
   const opening = startManagedMatch(career, plan, 351702);
   assert.equal(opening.activeMatch?.plan.attackingFocus, "Middle", "older or default plans begin with a central attacking focus");
-  const right = applyLiveMatchTactics(opening, { attackingFocus: "Right", style: "High press", mentality: "Attacking", pressingIntensity: 124, defensiveLine: 72, passingTempo: 65, attackingWidth: 80, defensiveCompactness: 124 });
+  const right = applyLiveMatchTactics(opening, { attackingFocus: "Right", style: "High press", mentality: "Attacking", pressingIntensity: 124, defensiveLine: 72, passingTempo: 65, attackingWidth: 80, defensiveCompactness: 124, tacticalPhasePlan: { onBall: "Quick combinations", transition: "Counter-press", offBall: "High press" } });
   assert.notEqual(right, opening);
   assert.equal(right.activeMatch?.plan.attackingFocus, "Right");
   assert.equal(right.style, "High press");
@@ -3352,10 +3352,12 @@ test("live tactical changes are saved to the match record and direct attacking p
   assert.equal(right.defensiveLine, 72);
   assert.equal(right.defensiveCompactness, 100, "live compactness is bounded to the supported 0–100 range");
   assert.ok(right.activeMatch?.events.some((event) => event.type === "tactical-change" && event.description.includes("right channel")));
+  assert.ok(right.activeMatch?.events.some((event) => event.type === "tactical-change" && event.description.includes("on-ball quick combinations") && event.description.includes("off-ball high press")), "the match record stores changes to each tactical phase");
 
   const left = applyLiveMatchTactics(opening, { attackingFocus: "Left" });
   const rightAdvanced = advanceManagedMatch(right);
   const leftAdvanced = advanceManagedMatch(left);
+  assert.ok(rightAdvanced.activeMatch?.playSequence.some((action) => action.clubId === career.clubId && action.description.includes("combines quickly with")), "the active match attempts the chosen on-ball instruction in its next passage");
   const meanLane = (actions: LiveMatchAction[]) => {
     const userActions = actions.filter((action) => action.clubId === career.clubId && action.type !== "shot");
     return userActions.reduce((sum, action) => sum + action.targetY, 0) / Math.max(1, userActions.length);
