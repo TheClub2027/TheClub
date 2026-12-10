@@ -130,6 +130,7 @@ import {
   getMatchdaySubstitutionOptions,
   getSubstitutionMatchPowerChange,
   getLiveMatchFatiguePowerAdjustment,
+  getTacticalPressingWorkload,
   getLiveMatchSubstitutionOptions,
   MATCH_PREPARATION_PLANS,
   getClubFacilityUpgradeCost,
@@ -3466,8 +3467,17 @@ test("live match strength responds to stamina, pressing load and a fresh planned
   balanced.style = "Possession";
   balanced.pressingIntensity = 50;
   balanced.passingTempo = 50;
+  balanced.tacticalPhasePlan = { onBall: "Patient build-up", transition: "Regroup", offBall: "Mid block" };
   const balancedAdjustment = getLiveMatchFatiguePowerAdjustment(balanced, career.clubId, 75, noChanges, "Possession");
   assert.ok(tiredStarterAdjustment < balancedAdjustment, "a high press and fast tempo create a larger fatigue cost than balanced possession");
+
+  const explicitPress = structuredClone(balanced);
+  explicitPress.tacticalPhasePlan!.offBall = "High press";
+  const explicitPressAdjustment = getLiveMatchFatiguePowerAdjustment(explicitPress, career.clubId, 75, noChanges, "Possession");
+  assert.ok(explicitPressAdjustment < balancedAdjustment, "an explicit high press instruction increases live fatigue even with a possession style");
+  assert.equal(getTacticalPressingWorkload("Possession", balanced.tacticalPhasePlan), 0);
+  assert.equal(getTacticalPressingWorkload("Possession", { offBall: "Press on goal kicks", transition: "Counter-press" }), 0.7);
+  assert.equal(getTacticalPressingWorkload("Possession", { offBall: "High press", transition: "Counter-press" }), 1.4);
 });
 
 test("touchline shouts produce personality-specific morale and rapport responses", () => {

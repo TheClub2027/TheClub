@@ -8,6 +8,14 @@ export const LIVE_MATCH_SEQUENCE_SECONDS = 15;
 export const LIVE_MATCH_ACTION_SECONDS = LIVE_MATCH_SEQUENCE_SECONDS - 0.6;
 export type LiveSimulationPlaybackClock = { actionSignature: string; elapsed: number; remainder: number };
 
+/** Scale a render-frame delta only while the match or a replay is running. */
+export function getLiveSimulationFrameDelta(frameDelta: number, matchSpeed: number, isPlaying: boolean) {
+  if (!isPlaying) return 0;
+  const boundedFrameDelta = clamp(frameDelta, 0, 0.1);
+  const boundedSpeed = clamp(matchSpeed, 1, 16);
+  return boundedFrameDelta * boundedSpeed;
+}
+
 /** Keep the current highlight time when tactics or layout change mid-action. */
 export function resumeLiveSimulationPlaybackClock(
   previous: LiveSimulationPlaybackClock | null,

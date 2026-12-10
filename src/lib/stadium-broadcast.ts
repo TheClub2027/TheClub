@@ -205,6 +205,11 @@ export function getBroadcastPlayerMotion(
   const phaseOffset = Math.sin(player.phase + progress * Math.PI * 1.5);
   let desired = base;
 
+  // Keep the opening shape legal until the ball is actually played. Applying
+  // the usual pressing and support movement during the kick animation sent
+  // both teams toward the centre spot before the receiver had the ball.
+  if (action.type === "kickoff" && progress < LIVE_ACTION_RELEASE_PROGRESS) return base;
+
   if (isRestart) {
     if (player.position === "GK") {
       const ownGoalSide = player.attacksRight ? -1 : 1;

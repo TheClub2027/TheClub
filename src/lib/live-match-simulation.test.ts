@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   LIVE_SIMULATION_STEP_SECONDS,
   createLiveSimulationState,
+  getLiveSimulationFrameDelta,
   resumeLiveSimulationPlaybackClock,
   stepLiveSimulation,
 } from "./live-match-simulation";
@@ -40,6 +41,17 @@ const passAction: BroadcastActionMotion = {
   targetY: 22,
 };
 
+test("live match playback respects pause and scales only active frames", () => {
+  assert.equal(getLiveSimulationFrameDelta(0.05, 4, false), 0,
+    "pausing the manager's match freezes the visual simulation");
+  assert.equal(getLiveSimulationFrameDelta(0.05, 1, true), 0.05,
+    "normal playback consumes the current frame delta");
+  assert.equal(getLiveSimulationFrameDelta(0.05, 4, true), 0.2,
+    "higher playback speeds scale the active simulation");
+  assert.equal(getLiveSimulationFrameDelta(1, 20, true), 1.6,
+    "a slow render frame and invalid speed are bounded before advancing physics");
+});
+
 test("live tactical edits and responsive layout changes keep the current playhead", () => {
   const current = { actionSignature: "passage-1", elapsed: 6.425, remainder: 0.0125 };
   assert.deepEqual(resumeLiveSimulationPlaybackClock(current, "passage-1"), current,
@@ -65,6 +77,56 @@ test("fixed-step match movement is deterministic for the same saved action", () 
   assert.deepEqual(first, second);
   assert.equal(Object.keys(first.players).length, 22);
   assert.equal(first.possessionPlayerId, passAction.targetPlayerId);
+});
+
+test("both teams hold their kickoff shape until the ball is released", () => {
+  const teamSlots = [
+    { x: -43, z: 0 },
+    { x: -22, z: -21 }, { x: -22, z: -7 }, { x: -22, z: 7 }, { x: -22, z: 21 },
+    { x: -7, z: -13 }, { x: -7, z: 0 }, { x: -7, z: 13 },
+    { x: 14, z: -13 }, { x: 14, z: 13 }, { x: 0, z: 0 },
+  ];
+  const players = makePlayers().map((player, index) => {
+    const teamIndex = index % 11;
+    const slot = teamSlots[teamIndex];
+    const attacksRight = player.clubId === "home";
+    return {
+      ...player,
+      attacksRight,
+      // Only the home-side striker is on the centre mark; the other striker
+      // waits in their own half until the ball is released.
+      baseX: attacksRight ? slot.x : teamIndex === 10 ? 10.1 : -slot.x,
+      baseZ: slot.z,
+    };
+  });
+  const kickoff: BroadcastActionMotion = {
+    ...passAction,
+    id: "fixture-kickoff-shape",
+    type: "kickoff",
+    playerId: "player-10",
+    targetPlayerId: "player-6",
+    x: 50,
+    y: 32,
+    targetX: 44,
+    targetY: 32,
+  };
+  let state = createLiveSimulationState(players, { x: 50, y: 32 });
+
+  for (let tick = 0; tick < 80; tick += 1) {
+    state = stepLiveSimulation(state, players, kickoff, 0.2, LIVE_SIMULATION_STEP_SECONDS);
+  }
+
+  for (const player of players) {
+    const current = state.players[player.id];
+    assert.ok(Math.abs(current.x - player.baseX) < 0.01, `${player.id} left their starting half before the kick`);
+    assert.ok(Math.abs(current.z - player.baseZ) < 0.01, `${player.id} left their starting lane before the kick`);
+  }
+  assert.ok(Math.hypot(state.ball.x, state.ball.z) < 0.01, "the ball stays on the centre mark until contact");
+
+  for (let tick = 0; tick < 40; tick += 1) {
+    state = stepLiveSimulation(state, players, kickoff, 0.6, LIVE_SIMULATION_STEP_SECONDS);
+  }
+  assert.ok(state.ball.x < -0.1, "the ball travels to the receiver after the taker plays it");
 });
 
 test("players and ball remain inside the playing area through long movement", () => {

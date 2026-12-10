@@ -13,7 +13,7 @@ import type { Draft } from "./stadium-architect";
 import { addStadiumContext } from "./stadium-context";
 import type { LiveMatchAction, TacticalPhasePlan } from "@/lib/game";
 import { getBroadcastFacingAngle, getBroadcastPlayerPose, getStadiumBroadcastFrame } from "@/lib/stadium-broadcast";
-import { LIVE_MATCH_ACTION_SECONDS, LIVE_MATCH_SEQUENCE_SECONDS, LIVE_SIMULATION_STEP_SECONDS, createLiveSimulationState, interpolateLiveSimulation, resumeLiveSimulationPlaybackClock, stepLiveSimulation } from "@/lib/live-match-simulation";
+import { LIVE_MATCH_ACTION_SECONDS, LIVE_MATCH_SEQUENCE_SECONDS, LIVE_SIMULATION_STEP_SECONDS, createLiveSimulationState, getLiveSimulationFrameDelta, interpolateLiveSimulation, resumeLiveSimulationPlaybackClock, stepLiveSimulation } from "@/lib/live-match-simulation";
 import type { LiveSimulationPlaybackClock, LiveSimulationPlayer, LiveSimulationState } from "@/lib/live-match-simulation";
 
 export type MatchSceneMarker = { id: string; clubId: string; team: "home" | "away"; attacksRight: boolean; position: Position; role?: string; formationRole?: string; pace?: number; stamina?: number; condition?: number; style?: "Possession" | "High press" | "Counter attack"; mentality?: "Attacking" | "Balanced" | "Cautious"; pressingIntensity?: number; defensiveLine?: number; passingTempo?: number; tacticalPhasePlan?: TacticalPhasePlan; attackingWidth?: number; defensiveCompactness?: number; x: number; z: number; color: string; number: number; name: string };
@@ -596,7 +596,7 @@ function playerNameTexture(name: string, teamColor = "#e8edf4") {
   return texture;
 }
 
-export default function StadiumScene({ club, draft, selectedStand, onSelectStand, placementFacility, onPlaceFacility, mode = "facilities", matchMinute = 0, matchSpeed = 1, matchPlayers = [], matchActions = [], crowdFill = 0.8 }: Props) {
+export default function StadiumScene({ club, draft, selectedStand, onSelectStand, placementFacility, onPlaceFacility, mode = "facilities", matchMinute = 0, matchSpeed = 1, matchPlaying = false, matchPlayers = [], matchActions = [], crowdFill = 0.8 }: Props) {
   const stageRef = useRef<HTMLDivElement>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
   const cameraPositionRef = useRef<[number, number, number] | null>(null);
@@ -615,6 +615,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
   const placeFacilityRef = useRef(onPlaceFacility);
   const matchActionsRef = useRef(matchActions);
   const matchSpeedRef = useRef(matchSpeed);
+  const matchPlayingRef = useRef(matchPlaying);
   const sequenceStartedAtRef = useRef(0);
   const latestMatchSimulationRef = useRef<LiveSimulationState | null>(null);
   const playbackClockRef = useRef<LiveSimulationPlaybackClock | null>(null);
@@ -625,6 +626,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
   placeFacilityRef.current = onPlaceFacility;
   matchActionsRef.current = matchActions;
   matchSpeedRef.current = matchSpeed;
+  matchPlayingRef.current = matchPlaying;
 
   useEffect(() => {
     sequenceStartedAtRef.current = performance.now();
@@ -2693,7 +2695,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           latestMatchSimulationRef.current = liveSimulation;
           previousLiveSimulation = liveSimulation;
         }
-        simulationRemainder += frameDelta * Math.max(1, Math.min(16, matchSpeedRef.current));
+        simulationRemainder += getLiveSimulationFrameDelta(frameDelta, matchSpeedRef.current, matchPlayingRef.current);
         while (simulationRemainder >= LIVE_SIMULATION_STEP_SECONDS) {
           simulationRemainder -= LIVE_SIMULATION_STEP_SECONDS;
           simulationElapsed += LIVE_SIMULATION_STEP_SECONDS;

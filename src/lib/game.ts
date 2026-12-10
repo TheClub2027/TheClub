@@ -206,6 +206,16 @@ export function normalizeTacticalPhasePlan(plan?: Partial<TacticalPhasePlan> | n
   };
 }
 
+/** Relative physical workload from the team's out-of-possession and transition press. */
+export function getTacticalPressingWorkload(style: FootballStyle | string | undefined, plan?: Partial<TacticalPhasePlan> | null) {
+  const phases = normalizeTacticalPhasePlan(plan);
+  const basePress = style === "High press" || phases.offBall === "High press"
+    ? 1
+    : phases.offBall === "Press on goal kicks" ? 0.3 : 0;
+  const counterPressWork = phases.transition === "Counter-press" ? 0.4 : 0;
+  return Math.min(1.4, basePress + counterPressWork);
+}
+
 export function getTacticalPressInterceptionChance(settings: {
   plan: TacticalPhasePlan;
   pressingIntensity: number;
@@ -7968,7 +7978,8 @@ function getMatchFatigueLoad(career: Career, clubId: string, styleOverride?: Foo
   const style = styleOverride ?? (managed ? safeFootballStyle(career.style) : club.aiTactics?.style ?? club.dna?.tacticalIdentity ?? "Possession");
   const pressing = managed ? career.pressingIntensity ?? 55 : club.aiTactics?.pressingIntensity ?? 55;
   const tempo = managed ? career.passingTempo ?? 55 : club.aiTactics?.passingTempo ?? 55;
-  const styleLoad = style === "High press" ? 0.12 : style === "Counter attack" ? -0.04 : 0;
+  const phasePlan = managed ? career.tacticalPhasePlan : club.aiTactics?.tacticalPhasePlan;
+  const styleLoad = (style === "Counter attack" ? -0.04 : 0) + getTacticalPressingWorkload(style, phasePlan) * 0.12;
   return Math.max(0.75, Math.min(1.45, 1 + (pressing - 50) * 0.0035 + (tempo - 50) * 0.0015 + styleLoad));
 }
 
@@ -9867,8 +9878,10 @@ function simulateFixtureDetails(career: Career, fixture: Fixture, seed: number, 
       if (minutes <= 0) continue;
       const teamStyle = isAIControlledClub(career, teamId) ? club.aiTactics?.style ?? club.dna?.tacticalIdentity ?? "Possession" : career.style;
       const pressIntensity = isAIControlledClub(career, teamId) ? club.aiTactics?.pressingIntensity ?? 55 : career.pressingIntensity ?? 55;
+      const tacticalPhasePlan = isAIControlledClub(career, teamId) ? club.aiTactics?.tacticalPhasePlan : career.tacticalPhasePlan;
+      const pressingWorkload = getTacticalPressingWorkload(teamStyle, tacticalPhasePlan);
       const stamina = Math.max(0, Math.min(100, player.attributes?.stamina ?? 55));
-      const matchLoad = (minutes / 90) * (20 + (teamStyle === "High press" ? pressIntensity * 0.045 : 0)) * (1.08 - stamina * 0.0016);
+      const matchLoad = (minutes / 90) * (20 + pressIntensity * 0.045 * pressingWorkload) * (1.08 - stamina * 0.0016);
       player.condition = Math.max(0, Math.min(100, (player.condition ?? 100) - matchLoad));
       updatePlayerRecord(player, club.id, club.name, club.country, career.season, {
         appearances: 1,
