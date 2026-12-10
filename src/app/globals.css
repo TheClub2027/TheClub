@@ -15679,3 +15679,37 @@ body { background: #07111e; }
    at a fixed screen size on every row. */
 .stadium-match-name-layer > span { transform: translate(-50%, -50%) scale(var(--match-marker-scale, 1)) !important; transform-origin: center; }
 .stadium-match-name-layer > span[data-label-crowded="true"] { transform: translate(-50%, -50%) scale(var(--match-marker-scale, 1)) !important; }
+
+/* The mobile drawer must overlay the page instead of leaving a translated,
+   empty sidebar column beside every screen. */
+@media (max-width: 760px) {
+  .app-shell:not(.app-shell-stadium) { display: flex !important; width: 100%; min-width: 0; }
+  .sidebar {
+    position: fixed !important;
+    inset: 0 auto 0 0 !important;
+    z-index: 30 !important;
+    width: min(290px, 85vw) !important;
+    height: 100dvh !important;
+    min-height: 100dvh !important;
+    flex: 0 0 auto !important;
+    transform: translateX(-105%) !important;
+  }
+  .sidebar.sidebar-open { transform: translateX(0) !important; }
+  .main-shell:not(.main-shell-stadium) { flex: 1 1 auto; width: 100%; min-width: 0; margin: 0; }
+  .app-shell-stadium { display: flex !important; width: 100%; min-width: 0; }
+  .app-shell-stadium > .main-shell-stadium { flex: 1 1 auto; width: 100%; min-width: 0; margin: 0; }
+  .content-area-stadium { width: 100%; min-width: 0; min-height: 0; overflow: visible !important; }
+  .club-facilities-screen { width: 100%; height: auto !important; min-height: 0 !important; }
+  .stadium-layout-rich {
+    width: 100%;
+    height: auto !important;
+    min-height: 0 !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: minmax(380px, 62vh) auto !important;
+  }
+  .stadium-layout-rich > .stadium-preview-panel { width: 100%; height: auto !important; min-height: 380px !important; }
+  .stadium-layout-rich > .architect-controls { height: auto !important; min-height: 0 !important; grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: auto auto; overflow: visible !important; }
+  .stadium-layout-rich .architect-control-content,
+  .stadium-layout-rich .architect-tool-section.is-active { height: auto !important; min-height: 0 !important; max-height: none !important; overflow: visible !important; }
+  .mobile-scrim { z-index: 29 !important; }
+}
