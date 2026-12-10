@@ -1,5 +1,41 @@
 # The Club — Development Status
 
+## 10 December continuation — ball-side decisions and long-ball intent
+
+When a live passage inherits the ball from the previous play, its first carrier is now the nearest available outfield player instead of a random player from a role group. Lofted long passes now require a direct-play, switch-play or counter-attack instruction, so ordinary circulation stays low rather than receiving a random aerial arc. This improves how actions connect; it is still a highlight-driven simulation, not continuous player-level AI.
+
+Verification: `pnpm typecheck` and CRLF-aware `git diff --check` pass. The supplied MOV could not be played through the available media path, so comparison against its exact motion and laptop/mobile visual acceptance remain open.
+
+## 10 December continuation — connected defensive line
+
+While a team is out of possession, its defenders now share a coordinated line depth instead of independently following slightly different ball-chasing targets. The designated presser can still step out, and a defender selected to intercept a pass is still free to attack the lane. This reduces stretched back-four movement while preserving the intended press and interception behavior.
+
+Verification: all 14 live-match simulation tests pass, including the new back-four depth regression and existing interception, pressing, counter-block and goalkeeper cases. `pnpm typecheck` passes. The Football Manager recording could not be opened through the permitted media path, so this increment has code-level verification only; visual parity and mobile match acceptance remain open.
+
+## 10 December continuation — visible pass interceptions
+
+An intercepted live pass now names the defender who reads it. The broadcast moves that defender into the passing lane, then the ball reaches their feet and possession changes before their counter-carry begins. Normal completed passes keep their softer receiving touch. This makes the interception legible in the live scene; it does not make turnovers guaranteed or complete the player-level match engine.
+
+Verification: all 33 focused stadium-broadcast and live-simulation tests pass, including interception control and tactical movement; the seeded half-time save/resume match regression passes; `pnpm typecheck` and CRLF-aware `git diff --check` pass. The supplied MOV remains unavailable for playback here, and laptop/mobile visual acceptance remains open.
+
+## 10 December continuation — formation selection and continental calendar coverage
+
+New-career XI selection now prefers an available natural-position player for each formation slot before using a player out of position. This prevents a nominal 4-3-3 from starting with too few defenders simply because forwards had higher selection ratings. The continental calendar regression now resolves opening contract reviews and the fixture briefing before checking that the user receives the knockout match; mandatory inbox actions still block progression until answered.
+
+Verification: the new-career formation case, detailed broadcast-role mapping, and continental calendar case pass (3 targeted tests); all 32 focused live-match and stadium-broadcast tests pass; `pnpm typecheck` passes. The supplied MOV still could not be played in this environment, so this is code and test verification rather than visual acceptance against that clip. Laptop/mobile review and high-fidelity match animation remain open.
+
+## 10 December continuation — articulated match players
+
+Replaced the rigid capsule figures with layered club-kit models: shaped shirts, shorts, skin-tone arms and heads, socks, cuffs and boots. The rigs now counter-swing arms and legs, flex knees, lean slightly into runs, follow through on strikes, raise arms for throw-ins and brace to receive passes. Their roots stay at pitch level, including between live actions. This is a procedural improvement, not motion-captured animation or Football Manager-level visual fidelity; detailed locomotion, collisions and match footage review remain open.
+
+Verification: all 32 focused stadium-broadcast and live-simulation tests pass; `pnpm typecheck` passes. A local rendered preview could not be reached because the sandbox blocked localhost sockets, so laptop/mobile visual acceptance is still outstanding. No deployment was made in this iteration.
+
+## 10 December continuation — role-aware movement in the live match
+
+The match broadcast now carries each formation slot's specific role into movement: full-backs offer wider overlaps, centre-backs hold a safer line, holding midfielders advance less, and attacking midfielders, wingers and strikers make more forward runs. Roles mirror for teams attacking opposite goals and are retained at kick-off. This adds clearer movement responsibilities, but it does not yet provide continuous footballer-level AI or guarantee successful execution of every tactical instruction.
+
+Verification: all 18 stadium-broadcast movement tests pass, the formation-role regression passes, all 12 live-simulation tests pass (including full-back/centre-back movement through the simulation step), and `pnpm typecheck` passes. The optimized build compiled and passed TypeScript, but prerendering stopped on a Windows `EPERM` while writing into both the shared and isolated Next output. A temporary-copy build could not reuse the installed packages because the sandbox denied a junction and package downloads are unavailable. The build is therefore not cleared for preview release. Laptop/mobile visual acceptance, complete match realism and visual fidelity to the supplied reference remain open.
+
 ## 9 December continuation — tactical intent in live movement
 
 The live movement now responds more distinctly to every current on-ball instruction, off-ball shape and transition choice. Patient build-up offers nearer passing support; direct play and flank/switch instructions alter forward runs and lanes. A high press sends the front line toward the carrier, while a low block and deep defensive line retreat the back line, keep forwards higher as counter outlets and leave more space before engaging. Regroup, hold shape, counter-press, counter-attack, release quickly and secure possession each shape movement differently on both sides of a turnover. These are attempts: player skill, opponent pressure and match events still determine whether the plan works.

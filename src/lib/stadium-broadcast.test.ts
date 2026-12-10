@@ -1,11 +1,35 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getBroadcastActionContact, getBroadcastFacingAngle, getBroadcastPlayerMotion, getStadiumBroadcastFrame } from "./stadium-broadcast";
+import { getBroadcastActionContact, getBroadcastFacingAngle, getBroadcastPlayerMotion, getBroadcastPlayerPose, getStadiumBroadcastFrame } from "./stadium-broadcast";
 
 test("broadcast player contact peaks as the ball is struck", () => {
   assert.equal(getBroadcastActionContact(0.1), 0, "the player is not in contact before the wind-up");
   assert.ok(getBroadcastActionContact(0.33) > 0.99, "the kicking motion peaks at the moment of contact");
   assert.equal(getBroadcastActionContact(0.6), 0, "the kicking motion returns to neutral after the follow-through");
+});
+
+test("broadcast body poses coordinate the running stride and opposing arm swing", () => {
+  const still = getBroadcastPlayerPose({ elapsed: 1, phase: 0.5, speed: 0 });
+  const running = getBroadcastPlayerPose({ elapsed: 1, phase: 0.5, speed: 5 });
+
+  assert.ok(Math.abs(still.leftLegSwing) < 0.0001, "a stationary player does not cycle through an artificial run");
+  assert.ok(running.leftLegSwing * running.leftArmSwing < 0,
+    "each arm counter-swings against the leg on the same side");
+  assert.ok(running.rightLegSwing * running.rightArmSwing < 0);
+  assert.ok(Math.abs(running.torsoLean) <= 0.14, "the running lean stays subtle and never lifts the player's feet");
+  assert.ok(running.leftKneeFlex >= 0 && running.rightKneeFlex >= 0);
+});
+
+test("broadcast player poses distinguish a strike, a throw-in and receiving a pass", () => {
+  const kick = getBroadcastPlayerPose({ elapsed: 1, phase: 0.5, speed: 0, isTaker: true, actionType: "shot", actionProgress: 0.34 });
+  const throwIn = getBroadcastPlayerPose({ elapsed: 1, phase: 0.5, speed: 0, isTaker: true, actionType: "throw-in", actionProgress: 0.34 });
+  const receive = getBroadcastPlayerPose({ elapsed: 1, phase: 0.5, speed: 0, isReceiver: true, actionType: "pass", actionProgress: 0.85 });
+
+  assert.ok(kick.kickFollowThrough > 1, "a shot has a visible follow-through at contact");
+  assert.equal(kick.throwInReach, 0, "a kick does not raise the arms overhead");
+  assert.ok(throwIn.throwInReach > 0.97, "the thrower raises both arms at the release beat");
+  assert.equal(throwIn.kickFollowThrough, 0, "a throw-in does not trigger a kicking animation");
+  assert.ok(receive.receivingBrace > 0, "the receiver bends to cushion the arriving pass");
 });
 
 test("broadcast players face the ball when defending and scale their run facing with movement", () => {
@@ -81,6 +105,26 @@ test("broadcast player motion gives the ball carrier, support runners and defens
 
   const settled = getBroadcastPlayerMotion({ id: "runner", clubId: "home", position: "FWD", attacksRight: true, baseX: 23, baseZ: -10, phase: 1.4 }, action, 0.55, 1);
   assert.deepEqual(settled, { x: 23, z: -10 }, "players recover their formation anchors when a passage ends");
+});
+
+test("broadcast movement gives full-backs and centre-backs different jobs in possession", () => {
+  const action = { clubId: "home", playerId: "carrier", targetPlayerId: "runner", type: "pass" as const, x: 40, y: 20, targetX: 50, targetY: 20 };
+  const base = {
+    clubId: "home",
+    position: "DEF" as const,
+    attacksRight: true,
+    baseX: -12,
+    baseZ: -15,
+    phase: 0.8,
+    style: "Possession" as const,
+    attackingWidth: 80,
+    tacticalPhasePlan: { onBall: "Overload the flanks" as const, offBall: "Mid block" as const, transition: "Secure possession" as const },
+  };
+  const fullBack = getBroadcastPlayerMotion({ ...base, id: "left-back", formationRole: "DL" }, action, 0.7, 0, "attacking");
+  const centreBack = getBroadcastPlayerMotion({ ...base, id: "centre-back", formationRole: "DC" }, action, 0.7, 0, "attacking");
+
+  assert.ok(fullBack.x > centreBack.x + 0.3, "the full-back offers an overlap while the centre-back provides safer cover");
+  assert.ok(Math.abs(fullBack.z) > Math.abs(centreBack.z) + 1, "the full-back holds the wide lane instead of joining the central crowd");
 });
 
 test("broadcast movement reflects the selected defensive style and tactical line", () => {

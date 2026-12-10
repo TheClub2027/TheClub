@@ -140,6 +140,38 @@ test("a short open-play pass stays on the turf and is controlled by its receiver
   assert.ok(distanceToFoot < 1.2, `the received ball is ${distanceToFoot.toFixed(2)} metres from the receiver's feet`);
 });
 
+test("an intercepted pass reaches the defender who wins possession", () => {
+  const players = makePlayers().map((player) => player.id === "player-15"
+    ? { ...player, baseX: (65 - 50) * 1.05, baseZ: (20 - 32) * 1.0625 }
+    : player.clubId === "away"
+      ? {
+      ...player,
+      tacticalPhasePlan: { onBall: "Patient build-up" as const, offBall: "Low block" as const, transition: "Counter-attack" as const },
+      }
+      : player);
+  const interception: BroadcastActionMotion = {
+    ...passAction,
+    id: "fixture-pass-intercepted",
+    targetPlayerId: "player-15",
+    targetX: 58,
+    targetY: 25,
+  };
+  let state = createLiveSimulationState(players, { x: interception.x, y: interception.y });
+  for (let frame = 1; frame <= 80; frame += 1) {
+    state = stepLiveSimulation(state, players, interception, frame / 80, LIVE_SIMULATION_STEP_SECONDS);
+  }
+
+  const interceptor = state.players["player-15"];
+  assert.equal(state.possessionPlayerId, "player-15");
+  assert.equal(state.possessionClubId, "away", "an interception transfers possession to the defending club");
+  assert.equal(state.ball.y, 0.34, "the interception ends with a controlled ball on the turf");
+  const interceptionPoint = { x: (interception.targetX - 50) * 1.05, z: (interception.targetY - 32) * 1.0625 };
+  const distanceToLane = Math.hypot(interceptor.x - interceptionPoint.x, interceptor.z - interceptionPoint.z);
+  assert.ok(distanceToLane < 4, `the named defender meets the pass in the lane (${distanceToLane.toFixed(2)}m away)`);
+  const distanceToFoot = Math.hypot(state.ball.x - (interceptor.x - 0.28), state.ball.z - interceptor.z);
+  assert.ok(distanceToFoot < 1.2, `the intercepted ball is ${distanceToFoot.toFixed(2)} metres from the defender's feet`);
+});
+
 test("passes wait at the taker's foot until the animated strike, then release toward the receiver", () => {
   const players = makePlayers();
   let state = createLiveSimulationState(players, { x: passAction.x, y: passAction.y });
@@ -193,6 +225,74 @@ test("the live press sends a first wave while a low-block counter team protects 
   const pressingBackLineMean = pressingBackFour.reduce((total, player) => total + pressing.state.players[player.id].x, 0) / pressingBackFour.length;
   assert.ok(counterBackLineMean > pressingBackLineMean,
     "the counter side holds a deeper back line while leaving its forwards available for the break");
+});
+
+test("the defending back four move together instead of splitting into uneven depths", () => {
+  const players = makePlayers().map((player) => {
+    if (player.clubId !== "away" || player.position !== "DEF") return player;
+    const defenderIndex = Number(player.id.slice("player-".length)) - 12;
+    return {
+      ...player,
+      baseX: 8,
+      baseZ: [-19, -6, 6, 19][defenderIndex],
+      defensiveLine: 36,
+      tacticalPhasePlan: { onBall: "Patient build-up" as const, offBall: "High press" as const, transition: "Regroup" as const },
+    };
+  });
+  const attack: BroadcastActionMotion = {
+    ...passAction,
+    id: "fixture-line-shape",
+    x: 50,
+    y: 30,
+    targetX: 66,
+    targetY: 28,
+  };
+  let state = createLiveSimulationState(players, { x: attack.x, y: attack.y });
+  for (let frame = 1; frame <= 80; frame += 1) {
+    state = stepLiveSimulation(state, players, attack, frame / 80, LIVE_SIMULATION_STEP_SECONDS);
+  }
+
+  const backFour = players.filter((player) => player.clubId === "away" && player.position === "DEF");
+  const depths = backFour.map((player) => state.players[player.id].x);
+  const depthSpread = Math.max(...depths) - Math.min(...depths);
+  assert.ok(depthSpread <= 2.8, `the defensive line split by ${depthSpread.toFixed(2)} metres`);
+});
+
+test("live simulation carries formation roles into full-back and centre-back movement", () => {
+  const run = (formationRole: "DL" | "DC") => {
+    const players = makePlayers().map((player) => player.id === "player-2"
+      ? {
+        ...player,
+        position: "DEF" as const,
+        formationRole,
+        baseX: -24,
+        baseZ: -19,
+        attackingWidth: 80,
+        tacticalPhasePlan: { onBall: "Overload the flanks" as const, offBall: "Mid block" as const, transition: "Secure possession" as const },
+      }
+      : player);
+    const action: BroadcastActionMotion = {
+      id: `role-aware-${formationRole}`,
+      clubId: "home",
+      playerId: "player-5",
+      targetPlayerId: "player-8",
+      type: "pass",
+      x: 43,
+      y: 20,
+      targetX: 57,
+      targetY: 15,
+    };
+    let state = createLiveSimulationState(players);
+    for (let frame = 1; frame <= 70; frame += 1) {
+      state = stepLiveSimulation(state, players, action, frame / 70, LIVE_SIMULATION_STEP_SECONDS);
+    }
+    return state.players["player-2"];
+  };
+
+  const fullBack = run("DL");
+  const centreBack = run("DC");
+  assert.ok(fullBack.x > centreBack.x + 0.3, "the full-back advances beyond the covering centre-back in live simulation");
+  assert.ok(Math.abs(fullBack.z) > Math.abs(centreBack.z) + 1, "the full-back holds the wide channel while the centre-back stays central");
 });
 
 test("high-press cover moves to screen the live passing route", () => {

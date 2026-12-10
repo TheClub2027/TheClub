@@ -120,6 +120,7 @@ import {
   markManagerInboxRead,
   setManagerInboxDelegation,
   respondToPressConference,
+  resolveContractReview,
   resolveClubTransferBid,
   makeManagerPromise,
   requestManagerLeave,
@@ -1457,6 +1458,13 @@ test("club names and badge labels stay readable across the world and old careers
   assert.ok(CLUB_OPTIONS.every((club) => !/\d/.test(club.name)), "club names must not expose database numbers");
   assert.ok(CLUB_OPTIONS.every((club) => !/\d/.test(club.shortName)), "badge labels must not expose database numbers");
   assert.ok(CLUB_OPTIONS.every((club) => !/\b(?:of|the|and|on|upon|in|at|by|to|under|over|de|del|la|le|el)$/i.test(club.shortName)), "badge labels must not end on a clipped place-name connector");
+  const nameCounts = new Map<string, number>();
+  for (const club of CLUB_OPTIONS) {
+    const key = club.name.normalize("NFKD").replace(/[^\p{L}\p{N}]/gu, "").toLocaleLowerCase("en");
+    nameCounts.set(key, (nameCounts.get(key) ?? 0) + 1);
+  }
+  const duplicateNames = [...nameCounts].filter(([, count]) => count > 1).map(([name]) => name);
+  assert.deepEqual(duplicateNames, [], `clubs in the worldwide directory need distinct display names: ${duplicateNames.slice(0, 20).join(", ")}`);
 
   const retiredIndustrialLabels = /\b(?:Clayworks|Windmill|Forges|Engine Works|Lace|Loom|Promenade)\b/i;
   assert.ok(ENGLISH_CLUB_SEEDS.every((club) => !retiredIndustrialLabels.test(club.name)), "seeded English club names should not use the old random industrial labels");
@@ -3175,6 +3183,19 @@ test("offside is decided from the ball, halfway line and second-last opponent in
   assert.equal(isOffsideAtPass(38, 45, [82, 42, 66], false), true, "the same law is mirrored when attacking toward the left goal");
 });
 
+test("broadcast formation points identify the role each player should occupy", () => {
+  const home433 = getMatchFormationPoints("4-3-3", true).map((point) => point.slotRole);
+  const away433 = getMatchFormationPoints("4-3-3", false).map((point) => point.slotRole);
+  const home4231 = getMatchFormationPoints("4-2-3-1", true).map((point) => point.slotRole);
+
+  assert.deepEqual(home433, ["GK", "DL", "DC", "DC", "DR", "CM", "CDM", "CM", "LW", "ST", "RW"],
+    "the broadcast marks full-backs, centre-backs, the holding midfielder, wide forwards and striker separately");
+  assert.deepEqual(away433, ["GK", "DR", "DC", "DC", "DL", "CM", "CDM", "CM", "RW", "ST", "LW"],
+    "wide roles mirror correctly when the team attacks the opposite goal");
+  assert.deepEqual(home4231.slice(5), ["CDM", "CM", "LW", "CAM", "RW", "ST"],
+    "a double pivot and advanced three receive distinct positional responsibilities");
+});
+
 test("the defensive line tracks the ball in both directions and stays level", () => {
   for (const attacksRight of [true, false]) {
     const ballNearOwnGoal = attacksRight ? 18 : 82;
@@ -3584,6 +3605,12 @@ test("a live match can be saved at half-time, managed, and resolved from its exa
   const savedShots = firstHalfEvents.filter((event) => event.type === "shot" && event.shotOutcome === "saved");
   const goalkeeperSaves = firstHalfEvents.filter((event) => event.type === "save");
   const savedShotActions = live.activeMatch?.playHistory?.flatMap((segment) => segment.actions) ?? [];
+  const interceptions = savedShotActions.filter((action) => action.id.includes("-intercepted-pass-"));
+  for (const interception of interceptions) {
+    const interceptor = live.players.find((player) => player.id === interception.targetPlayerId);
+    assert.ok(interceptor && interceptor.clubId !== interception.clubId, "the intercepted pass names a defender from the opposing team");
+    assert.ok(savedShotActions.some((action) => action.id.includes("-press-carry-") && action.playerId === interception.targetPlayerId), "the defender who reads the pass carries the recovered ball into transition");
+  }
   assert.ok(savedShots.length > 0, "the seeded live fixture includes an on-target non-goal shot for the keeper to save");
   assert.equal(goalkeeperSaves.length, savedShots.length, "each on-target live shot has a matching recorded goalkeeper save");
   for (const shot of savedShots) {
@@ -7238,6 +7265,11 @@ test("the calendar pauses on the managed club's continental knockout date", () =
   const managedEntrant = europeanCup.entrants.find((entrant) => career.clubs.some((club) => club.id === entrant.clubId));
   assert.ok(managedEntrant, "the active English pyramid contributes a club to the European field");
   career.clubId = managedEntrant.clubId;
+  // The calendar correctly stops for unresolved contract decisions. Resolve
+  // the managed club's opening reviews before setting up this matchday case.
+  for (const player of career.players.filter((item) => item.clubId === career.clubId && item.age >= 16 && item.contractYears <= 1)) {
+    career = resolveContractReview(career, player.id);
+  }
   const userTie = career.continentalFixtures!.find((fixture) => [fixture.homeClubId, fixture.awayClubId].includes(career.clubId))!;
   assert.ok(userTie, "the qualified managed club receives a continental tie");
   career.continentalFixtures = (career.continentalFixtures ?? []).map((fixture) => fixture.date < userTie.date
@@ -7254,6 +7286,9 @@ test("the calendar pauses on the managed club's continental knockout date", () =
     fixture.awayGoals = 0;
   }
   career.calendarDate = addCalendarDays(userTie.date, -1);
+  career = respondToPressConference(career, userTie.id, "Keep expectations measured");
+  assert.equal(career.pressConferenceResponses?.[userTie.id], "Keep expectations measured",
+    "the manager can answer a mandatory briefing for a continental fixture");
   const progression = advanceCareerCalendarDay(career);
   assert.equal(progression.event, "matchday");
   assert.equal(progression.advancedDays, 1);

@@ -3836,7 +3836,7 @@ a { color: inherit; }
 .world-directory-mode-tabs button.selected { color: #17221a; background: #d2e77c; font-weight: 650; }
 .world-directory-tools.is-player-search { grid-template-columns: minmax(230px,1fr) auto; }
 .world-global-player-results { display: grid; gap: 5px; padding: 8px; }
-.world-global-player-results .world-roster-player { grid-template-columns: 35px minmax(0,1.1fr) minmax(60px,.55fr) minmax(180px,1fr) 26px; }
+.world-global-player-results .world-roster-player { grid-template-columns: minmax(0,1.2fr) minmax(105px,.7fr) minmax(180px,1fr) 26px; }
 .world-global-player-results .world-roster-player > span:nth-of-type(2) { color: #8ea28d; }
 .world-directory-layout { display: grid; grid-template-columns: minmax(230px,.72fr) minmax(0,1.7fr); align-items: start; gap: 13px; }
 .world-club-list { max-height: min(76vh,900px); overflow: auto; padding: 8px; }
@@ -3877,7 +3877,7 @@ a { color: inherit; }
 .world-roster-search input { font-size: 10px; }
 .world-roster-caption { display: flex; justify-content: space-between; gap: 10px; padding: 10px 3px 6px; color: #8f9d8d; font: 8px var(--mono); letter-spacing: .04em; }
 .world-roster-list { display: grid; gap: 2px; }
-.world-roster-player { display: grid; grid-template-columns: 35px minmax(0,1.2fr) minmax(52px,.55fr) minmax(95px,.8fr) 26px; align-items: center; gap: 8px; min-width: 0; padding: 6px 7px; border: 1px solid #2c3b31; border-radius: 6px; background: #17231c; }
+.world-roster-player { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(105px,.65fr) minmax(95px,.8fr) 26px; align-items: center; gap: 8px; min-width: 0; min-height: 34px; padding: 4px 7px; border: 1px solid #2c3b31; border-radius: 4px; background: #17231c; }
 .world-roster-player > .player-profile-link { overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
 .world-roster-player > span { overflow: hidden; color: #a5b2a1; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
 .world-player-open { display: grid; place-items: center; width: 25px; height: 26px; color: #d2de9c; border: 1px solid #3f5142; border-radius: 5px; background: #253429; cursor: pointer; }
@@ -3900,12 +3900,11 @@ a { color: inherit; }
   .world-club-facts { grid-template-columns: minmax(0,1fr); }
   .world-club-archive-action { align-items: flex-start; flex-direction: column; }
   .world-roster-toolbar { align-items: flex-start; flex-direction: column; }
-  .world-roster-player, .world-global-player-results .world-roster-player { grid-template-columns: 35px minmax(0,1fr) 26px; gap: 6px; }
-  .world-roster-player > .player-portrait { grid-column: 1; grid-row: 1 / span 3; }
-  .world-roster-player > .player-profile-link { grid-column: 2; grid-row: 1; }
-  .world-roster-player > .world-player-open { grid-column: 3; grid-row: 1; }
-  .world-roster-player > span:nth-of-type(1) { grid-column: 2; grid-row: 2; }
-  .world-roster-player > span:nth-of-type(2) { grid-column: 2; grid-row: 3; }
+  .world-roster-player, .world-global-player-results .world-roster-player { grid-template-columns: minmax(0,1fr) 26px; gap: 2px 6px; }
+  .world-roster-player > .player-profile-link { grid-column: 1; grid-row: 1; }
+  .world-roster-player > .world-player-open { grid-column: 2; grid-row: 1 / span 3; }
+  .world-roster-player > span:nth-of-type(1) { grid-column: 1; grid-row: 2; }
+  .world-roster-player > span:nth-of-type(2) { grid-column: 1; grid-row: 3; }
   .world-roster-pagination { align-items: flex-start; flex-direction: column; }
 }
 .academy-age-groups { display: grid; gap: 8px; margin-top: 12px; }
@@ -14806,7 +14805,7 @@ body { background: #07111e; }
 }
 .compact-theme .squad-roster-table {
   width: 100%;
-  min-width: 790px;
+  min-width: 700px;
   border-collapse: collapse;
   table-layout: fixed;
   color: #e5ecf2;
@@ -14825,22 +14824,21 @@ body { background: #07111e; }
   white-space: nowrap;
 }
 .compact-theme .squad-roster-table th:first-child { width: 38px; text-align: center; }
-.compact-theme .squad-roster-table th:nth-child(2) { width: 190px; }
+.compact-theme .squad-roster-table th:nth-child(2) { width: 180px; }
 .compact-theme .squad-roster-table th:nth-child(3) { width: 112px; }
 .compact-theme .squad-roster-table th:nth-child(4) { width: 42px; }
 .compact-theme .squad-roster-table th:nth-child(5),
 .compact-theme .squad-roster-table th:nth-child(6) { width: 64px; }
 .compact-theme .squad-roster-table th:nth-child(7) { width: 68px; }
 .compact-theme .squad-roster-table th:nth-child(8) { width: 88px; }
-.compact-theme .squad-roster-table th:last-child { width: 120px; }
-.compact-theme .squad-roster-table tbody tr { height: 43px; border-bottom: 1px solid #26384a; }
+.compact-theme .squad-roster-table th:last-child { width: 40px; }
+.compact-theme .squad-roster-table tbody tr { height: 36px; border-bottom: 1px solid #26384a; }
 .compact-theme .squad-roster-table tbody tr:nth-child(even) { background: #111e2b; }
 .compact-theme .squad-roster-table tbody tr:hover { background: #192b3d; }
 .compact-theme .squad-roster-table tbody tr.in-starting-xi { box-shadow: inset 3px 0 #d8e78c; }
 .compact-theme .squad-roster-table td { padding: 4px 7px; white-space: nowrap; }
 .compact-theme .squad-roster-number { display: grid; place-items: center; width: 23px; height: 23px; margin: auto; border: 1px solid #3f5366; border-radius: 6px; color: #d8e78c; background: #172638; font: 10px var(--mono); }
-.compact-theme .squad-roster-table-player { display: flex; align-items: center; gap: 7px; max-width: 100%; padding: 0; overflow: hidden; border: 0; color: inherit; background: transparent; text-align: left; cursor: pointer; }
-.compact-theme .squad-roster-table-player .player-portrait { width: 24px; height: 30px; flex: 0 0 auto; border-radius: 4px; }
+.compact-theme .squad-roster-table-player { display: flex; align-items: center; width: 100%; max-width: 100%; padding: 0; overflow: hidden; border: 0; color: inherit; background: transparent; text-align: left; cursor: pointer; }
 .compact-theme .squad-roster-table-identity { display: grid; min-width: 0; gap: 2px; }
 .compact-theme .squad-roster-table-player-name { overflow: hidden; color: #f0f3ea; font-size: 11px; font-weight: 750; text-overflow: ellipsis; }
 .compact-theme .squad-roster-table-player-meta { color: #9aacbb; font-size: 8px; }
@@ -14853,7 +14851,6 @@ body { background: #07111e; }
 .compact-theme .squad-morale-value.morale-good i { background: #60c59d; }
 .compact-theme .squad-morale-value.morale-low i { background: #e0756e; }
 .compact-theme .squad-row-action-cell { white-space: normal !important; }
-.compact-theme .squad-row-profile-action,
 .compact-theme .squad-row-actions summary { min-height: 25px; padding: 4px 7px; border: 1px solid #3d546b; border-radius: 5px; color: #e4edf5; background: #152438; font-size: 9px; cursor: pointer; }
 .compact-theme .squad-row-actions { display: inline-block; margin-left: 4px; vertical-align: middle; }
 .compact-theme .squad-row-actions summary { display: inline-grid; place-items: center; min-width: 28px; list-style: none; font-weight: 800; }
@@ -14881,12 +14878,37 @@ body { background: #07111e; }
 .transfer-workspace .database-player-report > span { font-size: 9px; }
 .transfer-workspace .database-player-report small { font-size: 7px; }
 .transfer-workspace .database-player-action .button { min-height: 27px; padding: 4px 7px; font-size: 9px; }
+
+/* Keep staff delegation in one readable roster instead of a wall of cards. */
+.responsibilities-panel .responsibility-grid { grid-template-columns: minmax(0,1fr); gap: 4px; }
+.responsibilities-panel .responsibility-card { grid-template-columns: minmax(180px,1.15fr) minmax(210px,1fr) minmax(170px,.85fr) minmax(135px,.7fr); align-items: center; gap: 8px 14px; padding: 7px 10px; border-radius: 5px; background: #17231e; }
+.responsibilities-panel .responsibility-card-heading { grid-column: 1; }
+.responsibilities-panel .responsibility-assignee { grid-column: 2; }
+.responsibilities-panel .responsibility-assignee select { min-height: 32px; padding-block: 5px; font-size: 10px; }
+.responsibilities-panel .responsibility-outcome { grid-column: 3; align-self: stretch; align-content: center; padding: 5px 8px; background: #131d19; }
+.responsibilities-panel .responsibility-assignee-note { grid-column: 4; margin: 0; font-size: 9px; line-height: 1.4; }
+
+@media (max-width: 1050px) {
+  .responsibilities-panel .responsibility-card { grid-template-columns: minmax(0,1.1fr) minmax(180px,1fr); }
+  .responsibilities-panel .responsibility-card-heading { grid-column: 1; }
+  .responsibilities-panel .responsibility-assignee { grid-column: 2; }
+  .responsibilities-panel .responsibility-outcome { grid-column: 1; }
+  .responsibilities-panel .responsibility-assignee-note { grid-column: 2; }
+}
+
+@media (max-width: 620px) {
+  .responsibilities-panel .responsibility-card { grid-template-columns: minmax(0,1fr); gap: 7px; }
+  .responsibilities-panel .responsibility-card-heading,
+  .responsibilities-panel .responsibility-assignee,
+  .responsibilities-panel .responsibility-outcome,
+  .responsibilities-panel .responsibility-assignee-note { grid-column: 1; }
+}
 @media (max-width: 760px) {
   .compact-theme .squad-roster-card-section { gap: 8px !important; padding: 9px !important; }
   .compact-theme .squad-roster-card-heading { align-items: flex-start; }
   .compact-theme .squad-roster-filters { width: 100%; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 3px; }
   .compact-theme .squad-roster-filters button { min-height: 29px; padding-inline: 9px; }
-  .compact-theme .squad-roster-table { min-width: 790px; }
+  .compact-theme .squad-roster-table { min-width: 700px; }
   .compact-theme .squad-row-action-menu { min-width: 218px; }
   .transfer-workspace .database-player { grid-template-columns: minmax(0,1fr) minmax(120px,160px); gap: 5px 8px; }
   .transfer-workspace .database-player-report,
