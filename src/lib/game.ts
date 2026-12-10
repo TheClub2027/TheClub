@@ -379,6 +379,8 @@ export type Player = {
   preferredRoles?: TacticalRole[];
   /** Saved only for a player's natural/actively retrained positions; other fit is derived from their profile. */
   positionProficiency?: Partial<Record<Position, number>>;
+  /** Stable generated role fit for worldwide player records; detailed ability remains hidden until scouting. */
+  detailedPositionProficiency?: Partial<Record<DetailedPosition, number>>;
   positionTrainingProgress?: Partial<Record<Position, number>>;
   positionTrainingIntensity?: PositionTrainingIntensity;
   dateOfBirth?: string;
@@ -515,8 +517,15 @@ export function getPlayerPositionProficiency(player: Player, position: Position)
 }
 
 /** Attribute-based natural and secondary positions, derived from stable player data. */
-export function getPlayerDetailedPositions(player: Pick<Player, "id" | "position"> & Partial<Pick<Player, "overall" | "attributes" | "attributeGrowth" | "preferredFoot">>): { position: DetailedPosition; proficiency: number }[] {
+export function getPlayerDetailedPositions(player: Pick<Player, "id" | "position"> & Partial<Pick<Player, "overall" | "attributes" | "attributeGrowth" | "preferredFoot" | "detailedPositionProficiency">>): { position: DetailedPosition; proficiency: number }[] {
   if (player.position === "GK") return [{ position: "GK", proficiency: 100 }];
+  if (player.detailedPositionProficiency && Object.keys(player.detailedPositionProficiency).length > 0) {
+    const generatedFit = Object.entries(player.detailedPositionProficiency)
+      .filter((entry): entry is [DetailedPosition, number] => typeof entry[1] === "number")
+      .map(([position, proficiency]) => ({ position, proficiency }))
+      .sort((first, second) => second.proficiency - first.proficiency);
+    return generatedFit.filter((item, index) => index === 0 || (item.proficiency >= 58 && index < 4));
+  }
   const overall = player.overall ?? 50;
   const attributes = player.attributes ?? profileAttributes(player.id, overall, player.position, player.attributeGrowth);
   const skill = (key: PlayerAttributeKey) => attributes[key] ?? overall;

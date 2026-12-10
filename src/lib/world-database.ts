@@ -1,4 +1,4 @@
-import type { AcademyRecord, Player, PlayerAttributes, PlayerClubRecord, PlayerStats, Position, SquadLevel, TacticalRole } from "./game";
+import type { AcademyRecord, DetailedPosition, Player, PlayerAttributes, PlayerClubRecord, PlayerStats, Position, SquadLevel, TacticalRole } from "./game";
 import { ENGLISH_CLUB_SEEDS, ENGLISH_LEAGUES } from "./league-pyramid";
 import { WORLD_CLUB_COUNT, WORLD_CLUB_SEEDS, WORLD_COUNTRIES, WORLD_LEAGUES, type WorldContinent } from "./world-leagues";
 import { calculatePlayerMarketValue } from "./player-economy";
@@ -20,6 +20,7 @@ export type WorldPlayerListing = {
   age: number;
   position: Position;
   positionProficiency?: Partial<Record<Position, number>>;
+  detailedPositionProficiency: Partial<Record<DetailedPosition, number>>;
   role: TacticalRole;
   nationality: string;
   clubId: string | null;
@@ -32,7 +33,7 @@ export type WorldPlayerListing = {
 };
 
 export type WorldPlayerDetail = WorldPlayerListing & Pick<Player, "retired" | "overall" | "potential" | "wage" | "value" | "contractYears" | "trainingFocus" | "squadLevel" | "morale" | "managerRapport" | "role"> & { dateOfBirth?: string; birthPlace?: string; clubHistory?: PlayerClubRecord[]; academyHistory?: AcademyRecord[]; careerStats?: PlayerStats; seasonStats?: PlayerStats; attributes?: PlayerAttributes };
-export type WorldPlayerCriteria = { position?: Position | "Any"; includeSecondaryPositions?: boolean; role?: TacticalRole; minAge?: number; maxAge?: number; country?: string | "All countries"; continent?: WorldContinent; region?: string; clubId?: string; leagueName?: string; includePlayerIds?: ReadonlySet<string>; excludePlayerIds?: ReadonlySet<string> };
+export type WorldPlayerCriteria = { position?: Position | "Any"; detailedPosition?: DetailedPosition; includeSecondaryPositions?: boolean; role?: TacticalRole; minAge?: number; maxAge?: number; country?: string | "All countries"; continent?: WorldContinent; region?: string; clubId?: string; leagueName?: string; includePlayerIds?: ReadonlySet<string>; excludePlayerIds?: ReadonlySet<string> };
 export type WorldSearchPage = { players: WorldPlayerListing[]; hasMore: boolean; total: number };
 
 const COUNTRIES = WORLD_COUNTRIES.map((entry) => ({ ...entry, league: "", cities: [] as string[] }));
@@ -125,6 +126,21 @@ function positionProfile(index: number, natural: Position, overall: number): Par
   return profile;
 }
 
+function detailedPositionProfile(index: number, natural: Position, overall: number): Partial<Record<DetailedPosition, number>> {
+  if (natural === "GK") return { GK: 100 };
+  const roleBase: Record<Exclude<Position, "GK">, Partial<Record<Exclude<DetailedPosition, "GK">, number>>> = {
+    DEF: { DC: 78, DL: 66, DR: 66, CDM: 50 },
+    MID: { CDM: 67, CM: 78, CAM: 66, LW: 56, RW: 56 },
+    FWD: { CAM: 65, LW: 70, RW: 70, ST: 80 },
+  };
+  const profile: Partial<Record<DetailedPosition, number>> = {};
+  for (const [position, base] of Object.entries(roleBase[natural] ?? {}) as [Exclude<DetailedPosition, "GK">, number][]) {
+    const variation = hash(index, 211 + ["DL", "DC", "DR", "CDM", "CM", "CAM", "LW", "RW", "ST"].indexOf(position)) % 17 - 8;
+    profile[position] = Math.max(36, Math.min(96, Math.round(base + (overall - 55) * 0.18 + variation)));
+  }
+  return profile;
+}
+
 function levelForAge(age: number): SquadLevel {
   if (age <= 8) return "Foundation";
   if (age <= 11) return "Academy";
@@ -147,6 +163,7 @@ function worldPlayer(index: number): WorldPlayerDetail {
   const wage = age < 16 ? 0 : Math.round((overall * (age < 18 ? 6 : 42) + (age > 30 ? 450 : 0)) / 100) * 100;
   const position = POSITIONS[hash(index, 47) % POSITIONS.length];
   const positionProficiency = positionProfile(index, position, overall);
+  const detailedPositionProficiency = detailedPositionProfile(index, position, overall);
   const role = pick(ROLES_BY_POSITION[position], index, 71);
   const contractYears = age < 16 ? 0 : 1 + (hash(index, 53) % 4);
   return {
@@ -156,6 +173,7 @@ function worldPlayer(index: number): WorldPlayerDetail {
     age,
     position,
     positionProficiency,
+    detailedPositionProficiency,
     nationality,
     clubId: club.id,
     clubName: club.name,
@@ -182,8 +200,8 @@ export function getWorldPlayerName(index: number, nationality = "England") {
 }
 
 function toListing(player: WorldPlayerDetail): WorldPlayerListing {
-  const { id, name, gender, age, position, positionProficiency, role, nationality, clubId, clubName, country, continent, region, leagueName, group } = player;
-  return { id, name, gender, age, position, positionProficiency, role, nationality, clubId, clubName, country, continent, region, leagueName, group };
+  const { id, name, gender, age, position, positionProficiency, detailedPositionProficiency, role, nationality, clubId, clubName, country, continent, region, leagueName, group } = player;
+  return { id, name, gender, age, position, positionProficiency, detailedPositionProficiency, role, nationality, clubId, clubName, country, continent, region, leagueName, group };
 }
 
 export function getWorldPlayerDetails(playerId: string): WorldPlayerDetail | null {
@@ -271,6 +289,12 @@ export function searchWorldDatabase(query: string, group: WorldPlayerFilter, pag
     if (criteria.includePlayerIds && !criteria.includePlayerIds.has(player.id)) continue;
     if (criteria.position && criteria.position !== "Any" && player.position !== criteria.position
       && (!criteria.includeSecondaryPositions || (player.positionProficiency?.[criteria.position] ?? 0) < 56)) continue;
+    if (criteria.detailedPosition) {
+      const fit = player.detailedPositionProficiency ?? {};
+      const primaryPosition = Object.entries(fit).sort((first, second) => Number(second[1]) - Number(first[1]))[0]?.[0];
+      const proficiency = fit[criteria.detailedPosition] ?? 0;
+      if (primaryPosition !== criteria.detailedPosition && (!criteria.includeSecondaryPositions || proficiency < 58)) continue;
+    }
     if (criteria.role && player.role !== criteria.role) continue;
     if (criteria.minAge !== undefined && player.age < criteria.minAge) continue;
     if (criteria.maxAge !== undefined && player.age > criteria.maxAge) continue;

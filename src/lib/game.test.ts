@@ -5609,6 +5609,21 @@ test("world player search filters by position, age and country before pagination
   assert.notEqual(firstPage.players[0].id, nextPage.players[0].id);
 });
 
+test("world player search filters detailed positions before pagination", () => {
+  const firstPage = searchWorldDatabase("", "First team", 0, 12, { detailedPosition: "DL" });
+  const nextPage = searchWorldDatabase("", "First team", 1, 12, { detailedPosition: "DL" });
+  assert.ok(firstPage.total > 12, "the generated world includes enough natural left-backs for paging");
+  assert.equal(firstPage.players.length, 12);
+  assert.equal(nextPage.total, firstPage.total);
+  assert.ok(firstPage.players.every((player) => getPlayerDetailedPositions(player)[0]?.position === "DL"));
+  assert.ok(nextPage.players.every((player) => getPlayerDetailedPositions(player)[0]?.position === "DL"));
+  assert.notEqual(firstPage.players[0].id, nextPage.players[0].id);
+
+  const secondaryOnlyIncluded = searchWorldDatabase("", "First team", 0, 100, { detailedPosition: "DC", includeSecondaryPositions: true });
+  assert.ok(secondaryOnlyIncluded.players.some((player) => getPlayerDetailedPositions(player)[0]?.position !== "DC"), "secondary-position search includes suitable players whose best role is elsewhere");
+  assert.ok(secondaryOnlyIncluded.players.every((player) => (player.detailedPositionProficiency?.DC ?? 0) >= 58));
+});
+
 test("fictional international clubs use country-specific naming and league styles", () => {
   const countries = ["Spain", "France", "Japan"];
   const profiles = countries.map((country) => searchWorldDatabase("", "First team", 0, 1, { country }).players[0]!);
