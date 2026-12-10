@@ -1,5 +1,11 @@
 # The Club — Development Status
 
+## 10 December continuation — ball-side decisions and long-ball intent
+
+When a live passage inherits the ball from the previous play, its first carrier is now the nearest available outfield player instead of a random player from a role group. Lofted long passes now require a direct-play, switch-play or counter-attack instruction, so ordinary circulation stays low rather than receiving a random aerial arc. This improves how actions connect; it is still a highlight-driven simulation, not continuous player-level AI.
+
+Verification: `pnpm typecheck` and CRLF-aware `git diff --check` pass. The supplied MOV could not be played through the available media path, so comparison against its exact motion and laptop/mobile visual acceptance remain open.
+
 ## 10 December continuation — connected defensive line
 
 While a team is out of possession, its defenders now share a coordinated line depth instead of independently following slightly different ball-chasing targets. The designated presser can still step out, and a defender selected to intercept a pass is still free to attack the lane. This reduces stretched back-four movement while preserving the intended press and interception behavior.

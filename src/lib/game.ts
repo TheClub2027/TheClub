@@ -9232,10 +9232,22 @@ export function advanceManagedMatch(career: Career) {
       const instructionPlayers = group.filter((player) => preferredInstructions.includes(next.individualInstructions?.[player.id]?.instruction ?? "Balanced"));
       const roleAndInstructionPlayers = preferredPlayers.filter((player) => instructionPlayers.some((item) => item.id === player.id));
       const selectionPool = (roleAndInstructionPlayers.length ? roleAndInstructionPlayers : instructionPlayers.length ? instructionPlayers : preferredPlayers.length ? preferredPlayers : group).filter((player) => player.id !== previousPasser?.id);
-      const candidatePasser = selectionPool.length ? selectionPool[Math.floor(random() * selectionPool.length)] : group.find((player) => player.id !== previousPasser?.id) ?? players[(step + Math.floor(random() * 3)) % Math.max(players.length, 1)];
+      const receivedRestart = previousAction?.type === "kickoff" || previousAction?.type === "corner" || previousAction?.type === "throw-in" || previousAction?.type === "free-kick";
+      // A new possession passage starts at the ball's last live location.
+      // Pick the nearest teammate to take that first touch instead of a random
+      // role-group player who may be several lanes away from the ball.
+      const nearestBallPlayer = step === 0 && startingBall && !receivedRestart
+        ? players.filter((player) => player.position !== "GK").sort((first, second) => {
+          const firstSlot = playerSlots.get(first.id) ?? { x: 50, y: 32 };
+          const secondSlot = playerSlots.get(second.id) ?? { x: 50, y: 32 };
+          const firstDistance = Math.hypot((firstSlot.x - ballX) * 1.05, (firstSlot.y - ballY) * 1.0625);
+          const secondDistance = Math.hypot((secondSlot.x - ballX) * 1.05, (secondSlot.y - ballY) * 1.0625);
+          return firstDistance - secondDistance;
+        })[0]
+        : undefined;
+      const candidatePasser = nearestBallPlayer ?? (selectionPool.length ? selectionPool[Math.floor(random() * selectionPool.length)] : group.find((player) => player.id !== previousPasser?.id) ?? players[(step + Math.floor(random() * 3)) % Math.max(players.length, 1)]);
       const plannedScorerId = sequenceGoal?.playerId;
       const goalScorer = plannedScorerId ? players.find((player) => player.id === plannedScorerId) : undefined;
-      const receivedRestart = previousAction?.type === "kickoff" || previousAction?.type === "corner" || previousAction?.type === "throw-in" || previousAction?.type === "free-kick";
       const passer = isFinalAction && hasShot && goalScorer ? goalScorer
         : step === 0 && receivedRestart ? previousReceiver ?? candidatePasser
           : step === 0 ? candidatePasser : previousAction?.type === "pass" ? previousReceiver ?? candidatePasser : previousPasser ?? candidatePasser;

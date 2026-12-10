@@ -360,7 +360,14 @@ export function stepLiveSimulation(
         z: actionStart.z + (endpoint.z - actionStart.z) * travel + normalZ * curve,
       };
       ballMaxSpeed = action.type === "shot" ? 39 : action.type === "corner" ? 26 : action.type === "throw-in" ? 18 : action.type === "free-kick" ? 30 : pathLength > 20 ? 23 : 17;
-      const clippedPass = (action.type === "pass" || isKickoff) && pathLength > 18 && ((identitySeed >>> 1) & 1) === 1;
+      const passer = players.find((player) => player.id === action.playerId);
+      const longBallIntent = passer?.tacticalPhasePlan?.onBall === "Direct play"
+        || passer?.tacticalPhasePlan?.onBall === "Switch play early"
+        || (passer?.tacticalPhasePlan?.transition === "Counter-attack" && pathLength > 24);
+      // Keep routine circulation on the grass. Lofted passes are reserved for
+      // tactics that call for direct or cross-field play, not a random arc on
+      // every long enough passage.
+      const clippedPass = (action.type === "pass" || isKickoff) && pathLength > 24 && longBallIntent && ((identitySeed >>> 1) & 1) === 1;
       const lift = action.type === "shot" ? 0.48 + ((identitySeed >>> 1) % 5) * 0.11
         : action.type === "corner" ? 1.25 + ((identitySeed >>> 1) % 5) * 0.12
           : action.type === "throw-in" ? 0.9 + ((identitySeed >>> 1) % 4) * 0.12
