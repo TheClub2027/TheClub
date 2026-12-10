@@ -33,6 +33,7 @@ export type BroadcastPlayerMotion = {
   tacticalPhasePlan?: TacticalPhasePlan;
   pressingRole?: "primary" | "cover" | "hold";
   role?: string;
+  formationRole?: string;
 };
 
 export type BroadcastActionMotion = {
@@ -48,6 +49,62 @@ export type BroadcastActionMotion = {
   targetX: number;
   targetY: number;
 };
+
+export type BroadcastPlayerPoseInput = {
+  elapsed: number;
+  phase: number;
+  speed: number;
+  isCarrier?: boolean;
+  isTaker?: boolean;
+  isReceiver?: boolean;
+  actionType?: BroadcastActionMotion["type"];
+  actionProgress?: number;
+};
+
+export type BroadcastPlayerPose = {
+  leftArmSwing: number;
+  rightArmSwing: number;
+  leftLegSwing: number;
+  rightLegSwing: number;
+  leftKneeFlex: number;
+  rightKneeFlex: number;
+  torsoLean: number;
+  lateralLean: number;
+  kickFollowThrough: number;
+  throwInReach: number;
+  receivingBrace: number;
+};
+
+/** Convert movement and ball-action timing into grounded, coordinated body poses. */
+export function getBroadcastPlayerPose(input: BroadcastPlayerPoseInput): BroadcastPlayerPose {
+  const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+  const speed = Math.max(0, input.speed);
+  const runBlend = clamp(speed / 4.8, 0, 1);
+  const cadence = input.elapsed * (7 + Math.min(speed, 7) * 0.7) + input.phase;
+  const stride = Math.sin(cadence) * runBlend * 0.44;
+  const leftKneeFlex = Math.max(0, Math.sin(cadence + Math.PI * 0.72)) * runBlend * 0.58;
+  const rightKneeFlex = Math.max(0, Math.sin(cadence - Math.PI * 0.28)) * runBlend * 0.58;
+  const progress = clamp(input.actionProgress ?? 0, 0, 1);
+  const contact = input.isTaker && input.actionType !== "throw-in" ? getBroadcastActionContact(progress) : 0;
+  const throwInReach = input.isTaker && input.actionType === "throw-in" ? getBroadcastActionContact(progress) : 0;
+  const receivingBrace = input.isReceiver && progress > 0.72 && progress < 0.98
+    ? Math.sin(((progress - 0.72) / 0.26) * Math.PI) * 0.18
+    : 0;
+
+  return {
+    leftArmSwing: stride * 0.78,
+    rightArmSwing: -stride * 0.78,
+    leftLegSwing: -stride,
+    rightLegSwing: stride,
+    leftKneeFlex: leftKneeFlex + receivingBrace,
+    rightKneeFlex: rightKneeFlex + receivingBrace,
+    torsoLean: runBlend * 0.09 + (input.isCarrier ? 0.045 : 0) + receivingBrace * 0.12,
+    lateralLean: clamp(Math.cos(cadence) * runBlend * 0.025, -0.025, 0.025),
+    kickFollowThrough: contact * (input.actionType === "shot" ? 1.05 : 0.64),
+    throwInReach,
+    receivingBrace,
+  };
+}
 
 // Keep the visible player strike and ball release on the same beat. The ball
 // stays at the taker's foot during the wind-up, then leaves after contact.
@@ -115,8 +172,15 @@ export function getBroadcastPlayerMotion(
   const widthInstruction = onBall === "Overload the flanks" ? 0.15 : onBall === "Switch play early" ? 0.1 : 0;
   const widthScale = 0.72 + width * 0.0056 + widthInstruction;
   const role = (player.role ?? "").toLowerCase();
-  const wideRole = /wing|wide|full.?back|wing.?back|lateral/.test(role);
-  const insideRole = /inside|inverted|roam/.test(role);
+  const formationRole = (player.formationRole ?? "").toUpperCase();
+  const wideSlot = formationRole === "DL" || formationRole === "DR" || formationRole === "LW" || formationRole === "RW";
+  const wideRole = wideSlot || /wing|wide|full.?back|wing.?back|lateral/.test(role);
+  const insideRole = /inside|inverted|roam/.test(role) || ["DC", "CDM", "CM", "CAM"].includes(formationRole);
+  const slotRunScale = formationRole === "DL" || formationRole === "DR" ? 1.3
+    : formationRole === "DC" ? 0.55
+      : formationRole === "CDM" ? 0.72
+        : formationRole === "CAM" || formationRole === "LW" || formationRole === "RW" ? 1.14
+          : formationRole === "ST" ? 1.22 : 1;
   const styleRunScale = player.style === "Counter attack" ? 1.12 : player.style === "Possession" ? 0.9 : 1;
   const mentalityRunScale = player.mentality === "Attacking" ? 1.18 : player.mentality === "Cautious" ? 0.72 : 1;
   const onBallRunScale = onBall === "Patient build-up" ? 0.72
@@ -132,7 +196,7 @@ export function getBroadcastPlayerMotion(
             : transitionPlan === "Release quickly" ? 1.3
               : 0.62
     : 1;
-  const laneExpansion = base.z * (widthScale - 1) * (wideRole ? 1 : player.position === "FWD" ? 0.72 : 0.42);
+  const laneExpansion = base.z * (widthScale - 1) * (wideRole ? 1 : insideRole ? 0.35 : player.position === "FWD" ? 0.72 : 0.42);
   const ball = {
     x: source.x + (target.x - source.x) * smoothstep(progress, 0.18, 1),
     z: source.z + (target.z - source.z) * smoothstep(progress, 0.18, 1),
@@ -189,7 +253,7 @@ export function getBroadcastPlayerMotion(
       const flankRun = onBall === "Overload the flanks" && wideRole ? 1.9 : 0;
       const earlySwitchRun = onBall === "Switch play early" && Math.sign(base.z) !== Math.sign(source.z) && wideRole ? 1.2 : 0;
       const directRun = onBall === "Direct play" && player.position === "FWD" ? 1.4 : 0;
-      const forwardRun = ((player.position === "FWD" ? 3.2 : player.position === "MID" ? 1.7 : player.position === "DEF" ? 0.65 : 0.08) * styleRunScale * onBallRunScale * transitionRunScale * (0.78 + passingTempo * 0.44)) + flankRun + earlySwitchRun + directRun;
+      const forwardRun = ((player.position === "FWD" ? 3.2 : player.position === "MID" ? 1.7 : player.position === "DEF" ? 0.65 : 0.08) * slotRunScale * styleRunScale * onBallRunScale * transitionRunScale * (0.78 + passingTempo * 0.44)) + flankRun + earlySwitchRun + directRun;
       const lateralShift = onBall === "Quick combinations" ? (wideRole ? 0.38 : 0.23)
         : wideRole ? 0.32 : insideRole ? 0.1 : player.position === "FWD" ? 0.24 : player.position === "MID" ? 0.16 : player.position === "DEF" ? 0.08 : 0.02;
       // Possession teams offer short angles around the current ball position.
@@ -210,12 +274,21 @@ export function getBroadcastPlayerMotion(
       const supportWeight = action.type !== "shot"
         ? clamp((32 - supportDistance) / 32, 0, 1) * clamp(supportBase + transitionSupport, 0, 0.4)
         : 0;
-      const laneTarget = base.z * (wideRole ? widthScale : 1 + (widthScale - 1) * 0.55);
+      const laneTarget = base.z + laneExpansion;
       desired = {
         x: base.x + direction * forwardRun * smoothstep(progress, 0.05, 0.8) + (ball.x - base.x) * supportWeight + lateral * lateralShift,
         z: laneTarget + clamp((ball.z - base.z) * (lateralShift + supportWeight), -4.2, 4.2) + phaseOffset * (player.position === "FWD" ? 1.1 : 0.65),
       };
     }
+  } else if (!hasBall && action.type === "pass" && player.id === action.targetPlayerId) {
+    // An intercepted pass has a named defending receiver. Have that player
+    // step into the passing lane so the turnover is shown as a real recovery
+    // before the next action begins, rather than a counter from an empty spot.
+    const arriving = smoothstep(progress, 0.08, 0.92);
+    desired = {
+      x: source.x + (target.x - source.x) * arriving,
+      z: source.z + (target.z - source.z) * arriving,
+    };
   } else if (player.position === "GK") {
     const ownGoalSide = player.attacksRight ? -1 : 1;
     const ownGoalBounds = ownGoalSide < 0 ? [-48.5, -38] as const : [38, 48.5] as const;

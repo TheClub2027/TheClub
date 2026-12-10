@@ -1314,7 +1314,7 @@ export function getMatchFormationPoints(formation: string, attacksRight: boolean
   const ballLineShift = defensivePhase ? ballProgress * 6 : 0;
   const ballShift = Number.isFinite(settings.ballY) ? Math.max(-6, Math.min(6, (settings.ballY! - 32) * 0.18)) : 0;
   const goalkeeperAxis = 8 + ballLineShift * 0.2;
-  const points: { x: number; y: number; role: string }[] = [{ x: attacksRight ? goalkeeperAxis : 100 - goalkeeperAxis, y: 32, role: "GK" }];
+  const points: { x: number; y: number; role: string; slotRole: DetailedPosition }[] = [{ x: attacksRight ? goalkeeperAxis : 100 - goalkeeperAxis, y: 32, role: "GK", slotRole: "GK" }];
   lanes.forEach((count, laneIndex) => {
     // Spread the defensive, midfield and attacking lines across the pitch,
     // while leaving the front line just behind a typical opponent back four.
@@ -1323,10 +1323,37 @@ export function getMatchFormationPoints(formation: string, attacksRight: boolean
     const x = lanes.length <= 1 ? 66 : 22 + laneIndex * (54 / (lanes.length - 1));
     for (let index = 0; index < count; index += 1) {
       const role = laneIndex === 0 ? "DEF" : laneIndex === lanes.length - 1 ? "FWD" : "MID";
+      const firstSlot = index === 0;
+      const lastSlot = index === count - 1;
+      const wideSlotRole = (left: boolean): DetailedPosition => left
+        ? attacksRight ? "DL" : "DR"
+        : attacksRight ? "DR" : "DL";
+      let slotRole: DetailedPosition = role === "DEF" ? "DC" : role === "FWD" ? "ST" : "CM";
+      if (role === "DEF" && count >= 4 && (firstSlot || lastSlot)) {
+        slotRole = wideSlotRole(firstSlot);
+      } else if (role === "FWD" && count >= 3 && (firstSlot || lastSlot)) {
+        slotRole = firstSlot ? (attacksRight ? "LW" : "RW") : (attacksRight ? "RW" : "LW");
+      } else if (role === "MID") {
+        const advancedLine = lanes.length >= 4 && laneIndex === lanes.length - 2;
+        const centralMidfieldTrio = lanes.length === 3 && laneIndex === 1 && count === 3;
+        if (count >= 4 && (firstSlot || lastSlot)) {
+          slotRole = firstSlot ? (attacksRight ? "LW" : "RW") : (attacksRight ? "RW" : "LW");
+        } else if (advancedLine && count >= 3 && (firstSlot || lastSlot)) {
+          slotRole = firstSlot ? (attacksRight ? "LW" : "RW") : (attacksRight ? "RW" : "LW");
+        } else if (advancedLine) {
+          slotRole = "CAM";
+        } else if (count === 2 && laneIndex === 1) {
+          slotRole = index === 0 ? "CDM" : "CM";
+        } else if (centralMidfieldTrio && index === 1) {
+          slotRole = "CDM";
+        } else if (count >= 3 && index === Math.floor(count / 2)) {
+          slotRole = "CDM";
+        }
+      }
       const lineResponsiveness = laneIndex === 0 ? 1 : laneIndex === lanes.length - 1 ? 0.3 : 0.65;
       const axisX = 50 + (x - 50) * lineScale + (lineAdvance + ballLineShift) * lineResponsiveness;
       const y = 32 + (8 + (index + 1) * (48 / (count + 1)) - 32) * widthScale + ballShift;
-      points.push({ x: attacksRight ? axisX : 100 - axisX, y: Math.max(2, Math.min(62, y)), role });
+      points.push({ x: attacksRight ? axisX : 100 - axisX, y: Math.max(2, Math.min(62, y)), role, slotRole });
     }
   });
   return points;
@@ -1491,7 +1518,8 @@ export function rankLivePassCandidates<T extends LivePassCandidate>(
  * 100 × 64 scale as the live broadcast and are mirrored after half-time. */
 export function getMatchKickoffFormationPoints(formation: string, attacksRight: boolean, kickerIndex = -1) {
   const lanes = formation.split("-").map(Number).filter((count) => Number.isFinite(count) && count > 0);
-  const points: { x: number; y: number; role: string }[] = [{ x: attacksRight ? 8 : 92, y: 32, role: "GK" }];
+  const slotRoles = getMatchFormationPoints(formation, attacksRight).map((point) => point.slotRole);
+  const points: { x: number; y: number; role: string; slotRole: DetailedPosition }[] = [{ x: attacksRight ? 8 : 92, y: 32, role: "GK", slotRole: "GK" }];
   let playerIndex = 1;
   lanes.forEach((count, laneIndex) => {
     // Keep everyone other than the taker outside the centre circle as well as
@@ -1502,7 +1530,7 @@ export function getMatchKickoffFormationPoints(formation: string, attacksRight: 
       const y = 32 + (8 + (index + 1) * (48 / (count + 1)) - 32) * 0.88;
       const isKicker = playerIndex === kickerIndex;
       const axisX = isKicker ? 50 : ownHalfAxis;
-      points.push({ x: attacksRight ? axisX : 100 - axisX, y: isKicker ? 32 : Math.max(3, Math.min(61, y)), role });
+      points.push({ x: attacksRight ? axisX : 100 - axisX, y: isKicker ? 32 : Math.max(3, Math.min(61, y)), role, slotRole: slotRoles[playerIndex] ?? "CM" });
       playerIndex += 1;
     }
   });
@@ -4182,9 +4210,17 @@ function createStartingXI(players: Player[], clubId: string, formation: string, 
   const available = (clubPlayers ?? players.filter((player) => player.clubId === clubId)).filter((player) => player.age >= 16 && (player.injuryWeeksRemaining ?? 0) === 0 && (player.suspensionMatchesRemaining ?? 0) === 0);
   const lineup: Player[] = [];
   for (const position of getFormationSlots(formation)) {
-    available.sort((first, second) => selectionRating(second, position) - selectionRating(first, position) || first.id.localeCompare(second.id));
-    const chosen = available.shift();
-    if (chosen) lineup.push(chosen);
+    // Fill a formation role with a naturally matching player when one remains.
+    // Use another position only when the squad has no eligible specialist left;
+    // rating alone must not turn a 4-3-3 into three defenders and four forwards.
+    const specialists = available.filter((player) => player.position === position);
+    const candidates = specialists.length ? specialists : available;
+    candidates.sort((first, second) => selectionRating(second, position) - selectionRating(first, position) || first.id.localeCompare(second.id));
+    const chosen = candidates[0];
+    if (chosen) {
+      lineup.push(chosen);
+      available.splice(available.findIndex((player) => player.id === chosen.id), 1);
+    }
   }
   return lineup.map((player) => player.id);
 }
@@ -9405,6 +9441,8 @@ export function advanceManagedMatch(career: Career) {
             type: "pass",
             playerId: passer.id,
             playerName: passer.name,
+            targetPlayerId: interceptor.id,
+            targetPlayerName: interceptor.name,
             x: sourceX,
             y: sourceY,
             targetX: interceptionX,

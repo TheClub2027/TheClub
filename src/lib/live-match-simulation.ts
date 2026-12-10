@@ -247,6 +247,26 @@ export function stepLiveSimulation(
   const actionStart = newAction
     ? (isRestart || isKickoff) && action ? broadcastPitchPoint(action.x, action.y) : { x: state.ball.x, z: state.ball.z }
     : state.actionStart;
+  const movementTargets = new Map<string, { x: number; z: number }>();
+  for (const player of players) {
+    const target = action
+      ? getBroadcastPlayerMotion({ ...player, ...(pressingRoles.has(player.id) ? { pressingRole: pressingRoles.get(player.id) } : {}) }, action, progress, settle, player.clubId === transitionAttackClubId && transitionActive ? "attacking" : player.clubId === transitionLosingClubId && transitionActive ? "defending" : null)
+      : { x: player.baseX, z: player.baseZ };
+    movementTargets.set(player.id, target);
+  }
+  // Defenders move as a unit when the opponent has the ball. Independent
+  // ball-chasing targets made full-backs and centre-backs split into uneven
+  // lines, especially when the pressing trigger differed by player. Keep the
+  // shared line depth, while allowing the designated presser a small step out.
+  const defensiveLineX = new Map<string, number>();
+  if (action) {
+    for (const clubId of new Set(players.map((player) => player.clubId).filter((id) => id !== action.clubId))) {
+      const defenders = players.filter((player) => player.clubId === clubId && player.position === "DEF");
+      if (!defenders.length) continue;
+      const lineX = defenders.reduce((total, player) => total + (movementTargets.get(player.id)?.x ?? player.baseX), 0) / defenders.length;
+      for (const defender of defenders) defensiveLineX.set(defender.id, lineX);
+    }
+  }
   const nextPlayers: Record<string, LiveSimulationPlayerState> = {};
 
   for (const player of players) {
@@ -254,12 +274,12 @@ export function stepLiveSimulation(
       id: player.id, clubId: player.clubId, position: player.position,
       x: player.baseX, z: player.baseZ, vx: 0, vz: 0,
     };
-    const playerTransition = transitionActive && player.clubId === transitionAttackClubId ? "attacking"
-      : transitionActive && player.clubId === transitionLosingClubId ? "defending" : null;
-    const target = action
-      ? getBroadcastPlayerMotion({ ...player, ...(pressingRoles.has(player.id) ? { pressingRole: pressingRoles.get(player.id) } : {}) }, action, progress, settle, playerTransition)
-      : { x: player.baseX, z: player.baseZ };
-    const desired = cappedVelocity(target.x - current.x, target.z - current.z, 3.6, playerTopSpeed(player));
+    const target = movementTargets.get(player.id) ?? { x: player.baseX, z: player.baseZ };
+    const lineX = defensiveLineX.get(player.id);
+    const lineOffset = pressingRoles.get(player.id) === "primary" ? clamp(target.x - (lineX ?? target.x), -1.5, 1.5) : 0;
+    const isInterceptionTarget = action?.type === "pass" && action.targetPlayerId === player.id && player.clubId !== action.clubId;
+    const movementTarget = lineX === undefined || isInterceptionTarget ? target : { ...target, x: lineX + lineOffset };
+    const desired = cappedVelocity(movementTarget.x - current.x, movementTarget.z - current.z, 3.6, playerTopSpeed(player));
     const acceleration = 20 * dt;
     const vx = approachVelocity(current.vx, desired.x, acceleration);
     const vz = approachVelocity(current.vz, desired.z, acceleration);
@@ -371,7 +391,8 @@ export function stepLiveSimulation(
         z: ballTarget.z + (controlledPoint.z - ballTarget.z) * meetBall,
       };
       ballHeight = 0.34;
-      ballMaxSpeed = Math.min(ballMaxSpeed, progress >= 0.92 ? 2.2 : 8);
+      const interceptionControlSpeed = receiverSource.clubId === action.clubId ? 2.2 : 7;
+      ballMaxSpeed = Math.min(ballMaxSpeed, progress >= 0.92 ? interceptionControlSpeed : 8);
       if (progress >= 0.92) {
         possessionPlayerId = receiver.id;
         possessionClubId = receiver.clubId;
