@@ -5506,8 +5506,8 @@ body { min-width: 320px; }
   .tactics-toolbar-title strong { font-size: 13px; }
   .tactics-formation-picker { display: none; }
   .tactics-phase-tabs button { font-size: 6px; }
-  .tactics-layout { grid-template-columns: minmax(118px,.75fr) minmax(0,1.25fr); }
-  .tactics-roster-player { grid-template-columns: 19px minmax(0,1fr); }
+  .tactics-layout { grid-template-columns: minmax(118px, 0.75fr) minmax(0, 1.25fr); }
+  .tactics-roster-player { grid-template-columns: 19px minmax(0, 1fr); }
   .tactics-roster-player > b { display: none; }
   .tactics-roster-player .player-portrait { width: 18px; height: 22px; }
   .tactics-roster-player > span > strong { font-size: 6px; }
@@ -15360,3 +15360,322 @@ body { background: #07111e; }
   .manager-inbox-page .inbox-reading-pane { min-height: 240px; padding: 15px !important; }
   .manager-inbox-page .inbox-heading-actions { flex-wrap: wrap; }
 }
+
+/* Clear, steady matchday hierarchy. The stadium remains the main event while
+   controls and live scores stay in their own readable lanes. */
+.app-shell:not(.app-shell-stadium) :is(h1, h2, h3, h4) {
+  color: #e4ebee !important;
+  font-family: var(--sans) !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.018em;
+  line-height: 1.24;
+}
+.app-shell:not(.app-shell-stadium) :is(p, li, label, small, .muted, .section-detail) { color: #bdc9d0; }
+.app-shell:not(.app-shell-stadium) :is(strong, b) { color: #dfe7e9; font-family: var(--sans); font-weight: 600; }
+.app-shell:not(.app-shell-stadium) :is(.eyebrow, .section-kicker, .panel-kicker) { color: #d1b85f; }
+.live-match-dialog { display: grid !important; align-content: stretch !important; }
+.live-match-content {
+  display: grid !important;
+  grid-template-columns: minmax(178px, 0.66fr) minmax(0, 2.45fr) minmax(248px, 0.9fr) !important;
+  grid-template-rows: minmax(420px, 1fr) !important;
+  grid-template-areas: "overview centre rail" !important;
+  align-items: stretch !important;
+  gap: 9px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: 100% !important;
+}
+.live-match-overview {
+  display: grid !important;
+  grid-template-rows: auto auto !important;
+  align-content: start !important;
+  gap: 7px !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+}
+.live-match-venue-card { height: auto !important; }
+.live-match-statstrip {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  align-content: start !important;
+  gap: 5px !important;
+}
+.live-match-statstrip > span { display: grid !important; grid-template-columns: 1fr !important; gap: 4px !important; }
+.live-match-pitch-panel {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-rows: minmax(245px, 1fr) auto minmax(124px, auto) !important;
+  grid-area: centre !important;
+  align-content: stretch !important;
+  align-items: stretch !important;
+  gap: 6px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  padding: 0 !important;
+}
+.live-match-pitch-panel > .live-match-stadium {
+  position: relative !important;
+  grid-area: auto !important;
+  grid-column: auto !important;
+  grid-row: auto !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+.live-match-pitch-panel > .live-match-control-row {
+  grid-area: auto !important;
+  grid-column: auto !important;
+  grid-row: auto !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  min-height: 38px !important;
+  margin: 0 !important;
+}
+.live-match-control-row .live-match-pace { display: flex !important; flex-wrap: wrap; align-items: center; gap: 5px !important; }
+.live-match-control-row .live-match-footer-actions { display: flex !important; flex-wrap: wrap; justify-content: flex-end !important; gap: 6px !important; }
+.live-match-pitch-panel > .livewire-panel {
+  display: grid !important;
+  grid-area: auto !important;
+  grid-column: auto !important;
+  grid-row: auto !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-rows: auto minmax(58px, 1fr) 25px !important;
+  gap: 5px !important;
+  min-width: 0 !important;
+  min-height: 124px !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 7px 9px !important;
+  overflow: hidden !important;
+}
+.livewire-heading { min-width: 0; padding: 1px 2px 5px !important; }
+.livewire-heading .eyebrow { color: #cdb45a !important; font-size: 8px !important; font-weight: 600 !important; }
+.livewire-heading strong { color: #dce5e8 !important; font-size: 12px !important; font-weight: 600 !important; }
+.livewire-heading > span { color: #9eafb8 !important; font-size: 8px !important; }
+.livewire-featured {
+  grid-template-columns: 68px 44px minmax(0, 1fr) !important;
+  grid-template-rows: auto auto !important;
+  align-content: center !important;
+  gap: 4px 9px !important;
+  min-height: 55px !important;
+  padding: 6px 9px !important;
+  border: 1px solid #304658 !important;
+  border-radius: 6px !important;
+  background: linear-gradient(100deg, #142433, #111c28) !important;
+}
+.livewire-featured .livewire-status { grid-column: 1 !important; grid-row: 1 / span 2 !important; align-self: center; justify-self: start; font-size: 8px !important; }
+.livewire-featured time { grid-column: 2 !important; grid-row: 1 !important; color: #aebdc5 !important; font-size: 9px !important; }
+.livewire-featured > strong { grid-column: 3 !important; grid-row: 1 !important; color: #e2e9eb !important; font-size: 11px !important; font-weight: 600 !important; }
+.livewire-featured > strong b { color: #d6bb61 !important; font-size: 12px !important; font-weight: 600 !important; }
+.livewire-featured > p { grid-column: 3 !important; grid-row: 2 !important; color: #b6c3c9 !important; font-size: 9px !important; line-height: 1.35 !important; }
+.livewire-ticker { min-height: 23px !important; border-color: #2c4050 !important; border-radius: 4px !important; background: #0b1621 !important; }
+.livewire-ticker-item { color: #bdcbd1 !important; font-size: 9px !important; }
+.livewire-ticker-item time { color: #a4b4bd !important; font-size: 8px !important; }
+.livewire-ticker-item > b { color: #d3b65a !important; font-size: 8px !important; font-weight: 600 !important; }
+.livewire-ticker-item strong { color: #e0c875 !important; font-size: 10px !important; font-weight: 600 !important; }
+.live-match-sidebar {
+  display: flex !important;
+  flex-direction: column !important;
+  grid-area: rail !important;
+  gap: 6px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border-left: 0 !important;
+}
+.live-match-info-tabs { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; grid-auto-rows: minmax(30px, auto) !important; flex: 0 0 auto; gap: 4px !important; }
+.live-match-info-tabs button { min-width: 0 !important; min-height: 30px !important; padding: 4px 3px !important; font-size: 9px !important; }
+.live-match-info-close { display: none !important; }
+.live-match-info-body,
+.live-match-sidebar.is-open .live-match-info-body,
+.live-match-sidebar:not(.is-open) .live-match-info-body {
+  position: relative !important;
+  inset: auto !important;
+  display: block !important;
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  max-height: none !important;
+  min-height: 0 !important;
+  height: auto !important;
+  overflow: auto !important;
+  padding: 0 !important;
+}
+.live-match-info-body > [role="tabpanel"] { min-width: 0 !important; max-height: none !important; overflow: visible !important; }
+.live-match-info-body .live-match-tactics,
+.live-match-info-body .live-match-roundup,
+.live-match-info-body .live-match-ratings,
+.live-match-info-body .live-match-timeline,
+.live-match-info-body .live-match-touchline { min-width: 0; padding: 9px !important; }
+.live-match-dialog > .live-match-below-scores { min-height: 104px !important; height: auto !important; }
+.live-match-dialog .live-match-below-scores .matchday-score-strip { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; grid-template-rows: repeat(2, minmax(0, 1fr)) !important; gap: 5px !important; }
+.live-match-dialog .matchday-score-card { min-height: 37px !important; padding: 5px 7px !important; }
+.live-match-dialog .matchday-score-card > div > span { color: #c4d0d6 !important; font-size: 9px !important; }
+.live-match-dialog .matchday-score-card > div > strong { color: #e1e8e9 !important; font-size: 10px !important; font-weight: 600 !important; }
+.live-match-dialog .live-match-tactics h3,
+.live-match-dialog .live-match-venue-card h3 { color: #dce5e8 !important; font-weight: 600 !important; }
+.live-match-dialog :is(.live-match-tactic-summary, .live-match-tactic-summary > span) { color: #bfccd2 !important; }
+.live-match-dialog .live-match-tactic-summary > span:first-child { color: #d4bf72 !important; }
+.stadium-layout-rich .stand-tier-stepper { display: flex !important; align-items: center !important; justify-content: center !important; gap: 5px !important; min-width: max-content !important; padding: 4px !important; border: 1px solid #455a53 !important; border-radius: 7px !important; background: #101c23 !important; }
+.stadium-layout-rich .stand-tier-stepper > button { display: inline-flex !important; align-items: center; justify-content: center; min-width: 30px !important; min-height: 30px !important; padding: 4px 7px !important; border: 1px solid #647759 !important; border-radius: 5px !important; color: #edf2e8 !important; background: #1b2a2c !important; font-size: 13px !important; font-weight: 600 !important; cursor: pointer; }
+.stadium-layout-rich .stand-tier-stepper > .stand-add-tier { min-width: 76px !important; color: #14201e !important; background: #d6e980 !important; }
+.stadium-layout-rich .stand-tier-stepper > button:disabled { color: #75817e !important; background: #1a252b !important; cursor: not-allowed; opacity: 0.65; }
+.stadium-layout-rich .stand-tier-stepper > span { min-width: 42px; color: #dbe5e4 !important; font-size: 9px !important; font-weight: 600 !important; text-align: center; }
+.transfer-workspace .database-results-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(150px, 205px) max-content;
+  gap: 10px;
+  padding: 7px 12px 5px;
+  border-bottom: 1px solid #344a60;
+  color: #9fb0ba;
+  font: 8px/1.3 var(--mono);
+  letter-spacing: 0.06em;
+}
+.transfer-workspace .database-results-heading span:last-child { text-align: right; }
+.transfer-workspace .database-player-title .player-profile-link { color: #dce5e8 !important; font-weight: 600 !important; }
+.transfer-workspace .database-player-report strong { color: #d8ca8a !important; font-weight: 600 !important; }
+.transfer-workspace .database-player-report > span { color: #c5d0d4 !important; }
+@media (max-width: 1180px) and (min-width: 761px) {
+  .live-match-content {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    grid-template-rows: minmax(370px, 1.35fr) minmax(235px, 0.8fr) !important;
+    grid-template-areas: "centre centre" "overview rail" !important;
+    height: auto !important;
+  }
+  .live-match-pitch-panel { grid-template-rows: minmax(250px, 1fr) auto minmax(124px, auto) !important; }
+  .live-match-overview { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) !important; grid-template-rows: minmax(0, 1fr) !important; }
+  .live-match-dialog .live-match-below-scores .matchday-score-strip { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; grid-template-rows: repeat(3, minmax(0, 1fr)) !important; }
+}
+@media (max-width: 760px) {
+  .live-match-dialog { width: min(100vw, 100%) !important; height: auto !important; max-height: calc(100dvh - 8px) !important; overflow-x: hidden !important; overflow-y: auto !important; padding: 8px !important; }
+  .live-match-score { grid-template-columns: minmax(0, 1fr) 78px minmax(0, 1fr) !important; gap: 4px !important; padding: 6px !important; }
+  .live-match-score > div:not(.live-score-number) { grid-template-columns: 25px minmax(0, 1fr) !important; column-gap: 5px !important; padding: 5px !important; }
+  .live-match-score .club-crest { width: 23px !important; height: 28px !important; }
+  .live-match-score > div:not(.live-score-number) strong { font-size: 10px !important; }
+  .live-match-content {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: auto auto auto !important;
+    grid-template-areas: "centre" "overview" "rail" !important;
+    height: auto !important;
+    min-height: 0 !important;
+    gap: 8px !important;
+  }
+  .live-match-pitch-panel { grid-template-rows: minmax(220px, 52vw) auto minmax(126px, auto) !important; height: auto !important; }
+  .live-match-control-row { flex-wrap: wrap !important; justify-content: space-between !important; }
+  .live-match-control-row .live-match-pace { width: auto !important; }
+  .live-match-control-row .live-match-footer-actions { width: 100% !important; justify-content: stretch !important; }
+  .live-match-control-row .live-match-footer-actions > * { flex: 1 1 0 !important; min-width: 0 !important; }
+  .live-match-overview { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: auto auto !important; }
+  .live-match-sidebar { min-height: 320px !important; }
+  .live-match-info-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  .live-match-info-body { max-height: 48vh !important; }
+  .live-match-pitch-panel > .livewire-panel { grid-template-rows: auto minmax(54px, auto) 24px !important; min-height: 126px !important; }
+  .livewire-featured { grid-template-columns: 58px 39px minmax(0, 1fr) !important; gap: 4px 6px !important; }
+  .livewire-featured > strong { font-size: 10px !important; }
+  .livewire-featured > p { font-size: 8px !important; }
+  .live-match-dialog > .live-match-below-scores { min-height: 75px !important; }
+  .live-match-dialog .live-match-below-scores .matchday-score-strip { grid-auto-flow: column !important; grid-auto-columns: minmax(195px, 68vw) !important; grid-template-columns: none !important; grid-template-rows: none !important; max-height: none !important; overflow-x: auto !important; }
+  .transfer-workspace .database-results-heading { display: none; }
+  .stadium-layout-rich .stand-option-main { grid-template-columns: 58px minmax(0, 1fr) !important; }
+  .stadium-layout-rich .stand-tier-stepper { grid-column: 1 / -1; justify-content: flex-start !important; }
+  .stadium-layout-rich .stand-change-button { grid-column: 1 / -1; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .livewire-ticker-track.is-moving { animation: none !important; }
+}
+
+/* Live match refinement: offer the club's saved ground and a broadcast camera,
+   keep the score wire readable, and give tactical tabs room on laptop/mobile. */
+.live-match-stadium { position: relative !important; isolation: isolate; }
+.live-match-stadium > .stadium-scene-shell,
+.live-match-stadium > .match-broadcast-photo { position: absolute !important; z-index: 1; inset: 0; width: 100% !important; height: 100% !important; min-height: 0 !important; }
+.live-match-stadium > .stadium-match-view-switch { z-index: 12 !important; }
+.live-match-stadium.is-photo-broadcast .match-broadcast-photo { border-radius: inherit; }
+.match-view-live-tag { position: absolute; z-index: 8; right: 12px; bottom: 12px; display: inline-flex; align-items: center; gap: 7px; padding: 7px 10px; border: 1px solid #fff5; border-radius: 6px; color: #f1f4f0; background: #07121de8; box-shadow: 0 3px 12px #0009; font: 700 9px/1 var(--mono); letter-spacing: .04em; pointer-events: none; }
+.match-view-live-tag > span { width: 8px; height: 8px; border-radius: 50%; background: #e67466; box-shadow: 0 0 0 3px #e6746630; }
+.live-match-pitch-panel { grid-template-rows: minmax(0,1fr) auto minmax(96px,22%) !important; }
+.live-match-pitch-panel > .livewire-panel { display: grid !important; grid-template-rows: auto minmax(42px,1fr) 24px !important; gap: 4px !important; min-height: 96px !important; padding: 6px 8px !important; }
+.livewire-heading { padding-bottom: 0 !important; }
+.livewire-heading strong { font-size: 11px !important; }
+.livewire-featured { grid-template-columns: 62px 42px minmax(0,1fr) !important; gap: 3px 8px !important; min-height: 42px !important; padding: 5px 8px !important; }
+.livewire-featured .livewire-status { font-size: 9px !important; }
+.livewire-featured time { font-size: 10px !important; }
+.livewire-featured > strong { font-size: 12px !important; }
+.livewire-featured > strong b { font-size: 13px !important; }
+.livewire-featured > p { font-size: 10px !important; }
+.livewire-ticker { min-height: 23px !important; }
+.livewire-ticker-item { font-size: 10px !important; }
+.livewire-ticker-item time,
+.livewire-ticker-item > b { font-size: 9px !important; }
+.livewire-ticker-item strong { font-size: 11px !important; }
+@media (max-width: 1180px) and (min-width: 761px) {
+  .live-match-content { grid-template-columns: minmax(128px,.58fr) minmax(0,2.45fr) minmax(228px,.92fr) !important; }
+  .live-match-info-tabs { grid-template-columns: repeat(3,minmax(0,1fr)) !important; grid-auto-rows: 30px; }
+  .live-match-info-tabs button { min-height: 28px !important; font-size: 9px !important; }
+  .live-match-tactic-body { grid-template-columns: minmax(0,1fr) !important; gap: 8px !important; }
+  .live-match-mini-pitch { width: min(100%,210px); min-height: 108px !important; margin-inline: auto; }
+  .live-match-tactic-summary { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px 8px !important; }
+  .live-match-tactic-summary > span { overflow-wrap: normal !important; font-size: 9px !important; line-height: 1.35 !important; }
+}
+@media (max-width: 760px) {
+  .live-match-pitch-panel { grid-template-rows: minmax(250px,52vh) auto minmax(108px,auto) !important; }
+  .live-match-pitch-panel > .livewire-panel { min-height: 108px !important; grid-template-rows: auto minmax(44px,auto) 24px !important; }
+  .livewire-featured { grid-template-columns: 54px 38px minmax(0,1fr) !important; gap: 3px 5px !important; }
+  .livewire-featured > strong { font-size: 10px !important; }
+  .livewire-featured > p { font-size: 9px !important; }
+  .stadium-match-view-switch { left: 6px; right: auto !important; top: 6px; }
+  .stadium-match-view-switch button { min-height: 28px !important; font-size: 8px !important; }
+  .match-view-live-tag { right: 7px; bottom: 7px; padding: 5px 7px; font-size: 7px; }
+}
+
+/* Final responsive overrides follow the legacy match stylesheet so old grid
+   rules cannot collapse the live wire or push the stadium controls away. */
+.live-match-pitch-panel { grid-template-rows: minmax(245px, 1fr) auto minmax(124px, auto) !important; }
+.live-match-pitch-panel > .livewire-panel { grid-template-rows: auto minmax(58px, 1fr) 25px !important; min-height: 124px !important; padding: 7px 9px !important; }
+.livewire-featured { grid-template-columns: 68px 44px minmax(0, 1fr) !important; grid-template-rows: auto auto !important; min-height: 55px !important; }
+.livewire-featured .livewire-status { grid-column: 1 !important; grid-row: 1 / span 2 !important; }
+.livewire-featured time { grid-column: 2 !important; grid-row: 1 !important; }
+.livewire-featured > strong { grid-column: 3 !important; grid-row: 1 !important; color: #e2e9eb !important; font-weight: 600 !important; }
+.livewire-featured > p { grid-column: 3 !important; grid-row: 2 !important; }
+.livewire-heading strong { color: #dce5e8 !important; font-size: 12px !important; font-weight: 600 !important; }
+.livewire-ticker-item { color: #bdcbd1 !important; font-size: 9px !important; }
+.livewire-ticker-item > b { color: #d3b65a !important; font-weight: 600 !important; }
+.livewire-ticker-item strong { color: #e0c875 !important; font-weight: 600 !important; }
+.app-shell:not(.app-shell-stadium) :is(h1, h2, h3, h4) { font-weight: 600 !important; }
+.app-shell:not(.app-shell-stadium) :is(p, li, label, small, .muted, .section-detail) { color: #bdc9d0; }
+@media (max-width: 760px) {
+  .live-match-content { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: auto auto auto !important; grid-template-areas: "centre" "overview" "rail" !important; height: auto !important; }
+  .live-match-pitch-panel { grid-template-rows: minmax(220px, 52vw) auto minmax(126px, auto) !important; height: auto !important; }
+  .live-match-pitch-panel > .livewire-panel { grid-template-rows: auto minmax(54px, auto) 24px !important; min-height: 126px !important; }
+  .livewire-featured { grid-template-columns: 58px 39px minmax(0, 1fr) !important; }
+  .live-match-dialog .live-match-below-scores .matchday-score-strip { grid-auto-flow: column !important; grid-auto-columns: minmax(195px, 68vw) !important; grid-template-columns: none !important; grid-template-rows: none !important; }
+}
+
+/* Let the calendar keep readable day cards on phones; the week scrolls as a
+   single ribbon instead of shrinking seven dates into thumbnail columns. */
+@media (max-width: 760px) {
+  .main-shell:not(.main-shell-stadium) > .calendar-ribbon { gap: 4px !important; }
+  .calendar-ribbon-days {
+    display: grid !important;
+    grid-auto-flow: column !important;
+    grid-auto-columns: 76px !important;
+    grid-template-columns: none !important;
+    gap: 5px !important;
+    padding: 1px 0 3px !important;
+    overflow-x: auto !important;
+    scroll-padding-inline: 6px;
+  }
+  .calendar-ribbon-day { min-width: 76px !important; min-height: 46px !important; padding: 5px 6px !important; }
+  .calendar-ribbon-day > small { font-size: 8px !important; }
+  .calendar-ribbon-day > strong { font-size: 16px !important; }
+  .calendar-ribbon-day > span { overflow: hidden; font-size: 7px !important; line-height: 1.15 !important; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+/* Match badges recede with the perspective of the pitch rather than staying
+   at a fixed screen size on every row. */
+.stadium-match-name-layer > span { transform: translate(-50%, -50%) scale(var(--match-marker-scale, 1)) !important; transform-origin: center; }
+.stadium-match-name-layer > span[data-label-crowded="true"] { transform: translate(-50%, -50%) scale(var(--match-marker-scale, 1)) !important; }

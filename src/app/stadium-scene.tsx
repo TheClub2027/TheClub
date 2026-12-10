@@ -16,7 +16,7 @@ import { getBroadcastFacingAngle, getBroadcastPlayerPose, getStadiumBroadcastFra
 import { LIVE_MATCH_ACTION_SECONDS, LIVE_MATCH_SEQUENCE_SECONDS, LIVE_SIMULATION_STEP_SECONDS, createLiveSimulationState, getLiveSimulationFrameDelta, interpolateLiveSimulation, resumeLiveSimulationPlaybackClock, stepLiveSimulation } from "@/lib/live-match-simulation";
 import type { LiveSimulationPlaybackClock, LiveSimulationPlayer, LiveSimulationState } from "@/lib/live-match-simulation";
 
-export type MatchSceneMarker = { id: string; clubId: string; team: "home" | "away"; attacksRight: boolean; position: Position; role?: string; formationRole?: string; pace?: number; stamina?: number; condition?: number; style?: "Possession" | "High press" | "Counter attack"; mentality?: "Attacking" | "Balanced" | "Cautious"; pressingIntensity?: number; defensiveLine?: number; passingTempo?: number; tacticalPhasePlan?: TacticalPhasePlan; attackingWidth?: number; defensiveCompactness?: number; x: number; z: number; color: string; number: number; name: string };
+export type MatchSceneMarker = { id: string; clubId: string; team: "home" | "away"; attacksRight: boolean; position: Position; role?: string; formationRole?: string; pace?: number; stamina?: number; condition?: number; style?: "Possession" | "High press" | "Counter attack"; mentality?: "Attacking" | "Balanced" | "Cautious"; pressingIntensity?: number; defensiveLine?: number; passingTempo?: number; tacticalPhasePlan?: TacticalPhasePlan; attackingWidth?: number; defensiveCompactness?: number; x: number; z: number; color: string; secondaryColor?: string; number: number; name: string };
 type Props = { club: Club; draft: Draft; selectedStand: StandSide | null; onSelectStand: (side: StandSide) => void; placementFacility: StadiumFacilityKey | null; onPlaceFacility: (key: StadiumFacilityKey, position: { x: number; z: number }) => void; mode?: "facilities" | "match"; matchMinute?: number; matchSpeed?: number; matchPlaying?: boolean; matchBreak?: "half-time" | "full-time" | null; matchPlayers?: MatchSceneMarker[]; matchActions?: LiveMatchAction[]; crowdFill?: number };
 type ViewPreset = "Aerial" | "Campus" | "Broadcast" | "Pitch" | "Matchday";
 
@@ -571,6 +571,33 @@ function labelTexture(text: string, background: string, foreground = "#eef0d8") 
   return texture;
 }
 
+function buildMatchKitTexture(primary: string, secondary: string) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const context = canvas.getContext("2d");
+  if (context) {
+    context.fillStyle = primary;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    // UVs around the shirt map to the horizontal axis, so the bands form
+    // proper vertical club stripes around the torso instead of painted bars.
+    context.fillStyle = secondary;
+    for (let stripe = 0; stripe < 8; stripe += 1) {
+      if (stripe % 2 === 0) context.fillRect(stripe * 32, 0, 18, canvas.height);
+    }
+    context.fillStyle = "rgba(255,255,255,.12)";
+    context.fillRect(0, 12, canvas.width, 7);
+    context.fillRect(0, 237, canvas.width, 5);
+    context.fillStyle = "rgba(4,12,18,.12)";
+    for (let row = 0; row < 18; row += 1) context.fillRect(0, row * 15, canvas.width, 1);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.anisotropy = 4;
+  return texture;
+}
+
 function playerNameTexture(name: string, teamColor = "#e8edf4") {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
@@ -748,6 +775,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     }) : null;
     const facilityPhotoTargets: { mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>; column: number; row: number }[] = [];
     const materials = new Map<string, THREE.MeshStandardMaterial>();
+    const matchKitMaterials = new Map<string, THREE.MeshStandardMaterial>();
     const roofPanelTextures = new Map<string, THREE.CanvasTexture>();
     const matchdayRibbonTexture = draft.ledBoardsLevel > 0 ? buildMatchdayRibbonTexture(club) : null;
     const getRoofPanelTexture = (roofType: string) => {
@@ -763,6 +791,14 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       if (cached) return cached;
       const created = new THREE.MeshStandardMaterial({ color, roughness, metalness });
       materials.set(key, created);
+      return created;
+    };
+    const matchKitMaterial = (primary: string, secondary: string) => {
+      const key = `${primary}:${secondary}`;
+      const cached = matchKitMaterials.get(key);
+      if (cached) return cached;
+      const created = new THREE.MeshStandardMaterial({ color: "#ffffff", map: buildMatchKitTexture(primary, secondary), roughness: 0.72, metalness: 0.005 });
+      matchKitMaterials.set(key, created);
       return created;
     };
     const addBox = (w: number, h: number, d: number, x: number, y: number, z: number, color: string | THREE.Material, parent: THREE.Object3D = scene, roughness = 0.82) => {
@@ -1060,7 +1096,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         player.rotation.y = marker.attacksRight ? Math.PI / 2 : -Math.PI / 2;
         player.userData.baseX = marker.x;
         player.userData.baseZ = marker.z;
-        const kit = material(marker.color, 0.58, 0.01);
+        const kit = matchKitMaterial(marker.color, marker.secondaryColor ?? "#f2eddd");
         const shortsColor = new THREE.Color(marker.color).multiplyScalar(0.56).getStyle();
         const shorts = material(shortsColor, 0.7, 0.01);
         const socks = material(new THREE.Color(marker.color).lerp(new THREE.Color("#f4f0df"), 0.24).getStyle(), 0.66, 0.01);
@@ -2216,11 +2252,43 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         line(fieldWidth - 1, 0.12, fieldX, z);
         const circle = new THREE.Mesh(new THREE.TorusGeometry(Math.min(fieldDepth * 0.095, fieldWidth * 0.11), 0.07, 5, 36), material("#e8edcf"));
         circle.rotation.x = Math.PI / 2; circle.position.set(fieldX, 0.095, z); scene.add(circle);
-        const goalWidth = Math.min(4, fieldWidth * 0.13);
+        const goalWidth = Math.min(7.32, fieldWidth * 0.13);
         for (const end of [-1, 1]) {
-          const goalZ = z + end * (fieldDepth / 2 - 0.25);
-          for (const post of [-1, 1]) addBox(0.1, 1.9, 0.1, fieldX + post * goalWidth / 2, 1.0, goalZ, "#eef0dd", scene, 0.5);
-          addBox(goalWidth, 0.1, 0.1, fieldX, 1.9, goalZ, "#eef0dd", scene, 0.5);
+          const goalZ = z + end * (fieldDepth / 2 - 0.16);
+          const backZ = goalZ + end * 1.85;
+          const halfGoalWidth = goalWidth / 2;
+          const postTop = 1.92;
+          const goalPost = "#f3f1df";
+          for (const side of [-1, 1]) {
+            beam(new THREE.Vector3(fieldX + side * halfGoalWidth, 0.12, goalZ), new THREE.Vector3(fieldX + side * halfGoalWidth, postTop, goalZ), 0.065, goalPost);
+            beam(new THREE.Vector3(fieldX + side * halfGoalWidth, 0.12, backZ), new THREE.Vector3(fieldX + side * halfGoalWidth, postTop - 0.12, backZ), 0.05, goalPost);
+            beam(new THREE.Vector3(fieldX + side * halfGoalWidth, postTop, goalZ), new THREE.Vector3(fieldX + side * halfGoalWidth, postTop - 0.12, backZ), 0.045, goalPost);
+            beam(new THREE.Vector3(fieldX + side * halfGoalWidth, 0.12, goalZ), new THREE.Vector3(fieldX + side * halfGoalWidth, 0.12, backZ), 0.04, goalPost);
+          }
+          beam(new THREE.Vector3(fieldX - halfGoalWidth, postTop, goalZ), new THREE.Vector3(fieldX + halfGoalWidth, postTop, goalZ), 0.065, goalPost);
+          beam(new THREE.Vector3(fieldX - halfGoalWidth, postTop - 0.12, backZ), new THREE.Vector3(fieldX + halfGoalWidth, postTop - 0.12, backZ), 0.045, goalPost);
+          const netSegments: number[] = [];
+          const addNetCord = (a: [number, number, number], b: [number, number, number]) => netSegments.push(...a, ...b);
+          const netRows = 5;
+          const netColumns = 8;
+          for (let row = 0; row <= netRows; row += 1) {
+            const fraction = row / netRows;
+            const frontY = 0.14 + fraction * (postTop - 0.14);
+            const backY = 0.14 + fraction * (postTop - 0.26 - 0.14);
+            addNetCord([fieldX - halfGoalWidth, backY, backZ], [fieldX + halfGoalWidth, backY, backZ]);
+            for (const side of [-1, 1] as const) addNetCord([fieldX + side * halfGoalWidth, frontY, goalZ], [fieldX + side * halfGoalWidth, backY, backZ]);
+          }
+          for (let column = 0; column <= netColumns; column += 1) {
+            const fraction = column / netColumns;
+            const netX = fieldX - halfGoalWidth + fraction * goalWidth;
+            addNetCord([netX, 0.14, backZ], [netX, postTop - 0.26, backZ]);
+            addNetCord([netX, postTop, goalZ], [netX, postTop - 0.12, backZ]);
+          }
+          const netGeometry = new THREE.BufferGeometry();
+          netGeometry.setAttribute("position", new THREE.Float32BufferAttribute(netSegments, 3));
+          const net = new THREE.LineSegments(netGeometry, new THREE.LineBasicMaterial({ color: "#eff0e4", transparent: true, opacity: 0.52, depthWrite: false }));
+          net.renderOrder = 3;
+          scene.add(net);
         }
         for (const side of [-1, 1]) for (let post = 0; post <= 8; post += 1) addBox(0.16, 2.1, 0.16, fieldX + side * (fieldWidth / 2 + 0.8), 1.05, z - fieldDepth / 2 + post * fieldDepth / 8, "#71857a", scene, 0.65);
       }
@@ -2724,8 +2792,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     renderer.domElement.addEventListener("webglcontextlost", onContextLost);
     let previousAnimationTime = performance.now();
     let nextRefereeTrackAt = 0;
-    let refereeTrackPoint = { x: -14, z: -4 };
+    let refereeTrackPoint = { x: -18, z: -8 };
     const projectedPoint = new THREE.Vector3();
+    const matchMarkerReferenceDistance = camera.position.distanceTo(new THREE.Vector3(0, 0.9, 0));
     const projectToStage = (x: number, y: number, z: number, width: number, height: number) => {
       projectedPoint.set(x, y, z).project(camera);
       return {
@@ -2924,18 +2993,17 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           const directionZ = movementLength > 0.45 ? movementZ / movementLength : 0;
           const breakMode = matchPlayingRef.current ? null : matchBreakRef.current;
           if (official.kind === "referee" && !breakMode && action && now >= nextRefereeTrackAt) {
-            // The referee reads play from a diagonal support position. He
-            // should move with the phase, not run directly behind the ball.
+            // The referee uses a broad diagonal support lane and lets play
+            // travel ahead. Long updates and a restrained offset keep the
+            // official from appearing to dribble alongside the ball.
             const restart = action.type === "corner" || action.type === "throw-in" || action.type === "free-kick";
-            // Stay outside the immediate ball-carrier radius. At restarts the
-            // official still holds the required distance from the ball.
-            const trailingDistance = restart ? 9.5 : 14;
-            const lateralDistance = restart ? 2.5 : 5.5;
+            const trailingDistance = restart ? 11 : 19;
+            const lateralDistance = restart ? 4 : 10;
             refereeTrackPoint = {
-              x: THREE.MathUtils.clamp(ballTarget.x - directionX * trailingDistance - directionZ * lateralDistance, -46, 46),
-              z: THREE.MathUtils.clamp(ballTarget.z - directionZ * trailingDistance + directionX * lateralDistance, -28, 28),
+              x: THREE.MathUtils.clamp(ballTarget.x - directionX * trailingDistance - directionZ * lateralDistance, -36, 36),
+              z: THREE.MathUtils.clamp(ballTarget.z - directionZ * trailingDistance + directionX * lateralDistance, -22, 22),
             };
-            nextRefereeTrackAt = now + 850;
+            nextRefereeTrackAt = now + 1_800;
           }
           const targetX = official.kind === "referee"
             ? breakMode ? 0 : refereeTrackPoint.x
@@ -2945,8 +3013,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
             : official.lane * 35.1;
           const previousX = official.group.position.x;
           const previousZ = official.group.position.z;
-          official.group.position.x = THREE.MathUtils.lerp(previousX, targetX, official.kind === "referee" ? 0.055 : 0.12);
-          official.group.position.z = THREE.MathUtils.lerp(previousZ, targetZ, official.kind === "referee" ? 0.055 : 0.12);
+          official.group.position.x = THREE.MathUtils.lerp(previousX, targetX, official.kind === "referee" ? 0.026 : 0.12);
+          official.group.position.z = THREE.MathUtils.lerp(previousZ, targetZ, official.kind === "referee" ? 0.026 : 0.12);
           const travelDistance = Math.hypot(official.group.position.x - previousX, official.group.position.z - previousZ);
           official.group.position.y = 0.22 + (official.kind === "assistant" ? Math.min(0.04, travelDistance * 0.28) : 0);
           if (travelDistance > 0.003) official.group.rotation.y = Math.atan2(official.group.position.x - previousX, official.group.position.z - previousZ);
@@ -2976,6 +3044,10 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           // receiver; use clean shirt numbers for everyone else.
           tag.style.left = `${markerX}px`;
           tag.style.top = `${markerY}px`;
+          // Keep the DOM marker at the same perspective scale as its 3D player.
+          const playerDistance = camera.position.distanceTo(player.group.position);
+          const markerScale = THREE.MathUtils.clamp(matchMarkerReferenceDistance / Math.max(playerDistance, 1), 0.68, 1.08);
+          tag.style.setProperty("--match-marker-scale", markerScale.toFixed(3));
           tag.style.visibility = onScreen && player.group.visible ? "visible" : "hidden";
           tag.style.display = "grid";
           tag.dataset.labelCrowded = namedPlayerIds.has(player.id) ? "false" : "true";
