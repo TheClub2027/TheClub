@@ -49,6 +49,34 @@ export type BroadcastActionMotion = {
   targetY: number;
 };
 
+// Keep the visible player strike and ball release on the same beat. The ball
+// stays at the taker's foot during the wind-up, then leaves after contact.
+export const LIVE_ACTION_RELEASE_PROGRESS = 0.34;
+const LIVE_ACTION_CONTACT_START = 0.18;
+const LIVE_ACTION_CONTACT_END = 0.48;
+
+export function getBroadcastActionContact(progress: number) {
+  if (progress <= LIVE_ACTION_CONTACT_START || progress >= LIVE_ACTION_CONTACT_END) return 0;
+  const amount = Math.min(1, Math.max(0, (progress - LIVE_ACTION_CONTACT_START) / (LIVE_ACTION_CONTACT_END - LIVE_ACTION_CONTACT_START)));
+  const eased = amount * amount * (3 - 2 * amount);
+  return Math.sin(Math.PI * eased);
+}
+
+/** Face the ball while defending; otherwise look along the player's run. */
+export function getBroadcastFacingAngle(
+  position: { x: number; z: number },
+  velocity: { x: number; z: number },
+  ball: { x: number; z: number },
+  faceBall: boolean,
+) {
+  const speed = Math.hypot(velocity.x, velocity.z);
+  const direction = faceBall || speed < 0.45
+    ? { x: ball.x - position.x, z: ball.z - position.z }
+    : velocity;
+  if (Math.hypot(direction.x, direction.z) < 0.05) return null;
+  return Math.atan2(direction.x, direction.z);
+}
+
 /** Move a player according to their role and the current ball action. */
 export function getBroadcastPlayerMotion(
   player: BroadcastPlayerMotion,

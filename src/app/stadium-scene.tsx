@@ -12,7 +12,7 @@ import type { FacilitySiteFootprint, StadiumFacilityKey, StadiumLandSide } from 
 import type { Draft } from "./stadium-architect";
 import { addStadiumContext } from "./stadium-context";
 import type { LiveMatchAction, TacticalPhasePlan } from "@/lib/game";
-import { getStadiumBroadcastFrame } from "@/lib/stadium-broadcast";
+import { getBroadcastActionContact, getBroadcastFacingAngle, getStadiumBroadcastFrame } from "@/lib/stadium-broadcast";
 import { LIVE_MATCH_ACTION_SECONDS, LIVE_MATCH_SEQUENCE_SECONDS, LIVE_SIMULATION_STEP_SECONDS, createLiveSimulationState, interpolateLiveSimulation, resumeLiveSimulationPlaybackClock, stepLiveSimulation } from "@/lib/live-match-simulation";
 import type { LiveSimulationPlaybackClock, LiveSimulationPlayer, LiveSimulationState } from "@/lib/live-match-simulation";
 
@@ -2687,7 +2687,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         }
         if (action) {
           // Show a contact beat so a pass or shot has a visible action behind it.
-          const contact = Math.sin(Math.PI * THREE.MathUtils.smoothstep(actionProgress, 0.18, 0.48));
+          const contact = getBroadcastActionContact(actionProgress);
           const carrierId = action.type === "pass" || action.type === "corner" || action.type === "throw-in" || action.type === "free-kick"
             ? actionProgress >= 0.92 ? action.targetPlayerId : action.playerId
             : action.playerId;
@@ -2700,14 +2700,20 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
             if (!destination) return;
             const previousX = player.group.position.x;
             const previousZ = player.group.position.z;
-            const deltaX = destination.x - previousX;
-            const deltaZ = destination.z - previousZ;
-            const travel = Math.hypot(deltaX, deltaZ);
+            const speed = Math.hypot(destination.vx, destination.vz);
             // Keep the body rooted to the turf while the legs animate. A
             // vertical hop on every movement made the players appear to float.
             player.group.position.set(destination.x, 0.235, destination.z);
-            if (travel > 0.004) player.group.rotation.y = Math.atan2(deltaX, deltaZ);
-            const gait = travel > 0.004 ? Math.sin(simulationElapsed * 10 + player.phase) * 0.34 : 0;
+            const faceBall = Boolean(action && (player.clubId !== action.clubId || player.id === carrierId));
+            const facing = getBroadcastFacingAngle(
+              { x: previousX, z: previousZ },
+              { x: destination.vx, z: destination.vz },
+              { x: ballTarget.x, z: ballTarget.z },
+              faceBall,
+            );
+            if (facing !== null) player.group.rotation.y = facing;
+            const stride = THREE.MathUtils.clamp(speed / 5.5, 0, 1);
+            const gait = Math.sin(simulationElapsed * (7 + Math.min(speed, 7) * 0.7) + player.phase) * stride * 0.34;
             const isTaker = player.id === action.playerId && actionProgress < 0.92;
             const throwInLift = isTaker && action.type === "throw-in" ? contact * 1.05 : 0;
             const kick = isTaker && action.type !== "throw-in" ? contact * (action.type === "shot" ? 1.2 : 0.72) : 0;

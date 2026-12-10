@@ -1,6 +1,22 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getBroadcastPlayerMotion, getStadiumBroadcastFrame } from "./stadium-broadcast";
+import { getBroadcastActionContact, getBroadcastFacingAngle, getBroadcastPlayerMotion, getStadiumBroadcastFrame } from "./stadium-broadcast";
+
+test("broadcast player contact peaks as the ball is struck", () => {
+  assert.equal(getBroadcastActionContact(0.1), 0, "the player is not in contact before the wind-up");
+  assert.ok(getBroadcastActionContact(0.33) > 0.99, "the kicking motion peaks at the moment of contact");
+  assert.equal(getBroadcastActionContact(0.6), 0, "the kicking motion returns to neutral after the follow-through");
+});
+
+test("broadcast players face the ball when defending and scale their run facing with movement", () => {
+  const current = { x: 0, z: 0 };
+  assert.equal(getBroadcastFacingAngle(current, { x: 3, z: 0 }, { x: 0, z: -8 }, true), Math.PI,
+    "a defender keeps their body oriented toward the ball while retreating");
+  assert.equal(getBroadcastFacingAngle(current, { x: 3, z: 0 }, { x: 0, z: -8 }, false), Math.PI / 2,
+    "an attacking runner looks in the direction they are moving");
+  assert.equal(getBroadcastFacingAngle(current, { x: 0, z: 0 }, { x: 8, z: 0 }, false), Math.PI / 2,
+    "a player at walking pace looks toward the play");
+});
 
 test("broadcast camera frames the match from an elevated main-stand position", () => {
   const frame = getStadiumBroadcastFrame({ innerWidth: 82, innerDepth: 62, maxStandHeight: 20, viewportAspect: 1.7, verticalFovDegrees: 52 });

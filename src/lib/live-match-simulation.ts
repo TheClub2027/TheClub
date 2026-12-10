@@ -1,4 +1,4 @@
-import { getBroadcastPlayerMotion } from "@/lib/stadium-broadcast";
+import { getBroadcastPlayerMotion, LIVE_ACTION_RELEASE_PROGRESS } from "@/lib/stadium-broadcast";
 import type { BroadcastActionMotion, BroadcastPlayerMotion } from "@/lib/stadium-broadcast";
 
 export const LIVE_SIMULATION_STEP_SECONDS = 1 / 20;
@@ -300,7 +300,9 @@ export function stepLiveSimulation(
   let ballHeight = 0.34;
   if (action) {
     const endpoint = broadcastPitchPoint(action.targetX, action.targetY);
-    const travel = smoothstep(progress, 0.06, 1);
+    const travel = action.type === "carry"
+      ? smoothstep(progress, 0.06, 1)
+      : smoothstep(progress, LIVE_ACTION_RELEASE_PROGRESS, 1);
     const pathX = endpoint.x - actionStart.x;
     const pathZ = endpoint.z - actionStart.z;
     const pathLength = Math.hypot(pathX, pathZ);

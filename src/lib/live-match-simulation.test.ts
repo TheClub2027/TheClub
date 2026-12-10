@@ -140,6 +140,18 @@ test("a short open-play pass stays on the turf and is controlled by its receiver
   assert.ok(distanceToFoot < 1.2, `the received ball is ${distanceToFoot.toFixed(2)} metres from the receiver's feet`);
 });
 
+test("passes wait at the taker's foot until the animated strike, then release toward the receiver", () => {
+  const players = makePlayers();
+  let state = createLiveSimulationState(players, { x: passAction.x, y: passAction.y });
+  const startingBall = { ...state.ball };
+  state = stepLiveSimulation(state, players, passAction, 0.24, 0.05);
+  assert.deepEqual(state.ball, startingBall, "the ball should not move before the wind-up reaches contact");
+  state = stepLiveSimulation(state, players, passAction, 0.31, 0.05);
+  assert.deepEqual(state.ball, startingBall, "the ball stays at the taker's feet as the leg swings through");
+  state = stepLiveSimulation(state, players, passAction, 0.42, 0.05);
+  assert.ok(state.ball.vx > 0, "the ball accelerates toward the receiver after contact");
+});
+
 test("the live press sends a first wave while a low-block counter team protects its shape", () => {
   const action: BroadcastActionMotion = {
     id: "fixture-tactical-press",
