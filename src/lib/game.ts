@@ -1458,6 +1458,10 @@ export type LivePassCandidate = {
   passing?: number;
   vision?: number;
   pace?: number;
+  /** Closest defender to the receiver at the moment the pass is considered, in metres. */
+  receiverPressureDistance?: number;
+  /** Closest defender to the interior of the proposed passing lane, in metres. */
+  lanePressureDistance?: number;
 };
 
 /** Rank available teammates by the kind of pass the manager has asked for. */
@@ -1475,6 +1479,18 @@ export function rankLivePassCandidates<T extends LivePassCandidate>(
     const distance = Math.hypot(progress, width);
     const passingQuality = ((candidate.passing ?? 55) - 50) * 0.035 + ((candidate.vision ?? 55) - 50) * 0.02;
     let value = -distance * 0.12 + Math.max(-8, Math.min(18, progress)) * 0.03 + passingQuality;
+    // Prefer an outlet with room and a clear route to it. Risk-taking plans
+    // accept a smaller penalty because they deliberately attempt tighter,
+    // more progressive passes; they still do not ignore a packed lane.
+    const pressureRisk = plan.onBall === "Direct play" || plan.onBall === "Play through the press"
+      || (inTransition && (plan.transition === "Counter-attack" || plan.transition === "Release quickly"))
+      ? 0.58 : candidate.instruction === "Take more risks" ? 0.72 : 1;
+    if (candidate.receiverPressureDistance !== undefined) {
+      value += Math.max(-8, Math.min(12, candidate.receiverPressureDistance - 7)) * 0.22 * pressureRisk;
+    }
+    if (candidate.lanePressureDistance !== undefined) {
+      value += Math.max(-5, Math.min(8, candidate.lanePressureDistance - 3)) * 0.24 * pressureRisk;
+    }
 
     if (plan.onBall === "Patient build-up") {
       value += 4 - Math.abs(distance - 10) * 0.18;
@@ -9292,10 +9308,29 @@ export function advanceManagedMatch(career: Career) {
       const receiverPool = counterRoute
         ? players.filter((player) => player.id !== passer.id && player.id !== previousPasser?.id && player.position !== "GK")
         : availableReceivers;
+      const passingLaneOpponents = opponentsAtPass(sourceX, sourceY).filter(({ player }) => player.position !== "GK");
       const rankedReceivers = rankLivePassCandidates(
         { x: sourceX, y: sourceY },
         receiverPool.map((player) => {
           const slot = playerSlots.get(player.id) ?? { x: 50, y: 32 };
+          const laneX = slot.x - sourceX;
+          const laneY = slot.y - sourceY;
+          const laneLengthSquared = laneX * laneX + laneY * laneY;
+          const laneDefenders = passingLaneOpponents.map((opponent) => {
+            const projection = laneLengthSquared > 0.001
+              ? Math.max(0, Math.min(1, ((opponent.x - sourceX) * laneX + (opponent.y - sourceY) * laneY) / laneLengthSquared))
+              : 0;
+            const perpendicularDistance = Math.hypot((opponent.x - (sourceX + laneX * projection)) * 1.05, (opponent.y - (sourceY + laneY * projection)) * 1.0625);
+            const receiverDistance = Math.hypot((opponent.x - slot.x) * 1.05, (opponent.y - slot.y) * 1.0625);
+            return { projection, perpendicularDistance, receiverDistance };
+          });
+          const receiverPressureDistance = laneDefenders.length
+            ? Math.min(...laneDefenders.map((opponent) => opponent.receiverDistance))
+            : 24;
+          const interiorLanePressure = laneDefenders.filter((opponent) => opponent.projection >= 0.16 && opponent.projection <= 0.84);
+          const lanePressureDistance = interiorLanePressure.length
+            ? Math.min(...interiorLanePressure.map((opponent) => opponent.perpendicularDistance))
+            : 18;
           return {
             id: player.id,
             player,
@@ -9307,6 +9342,8 @@ export function advanceManagedMatch(career: Career) {
             passing: player.attributes?.passing ?? player.overall,
             vision: player.attributes?.vision ?? player.overall,
             pace: player.attributes?.pace ?? player.overall,
+            receiverPressureDistance,
+            lanePressureDistance,
           };
         }),
         phasePlan,

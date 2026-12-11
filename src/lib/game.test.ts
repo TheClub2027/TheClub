@@ -3392,6 +3392,27 @@ test("live pass selection follows patient, direct, switch-play, flank and secure
   assert.equal(ranked("Patient build-up", "Counter-attack")[0], "runner", "a counter attack sends the ball toward a forward runner");
 });
 
+test("live pass selection checks receiver pressure and passing-lane space", () => {
+  const source = { x: 48, y: 32 };
+  const markedOutlet = {
+    id: "marked-outlet", position: "MID" as const, x: 58, y: 32,
+    receiverPressureDistance: 2, lanePressureDistance: 1,
+  };
+  const openOutlet = {
+    id: "open-outlet", position: "MID" as const, x: 58, y: 32,
+    receiverPressureDistance: 16, lanePressureDistance: 12,
+  };
+  const plans: TacticalPhasePlan[] = [
+    { onBall: "Patient build-up", transition: "Regroup", offBall: "Mid block" },
+    { onBall: "Play through the press", transition: "Release quickly", offBall: "High press" },
+  ];
+
+  for (const plan of plans) {
+    const selected = rankLivePassCandidates(source, [markedOutlet, openOutlet], plan, 1, 32, true)[0];
+    assert.equal(selected?.id, "open-outlet", `${plan.onBall} finds the teammate with a clearer reception and passing lane`);
+  }
+});
+
 test("live tactical changes are saved to the match record and direct attacking play into the chosen lane", () => {
   const career = createCareer("Morgan Lee", "EMT");
   const plan = { substitutions: [], secondHalfDirective: "Balanced" as const };
