@@ -2030,6 +2030,18 @@ test("TC-001 foundation: identical team and tactical inputs keep equal baseline 
   aiManaged.fixtures = [structuredClone(parityFixture)];
   aiManaged.unemployed = true;
   const aiClub = aiManaged.clubs.find((club) => club.id === aiManaged.clubId)!;
+  const aiManager = aiClub.staff?.find((person) => person.role === "First-Team Manager");
+  assert.ok(aiManager, "the AI-controlled parity case needs an appointed manager");
+  const managerQualification = {
+    courseId: "match-analysis",
+    title: "Performance Analyst Diploma",
+    focus: "Match analysis",
+    completedDate: "01 Jul 2026",
+    attempt: 1,
+  };
+  managed.managerQualifications = [managerQualification];
+  aiManaged.managerQualifications = [];
+  aiManager.professionalQualifications = [structuredClone(managerQualification)];
   aiClub.aiTactics = {
     ...aiClub.aiTactics!,
     formation: managed.formation,
@@ -2081,8 +2093,8 @@ test("TC-001 foundation: identical team and tactical inputs keep equal baseline 
   const talk = chooseAIManagerTeamTalk(startingPlayers, managed.pressure ?? 18);
   managed.teamTalk = talk;
   aiManaged.teamTalk = talk;
-  assert.equal(getClubMatchStrength(managed, managed.clubId, true), getClubMatchStrength(aiManaged, managed.clubId, true));
-  assert.equal(getClubMatchStrength(managed, managed.clubId, false), getClubMatchStrength(aiManaged, managed.clubId, false));
+  assert.equal(getClubMatchStrength(managed, managed.clubId, true), getClubMatchStrength(aiManaged, managed.clubId, true), "equivalent manager qualifications contribute the same home strength in both control modes");
+  assert.equal(getClubMatchStrength(managed, managed.clubId, false), getClubMatchStrength(aiManaged, managed.clubId, false), "equivalent manager qualifications contribute the same away strength in both control modes");
 
   for (const seed of [1_442_001, 1_442_002, 1_442_003, 1_442_004, 1_442_005]) {
     const managedResult = playMatchday(structuredClone(managed), seed);
@@ -5546,20 +5558,36 @@ test("AI clubs run deterministic weekly player training alongside the managed cl
   }
   const prospect = roster[0];
   prospect.age = 23;
-  prospect.potential = prospect.overall;
+  prospect.potential = prospect.overall + 5;
   prospect.trainingFocus = "Technical";
   prospect.roleFamiliarity = 60;
   prospect.attributeTrainingProgress = {};
   prospect.attributeGrowth = {};
+  const aiManager = rival.staff?.find((person) => person.role === "First-Team Manager");
+  assert.ok(aiManager, "the AI weekly training case needs an appointed manager");
+  aiManager.professionalQualifications = [{
+    courseId: "foundation-coaching",
+    title: "Foundation Coach",
+    focus: "Player development",
+    completedDate: "01 Jul 2026",
+    attempt: 1,
+  }];
   const replayRoster = structuredClone(roster);
   const replayCareer = { ...career, players: replayRoster };
+  const unqualifiedCareer = structuredClone(career);
+  const unqualifiedClub = unqualifiedCareer.clubs.find((club) => club.id === rival.id)!;
+  unqualifiedClub.staff!.find((person) => person.role === "First-Team Manager")!.professionalQualifications = [];
+  const unqualifiedRoster = unqualifiedCareer.players.filter((player) => player.clubId === rival.id);
 
   runAIPlayerTrainingWeek(career, rival.id, roster, [prospect.id]);
   runAIPlayerTrainingWeek(replayCareer, rival.id, replayRoster, [prospect.id]);
+  runAIPlayerTrainingWeek(unqualifiedCareer, rival.id, unqualifiedRoster, [prospect.id]);
 
   const trained = roster.find((player) => player.id === prospect.id)!;
   const replayed = replayRoster.find((player) => player.id === prospect.id)!;
+  const unqualifiedProspect = unqualifiedRoster.find((player) => player.id === prospect.id)!;
   assert.ok((trained.attributeTrainingProgress?.passing ?? 0) > 0, "technical training accumulates progress for an AI player");
+  assert.ok((trained.overallProgress ?? 0) > (unqualifiedProspect.overallProgress ?? 0), "an AI manager's player-development qualification improves the same growth meter it improves for a managed squad");
   assert.equal(trained.attributeTrainingProgress?.pace, undefined, "technical training advances only its assigned attributes");
   assert.equal(trained.roleFamiliarity, 61.15, "AI starters build role familiarity as they train and play");
   assert.deepEqual(trained.attributeTrainingProgress, replayed.attributeTrainingProgress, "the same club, week and player produce repeatable development");

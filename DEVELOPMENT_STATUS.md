@@ -1342,3 +1342,9 @@ Verification: source review found no remaining visible runtime references to the
 Replaced the empty negotiated-offers/current-partners split with a five-asset commercial plan for shirt, stadium, boards, training ground and academy. Each asset now shows its current deal, term and annual value, pending proposal with a per-asset acceptance action, or a clear open state. New proposals are limited to assets without an active agreement, and the contract summary counts only active deals. This gives the Finance > Commercial workspace useful content before the club negotiates any sponsorships.
 
 Verification: `pnpm typecheck` and an isolated production `pnpm build` using `.nxt-commercial-assets-20261211` passed. No test suite was run. Desktop and mobile screenshot acceptance is still pending.
+
+## 11 December continuation — manager qualification parity
+
+The match-engine audit found that professional qualifications improved a managed club's match strength and weekly training, but equivalent qualifications on an AI club's appointed manager had no effect. Both calculations now use the club's appointed manager in either control mode. The regression pairs equivalent Match Analysis qualifications and confirms equal seeded scorelines, then checks that an AI manager's Player Development qualification advances player growth by the same route. Full-season parity and the original unbeaten-career reproduction remain open.
+
+Verification: `pnpm exec tsx --test --test-name-pattern="TC-001 foundation|AI clubs run deterministic weekly player training" src/lib/game.test.ts` — 2 passed; `pnpm typecheck` passed; CRLF-aware diff check passed. The Vercel production-build and preview result are pending publication.

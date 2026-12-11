@@ -8276,7 +8276,10 @@ function clubPower(career: Career, clubId: string, playersByClub?: Map<string, P
   const matchPreparationBonus = clubId === career.clubId && !career.ownershipCareer
     ? getMatchPreparation(career)?.matchRatingAdjustment ?? 0
     : 0;
-  const managerDevelopmentBonus = managed ? getManagerQualificationEffects(career).matchRatingBonus : 0;
+  const managerQualifications = managed
+    ? career.managerQualifications ?? []
+    : relevantCoaches.find((person) => person.role === "First-Team Manager")?.professionalQualifications ?? [];
+  const managerDevelopmentBonus = getManagerQualificationEffects(career, managerQualifications).matchRatingBonus;
   const positionalPenalty = getLineupPositionReport(career, selected, formation).matchPenalty;
   const managerPressure = managed ? career.pressure ?? 18 : tactics.managerPressure ?? 18;
   const chosenTalk = managed ? teamTalkOverride ?? career.activeMatch?.plan.teamTalk ?? career.teamTalk ?? "Encouraging" : chooseAIManagerTeamTalk(selected, managerPressure);
@@ -10737,7 +10740,9 @@ export function runAIPlayerTrainingWeek(career: Career, clubId: string, roster =
   const localPathways = getLocalFootballPathwayEffects(club, career.season);
   const trainingGroundBonus = Math.min(0.03, (club.stadium.trainingCentreLevel ?? 0) * 0.003 + (club.stadium.trainingPitchesLevel ?? 0) * 0.002 + club.trainingLevel * 0.002);
   const academyDirector = (club.staff ?? []).find((person) => person.role === "Academy Director")?.ability ?? 50;
-  const trainingBonus = getResponsibilityTrainingBonus(standards.coachingQuality);
+  const managerQualifications = club.staff?.find((person) => person.role === "First-Team Manager")?.professionalQualifications ?? [];
+  const trainingBonus = getResponsibilityTrainingBonus(standards.coachingQuality)
+    + getManagerQualificationEffects(career, managerQualifications).trainingBonus;
   const starters = new Set(startingPlayerIds);
 
   for (const player of squad) {
@@ -13583,8 +13588,7 @@ export function getResponsibilityEffects(career: Career) {
   };
 }
 
-function getManagerQualificationEffects(career: Career) {
-  const qualifications = career.managerQualifications ?? [];
+function getManagerQualificationEffects(career: Career, qualifications = career.managerQualifications ?? []) {
   const matchRatingBonus = Math.min(0.65, qualifications.reduce((total, qualification) => {
     const course = STAFF_DEVELOPMENT_COURSE_LIST.find((item) => item.id === qualification.courseId);
     const tacticalFocus = ["Leadership and tactical preparation", "Match analysis", "Set-piece design", "Attacking patterns", "Defensive organisation"].includes(qualification.focus);
