@@ -3681,7 +3681,8 @@ function FinanceBreakdown({ career }: { career: Career }) {
     ["Club staff wages", projection.expenditureBreakdown.staffWages], ["Board remuneration", projection.expenditureBreakdown.boardWages],
     ["Manager compensation", projection.expenditureBreakdown.managerCompensation], ["Contract bonuses", projection.expenditureBreakdown.bonuses],
     ["Grounds & pitch maintenance", projection.expenditureBreakdown.groundsMaintenance], ["Matchday safety & transport", projection.expenditureBreakdown.matchdayOperations],
-    ["Utilities & floodlights", projection.expenditureBreakdown.utilities],
+    ["Utilities & floodlights", projection.expenditureBreakdown.utilities], ["Away team travel", projection.expenditureBreakdown.travel],
+    ["Team accommodation", projection.expenditureBreakdown.accommodation],
     ["Debt repayments", projection.expenditureBreakdown.debtRepayment], ["Transfer instalments due", projection.expenditureBreakdown.transferInstallments],
   ] as const;
   const renderRows = (rows: readonly (readonly [string, number])[]) => rows.map(([label, amount]) => <div className="finance-breakdown-row" key={label}><span>{label}</span><b>{MONEY(amount)}</b></div>);

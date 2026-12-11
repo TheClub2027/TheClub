@@ -10307,7 +10307,7 @@ export type ClubFinancialForecastYear = {
   closingBalance: number;
   closingDebt: number;
   incomeBreakdown: { broadcast: number; sponsors: number; tickets: number; programmes: number; catering: number; merchandise: number; stadium: number; transferSales: number };
-  expenditureBreakdown: { playerWages: number; loanWages: number; staffWages: number; boardWages: number; managerCompensation: number; bonuses: number; groundsMaintenance: number; matchdayOperations: number; utilities: number; debtRepayment: number; transferInstallments: number };
+  expenditureBreakdown: { playerWages: number; loanWages: number; staffWages: number; boardWages: number; managerCompensation: number; bonuses: number; groundsMaintenance: number; matchdayOperations: number; utilities: number; travel: number; accommodation: number; debtRepayment: number; transferInstallments: number };
 };
 
 function weeklyManagementPayrollBreakdown(career: Career, club: Club) {
@@ -10349,6 +10349,34 @@ function stadiumMatchdayOperatingCosts(stadium: Stadium, homeMatch: boolean) {
   return { groundsMaintenance, matchdayOperations, utilities, total: baseRunningCost + utilities };
 }
 
+function awayTravelOperatingCosts(career: Career, travelingClubId: string, hostClubId: string) {
+  const travelingClub = career.clubs.find((club) => club.id === travelingClubId);
+  const hostClub = career.clubs.find((club) => club.id === hostClubId);
+  if (!travelingClub || !hostClub) return { travel: 0, accommodation: 0, total: 0 };
+
+  const sameCountry = travelingClub.country === hostClub.country;
+  const sameRegion = sameCountry && travelingClub.region === hostClub.region;
+  const sameCity = sameRegion && travelingClub.city === hostClub.city;
+  const travelingContinent = WORLD_COUNTRIES.find((entry) => entry.country === travelingClub.country)?.continent;
+  const hostContinent = WORLD_COUNTRIES.find((entry) => entry.country === hostClub.country)?.continent;
+  const sameContinent = !sameCountry && travelingContinent !== undefined && travelingContinent === hostContinent;
+  const travelParty = 20 + Math.min(6, (travelingClub.staff ?? []).filter((staff) => staff.role !== "Chairperson").length);
+  const standard = Math.max(0.78, Math.min(1.42, 0.76 + travelingClub.reputation / 190));
+
+  const route = sameCity
+    ? { fixed: 240, perPerson: 22, accommodationPerPerson: 0 }
+    : sameRegion
+      ? { fixed: 520, perPerson: 36, accommodationPerPerson: 0 }
+      : sameCountry
+        ? { fixed: 1_550, perPerson: 82, accommodationPerPerson: 88 }
+        : sameContinent
+          ? { fixed: 15_500, perPerson: 430, accommodationPerPerson: 175 }
+          : { fixed: 72_000, perPerson: 1_720, accommodationPerPerson: 285 };
+  const travel = Math.round((route.fixed + route.perPerson * travelParty) * standard);
+  const accommodation = Math.round(route.accommodationPerPerson * travelParty * standard);
+  return { travel, accommodation, total: travel + accommodation };
+}
+
 /**
  * Ten-year planning estimate using the same gate, sponsor, stadium upkeep,
  * payroll and debt repayment rules as matchday finance. It assumes the club
@@ -10381,6 +10409,11 @@ export function getClubFinancialForecast(career: Career, clubId = career.clubId,
   const annualGroundsMaintenance = stadiumCostsPerHomeMatch.groundsMaintenance * homeMatches;
   const annualMatchdayOperations = stadiumCostsPerHomeMatch.matchdayOperations * homeMatches;
   const annualUtilities = stadiumCostsPerHomeMatch.utilities * homeMatches;
+  const leagueOpponents = career.clubs.filter((opponent) => opponent.id !== club.id && opponent.leagueId === club.leagueId);
+  const annualAwayTravel = leagueOpponents.reduce((sum, opponent) => {
+    const travel = awayTravelOperatingCosts(career, club.id, opponent.id);
+    return { travel: sum.travel + travel.travel, accommodation: sum.accommodation + travel.accommodation };
+  }, { travel: 0, accommodation: 0 });
   const startingYear = Number(getCalendarDate(career).slice(0, 4)) || (2026 + career.season - 1);
   const years = Math.max(1, Math.min(10, Math.floor(horizon)));
   let balance = club.balance;
@@ -10453,6 +10486,8 @@ export function getClubFinancialForecast(career: Career, clubId = career.clubId,
       groundsMaintenance: Math.round(annualGroundsMaintenance * inflation),
       matchdayOperations: Math.round(annualMatchdayOperations * inflation),
       utilities: Math.round(annualUtilities * inflation),
+      travel: Math.round(annualAwayTravel.travel * inflation),
+      accommodation: Math.round(annualAwayTravel.accommodation * inflation),
       debtRepayment: repayment,
       transferInstallments: scheduledTransfers,
     };
@@ -11164,8 +11199,11 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
   const sponsor = Math.round((contractedAnnual || userClub.sponsorAnnual) / getCurrentLeague(next).rounds);
   const commercialIncome = userHome ? estimateStadiumCommercialIncome(userClub.stadium, userClub.reputation) : 0;
   const stadiumCosts = stadiumMatchdayOperatingCosts(userClub.stadium, userHome);
+  const userAwayTravel = userFixture && !userHome
+    ? awayTravelOperatingCosts(next, userClub.id, userFixture.homeClubId)
+    : { travel: 0, accommodation: 0, total: 0 };
   const repayment = Math.min(userClub.debt, Math.round(userClub.debt / 80));
-  const net = gate + productSales + sponsor + commercialIncome - wages - repayment - stadiumCosts.total;
+  const net = gate + productSales + sponsor + commercialIncome - wages - repayment - stadiumCosts.total - userAwayTravel.total;
   userClub.debt -= repayment;
   userClub.balance += net;
   userClub.transferBudget = Math.max(0, userClub.transferBudget + Math.round(net * 0.15));
@@ -11185,6 +11223,8 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
     { category: "Expenditure", label: "Grounds & pitch maintenance", amount: stadiumCosts.groundsMaintenance },
     { category: "Expenditure", label: "Matchday safety & transport", amount: stadiumCosts.matchdayOperations },
     { category: "Expenditure", label: "Utilities & floodlights", amount: stadiumCosts.utilities },
+    { category: "Expenditure", label: "Away team travel", amount: userAwayTravel.travel },
+    { category: "Expenditure", label: "Away team accommodation", amount: userAwayTravel.accommodation },
     { category: "Expenditure", label: "Debt repayment", amount: repayment },
   ] satisfies FinanceLineItem[]).filter((item) => item.amount > 0);
   next.finance.unshift({ date: dateLabel(userFixture?.date ?? worldDate), label: userFixture ? `${userHome ? "Home matchday" : "Away matchday"} · operating statement` : "World week · operating statement", amount: net, breakdown: financeBreakdown });
@@ -11341,8 +11381,10 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
       const productSales = matchdayRevenue ? matchdayRevenue.programmes + matchdayRevenue.catering + matchdayRevenue.merchandise : 0;
       const commercialIncome = homeFixture ? estimateStadiumCommercialIncome(club.stadium, club.reputation) : 0;
       const stadiumCosts = stadiumMatchdayOperatingCosts(club.stadium, Boolean(homeFixture));
+      const awayFixture = clubFixtures.find((fixture) => fixture.awayClubId === clubId);
+      const awayTravel = awayFixture ? awayTravelOperatingCosts(next, clubId, awayFixture.homeClubId) : { travel: 0, accommodation: 0, total: 0 };
       const repayment = Math.min(club.debt, Math.round(club.debt / 80));
-      const net = gateIncome + productSales + sponsorIncome + commercialIncome - playerWages - loanWages - weeklyManagementPayroll(next, club) - repayment - stadiumCosts.total;
+      const net = gateIncome + productSales + sponsorIncome + commercialIncome - playerWages - loanWages - weeklyManagementPayroll(next, club) - repayment - stadiumCosts.total - awayTravel.total;
       club.debt -= repayment;
       club.balance += net;
       club.transferBudget = Math.max(0, club.transferBudget + Math.round(net * 0.15));
