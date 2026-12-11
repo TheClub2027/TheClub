@@ -16655,3 +16655,44 @@ body { background: #07111e; }
   .content-area:not(.content-area-stadium) .kit-room-layout > .kit-collection-board { grid-template-rows: auto minmax(300px, 44vh) !important; }
   .content-area:not(.content-area-stadium) .kit-art-button .kit-shirt-illustration { height: clamp(250px, 38vh, 390px) !important; }
 }
+/* Final kit studio overrides: outrank legacy responsive layouts from the compact theme. */
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.clubhouse-workspace-tabs[data-workspace="kits"]) .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid > .kit-panel[data-kit-studio="true"] .kit-designer-masthead {
+  display: flex !important;
+  grid-template-columns: none !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  min-height: 0 !important;
+  width: 100% !important;
+  padding: 4px 8px !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.clubhouse-workspace-tabs[data-workspace="kits"]) .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid > .kit-panel[data-kit-studio="true"] .kit-masthead-title {
+  flex: 1 1 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.clubhouse-workspace-tabs[data-workspace="kits"]) .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid > .kit-panel[data-kit-studio="true"] .kit-masthead-title h2 { white-space: nowrap !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.clubhouse-workspace-tabs[data-workspace="kits"]) .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid > .kit-panel[data-kit-studio="true"] .kit-masthead-title small { display: none !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.clubhouse-workspace-tabs[data-workspace="kits"]) .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid > .kit-panel[data-kit-studio="true"] .kit-room-layout {
+  display: flex !important;
+  flex-direction: column !important;
+  grid-template-columns: none !important;
+  grid-template-areas: none !important;
+  align-items: stretch !important;
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.clubhouse-workspace-tabs[data-workspace="kits"]) .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid > .kit-panel[data-kit-studio="true"] .kit-room-layout > .kit-collection-board {
+  order: 1 !important;
+  width: 100% !important;
+  min-height: 0 !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  grid-template-rows: 34px minmax(440px, 58vh) !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.clubhouse-workspace-tabs[data-workspace="kits"]) .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid > .kit-panel[data-kit-studio="true"] .kit-room-layout > .kit-tool-rail { order: 2 !important; width: 100% !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.clubhouse-workspace-tabs[data-workspace="kits"]) .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid > .kit-panel[data-kit-studio="true"] .kit-room-layout > .kit-detail-rail { order: 3 !important; width: 100% !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.clubhouse-workspace-tabs[data-workspace="kits"]) .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid > .kit-panel[data-kit-studio="true"] .kit-art-button .kit-shirt-illustration { height: clamp(360px, 46vh, 520px) !important; max-height: none !important; }
+@media (max-width: 760px) {
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.clubhouse-workspace-tabs[data-workspace="kits"]) .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid > .kit-panel[data-kit-studio="true"] .kit-room-layout > .kit-collection-board { grid-template-rows: 34px minmax(300px, 44vh) !important; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.clubhouse-workspace-tabs[data-workspace="kits"]) .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid > .kit-panel[data-kit-studio="true"] .kit-art-button .kit-shirt-illustration { height: clamp(250px, 38vh, 390px) !important; }
+}
