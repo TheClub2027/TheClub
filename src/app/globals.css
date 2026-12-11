@@ -16258,6 +16258,164 @@ body { background: #07111e; }
 .commercial-asset-card.asset-offer-ready { border-color: #8c7237; background: linear-gradient(145deg, #352e1d, #111c2a 78%); }
 .commercial-asset-head { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .commercial-asset-head > div { display: grid; gap: 3px; min-width: 0; }
+
+/* Stadium facilities use a real page flow: the ground stays visible beside
+   the work area, while every editor can grow and the page carries the scroll.
+   This avoids hiding stand/building controls behind a short inner pane or the
+   fixed cost summary on laptop screens. */
+@media (min-width: 1101px) {
+  .content-area-stadium {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    padding-bottom: 28px !important;
+  }
+  .club-facilities-screen {
+    height: auto !important;
+    min-height: 0 !important;
+    grid-template-rows: auto auto !important;
+  }
+  .stadium-layout-rich {
+    height: auto !important;
+    min-height: 0 !important;
+    grid-template-columns: minmax(0, 1.08fr) minmax(390px, .92fr) !important;
+    grid-template-rows: auto !important;
+    align-items: start !important;
+  }
+  .stadium-layout-rich > .stadium-preview-panel {
+    position: sticky !important;
+    top: 8px !important;
+    height: clamp(480px, calc(100dvh - 205px), 760px) !important;
+    min-height: 480px !important;
+    max-height: 760px !important;
+  }
+  .stadium-layout-rich > .architect-controls {
+    position: relative !important;
+    display: flex !important;
+    flex-direction: column !important;
+    height: auto !important;
+    min-height: 0 !important;
+    grid-template-columns: none !important;
+    grid-template-rows: none !important;
+    overflow: visible !important;
+  }
+  .stadium-layout-rich .facility-upgrade-toolbar {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 8 !important;
+    display: grid !important;
+    flex: 0 0 auto !important;
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+    grid-column: auto !important;
+    grid-row: auto !important;
+    gap: 4px !important;
+    overflow: visible !important;
+    padding: 7px !important;
+  }
+  .stadium-layout-rich .facility-upgrade-toolbar > span { grid-column: 1 / -1 !important; }
+  .stadium-layout-rich .facility-upgrade-toolbar button {
+    min-width: 0 !important;
+    min-height: 56px !important;
+    padding: 6px 3px !important;
+    gap: 5px !important;
+    font-size: 9px !important;
+  }
+  .stadium-layout-rich .facility-upgrade-toolbar button span {
+    max-width: 100% !important;
+    line-height: 1.2 !important;
+    text-align: center !important;
+    overflow-wrap: anywhere !important;
+  }
+  .stadium-layout-rich .architect-control-content {
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+  .stadium-layout-rich .architect-tool-section,
+  .stadium-layout-rich .architect-tool-section.is-active {
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    overscroll-behavior: auto !important;
+  }
+  .stadium-layout-rich .stand-tier-list { grid-template-columns: minmax(0, 1fr) !important; }
+  .stadium-layout-rich .stand-option-main { grid-template-columns: 92px minmax(0, 1fr) !important; }
+  .stadium-layout-rich .stand-tier-stepper,
+  .stadium-layout-rich .stand-change-button { grid-column: 1 / -1 !important; }
+  .stadium-layout-rich .stand-option-adjustments { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .stadium-layout-rich .rich-approval {
+    position: static !important;
+    inset: auto !important;
+    z-index: auto !important;
+    margin-top: 10px !important;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1100px) {
+  .content-area-stadium { height: auto !important; overflow: visible !important; padding-bottom: 28px !important; }
+  .club-facilities-screen { height: auto !important; grid-template-rows: auto auto !important; }
+  .stadium-layout-rich {
+    height: auto !important;
+    min-height: 0 !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: auto auto !important;
+    align-items: start !important;
+  }
+  .stadium-layout-rich > .stadium-preview-panel {
+    position: relative !important;
+    top: auto !important;
+    height: min(620px, 68vh) !important;
+    min-height: 440px !important;
+  }
+  .stadium-layout-rich > .architect-controls {
+    display: flex !important;
+    flex-direction: column !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+  .stadium-layout-rich .facility-upgrade-toolbar {
+    position: sticky !important;
+    top: 4px !important;
+    display: flex !important;
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    scrollbar-width: thin;
+  }
+  .stadium-layout-rich .architect-control-content,
+  .stadium-layout-rich .architect-tool-section,
+  .stadium-layout-rich .architect-tool-section.is-active {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .stadium-layout-rich .architect-tool-section:not(.is-active) { display: none !important; }
+  .stadium-layout-rich .rich-approval { position: static !important; margin-top: 10px !important; }
+}
+
+@media (max-width: 760px) {
+  .content-area-stadium { padding-bottom: 28px !important; }
+  .stadium-layout-rich { grid-template-rows: auto auto !important; }
+  .stadium-layout-rich > .stadium-preview-panel { position: relative !important; top: auto !important; }
+  .stadium-layout-rich .architect-controls,
+  .stadium-layout-rich .architect-control-content,
+  .stadium-layout-rich .architect-tool-section.is-active {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .stadium-layout-rich .rich-approval { position: static !important; margin-top: 10px !important; }
+}
 .commercial-asset-head > div > small { color: #93a5b5; font: 8px var(--mono); letter-spacing: .09em; }
 .commercial-asset-head > div > strong { overflow: hidden; color: #e7edf1; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .commercial-asset-status { flex: 0 0 auto; margin-left: auto; padding: 4px 6px; border: 1px solid #41576b; border-radius: 5px; color: #9fb0be; font: 8px var(--mono); letter-spacing: .06em; }
