@@ -148,6 +148,7 @@ import {
   getClub,
   getReadableClubLabel,
   getClubMatchStrength,
+  getQuickMatchInputs,
   getMatchFormationPoints,
   getTacticalPressInterceptionChance,
   getMatchKickoffFormationPoints,
@@ -1912,22 +1913,47 @@ test("matchday scores and the vertical LiveWire follow locked concurrent event t
   assert.deepEqual(rollingRows.map((entry) => entry.event.id), ["current-goal-3", "current-goal-4", "current-goal-5", "current-goal-6", "current-goal-7", "current-goal-8"], "the rolling broadcast shows the latest six events from oldest to newest");
 });
 
-test("TC-002: 10,000 seeded matches measure home edge, tactical counters, favourites and upsets", () => {
+test("TC-002: 10,000 seeded scorelines use generated squads, tactics and set pieces", () => {
   const samplesPerGroup = 2_500;
+  const baseCareer = createCareer("TC-002 match input calibration", "ASH118");
+  const userFixture = baseCareer.fixtures.find((fixture) => fixture.round === 1 && [fixture.homeClubId, fixture.awayClubId].includes(baseCareer.clubId));
+  assert.ok(userFixture, "the calibration career has a first-round match");
+  const awayClubId = userFixture.homeClubId === baseCareer.clubId ? userFixture.awayClubId : userFixture.homeClubId;
+  const setTeamQuality = (career: Career, clubId: string, rating: number) => {
+    for (const player of career.players) {
+      if (player.clubId !== clubId || player.age < 16) continue;
+      player.overall = rating;
+      if (player.attributes) {
+        for (const key of Object.keys(player.attributes) as Array<keyof typeof player.attributes>) {
+          player.attributes[key] = rating;
+        }
+      }
+    }
+  };
   const groups = [
-    { id: "balanced", homePower: 70, awayPower: 70, homeStyle: "Possession" as FootballStyle, awayStyle: "Possession" as FootballStyle },
-    { id: "home tactical counter", homePower: 70, awayPower: 70, homeStyle: "High press" as FootballStyle, awayStyle: "Possession" as FootballStyle },
-    { id: "strong home favourite", homePower: 80, awayPower: 65, homeStyle: "Possession" as FootballStyle, awayStyle: "Possession" as FootballStyle },
-    { id: "strong away favourite", homePower: 65, awayPower: 80, homeStyle: "Possession" as FootballStyle, awayStyle: "Possession" as FootballStyle },
+    { id: "balanced", homeQuality: 70, awayQuality: 70, homeStyle: "Possession" as FootballStyle, awayStyle: "Possession" as FootballStyle },
+    { id: "home tactical counter", homeQuality: 70, awayQuality: 70, homeStyle: "High press" as FootballStyle, awayStyle: "Possession" as FootballStyle },
+    { id: "strong home favourite", homeQuality: 80, awayQuality: 65, homeStyle: "Possession" as FootballStyle, awayStyle: "Possession" as FootballStyle },
+    { id: "strong away favourite", homeQuality: 65, awayQuality: 80, homeStyle: "Possession" as FootballStyle, awayStyle: "Possession" as FootballStyle },
   ];
   const measured = groups.map((group, groupIndex) => {
-    const homeTacticalPower = group.homePower + tacticalStyleAdvantage(group.homeStyle, group.awayStyle);
-    const awayTacticalPower = group.awayPower + tacticalStyleAdvantage(group.awayStyle, group.homeStyle);
+    const career = structuredClone(baseCareer);
+    const awayClub = getClub(career, awayClubId);
+    career.style = group.homeStyle;
+    if (awayClub.aiTactics) awayClub.aiTactics.style = group.awayStyle;
+    setTeamQuality(career, career.clubId, group.homeQuality);
+    setTeamQuality(career, awayClubId, group.awayQuality);
+    const inputs = getQuickMatchInputs(career, career.clubId, awayClubId, { styles: { home: group.homeStyle, away: group.awayStyle } });
     const tally = { played: 0, homeWins: 0, draws: 0, awayWins: 0, homeGoals: 0, awayGoals: 0, homeCleanSheets: 0, awayCleanSheets: 0 };
     for (let index = 0; index < samplesPerGroup; index += 1) {
       const random = createMatchRandom(710_000 + groupIndex * samplesPerGroup + index);
-      const homeGoals = simulateGoalsFromMatchPower(homeTacticalPower, awayTacticalPower, 0.18, random);
-      const awayGoals = simulateGoalsFromMatchPower(awayTacticalPower, homeTacticalPower, 0, random);
+      // The quick engine plays two halves with the same seeded fixture stream.
+      // Hold the tactical inputs steady here so 10,000 replays isolate outcome
+      // calibration while still using generated squads, roles, tactics and set pieces.
+      const homeGoals = simulateGoalsFromMatchPower(inputs.homePower, inputs.awayPower, 0.18, random, 45, inputs.homeSetPieceXg)
+        + simulateGoalsFromMatchPower(inputs.homePower, inputs.awayPower, 0.18, random, 45, inputs.homeSetPieceXg);
+      const awayGoals = simulateGoalsFromMatchPower(inputs.awayPower, inputs.homePower, 0, random, 45, inputs.awaySetPieceXg)
+        + simulateGoalsFromMatchPower(inputs.awayPower, inputs.homePower, 0, random, 45, inputs.awaySetPieceXg);
       tally.played += 1;
       tally.homeGoals += homeGoals;
       tally.awayGoals += awayGoals;
@@ -1939,6 +1965,10 @@ test("TC-002: 10,000 seeded matches measure home edge, tactical counters, favour
     }
     return {
       ...group,
+      homePower: Number(inputs.homePower.toFixed(2)),
+      awayPower: Number(inputs.awayPower.toFixed(2)),
+      homeSetPieceXg: inputs.homeSetPieceXg,
+      awaySetPieceXg: inputs.awaySetPieceXg,
       homeWins: tally.homeWins,
       draws: tally.draws,
       awayWins: tally.awayWins,

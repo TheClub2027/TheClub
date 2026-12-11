@@ -1,5 +1,11 @@
 # The Club — Development Status
 
+## 11 December continuation — engine-grounded match calibration
+
+TC-002 no longer supplies made-up team power values directly to the score sampler. The matchday engine and calibration now share `getQuickMatchInputs`, which derives attack and defence from generated squads, club and staff factors, tactical instructions, style matchups, and set-piece quality. The 10,000 deterministic scoreline sample uses balanced, tactical-counter, home-favourite and away-favourite contexts, each with two 45-minute phases.
+
+Verification: `pnpm exec tsx --test --test-name-pattern="TC-00[12]" src/lib/game.test.ts` — 2 passed, 0 failed; `pnpm typecheck` passed. Measured results: balanced 2.873 goals (42.00% home wins / 23.28% draws / 34.72% away wins); home tactical counter 2.866 (51.96% / 23.80% / 24.24%); strong home favourite 2.800 (76.52% / 15.60% / 7.88%); strong away favourite 2.818 (12.92% / 17.64% / 69.44%). This remains a controlled scoreline sample with stable tactics, not 10,000 full-world fixtures; halftime adaptation, league promotion/relegation, 100 careers, and 30-season stability are still unverified.
+
 ## 11 December continuation — human/AI parity for prepared fixtures
 
 An opponent-scouter's completed report and selected match-preparation plan are saved against the club and fixture. Quick simulation now applies that plan to the same club even when the fixture is resolved under AI control, removing a manager-control-only strength change. The TC-001 parity regression now includes a non-zero scouting report and preparation bonus before comparing seeded results.

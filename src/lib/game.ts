@@ -8106,6 +8106,56 @@ function clubPower(career: Career, clubId: string, playersByClub?: Map<string, P
   return average + backroomBonus + professionalStandards.matchBonus + roleBonus + instructionBonus + pitchFit + pressFit + lineRisk + tempoFit + widthFit + phaseFit + compactnessFit + dnaTacticalBonus + matchPreparationBonus + managerDevelopmentBonus + leadershipBonus + talkAdjustment - positionalPenalty;
 }
 
+export type QuickMatchInputOptions = {
+  playersByClub?: Map<string, Player[]>;
+  playersById?: Map<string, Player>;
+  styles?: { home: FootballStyle; away: FootballStyle };
+  homeSubstitutionPower?: number;
+  awaySubstitutionPower?: number;
+  homeTeamTalk?: ManagerTeamTalk;
+  awayTeamTalk?: ManagerTeamTalk;
+};
+
+export type QuickMatchInputs = {
+  homePower: number;
+  awayPower: number;
+  homeStyle: FootballStyle;
+  awayStyle: FootballStyle;
+  homeSetPieceXg: number;
+  awaySetPieceXg: number;
+};
+
+/**
+ * Shared quick-match inputs for the matchday engine and seeded calibration.
+ * This keeps squad quality, instructions, AI style selection and set-piece
+ * quality on the same path when measuring result distributions.
+ */
+export function getQuickMatchInputs(career: Career, homeClubId: string, awayClubId: string, options: QuickMatchInputOptions = {}): QuickMatchInputs {
+  const { playersByClub, playersById } = options;
+  const home = getClub(career, homeClubId);
+  const away = getClub(career, awayClubId);
+  const homeManaged = isManagedClub(career, home.id);
+  const awayManaged = isManagedClub(career, away.id);
+  const homeBaseStyle = homeManaged ? safeFootballStyle(career.style) : home.dna?.tacticalIdentity ?? "Possession";
+  const awayBaseStyle = awayManaged ? safeFootballStyle(career.style) : away.dna?.tacticalIdentity ?? "Possession";
+  const homeStyle = options.styles?.home ?? (homeManaged ? safeFootballStyle(career.style) : selectAIManagerStyle(home, awayBaseStyle, career.season, career.round));
+  const awayStyle = options.styles?.away ?? (awayManaged ? safeFootballStyle(career.style) : selectAIManagerStyle(away, homeBaseStyle, career.season, career.round));
+  const homePowerWithSubs = clubPower(career, home.id, playersByClub, playersById, true, options.homeTeamTalk) + (options.homeSubstitutionPower ?? 0);
+  const awayPowerWithSubs = clubPower(career, away.id, playersByClub, playersById, false, options.awayTeamTalk) + (options.awaySubstitutionPower ?? 0);
+  const homePower = homePowerWithSubs + tacticalMatchAdjustment(career, home.id, homePowerWithSubs, awayPowerWithSubs) + tacticalStyleAdvantage(homeStyle, awayStyle);
+  const awayPower = awayPowerWithSubs + tacticalMatchAdjustment(career, away.id, awayPowerWithSubs, homePowerWithSubs) + tacticalStyleAdvantage(awayStyle, homeStyle);
+  const homeSetPiece = getSetPieceMatchEffects(career, home.id, playersByClub, playersById);
+  const awaySetPiece = getSetPieceMatchEffects(career, away.id, playersByClub, playersById);
+  return {
+    homePower,
+    awayPower,
+    homeStyle,
+    awayStyle,
+    homeSetPieceXg: homeSetPiece.attackingXg - awaySetPiece.defendingXg,
+    awaySetPieceXg: awaySetPiece.attackingXg - homeSetPiece.defendingXg,
+  };
+}
+
 /** Shared pre-match strength estimate used to verify the same squad and tactical inputs across control modes. */
 export function getClubMatchStrength(career: Career, clubId: string, isHome = true) {
   return clubPower(career, clubId, undefined, undefined, isHome);
@@ -10495,18 +10545,17 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
       : quickAISubstitutions.get(away.id) ?? [];
     const homeSubstitutionPower = getSubstitutionMatchPowerChange(homeXI, homePlannedSubstitutions, playersById, getMatchFatigueLoad(next, home.id, homeStyle));
     const awaySubstitutionPower = getSubstitutionMatchPowerChange(awayXI, awayPlannedSubstitutions, playersById, getMatchFatigueLoad(next, away.id, awayStyle));
-    const homeBasePower = clubPower(next, home.id, playersByClub, playersById, true, homeManaged ? userTalk : undefined);
-    const awayBasePower = clubPower(next, away.id, playersByClub, playersById, false, awayManaged ? userTalk : undefined);
-    const homePowerWithSubs = homeBasePower + homeSubstitutionPower;
-    const awayPowerWithSubs = awayBasePower + awaySubstitutionPower;
-    let homePower = homePowerWithSubs + tacticalMatchAdjustment(next, home.id, homePowerWithSubs, awayPowerWithSubs);
-    let awayPower = awayPowerWithSubs + tacticalMatchAdjustment(next, away.id, awayPowerWithSubs, homePowerWithSubs);
-    homePower += tacticalStyleAdvantage(homeStyle, awayStyle);
-    awayPower += tacticalStyleAdvantage(awayStyle, homeStyle);
+    const matchInputs = getQuickMatchInputs(next, home.id, away.id, {
+      playersByClub,
+      playersById,
+      styles: { home: homeStyle, away: awayStyle },
+      homeSubstitutionPower,
+      awaySubstitutionPower,
+      homeTeamTalk: homeManaged ? userTalk : undefined,
+      awayTeamTalk: awayManaged ? userTalk : undefined,
+    });
+    const { homePower, awayPower, homeSetPieceXg, awaySetPieceXg } = matchInputs;
     const lockedRoundResult = fixture.id !== userFixture?.id ? liveResult?.otherFixtureResults?.find((result) => result.fixtureId === fixture.id) : undefined;
-    const setPieceEffects = new Map([home, away].map((club) => [club.id, getSetPieceMatchEffects(next, club.id, playersByClub, playersById)]));
-    const homeSetPieceXg = setPieceEffects.get(home.id)!.attackingXg - setPieceEffects.get(away.id)!.defendingXg;
-    const awaySetPieceXg = setPieceEffects.get(away.id)!.attackingXg - setPieceEffects.get(home.id)!.defendingXg;
     const halfTimeAdjustments: { clubId: string; description: string }[] = [];
     if (lockedRoundResult) {
       fixture.homeGoals = lockedRoundResult.homeGoals;
