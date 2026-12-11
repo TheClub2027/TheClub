@@ -16614,3 +16614,13 @@ body { background: #07111e; }
   .content-area:not(.content-area-stadium) .kit-collection-board { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; grid-template-rows: auto minmax(300px, 44vh) !important; }
   .content-area:not(.content-area-stadium) .kit-art-button .kit-shirt-illustration { height: clamp(250px, 38vh, 390px) !important; }
 }
+@media (max-width: 760px) {
+  .content-area:not(.content-area-stadium) .kit-designer-masthead { display: block !important; min-height: 0 !important; }
+  .content-area:not(.content-area-stadium) .kit-masthead-title { width: 100% !important; min-width: 0 !important; }
+  .content-area:not(.content-area-stadium) .kit-masthead-title h2 { white-space: nowrap !important; }
+  .content-area:not(.content-area-stadium) .kit-masthead-title small { display: none !important; }
+  .content-area:not(.content-area-stadium) .kit-room-layout { grid-template-rows: auto auto auto !important; }
+  .content-area:not(.content-area-stadium) .kit-room-layout > .kit-collection-board { grid-area: auto !important; grid-row: 1 !important; grid-column: 1 !important; }
+  .content-area:not(.content-area-stadium) .kit-room-layout > .kit-tool-rail { grid-area: auto !important; grid-row: 2 !important; grid-column: 1 !important; }
+  .content-area:not(.content-area-stadium) .kit-room-layout > .kit-detail-rail { grid-area: auto !important; grid-row: 3 !important; grid-column: 1 !important; }
+}
