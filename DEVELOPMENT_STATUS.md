@@ -1300,3 +1300,9 @@ Verification: `pnpm typecheck` passed. A production build and desktop/phone fina
 Added a tier-scaled squad-cost ratio and a rolling three-season operating-balance test to the finance page. Each season review is saved for clubs in the managed club's division. Repeated cost-limit breaches or a deficit above the three-season allowance now produce a six-point deduction and a one-season player-registration embargo. The decision flows into the league table, board confidence and managerial pressure; permanent signings, incoming loans, youth registrations and AI recruitment respect an active embargo. Managers can see the limit, current ratio, loss allowance and any sanction in Finance. Large-screen facilities layouts now reserve a wider editing area alongside the club's stadium preview, so stand choices and tier controls are easier to reach.
 
 Verification: `pnpm typecheck`, isolated production `pnpm build` using `.next-regulations-20261211`, and CRLF-aware `git diff --check` passed. No test suite or browser screenshot review was run. The financial statement remains an estimate derived from current wage, debt and income rules; final simulation calibration and desktop/phone visual acceptance remain open.
+
+## 11 December continuation — finance reachability and league-position text
+
+The first deployment review found that Finances had a route but no visible sidebar group, which hid the account and compliance pages during a normal career. Added the Finance group to the primary navigation. The overview's ordinal formatter now handles positions such as 21st correctly.
+
+Verification: `pnpm typecheck`, isolated production `pnpm build` using `.nfx`, and CRLF-aware `git diff --check` passed. No test suite was run. Financial calibration and mobile Finance review remain open.

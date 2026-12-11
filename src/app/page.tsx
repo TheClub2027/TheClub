@@ -537,10 +537,7 @@ function CalendarRibbon({ career, onOpenCalendar }: { career: Career; onOpenCale
 }
 
 function getPos(n: number) {
-  if (n === 1) return "1st";
-  if (n === 2) return "2nd";
-  if (n === 3) return "3rd";
-  return `${n}th`;
+  return ordinalLabel(n);
 }
 
 function SectionHeading({ kicker, title, detail, action }: { kicker: string; title: string; detail?: string; action?: ReactNode }) {
@@ -1292,7 +1289,7 @@ function CareerLayout({ career, setCareer, view, setView, session, syncLabel, se
       <div className="sidebar-brand"><ClubMark size={29} /><ClubWordmark compact /><button className="mobile-close" aria-label="Close menu" onClick={() => setMobileNav(false)}><X size={19} /></button></div>
       <button className="club-selector" onClick={() => setView("overview")}><ClubCrest club={club} size="small" /><span className="club-selector-copy"><strong>{club.name}</strong><small>{activeLeague.name} · {2026 + career.season - 1}/{String(2027 + career.season - 1).slice(-2)}</small></span><ChevronDown size={15} /></button>
       <div className="nav-search-wrap"><Search size={15} /><input aria-label="Find a section" value={navSearch} onChange={(event) => setNavSearch(event.target.value)} placeholder="Find a section" /><kbd>⌘ K</kbd></div>
-      <nav className="main-nav">{["Club", "Team", "Competition", "Recruitment", "Development", "Management", "Manager"].map((section) => {
+      <nav className="main-nav">{["Club", "Team", "Competition", "Recruitment", "Development", "Finance", "Management", "Manager"].map((section) => {
         const links = filteredNav.filter((item) => item.section === section);
         if (!links.length) return null;
         return <details className="nav-group" key={section} open={links.some((item) => item.id === view)}><summary className="nav-label">{section}<ChevronDown size={12} /></summary>{links.map(({ id, label, icon: Icon }) => <button key={id} className={`nav-link ${view === id ? "active" : ""}`} onClick={() => { setView(id); setMobileNav(false); }}><Icon size={17} strokeWidth={1.7} /><span>{label}</span>{id === "inbox" && unreadInboxCount > 0 && <span className="inbox-nav-count" aria-label={`${unreadInboxCount} unread messages`}>{unreadInboxCount > 99 ? "99+" : unreadInboxCount}</span>}{id === "stadium" && <span className="nav-badge">NEW</span>}</button>)}</details>;
