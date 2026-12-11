@@ -11428,7 +11428,7 @@ function makeRegionalEntrant(career: Career, leagueId: "national-north" | "natio
     nickname: north ? "the Pitmen" : "the Orchardmen",
     bio: `${name} represent ${city} and the surrounding communities. Founded in ${1890 + ((season * 9 + entrantIndex * 13) % 100)}, the club ${regionalPool ? "enter the regional pyramid after years of volunteer-led football" : "earned promotion through the regional pyramid"}. Local partner ${sponsor} now helps them take the next step in ${region}.`,
     rivals: [],
-    history: [{ year: 1890 + ((season * 9 + entrantIndex * 13) % 100), title: "Club founded", detail: `${name} are established to represent ${city}.` }, { year: 2026 + season, title: regionalPool ? "Regional league entry" : "A regional breakthrough", detail: regionalPool ? `${name} join the regional pyramid and begin their first full league campaign.` : `${name} win promotion from the regional leagues and join the National League pyramid.` }],
+    history: [{ year: 1890 + ((season * 9 + entrantIndex * 13) % 100), title: "Club founded", detail: `${name} are established to represent ${city}.` }, { year: 2026 + season, title: regionalPool ? "Regional league entry" : "A regional breakthrough", detail: regionalPool ? `${name} join the regional pyramid and begin their first full league campaign.` : `${name} win promotion from the regional leagues and join the community national pyramid.` }],
     balance: 490_000,
     transferBudget: 125_000,
     wageBudget: 32_000,
@@ -11611,7 +11611,7 @@ function fundPremierLeagueOwners(career: Career) {
     club.balance += allocation;
     club.transferBudget += allocation;
     if (isManagedClub(career, club.id)) {
-      career.finance.unshift({ date: "01 Jul", label: "Premier League ownership transfer fund", amount: allocation });
+      career.finance.unshift({ date: "01 Jul", label: "Crown Division ownership transfer fund", amount: allocation });
     }
   });
   for (const club of career.clubs.filter((item) => item.leagueId === "premier" && !allocations.has(item.id))) {
@@ -11931,7 +11931,7 @@ function runSummerTransferWindow(career: Career) {
   simulateAITransferWindow(career, eliteIds);
   if (!simulateAIDomesticYouthLoans(career)) refreshPlayerRelationships(career);
   if (topSixSignings) {
-    career.news.unshift({ id: `elite-window-s${career.season}`, date: "01 Jul", headline: "Premier League's leading clubs reshape the market", body: `The leading six clubs have owner-backed funds totalling ${formatMoney(PREMIER_LEAGUE_ELITE_SPEND)}. Their AI recruitment has committed ${formatMoney(totalSpend)} across ${topSixSignings} summer signings; any remaining allocation stays available to the clubs.`, type: "transfer" });
+    career.news.unshift({ id: `elite-window-s${career.season}`, date: "01 Jul", headline: "Crown Division leaders reshape the summer market", body: `The leading six clubs have owner-backed funds totalling ${formatMoney(PREMIER_LEAGUE_ELITE_SPEND)}. Their AI recruitment has committed ${formatMoney(totalSpend)} across ${topSixSignings} summer signings; any remaining allocation stays available to the clubs.`, type: "transfer" });
   }
 }
 
