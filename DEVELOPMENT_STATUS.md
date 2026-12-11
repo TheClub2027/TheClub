@@ -1318,3 +1318,9 @@ Verification: `pnpm typecheck`, isolated production `pnpm build` using `.nfx-p14
 Finance now lists completed season reviews with the squad-cost ratio, operating result and review outcome. The review history adapts to phone width. Added a focused regression that drives a repeat squad-cost breach through season rollover, checks the recorded breach, verifies the six-point next-season deduction and embargo, and confirms that the registration gate blocks a signing. This strengthens the financial-rule slice; broader competition-registration rules and calibration still need work.
 
 Verification: the focused financial-sanction regression passed (1 passed, 0 failed); `pnpm typecheck` passed; an isolated production `pnpm build` using `.nfx-p09` passed. CRLF-aware `git diff --check` passed. Browser acceptance of the Finance history and full regulation calibration remain open.
+
+## 11 December continuation — column filters for the transfer directory
+
+Aligned the directory filters with its seven sortable columns: name and club use text filters; age, position, ability, potential and transfer value have dedicated controls. Name and club filters are applied before world-player pagination so results and counts stay consistent across the 200,000-player directory. Country, league, status and secondary-position filters remain available as additional criteria. The filter panel becomes a two-column layout on phones.
+
+Verification: `pnpm typecheck` and CRLF-aware `git diff --check` passed. No test suite was run. Hosted desktop/mobile visual review remains open, as does broader acceptance for all 18 requested areas.

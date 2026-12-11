@@ -35,7 +35,7 @@ export type WorldPlayerListing = {
 };
 
 export type WorldPlayerDetail = WorldPlayerListing & Pick<Player, "retired" | "overall" | "potential" | "wage" | "value" | "contractYears" | "trainingFocus" | "squadLevel" | "morale" | "managerRapport" | "role"> & { dateOfBirth?: string; birthPlace?: string; clubHistory?: PlayerClubRecord[]; academyHistory?: AcademyRecord[]; careerStats?: PlayerStats; seasonStats?: PlayerStats; attributes?: PlayerAttributes };
-export type WorldPlayerCriteria = { position?: Position | "Any"; detailedPosition?: DetailedPosition; includeSecondaryPositions?: boolean; role?: TacticalRole; minAge?: number; maxAge?: number; country?: string | "All countries"; continent?: WorldContinent; region?: string; clubId?: string; leagueName?: string; marketStatus?: WorldMarketStatus | "Any status"; includePlayerIds?: ReadonlySet<string>; excludePlayerIds?: ReadonlySet<string> };
+export type WorldPlayerCriteria = { position?: Position | "Any"; detailedPosition?: DetailedPosition; includeSecondaryPositions?: boolean; role?: TacticalRole; minAge?: number; maxAge?: number; country?: string | "All countries"; continent?: WorldContinent; region?: string; clubId?: string; clubNameQuery?: string; nameQuery?: string; leagueName?: string; marketStatus?: WorldMarketStatus | "Any status"; includePlayerIds?: ReadonlySet<string>; excludePlayerIds?: ReadonlySet<string> };
 export type WorldSearchPage = { players: WorldPlayerListing[]; hasMore: boolean; total: number };
 
 const COUNTRIES = WORLD_COUNTRIES.map((entry) => ({ ...entry, league: "", cities: [] as string[] }));
@@ -286,6 +286,8 @@ export function listWorldPlayersForClub(clubId: string, group: WorldPlayerGroup,
 
 export function searchWorldDatabase(query: string, group: WorldPlayerFilter, page: number, pageSize = 20, criteria: WorldPlayerCriteria = {}): WorldSearchPage {
   const cleanQuery = query.trim().toLocaleLowerCase();
+  const cleanNameQuery = criteria.nameQuery?.trim().toLocaleLowerCase() ?? "";
+  const cleanClubNameQuery = criteria.clubNameQuery?.trim().toLocaleLowerCase() ?? "";
   const offset = Math.max(0, page) * pageSize;
   const players: WorldPlayerListing[] = [];
   let matched = 0;
@@ -293,6 +295,8 @@ export function searchWorldDatabase(query: string, group: WorldPlayerFilter, pag
     const playerGroup = groupFor(index);
     if (group !== "All players" && playerGroup !== group) continue;
     const player = worldPlayer(index);
+    if (cleanNameQuery && !player.name.toLocaleLowerCase().includes(cleanNameQuery)) continue;
+    if (cleanClubNameQuery && !player.clubName.toLocaleLowerCase().includes(cleanClubNameQuery)) continue;
     if (criteria.excludePlayerIds?.has(player.id)) continue;
     if (criteria.includePlayerIds && !criteria.includePlayerIds.has(player.id)) continue;
     if (criteria.position && criteria.position !== "Any" && player.position !== criteria.position
