@@ -16922,3 +16922,33 @@ body { background: #07111e; }
     max-width: 94% !important;
   }
 }
+
+
+/* Phone kit previews: keep the three garments in a single readable column.
+   Older desktop studio rules pin each card to row two, so reset placement too. */
+@media (max-width: 760px) {
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.clubhouse-workspace-tabs[data-workspace="kits"]) .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid > .kit-panel[data-kit-studio="true"] .kit-room-layout > .kit-collection-board {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: auto repeat(3, minmax(320px, auto)) !important;
+    grid-auto-flow: row !important;
+    grid-auto-columns: minmax(0, 1fr) !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.clubhouse-workspace-tabs[data-workspace="kits"]) .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid > .kit-panel[data-kit-studio="true"] .kit-room-layout > .kit-collection-board > .kit-view-toggle {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    width: 100% !important;
+  }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.clubhouse-workspace-tabs[data-workspace="kits"]) .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid > .kit-panel[data-kit-studio="true"] .kit-room-layout > .kit-collection-board > .kit-card {
+    grid-column: 1 !important;
+    grid-row: auto !important;
+    min-width: 0 !important;
+    min-height: 320px !important;
+  }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.clubhouse-workspace-tabs[data-workspace="kits"]) .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid > .kit-panel[data-kit-studio="true"] .kit-room-layout > .kit-collection-board > .kit-card .kit-art-button .kit-shirt-illustration {
+    width: min(100%, 300px) !important;
+    height: clamp(260px, 38vh, 340px) !important;
+    max-height: 340px !important;
+  }
+}
