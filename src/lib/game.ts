@@ -87,8 +87,8 @@ export const CLUB_BADGE_EMBLEMS: ClubBadgeEmblem[] = ["star", "oak", "tower", "e
 export type ClubBadge = { shape: ClubBadgeShape; emblem: ClubBadgeEmblem; field?: ClubBadgeField; accent?: string; colors: [string, string]; foundingYear: number };
 export type SponsorContract = { id: string; company: string; slot: SponsorSlot; annual: number; yearsRemaining: number; signedSeason: number };
 export type SponsorOffer = { id: string; company: string; slot: SponsorSlot; annual: number; years: number; signingBonus: number };
-export type ResponsibilityArea = "matchPreparation" | "firstTeamTraining" | "academyDevelopment" | "scouting" | "commercial" | "supporters";
-export type ClubResponsibilities = Record<ResponsibilityArea, string | null>;
+export type ResponsibilityArea = "matchPreparation" | "firstTeamTraining" | "academyDevelopment" | "scouting" | "commercial" | "supporters" | "contractRenewals" | "transfers" | "mediaHandling" | "friendlyMatches" | "trainingCamps";
+export type ClubResponsibilities = Partial<Record<ResponsibilityArea, string | null>>;
 export type ClubProjectKind = "league" | "academy" | "stadium" | "finances";
 export type ClubProjectStatus = "Active" | "Completed" | "Missed" | "Rejected";
 export type BoardProjectVote = { memberId: string; name: string; role: StaffRole; score: number; vote: "For" | "Against" };
@@ -404,6 +404,8 @@ export type Player = {
   attributes?: PlayerAttributes;
   attributeGrowth?: PlayerAttributeMap;
   attributeTrainingProgress?: PlayerAttributeMap;
+  /** Percent progress towards the next current-ability point, hidden until scouted. */
+  overallProgress?: number;
   /** Annual snapshots are stored only for the managed club and players in its scouting file. */
   seasonAttributeHistory?: PlayerAttributeSeasonSnapshot[];
   personality?: PlayerPersonality;
@@ -1019,9 +1021,14 @@ const FOOTBALL_STYLES: FootballStyle[] = ["Possession", "High press", "Counter a
 
 export const CLUB_RESPONSIBILITY_DEFINITIONS: { id: ResponsibilityArea; title: string; roles: StaffRole[]; brief: string }[] = [
   { id: "matchPreparation", title: "Match preparation", roles: ["Assistant Manager", "First-Team Coach", "First-Team Manager"], brief: "Opponent analysis and tactical rehearsal" },
+  { id: "friendlyMatches", title: "Friendly matches", roles: ["Assistant Manager", "First-Team Manager", "Sporting Director"], brief: "Pre-season fixtures, tours and opposition planning" },
   { id: "firstTeamTraining", title: "First-team training", roles: ["First-Team Coach", "Fitness Coach", "Goalkeeping Coach"], brief: "Player development and weekly training" },
+  { id: "trainingCamps", title: "Training camps", roles: ["Fitness Coach", "First-Team Coach", "Assistant Manager"], brief: "Camp schedules, conditioning blocks and recovery" },
   { id: "academyDevelopment", title: "Academy development", roles: ["Academy Director"], brief: "Youth progression and intake potential" },
   { id: "scouting", title: "Scouting network", roles: ["Head Scout"], brief: "Player reports and recruitment intelligence" },
+  { id: "transfers", title: "Transfers & loans", roles: ["Sporting Director", "Head Scout"], brief: "Recruitment shortlist, approaches and loan planning" },
+  { id: "contractRenewals", title: "Contract renewals", roles: ["Sporting Director", "Finance Director"], brief: "Renewal priorities and wage negotiation preparation" },
+  { id: "mediaHandling", title: "Media handling", roles: ["Chairperson", "Supporter Director"], brief: "Press scheduling and public club messaging" },
   { id: "commercial", title: "Commercial strategy", roles: ["Finance Director", "Sporting Director"], brief: "Sponsor bids and commercial planning" },
   { id: "supporters", title: "Supporter relations", roles: ["Supporter Director"], brief: "Confidence and community response" },
 ];
@@ -1833,6 +1840,7 @@ export const MANAGER_INBOX_DELEGATION_OPTIONS = [
   { category: "Scouting", area: "scouting" },
   { category: "Commercial", area: "commercial" },
   { category: "Club news", area: "supporters" },
+  { category: "Press conference", area: "mediaHandling" },
 ] as const satisfies readonly { category: ManagerInboxCategory; area: ResponsibilityArea }[];
 export type ManagerInboxMessage = {
   id: string;
@@ -2329,6 +2337,7 @@ function addPlayerProfile(player: Player, season = 1) {
   player.seasonStats ??= emptyPlayerStats();
   player.attributeGrowth ??= {};
   player.attributeTrainingProgress ??= {};
+  player.overallProgress = Math.max(0, Math.min(99.99, Number.isFinite(player.overallProgress) ? player.overallProgress! : 0));
   player.attributes ??= profileAttributes(player.id, player.overall, player.position, player.attributeGrowth);
   const currentClub = CLUB_SEED_BY_SHORT.get(player.clubId ?? "") ?? WORLD_CLUB_SEED_BY_SHORT.get(player.clubId ?? "");
   if (!player.clubHistory) {
@@ -2601,20 +2610,60 @@ export function createDomesticCupSeason(season: number, clubs: Club[], country: 
 }
 
 const CONTINENTAL_COMPETITION_NAMES: Record<WorldContinent, string> = {
-  Europe: "European Champions Cup",
-  Asia: "Asian Crown Cup",
-  Africa: "African Crown Cup",
-  "North America": "North American Crown Cup",
-  "South America": "South American Crown Cup",
-  Oceania: "Oceania Crown Cup",
+  Europe: "Continental Crown Championship",
+  Asia: "Eastern Crown Championship",
+  Africa: "Continental Unity Championship",
+  "North America": "Northern Crown Championship",
+  "South America": "Southern Crown Championship",
+  Oceania: "Pacific Crown Championship",
 };
 
-const ENGLISH_LEAGUE_CUP_NAME = "English League Cup";
-const ENGLISH_LOWER_LEAGUE_CUP_NAME = "National League Trophy";
-const EUROPEAN_LEAGUE_TROPHY_NAME = "European League Trophy";
-const EUROPEAN_CONFERENCE_TROPHY_NAME = "European Conference Trophy";
+const ENGLISH_LEAGUE_CUP_NAME = "English Knockout Cup";
+const ENGLISH_LOWER_LEAGUE_CUP_NAME = "Regional Counties Shield";
+const EUROPEAN_LEAGUE_TROPHY_NAME = "European League Shield";
+const EUROPEAN_CONFERENCE_TROPHY_NAME = "European Frontier Cup";
 
 const LEGACY_COMPETITION_NAMES: Record<string, string> = {
+  "European Champions Cup": CONTINENTAL_COMPETITION_NAMES.Europe,
+  "Asian Crown Cup": CONTINENTAL_COMPETITION_NAMES.Asia,
+  "African Crown Cup": CONTINENTAL_COMPETITION_NAMES.Africa,
+  "North American Crown Cup": CONTINENTAL_COMPETITION_NAMES["North America"],
+  "South American Crown Cup": CONTINENTAL_COMPETITION_NAMES["South America"],
+  "Oceania Crown Cup": CONTINENTAL_COMPETITION_NAMES.Oceania,
+  "European League Trophy": EUROPEAN_LEAGUE_TROPHY_NAME,
+  "European Conference Trophy": EUROPEAN_CONFERENCE_TROPHY_NAME,
+  "English League Cup": ENGLISH_LEAGUE_CUP_NAME,
+  "National League Trophy": ENGLISH_LOWER_LEAGUE_CUP_NAME,
+  "Premier League": "Crown Division",
+  "Championship": "National Championship",
+  "League One": "Regional Division One",
+  "League Two": "Regional Division Two",
+  "National League North": "Northern Counties Division",
+  "National League South": "Southern Counties Division",
+  "National League": "Community National Division",
+  Bundesliga: "Premier Division",
+  "2. Bundesliga": "Second Division",
+  "Ligue 1": "Premier Division",
+  "Ligue 2": "Second Division",
+  "Serie A": "Premier Division",
+  "Serie B": "Second Division",
+  Eredivisie: "Premier Division",
+  "Primeira Liga": "Premier Division",
+  "La Liga": "Premier Division",
+  "Primera División": "Premier Division",
+  "Major League Soccer": "Premier Division",
+  "Liga MX": "Premier Division",
+  Ekstraklasa: "Premier Division",
+  Allsvenskan: "Premier Division",
+  Eliteserien: "Premier Division",
+  Superliga: "Premier Division",
+  "Süper Lig": "Premier Division",
+  "K League 1": "Premier Division",
+  "K League 2": "Second Division",
+  "J1 League": "Premier Division",
+  "J2 League": "Second Division",
+  "Liga Portugal 2": "Second Division",
+  "USL Championship": "Second Division",
   "The Club Champions Cup": CONTINENTAL_COMPETITION_NAMES.Europe,
   "Asian Champions Cup": CONTINENTAL_COMPETITION_NAMES.Asia,
   "African Champions Cup": CONTINENTAL_COMPETITION_NAMES.Africa,
@@ -4158,7 +4207,7 @@ export function createCareer(manager: string, chosenClubId: string): Career {
   const domesticCup = createDomesticCupSeason(1, clubs, club.country);
   const continental = createContinentalCompetitions(1, clubs);
   const career: Career = {
-    schemaVersion: 53,
+    schemaVersion: 55,
     ownershipCareer: null,
     id,
     saveName: null,
@@ -4785,6 +4834,7 @@ export function normalizeCareer(career: Career): Career {
     player.squadLevel ??= squadLevelForAge(player.age);
     player.attributeGrowth ??= {};
     player.attributeTrainingProgress ??= {};
+    player.overallProgress = Math.max(0, Math.min(99.99, Number.isFinite(player.overallProgress) ? player.overallProgress! : 0));
     if (Array.isArray(player.seasonAttributeHistory)) {
       player.seasonAttributeHistory = player.seasonAttributeHistory
         .filter((entry) => entry && Number.isFinite(entry.season) && entry.startAttributes && entry.endAttributes && entry.changes)
@@ -5075,7 +5125,7 @@ export function normalizeCareer(career: Career): Career {
   for (const competition of [...(next.continentalHistory ?? []), ...(next.continentalCompetitions ?? []).filter((entry) => entry.complete)]) ensureContinentalCompetitionRecords(next, competition);
   normalizeLegacyClubLabels(next, previousClubLabels);
   normalizeLegacyCompetitionNames(next);
-  next.schemaVersion = Math.max(next.schemaVersion ?? 1, 54);
+  next.schemaVersion = Math.max(next.schemaVersion ?? 1, 55);
   return next;
 }
 
@@ -10403,6 +10453,22 @@ export function runAIPositionDevelopmentWeek(career: Career, clubId: string, ros
   active.positionTrainingProgress[target] = 0;
 }
 
+/** Advance a player's visible current-ability meter without exposing ability to an
+ * unscreened manager. The weekly chance previously used for a full rating point
+ * is retained as the equivalent progress rate. */
+function advanceOverallProgress(player: Player, weeklyChance: number) {
+  if (player.age >= 29 || player.overall >= player.potential || weeklyChance <= 0) {
+    player.overallProgress = 0;
+    return false;
+  }
+  const progress = Math.max(0, Math.min(99.99, player.overallProgress ?? 0)) + Math.max(0, weeklyChance) * 100;
+  const earned = Math.floor(progress / 100);
+  const increase = Math.min(player.potential - player.overall, earned);
+  player.overall += increase;
+  player.overallProgress = player.overall >= player.potential ? 0 : Math.min(99.99, progress - increase * 100);
+  return increase > 0;
+}
+
 /** AI squads receive the same weekly training cycle as the managed squad. */
 export function runAIPlayerTrainingWeek(career: Career, clubId: string, roster = career.players.filter((player) => player.clubId === clubId), startingPlayerIds: readonly string[] = []) {
   if (isManagedClub(career, clubId) || !career.clubs.some((club) => club.id === clubId)) return;
@@ -10427,9 +10493,9 @@ export function runAIPlayerTrainingWeek(career: Career, clubId: string, roster =
       ? 0
       : Math.max(0, (technicalPlan ? 0.035 : 0.012) + youthCoaching + trainingGroundBonus + trainingBonus)
         * standards.trainingMultiplier * professionalismFactor;
-    const trainingRandom = randomFrom(stableSeed(`${career.id}:${career.season}:${career.round}:${clubId}:${player.id}:ai-weekly-training`));
     const ageTrainingFactor = player.age < 13 ? 0.65 : player.age < 18 ? 1.15 : player.age < 24 ? 1 : player.age < 29 ? 0.62 : 0;
     const canGainOverall = player.age < 29 && player.overall < player.potential && trainingBoost > 0;
+    if (!canGainOverall) player.overallProgress = 0;
     const facilityWork = player.trainingFocus !== "Rest" && ageTrainingFactor > 0 && (TRAINING_ATTRIBUTE_TARGETS[player.trainingFocus]?.length ?? 0) > 0;
     if (!started && !canGainOverall && !facilityWork) continue;
     const facilityFactor = 1 + Math.min(0.4, (club.stadium.trainingCentreLevel ?? 0) * 0.025 + (club.stadium.trainingPitchesLevel ?? 0) * 0.02 + club.trainingLevel * 0.015);
@@ -10439,7 +10505,7 @@ export function runAIPlayerTrainingWeek(career: Career, clubId: string, roster =
     const targets = TRAINING_ATTRIBUTE_TARGETS[player.trainingFocus] ?? [];
     const previousOverall = player.overall;
     let attributeChanged = false;
-    if (canGainOverall && trainingRandom() < trainingBoost) player.overall += 1;
+    if (canGainOverall) advanceOverallProgress(player, trainingBoost);
     if (player.trainingFocus !== "Rest" && ageTrainingFactor > 0 && targets.length) {
       player.attributeGrowth ??= {};
       player.attributeTrainingProgress ??= {};
@@ -10464,10 +10530,17 @@ export function runAIPlayerTrainingWeek(career: Career, clubId: string, roster =
   }
 }
 
+function cloneCareerForMatchSimulation(career: Career) {
+  // Save loading runs normalizeCareer before simulation. Keep migrations for
+  // older saves, but avoid re-validating every player and club before every
+  // matchday once an in-memory career is already on the current schema.
+  return career.schemaVersion === 55 ? structuredClone(career) : normalizeCareer(career);
+}
+
 export function playMatchday(career: Career, seed?: number, managementPlan?: MatchdayManagementPlan, liveResult?: ActiveManagedMatch, competitionOverride?: { competition: "national-cup" | "continental-cup"; competitionRound: number; competitionName?: string }): Career {
   if (career.activeMatch && !isManagedMatchComplete(career.activeMatch)) return career;
   if (career.round > getSeasonWeekCount(career)) return career;
-  const next: Career = normalizeCareer(career);
+  const next: Career = cloneCareerForMatchSimulation(career);
   const activeFixture = (liveResult?.fixtureId ?? career.activeMatch?.fixtureId) ? getCareerFixture(career, liveResult?.fixtureId ?? career.activeMatch!.fixtureId) : null;
   const cupCompetition = competitionOverride?.competition
     ?? (activeFixture?.competition === "national-cup" || activeFixture?.competition === "continental-cup" ? activeFixture.competition : undefined);
@@ -10875,7 +10948,10 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
         } else player.attributeTrainingProgress[key] = progress;
       }
     }
-    if (player.age < 29 && player.overall < player.potential && random() < trainingBoost) player.overall += 1;
+    if (player.age < 29 && player.overall < player.potential && trainingBoost > 0) {
+      random(); // Preserve the existing simulation's random stream for later events.
+      advanceOverallProgress(player, trainingBoost);
+    } else player.overallProgress = 0;
     player.attributes = profileAttributes(player.id, player.overall, player.position, player.attributeGrowth);
     player.value = calculatePlayerMarketValue(player.overall, player.potential, player.age);
   }
@@ -13149,6 +13225,11 @@ function responsibilityAbility(career: Career, area: ResponsibilityArea) {
     firstTeamTraining: ["Player development", "Advanced coaching", "Conditioning and recovery", "Set-piece design", "Goalkeeper distribution", "Attacking patterns", "Defensive organisation", "Injury prevention and rehabilitation"],
     academyDevelopment: ["Youth development", "Player development"],
     scouting: ["Data-led recruitment", "Match analysis"],
+    transfers: ["Squad planning", "Football operations", "Recruitment", "Data-led recruitment"],
+    contractRenewals: ["Negotiation", "Budget control", "Squad planning"],
+    mediaHandling: ["Fan engagement", "Community trust", "Club strategy"],
+    friendlyMatches: ["Match analysis", "Football operations", "Tactical preparation"],
+    trainingCamps: ["Conditioning", "Recovery", "Athletic development"],
     supporters: ["Leadership and tactical preparation"],
   };
   const relevantQualifications = (person.professionalQualifications ?? []).filter((qualification) => relevantFocuses[area]?.includes(qualification.focus)).length;
@@ -13172,6 +13253,11 @@ export function getClubResponsibilities(career: Career) {
         : definition.id === "academyDevelopment" ? `+${Math.max(0, Math.round((ability - 50) * 0.08))} intake potential`
           : definition.id === "scouting" ? `${Math.round(Math.max(0, Math.min(0.2, (ability - 50) * 0.003)) * 100)}% report discount`
             : definition.id === "commercial" ? `${Math.round(Math.max(0, Math.min(0.12, (ability - 50) * 0.0025)) * 100)}% sponsor uplift`
+              : definition.id === "contractRenewals" ? `Contract planning · ${ability}/100`
+                : definition.id === "transfers" ? `Recruitment insight · ${ability}/100`
+                  : definition.id === "mediaHandling" ? `Media support · ${ability}/100`
+                    : definition.id === "friendlyMatches" ? `Fixture planning · ${ability}/100`
+                      : definition.id === "trainingCamps" ? `Camp planning · ${ability}/100`
               : `${Math.max(0, Math.min(2, Math.floor((ability - 50) / 20)))} confidence protected after a defeat`;
     return { ...definition, options: getResponsibilityOptions(career, definition.id), assigned, effectiveAbility: ability, effect };
   });

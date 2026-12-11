@@ -5784,7 +5784,7 @@ test("fictional international clubs use country-specific naming and league style
   const profiles = countries.map((country) => searchWorldDatabase("", "First team", 0, 1, { country }).players[0]!);
   assert.equal(new Set(profiles.map((profile) => profile.country)).size, profiles.length);
   assert.equal(new Set(profiles.map((profile) => profile.clubName)).size, profiles.length);
-  assert.deepEqual(profiles.map((profile) => profile.leagueName), ["Primera División", "Ligue 1", "J1 League"]);
+  assert.deepEqual(profiles.map((profile) => profile.leagueName), ["Argentina Premier Division", "France Premier Division", "Japan Premier Division"]);
 });
 
 test("scouting reports are filed to the manager and commissioning club", () => {
@@ -7432,13 +7432,13 @@ test("continental competitions generate, progress to champions and roll into the
   const competitionNames = new Set(competitions.map((competition) => competition.name));
   const managedClubQualified = competitions.some((competition) => competition.entrants.some((entrant) => entrant.clubId === career.clubId));
   assert.equal(competitions.length, new Set(WORLD_COUNTRIES.map((country) => country.continent)).size + 2, "Europe runs the Champions, Europa and Conference equivalents alongside one cup for each other confederation");
-  assert.deepEqual(new Set(competitions.filter((competition) => competition.continent === "Europe").map((competition) => competition.name)), new Set(["European Champions Cup", "European League Trophy", "European Conference Trophy"]), "European competitions have distinct fictional names for all three tiers");
+  assert.deepEqual(new Set(competitions.filter((competition) => competition.continent === "Europe").map((competition) => competition.name)), new Set(["Continental Crown Championship", "European League Shield", "European Frontier Cup"]), "European competitions have distinct original names for all three tiers");
   assert.ok([...competitionNames].every((name) => !name.startsWith("The Club ")), "competition names read as football competitions rather than product placeholders");
   assert.equal(allCupCompetitions.length, competitions.length + 2, "England also receives its senior League Cup and lower-league Trophy");
   const englishLeagueCup = allCupCompetitions.find((competition) => competition.scope === "league-cup");
   const lowerLeagueCup = allCupCompetitions.find((competition) => competition.scope === "lower-league-cup");
-  assert.equal(englishLeagueCup?.name, "English League Cup");
-  assert.equal(lowerLeagueCup?.name, "National League Trophy");
+  assert.equal(englishLeagueCup?.name, "English Knockout Cup");
+  assert.equal(lowerLeagueCup?.name, "Regional Counties Shield");
   assert.ok(englishLeagueCup?.entrants.every((entrant) => leagueDefinition(entrant.leagueId).tier <= 2), "the senior League Cup draws from the top two divisions");
   assert.deepEqual(new Set(lowerLeagueCup?.entrants.map((entrant) => leagueDefinition(entrant.leagueId).tier)), new Set([3, 4, 5, 6]), "the lower-league Trophy gives League One through National League North and South a route");
   const progressedLeagueCup = playMatchday(career, 922_001, undefined, undefined, { competition: "continental-cup", competitionRound: 1, competitionName: englishLeagueCup!.name });

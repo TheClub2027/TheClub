@@ -94,9 +94,12 @@ function makeWorldStaff(index: number): StaffMember {
   const seed = STAFF_CLUB_SEEDS[clubIndex];
   const employed = index < BASE_CLUB_STAFF_COUNT && Boolean(seed);
   const age = 25 + ((index * 17 + Math.floor(index / 8)) % 43);
-  const ability = 39 + ((index * 29 + Math.floor(index / 17) * 7) % 58);
-  const seniorityPay = role === "Chairperson" ? 1_150 : role === "Sporting Director" || role === "Finance Director" ? 690 : role === "Head Scout" || role === "Academy Director" ? 340 : 210;
+  const baseAbility = 39 + ((index * 29 + Math.floor(index / 17) * 7) % 58);
   const reputation = employed ? seed!.reputation : 24 + ((index * 23 + 11) % 68);
+  // Staff at established, well-resourced clubs tend to have stronger records;
+  // the seed variation still leaves room for exceptional small-club staff.
+  const ability = Math.max(30, Math.min(99, baseAbility + (employed ? Math.round((reputation - 55) * 0.28) : 0)));
+  const seniorityPay = role === "Chairperson" ? 1_150 : role === "Sporting Director" || role === "Finance Director" ? 690 : role === "Head Scout" || role === "Academy Director" ? 340 : 210;
   const wage = Math.round((180 + ability * 6.2 + reputation * 4.8 + seniorityPay) / 50) * 50;
   const specialist: Partial<Record<StaffRole, keyof StaffAttributes>> = {
     "First-Team Manager": "tacticalKnowledge", "Assistant Manager": "manManagement", "First-Team Coach": "coaching",

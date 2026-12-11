@@ -28,15 +28,6 @@ const COUNTRY_GROUPS: Record<WorldContinent, string> = {
 export const WORLD_COUNTRIES: WorldCountry[] = (Object.entries(COUNTRY_GROUPS) as [WorldContinent, string][])
   .flatMap(([continent, names]) => names.split("|").map((country) => ({ country, continent })));
 
-const LEAGUE_STYLES: Record<WorldContinent, string[]> = {
-  Europe: ["Premier League", "National Division", "Superliga", "Liga Nacional", "League One", "Division Royale", "Championship"],
-  Asia: ["Premier League", "Super League", "National Pro League", "Championship", "Premier Division", "Liga Utama"],
-  Africa: ["Premier League", "National League", "Ligue Nationale", "Championship", "Premier Division", "Super League"],
-  "North America": ["Premier League", "Major League", "National Championship", "Liga Nacional", "Pro League"],
-  "South America": ["Primera División", "Liga Nacional", "Campeonato Nacional", "Liga Superior", "Primera Liga"],
-  Oceania: ["Premier League", "National League", "Championship", "Super League"],
-};
-
 // Curated, country-specific lists of real cities and football towns seed the
 // fictional clubs. Local naming patterns keep generated sides from reading as
 // one British-style naming pool.
@@ -69,19 +60,6 @@ const REALISTIC_SECOND_TIER_SIZES: Record<string, number> = {
   China: 16, India: 12, Indonesia: 20, Iran: 18, "Saudi Arabia": 18, "South Korea": 14, Thailand: 18,
   Egypt: 18, Morocco: 16, "South Africa": 16, Nigeria: 18, Senegal: 16,
   Canada: 14, "United States": 24, Australia: 16, "New Zealand": 10,
-};
-
-const REALISTIC_LEAGUE_NAMES: Record<string, string> = {
-  Austria: "Bundesliga", Belgium: "Pro League", Croatia: "HNL", Czechia: "First League", Denmark: "Superliga", England: "Premier League", France: "Ligue 1", Germany: "Bundesliga", Greece: "Super League", Ireland: "Premier Division", Italy: "Serie A", Japan: "J1 League", Kazakhstan: "Kazakhstan Premier League", Mexico: "Liga MX", Netherlands: "Eredivisie", Norway: "Eliteserien", Poland: "Ekstraklasa", Portugal: "Primeira Liga", Scotland: "Premiership", "South Korea": "K League 1", Spain: "Primera División", Sweden: "Allsvenskan", Switzerland: "Super League", Türkiye: "Süper Lig", "United States": "Major League Soccer", Canada: "Premier League", Argentina: "Primera División", Brazil: "Série A", Chile: "Primera División", Colombia: "Primera A", Uruguay: "Primera División", "Saudi Arabia": "Pro League", China: "Super League", India: "Super League", Indonesia: "Liga 1", Egypt: "Premier League", "South Africa": "Premiership", Nigeria: "Premier Football League", Morocco: "Botola Pro", Australia: "A-League", "New Zealand": "National League",
-};
-
-const REALISTIC_SECOND_LEAGUE_NAMES: Record<string, string> = {
-  Austria: "2. Liga", Belgium: "Challenger Pro League", Denmark: "1st Division", France: "Ligue 2", Germany: "2. Bundesliga", Ireland: "First Division", Italy: "Serie B", Japan: "J2 League", Kazakhstan: "First League",
-  Mexico: "Liga de Expansión MX", Netherlands: "Eerste Divisie", Norway: "1. divisjon", Portugal: "Liga Portugal 2", Scotland: "Championship", Spain: "Segunda División", Sweden: "Superettan", Türkiye: "1. Lig",
-  Argentina: "Primera Nacional", Brazil: "Série B", Chile: "Primera B", Colombia: "Primera B", Uruguay: "Segunda División",
-  China: "League One", India: "I-League", Indonesia: "Liga 2", Iran: "Azadegan League", "Saudi Arabia": "First Division League", "South Korea": "K League 2", Thailand: "Thai League 2",
-  Egypt: "Second Division", Morocco: "Botola 2", "South Africa": "Motsepe Foundation Championship", Nigeria: "Nigeria National League", Senegal: "Ligue 2",
-  Canada: "Canadian Championship Division", "United States": "USL Championship", Australia: "National Premier Leagues", "New Zealand": "Northern League",
 };
 
 const SPANISH_STYLE_COUNTRIES = new Set(["Spain", "Argentina", "Bolivia", "Chile", "Colombia", "Ecuador", "Paraguay", "Peru", "Uruguay", "Venezuela", "Mexico", "Costa Rica", "Cuba", "Dominican Republic", "El Salvador", "Guatemala", "Honduras", "Nicaragua", "Panama"]);
@@ -352,19 +330,18 @@ function palette(index: number): [string, string] {
 
 const WORLD_TOP_FLIGHTS: WorldLeagueDefinition[] = WORLD_COUNTRIES
   .filter(({ country }) => country !== "England")
-  .map(({ country, continent }, index) => {
-    const style = LEAGUE_STYLES[continent][index % LEAGUE_STYLES[continent].length];
+  .map(({ country, continent }) => {
     const id = `world-${slug(country)}-first`;
     const clubs = REALISTIC_LEAGUE_SIZES[country] ?? WORLD_LEAGUE_SIZE_DEFAULT[continent];
     const rounds = country === "United States" ? 34 : country === "Argentina" ? 30 : clubs * 2 - 2;
-    return { id, name: REALISTIC_LEAGUE_NAMES[country] ?? `${country} ${style}`, country, continent, tier: 1, clubs, rounds, region: continent, promotionPlaces: 0, relegationPlaces: 2, automaticPromotion: 0, playoffPlaces: 0, playoffLabel: "" };
+    return { id, name: `${country} Premier Division`, country, continent, tier: 1, clubs, rounds, region: continent, promotionPlaces: 0, relegationPlaces: 2, automaticPromotion: 0, playoffPlaces: 0, playoffLabel: "" };
   });
 
 const WORLD_SECOND_TIERS: WorldLeagueDefinition[] = WORLD_TOP_FLIGHTS.map((top) => {
   const clubs = REALISTIC_SECOND_TIER_SIZES[top.country] ?? Math.max(10, Math.min(24, top.clubs));
   return {
     id: `world-${slug(top.country)}-second`,
-    name: REALISTIC_SECOND_LEAGUE_NAMES[top.country] ?? `${top.country} Second Division`,
+    name: `${top.country} Second Division`,
     country: top.country,
     continent: top.continent,
     tier: 2,

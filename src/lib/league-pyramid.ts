@@ -18,13 +18,13 @@ export type LeagueDefinition = {
 };
 
 export const ENGLISH_LEAGUES: LeagueDefinition[] = [
-  { id: "premier", name: "Premier League", country: "England", tier: 1, clubs: 20, rounds: 38, region: "National", promotionPlaces: 0, relegationPlaces: 3, automaticPromotion: 0, playoffPlaces: 0, playoffLabel: "" },
-  { id: "championship", name: "Championship", country: "England", tier: 2, clubs: 24, rounds: 46, region: "National", promotionPlaces: 3, relegationPlaces: 3, automaticPromotion: 2, playoffPlaces: 6, playoffLabel: "3rd–8th · six-team play-offs" },
-  { id: "league-one", name: "League One", country: "England", tier: 3, clubs: 24, rounds: 46, region: "National", promotionPlaces: 3, relegationPlaces: 4, automaticPromotion: 2, playoffPlaces: 4, playoffLabel: "3rd–6th · play-off places" },
-  { id: "league-two", name: "League Two", country: "England", tier: 4, clubs: 24, rounds: 46, region: "National", promotionPlaces: 4, relegationPlaces: 2, automaticPromotion: 3, playoffPlaces: 4, playoffLabel: "4th–7th · play-off places" },
-  { id: "national", name: "National League", country: "England", tier: 5, clubs: 24, rounds: 46, region: "National", promotionPlaces: 2, relegationPlaces: 4, automaticPromotion: 1, playoffPlaces: 6, playoffLabel: "2nd–7th · play-off places" },
-  { id: "national-north", name: "National League North", country: "England", tier: 6, clubs: 24, rounds: 46, region: "North", promotionPlaces: 2, relegationPlaces: 4, automaticPromotion: 1, playoffPlaces: 6, playoffLabel: "2nd–7th · play-off places" },
-  { id: "national-south", name: "National League South", country: "England", tier: 6, clubs: 24, rounds: 46, region: "South", promotionPlaces: 2, relegationPlaces: 4, automaticPromotion: 1, playoffPlaces: 6, playoffLabel: "2nd–7th · play-off places" },
+  { id: "premier", name: "Crown Division", country: "England", tier: 1, clubs: 20, rounds: 38, region: "National", promotionPlaces: 0, relegationPlaces: 3, automaticPromotion: 0, playoffPlaces: 0, playoffLabel: "" },
+  { id: "championship", name: "National Championship", country: "England", tier: 2, clubs: 24, rounds: 46, region: "National", promotionPlaces: 3, relegationPlaces: 3, automaticPromotion: 2, playoffPlaces: 6, playoffLabel: "3rd–8th · six-team play-offs" },
+  { id: "league-one", name: "Regional Division One", country: "England", tier: 3, clubs: 24, rounds: 46, region: "National", promotionPlaces: 3, relegationPlaces: 4, automaticPromotion: 2, playoffPlaces: 4, playoffLabel: "3rd–6th · play-off places" },
+  { id: "league-two", name: "Regional Division Two", country: "England", tier: 4, clubs: 24, rounds: 46, region: "National", promotionPlaces: 4, relegationPlaces: 2, automaticPromotion: 3, playoffPlaces: 4, playoffLabel: "4th–7th · play-off places" },
+  { id: "national", name: "Community National Division", country: "England", tier: 5, clubs: 24, rounds: 46, region: "National", promotionPlaces: 2, relegationPlaces: 4, automaticPromotion: 1, playoffPlaces: 6, playoffLabel: "2nd–7th · play-off places" },
+  { id: "national-north", name: "Northern Counties Division", country: "England", tier: 6, clubs: 24, rounds: 46, region: "North", promotionPlaces: 2, relegationPlaces: 4, automaticPromotion: 1, playoffPlaces: 6, playoffLabel: "2nd–7th · play-off places" },
+  { id: "national-south", name: "Southern Counties Division", country: "England", tier: 6, clubs: 24, rounds: 46, region: "South", promotionPlaces: 2, relegationPlaces: 4, automaticPromotion: 1, playoffPlaces: 6, playoffLabel: "2nd–7th · play-off places" },
 ];
 
 // Regional step-three divisions complete the English pyramid below tier six.
