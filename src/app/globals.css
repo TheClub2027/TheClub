@@ -16250,3 +16250,25 @@ body { background: #07111e; }
   .stadium-layout-rich > .stadium-preview-panel,
   .stadium-layout-rich > .architect-controls { min-height: 500px !important; }
 }
+
+.commercial-assets-panel { min-width: 0; padding: 16px; }
+.commercial-assets-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 13px; }
+.commercial-asset-card { display: grid; align-content: start; gap: 12px; min-width: 0; padding: 13px; border: 1px solid #344b60; border-radius: 9px; background: linear-gradient(150deg, #14253a, #101b29 78%); }
+.commercial-asset-card.asset-contracted { border-color: #496b5c; background: linear-gradient(145deg, #172b28, #101b29 78%); }
+.commercial-asset-card.asset-offer-ready { border-color: #8c7237; background: linear-gradient(145deg, #352e1d, #111c2a 78%); }
+.commercial-asset-head { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.commercial-asset-head > div { display: grid; gap: 3px; min-width: 0; }
+.commercial-asset-head > div > small { color: #93a5b5; font: 8px var(--mono); letter-spacing: .09em; }
+.commercial-asset-head > div > strong { overflow: hidden; color: #e7edf1; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.commercial-asset-status { flex: 0 0 auto; margin-left: auto; padding: 4px 6px; border: 1px solid #41576b; border-radius: 5px; color: #9fb0be; font: 8px var(--mono); letter-spacing: .06em; }
+.commercial-asset-status.status-contracted { color: #a7e4c6; border-color: #456b58; background: #20352d; }
+.commercial-asset-status.status-offer { color: #17202a; border-color: #ebca67; background: #e8c55b; }
+.commercial-asset-body { display: grid; gap: 5px; min-width: 0; }
+.commercial-asset-body > strong { overflow: hidden; color: #eef2f3; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.commercial-asset-body > span { color: #c1d0d8; font-size: 11px; line-height: 1.4; }
+.commercial-asset-body > small { color: #91a5b4; font-size: 10px; line-height: 1.4; }
+.commercial-asset-body > .button { margin-top: 5px; }
+.commercial-assets-panel > .commercial-guidance { display: flex; align-items: flex-start; gap: 8px; margin-top: 13px; padding: 10px 11px; border: 1px solid #344b60; border-radius: 7px; color: #aebec8; background: #101c2a; font-size: 10px; line-height: 1.45; }
+.commercial-assets-panel > .commercial-guidance svg { flex: 0 0 auto; color: #dbbd61; }
+@media (max-width: 900px) { .commercial-assets-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .commercial-assets-grid { grid-template-columns: minmax(0,1fr); } .commercial-assets-panel { padding: 12px; } .commercial-asset-card { padding: 11px; } }

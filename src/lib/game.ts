@@ -13441,10 +13441,16 @@ export function sponsorProposal(career: Career) {
   const club = getClub(next);
   const companies = ["Morrow Works", "Lumen Mobile", "Crownwell Insurance", "Northstar Energy", "Asteron Motors", "Bluehaven Bank", "Copperline Travel", "Evergreen Foods", "Foundry Cloud", "Granite Telecom", "Harbor & Heath", "Juniper Athletic", "Kestrel Sportswear", "Larkspur Hotels", "Meridian Mobility", "Redwood Brewing"];
   const slots: SponsorSlot[] = ["shirt", "stadium", "boards", "training", "academy"];
+  const occupiedSlots = new Set((club.sponsorContracts ?? []).filter((contract) => contract.yearsRemaining > 0).map((contract) => contract.slot));
+  const availableSlots = slots.filter((slot) => !occupiedSlots.has(slot));
+  if (!availableSlots.length) {
+    club.sponsorOffers = [];
+    club.sponsorOffer = null;
+    return next;
+  }
   const seed = next.season * 11 + next.round * 7 + next.news.length;
   const commercialUplift = getResponsibilityEffects(next).commercialUplift;
-  club.sponsorOffers = Array.from({ length: 5 }, (_, index) => {
-    const slot = slots[index];
+  club.sponsorOffers = availableSlots.map((slot, index) => {
     const company = companies[(seed + index * 3) % companies.length];
     const multiplier = slot === "shirt" ? 18000 : slot === "stadium" ? 14500 : slot === "boards" ? 8500 : 6500;
     const annual = Math.round((club.reputation * (multiplier + next.season * 180) * (0.82 + index * 0.08) * (1 + commercialUplift)) / 1000) * 1000;
@@ -13452,7 +13458,7 @@ export function sponsorProposal(career: Career) {
     return { id: `offer-${next.season}-${seed}-${index}`, company, slot, annual, years, signingBonus: Math.round(annual * (0.12 + (index % 3) * 0.04)) };
   });
   const lead = club.sponsorOffers[0];
-  club.sponsorOffer = { name: lead.company, annual: lead.annual };
+  club.sponsorOffer = lead ? { name: lead.company, annual: lead.annual } : null;
   return next;
 }
 

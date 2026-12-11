@@ -1336,3 +1336,9 @@ Verification: The first production preview exposed one additional issue at 1280p
 Replaced remaining legacy competition branding in the fixtures explainer and cup headings, generated elite-window transfer news, ownership-funding ledger entries and a generated regional-club history. Competition and club IDs remain stable; the legacy-name table continues to translate older saved labels on load. The wider competition-name audit and review of every saved archive label remain open.
 
 Verification: source review found no remaining visible runtime references to the replaced English competition names outside the legacy migration map. `pnpm typecheck` and an isolated production `pnpm build` using `.nxt-competition-label-20261211` passed. No test suite was run.
+
+## 11 December continuation — commercial asset plan
+
+Replaced the empty negotiated-offers/current-partners split with a five-asset commercial plan for shirt, stadium, boards, training ground and academy. Each asset now shows its current deal, term and annual value, pending proposal with a per-asset acceptance action, or a clear open state. New proposals are limited to assets without an active agreement, and the contract summary counts only active deals. This gives the Finance > Commercial workspace useful content before the club negotiates any sponsorships.
+
+Verification: `pnpm typecheck` and an isolated production `pnpm build` using `.nxt-commercial-assets-20261211` passed. No test suite was run. Desktop and mobile screenshot acceptance is still pending.
