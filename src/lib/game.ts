@@ -8092,7 +8092,11 @@ function clubPower(career: Career, clubId: string, playersByClub?: Map<string, P
   const dna = club.dna ?? createClubDNA(club.id, club.name, club.reputation);
   const identityFit = dnaStyleFit(dna, style);
   const dnaTacticalBonus = (identityFit - 55) * 0.018;
-  const matchPreparationBonus = managed ? getMatchPreparation(career)?.matchRatingAdjustment ?? 0 : 0;
+  // Preparation is a saved club/fixture instruction. It must affect the same
+  // team in quick simulation whether the manager or the AI is controlling it.
+  const matchPreparationBonus = clubId === career.clubId && !career.ownershipCareer
+    ? getMatchPreparation(career)?.matchRatingAdjustment ?? 0
+    : 0;
   const managerDevelopmentBonus = managed ? getManagerQualificationEffects(career).matchRatingBonus : 0;
   const positionalPenalty = getLineupPositionReport(career, selected, formation).matchPenalty;
   const managerPressure = managed ? career.pressure ?? 18 : tactics.managerPressure ?? 18;

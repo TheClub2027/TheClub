@@ -6,6 +6,7 @@ import {
   type AIClubTactics,
   type FootballStyle,
   type TacticalPhasePlan,
+  type MatchPreparationPlan,
   type LiveMatchAction,
   type LeagueSeasonArchive,
   acceptSponsor,
@@ -2003,6 +2004,37 @@ test("TC-001 foundation: identical team and tactical inputs keep equal baseline 
   };
   aiClub.dna!.tacticalIdentity = managed.style as FootballStyle;
   aiClub.tacticalFamiliarity = managed.tacticalFamiliarity;
+  const opponentId = parityFixture.homeClubId === managed.clubId ? parityFixture.awayClubId : parityFixture.homeClubId;
+  const opponentStyle = aiManaged.clubs.find((club) => club.id === opponentId)?.aiTactics?.style ?? "Possession";
+  const recommendedPlan: MatchPreparationPlan = opponentStyle === "Possession" ? "Press their build-up"
+    : opponentStyle === "High press" ? "Break the press" : "Protect against counters";
+  const scoutingReport = {
+    id: `tc001-${parityFixture.id}`,
+    fixtureId: parityFixture.id,
+    opponentClubId: opponentId,
+    managerId: managed.id,
+    clubId: managed.clubId,
+    commissionedDate: "01 Jul",
+    completedDate: "02 Jul",
+    opponentStyle,
+    opponentFormation: "4-2-3-1",
+    opponentMentality: "Balanced",
+    opponentForm: ["W"] as ("W" | "D" | "L")[],
+    opponentConfidence: 65,
+    opponentSampleSize: 5,
+    opponentPattern: "Build patiently through midfield.",
+    opponentStrength: "They keep the ball well.",
+    opponentWeakness: "They leave space after losing possession.",
+    recommendedPlan,
+  };
+  managed.oppositionScoutingReports = [scoutingReport];
+  aiManaged.oppositionScoutingReports = structuredClone(managed.oppositionScoutingReports);
+  managed.matchPreparation = { fixtureId: parityFixture.id, plan: recommendedPlan };
+  aiManaged.matchPreparation = structuredClone(managed.matchPreparation);
+  const managedPreparation = getMatchPreparation(managed);
+  const aiPreparation = getMatchPreparation(aiManaged);
+  assert.ok((managedPreparation?.matchRatingAdjustment ?? 0) > 0, "the parity case must include a real prepared-match bonus");
+  assert.equal(aiPreparation?.matchRatingAdjustment, managedPreparation?.matchRatingAdjustment, "saved preparation remains part of the club's match inputs under AI control");
   const sameStartingIds = getAIManagerStartingXI(aiManaged, aiClub.id).map((player) => player.id);
   managed.lineup = sameStartingIds;
   const startingPlayers = sameStartingIds.map((id) => managed.players.find((player) => player.id === id)!).filter(Boolean);

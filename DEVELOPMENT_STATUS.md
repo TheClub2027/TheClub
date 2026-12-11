@@ -1,5 +1,11 @@
 # The Club — Development Status
 
+## 11 December continuation — human/AI parity for prepared fixtures
+
+An opponent-scouter's completed report and selected match-preparation plan are saved against the club and fixture. Quick simulation now applies that plan to the same club even when the fixture is resolved under AI control, removing a manager-control-only strength change. The TC-001 parity regression now includes a non-zero scouting report and preparation bonus before comparing seeded results.
+
+Verification: `pnpm exec tsx --test --test-name-pattern="TC-001 foundation" src/lib/game.test.ts` — 1 passed across five seeded replays; `pnpm typecheck`, `NEXT_DIST_DIR=.ntc pnpm build` (isolated output), and `git -c core.whitespace=cr-at-eol diff --check` passed. A first build in a longer isolated folder hit a Windows file-creation error; the shorter isolated build completed. A separate long-season attempt dismissed the manager at round 22 and the test resume helper could not land the sampled vacancy; it did not reach its end-of-season balance assertions. The reported six-season unbeaten career remains unreproduced, and full manager/AI season parity, 100-career calibration and 30-season soak tests remain open.
+
 ## 11 December continuation — tactical tempo in live possessions
 
 Live sequences now vary their number of touches with the selected plan. Patient build-up, quick combinations and secure possession retain a longer sequence; direct play, counter-attacks and quick releases resolve it sooner. Passing tempo also changes the sequence length, while a minimum of two actions keeps each passage readable. This makes the manager's on-ball and transition choices visible in the match sequence, in addition to their existing effects on player movement and pass selection.
