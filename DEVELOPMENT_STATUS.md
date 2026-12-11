@@ -1324,3 +1324,9 @@ Verification: the focused financial-sanction regression passed (1 passed, 0 fail
 Aligned the directory filters with its seven sortable columns: name and club use text filters; age, position, ability, potential and transfer value have dedicated controls. Name and club filters are applied before world-player pagination so results and counts stay consistent across the 200,000-player directory. Country, league, status and secondary-position filters remain available as additional criteria. The filter panel becomes a two-column layout on phones.
 
 Verification: `pnpm typecheck` and CRLF-aware `git diff --check` passed. No test suite was run. Hosted desktop/mobile visual review remains open, as does broader acceptance for all 18 requested areas.
+
+## 11 December continuation — laptop facilities control layout
+
+The 1476×865 laptop screenshot exposed the underlying issue: the page's fixed left navigation rail left too little room for a second narrow vertical tool rail, so the active stand editor was clipped. At 1301–1600px the facilities workspace now keeps the club ground beside a full-width upgrade category row and a scrollable editor column. At 761–1300px the stadium and editor stack vertically so the stand and building controls keep their usable width. Phone behavior remains in the existing single-column layout.
+
+Verification: CSS rules are ordered after the legacy width overrides and `git diff --check` passes. Production build and live desktop/mobile browser review are pending; this facilities item remains open until those checks and stand/build interaction acceptance are complete.
