@@ -16885,3 +16885,40 @@ body { background: #07111e; }
     background: #192b3d;
   }
 }
+
+/* Phone layouts: keep position filters legible and give each kit a full-width
+   preview instead of shrinking all three garments into narrow columns. */
+@media (max-width: 760px) {
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-filters {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    justify-content: flex-start !important;
+    gap: 6px !important;
+    overflow-x: auto !important;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+  }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-filters button {
+    flex: 0 0 auto !important;
+    min-width: max-content !important;
+    white-space: nowrap !important;
+    line-height: 1.15;
+  }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-summary .summary-stat {
+    white-space: nowrap;
+    font-size: clamp(12px, 3.7vw, 16px);
+  }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.clubhouse-workspace-tabs[data-workspace="kits"]) .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid > .kit-panel[data-kit-studio="true"] .kit-room-layout > .kit-collection-board {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: 34px repeat(3, minmax(320px, auto)) !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.clubhouse-workspace-tabs[data-workspace="kits"]) .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid > .kit-panel[data-kit-studio="true"] .kit-card {
+    min-height: 320px !important;
+  }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.clubhouse-workspace-tabs[data-workspace="kits"]) .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid > .kit-panel[data-kit-studio="true"] .kit-art-button .kit-shirt-illustration {
+    height: clamp(280px, 40vh, 360px) !important;
+    max-width: 94% !important;
+  }
+}
