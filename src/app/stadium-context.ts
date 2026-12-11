@@ -63,6 +63,58 @@ export function addStadiumContext(
   const east = siteInnerX + 112;
   const west = -(siteInnerX + 112);
 
+  // Give every ground a legible route into the surrounding district. The
+  // previous site dressing was mostly a perimeter loop, so the stadium could
+  // read as an isolated model even when its setting was a town or rail quarter.
+  // Keep this public road network outside the stadium footprint and scale it
+  // with the saved ground, so it remains usable for both small and large clubs.
+  const street = (width: number, depth: number, x: number, z: number, color = "#424945") => {
+    const road = box(width, 0.18, depth, x, -0.055, z, color, 0.98);
+    road.receiveShadow = true;
+  };
+  const pavement = (width: number, depth: number, x: number, z: number) => {
+    const walk = box(width, 0.16, depth, x, -0.04, z, "#9b9c8d", 0.97);
+    walk.receiveShadow = true;
+  };
+  const avenueZ = north + 14;
+  const avenueWidth = siteInnerX * 2 + 190;
+  street(avenueWidth, 10, 0, avenueZ);
+  pavement(avenueWidth, 2.8, 0, avenueZ - 6.4);
+  pavement(avenueWidth, 2.8, 0, avenueZ + 6.4);
+
+  // A broken centre line and marked crossings make the avenue read as a road,
+  // while the two short approach streets visibly lead back towards the ground.
+  const dashCount = Math.max(8, Math.floor(avenueWidth / 18));
+  for (let dash = 0; dash < dashCount; dash += 1) {
+    const x = -avenueWidth / 2 + 9 + dash * (avenueWidth - 18) / Math.max(1, dashCount - 1);
+    box(7, 0.025, 0.22, x, 0.05, avenueZ, "#d9d4bd", 0.9);
+  }
+  const approachX = siteInnerX + 57;
+  for (const side of [-1, 1] as const) {
+    const x = side * approachX;
+    const approachStart = avenueZ + 5;
+    const approachEnd = -(siteInnerZ + 43);
+    const length = Math.abs(approachEnd - approachStart);
+    street(9, length, x, (approachStart + approachEnd) / 2);
+    for (let stripe = -4; stripe <= 4; stripe += 1) {
+      box(0.52, 0.028, 5.4, x + stripe * 0.82, 0.055, avenueZ, "#e6e2d0", 0.84);
+    }
+  }
+
+  // Simple pole-and-arm streetlights provide scale cues without overpowering
+  // the club's own floodlights or stadium silhouette.
+  const lampCount = Math.max(4, Math.min(10, Math.floor(avenueWidth / 72)));
+  for (let lamp = 0; lamp < lampCount; lamp += 1) {
+    const x = -avenueWidth / 2 + 18 + lamp * (avenueWidth - 36) / Math.max(1, lampCount - 1);
+    const z = avenueZ - 9.5;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 7.4, 7), material("#59645e", 0.5, 0.32));
+    pole.position.set(x, 3.65, z);
+    pole.castShadow = true;
+    scene.add(pole);
+    beam(new THREE.Vector3(x, 7.1, z), new THREE.Vector3(x + 1.25, 7.1, z), 0.16, "#68736b");
+    box(0.62, 0.18, 0.3, x + 1.3, 7.02, z, "#d6d0b4", 0.42);
+  }
+
   if (setting === "Dense terraces") {
     const count = 11;
     if (!acquired.has("north")) for (let index = 0; index < count; index += 1) {

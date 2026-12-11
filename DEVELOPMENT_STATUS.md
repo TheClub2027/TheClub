@@ -1348,3 +1348,9 @@ Verification: `pnpm typecheck` and an isolated production `pnpm build` using `.n
 The match-engine audit found that professional qualifications improved a managed club's match strength and weekly training, but equivalent qualifications on an AI club's appointed manager had no effect. Both calculations now use the club's appointed manager in either control mode. The regression pairs equivalent Match Analysis qualifications and confirms equal seeded scorelines, then checks that an AI manager's Player Development qualification advances player growth by the same route. Full-season parity and the original unbeaten-career reproduction remain open.
 
 Verification: `pnpm exec tsx --test --test-name-pattern="TC-001 foundation|AI clubs run deterministic weekly player training" src/lib/game.test.ts` — 2 passed; `pnpm typecheck` passed; CRLF-aware diff check passed. The Vercel production-build and preview result are pending publication.
+
+## 11 December continuation — stadium district access
+
+Added a connected approach avenue around the selected club's saved stadium, with sidewalks, broken lane markings, crossings where the approach streets meet, and scale-adjusted streetlights. The new public streets sit outside the ground footprint and are shared across the club's site settings; existing railway, industrial, waterfront and residential scenery remains specific to the site. The stadium generation and neighborhood review remain open, including district rail connections and playable desktop/mobile visual acceptance.
+
+Verification: `pnpm run typecheck`, an isolated production `pnpm build` using `.nxt-stadium-district-20261211`, and `git diff --check` passed. No test suite was added or run. Hosted desktop/mobile visual review remains pending.
