@@ -718,6 +718,17 @@ a { color: inherit; }
 .ledger-row strong { color: #d3dcd8; font-size: 11px; font-weight: 500; }
 .ledger-row small { color: #7f8e8c; font-size: 9px; }
 .ledger-row b { font: 11px var(--mono); }
+.ledger-entry-copy { min-width: 0; }
+.ledger-breakdown { margin-top: 3px; }
+.ledger-breakdown summary { width: fit-content; color: #a8bf9f; font-size: 9px; cursor: pointer; }
+.ledger-breakdown-list { display: grid; gap: 2px; margin-top: 6px; padding: 6px 8px; border-left: 2px solid #546c45; background: #121b17; }
+.ledger-breakdown-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px solid #26342b; }
+.ledger-breakdown-item:last-child { border-bottom: 0; }
+.ledger-breakdown-item > span { display: grid; gap: 2px; color: #c5d2c4; font-size: 10px; }
+.ledger-breakdown-item > span small { color: #8fa28f; font: 8px var(--mono); text-transform: uppercase; }
+.ledger-breakdown-item > b { flex: 0 0 auto; font: 9px var(--mono); }
+.ledger-breakdown-item.income > b { color: #83d0aa; }
+.ledger-breakdown-item.cost > b { color: #e49a91; }
 .finance-ledger > .table-footer { margin-top: 3px; }
 .finance-side { display: grid; gap: 13px; }
 .sponsor-card, .loan-card { padding: 0 15px 15px; }
@@ -6030,8 +6041,13 @@ body { min-width: 320px; }
 .compact-theme .finance-ledger, .compact-theme .finance-side, .compact-theme .sponsor-card, .compact-theme .loan-card { min-height: 0; overflow: hidden; }
 .compact-theme .finance-ledger { display: grid; grid-template-rows: auto minmax(0,1fr) auto; }
 .compact-theme .finance-ledger > .card-heading, .compact-theme .sponsor-card > .card-heading { padding: 5px 6px; }
-.compact-theme .ledger-list { min-height: 0; padding: 0 6px; overflow: hidden; }
+.compact-theme .ledger-list { min-height: 0; padding: 0 6px; overflow-x: hidden; overflow-y: auto; }
 .compact-theme .ledger-row { gap: 6px; padding: 5px 1px; }
+.compact-theme .ledger-breakdown summary { font-size: 7px; }
+.compact-theme .ledger-breakdown-list { padding: 4px 5px; }
+.compact-theme .ledger-breakdown-item > span { font-size: 8px; }
+.compact-theme .ledger-breakdown-item > span small { font-size: 6px; }
+.compact-theme .ledger-breakdown-item > b { font-size: 7px; }
 .compact-theme .ledger-icon { width: 21px; height: 21px; }
 .compact-theme .ledger-row strong { font-size: 8px; }
 .compact-theme .ledger-row small, .compact-theme .ledger-row b { font-size: 7px; }

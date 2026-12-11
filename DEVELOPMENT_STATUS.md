@@ -1360,3 +1360,9 @@ Verification: `pnpm run typecheck`, an isolated production `pnpm build` using `.
 Board capability now reflects long-term delivery as well as director ability, club reputation and board trust. Each completed project adds a point up to a three-point cap, while missed projects subtract a point up to a two-point cap; the Board workspace shows completed and missed totals beside the rating. This makes the governance score respond to club milestones instead of staying static.
 
 Verification: `pnpm run typecheck` and the standard production `pnpm build` passed. CRLF-aware diff check passed. No tests were added or run. Playable verification of the rating changing after season reviews remains open.
+
+## 11 December continuation — itemized weekly operating statements
+
+Matchweek finance entries now expand into their income and operating costs, including gate receipts, programmes, food and drink, merchandise, sponsorship, facility trading, player and loan wages, staff and board pay, manager compensation, pitch maintenance, matchday operations, utilities and debt repayment. The finance summary reports the full weekly payroll. Season forecasts use the same payroll groups and separate grounds, event operations and utilities; loan wages are included explicitly in the squad-cost compliance ratio. The same added stadium cost rules apply to AI clubs' weekly settlements.
+
+Verification: `pnpm run typecheck`, production `pnpm build`, and CRLF-aware `git diff --check` passed. No test suite was run. Browser review of the accounts at desktop and phone widths remains open, as do travel, insurance, tax and further facility costs; the finance requirement remains in progress.

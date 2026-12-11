@@ -1886,7 +1886,8 @@ export type InternationalCallup = { country: string; players: Player[] };
 export type InternationalStanding = { country: string; played: number; wins: number; draws: number; losses: number; goalsFor: number; goalsAgainst: number; goalDifference: number; points: number };
 export type InternationalGroupTable = { confederation: string; group: string; standings: InternationalStanding[] };
 
-export type FinanceEntry = { date: string; label: string; amount: number };
+export type FinanceLineItem = { category: "Income" | "Expenditure"; label: string; amount: number };
+export type FinanceEntry = { date: string; label: string; amount: number; breakdown?: FinanceLineItem[] };
 export type NewsItem = { id: string; date: string; headline: string; body: string; type: "match" | "club" | "transfer" | "stadium" | "press" | "award"; urgent?: boolean; editorial?: "rumour"; source?: string; reliability?: number; inboxCategory?: ManagerInboxCategory; inboxRoute?: ManagerInboxRoute; inboxPriority?: ManagerInboxPriority; relatedPlayerIds?: string[]; relatedClubIds?: string[] };
 export type ManagerInboxRoute = "overview" | "newsroom" | "tactics" | "fixtures" | "transfers" | "finance" | "academy" | "commercial" | "people" | "stadium" | "squad" | "manager-career" | "ownership" | "calendar";
 export type ManagerInboxCategory = "Club news" | "Match analysis" | "Press conference" | "Transfer offer" | "Contracts" | "Scouting" | "Commercial" | "Training" | "Player welfare" | "Boardroom";
@@ -10306,13 +10307,46 @@ export type ClubFinancialForecastYear = {
   closingBalance: number;
   closingDebt: number;
   incomeBreakdown: { broadcast: number; sponsors: number; tickets: number; programmes: number; catering: number; merchandise: number; stadium: number; transferSales: number };
-  expenditureBreakdown: { playerWages: number; staffWages: number; bonuses: number; upkeep: number; debtRepayment: number; transferInstallments: number };
+  expenditureBreakdown: { playerWages: number; loanWages: number; staffWages: number; boardWages: number; managerCompensation: number; bonuses: number; groundsMaintenance: number; matchdayOperations: number; utilities: number; debtRepayment: number; transferInstallments: number };
 };
 
-function weeklyManagementPayroll(career: Career, club: Club) {
+function weeklyManagementPayrollBreakdown(career: Career, club: Club) {
   const contract = !career.unemployed && career.managerContract?.clubId === club.id ? career.managerContract : null;
-  const staff = (club.staff ?? []).filter((person) => !contract || person.role !== "First-Team Manager");
-  return [...staff, ...(club.board ?? [])].reduce((sum, person) => sum + person.wage, 0) + (contract?.weeklyWage ?? 0);
+  const staff = club.staff ?? [];
+  const staffWages = staff.filter((person) => person.role !== "First-Team Manager").reduce((sum, person) => sum + person.wage, 0);
+  const boardWages = (club.board ?? []).reduce((sum, person) => sum + person.wage, 0);
+  const managerCompensation = contract?.weeklyWage ?? staff.filter((person) => person.role === "First-Team Manager").reduce((sum, person) => sum + person.wage, 0);
+  return { staffWages, boardWages, managerCompensation, total: staffWages + boardWages + managerCompensation };
+}
+
+function weeklyManagementPayroll(career: Career, club: Club) {
+  return weeklyManagementPayrollBreakdown(career, club).total;
+}
+
+export function getClubWeeklyPayroll(career: Career, clubId = career.clubId) {
+  const club = career.clubs.find((item) => item.id === clubId) ?? getClub(career);
+  const activeLoans = getActivePlayerLoans(career, club.id);
+  const incomingLoanIds = new Set(activeLoans.filter((loan) => loan.loanClubId === club.id).map((loan) => loan.playerId));
+  const playerWages = career.players.filter((player) => player.clubId === club.id && !incomingLoanIds.has(player.id)).reduce((sum, player) => sum + player.wage, 0);
+  const loanWages = activeLoans.reduce((sum, loan) => {
+    const player = career.players.find((item) => item.id === loan.playerId);
+    if (!player) return sum;
+    const share = loan.wageContributionPercent / 100;
+    return sum + player.wage * (loan.loanClubId === club.id ? share : 1 - share);
+  }, 0);
+  const management = weeklyManagementPayrollBreakdown(career, club);
+  return { playerWages, loanWages, ...management, total: playerWages + loanWages + management.total };
+}
+
+function stadiumMatchdayOperatingCosts(stadium: Stadium, homeMatch: boolean) {
+  if (!homeMatch) return { groundsMaintenance: 0, matchdayOperations: 0, utilities: 0, total: 0 };
+  const groundsMaintenance = Math.round((stadium.groundskeepingLevel ?? 0) * 1600 + stadium.pitchQuality * 700);
+  const matchdayOperations = Math.round((stadium.securityLevel ?? 0) * 1200 + (stadium.transportHubLevel ?? 0) * 900 + (stadium.carParkLevel ?? 0) * 700);
+  const baseRunningCost = groundsMaintenance + matchdayOperations;
+  const heatPremium = stadium.underfloorHeating ? Math.round(baseRunningCost * 0.18) : 0;
+  const lightingUtilities = Math.max(0, stadium.floodlights ?? 0) * 250;
+  const utilities = heatPremium + lightingUtilities;
+  return { groundsMaintenance, matchdayOperations, utilities, total: baseRunningCost + utilities };
 }
 
 /**
@@ -10339,25 +10373,14 @@ export function getClubFinancialForecast(career: Career, clubId = career.clubId,
   const catering = matchdayEstimate.catering * homeMatches;
   const merchandise = matchdayEstimate.merchandise * homeMatches;
   const commercial = estimateStadiumCommercialIncome(club.stadium, club.reputation) * homeMatches;
-  const activeLoans = (career.playerLoans ?? []).filter((loan) => loan.status === "Active" && (loan.parentClubId === club.id || loan.loanClubId === club.id));
-  const incomingLoanIds = new Set(activeLoans.filter((loan) => loan.loanClubId === club.id).map((loan) => loan.playerId));
-  const playerWages = career.players.filter((player) => player.clubId === club.id && !incomingLoanIds.has(player.id)).reduce((sum, player) => sum + player.wage, 0);
-  const loanWages = activeLoans.reduce((sum, loan) => {
-    const player = career.players.find((item) => item.id === loan.playerId);
-    if (!player) return sum;
-    const share = loan.wageContributionPercent / 100;
-    return sum + player.wage * (loan.loanClubId === club.id ? share : 1 - share);
-  }, 0);
-  const staffWages = weeklyManagementPayroll(career, club);
-  const annualPayroll = (playerWages + loanWages + staffWages) * matches;
+  const managementPayroll = getClubWeeklyPayroll(career, club.id);
+  const { playerWages, loanWages } = managementPayroll;
   const contractedPlayers = career.players.filter((player) => player.clubId === club.id && player.contractTerms?.clubId === club.id);
   const s = club.stadium;
-  const upkeepPerHomeMatch = Math.round((
-    (s.groundskeepingLevel ?? 0) * 1600 + (s.securityLevel ?? 0) * 1200
-    + (s.transportHubLevel ?? 0) * 900 + (s.carParkLevel ?? Number(s.carPark)) * 700
-    + s.pitchQuality * 700
-  ) * (s.underfloorHeating ? 1.18 : 1));
-  const annualUpkeep = upkeepPerHomeMatch * homeMatches;
+  const stadiumCostsPerHomeMatch = stadiumMatchdayOperatingCosts(s, true);
+  const annualGroundsMaintenance = stadiumCostsPerHomeMatch.groundsMaintenance * homeMatches;
+  const annualMatchdayOperations = stadiumCostsPerHomeMatch.matchdayOperations * homeMatches;
+  const annualUtilities = stadiumCostsPerHomeMatch.utilities * homeMatches;
   const startingYear = Number(getCalendarDate(career).slice(0, 4)) || (2026 + career.season - 1);
   const years = Math.max(1, Math.min(10, Math.floor(horizon)));
   let balance = club.balance;
@@ -10421,10 +10444,15 @@ export function getClubFinancialForecast(career: Career, clubId = career.clubId,
       return sum + player.wage * matches * (Math.pow(1 + terms.annualWageRisePercent / 100, yearsWithRise) - wageInflation);
     }, 0);
     const expenditureBreakdown = {
-      playerWages: Math.round((playerWages + loanWages) * matches * wageInflation + explicitWageRiseAdjustment),
-      staffWages: Math.round(staffWages * matches * wageInflation),
+      playerWages: Math.round(playerWages * matches * wageInflation + explicitWageRiseAdjustment),
+      loanWages: Math.round(loanWages * matches * wageInflation),
+      staffWages: Math.round(managementPayroll.staffWages * matches * wageInflation),
+      boardWages: Math.round(managementPayroll.boardWages * matches * wageInflation),
+      managerCompensation: Math.round(managementPayroll.managerCompensation * matches * wageInflation),
       bonuses: Math.round(contractCommitments),
-      upkeep: Math.round(annualUpkeep * inflation),
+      groundsMaintenance: Math.round(annualGroundsMaintenance * inflation),
+      matchdayOperations: Math.round(annualMatchdayOperations * inflation),
+      utilities: Math.round(annualUtilities * inflation),
       debtRepayment: repayment,
       transferInstallments: scheduledTransfers,
     };
@@ -10462,7 +10490,7 @@ export function getFinancialComplianceReport(career: Career, clubId = career.clu
   const league = leagueDefinition(club.leagueId);
   const projection = getClubFinancialForecast(career, club.id, 1)[0];
   const footballIncome = Math.max(1, projection.income - projection.incomeBreakdown.transferSales);
-  const squadCosts = projection.expenditureBreakdown.playerWages + projection.expenditureBreakdown.bonuses + projection.expenditureBreakdown.transferInstallments;
+  const squadCosts = projection.expenditureBreakdown.playerWages + projection.expenditureBreakdown.loanWages + projection.expenditureBreakdown.bonuses + projection.expenditureBreakdown.transferInstallments;
   const squadCostRatio = squadCosts / footballIncome;
   const squadCostLimit = squadCostLimitForTier(league.tier);
   const currentOperatingResult = footballIncome - projection.expenditure;
@@ -11129,28 +11157,37 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
   const matchdayRevenue = userHome ? estimateMatchdayRevenue(userClub) : null;
   const gate = matchdayRevenue?.gate ?? 0;
   const productSales = matchdayRevenue ? matchdayRevenue.programmes + matchdayRevenue.catering + matchdayRevenue.merchandise : 0;
-  const activeLoans = getActivePlayerLoans(next, next.clubId);
-  const incomingLoanIds = new Set(activeLoans.filter((loan) => loan.loanClubId === next.clubId).map((loan) => loan.playerId));
-  const playerWages = next.players.filter((player) => player.clubId === next.clubId && !incomingLoanIds.has(player.id)).reduce((sum, player) => sum + player.wage, 0);
-  const loanWages = activeLoans.reduce((sum, loan) => {
-    const loanPlayer = next.players.find((player) => player.id === loan.playerId);
-    if (!loanPlayer) return sum;
-    const contribution = loan.wageContributionPercent / 100;
-    return sum + loanPlayer.wage * (loan.loanClubId === next.clubId ? contribution : 1 - contribution);
-  }, 0);
-  const staffWages = weeklyManagementPayroll(next, userClub);
-  const wages = playerWages + loanWages + staffWages;
+  const managementPayroll = getClubWeeklyPayroll(next, userClub.id);
+  const { playerWages, loanWages } = managementPayroll;
+  const wages = managementPayroll.total;
   const contractedAnnual = userClub.sponsorContracts!.reduce((sum, contract) => sum + contract.annual, 0);
   const sponsor = Math.round((contractedAnnual || userClub.sponsorAnnual) / getCurrentLeague(next).rounds);
   const commercialIncome = userHome ? estimateStadiumCommercialIncome(userClub.stadium, userClub.reputation) : 0;
-  const groundsUpkeep = userHome ? Math.round((userClub.stadium.groundskeepingLevel! * 1600 + userClub.stadium.securityLevel! * 1200 + userClub.stadium.transportHubLevel! * 900 + userClub.stadium.carParkLevel! * 700 + userClub.stadium.pitchQuality * 700) * (userClub.stadium.underfloorHeating ? 1.18 : 1)) : 0;
+  const stadiumCosts = stadiumMatchdayOperatingCosts(userClub.stadium, userHome);
   const repayment = Math.min(userClub.debt, Math.round(userClub.debt / 80));
-  const net = gate + productSales + sponsor + commercialIncome - wages - repayment - groundsUpkeep;
+  const net = gate + productSales + sponsor + commercialIncome - wages - repayment - stadiumCosts.total;
   userClub.debt -= repayment;
   userClub.balance += net;
   userClub.transferBudget = Math.max(0, userClub.transferBudget + Math.round(net * 0.15));
   const worldDate = fixtures[0]?.date ?? "01 Jul 2026";
-  next.finance.unshift({ date: dateLabel(userFixture?.date ?? worldDate), label: userFixture ? `${userHome ? "Gate, catering, programmes & merchandise" : "Away matchday"} · wages · upkeep` : "World week · sponsorship · wages · upkeep", amount: net });
+  const financeBreakdown: FinanceLineItem[] = ([
+    { category: "Income", label: "Gate receipts", amount: gate },
+    { category: "Income", label: "Match programmes", amount: matchdayRevenue?.programmes ?? 0 },
+    { category: "Income", label: "Food & drink", amount: matchdayRevenue?.catering ?? 0 },
+    { category: "Income", label: "Merchandise sales", amount: matchdayRevenue?.merchandise ?? 0 },
+    { category: "Income", label: "Sponsorship income", amount: sponsor },
+    { category: "Income", label: "Stadium & facility trading", amount: commercialIncome },
+    { category: "Expenditure", label: "First-team player wages", amount: playerWages },
+    { category: "Expenditure", label: "Loan wage commitments", amount: loanWages },
+    { category: "Expenditure", label: "Club staff wages", amount: managementPayroll.staffWages },
+    { category: "Expenditure", label: "Board remuneration", amount: managementPayroll.boardWages },
+    { category: "Expenditure", label: "Manager compensation", amount: managementPayroll.managerCompensation },
+    { category: "Expenditure", label: "Grounds & pitch maintenance", amount: stadiumCosts.groundsMaintenance },
+    { category: "Expenditure", label: "Matchday safety & transport", amount: stadiumCosts.matchdayOperations },
+    { category: "Expenditure", label: "Utilities & floodlights", amount: stadiumCosts.utilities },
+    { category: "Expenditure", label: "Debt repayment", amount: repayment },
+  ] satisfies FinanceLineItem[]).filter((item) => item.amount > 0);
+  next.finance.unshift({ date: dateLabel(userFixture?.date ?? worldDate), label: userFixture ? `${userHome ? "Home matchday" : "Away matchday"} · operating statement` : "World week · operating statement", amount: net, breakdown: financeBreakdown });
   if (userHome) {
     userClub.stadium.pitchCondition = Math.max(35, (userClub.stadium.pitchCondition ?? 82) - (userClub.stadium.underfloorHeating ? 1 : 2) + Math.floor(userClub.stadium.groundskeepingLevel! / 2));
     if (userClub.stadium.pitchCondition < 55) notes.push("The grounds team reports a tired pitch. Relaying or raising the maintenance level will help.");
@@ -11303,9 +11340,9 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
       const gateIncome = matchdayRevenue?.gate ?? 0;
       const productSales = matchdayRevenue ? matchdayRevenue.programmes + matchdayRevenue.catering + matchdayRevenue.merchandise : 0;
       const commercialIncome = homeFixture ? estimateStadiumCommercialIncome(club.stadium, club.reputation) : 0;
-      const groundsUpkeep = homeFixture ? Math.round(((club.stadium.groundskeepingLevel ?? 1) * 1600 + (club.stadium.securityLevel ?? 1) * 1200 + (club.stadium.transportHubLevel ?? 0) * 900 + (club.stadium.carParkLevel ?? 0) * 700 + club.stadium.pitchQuality * 700) * (club.stadium.underfloorHeating ? 1.18 : 1)) : 0;
+      const stadiumCosts = stadiumMatchdayOperatingCosts(club.stadium, Boolean(homeFixture));
       const repayment = Math.min(club.debt, Math.round(club.debt / 80));
-      const net = gateIncome + productSales + sponsorIncome + commercialIncome - playerWages - loanWages - weeklyManagementPayroll(next, club) - repayment - groundsUpkeep;
+      const net = gateIncome + productSales + sponsorIncome + commercialIncome - playerWages - loanWages - weeklyManagementPayroll(next, club) - repayment - stadiumCosts.total;
       club.debt -= repayment;
       club.balance += net;
       club.transferBudget = Math.max(0, club.transferBudget + Math.round(net * 0.15));
