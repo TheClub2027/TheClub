@@ -3122,7 +3122,9 @@ function WorldDirectory({ career, selectedClubId, onSelectClub, onOpenArchive, o
   const clubStory = selected ? `${selected.name} is a fictional club rooted in ${selected.city}, ${selected.country} — ${identityStyles[(seed >>> 5) % identityStyles.length]}. Its naming, colours and scale take cues from the place and its football culture while keeping the club and its people original.` : "Choose a club to explore its story.";
   const rosterPage = useMemo(() => {
     if (!selected) return { players: [] as WorldPlayerListing[], hasMore: false, total: 0 };
-    const roster = career.players.filter((player) => !player.retired && player.clubId === selected.id && (rosterGroup === "Academy" ? player.age < 21 : player.age >= 18 || player.squadLevel === "First team"));
+    const roster = career.players.filter((player) => !player.retired && player.clubId === selected.id && (rosterGroup === "Academy"
+      ? player.age < 21 && player.squadLevel !== "First team"
+      : player.squadLevel === "First team" || player.age >= 21));
     if (roster.length) {
       const filtered = roster.filter((player) => !rosterQuery || `${player.name} ${player.position} ${player.nationality ?? ""}`.toLocaleLowerCase().includes(rosterQuery.trim().toLocaleLowerCase()));
       const pageSize = 18;
