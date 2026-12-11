@@ -4063,6 +4063,40 @@ test("editor financial outlook projects ten seasons from the club's operating ru
   assert.ok(getClubFinancialForecast(higherWages)[0].expenditure > forecast[0].expenditure);
 });
 
+test("club forecasts budget weekly ground upkeep, facility maintenance and stadium insurance", () => {
+  const career = createCareer("Jordan Ellis", "WPR");
+  const club = getClub(career);
+  const baseline = getClubFinancialForecast(career, club.id, 1)[0].expenditureBreakdown;
+  assert.ok(baseline.groundsMaintenance > 0);
+  assert.ok(baseline.facilityMaintenance > 0);
+  assert.ok(baseline.insurance > 0);
+
+  const expandedGround = structuredClone(career);
+  const expandedStadium = getClub(expandedGround).stadium;
+  expandedStadium.trainingCentreLevel = (expandedStadium.trainingCentreLevel ?? 0) + 1;
+  const expanded = getClubFinancialForecast(expandedGround, club.id, 1)[0].expenditureBreakdown;
+  assert.ok(expanded.facilityMaintenance > baseline.facilityMaintenance, "an additional facility creates recurring upkeep");
+  assert.ok(expanded.insurance > baseline.insurance, "an additional insured facility raises the annual premium");
+});
+
+test("away match operating statements charge recurring ground upkeep, facilities and insurance", () => {
+  const career = createCareer("Jordan Ellis", "WPR");
+  const firstTeamFixture = career.fixtures.find((fixture) => fixture.round === career.round && (fixture.homeClubId === career.clubId || fixture.awayClubId === career.clubId));
+  assert.ok(firstTeamFixture, "the managed club has a fixture in the current round");
+  if (firstTeamFixture.homeClubId === career.clubId) {
+    [firstTeamFixture.homeClubId, firstTeamFixture.awayClubId] = [firstTeamFixture.awayClubId, firstTeamFixture.homeClubId];
+  }
+
+  const settled = playMatchday(career, 21_120);
+  const statement = settled.finance.find((entry) => entry.label.startsWith("Away matchday") && entry.breakdown);
+  assert.ok(statement, "the away fixture writes an itemized operating statement");
+  const amounts = new Map(statement.breakdown!.map((item) => [item.label, item.amount]));
+  assert.ok((amounts.get("Grounds & pitch maintenance") ?? 0) > 0);
+  assert.ok((amounts.get("Stadium & facility maintenance") ?? 0) > 0);
+  assert.ok((amounts.get("Stadium insurance") ?? 0) > 0);
+  assert.equal(amounts.get("Matchday safety & transport") ?? 0, 0, "home crowd operations are not charged for an away match");
+});
+
 test("career editor safely changes individual player attributes on a 0–100 scale", () => {
   const career = createCareer("Jordan Ellis", "WPR");
   const player = career.players.find((item) => item.clubId === career.clubId && item.age >= 18)!;

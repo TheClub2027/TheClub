@@ -3680,8 +3680,9 @@ function FinanceBreakdown({ career }: { career: Career }) {
     ["Player wages", projection.expenditureBreakdown.playerWages], ["Loan wage commitments", projection.expenditureBreakdown.loanWages],
     ["Club staff wages", projection.expenditureBreakdown.staffWages], ["Board remuneration", projection.expenditureBreakdown.boardWages],
     ["Manager compensation", projection.expenditureBreakdown.managerCompensation], ["Contract bonuses", projection.expenditureBreakdown.bonuses],
-    ["Grounds & pitch maintenance", projection.expenditureBreakdown.groundsMaintenance], ["Matchday safety & transport", projection.expenditureBreakdown.matchdayOperations],
-    ["Utilities & floodlights", projection.expenditureBreakdown.utilities], ["Away team travel", projection.expenditureBreakdown.travel],
+    ["Grounds & pitch maintenance", projection.expenditureBreakdown.groundsMaintenance], ["Stadium & facility maintenance", projection.expenditureBreakdown.facilityMaintenance],
+    ["Matchday safety & transport", projection.expenditureBreakdown.matchdayOperations], ["Utilities & floodlights", projection.expenditureBreakdown.utilities],
+    ["Stadium insurance", projection.expenditureBreakdown.insurance], ["Away team travel", projection.expenditureBreakdown.travel],
     ["Team accommodation", projection.expenditureBreakdown.accommodation],
     ["Debt repayments", projection.expenditureBreakdown.debtRepayment], ["Transfer instalments due", projection.expenditureBreakdown.transferInstallments],
   ] as const;

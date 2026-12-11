@@ -10307,7 +10307,7 @@ export type ClubFinancialForecastYear = {
   closingBalance: number;
   closingDebt: number;
   incomeBreakdown: { broadcast: number; sponsors: number; tickets: number; programmes: number; catering: number; merchandise: number; stadium: number; transferSales: number };
-  expenditureBreakdown: { playerWages: number; loanWages: number; staffWages: number; boardWages: number; managerCompensation: number; bonuses: number; groundsMaintenance: number; matchdayOperations: number; utilities: number; travel: number; accommodation: number; debtRepayment: number; transferInstallments: number };
+  expenditureBreakdown: { playerWages: number; loanWages: number; staffWages: number; boardWages: number; managerCompensation: number; bonuses: number; groundsMaintenance: number; facilityMaintenance: number; matchdayOperations: number; utilities: number; insurance: number; travel: number; accommodation: number; debtRepayment: number; transferInstallments: number };
 };
 
 function weeklyManagementPayrollBreakdown(career: Career, club: Club) {
@@ -10339,14 +10339,52 @@ export function getClubWeeklyPayroll(career: Career, clubId = career.clubId) {
 }
 
 function stadiumMatchdayOperatingCosts(stadium: Stadium, homeMatch: boolean) {
-  if (!homeMatch) return { groundsMaintenance: 0, matchdayOperations: 0, utilities: 0, total: 0 };
-  const groundsMaintenance = Math.round((stadium.groundskeepingLevel ?? 0) * 1600 + stadium.pitchQuality * 700);
-  const matchdayOperations = Math.round((stadium.securityLevel ?? 0) * 1200 + (stadium.transportHubLevel ?? 0) * 900 + (stadium.carParkLevel ?? 0) * 700);
-  const baseRunningCost = groundsMaintenance + matchdayOperations;
-  const heatPremium = stadium.underfloorHeating ? Math.round(baseRunningCost * 0.18) : 0;
-  const lightingUtilities = Math.max(0, stadium.floodlights ?? 0) * 250;
-  const utilities = heatPremium + lightingUtilities;
-  return { groundsMaintenance, matchdayOperations, utilities, total: baseRunningCost + utilities };
+  const groundsMaintenance = Math.round(((stadium.groundskeepingLevel ?? 0) * 1600 + stadium.pitchQuality * 700) / 2);
+  const facilityLevels = [
+    stadium.carParkLevel ?? Number(stadium.carPark), stadium.superstoreLevel ?? Number(stadium.superstore),
+    stadium.restaurantLevel ?? Number(stadium.restaurant), stadium.hotelLevel ?? Number(stadium.hotel),
+    stadium.fanZoneLevel ?? 0, stadium.museumLevel ?? 0, stadium.transportHubLevel ?? 0,
+    stadium.trainingCentreLevel ?? 0, stadium.trainingPitchesLevel ?? 0, stadium.academyCampusLevel ?? 0,
+    stadium.youthStadiumLevel ?? 0, stadium.siteRoadLevel ?? 0, stadium.concourseLevel ?? 0,
+    stadium.scoreboardLevel ?? 0, stadium.ledBoardsLevel ?? 0, stadium.securityLevel ?? 0,
+  ];
+  const maintainedTiers = stadium.standTiers
+    ? Object.values(stadium.standTiers).reduce((sum, tiers) => sum + tiers, 0)
+    : Math.max(1, stadium.tiers) * 4;
+  const facilityMaintenance = Math.round(
+    facilityLevels.reduce((sum, level) => sum + Math.max(0, level) * 240, 0)
+    + Math.max(0, stadium.capacity) * 0.035 + maintainedTiers * 650 + Math.max(0, stadium.boxes) * 10
+    + (stadium.roof === "Open sky" ? 0 : 420),
+  );
+  const matchdayOperations = homeMatch
+    ? Math.round((stadium.securityLevel ?? 0) * 1200 + (stadium.transportHubLevel ?? 0) * 900 + (stadium.carParkLevel ?? 0) * 700)
+    : 0;
+  const heatingUtilities = stadium.underfloorHeating ? 520 : 0;
+  const baseLightingUtilities = Math.max(0, stadium.floodlights ?? 0) * 70;
+  const matchLightingUtilities = homeMatch ? Math.max(0, stadium.floodlights ?? 0) * 180 : 0;
+  const capacityUtilities = Math.max(0, stadium.capacity) * 0.025;
+  const utilities = Math.round(heatingUtilities + baseLightingUtilities + matchLightingUtilities + capacityUtilities);
+  return { groundsMaintenance, facilityMaintenance, matchdayOperations, utilities, total: groundsMaintenance + facilityMaintenance + matchdayOperations + utilities };
+}
+
+function stadiumAnnualInsurancePremium(stadium: Stadium, year: number) {
+  const facilityReplacementValues = [
+    [(stadium.carParkLevel ?? Number(stadium.carPark)), 360_000], [(stadium.superstoreLevel ?? Number(stadium.superstore)), 190_000],
+    [(stadium.restaurantLevel ?? Number(stadium.restaurant)), 280_000], [(stadium.hotelLevel ?? Number(stadium.hotel)), 720_000],
+    [stadium.fanZoneLevel ?? 0, 260_000], [stadium.museumLevel ?? 0, 180_000], [(stadium.transportHubLevel ?? 0), 850_000],
+    [stadium.trainingCentreLevel ?? 0, 1_100_000], [stadium.trainingPitchesLevel ?? 0, 360_000],
+    [stadium.academyCampusLevel ?? 0, 850_000], [stadium.youthStadiumLevel ?? 0, 1_650_000],
+    [stadium.siteRoadLevel ?? 0, 115_000], [stadium.concourseLevel ?? 0, 420_000],
+    [stadium.scoreboardLevel ?? 0, 260_000], [stadium.ledBoardsLevel ?? 0, 140_000],
+  ] as const;
+  const facilityValue = facilityReplacementValues.reduce((sum, [level, value]) => sum + Math.max(0, level) * value, 0);
+  const standValue = Math.max(0, stadium.capacity) * (1_150 + Math.max(0, stadium.tiers - 1) * 360);
+  const boxValue = Math.max(0, stadium.boxes) * 28_000;
+  const ageInYears = Math.max(0, year - (stadium.openedYear ?? year));
+  const ageFactor = 1 + Math.min(0.42, ageInYears * 0.0024);
+  const roofFactor = stadium.roof === "Open sky" ? 0.94 : stadium.roof === "Retractable roof" ? 1.16 : 1.04;
+  const premium = (standValue + boxValue + facilityValue) * 0.0042 * ageFactor * roofFactor;
+  return Math.max(7_500, Math.round(premium));
 }
 
 function awayTravelOperatingCosts(career: Career, travelingClubId: string, hostClubId: string) {
@@ -10405,16 +10443,19 @@ export function getClubFinancialForecast(career: Career, clubId = career.clubId,
   const { playerWages, loanWages } = managementPayroll;
   const contractedPlayers = career.players.filter((player) => player.clubId === club.id && player.contractTerms?.clubId === club.id);
   const s = club.stadium;
-  const stadiumCostsPerHomeMatch = stadiumMatchdayOperatingCosts(s, true);
-  const annualGroundsMaintenance = stadiumCostsPerHomeMatch.groundsMaintenance * homeMatches;
-  const annualMatchdayOperations = stadiumCostsPerHomeMatch.matchdayOperations * homeMatches;
-  const annualUtilities = stadiumCostsPerHomeMatch.utilities * homeMatches;
+  const startingYear = Number(getCalendarDate(career).slice(0, 4)) || (2026 + career.season - 1);
+  const weeklyStadiumCosts = stadiumMatchdayOperatingCosts(s, false);
+  const homeMatchStadiumCosts = stadiumMatchdayOperatingCosts(s, true);
+  const annualGroundsMaintenance = weeklyStadiumCosts.groundsMaintenance * matches;
+  const annualFacilityMaintenance = weeklyStadiumCosts.facilityMaintenance * matches;
+  const annualMatchdayOperations = homeMatchStadiumCosts.matchdayOperations * homeMatches;
+  const annualUtilities = weeklyStadiumCosts.utilities * matches + (homeMatchStadiumCosts.utilities - weeklyStadiumCosts.utilities) * homeMatches;
+  const annualInsurance = stadiumAnnualInsurancePremium(s, startingYear);
   const leagueOpponents = career.clubs.filter((opponent) => opponent.id !== club.id && opponent.leagueId === club.leagueId);
   const annualAwayTravel = leagueOpponents.reduce((sum, opponent) => {
     const travel = awayTravelOperatingCosts(career, club.id, opponent.id);
     return { travel: sum.travel + travel.travel, accommodation: sum.accommodation + travel.accommodation };
   }, { travel: 0, accommodation: 0 });
-  const startingYear = Number(getCalendarDate(career).slice(0, 4)) || (2026 + career.season - 1);
   const years = Math.max(1, Math.min(10, Math.floor(horizon)));
   let balance = club.balance;
   let debt = club.debt;
@@ -10484,8 +10525,10 @@ export function getClubFinancialForecast(career: Career, clubId = career.clubId,
       managerCompensation: Math.round(managementPayroll.managerCompensation * matches * wageInflation),
       bonuses: Math.round(contractCommitments),
       groundsMaintenance: Math.round(annualGroundsMaintenance * inflation),
+      facilityMaintenance: Math.round(annualFacilityMaintenance * inflation),
       matchdayOperations: Math.round(annualMatchdayOperations * inflation),
       utilities: Math.round(annualUtilities * inflation),
+      insurance: Math.round(annualInsurance * inflation),
       travel: Math.round(annualAwayTravel.travel * inflation),
       accommodation: Math.round(annualAwayTravel.accommodation * inflation),
       debtRepayment: repayment,
@@ -11199,11 +11242,13 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
   const sponsor = Math.round((contractedAnnual || userClub.sponsorAnnual) / getCurrentLeague(next).rounds);
   const commercialIncome = userHome ? estimateStadiumCommercialIncome(userClub.stadium, userClub.reputation) : 0;
   const stadiumCosts = stadiumMatchdayOperatingCosts(userClub.stadium, userHome);
+  const accountingYear = Number(getCalendarDate(next).slice(0, 4)) || (2026 + next.season - 1);
+  const insurance = Math.round(stadiumAnnualInsurancePremium(userClub.stadium, accountingYear) / Math.max(1, leagueDefinition(userClub.leagueId).rounds));
   const userAwayTravel = userFixture && !userHome
     ? awayTravelOperatingCosts(next, userClub.id, userFixture.homeClubId)
     : { travel: 0, accommodation: 0, total: 0 };
   const repayment = Math.min(userClub.debt, Math.round(userClub.debt / 80));
-  const net = gate + productSales + sponsor + commercialIncome - wages - repayment - stadiumCosts.total - userAwayTravel.total;
+  const net = gate + productSales + sponsor + commercialIncome - wages - repayment - stadiumCosts.total - insurance - userAwayTravel.total;
   userClub.debt -= repayment;
   userClub.balance += net;
   userClub.transferBudget = Math.max(0, userClub.transferBudget + Math.round(net * 0.15));
@@ -11221,8 +11266,10 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
     { category: "Expenditure", label: "Board remuneration", amount: managementPayroll.boardWages },
     { category: "Expenditure", label: "Manager compensation", amount: managementPayroll.managerCompensation },
     { category: "Expenditure", label: "Grounds & pitch maintenance", amount: stadiumCosts.groundsMaintenance },
+    { category: "Expenditure", label: "Stadium & facility maintenance", amount: stadiumCosts.facilityMaintenance },
     { category: "Expenditure", label: "Matchday safety & transport", amount: stadiumCosts.matchdayOperations },
     { category: "Expenditure", label: "Utilities & floodlights", amount: stadiumCosts.utilities },
+    { category: "Expenditure", label: "Stadium insurance", amount: insurance },
     { category: "Expenditure", label: "Away team travel", amount: userAwayTravel.travel },
     { category: "Expenditure", label: "Away team accommodation", amount: userAwayTravel.accommodation },
     { category: "Expenditure", label: "Debt repayment", amount: repayment },
@@ -11381,10 +11428,12 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
       const productSales = matchdayRevenue ? matchdayRevenue.programmes + matchdayRevenue.catering + matchdayRevenue.merchandise : 0;
       const commercialIncome = homeFixture ? estimateStadiumCommercialIncome(club.stadium, club.reputation) : 0;
       const stadiumCosts = stadiumMatchdayOperatingCosts(club.stadium, Boolean(homeFixture));
+      const accountingYear = Number(getCalendarDate(next).slice(0, 4)) || (2026 + next.season - 1);
+      const insurance = Math.round(stadiumAnnualInsurancePremium(club.stadium, accountingYear) / Math.max(1, leagueDefinition(club.leagueId).rounds));
       const awayFixture = clubFixtures.find((fixture) => fixture.awayClubId === clubId);
       const awayTravel = awayFixture ? awayTravelOperatingCosts(next, clubId, awayFixture.homeClubId) : { travel: 0, accommodation: 0, total: 0 };
       const repayment = Math.min(club.debt, Math.round(club.debt / 80));
-      const net = gateIncome + productSales + sponsorIncome + commercialIncome - playerWages - loanWages - weeklyManagementPayroll(next, club) - repayment - stadiumCosts.total - awayTravel.total;
+      const net = gateIncome + productSales + sponsorIncome + commercialIncome - playerWages - loanWages - weeklyManagementPayroll(next, club) - repayment - stadiumCosts.total - insurance - awayTravel.total;
       club.debt -= repayment;
       club.balance += net;
       club.transferBudget = Math.max(0, club.transferBudget + Math.round(net * 0.15));
