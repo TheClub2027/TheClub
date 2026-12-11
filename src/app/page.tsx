@@ -3722,7 +3722,7 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
     {showShorts && <g>
     <ellipse cx="100" cy="398" rx="43" ry="3.5" fill="#010609" opacity=".3" />
     <image href={shortsSource} x={shortsX} y={shortsY} width={shortsWidth} height={shortsHeight} preserveAspectRatio="none" filter={"url(#" + id + "-shorts-recolor)"} />
-    <g className="kit-socks" transform="translate(0 -104) scale(1 1.3)" stroke={trim} strokeLinecap="round" strokeLinejoin="round">
+    <g className="kit-socks" transform="translate(0 -152) translate(100 0) scale(1.22 1.45) translate(-100 0)" stroke={trim} strokeLinecap="round" strokeLinejoin="round">
       <path d="M63 315q11 5 25 0l-2 31q-1 8-7 13l-1 15q-1 4-6 4h-8q-5-1-3-6l4-17q4-5 3-12z" fill={`url(#${id}-socks-shade)`} stroke="#0c1720" strokeWidth="1.2" />
       <path d="M112 315q13 5 25 0l-5 28q-1 7 4 13l4 17q2 5-3 6h-8q-5 0-6-4l-1-15q-6-5-7-13z" fill={`url(#${id}-socks-shade)`} stroke="#0c1720" strokeWidth="1.2" />
       <path d="M64 322q12 4 24 0m24 0q13 4 24 0" fill="none" strokeWidth="3" />
@@ -3731,7 +3731,7 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
     </g>
     </g>}
     <image href={source} x={shirtX} y={shirtY} width={shirtWidth} height={shirtHeight} preserveAspectRatio="none" filter={"url(#" + id + "-recolor)"} />
-      <g transform="translate(0 5) scale(1 1.08)" mask={"url(#" + id + "-silhouette)"} opacity=".34">{patternOverlay}</g>
+      <g transform="translate(0 5) scale(1 1.08)" mask={"url(#" + id + "-silhouette)"} opacity=".58">{patternOverlay}</g>
       <g mask={"url(#" + id + "-silhouette)"} fill="none" stroke="#ffffff" strokeLinecap="round" strokeLinejoin="round">
         <path d="M57 63q-8 54-6 137m92-137q8 54 6 137M53 207q47 8 94 0" strokeOpacity=".22" strokeWidth="1" />
         <path d="M43 52q8 8 14 19m100-19q-8 8-14 19M47 213q53 9 106 0" strokeOpacity=".24" strokeWidth=".8" strokeDasharray="1 2" />
@@ -3753,7 +3753,7 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
         <path d="M50 59q-3 4-1 8m27-8q3 4 1 8" fill="none" stroke={badge.colors[1]} strokeWidth=".8" strokeDasharray="1 1.8" opacity=".9" />
       </g>}
       <path d="m142 52 6-2 4 3-5 2 4 3-10 6 3-6-5-1z" fill={trim} stroke={collarColor} strokeOpacity=".28" strokeWidth=".7" strokeLinejoin="round" />
-      {isBack ? <g className="kit-back-print"><text x="100" y="76" textAnchor="middle" fill={sponsorInk} stroke="#0d1721" strokeOpacity=".28" strokeWidth="1.5" paintOrder="stroke" fontFamily="Arial,sans-serif" fontWeight="800" fontSize="8" letterSpacing="1.4">PLAYER</text><text x="100" y="151" textAnchor="middle" fill={sponsorInk} stroke="#0d1721" strokeOpacity=".34" strokeWidth="2.2" paintOrder="stroke" fontFamily="Arial,sans-serif" fontWeight="900" fontSize="58" letterSpacing="-1.5">10</text><path d="M79 158h42" stroke={trim} strokeWidth="1.7" opacity=".9" /><path d="M63 44q37 15 74 0M63 53q37 14 74 0" fill="none" stroke={trim} strokeOpacity=".42" strokeWidth="1.6" /></g> : <text x="100" y={sponsorLines.length > 1 ? sponsorLines.length > 2 ? "102" : "108" : "114"} textAnchor="middle" fill={sponsorInk} stroke={sponsorInk === "#fffdf3" ? "#102019" : "#ffffff"} strokeOpacity=".2" strokeWidth=".25" paintOrder="stroke" fontFamily="Arial,sans-serif" fontWeight="750" fontSize={sponsorLines.length > 2 ? 8.3 : sponsorLines.length > 1 ? 9.4 : 10.5} letterSpacing=".01">
+      {isBack ? <g className="kit-back-print"><text x="100" y="76" textAnchor="middle" fill={sponsorInk} stroke="#0d1721" strokeOpacity=".28" strokeWidth="1.5" paintOrder="stroke" fontFamily="Arial,sans-serif" fontWeight="800" fontSize="8" letterSpacing="1.4">PLAYER</text><text x="100" y="151" textAnchor="middle" fill={sponsorInk} stroke="#0d1721" strokeOpacity=".34" strokeWidth="2.2" paintOrder="stroke" fontFamily="Arial,sans-serif" fontWeight="900" fontSize="70" letterSpacing="-1.5">10</text><path d="M79 158h42" stroke={trim} strokeWidth="1.7" opacity=".9" /><path d="M63 44q37 15 74 0M63 53q37 14 74 0" fill="none" stroke={trim} strokeOpacity=".42" strokeWidth="1.6" /></g> : <text x="100" y={sponsorLines.length > 1 ? sponsorLines.length > 2 ? "102" : "108" : "114"} textAnchor="middle" fill={sponsorInk} stroke={sponsorInk === "#fffdf3" ? "#102019" : "#ffffff"} strokeOpacity=".2" strokeWidth=".25" paintOrder="stroke" fontFamily="Arial,sans-serif" fontWeight="750" fontSize={sponsorLines.length > 2 ? 8.3 : sponsorLines.length > 1 ? 9.4 : 10.5} letterSpacing=".01">
         {sponsorLines.map((line, index) => <tspan key={line + index} x="100" dy={index === 0 ? 0 : sponsorLines.length > 2 ? 8 : 9} textLength={sponsorPrintWidth(line)} lengthAdjust="spacingAndGlyphs">{line}</tspan>)}
       </text>}
   </svg>;

@@ -1066,6 +1066,19 @@ test("set-piece duties keep a distinct primary and ordered availability backups"
   assert.deepEqual(getSetPiecePlan(restored).duties, getSetPiecePlan(assigned).duties, "all duty orders persist through save/load normalization");
 });
 
+test("manager inbox keeps global transfer coverage in the newsroom and club business in the inbox", () => {
+  const career = createCareer("Inbox Relevance Test", "WPR");
+  career.news.unshift(
+    { id: "global-ai-transfer", date: "01 Jul", headline: "A player joins another club", body: "A world transfer with no link to this club.", type: "transfer", relatedClubIds: ["ARS", "CHE"] },
+    { id: "club-transfer", date: "01 Jul", headline: "A player joins this club", body: "A transfer involving the manager's club.", type: "transfer", relatedClubIds: [career.clubId] },
+  );
+
+  const inboxIds = new Set(getManagerInbox(career).map((message) => message.id));
+  assert.equal(inboxIds.has("news:global-ai-transfer"), false, "unrelated world-market stories should not crowd the manager's inbox");
+  assert.equal(inboxIds.has("news:club-transfer"), true, "business involving the manager's club remains in the inbox");
+  assert.equal(inboxIds.has("news:welcome"), true, "club correspondence remains visible");
+});
+
 test("manager inbox delivers match briefings, press decisions and actionable transfer bids", () => {
   const career = createCareer("Morgan Lee", "WPR");
   const fixture = career.fixtures.find((item) => item.round === career.round && (item.homeClubId === career.clubId || item.awayClubId === career.clubId))!;

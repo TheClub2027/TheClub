@@ -7652,12 +7652,15 @@ export function getManagerInbox(career: Career): ManagerInboxMessage[] {
     match: "fixtures", club: "overview", transfer: "transfers", stadium: "stadium", press: "newsroom", award: "newsroom",
   };
   const inboxNews = new Map<string, NewsItem>();
-  for (const news of [...career.news.slice(0, 24), ...(career.managerDailyBriefings ?? [])]) inboxNews.set(news.id, news);
+  for (const news of [...career.news, ...(career.managerDailyBriefings ?? [])]) inboxNews.set(news.id, news);
   for (const news of inboxNews.values()) {
     if (news.id.startsWith("incoming-bid:")) continue;
     const transfer = (career.transferHistory ?? []).find((item) => item.id === news.id);
     const relatedPlayerIds = [...new Set([...(news.relatedPlayerIds ?? []), ...(transfer ? [transfer.playerId] : [])])];
     const relatedClubIds = [...new Set([...(news.relatedClubIds ?? []), ...(transfer ? [transfer.fromClubId, transfer.toClubId].filter((id): id is string => Boolean(id)) : [])])];
+    // World transfer activity stays in the Newsroom. The manager inbox is for
+    // the user's club, its decisions, and its daily internal briefings.
+    if (news.type === "transfer" && !relatedClubIds.includes(career.clubId) && !news.inboxCategory && !news.urgent) continue;
     add({
       id: `news:${news.id}`,
       date: news.date,
