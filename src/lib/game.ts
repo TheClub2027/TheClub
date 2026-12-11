@@ -8009,6 +8009,28 @@ function playerMatchFatiguePenalty(player: Player, minutesPlayed: number, fatigu
   return Math.max(0, minutesPlayed - 20) * Math.max(0, 62 - stamina) * 0.0016 * fatigueLoad;
 }
 
+/**
+ * Keep the live possession length tied to the manager's instructions. Patient
+ * circulation and secure transitions create more touches to retain the ball;
+ * direct/counter play resolves the passage in fewer actions. Tempo changes how
+ * many actions fit in the same match window, while preserving a readable floor.
+ */
+export function getTacticalPossessionActionCount(
+  random: () => number,
+  hasShot: boolean,
+  phasePlan: TacticalPhasePlan,
+  passingTempo: number,
+) {
+  const baseline = hasShot ? 3 + Math.floor(random() * 3) : 2 + Math.floor(random() * 3);
+  const onBallAdjustment = phasePlan.onBall === "Patient build-up" || phasePlan.onBall === "Quick combinations" ? 1
+    : phasePlan.onBall === "Direct play" || phasePlan.onBall === "Switch play early" ? -1 : 0;
+  const transitionAdjustment = phasePlan.transition === "Secure possession" ? 1
+    : phasePlan.transition === "Counter-attack" || phasePlan.transition === "Release quickly" ? -1 : 0;
+  const tempo = Math.max(0, Math.min(100, Number.isFinite(passingTempo) ? passingTempo : 50));
+  const tempoAdjustment = tempo >= 75 ? 1 : tempo <= 30 ? -1 : 0;
+  return Math.max(2, Math.min(5, baseline + onBallAdjustment + transitionAdjustment + tempoAdjustment));
+}
+
 function clubPower(career: Career, clubId: string, playersByClub?: Map<string, Player[]>, playersById?: Map<string, Player>, isHome = true, teamTalkOverride?: ManagerTeamTalk) {
   const club = getClub(career, clubId);
   const pitchFit = isHome ? (club.stadium.pitchQuality - 3) * 0.18 : 0;
@@ -9232,7 +9254,12 @@ export function advanceManagedMatch(career: Career) {
     let sequenceGoal = events.find((event) => event.type === "goal");
     let offsideStoppedMove = false;
     let turnoverStoppedMove = false;
-    const sequenceLength = hasShot ? 3 + Math.floor(random() * 3) : 2 + Math.floor(random() * 3);
+    const sequenceLength = getTacticalPossessionActionCount(
+      random,
+      hasShot,
+      phasePlan,
+      shapeTactics?.passingTempo ?? 50,
+    );
     for (let step = 0; step < sequenceLength; step += 1) {
       const isFinalAction = step === sequenceLength - 1;
       const phase: MatchShapePhase = step === 0 ? "In transition" : "In possession";

@@ -1,5 +1,11 @@
 # The Club — Development Status
 
+## 11 December continuation — tactical tempo in live possessions
+
+Live sequences now vary their number of touches with the selected plan. Patient build-up, quick combinations and secure possession retain a longer sequence; direct play, counter-attacks and quick releases resolve it sooner. Passing tempo also changes the sequence length, while a minimum of two actions keeps each passage readable. This makes the manager's on-ball and transition choices visible in the match sequence, in addition to their existing effects on player movement and pass selection.
+
+Verification: `pnpm exec tsx --test --test-name-pattern="live possession length|live tactical changes" src/lib/game.test.ts` — 2 passed; `pnpm typecheck` passed; `git -c core.whitespace=cr-at-eol diff --check` passed. Match simulation remains highlight-driven; score/event causality, continuous player-level decisions, full visual acceptance and mobile match review remain open.
+
 ## 11 December continuation — roster, recruitment and kit usability
 
 Added ascending/descending squad sorting for ability, potential, value, age, position, morale and name; alphabetized the new-career country selector; added a world staff database with role attributes, profile and appointment action; tightened the tactics toolbar; expanded player recruitment filters for role, age, club, country, league, market status, ability, potential and value; and made academy pathway details progressive. The kit studio now separates socks from the shorts hem, increases pattern visibility and gives the back number more room. Mobile layout rules cover the same tools.

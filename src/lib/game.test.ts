@@ -152,6 +152,7 @@ import {
   getMatchKickoffFormationPoints,
   assignMatchFormationSlots,
   rankLivePassCandidates,
+  getTacticalPossessionActionCount,
   getMatchShapeReadiness,
   getMatchShapeMetrics,
   isOffsideAtPass,
@@ -3403,6 +3404,23 @@ test("live pass selection follows patient, direct, switch-play, flank and secure
   assert.equal(ranked("Quick combinations")[0], "safe-mid", "quick combinations prefer close links");
   assert.equal(ranked("Play through the press")[0], "between-lines", "playing through pressure targets a progressive central receiver");
   assert.equal(ranked("Patient build-up", "Counter-attack")[0], "runner", "a counter attack sends the ball toward a forward runner");
+});
+
+test("live possession length follows the manager's build-up, transition and tempo instructions", () => {
+  const draw = () => 0;
+  const plan = (onBall: TacticalPhasePlan["onBall"], transition: TacticalPhasePlan["transition"] = "Regroup"): TacticalPhasePlan => ({
+    onBall,
+    transition,
+    offBall: "Mid block",
+  });
+  const patient = getTacticalPossessionActionCount(draw, false, plan("Patient build-up"), 50);
+  const directCounter = getTacticalPossessionActionCount(draw, false, plan("Direct play", "Counter-attack"), 50);
+  const highTempo = getTacticalPossessionActionCount(draw, true, plan("Quick combinations"), 85);
+  const lowTempo = getTacticalPossessionActionCount(draw, true, plan("Quick combinations"), 20);
+
+  assert.ok(patient > directCounter, "patient circulation attempts more touches than a direct counter");
+  assert.ok(highTempo > lowTempo, "higher tempo moves through more live actions inside the same match passage");
+  assert.ok(directCounter >= 2 && highTempo <= 5, "tactical changes preserve a readable sequence length");
 });
 
 test("live pass selection checks receiver pressure and passing-lane space", () => {
