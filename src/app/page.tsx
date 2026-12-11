@@ -82,6 +82,8 @@ import {
   acquireOwnershipClub,
   getClubAcquisitionPrice,
   getClubFinancialForecast,
+  estimateMatchdayRevenue,
+  getMatchdayProductPrice,
   getClubMarketValue,
   getOwnershipNetWorth,
   investOwnerCapital,
@@ -93,6 +95,7 @@ import {
   getSupporterApproval,
   getStandardTicketPrice,
   setHomeTicketPrice,
+  setMatchdayProductPrice,
   SUPPORTER_INITIATIVES,
   formatMoney,
   formatPlayerValue,
@@ -3614,7 +3617,7 @@ function FinanceArea({ career, setCareer, initialWorkspace = "accounts" }: { car
       <button type="button" className={workspace === "commercial" ? "active" : ""} aria-pressed={workspace === "commercial"} onClick={() => setWorkspace("commercial")}>Commercial</button>
     </nav>
     <div className="finance-workspace-panel">
-      {workspace === "accounts" ? <><Finance career={career} setCareer={setCareer} /><FinanceSustainabilityPanel career={career} /></> : workspace === "supporters" ? <>
+      {workspace === "accounts" ? <><Finance career={career} setCareer={setCareer} /><FinanceBreakdown career={career} /><FinanceSustainabilityPanel career={career} /></> : workspace === "supporters" ? <>
         <SectionHeading kicker="TICKET STRATEGY & SUPPORTER RELATIONS" title="Supporters & matchday" detail="Balance access, loyalty and gate income across every generation of supporter." />
         <SupporterFinancePanel career={career} setCareer={setCareer} />
       </> : <Commercial career={career} setCareer={setCareer} />}
@@ -3636,6 +3639,24 @@ function FinanceSustainabilityPanel({ career }: { career: Career }) {
   </section>;
 }
 
+function FinanceBreakdown({ career }: { career: Career }) {
+  const club = getClub(career);
+  const projection = getClubFinancialForecast(career, club.id, 1)[0];
+  const incomeRows = [
+    ["Broadcast & merit", projection.incomeBreakdown.broadcast], ["Sponsorship", projection.incomeBreakdown.sponsors],
+    ["Tickets", projection.incomeBreakdown.tickets], ["Programmes", projection.incomeBreakdown.programmes],
+    ["Food & drink", projection.incomeBreakdown.catering], ["Merchandise", projection.incomeBreakdown.merchandise],
+    ["Stadium & facilities", projection.incomeBreakdown.stadium], ["Transfer instalments received", projection.incomeBreakdown.transferSales],
+  ] as const;
+  const expenditureRows = [
+    ["Player & loan wages", projection.expenditureBreakdown.playerWages], ["Staff & board wages", projection.expenditureBreakdown.staffWages],
+    ["Contract bonuses", projection.expenditureBreakdown.bonuses], ["Stadium running costs", projection.expenditureBreakdown.upkeep],
+    ["Debt repayments", projection.expenditureBreakdown.debtRepayment], ["Transfer instalments due", projection.expenditureBreakdown.transferInstallments],
+  ] as const;
+  const renderRows = (rows: readonly (readonly [string, number])[]) => rows.map(([label, amount]) => <div className="finance-breakdown-row" key={label}><span>{label}</span><b>{MONEY(amount)}</b></div>);
+  return <section className="finance-detail-grid" aria-label="Projected income and expenditure breakdown"><div className="panel finance-breakdown-card"><div className="card-heading"><div><p className="eyebrow">SEASON PLAN · {projection.year}</p><h2>Where income comes from</h2></div><strong>{MONEY(projection.income)}</strong></div>{renderRows(incomeRows)}</div><div className="panel finance-breakdown-card"><div className="card-heading"><div><p className="eyebrow">SEASON PLAN · {projection.year}</p><h2>What the club spends</h2></div><strong>{MONEY(projection.expenditure)}</strong></div>{renderRows(expenditureRows)}</div></section>;
+}
+
 function SupporterFinancePanel({ career, setCareer }: { career: Career; setCareer: (career: Career) => void }) {
   const club = getClub(career);
   const gate = estimateMatchdayGate(club);
@@ -3644,12 +3665,14 @@ function SupporterFinancePanel({ career, setCareer }: { career: Career; setCaree
   const ownershipApproval = getSupporterApproval(club, "ownership");
   const referencePrice = getStandardTicketPrice(club.reputation);
   const initiativeSeasons = club.supporterInitiativeSeasons ?? {};
+  const matchdayTrading = estimateMatchdayRevenue(club);
   return <section className="panel supporter-finance-panel">
     <div className="supporter-finance-heading"><div><p className="eyebrow">THE PEOPLE AROUND THE CLUB</p><h2>Supporter generations</h2><p>Ticket demand reflects loyalty, age, local growth and what each group can afford.</p></div><Users size={20} /></div>
     <div className="supporter-price-layout">
       <div className="supporter-price-control"><label htmlFor="home-ticket-price">AVERAGE HOME TICKET <strong>{MONEY(gate.ticketPrice)}</strong></label><input id="home-ticket-price" aria-label="Average home ticket price" type="range" min={4} max={80} step={1} value={Math.round(gate.ticketPrice)} onChange={(event) => setCareer(setHomeTicketPrice(career, Number(event.target.value)))} /><div className="supporter-price-range"><span>£4 · Access price</span><span>£80 · Premium price</span></div><small>League reference {MONEY(referencePrice)} · weighted price sensitivity {gate.priceSensitivity}%</small></div>
       <div className="supporter-gate-estimate"><span>NEXT HOME GATE ESTIMATE</span><strong>{MONEY(gate.gate)}</strong><small>{gate.attendance.toLocaleString("en-GB")} of {club.stadium.capacity.toLocaleString("en-GB")} seats · {gate.loyalty}% weighted loyalty</small></div>
     </div>
+    <div className="matchday-price-grid" aria-label="Matchday product prices">{(["programme", "food", "merchandise"] as const).map((id) => { const product = getMatchdayProductPrice(club, id); const estimatedIncome = id === "programme" ? matchdayTrading.programmes : id === "food" ? matchdayTrading.catering : matchdayTrading.merchandise; return <label className="matchday-price-card" key={id} htmlFor={`matchday-price-${id}`}><span><b>{product.label}</b><strong>{MONEY(product.price)}</strong></span><input id={`matchday-price-${id}`} aria-label={`${product.label} price`} type="range" min={product.minimum} max={product.maximum} step={1} value={product.price} onChange={(event) => setCareer(setMatchdayProductPrice(career, id, Number(event.target.value)))} /><small>Reference {MONEY(product.referencePrice)} · estimated {MONEY(estimatedIncome)} per home match</small></label>; })}</div>
     <div className="supporter-approval-summary"><article><div><span>SUPPORT FOR THE MANAGER</span><strong>{managerApproval}%</strong></div><small>Results, team selection and the football on show</small><div className="supporter-approval-meter" role="meter" aria-label="Supporter approval of the manager" aria-valuenow={managerApproval} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${managerApproval}%` }} /></div></article><article><div><span>SUPPORT FOR OWNERSHIP</span><strong>{ownershipApproval}%</strong></div><small>Ticket access, investment and club direction</small><div className="supporter-approval-meter owner-approval-meter" role="meter" aria-label="Supporter approval of ownership" aria-valuenow={ownershipApproval} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${ownershipApproval}%` }} /></div></article></div>
     <div className="supporter-group-grid">{groups.map((group) => <article className="supporter-group-card" key={group.id}><div><strong>{group.name}</strong><span>Average age {Math.round(group.averageAge)}</span></div><b>{group.followers.toLocaleString("en-GB")}</b><small>{group.loyalty}% loyalty · {group.priceSensitivity}% price sensitivity</small><div className="supporter-loyalty-meter"><span style={{ width: `${group.loyalty}%` }} /></div><div className="supporter-group-leadership"><span>Manager <b>{Math.round(group.managerApproval ?? club.supporterConfidence)}%</b></span><span>Owner <b>{Math.round(group.ownershipApproval ?? club.supporterConfidence)}%</b></span></div></article>)}</div>
     <div className="supporter-programmes"><div className="supporter-programmes-heading"><div><p className="eyebrow">COMMUNITY & REACH</p><h3>Supporter programmes</h3></div><span>One programme of each type per season</span></div><div className="supporter-programme-grid">{SUPPORTER_INITIATIVES.map((initiative) => { const cost = getSupporterInitiativeCost(club, initiative.id); const delivered = initiativeSeasons[initiative.id] === career.season; return <article className={`supporter-programme-card${delivered ? " delivered" : ""}`} key={initiative.id}><div className="supporter-programme-top"><div><span>{initiative.audience}</span><h4>{initiative.name}</h4></div><b>{MONEY(cost)}</b></div><p>{initiative.description}</p><button type="button" className={`button ${delivered ? "button-primary" : "button-secondary"} button-small`} disabled={delivered || club.balance < cost} onClick={() => setCareer(fundSupporterInitiative(career, initiative.id))}>{delivered ? "Delivered this season" : club.balance < cost ? "Insufficient funds" : "Fund programme"}</button></article>; })}</div></div>

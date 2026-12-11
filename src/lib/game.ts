@@ -833,6 +833,7 @@ export type Club = {
   supporterConfidence: number;
   supporterGroups?: SupporterGroup[];
   ticketPrice?: number;
+  matchdayPrices?: Partial<Record<MatchdayProductId, number>>;
   supporterInitiativeSeasons?: Partial<Record<SupporterInitiativeId, number>>;
   sponsor: string;
   sponsorAnnual: number;
@@ -967,6 +968,41 @@ export type MatchdayGateEstimate = {
   loyalty: number;
   gate: number;
 };
+
+export type MatchdayProductId = "programme" | "food" | "merchandise";
+export type MatchdayProductPrice = { id: MatchdayProductId; label: string; price: number; referencePrice: number; minimum: number; maximum: number };
+export type MatchdayRevenueEstimate = MatchdayGateEstimate & { programmes: number; catering: number; merchandise: number; total: number };
+
+export function getMatchdayProductPrice(club: Club, id: MatchdayProductId): MatchdayProductPrice {
+  const reputation = Math.max(0, Math.min(100, club.reputation));
+  const settings: Record<MatchdayProductId, Omit<MatchdayProductPrice, "price"> & { base: number; reputationFactor: number }> = {
+    programme: { id, label: "Match programme", base: 2, reputationFactor: 0.035, referencePrice: 0, minimum: 1, maximum: 10 },
+    food: { id, label: "Food & drink", base: 4, reputationFactor: 0.07, referencePrice: 0, minimum: 2, maximum: 24 },
+    merchandise: { id, label: "Club merchandise", base: 18, reputationFactor: 0.46, referencePrice: 0, minimum: 8, maximum: 120 },
+  };
+  const setting = settings[id];
+  const referencePrice = Math.max(setting.minimum, Math.min(setting.maximum, Math.round(setting.base + reputation * setting.reputationFactor)));
+  const price = Math.max(setting.minimum, Math.min(setting.maximum, Math.round(club.matchdayPrices?.[id] ?? referencePrice)));
+  return { id, label: setting.label, price, referencePrice, minimum: setting.minimum, maximum: setting.maximum };
+}
+
+export function estimateMatchdayRevenue(club: Club): MatchdayRevenueEstimate {
+  const gate = estimateMatchdayGate(club);
+  const estimateSales = (id: MatchdayProductId, unitRate: number, maximumPerPerson: number) => {
+    const product = getMatchdayProductPrice(club, id);
+    const priceRatio = product.price / product.referencePrice;
+    const purchaseRate = Math.max(0.35, Math.min(1.2, 1 - (priceRatio - 1) * 0.68));
+    const facilityLevel = id === "food"
+      ? (club.stadium.concourseLevel ?? 0) + (club.stadium.restaurantLevel ?? 0) * 1.5
+      : id === "merchandise" ? (club.stadium.superstoreLevel ?? 0) : (club.stadium.museumLevel ?? 0) * 0.15;
+    const rate = Math.min(maximumPerPerson, unitRate + facilityLevel * (id === "food" ? 0.025 : id === "merchandise" ? 0.008 : 0.002));
+    return Math.round(gate.attendance * rate * purchaseRate * product.price);
+  };
+  const programmes = estimateSales("programme", 0.27, 0.55);
+  const catering = estimateSales("food", 0.48, 0.82);
+  const merchandise = estimateSales("merchandise", 0.045, 0.2);
+  return { ...gate, programmes, catering, merchandise, total: gate.gate + programmes + catering + merchandise };
+}
 
 export const SUPPORTER_INITIATIVES = [
   { id: "open-training-day", name: "Open training day", audience: "Families · under-25s", description: "Invite local schools and families to meet the squad and try a coaching session.", baseCost: 18_000, capacityRate: 0.34, reputationRate: 0, groups: ["families", "under-25s"] as const, growth: 0.045, loyalty: 3, confidence: 3 },
@@ -1187,6 +1223,22 @@ export function setHomeTicketPrice(career: Career, price: number) {
   club.ticketPrice = Math.max(4, Math.min(80, Math.round(price)));
   const reference = getStandardTicketPrice(club.reputation);
   changeSupporterApproval(club, "ownership", Math.max(-6, Math.min(4, (previousPrice - club.ticketPrice) / Math.max(1, reference) * 7)));
+  return next;
+}
+
+export function setMatchdayProductPrice(career: Career, id: MatchdayProductId, price: number) {
+  if (!Number.isFinite(price)) return career;
+  const next = normalizeCareer(career);
+  const club = getClub(next);
+  const current = getMatchdayProductPrice(club, id);
+  const updated = Math.max(current.minimum, Math.min(current.maximum, Math.round(price)));
+  club.matchdayPrices ??= {};
+  club.matchdayPrices[id] = updated;
+  const priceChange = (current.price - updated) / Math.max(1, current.referencePrice);
+  const groupIds: SupporterGroup["id"][] = id === "programme"
+    ? ["regulars", "heritage"]
+    : id === "food" ? ["families", "regulars", "under-25s"] : ["regulars", "global", "under-25s"];
+  changeSupporterApproval(club, "ownership", Math.max(-1.4, Math.min(1, priceChange * 3.5)), groupIds);
   return next;
 }
 
@@ -10173,6 +10225,8 @@ export type ClubFinancialForecastYear = {
   net: number;
   closingBalance: number;
   closingDebt: number;
+  incomeBreakdown: { broadcast: number; sponsors: number; tickets: number; programmes: number; catering: number; merchandise: number; stadium: number; transferSales: number };
+  expenditureBreakdown: { playerWages: number; staffWages: number; bonuses: number; upkeep: number; debtRepayment: number; transferInstallments: number };
 };
 
 function weeklyManagementPayroll(career: Career, club: Club) {
@@ -10199,8 +10253,11 @@ export function getClubFinancialForecast(career: Career, clubId = career.clubId,
   const meritShare = (league.clubs - position) / Math.max(1, league.clubs - 1);
   const broadcast = Math.round((economy.annualBroadcast + economy.annualMerit * meritShare) * reputationScale);
   const sponsorship = (club.sponsorContracts ?? []).filter((contract) => contract.yearsRemaining > 0).reduce((sum, contract) => sum + contract.annual, 0) || club.sponsorAnnual;
-  const gateEstimate = estimateMatchdayGate(club);
-  const gate = gateEstimate.gate * homeMatches;
+  const matchdayEstimate = estimateMatchdayRevenue(club);
+  const gate = matchdayEstimate.gate * homeMatches;
+  const programmes = matchdayEstimate.programmes * homeMatches;
+  const catering = matchdayEstimate.catering * homeMatches;
+  const merchandise = matchdayEstimate.merchandise * homeMatches;
   const commercial = estimateStadiumCommercialIncome(club.stadium, club.reputation) * homeMatches;
   const activeLoans = (career.playerLoans ?? []).filter((loan) => loan.status === "Active" && (loan.parentClubId === club.id || loan.loanClubId === club.id));
   const incomingLoanIds = new Set(activeLoans.filter((loan) => loan.loanClubId === club.id).map((loan) => loan.playerId));
@@ -10244,7 +10301,17 @@ export function getClubFinancialForecast(career: Career, clubId = career.clubId,
     const yearStart = index === 0 ? getCalendarDate(career) : `${startingYear + index}-01-01`;
     const yearEnd = `${startingYear + index}-12-31`;
     const scheduledTransferIncome = scheduledTransferCashBetween(club.id, yearStart, yearEnd, "seller");
-    const income = Math.round((broadcast + sponsorship + gate + commercial) * inflation) + scheduledTransferIncome;
+    const incomeBreakdown = {
+      broadcast: Math.round(broadcast * inflation),
+      sponsors: Math.round(sponsorship * inflation),
+      tickets: Math.round(gate * inflation),
+      programmes: Math.round(programmes * inflation),
+      catering: Math.round(catering * inflation),
+      merchandise: Math.round(merchandise * inflation),
+      stadium: Math.round(commercial * inflation),
+      transferSales: scheduledTransferIncome,
+    };
+    const income = Object.values(incomeBreakdown).reduce((sum, amount) => sum + amount, 0);
     let repayment = 0;
     for (let match = 0; match < matches && debt > 0; match += 1) {
       const payment = Math.min(debt, Math.round(debt / 80));
@@ -10273,10 +10340,18 @@ export function getClubFinancialForecast(career: Career, clubId = career.clubId,
       const yearsWithRise = Math.min(index, Math.max(0, player.contractYears - 1));
       return sum + player.wage * matches * (Math.pow(1 + terms.annualWageRisePercent / 100, yearsWithRise) - wageInflation);
     }, 0);
-    const expenditure = Math.round((annualPayroll * wageInflation) + explicitWageRiseAdjustment + contractCommitments + (annualUpkeep * inflation) + repayment + scheduledTransfers);
+    const expenditureBreakdown = {
+      playerWages: Math.round((playerWages + loanWages) * matches * wageInflation + explicitWageRiseAdjustment),
+      staffWages: Math.round(staffWages * matches * wageInflation),
+      bonuses: Math.round(contractCommitments),
+      upkeep: Math.round(annualUpkeep * inflation),
+      debtRepayment: repayment,
+      transferInstallments: scheduledTransfers,
+    };
+    const expenditure = Object.values(expenditureBreakdown).reduce((sum, amount) => sum + amount, 0);
     const net = income - expenditure;
     balance += net;
-    return { year: startingYear + index, income, expenditure, net, closingBalance: balance, closingDebt: debt };
+    return { year: startingYear + index, income, expenditure, net, closingBalance: balance, closingDebt: debt, incomeBreakdown, expenditureBreakdown };
   });
 }
 
@@ -10862,8 +10937,9 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
   }
 
   const userHome = Boolean(userFixture && userFixture.homeClubId === next.clubId);
-  const gateEstimate = estimateMatchdayGate(userClub);
-  const gate = userHome ? gateEstimate.gate : 0;
+  const matchdayRevenue = userHome ? estimateMatchdayRevenue(userClub) : null;
+  const gate = matchdayRevenue?.gate ?? 0;
+  const productSales = matchdayRevenue ? matchdayRevenue.programmes + matchdayRevenue.catering + matchdayRevenue.merchandise : 0;
   const activeLoans = getActivePlayerLoans(next, next.clubId);
   const incomingLoanIds = new Set(activeLoans.filter((loan) => loan.loanClubId === next.clubId).map((loan) => loan.playerId));
   const playerWages = next.players.filter((player) => player.clubId === next.clubId && !incomingLoanIds.has(player.id)).reduce((sum, player) => sum + player.wage, 0);
@@ -10880,12 +10956,12 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
   const commercialIncome = userHome ? estimateStadiumCommercialIncome(userClub.stadium, userClub.reputation) : 0;
   const groundsUpkeep = userHome ? Math.round((userClub.stadium.groundskeepingLevel! * 1600 + userClub.stadium.securityLevel! * 1200 + userClub.stadium.transportHubLevel! * 900 + userClub.stadium.carParkLevel! * 700 + userClub.stadium.pitchQuality * 700) * (userClub.stadium.underfloorHeating ? 1.18 : 1)) : 0;
   const repayment = Math.min(userClub.debt, Math.round(userClub.debt / 80));
-  const net = gate + sponsor + commercialIncome - wages - repayment - groundsUpkeep;
+  const net = gate + productSales + sponsor + commercialIncome - wages - repayment - groundsUpkeep;
   userClub.debt -= repayment;
   userClub.balance += net;
   userClub.transferBudget = Math.max(0, userClub.transferBudget + Math.round(net * 0.15));
   const worldDate = fixtures[0]?.date ?? "01 Jul 2026";
-  next.finance.unshift({ date: dateLabel(userFixture?.date ?? worldDate), label: userFixture ? `${userHome ? "Gate, commercial & sponsor" : "Away matchday"} · wages · upkeep` : "World week · sponsorship · wages · upkeep", amount: net });
+  next.finance.unshift({ date: dateLabel(userFixture?.date ?? worldDate), label: userFixture ? `${userHome ? "Gate, catering, programmes & merchandise" : "Away matchday"} · wages · upkeep` : "World week · sponsorship · wages · upkeep", amount: net });
   if (userHome) {
     userClub.stadium.pitchCondition = Math.max(35, (userClub.stadium.pitchCondition ?? 82) - (userClub.stadium.underfloorHeating ? 1 : 2) + Math.floor(userClub.stadium.groundskeepingLevel! / 2));
     if (userClub.stadium.pitchCondition < 55) notes.push("The grounds team reports a tired pitch. Relaying or raising the maintenance level will help.");
@@ -11034,11 +11110,13 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
       }, 0);
       const sponsorAnnual = (club.sponsorContracts ?? []).reduce((sum, contract) => sum + contract.annual, 0) || club.sponsorAnnual;
       const sponsorIncome = Math.round(sponsorAnnual / leagueDefinition(club.leagueId).rounds);
-      const gateIncome = homeFixture ? estimateMatchdayGate(club).gate : 0;
+      const matchdayRevenue = homeFixture ? estimateMatchdayRevenue(club) : null;
+      const gateIncome = matchdayRevenue?.gate ?? 0;
+      const productSales = matchdayRevenue ? matchdayRevenue.programmes + matchdayRevenue.catering + matchdayRevenue.merchandise : 0;
       const commercialIncome = homeFixture ? estimateStadiumCommercialIncome(club.stadium, club.reputation) : 0;
       const groundsUpkeep = homeFixture ? Math.round(((club.stadium.groundskeepingLevel ?? 1) * 1600 + (club.stadium.securityLevel ?? 1) * 1200 + (club.stadium.transportHubLevel ?? 0) * 900 + (club.stadium.carParkLevel ?? 0) * 700 + club.stadium.pitchQuality * 700) * (club.stadium.underfloorHeating ? 1.18 : 1)) : 0;
       const repayment = Math.min(club.debt, Math.round(club.debt / 80));
-      const net = gateIncome + sponsorIncome + commercialIncome - playerWages - loanWages - weeklyManagementPayroll(next, club) - repayment - groundsUpkeep;
+      const net = gateIncome + productSales + sponsorIncome + commercialIncome - playerWages - loanWages - weeklyManagementPayroll(next, club) - repayment - groundsUpkeep;
       club.debt -= repayment;
       club.balance += net;
       club.transferBudget = Math.max(0, club.transferBudget + Math.round(net * 0.15));
