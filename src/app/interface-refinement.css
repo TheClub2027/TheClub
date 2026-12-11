@@ -387,7 +387,7 @@
   .app-shell.compact-theme .pitch-panel { min-height: 390px; }
   .app-shell.compact-theme .tactics-pitch { height: min(72vw, 440px); min-height: 340px; }
   .app-shell.compact-theme .tactics-formation-picker { min-width: 108px; }
-  .app-shell.compact-theme .tactics-formation-picker .compact-select { width: 100%; min-width: 0; }
+  .app-shell.compact-theme .tactics-formation-picker .compact-select { width: 100% !important; min-width: 106px !important; }
   .app-shell.compact-theme .local-pathway-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
   .app-shell.compact-theme .academy-stage-track { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .app-shell.compact-theme .kit-room-layout { grid-template-columns: minmax(0, 1fr) !important; }
