@@ -13853,6 +13853,27 @@ export function getClubProjectProgress(project: ClubProject) {
   return Math.max(0, Math.min(100, Math.round(((project.current - project.baseline) / span) * 100)));
 }
 
+export function getClubBoardCapability(club: Club) {
+  const projectReviews = [...(club.projectHistory ?? []), ...(club.project ? [club.project] : [])]
+    .filter((project, index, projects) => projects.findIndex((entry) => entry.id === project.id) === index)
+    .filter((project) => project.status === "Completed" || project.status === "Missed");
+  const completedProjects = projectReviews.filter((project) => project.status === "Completed").length;
+  const missedProjects = projectReviews.filter((project) => project.status === "Missed").length;
+  const directors = club.board ?? [];
+  const directorAbility = directors.length
+    ? directors.reduce((sum, person) => sum + person.ability, 0) / directors.length
+    : club.reputation;
+  const baseRating = (directorAbility * 0.5 + club.reputation * 0.25 + club.boardTrust * 0.25) / 5;
+  const projectTrackRecord = Math.min(3, completedProjects) - Math.min(2, missedProjects);
+
+  return {
+    rating: Math.max(1, Math.min(20, Math.round(baseRating) + projectTrackRecord)),
+    completedProjects,
+    missedProjects,
+    projectTrackRecord,
+  };
+}
+
 export function proposeClubProject(career: Career, kind: ClubProjectKind, duration: number) {
   if (![3, 4, 5].includes(duration)) return career;
   const blueprint = CLUB_PROJECT_BLUEPRINTS.find((item) => item.id === kind);

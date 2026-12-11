@@ -14610,6 +14610,7 @@ body { color: #eef2f5 !important; background: #080f19 !important; }
 .world-club-stadium-preview .stadium-scene-fallback { min-height: 0; }
 
 .people-metrics-board { grid-template-columns: repeat(5,minmax(0,1fr)); }
+.people-metrics-board .board-capability-record { color: #a7b9a9; font: 9px var(--sans); letter-spacing: 0; white-space: nowrap; }
 .board-capability-denominator { color: #96a8b5; font-size: 9px; }
 .people-metrics-board article > span > strong { color: #e5edf1; }
 .app-shell :is(.overview-tabs button.active, .squad-roster-filters button.selected, .academy-stage-filters button.selected, .team-area-tabs button.active, .people-workspace-tabs button.active, .compact-workspace-tabs button.active, .player-profile-tabs button.active, .tactics-phase-tabs button.active, .tactics-workspace-tabs button.active, .kit-tool-tabs button.active, .transfer-workspace-tabs button.active, .finance-workspace-tabs button.active, .world-roster-tabs button.selected, .selected-tab, [aria-selected="true"]) { color: #101712 !important; }
