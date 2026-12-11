@@ -291,15 +291,22 @@
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
-.app-shell.compact-theme .tactics-roster-player.slot-active {
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-roster-player.selected {
+  color: #edf2ee !important;
+  background: #20303c !important;
+  border-color: #53696f !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-roster-player.slot-active {
   color: #f1f4e9 !important;
   background: #29342c !important;
   border-color: #d8c46b !important;
   box-shadow: inset 3px 0 #d8c46b;
 }
-.app-shell.compact-theme .tactics-roster-player.slot-active :is(strong, span, small, b) { color: #f1f4e9 !important; }
-.app-shell.compact-theme .tactics-roster-player.slot-active > span > small { color: #c4d0d1 !important; }
-.app-shell.compact-theme .tactics-roster-player.slot-active > b { color: #f1d477 !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-roster-player.selected :is(strong, span, small, b) { color: #edf2ee !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-roster-player.selected > span > small { color: #bfccd0 !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-roster-player.selected > b { color: #f1d477 !important; }
+.app-shell.compact-theme .tactics-roster-player > span > strong { font-size: 10px !important; }
+.app-shell.compact-theme .tactics-roster-player > span > small { font-size: 8px !important; }
 .app-shell.compact-theme .pitch-panel {
   height: auto !important;
   min-height: 440px;
@@ -372,10 +379,15 @@
   .app-shell.compact-theme .tactics-save-actions { grid-template-columns: minmax(0, 1fr) auto !important; }
   .app-shell.compact-theme .tactics-save-actions select { grid-column: 1 / -1 !important; }
   .app-shell.compact-theme .tactics-layout { grid-template-columns: minmax(0, 1fr) !important; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-layout > .tactics-squad-rail,
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-layout > .pitch-panel,
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-layout > .tactic-controls { grid-column: 1 / -1 !important; }
   .app-shell.compact-theme .tactics-squad-rail { min-height: 0; }
-  .app-shell.compact-theme .tactics-player-pool { max-height: 350px; }
+  .app-shell.compact-theme .tactics-player-pool { min-height: 220px; height: min(42vh, 350px); max-height: 350px; }
   .app-shell.compact-theme .pitch-panel { min-height: 390px; }
   .app-shell.compact-theme .tactics-pitch { height: min(72vw, 440px); min-height: 340px; }
+  .app-shell.compact-theme .tactics-formation-picker { min-width: 108px; }
+  .app-shell.compact-theme .tactics-formation-picker .compact-select { width: 100%; min-width: 0; }
   .app-shell.compact-theme .local-pathway-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
   .app-shell.compact-theme .academy-stage-track { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .app-shell.compact-theme .kit-room-layout { grid-template-columns: minmax(0, 1fr) !important; }
