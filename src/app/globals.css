@@ -16205,7 +16205,7 @@ body { background: #07111e; }
    widths that rail consumes enough room that the old vertical tool strip
    squeezed the actual stand editor. Keep the ground and a useful control
    column side by side, with the upgrade categories across the top. */
-@media (min-width: 1301px) and (max-width: 1600px) {
+@media (min-width: 1101px) and (max-width: 1600px) {
   .content-area-stadium { height: auto !important; min-height: 0 !important; overflow-x: hidden !important; overflow-y: auto !important; }
   .club-facilities-screen { height: auto !important; min-height: 0 !important; grid-template-rows: auto minmax(620px, calc(100dvh - 190px)) !important; }
   .stadium-layout-rich { height: auto !important; min-height: 620px !important; grid-template-columns: minmax(0,1.08fr) minmax(390px,.92fr) !important; grid-template-rows: minmax(620px, calc(100dvh - 190px)) !important; align-items: stretch; }
@@ -16231,7 +16231,7 @@ body { background: #07111e; }
 
 /* Below the minimum width needed for two readable columns, stack the preview
    and builder so the stand and campus controls never get cropped. */
-@media (min-width: 761px) and (max-width: 1300px) {
+@media (min-width: 761px) and (max-width: 1100px) {
   .content-area-stadium { height: auto !important; min-height: 0 !important; overflow-x: hidden !important; overflow-y: auto !important; }
   .club-facilities-screen { height: auto !important; min-height: 0 !important; grid-template-rows: auto auto !important; }
   .stadium-layout-rich { height: auto !important; min-height: 0 !important; grid-template-columns: minmax(0,1fr) !important; grid-template-rows: minmax(440px,62vh) auto !important; }
@@ -16242,4 +16242,11 @@ body { background: #07111e; }
   .stadium-layout-rich .architect-control-content { display: grid !important; grid-template-rows: auto auto; grid-column: 1 !important; grid-row: 2 !important; height: auto !important; min-height: 0 !important; overflow: visible !important; }
   .stadium-layout-rich .architect-tool-section.is-active { display: block !important; height: auto !important; min-height: 0 !important; max-height: none !important; overflow: visible !important; }
   .stadium-layout-rich .stand-tier-list { grid-template-columns: minmax(0,1fr) !important; }
+}
+
+@media (min-width: 1101px) and (max-width: 1600px) and (max-height: 760px) {
+  .club-facilities-screen { grid-template-rows: auto minmax(500px, calc(100dvh - 180px)) !important; }
+  .stadium-layout-rich { min-height: 500px !important; grid-template-rows: minmax(500px, calc(100dvh - 180px)) !important; }
+  .stadium-layout-rich > .stadium-preview-panel,
+  .stadium-layout-rich > .architect-controls { min-height: 500px !important; }
 }
