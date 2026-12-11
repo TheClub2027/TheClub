@@ -16696,3 +16696,92 @@ body { background: #07111e; }
   .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.clubhouse-workspace-tabs[data-workspace="kits"]) .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid > .kit-panel[data-kit-studio="true"] .kit-room-layout > .kit-collection-board { grid-template-rows: 34px minmax(300px, 44vh) !important; }
   .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.clubhouse-workspace-tabs[data-workspace="kits"]) .clubhouse-workspace-tabs[data-workspace="kits"] + .clubhouse-grid > .kit-panel[data-kit-studio="true"] .kit-art-button .kit-shirt-illustration { height: clamp(250px, 38vh, 390px) !important; }
 }
+
+/* Tighten the first screen of the editorial and squad workspaces. */
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .newsroom-page {
+  display: flex !important;
+  flex-direction: column !important;
+  align-content: start !important;
+  gap: 10px !important;
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .newsroom-heading {
+  min-height: 38px !important;
+  padding: 0 2px !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .newsroom-heading h1 { font-size: clamp(23px, 2vw, 30px) !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .newsroom-page > .newsroom-top-grid {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.45fr) minmax(280px, .85fr) !important;
+  align-items: start !important;
+  gap: 10px !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .news-lead {
+  min-height: 330px !important;
+  height: auto !important;
+  align-self: start !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .news-lead-art { min-height: 330px !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .news-lead-art .news-art-orbit { width: 82px; height: 82px; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .news-lead-copy { padding: 16px !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .news-lead-copy h2 { margin: 9px 0 6px; font-size: clamp(20px, 2vw, 28px); line-height: 1.12; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .news-lead-copy > p { font-size: 12px; line-height: 1.45; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .news-lead-footer { margin-top: 12px; padding-top: 9px; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .news-breaking-card { gap: 6px; padding: 10px; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .news-breaking-card .news-block-heading h2 { font-size: 18px; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .news-breaking-item { padding: 7px 9px; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .news-breaking-item h3 { margin: 3px 0; font-size: 13px; line-height: 1.22; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .news-breaking-item p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 11px; line-height: 1.35; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .news-breaking-item button { margin-top: 3px; font-size: 10px; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .news-top-ten { padding: 11px; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .newsroom-page .news-story-row { min-height: 132px; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .newsroom-page .news-story-row:nth-child(5n + 4) { grid-column: span 2; min-height: 170px; }
+
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) {
+  gap: 5px !important;
+  padding-top: 5px !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) > .section-heading { margin: 0 !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) > .section-heading .section-detail { display: none !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .team-area-tabs { min-height: 34px; margin: 0; padding: 3px; gap: 4px; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .team-area-tabs button { min-height: 28px; padding: 4px 9px; font-size: 11px; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-summary { min-height: 40px; margin: 0 !important; padding: 4px 8px !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-summary > div { gap: 7px; padding-inline: 8px; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-summary .rating-chip { width: 34px; height: 34px; font-size: 18px; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-summary .summary-stat { font-size: 18px; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-workspace-tabs { min-height: 32px; margin: 0; padding: 3px; gap: 4px; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-workspace-tabs button { min-height: 26px; padding: 3px 9px; font-size: 10px; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-table-section { gap: 6px !important; padding: 9px !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-card-heading { gap: 6px; padding-bottom: 6px; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-card-heading h2 { font-size: 16px; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-filters { gap: 3px; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-filters button { min-height: 26px; padding: 4px 7px; font-size: 10px; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-sort-tools { gap: 6px; margin: 0; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-sort-tools label { display: flex; align-items: center; gap: 6px; color: #b7c4cf; font-size: 10px; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-sort-tools select,
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-sort-tools .button { min-height: 28px; padding-block: 4px; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-table { min-width: 760px; font-size: 12px; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-table th { height: auto; min-height: 34px; padding: 5px 6px; font-size: 9px; line-height: 1.2; white-space: normal; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-table th:nth-child(2) { width: 160px; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-table th:nth-child(3) { width: 142px; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-table th:nth-child(5),
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-table th:nth-child(6) { width: 72px; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-table th:nth-child(8) { width: 92px; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-table tbody tr { height: 38px; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-table td { padding: 5px 6px; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-table-player-name { font-size: 12px; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-table .squad-position-tag { font-size: 9px; }
+
+@media (max-width: 1000px) {
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .newsroom-page > .newsroom-top-grid { grid-template-columns: minmax(0, 1.25fr) minmax(250px, .9fr) !important; }
+}
+@media (max-width: 760px) {
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .newsroom-page > .newsroom-top-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .news-lead { min-height: 280px !important; grid-template-columns: minmax(90px, .45fr) minmax(0, 1.55fr); }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .news-lead-art { min-height: 280px !important; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .newsroom-page .news-story-row:nth-child(5n + 4) { grid-column: auto; min-height: 132px; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-table-section { padding: 8px !important; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-filters { width: 100%; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 2px; }
+}
