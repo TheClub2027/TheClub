@@ -15959,6 +15959,38 @@ body { background: #07111e; }
   .transfer-table-actions .button { min-height: 32px; font-size: 9px; }
   .stadium-layout-rich .stand-option-adjustments { grid-template-columns: minmax(0,1fr) !important; }
 }
+
+/* On phones the approval summary belongs in the normal page flow. Keeping it
+   sticky traps the bottom of the stadium controls behind the viewport edge. */
+@media (max-width: 760px) {
+  .stadium-layout-rich > .architect-controls,
+  .stadium-layout-rich .architect-control-content,
+  .stadium-layout-rich .architect-tool-section.is-active {
+    position: static !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .stadium-layout-rich .rich-approval {
+    position: static !important;
+    inset: auto !important;
+    z-index: auto !important;
+    margin-top: 8px;
+  }
+  .stadium-layout-rich .facility-upgrade-toolbar {
+    display: flex !important;
+    justify-content: flex-start;
+    overflow-x: auto !important;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+  }
+  .stadium-layout-rich .facility-upgrade-toolbar button {
+    flex: 0 0 66px;
+    min-width: 66px !important;
+    font-size: 9px !important;
+  }
+}
 /* Gold and lime fills always get dark text for readable selected actions. */
 .app-shell :is(.button-primary, .advance-button, .squad-roster-filters button.selected, .database-filters button.selected, .world-roster-tabs button.selected, .international-age-tabs button[aria-pressed="true"], .transfer-workspace-tabs button.active, .finance-workspace-tabs button.active, .clubhouse-workspace-tabs button.active, .kit-variant-switcher button.active, .kit-tool-tabs button.active, .kit-view-toggle button.active) { color: #101712 !important; }
 .app-shell:not(.app-shell-stadium) .tactics-roster-player.slot-active { color: #111711 !important; background: linear-gradient(180deg,#ffe68d,#dcb53f) !important; border-color: #f3d371 !important; }
