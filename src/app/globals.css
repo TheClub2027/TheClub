@@ -16785,3 +16785,29 @@ body { background: #07111e; }
   .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-table-section { padding: 8px !important; }
   .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-filters { width: 100%; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 2px; }
 }
+
+/* Keep the roster itself on the first screen and give its action column room. */
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) > .section-heading {
+  min-height: 42px !important;
+  margin: 0 0 2px !important;
+  padding: 0 !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) > .section-heading .eyebrow { display: none !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-card-heading { padding-bottom: 4px !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-table thead th:last-child {
+  width: 42px !important;
+  min-width: 42px !important;
+  white-space: nowrap !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-table thead th:last-child .sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-table tbody tr { height: 36px !important; }
