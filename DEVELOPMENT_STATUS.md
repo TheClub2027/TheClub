@@ -1,5 +1,11 @@
 # The Club — Development Status
 
+## 11 December continuation — direct squad-column sorting
+
+The first-team roster can now be sorted by clicking its Name, Positions, Age, Current ability, Potential ability, Morale, or Transfer value heading. Selecting a new column applies a sensible default direction; clicking it again reverses the order. The active heading exposes its sort direction to assistive technology and a visible arrow, and sorting returns the manager to the first roster page.
+
+Verification: `pnpm typecheck`, production `pnpm build`, and `git -c core.whitespace=cr-at-eol diff --check` passed. The existing compact roster and mobile horizontal table layout remain in place. Hosted interaction with the sort controls has not yet been reviewed, so the squad page remains pending full desktop and phone acceptance.
+
 ## 11 December continuation — engine-grounded match calibration
 
 TC-002 no longer supplies made-up team power values directly to the score sampler. The matchday engine and calibration now share `getQuickMatchInputs`, which derives attack and defence from generated squads, club and staff factors, tactical instructions, style matchups, and set-piece quality. The 10,000 deterministic scoreline sample uses balanced, tactical-counter, home-favourite and away-favourite contexts, each with two 45-minute phases.

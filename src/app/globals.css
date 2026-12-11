@@ -15367,6 +15367,28 @@ body { background: #07111e; }
   text-align: left;
   white-space: nowrap;
 }
+.compact-theme .squad-roster-table th .squad-sort-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.compact-theme .squad-roster-table th .squad-sort-heading:hover,
+.compact-theme .squad-roster-table th .squad-sort-heading:focus-visible,
+.compact-theme .squad-roster-table th .squad-sort-heading.is-active { color: #f0d36c; }
+.compact-theme .squad-roster-table th .squad-sort-heading:focus-visible { outline: 2px solid #d8e78c; outline-offset: 2px; }
+.compact-theme .squad-sort-indicator { flex: 0 0 auto; color: #8293a1; font: 10px var(--sans); }
+.compact-theme .squad-sort-heading.is-active .squad-sort-indicator { color: #f0d36c; }
 .compact-theme .squad-roster-table th:first-child { width: 38px; text-align: center; }
 .compact-theme .squad-roster-table th:nth-child(2) { width: 180px; }
 .compact-theme .squad-roster-table th:nth-child(3) { width: 112px; }
