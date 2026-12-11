@@ -239,3 +239,154 @@
   .app-shell.compact-theme .staff-directory-row .button { min-height: 28px; font-size: 9px; }
   .app-shell.compact-theme .staff-attribute-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Latest usability pass: give the tactics board a compact hierarchy, improve
+   shirt separation, and make academy investment levels scannable. */
+.app-shell.compact-theme .tactics-toolbar {
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  grid-template-areas: "title formation" "tabs tabs" "save save" !important;
+  grid-template-rows: auto auto auto !important;
+  align-items: center !important;
+  gap: 5px 10px !important;
+  min-height: 0 !important;
+  padding: 7px 9px !important;
+}
+.app-shell.compact-theme .tactics-toolbar-title { gap: 6px; }
+.app-shell.compact-theme .tactics-toolbar-title { display: flex !important; align-items: center; min-width: 0; }
+.app-shell.compact-theme .tactics-toolbar-title > strong { font-size: 14px !important; }
+.app-shell.compact-theme .tactics-toolbar-title > span { font-size: 9px; }
+.app-shell.compact-theme .tactics-formation-picker { justify-self: end; }
+.app-shell.compact-theme .tactics-formation-picker > span,
+.app-shell.compact-theme .tactics-utility-picker > span { font-size: 8px; }
+.app-shell.compact-theme .tactics-navigation { grid-area: tabs; width: 100%; }
+.app-shell.compact-theme .tactics-tab-buttons { flex: 1 1 auto; gap: 4px; }
+.app-shell.compact-theme .tactics-tab-buttons button { min-height: 31px; padding: 5px 8px; font-size: 9px; white-space: nowrap; }
+.app-shell.compact-theme .tactics-utility-picker { flex: 0 0 185px; min-width: 160px; }
+.app-shell.compact-theme .tactics-save-actions {
+  grid-area: save;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto minmax(180px, .8fr) !important;
+  align-items: center;
+  gap: 6px !important;
+  width: 100%;
+}
+.app-shell.compact-theme .tactics-save-actions select { grid-column: auto !important; }
+.app-shell.compact-theme .tactics-layout {
+  grid-template-columns: minmax(205px, .72fr) minmax(360px, 1.7fr) minmax(225px, .82fr) !important;
+  gap: 8px !important;
+  height: auto !important;
+  min-height: 0 !important;
+  align-items: stretch;
+  overflow: visible !important;
+}
+.app-shell.compact-theme .tactics-squad-rail {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  min-height: 440px;
+  padding: 8px !important;
+}
+.app-shell.compact-theme .tactics-player-pool {
+  grid-auto-rows: minmax(34px, auto);
+  max-height: 530px;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.app-shell.compact-theme .tactics-roster-player.slot-active {
+  color: #f1f4e9 !important;
+  background: #29342c !important;
+  border-color: #d8c46b !important;
+  box-shadow: inset 3px 0 #d8c46b;
+}
+.app-shell.compact-theme .tactics-roster-player.slot-active :is(strong, span, small, b) { color: #f1f4e9 !important; }
+.app-shell.compact-theme .tactics-roster-player.slot-active > span > small { color: #c4d0d1 !important; }
+.app-shell.compact-theme .tactics-roster-player.slot-active > b { color: #f1d477 !important; }
+.app-shell.compact-theme .pitch-panel {
+  height: auto !important;
+  min-height: 440px;
+  grid-template-rows: auto auto minmax(350px, 1fr) auto;
+}
+.app-shell.compact-theme .tactics-pitch { width: auto; height: clamp(350px, 48vh, 510px); max-height: none; }
+.app-shell.compact-theme .tactic-controls { max-height: 650px; overflow-y: auto; scrollbar-width: thin; }
+
+.app-shell.compact-theme .local-pathway-heading { margin-bottom: 8px; }
+.app-shell.compact-theme .local-pathway-heading p:not(.eyebrow) { max-width: 46ch; font-size: 11px; line-height: 1.4; }
+.app-shell.compact-theme .local-pathway-grid { align-items: stretch; gap: 7px; }
+.app-shell.compact-theme .local-pathway-card {
+  min-height: 0;
+  padding: 9px;
+  border-radius: 8px;
+}
+.app-shell.compact-theme .local-pathway-card h3 { min-height: 0; margin: 6px 0 3px; font-size: 14px; line-height: 1.25; }
+.app-shell.compact-theme .local-pathway-card > .pathway-description { margin: 0 0 4px; font-size: 11px; line-height: 1.4; }
+.app-shell.compact-theme .pathway-level-meter { grid-template-columns: repeat(10, minmax(0, 1fr)) !important; gap: 3px; margin: 6px 0; }
+.app-shell.compact-theme .pathway-level-meter i { height: 4px; }
+.app-shell.compact-theme .pathway-impact { display: grid; gap: 2px; }
+.app-shell.compact-theme .pathway-impact > span,
+.app-shell.compact-theme .pathway-investment > span { font-size: 9px; }
+.app-shell.compact-theme .pathway-impact > strong { font-size: 12px; }
+.app-shell.compact-theme .pathway-impact > small { font-size: 10px; }
+.app-shell.compact-theme .pathway-investment { gap: 3px; padding: 6px 0; }
+.app-shell.compact-theme .pathway-investment > strong { font-size: 14px; }
+.app-shell.compact-theme .local-pathway-card .button { min-height: 34px; font-size: 10px; }
+.app-shell.compact-theme .local-pathway-footer { gap: 8px; margin-top: 8px; padding-top: 8px; }
+.app-shell.compact-theme .academy-stage-track { gap: 6px; }
+.app-shell.compact-theme .academy-stage-card { min-height: 0; padding: 7px; }
+.app-shell.compact-theme .academy-stage-card h3 { margin: 4px 0 2px; font-size: 12px; }
+.app-shell.compact-theme .academy-stage-card p,
+.app-shell.compact-theme .academy-phase-note { font-size: 10px; line-height: 1.4; }
+
+.app-shell.compact-theme .kit-room-layout { gap: 9px !important; }
+.app-shell.compact-theme .kit-tool-rail,
+.app-shell.compact-theme .kit-detail-rail { gap: 8px !important; padding: 10px !important; }
+.app-shell.compact-theme .kit-collection-board { min-height: 455px !important; }
+.app-shell.compact-theme .kit-art-button .kit-shirt-illustration {
+  height: clamp(300px, 43vh, 430px) !important;
+  max-height: 100% !important;
+  filter: drop-shadow(0 14px 15px #02060cbb) !important;
+}
+.app-shell.compact-theme .kit-socks { filter: drop-shadow(0 2px 2px rgb(0 0 0 / 38%)); }
+.app-shell.compact-theme .kit-back-print { paint-order: stroke fill; }
+
+.app-shell.compact-theme .transfer-workspace > .world-database-intro { margin-bottom: 5px; }
+.app-shell.compact-theme .transfer-workspace-tabs { margin-bottom: 6px; }
+.app-shell.compact-theme .transfer-workspace .world-market-panel { gap: 5px; }
+.app-shell.compact-theme .transfer-workspace .player-directory-filters { padding: 7px 9px; }
+.app-shell.compact-theme .transfer-workspace .database-results { align-content: start; }
+.app-shell.compact-theme .transfer-workspace .database-player { min-height: 58px; padding: 5px 8px; }
+.app-shell.compact-theme .transfer-workspace .database-player-main,
+.app-shell.compact-theme .transfer-workspace .database-player-report { gap: 2px; }
+
+@media (max-width: 1120px) {
+  .app-shell.compact-theme .tactics-layout { grid-template-columns: minmax(190px, .72fr) minmax(0, 1.5fr) !important; }
+  .app-shell.compact-theme .tactic-controls { grid-column: 1 / -1; max-height: none; }
+  .app-shell.compact-theme .local-pathway-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .app-shell.compact-theme .kit-room-layout { grid-template-columns: minmax(200px, .65fr) minmax(0, 1.7fr) !important; }
+  .app-shell.compact-theme .kit-detail-rail { grid-column: 1 / -1; display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .app-shell.compact-theme .tactics-toolbar { grid-template-columns: minmax(0, 1fr) auto !important; grid-template-areas: "title formation" "tabs tabs" "save save" !important; }
+  .app-shell.compact-theme .tactics-navigation { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .app-shell.compact-theme .tactics-tab-buttons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
+  .app-shell.compact-theme .tactics-tab-buttons button { min-height: 34px; white-space: normal; }
+  .app-shell.compact-theme .tactics-utility-picker { min-width: 0; width: 100%; }
+  .app-shell.compact-theme .tactics-save-actions { grid-template-columns: minmax(0, 1fr) auto !important; }
+  .app-shell.compact-theme .tactics-save-actions select { grid-column: 1 / -1 !important; }
+  .app-shell.compact-theme .tactics-layout { grid-template-columns: minmax(0, 1fr) !important; }
+  .app-shell.compact-theme .tactics-squad-rail { min-height: 0; }
+  .app-shell.compact-theme .tactics-player-pool { max-height: 350px; }
+  .app-shell.compact-theme .pitch-panel { min-height: 390px; }
+  .app-shell.compact-theme .tactics-pitch { height: min(72vw, 440px); min-height: 340px; }
+  .app-shell.compact-theme .local-pathway-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .app-shell.compact-theme .academy-stage-track { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .app-shell.compact-theme .kit-room-layout { grid-template-columns: minmax(0, 1fr) !important; }
+  .app-shell.compact-theme .kit-tool-rail,
+  .app-shell.compact-theme .kit-detail-rail { grid-column: 1; }
+  .app-shell.compact-theme .kit-detail-rail { display: flex !important; }
+  .app-shell.compact-theme .kit-collection-board { min-height: 385px !important; }
+  .app-shell.compact-theme .kit-art-button .kit-shirt-illustration { height: clamp(250px, 72vw, 340px) !important; }
+  .app-shell.compact-theme .transfer-workspace .database-player { grid-template-columns: minmax(0, 1fr) auto !important; }
+}
+@media (max-width: 430px) {
+  .app-shell.compact-theme .local-pathway-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  .app-shell.compact-theme .academy-stage-track { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
