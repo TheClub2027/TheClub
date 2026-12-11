@@ -510,6 +510,14 @@ test("new careers include a working league, editable squad and believable funds"
   assert.deepEqual(career.lineup.map((id) => career.players.find((player) => player.id === id)?.position), getFormationSlots(career.formation));
   assert.ok(career.clubs.find((club) => club.id === "NPA")!.stadium.capacity > career.clubs.find((club) => club.id === "WPR")!.stadium.capacity);
   assert.ok(career.clubs.find((club) => club.id === "MCA")!.stadium.capacity > career.clubs.find((club) => club.id === "WKV")!.stadium.capacity);
+  const communityGround = career.clubs.find((club) => club.id === "WKV")!.stadium;
+  const flagshipGround = career.clubs.find((club) => club.id === "NPA")!.stadium;
+  assert.ok((communityGround.openedYear ?? 3000) <= 1966, "small lower-league grounds start with a believable historic opening date");
+  assert.ok((flagshipGround.openedYear ?? 0) >= 1998, "the most prestigious grounds can reflect a modern build era");
+  assert.equal(communityGround.tiers, 1, "small community grounds begin as a single-tier ground");
+  assert.ok(communityGround.pitchQuality < flagshipGround.pitchQuality, "groundkeeping standards scale with club stature");
+  assert.ok(communityGround.floodlights <= flagshipGround.floodlights, "lighting standards scale with club stature");
+  assert.match(communityGround.name, /^Wickford /, "the ground belongs to its club's home town");
   assert.equal(getTable(career).reduce((total, row) => total + row.played, 0), 0);
   assert.ok(getAcademyPlayers(career).some((player) => player.age === 5));
   assert.equal(new Set(career.clubs.map((club) => club.stadium.name)).size, 164);

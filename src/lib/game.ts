@@ -758,6 +758,7 @@ function defaultContractSquadRole(player: Pick<Player, "age" | "overall" | "pote
 
 export type Stadium = {
   name: string;
+  openedYear?: number;
   capacity: number;
   tiers: number;
   standing: boolean;
@@ -2166,6 +2167,56 @@ const STADIUM_IDENTITIES: { name: string; architecture: StadiumArchitecture; roo
   { name: "Beacon Lane", architecture: "Beacon tower", roof: "Cantilever", tiers: { north: 1, east: 1, south: 1, west: 1 }, corners: { northWest: true, northEast: false, southWest: true, southEast: false } },
   { name: "London Docklands Arena", architecture: "Southbank lattice", roof: "Retractable roof", tiers: { north: 1, east: 1, south: 1, west: 1 }, corners: { northWest: false, northEast: true, southWest: false, southEast: true } },
 ];
+
+type GeneratedGroundStature = "community" | "local" | "regional" | "established" | "major";
+
+function generatedGroundStature(capacity: number, reputation: number, leagueTier: number): GeneratedGroundStature {
+  const statureScore = reputation * 0.62 + (9 - Math.max(1, Math.min(8, leagueTier))) * 3.6 + Math.log2(Math.max(1, capacity) / 5_000) * 2;
+  if ((capacity <= 10_000 && leagueTier >= 5 && reputation < 60) || statureScore < 47) return "community";
+  if (statureScore < 58) return "local";
+  if (statureScore < 69) return "regional";
+  if (statureScore < 81) return "established";
+  return "major";
+}
+
+function generatedGroundIdentity(clubId: string, stature: GeneratedGroundStature) {
+  const architectures: Record<GeneratedGroundStature, StadiumArchitecture[]> = {
+    community: ["Clocktower brick", "Foundry arches", "Hilltop terraces", "Railway truss", "Market hall", "Civic colonnade"],
+    local: ["Clocktower brick", "Foundry arches", "Hilltop terraces", "Railway truss", "Garden bowl", "Civic colonnade", "Market hall"],
+    regional: ["Foundry arches", "Railway truss", "Garden bowl", "Civic colonnade", "Market hall", "Beacon tower", "Dockside steel"],
+    established: ["Dockside steel", "Riverside glass", "Foundry arches", "Railway truss", "Civic colonnade", "Southbank lattice", "Garden bowl"],
+    major: ["Dockside steel", "Riverside glass", "Southbank lattice", "Foundry arches", "Civic colonnade", "Garden bowl"],
+  };
+  const eligible = STADIUM_IDENTITIES.filter((identity) => architectures[stature].includes(identity.architecture));
+  return eligible[stableSeed(`${clubId}:stadium-identity`) % eligible.length];
+}
+
+function generatedGroundOpeningYear(clubId: string, stature: GeneratedGroundStature) {
+  const yearRange: Record<GeneratedGroundStature, [number, number]> = {
+    community: [1948, 1966],
+    local: [1958, 1981],
+    regional: [1970, 1999],
+    established: [1985, 2013],
+    major: [1998, 2025],
+  };
+  const [first, last] = yearRange[stature];
+  return first + stableSeed(`${clubId}:stadium-opening`) % (last - first + 1);
+}
+
+const STADIUM_NAME_ENDINGS = ["Park", "Ground", "Lane", "End", "Field", "Athletic Ground", "Sports Ground", "Memorial Ground", "Terrace", "Green", "Meadow", "Bowl", "Stadium", "Oval", "Pavilion", "Recreation Ground", "Heights", "Arena"];
+
+function generatedGroundName(club: Pick<Club, "id" | "city">, usedNames: Set<string>) {
+  const firstEnding = stableSeed(`${club.id}:stadium-name`) % STADIUM_NAME_ENDINGS.length;
+  for (let offset = 0; offset < STADIUM_NAME_ENDINGS.length; offset += 1) {
+    const name = `${club.city} ${STADIUM_NAME_ENDINGS[(firstEnding + offset) % STADIUM_NAME_ENDINGS.length]}`;
+    if (usedNames.has(name)) continue;
+    usedNames.add(name);
+    return name;
+  }
+  const fallback = `${club.city} ${club.id} Ground`;
+  usedNames.add(fallback);
+  return fallback;
+}
 
 const NATIONALITIES = WORLD_PLAYER_COUNTRIES;
 const NATIONALITY_CONTINENT = new Map(WORLD_COUNTRIES.map(({ country, continent }) => [country, continent]));
@@ -4027,6 +4078,7 @@ export function createCareer(manager: string, chosenClubId: string): Career {
     .map((club, index) => [club.short, index + 1]));
   const clubIds = careerSeeds.map((club) => club.short);
   const chosenIndex = Math.max(0, clubIds.indexOf(chosenClubId));
+  const usedStadiumNames = new Set<string>();
   const clubs: Club[] = careerSeeds.map((club, index) => {
     const clubName = cleanClubDisplayName(club.name, club.short, club.city);
     const league = leagueDefinition(club.leagueId);
@@ -4034,14 +4086,29 @@ export function createCareer(manager: string, chosenClubId: string): Career {
     const reputationScale = Math.max(0.72, Math.min(1.38, 0.58 + club.reputation / 125));
     const weeklyBudget = Math.round(economy.weeklyWageBudget * reputationScale / 10_000) * 10_000;
     const initialCapacity = club.capacity;
-    const identity = STADIUM_IDENTITIES[index % STADIUM_IDENTITIES.length];
-    const maximumDefaultTiers = initialCapacity < 8_000 ? 1 : initialCapacity < 25_000 ? 2 : initialCapacity < 45_000 ? 3 : 4;
-    const standTiers = Object.fromEntries(Object.entries(identity.tiers).map(([side, tier]) => [side, Math.min(maximumDefaultTiers, tier)])) as StandTiers;
+    const groundStature = generatedGroundStature(initialCapacity, club.reputation, league.tier);
+    const groundSeed = stableSeed(`${club.short}:stadium-standard`);
+    const identity = generatedGroundIdentity(club.short, groundStature);
+    const capacityTierLimit = initialCapacity < 8_000 ? 1 : initialCapacity < 25_000 ? 2 : initialCapacity < 45_000 ? 3 : 4;
+    const maximumDefaultTiers = groundStature === "community" ? Math.min(1, capacityTierLimit) : capacityTierLimit;
+    const minimumTierForStature = groundStature === "major" && initialCapacity >= 35_000 ? 2 : groundStature === "established" && initialCapacity >= 25_000 ? 2 : 1;
+    const standTiers = Object.fromEntries(Object.entries(identity.tiers).map(([side, tier]) => [side, Math.min(maximumDefaultTiers, Math.max(minimumTierForStature, tier))])) as StandTiers;
     const story = makeClubStory({ ...club, name: clubName }, index);
     const personnel = createClubPersonnel(club.short, clubName, staffStartIndexForClub(club.short));
-    const stadiumName = index < STADIUM_IDENTITIES.length ? identity.name : `${club.city} ${["Park", "Ground", "Lane", "Stadium", "Field", "End"][index % 6]}`;
+    const stadiumName = generatedGroundName({ id: club.short, city: club.city }, usedStadiumNames);
     const standDesigns = defaultStandDesigns(identity.architecture, club.short);
-    const boxes = Math.max(2, Math.round(club.reputation / 5));
+    const boxes = groundStature === "community" ? 0 : Math.max(2, Math.round(club.reputation / 5));
+    const groundStandard = {
+      community: { floodlights: 1 + groundSeed % 2, pitchQuality: 1 + (groundSeed >>> 1) % 2, drainage: 35 + (groundSeed >>> 2) % 18, pitchCondition: 61 + (groundSeed >>> 4) % 22, groundskeepingLevel: (groundSeed >>> 6) % 2, concourseLevel: (groundSeed >>> 7) % 2, scoreboardLevel: (groundSeed >>> 8) % 2, securityLevel: (groundSeed >>> 9) % 2 },
+      local: { floodlights: 1 + groundSeed % 2, pitchQuality: 2, drainage: 43 + (groundSeed >>> 2) % 18, pitchCondition: 66 + (groundSeed >>> 4) % 23, groundskeepingLevel: 1, concourseLevel: 1, scoreboardLevel: 1, securityLevel: 1 },
+      regional: { floodlights: 2, pitchQuality: 2 + (groundSeed >>> 1) % 2, drainage: 51 + (groundSeed >>> 2) % 18, pitchCondition: 70 + (groundSeed >>> 4) % 20, groundskeepingLevel: 1, concourseLevel: 1, scoreboardLevel: 1, securityLevel: 1 },
+      established: { floodlights: 2 + (groundSeed % 4 === 0 ? 1 : 0), pitchQuality: 3, drainage: 62 + (groundSeed >>> 2) % 18, pitchCondition: 75 + (groundSeed >>> 4) % 19, groundskeepingLevel: 1 + (groundSeed % 3 === 0 ? 1 : 0), concourseLevel: 1 + (groundSeed % 4 === 0 ? 1 : 0), scoreboardLevel: 1 + (groundSeed % 3 === 0 ? 1 : 0), securityLevel: 1 + (groundSeed % 5 === 0 ? 1 : 0) },
+      major: { floodlights: 3 + groundSeed % 2, pitchQuality: 3 + (groundSeed >>> 1) % 2, drainage: 72 + (groundSeed >>> 2) % 15, pitchCondition: 83 + (groundSeed >>> 4) % 17, groundskeepingLevel: 2 + (groundSeed % 3 === 0 ? 1 : 0), concourseLevel: 2 + (groundSeed % 3 === 0 ? 1 : 0), scoreboardLevel: 2 + (groundSeed % 4 === 0 ? 1 : 0), securityLevel: 2 },
+    }[groundStature];
+    const hasCarPark = groundStature !== "community" && (groundStature !== "local" || groundSeed % 3 !== 0);
+    const hasSuperstore = ["regional", "established", "major"].includes(groundStature) && groundSeed % 5 !== 0;
+    const hasRestaurant = ["established", "major"].includes(groundStature) && groundSeed % 3 === 0;
+    const hasHotel = groundStature === "major" && groundSeed % 3 === 1;
     return {
       id: club.short,
       name: clubName,
@@ -4060,6 +4127,7 @@ export function createCareer(manager: string, chosenClubId: string): Career {
       targetPosition: Math.max(1, Math.min(league.clubs, Math.round(league.clubs * (club.reputation >= 70 ? 0.28 : club.reputation >= 50 ? 0.5 : 0.57)))),
       stadium: {
         name: stadiumName,
+        openedYear: generatedGroundOpeningYear(club.short, groundStature),
         capacity: initialCapacity,
         tiers: Math.max(...Object.values(standTiers)),
         standing: initialCapacity < 15000,
@@ -4067,13 +4135,13 @@ export function createCareer(manager: string, chosenClubId: string): Career {
         corners: Object.values(identity.corners).every(Boolean),
         seats: initialCapacity > 12000,
         boxes,
-        floodlights: 2,
-        pitchQuality: 3,
-        drainage: 55,
-        carPark: index < 5,
-        superstore: index < 3,
-        restaurant: index < 2,
-        hotel: false,
+        floodlights: groundStandard.floodlights,
+        pitchQuality: groundStandard.pitchQuality,
+        drainage: groundStandard.drainage,
+        carPark: hasCarPark,
+        superstore: hasSuperstore,
+        restaurant: hasRestaurant,
+        hotel: hasHotel,
         standTiers,
         standDesigns,
         standFacades: defaultStandFacades(standDesigns),
@@ -4085,12 +4153,12 @@ export function createCareer(manager: string, chosenClubId: string): Career {
         cornerStands: identity.corners,
         underfloorHeating: false,
         pitchSurface: "Natural grass",
-        pitchCondition: 82,
-        groundskeepingLevel: 1,
-        carParkLevel: index < 5 ? 1 : 0,
-        superstoreLevel: index < 3 ? 1 : 0,
-        restaurantLevel: index < 2 ? 1 : 0,
-        hotelLevel: 0,
+        pitchCondition: groundStandard.pitchCondition,
+        groundskeepingLevel: groundStandard.groundskeepingLevel,
+        carParkLevel: hasCarPark ? 1 : 0,
+        superstoreLevel: hasSuperstore ? 1 : 0,
+        restaurantLevel: hasRestaurant ? 1 : 0,
+        hotelLevel: hasHotel ? 1 : 0,
         trainingCentreLevel: 0,
         trainingPitchesLevel: 0,
         academyCampusLevel: 0,
@@ -4098,10 +4166,10 @@ export function createCareer(manager: string, chosenClubId: string): Career {
         fanZoneLevel: 0,
         museumLevel: 0,
         transportHubLevel: 0,
-        concourseLevel: 1,
-        scoreboardLevel: 1,
-        ledBoardsLevel: 0,
-        securityLevel: 1,
+        concourseLevel: groundStandard.concourseLevel,
+        scoreboardLevel: groundStandard.scoreboardLevel,
+        ledBoardsLevel: groundStature === "major" && groundSeed % 4 === 0 ? 1 : 0,
+        securityLevel: groundStandard.securityLevel,
         architecture: identity.architecture,
         siteSetting: getStadiumSiteSetting(club.short, club.city, club.region, club.country ?? "England"),
         acquiredLand: [],
@@ -4801,6 +4869,7 @@ export function normalizeCareer(career: Career): Career {
     const stadium = club.stadium;
     const baseTiers = Math.max(1, Math.min(4, stadium.tiers || 1));
     stadium.architecture ??= STADIUM_IDENTITIES[next.clubs.findIndex((item) => item.id === club.id)]?.architecture ?? "Civic colonnade";
+    stadium.openedYear ??= generatedGroundOpeningYear(club.id, generatedGroundStature(stadium.capacity, club.reputation, leagueDefinition(club.leagueId).tier));
     stadium.siteSetting ??= getStadiumSiteSetting(club.id, club.city, club.region, club.country ?? "England");
     stadium.acquiredLand = [...new Set((stadium.acquiredLand ?? []).filter((side): side is StadiumLandSide => STADIUM_LAND_SIDES.some((candidate) => candidate.id === side)))];
     stadium.standTiers ??= { north: baseTiers, east: baseTiers, south: baseTiers, west: baseTiers };
