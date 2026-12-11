@@ -15338,6 +15338,7 @@ body { background: #07111e; }
 }
 
 /* Thin, readable squad rows; detailed controls expand only for the chosen player. */
+.compact-theme .squad-roster-scroll-hint { display: none; }
 .compact-theme .squad-roster-table-wrap {
   width: 100%;
   min-width: 0;
@@ -16833,3 +16834,54 @@ body { background: #07111e; }
   border: 0 !important;
 }
 .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-table tbody tr { height: 36px !important; }
+
+/* Make the wide roster practical on touch screens without hiding any columns. */
+@media (max-width: 760px) {
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-scroll-hint {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: -2px 0 0;
+    color: #aebdca;
+    font-size: 10px;
+  }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-scroll-hint span {
+    color: #e2c45b;
+    font-size: 15px;
+    line-height: 1;
+  }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-table-wrap {
+    overscroll-behavior-inline: contain;
+    touch-action: pan-x pan-y;
+  }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-table thead th:first-child,
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-table tbody td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 4;
+  }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-table thead th:nth-child(2),
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-table tbody td:nth-child(2) {
+    position: sticky;
+    left: 38px;
+    z-index: 3;
+    box-shadow: 5px 0 8px rgb(5 12 20 / 28%);
+  }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-table thead th:first-child,
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-table thead th:nth-child(2) {
+    background: #142235;
+  }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-table tbody tr td:first-child,
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-table tbody tr td:nth-child(2) {
+    background: #0d1825;
+  }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-table tbody tr:nth-child(even) td:first-child,
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-table tbody tr:nth-child(even) td:nth-child(2) {
+    background: #111e2b;
+  }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-table tbody tr:hover td:first-child,
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs) .squad-roster-table tbody tr:hover td:nth-child(2) {
+    background: #192b3d;
+  }
+}
