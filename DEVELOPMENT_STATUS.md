@@ -1306,3 +1306,9 @@ Verification: `pnpm typecheck`, isolated production `pnpm build` using `.next-re
 The first deployment review found that Finances had a route but no visible sidebar group, which hid the account and compliance pages during a normal career. Added the Finance group to the primary navigation. The overview's ordinal formatter now handles positions such as 21st correctly.
 
 Verification: `pnpm typecheck`, isolated production `pnpm build` using `.nfx`, and CRLF-aware `git diff --check` passed. No test suite was run. Financial calibration and mobile Finance review remain open.
+
+## 11 December continuation — readable staff development workspace
+
+Reworked the Professional Development course catalogue to use readable text sizes, flexible course cards and a natural page flow instead of fixed-height dashboard rows. Phone layouts now show one course per row and retain the participant, qualification, eligibility and course-history details. Existing course nomination and board approval behavior is unchanged.
+
+Verification: `pnpm typecheck`, isolated production `pnpm build` using `.nfx-p14`, and CRLF-aware `git diff --check` passed. No test suite was run. Responsive deployment review remains open.

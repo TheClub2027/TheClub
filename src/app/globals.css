@@ -7354,6 +7354,75 @@ html, body { height: auto; min-height: 100%; overflow-x: hidden; overflow-y: aut
   .staff-course-history > article small { grid-column:1 / -1; }
 }
 
+/* Staff education is a content page, not a fixed-height dashboard. Keep the
+   course descriptions, eligibility reasons and outcomes readable on laptops
+   and let the page grow naturally on phones. */
+.compact-theme .content-area > .people-workspace-panel.people-workspace-development {
+  flex: 0 0 auto;
+  min-height: min-content;
+  overflow: visible;
+}
+.compact-theme .people-workspace-development > .staff-development-workspace {
+  display: grid;
+  grid-template-rows: auto;
+  align-content: start;
+  gap: 14px;
+  min-height: min-content;
+  padding: clamp(12px,1.2vw,18px);
+  overflow: visible;
+}
+.compact-theme .staff-development-workspace .people-section-heading { align-items: flex-start; gap: 10px; margin-bottom: 0; }
+.compact-theme .staff-development-workspace .people-section-heading h2 { font-size: clamp(18px,1.5vw,23px); }
+.compact-theme .staff-development-workspace .people-section-heading > span { font-size: 12px; line-height: 1.45; }
+.compact-theme .staff-development-intro { grid-template-columns: minmax(0,1fr) minmax(260px,.55fr); gap: 16px; }
+.compact-theme .staff-development-intro p { font-size: 14px; line-height: 1.55; }
+.compact-theme .staff-development-intro label { gap: 6px; font-size: 10px; }
+.compact-theme .staff-development-intro select { min-height: 42px; padding: 8px 11px; font-size: 13px; }
+.compact-theme .staff-course-consent { min-height: 40px; padding: 9px 11px; font-size: 12px; }
+.compact-theme .staff-development-profile { grid-template-columns: 44px minmax(0,1fr) auto auto; gap: 12px; padding: 11px 13px; }
+.compact-theme .staff-development-profile .people-person-avatar { width: 42px; height: 42px; }
+.compact-theme .staff-development-profile > div:nth-child(2) { gap: 4px; }
+.compact-theme .staff-development-profile > div:nth-child(2) span { font-size: 12px; line-height: 1.4; }
+.compact-theme .staff-development-profile > div:nth-child(n+3) { min-width: 100px; }
+.compact-theme .staff-development-profile > div:nth-child(n+3) b { font-size: 16px; }
+.compact-theme .staff-development-profile > div:nth-child(n+3) small { font-size: 9px; }
+.compact-theme .staff-qualification-strip { gap: 8px; }
+.compact-theme .staff-qualification-strip > span:first-child { font-size: 10px; }
+.compact-theme .staff-qualification-chip { gap: 3px; padding: 7px 9px; font-size: 11px; }
+.compact-theme .staff-qualification-chip small { font-size: 9px; }
+.compact-theme .staff-qualification-empty { font-size: 11px; }
+.compact-theme .staff-course-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,285px),1fr)); align-content: start; gap: 10px; min-height: min-content; overflow: visible; }
+.compact-theme .staff-course-card { gap: 9px; padding: 13px; border-radius: 9px; }
+.compact-theme .staff-course-card-top { gap: 10px; font-size: 10px; }
+.compact-theme .staff-course-card h3 { font-size: 16px; line-height: 1.3; }
+.compact-theme .staff-course-card p { min-height: 44px; font-size: 13px; line-height: 1.5; }
+.compact-theme .staff-course-outcome { gap: 4px; padding: 9px; }
+.compact-theme .staff-course-outcome span { font-size: 9px; }
+.compact-theme .staff-course-outcome strong { font-size: 12px; line-height: 1.4; }
+.compact-theme .staff-course-outcome small { font-size: 10px; line-height: 1.4; }
+.compact-theme .staff-course-card .button { min-height: 34px; padding: 7px 10px; font-size: 11px; }
+.compact-theme .staff-course-history { gap: 8px; min-height: min-content; overflow: visible; }
+.compact-theme .staff-course-history .people-section-heading h3 { font-size: 16px; }
+.compact-theme .staff-course-history .people-section-heading > span { font-size: 11px; }
+.compact-theme .staff-course-history > article { grid-template-columns:minmax(140px,.7fr) minmax(115px,.55fr) minmax(0,1fr); gap: 9px; padding: 9px 11px; }
+.compact-theme .staff-course-history > article strong { font-size: 12px; }
+.compact-theme .staff-course-history > article span,.compact-theme .staff-course-history > article small { font-size: 10px; line-height: 1.4; }
+.compact-theme .staff-course-status { font-size: 10px; }
+
+@media (max-width:760px) {
+  .compact-theme .content-area > .people-workspace-panel.people-workspace-development { display: block; }
+  .compact-theme .people-workspace-development > .staff-development-workspace { gap: 13px; padding: 12px; }
+  .compact-theme .staff-development-intro { grid-template-columns: minmax(0,1fr); }
+  .compact-theme .staff-development-profile { grid-template-columns: 38px minmax(0,1fr) auto; gap: 9px; }
+  .compact-theme .staff-development-profile .people-person-avatar { width: 36px; height: 36px; }
+  .compact-theme .staff-development-profile > div:nth-child(n+3) { min-width: 0; }
+  .compact-theme .staff-development-profile > div:last-child { display: none; }
+  .compact-theme .staff-course-grid { grid-template-columns: minmax(0,1fr); }
+  .compact-theme .staff-course-card p { min-height: 0; }
+  .compact-theme .staff-course-history > article { grid-template-columns:minmax(0,1fr) auto; }
+  .compact-theme .staff-course-history > article small { grid-column: 1 / -1; }
+}
+
 
 /* Keep the club kit artwork visible above the fold on short laptop/browser viewports. */
 @media (max-height: 700px) {
