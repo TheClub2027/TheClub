@@ -339,9 +339,14 @@ export function stepLiveSimulation(
       const source = players.find((player) => player.id === action.playerId);
       if (carrier && source) {
         const speed = Math.hypot(carrier.vx, carrier.vz);
-        const directionX = speed > 0.1 ? carrier.vx / speed : source.attacksRight ? 1 : -1;
-        const directionZ = speed > 0.1 ? carrier.vz / speed : 0;
-        ballTarget = { x: carrier.x + directionX * 0.48, z: carrier.z + directionZ * 0.48 };
+        // A carry can begin from a standing touch, so the player's attacking
+        // direction is not always the direction of the dribble (for example,
+        // when they turn back or move across the pitch). Use the planned run
+        // until the body has built enough speed for its live velocity to lead.
+        const directionLength = pathLength > 0.01 ? pathLength : 1;
+        const directionX = speed > 0.7 ? carrier.vx / speed : pathX / directionLength;
+        const directionZ = speed > 0.7 ? carrier.vz / speed : pathZ / directionLength;
+        ballTarget = { x: carrier.x + directionX * 0.4, z: carrier.z + directionZ * 0.4 };
         possessionPlayerId = source.id;
         possessionClubId = source.clubId;
       }
@@ -385,6 +390,29 @@ export function stepLiveSimulation(
       if ((action.type === "pass" || isKickoff || isRestart) && progress >= 0.92 && action.targetPlayerId) {
         possessionPlayerId = action.targetPlayerId;
         possessionClubId = action.clubId;
+      }
+
+      // Keep open-play touches joined to the player who is about to play them.
+      // Previously a pass or shot animation could wind up several metres from
+      // the ball because the ball waited at the planned action origin while
+      // the player was still moving into position. The ball now settles at
+      // the taker's feet during the run-up and leaves only at the contact beat.
+      const isGroundedTouch = action.type === "pass" || action.type === "shot" || isKickoff
+        || action.type === "corner" || action.type === "throw-in" || action.type === "free-kick";
+      if (isGroundedTouch && progress < LIVE_ACTION_RELEASE_PROGRESS) {
+        const taker = nextPlayers[action.playerId];
+        // The run-up and leg swing must not move the ball before contact.
+        // Earlier, anchoring it to the taker's moving foot made it drift on
+        // kick-off and gave every pass a small, visible pre-strike roll.
+        // Hold it at the saved action start and award control only once the
+        // taker is actually close enough to play it.
+        ballTarget = actionStart;
+        ballHeight = 0.34;
+        ballMaxSpeed = 0;
+        if (taker && Math.hypot(taker.x - actionStart.x, taker.z - actionStart.z) <= 1.25) {
+          possessionPlayerId = taker.id;
+          possessionClubId = taker.clubId;
+        }
       }
     }
   }
@@ -444,7 +472,15 @@ export function stepLiveSimulation(
   const ballAcceleration = 92 * dt;
   const ballVx = approachVelocity(state.ball.vx, ballDesired.x, ballAcceleration);
   const ballVz = approachVelocity(state.ball.vz, ballDesired.z, ballAcceleration);
-  const ball = {
+  const waitingForContact = Boolean(action && action.type !== "carry" && progress < LIVE_ACTION_RELEASE_PROGRESS);
+  const ball = waitingForContact ? {
+    x: ballTarget.x,
+    y: ballHeight,
+    z: ballTarget.z,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+  } : {
     x: clamp(state.ball.x + ballVx * dt, -52.3, 52.3),
     y: ballHeight,
     z: clamp(state.ball.z + ballVz * dt, -33.7, 33.7),
@@ -457,6 +493,8 @@ export function stepLiveSimulation(
     players: nextPlayers,
     ball,
     activeActionId: action?.id ?? null,
+    // Preserve the original grounded touch point during the run-up so the
+    // ball starts its pass or shot from the same place the manager saw it.
     actionStart,
     possessionPlayerId,
     possessionClubId,

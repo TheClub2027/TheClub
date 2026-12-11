@@ -234,14 +234,27 @@ test("an intercepted pass reaches the defender who wins possession", () => {
   assert.ok(distanceToFoot < 1.2, `the intercepted ball is ${distanceToFoot.toFixed(2)} metres from the defender's feet`);
 });
 
-test("passes wait at the taker's foot until the animated strike, then release toward the receiver", () => {
+test("passes stay at the start point until contact, then release toward the receiver", () => {
   const players = makePlayers();
   let state = createLiveSimulationState(players, { x: passAction.x, y: passAction.y });
+  state.ball.vx = 3.5;
+  state.ball.vz = -1.2;
   const startingBall = { ...state.ball };
   state = stepLiveSimulation(state, players, passAction, 0.24, 0.05);
-  assert.deepEqual(state.ball, startingBall, "the ball should not move before the wind-up reaches contact");
+  assert.deepEqual(
+    { x: state.ball.x, y: state.ball.y, z: state.ball.z },
+    { x: startingBall.x, y: startingBall.y, z: startingBall.z },
+    "the ball should not move before the wind-up reaches contact",
+  );
+  assert.equal(state.ball.vx, 0, "the taker settles any remaining ball momentum before striking");
+  assert.equal(state.ball.vz, 0);
+  assert.equal(state.possessionPlayerId, null, "a distant taker should not claim control before reaching the ball");
   state = stepLiveSimulation(state, players, passAction, 0.31, 0.05);
-  assert.deepEqual(state.ball, startingBall, "the ball stays at the taker's feet as the leg swings through");
+  assert.deepEqual(
+    { x: state.ball.x, y: state.ball.y, z: state.ball.z },
+    { x: startingBall.x, y: startingBall.y, z: startingBall.z },
+    "the ball stays at the start point as the leg swings through",
+  );
   state = stepLiveSimulation(state, players, passAction, 0.42, 0.05);
   assert.ok(state.ball.vx > 0, "the ball accelerates toward the receiver after contact");
 });

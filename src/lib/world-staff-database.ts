@@ -28,6 +28,18 @@ export type StaffProfessionalQualification = {
   completedDate: string;
   attempt: number;
 };
+export type StaffAttributes = {
+  coaching: number;
+  tacticalKnowledge: number;
+  manManagement: number;
+  judgingAbility: number;
+  judgingPotential: number;
+  fitness: number;
+  physiotherapy: number;
+  scouting: number;
+  negotiation: number;
+  youthDevelopment: number;
+};
 export type StaffMember = {
   id: string;
   formerPlayerId?: string;
@@ -46,6 +58,7 @@ export type StaffMember = {
   /** Kept on the save once a career decision affects this person's morale. */
   morale?: number;
   focus: string;
+  attributes?: StaffAttributes;
   professionalQualifications?: StaffProfessionalQualification[];
   clubId: string | null;
   clubName: string | null;
@@ -85,6 +98,17 @@ function makeWorldStaff(index: number): StaffMember {
   const seniorityPay = role === "Chairperson" ? 1_150 : role === "Sporting Director" || role === "Finance Director" ? 690 : role === "Head Scout" || role === "Academy Director" ? 340 : 210;
   const reputation = employed ? seed!.reputation : 24 + ((index * 23 + 11) % 68);
   const wage = Math.round((180 + ability * 6.2 + reputation * 4.8 + seniorityPay) / 50) * 50;
+  const specialist: Partial<Record<StaffRole, keyof StaffAttributes>> = {
+    "First-Team Manager": "tacticalKnowledge", "Assistant Manager": "manManagement", "First-Team Coach": "coaching",
+    "Goalkeeping Coach": "coaching", "Fitness Coach": "fitness", "Head Physio": "physiotherapy",
+    "Head Scout": "scouting", "Academy Director": "youthDevelopment", Chairperson: "negotiation",
+    "Sporting Director": "judgingAbility", "Finance Director": "negotiation", "Supporter Director": "manManagement",
+  };
+  const attributeKeys: (keyof StaffAttributes)[] = ["coaching", "tacticalKnowledge", "manManagement", "judgingAbility", "judgingPotential", "fitness", "physiotherapy", "scouting", "negotiation", "youthDevelopment"];
+  const attributes = Object.fromEntries(attributeKeys.map((key, position) => {
+    const variation = ((index * (position * 2 + 7) + position * 13) % 25) - 12;
+    return [key, Math.max(15, Math.min(99, ability + variation + (specialist[role] === key ? 10 : 0)))];
+  })) as StaffAttributes;
   return {
     id: `staff-${String(index).padStart(5, "0")}`,
     name: `${FIRST_NAMES[(index * 13 + 7) % FIRST_NAMES.length]} ${LAST_NAMES[(index * 31 + Math.floor(index / FIRST_NAMES.length) * 7) % LAST_NAMES.length]}`,
@@ -96,6 +120,7 @@ function makeWorldStaff(index: number): StaffMember {
     ability,
     wage,
     focus: FOCUSES[role][(index * 7 + roleIndex) % FOCUSES[role].length],
+    attributes,
     clubId: employed ? seed!.short : null,
     clubName: employed ? seed!.name : null,
   };

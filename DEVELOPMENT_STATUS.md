@@ -1,5 +1,17 @@
 # The Club — Development Status
 
+## 11 December continuation — roster, recruitment and kit usability
+
+Added ascending/descending squad sorting for ability, potential, value, age, position, morale and name; alphabetized the new-career country selector; added a world staff database with role attributes, profile and appointment action; tightened the tactics toolbar; expanded player recruitment filters for role, age, club, country, league, market status, ability, potential and value; and made academy pathway details progressive. The kit studio now separates socks from the shorts hem, increases pattern visibility and gives the back number more room. Mobile layout rules cover the same tools.
+
+Verification: `pnpm typecheck`, `pnpm build`, and all 16 focused live-match simulation tests pass. Browser review across desktop and phone is still required before calling the visual work accepted.
+
+## 11 December continuation — ball strike and restart timing
+
+The ball now stays at the saved touch point through the pass, shot and restart run-up, and only begins travelling after the player's contact beat. A player who is still approaching from outside playing distance is not shown as already controlling the ball. This removes the pre-strike drift seen in the simulation checks and keeps kick-off setup in place until the first touch.
+
+Verification: all 16 focused live-match simulation tests pass, including kickoff shape, pre-contact ball stability, pass reception, interception, tactical press, defensive-line shape and goalkeeper saves. `pnpm typecheck` passes. Browser review, full-suite completion, visual match acceptance and mobile gameplay review remain open.
+
 ## 10 December continuation — ball-side decisions and long-ball intent
 
 When a live passage inherits the ball from the previous play, its first carrier is now the nearest available outfield player instead of a random player from a role group. Lofted long passes now require a direct-play, switch-play or counter-attack instruction, so ordinary circulation stays low rather than receiving a random aerial arc. This improves how actions connect; it is still a highlight-driven simulation, not continuous player-level AI.
