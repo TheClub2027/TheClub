@@ -1312,3 +1312,9 @@ Verification: `pnpm typecheck`, isolated production `pnpm build` using `.nfx`, a
 Reworked the Professional Development course catalogue to use readable text sizes, flexible course cards and a natural page flow instead of fixed-height dashboard rows. Phone layouts now show one course per row and retain the participant, qualification, eligibility and course-history details. Existing course nomination and board approval behavior is unchanged.
 
 Verification: `pnpm typecheck`, isolated production `pnpm build` using `.nfx-p14`, and CRLF-aware `git diff --check` passed. The deployed course page was reviewed at phone width; the cards and course record remain in normal page flow. No test suite was run. Desktop review and end-to-end course acceptance remain open.
+
+## 11 December continuation — financial regulation history and sanction regression
+
+Finance now lists completed season reviews with the squad-cost ratio, operating result and review outcome. The review history adapts to phone width. Added a focused regression that drives a repeat squad-cost breach through season rollover, checks the recorded breach, verifies the six-point next-season deduction and embargo, and confirms that the registration gate blocks a signing. This strengthens the financial-rule slice; broader competition-registration rules and calibration still need work.
+
+Verification: the focused financial-sanction regression passed (1 passed, 0 failed); `pnpm typecheck` passed; an isolated production `pnpm build` using `.nfx-p09` passed. CRLF-aware `git diff --check` passed. Browser acceptance of the Finance history and full regulation calibration remain open.

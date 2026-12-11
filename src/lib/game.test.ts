@@ -146,6 +146,7 @@ import {
   getLeagueSeasonHistory,
   getClubSeasonDocumentary,
   getClub,
+  getFinancialComplianceReport,
   getReadableClubLabel,
   getClubMatchStrength,
   getQuickMatchInputs,
@@ -172,6 +173,7 @@ import {
   getSecondHalfDirectiveEffects,
   getSecondHalfMatchupPowers,
   getTable,
+  hasActiveFinancialRegistrationEmbargo,
   getTransferRumours,
   getUserPlayers,
   getPlayerTrainingSummary,
@@ -2144,6 +2146,41 @@ test("club finances reflect the large gap between the top flight and the bottom 
   const richestClub = [...career.clubs].sort((first, second) => second.wageBudget - first.wageBudget)[0];
   assert.ok(richestClub.wageBudget > lowerLeagueClub.wageBudget * 15);
   assert.ok(richestClub.balance > lowerLeagueClub.balance * 75);
+});
+
+test("financial rules record repeat breaches and enforce the next-season points deduction and registration embargo", () => {
+  const career = createCareer("Morgan Lee", "ASH118");
+  const club = getClub(career);
+  club.financialSeasonReviews = [{
+    season: career.season - 1,
+    footballIncome: 1_000_000,
+    squadCosts: 1_500_000,
+    operatingResult: 0,
+    squadCostRatio: 1.5,
+    squadCostLimit: 0.8,
+    rollingLoss: 0,
+    lossAllowance: 250_000,
+    outcome: "Breach",
+  }];
+  for (const player of career.players.filter((item) => item.clubId === club.id)) player.wage = 500_000;
+
+  const report = getFinancialComplianceReport(career, club.id);
+  assert.equal(report.status, "Breach", "the current squad-cost ratio should flag a breach before the review");
+
+  career.round = getSeasonWeekCount(career) + 1;
+  const nextSeason = beginNextSeason(career);
+  const reviewedClub = getClub(nextSeason, club.id);
+  const seasonReview = reviewedClub.financialSeasonReviews?.find((review) => review.season === career.season);
+
+  assert.equal(seasonReview?.outcome, "Breach", "the season close stores the result for later reviews");
+  assert.equal(reviewedClub.financialSanction?.season, nextSeason.season);
+  assert.equal(reviewedClub.financialSanction?.pointsDeducted, 6);
+  assert.match(reviewedClub.financialSanction?.reason ?? "", /consecutive seasons/);
+  assert.equal(hasActiveFinancialRegistrationEmbargo(nextSeason, club.id), true);
+  assert.equal(getTable(nextSeason, club.leagueId).find((row) => row.clubId === club.id)?.points, -6);
+  const otherClubPlayer = career.players.find((player) => player.clubId !== club.id);
+  assert.ok(otherClubPlayer);
+  assert.equal(buyPlayer(nextSeason, otherClubPlayer.id, 0), nextSeason, "the active registration embargo blocks a transfer registration");
 });
 
 test("Premier League ownership funds create a near-£2bn top-six summer market", () => {

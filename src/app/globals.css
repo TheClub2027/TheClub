@@ -14521,6 +14521,20 @@ body { color: #eef2f5 !important; background: #080f19 !important; }
 .finance-sustainability-foot > span { display: flex; align-items: center; gap: 5px; flex: 0 0 auto; color: #d6c65f; font-size: 9px; font-weight: 700; }
 .finance-sustainability-foot p { margin: 0; color: #9aaebc; font-size: 9px; line-height: 1.5; }
 
+.financial-review-history { display: grid; grid-template-columns: minmax(140px,.55fr) minmax(0,1.45fr); align-items: start; gap: 12px; margin-top: 12px; padding-top: 11px; border-top: 1px solid rgba(153,177,194,.16); }
+.financial-review-history > div:first-child { display: grid; gap: 4px; }
+.financial-review-history > div:first-child > strong { color: #e2e9ec; font-size: 11px; }
+.financial-review-table-wrap { min-width: 0; overflow-x: auto; }
+.financial-review-table-wrap table { width: 100%; border-collapse: collapse; font-size: 9px; text-align: left; }
+.financial-review-table-wrap th, .financial-review-table-wrap td { padding: 6px 8px; border-bottom: 1px solid rgba(153,177,194,.11); white-space: nowrap; }
+.financial-review-table-wrap thead th { color: #96aab8; font: 8px var(--mono); letter-spacing: .05em; text-transform: uppercase; }
+.financial-review-table-wrap tbody th { color: #d8e2e6; font-weight: 650; }
+.financial-review-table-wrap td { color: #c6d2d9; }
+.financial-review-table-wrap td small { color: #91a5b3; font-size: 8px; }
+.financial-review-outcome { display: inline-flex; padding: 2px 6px; border: 1px solid #436d56; border-radius: 99px; color: #b4dfa8; background: rgba(78,131,86,.14); font-size: 8px; }
+.financial-review-outcome.outcome-at-risk { border-color: #78633b; color: #f1ca6b; background: rgba(169,126,45,.14); }
+.financial-review-outcome.outcome-breach { border-color: #80514c; color: #f1aaa0; background: rgba(159,71,62,.14); }
+.financial-review-empty { margin: 1px 0 0; color: #96aab8; font-size: 10px; line-height: 1.5; }
 .finance-detail-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-top: 12px; }
 .finance-breakdown-card { min-width: 0; padding: 12px; }
 .finance-breakdown-card > .card-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid rgba(153,177,194,.16); }
@@ -14571,6 +14585,7 @@ body { color: #eef2f5 !important; background: #080f19 !important; }
 @media (max-width: 600px) {
   .finance-sustainability { padding: 11px; }
   .finance-sustainability-heading { display: grid; }
+  .financial-review-history { grid-template-columns: minmax(0,1fr); }
   .finance-sustainability-foot { display: grid; }
   .matchday-price-grid { grid-template-columns: minmax(0,1fr); }
   .world-club-staff-list > div { align-items: flex-start; }

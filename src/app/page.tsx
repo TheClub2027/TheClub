@@ -3627,6 +3627,7 @@ function FinanceSustainabilityPanel({ career }: { career: Career }) {
   const club = getClub(career);
   const forecast = getClubFinancialForecast(career, club.id, 1)[0];
   const compliance = getFinancialComplianceReport(career, club.id);
+  const completedReviews = [...(club.financialSeasonReviews ?? [])].sort((first, second) => second.season - first.season);
   const status = compliance.sanction ? "Sanction active" : compliance.status === "Breach" ? "Projected breach" : compliance.status;
   const statusTone = compliance.status === "Compliant" && !compliance.sanction ? "stable" : "watch";
   const rollingLossLabel = compliance.rollingReviewAvailable ? MONEY(compliance.rollingLoss) : "Monitoring";
@@ -3640,6 +3641,7 @@ function FinanceSustainabilityPanel({ career }: { career: Career }) {
     </div>
     <div className="finance-sustainability-foot"><span><Shield size={14} /> Sustainability test · {compliance.leagueName}</span><p>A single projected cost breach triggers monitoring. Two consecutive season breaches or a three-season deficit above the allowance bring a six-point deduction and one-season registration embargo. Selling players, reducing payroll and improving recurring income can bring the club back inside the rules.</p></div>
     {compliance.sanction && <p className="financial-sanction-reason"><strong>Regulator’s decision:</strong> {compliance.sanction.reason}</p>}
+    <section className="financial-review-history" aria-label="Completed financial regulation reviews"><div><p className="eyebrow">COMPLETED REVIEWS</p><strong>{completedReviews.length ? `${completedReviews.length} season${completedReviews.length === 1 ? "" : "s"} recorded` : "No completed review yet"}</strong></div>{completedReviews.length ? <div className="financial-review-table-wrap"><table><thead><tr><th scope="col">Season</th><th scope="col">Squad costs</th><th scope="col">Operating result</th><th scope="col">Review</th></tr></thead><tbody>{completedReviews.map((review) => <tr key={review.season}><th scope="row">Season {review.season}</th><td>{Math.round(review.squadCostRatio * 100)}% <small>of {Math.round(review.squadCostLimit * 100)}% limit</small></td><td className={review.operatingResult < 0 ? "negative" : "positive"}>{review.operatingResult < 0 ? "−" : "+"}{MONEY(Math.abs(review.operatingResult))}</td><td><span className={`financial-review-outcome outcome-${review.outcome.toLowerCase().replaceAll(" ", "-")}`}>{review.outcome}</span></td></tr>)}</tbody></table></div> : <p className="financial-review-empty">The first review is completed at the end of the season. Current figures are forecasts until then.</p>}</section>
   </section>;
 }
 
