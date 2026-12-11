@@ -363,6 +363,8 @@ export type Player = {
   wage: number;
   value: number;
   contractYears: number;
+  transferListed?: boolean;
+  loanListed?: boolean;
   contractRole?: ContractSquadRole;
   contractTerms?: PlayerContractTerms;
   lastContractTalkSeason?: number;
@@ -860,20 +862,20 @@ export type Club = {
 export type LocalFootballPathwayEffects = { intakePlayers: number; potentialBonus: number; earlyGrowthMultiplier: number; annualCost: number; active: boolean };
 
 export function getLocalFootballProgrammeLevel(club: Club, id: LocalFootballProgrammeId) {
-  return Math.max(0, Math.min(3, Math.floor(club.localDevelopment?.[id] ?? 0)));
+  return Math.max(0, Math.min(10, Math.floor(club.localDevelopment?.[id] ?? 0)));
 }
 
 export function getLocalFootballProgrammeUpgradeCost(club: Club, id: LocalFootballProgrammeId) {
   const programme = LOCAL_FOOTBALL_PROGRAMMES.find((entry) => entry.id === id);
   if (!programme) return Number.POSITIVE_INFINITY;
   const level = getLocalFootballProgrammeLevel(club, id);
-  if (level >= 3) return Number.POSITIVE_INFINITY;
-  return Math.ceil((programme.firstCost * (1 + level * 0.82)) / 500) * 500;
+  if (level >= 10) return Number.POSITIVE_INFINITY;
+  return Math.ceil((programme.firstCost * Math.pow(1 + level * 0.34, 1.25)) / 500) * 500;
 }
 
 export function getLocalFootballProgrammeInvestmentCost(club: Club, id: LocalFootballProgrammeId, season: number) {
   const programme = LOCAL_FOOTBALL_PROGRAMMES.find((entry) => entry.id === id);
-  if (!programme || getLocalFootballProgrammeLevel(club, id) >= 3) return Number.POSITIVE_INFINITY;
+  if (!programme || getLocalFootballProgrammeLevel(club, id) >= 10) return Number.POSITIVE_INFINITY;
   const currentAnnualCost = getLocalFootballPathwayEffects(club).annualCost;
   const firstYearCost = club.localPathwaysFundedSeason === season ? programme.annualCost : currentAnnualCost + programme.annualCost;
   return getLocalFootballProgrammeUpgradeCost(club, id) + firstYearCost;
@@ -13995,7 +13997,7 @@ export function developLocalFootballProgramme(career: Career, id: LocalFootballP
   const club = getClub(next);
   const programme = LOCAL_FOOTBALL_PROGRAMMES.find((entry) => entry.id === id);
   const level = getLocalFootballProgrammeLevel(club, id);
-  if (!programme || level >= 3) return career;
+  if (!programme || level >= 10) return career;
   const totalCost = getLocalFootballProgrammeInvestmentCost(club, id, next.season);
   if (club.balance < totalCost) return career;
   club.localDevelopment ??= {};

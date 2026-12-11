@@ -5,6 +5,7 @@ import "./matchday-polish.css";
 import "./training.css";
 import "./tactics-navigation.css";
 import "./landing-visual.css";
+import "./interface-refinement.css";
 
 export const metadata: Metadata = {
   title: "The Club · Football Management",

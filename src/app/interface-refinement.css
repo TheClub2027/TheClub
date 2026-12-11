@@ -1,0 +1,241 @@
+/* Shared compact layout with readable type and natural page scrolling. */
+.app-shell.compact-theme .content-area:not(.content-area-stadium) {
+  align-content: start;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium) > * {
+  flex: 0 0 auto !important;
+  min-height: max-content !important;
+  overflow: visible !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium) :is(h1, h2, h3, h4) {
+  color: #e5ebed !important;
+  font-family: var(--sans) !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.018em;
+  line-height: 1.24;
+  text-shadow: none !important;
+  text-wrap: balance;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium) h1 { font-size: clamp(21px, 2vw, 27px); }
+.app-shell.compact-theme .content-area:not(.content-area-stadium) h2 { font-size: clamp(16px, 1.45vw, 20px); }
+.app-shell.compact-theme .content-area:not(.content-area-stadium) h3 { font-size: 14px; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium) :is(p, li, label, small, .section-detail, .muted) { color: #b9c6ce; line-height: 1.5; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium) :is(strong, b) { color: #e0e7e9; font-family: var(--sans); font-weight: 600; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium) :is(.eyebrow, .section-kicker, .panel-kicker) { color: #d4bd67 !important; font-weight: 600; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium) :is(.panel, .table-card, .news-card, .profile-panel, .academy-panel, .finance-panel, .calendar-panel, .clubhouse-panel) { min-width: 0; }
+
+/* Keep roster rows legible when the first team is selected. */
+.app-shell.compact-theme .squad-roster-table-wrap { max-width: 100%; overflow: auto; overscroll-behavior-inline: contain; }
+.app-shell.compact-theme .squad-roster-table tbody tr.in-starting-xi { color: #e6eceb; background: #263329; }
+.app-shell.compact-theme .squad-roster-table tbody tr.in-starting-xi .squad-roster-table-player-name { color: #f0f2e8 !important; }
+.app-shell.compact-theme .squad-roster-table tbody tr.in-starting-xi td { border-color: #465942; }
+.app-shell.compact-theme .squad-roster-table-player:focus-visible { outline: 2px solid #d8e78c; outline-offset: 2px; }
+
+/* The inbox keeps the selected message in view while its message list scrolls. */
+.app-shell.compact-theme .manager-inbox-page { grid-template-rows: auto auto auto minmax(0, 1fr) !important; gap: 8px !important; }
+.app-shell.compact-theme .manager-inbox-page > .section-heading { margin: 0; }
+.app-shell.compact-theme .manager-inbox-page .inbox-workspace {
+  height: clamp(390px, 64dvh, 640px) !important;
+  min-height: 390px !important;
+  grid-template-columns: minmax(280px, .92fr) minmax(300px, 1.08fr) !important;
+  align-items: stretch;
+  overflow: hidden !important;
+  border-color: #30465a;
+  background: #0e1824 !important;
+}
+.app-shell.compact-theme .manager-inbox-page .inbox-message-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.app-shell.compact-theme .manager-inbox-page .inbox-reading-pane {
+  min-height: 0;
+  overflow-y: auto;
+  justify-content: flex-start;
+  padding: clamp(14px, 1.8vw, 24px) !important;
+  border-left: 1px solid #263a4c;
+  color: #c5d0d5 !important;
+  background: linear-gradient(145deg, #142231, #101a27 72%) !important;
+}
+.app-shell.compact-theme .manager-inbox-page .inbox-reading-pane > h2 { margin-top: 10px; color: #e6ecee !important; }
+.app-shell.compact-theme .manager-inbox-page .inbox-message-body { color: #bdc9d0 !important; font-size: 12px; line-height: 1.65; }
+.app-shell.compact-theme .manager-inbox-page .inbox-route-card { margin-top: auto; }
+.app-shell.compact-theme .manager-inbox-page .inbox-message-copy > span:not(.inbox-message-meta) { color: #aab7bf !important; font-size: 10px; }
+.app-shell.compact-theme .manager-inbox-page .inbox-message-copy time { color: #9aaab4 !important; }
+
+/* The latest match update reads like a score bulletin, with the crawl below. */
+.app-shell.compact-theme .livewire-featured {
+  display: grid !important;
+  grid-template-columns: auto 46px minmax(180px, 1.05fr) minmax(180px, 1fr);
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+  padding: 7px 10px !important;
+}
+.app-shell.compact-theme .livewire-featured > time { color: #c2ccd1 !important; font-variant-numeric: tabular-nums; }
+.app-shell.compact-theme .livewire-featured > strong { min-width: 0; color: #e4eaec !important; font-size: 12px !important; font-weight: 600 !important; line-height: 1.3; }
+.app-shell.compact-theme .livewire-featured > strong b { color: #f1d36f !important; font-weight: 700 !important; white-space: nowrap; }
+.app-shell.compact-theme .livewire-featured > p { min-width: 0; margin: 0 !important; color: #b9c6cd !important; font-size: 10px !important; line-height: 1.4; }
+.app-shell.compact-theme .livewire-ticker { min-width: 0; }
+.app-shell.compact-theme .livewire-ticker-item { color: #c3cdd2 !important; }
+
+/* Stadium design tools stay reachable beside the club's own ground. */
+.app-shell-stadium.compact-theme .content-area-stadium { min-height: 0 !important; overflow: auto !important; scrollbar-width: thin; }
+.app-shell-stadium.compact-theme .stadium-layout-rich,
+.app-shell-stadium.compact-theme .stadium-designer-layout { min-width: 0; }
+
+@media (max-width: 900px) {
+  .app-shell.compact-theme .manager-inbox-page .inbox-workspace { height: auto !important; min-height: 0 !important; grid-template-columns: minmax(0, 1fr) !important; overflow: visible !important; }
+  .app-shell.compact-theme .manager-inbox-page .inbox-message-list { max-height: min(38dvh, 320px); border-right: 0; border-bottom: 1px solid #30465a; }
+  .app-shell.compact-theme .manager-inbox-page .inbox-reading-pane { min-height: 250px; border-left: 0; }
+}
+
+@media (max-width: 760px) {
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) { padding: 9px 8px 20px !important; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) > * { width: 100%; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) :is(h1, h2, h3, h4) { text-wrap: pretty; }
+  .app-shell.compact-theme .section-heading { align-items: flex-start; flex-wrap: wrap; gap: 6px; }
+  .app-shell.compact-theme .section-heading h1 { font-size: 21px !important; }
+  .app-shell.compact-theme .section-detail { display: block !important; font-size: 11px; }
+  .app-shell.compact-theme .squad-roster-table { min-width: 850px; }
+  .app-shell.compact-theme .livewire-featured { grid-template-columns: auto 42px minmax(0, 1fr); gap: 5px 8px; }
+  .app-shell.compact-theme .livewire-featured > p { grid-column: 1 / -1; }
+  .app-shell-stadium.compact-theme .content-area-stadium { padding: 7px !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell.compact-theme .livewire-ticker-track.is-moving { animation: none !important; }
+}
+
+/* Squad sorting and tactic controls share a shorter, more legible toolbar. */
+.app-shell.compact-theme .squad-sort-tools {
+  display: flex;
+  align-items: end;
+  gap: 7px;
+  margin: 8px 0;
+}
+.app-shell.compact-theme .squad-sort-tools label {
+  display: grid;
+  gap: 3px;
+  color: #aebdc5;
+  font-size: 9px;
+}
+.app-shell.compact-theme .squad-sort-tools select {
+  min-width: 170px;
+  min-height: 30px;
+  padding: 4px 24px 4px 8px;
+  color: #e4ecee;
+  background: #12202b;
+  border: 1px solid #3b5364;
+  border-radius: 6px;
+}
+.app-shell.compact-theme .tactics-screen {
+  height: auto !important;
+  min-height: 0 !important;
+  grid-template-rows: auto auto !important;
+  overflow: visible !important;
+}
+.app-shell.compact-theme .tactics-toolbar {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "title formation" "tabs tabs" "save save";
+  grid-template-rows: auto auto auto !important;
+  gap: 6px 10px !important;
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 8px !important;
+}
+.app-shell.compact-theme .tactics-toolbar-title { grid-area: title; }
+.app-shell.compact-theme .tactics-toolbar-title > strong { color: #e8eff0 !important; font-size: 14px !important; font-weight: 650 !important; }
+.app-shell.compact-theme .tactics-toolbar-title > span { color: #9fb1bc !important; font-size: 8px !important; }
+.app-shell.compact-theme .tactics-formation-picker { grid-area: formation; justify-self: end; }
+.app-shell.compact-theme .tactics-navigation { grid-area: tabs; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.app-shell.compact-theme .tactics-tab-buttons { display: flex; gap: 5px; min-width: 0; flex-wrap: wrap; }
+.app-shell.compact-theme .tactics-tab-buttons button { color: #c0cbd1; font-size: 10px; }
+.app-shell.compact-theme .tactics-tab-buttons button.active { color: #172018 !important; }
+.app-shell.compact-theme .tactics-utility-picker { min-width: 150px; }
+.app-shell.compact-theme .tactics-save-actions { grid-area: save; justify-self: start; width: auto; margin: 0 !important; }
+.app-shell.compact-theme .tactics-roster-player.slot-active { color: #15201c !important; background: #d9e98d !important; border-color: #f1f6bb !important; }
+.app-shell.compact-theme .tactics-roster-player.slot-active :is(strong, span, small, b) { color: #15201c !important; }
+
+/* The recruitment desk puts filters and player rows before explanatory copy. */
+.app-shell.compact-theme .transfer-workspace > .world-database-intro {
+  min-height: 0 !important;
+  grid-template-columns: 26px minmax(0, 1fr) auto !important;
+  gap: 8px !important;
+  padding: 6px 9px !important;
+}
+.app-shell.compact-theme .transfer-workspace .database-emblem { width: 26px; height: 26px; }
+.app-shell.compact-theme .transfer-workspace .world-database-intro > div:nth-child(2) > span { margin-top: 1px; font-size: 8px; line-height: 1.25; }
+.app-shell.compact-theme .transfer-workspace .scout-file-count { min-width: 86px; }
+.app-shell.compact-theme .transfer-workspace .player-directory-filters { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; gap: 7px !important; }
+.app-shell.compact-theme .transfer-workspace .player-directory-filters label { min-width: 0; color: #9fb0b8; font-size: 8px; }
+.app-shell.compact-theme .transfer-workspace .player-directory-filters select { min-height: 30px !important; font-size: 10px !important; }
+.app-shell.compact-theme .database-market-status { display: inline-flex; width: fit-content; margin-top: 3px; padding: 2px 6px; border: 1px solid #3e5b55; border-radius: 999px; color: #b7d4c5; background: #162a27; font-size: 8px; line-height: 1.2; }
+.app-shell.compact-theme .database-market-status.status-transfer-listed { color: #f1d18a; border-color: #806a36; background: #332a18; }
+.app-shell.compact-theme .database-market-status.status-loan-listed { color: #a6d8de; border-color: #3c6973; background: #142a31; }
+.app-shell.compact-theme .database-market-status.status-expiring-contract,
+.app-shell.compact-theme .database-market-status.status-expired-contract { color: #f0b2a8; border-color: #774c48; background: #311f22; }
+.app-shell.compact-theme .transfer-workspace .transfer-value-filter-note { margin: 3px 0; color: #adbbc1; font-size: 9px; }
+
+/* Academy investment is progressive: keep detail available behind a short disclosure. */
+.app-shell.compact-theme .local-pathway-card > .pathway-description { min-height: 0; margin: 2px 0 5px; color: #9fb1a4; font-size: 8px; }
+.app-shell.compact-theme .pathway-description summary { width: fit-content; color: #a8cbb9; cursor: pointer; font-weight: 600; }
+.app-shell.compact-theme .pathway-description p { margin: 4px 0; color: #b3c0b8; font-size: 9px; line-height: 1.4; }
+.app-shell.compact-theme .pathway-level-meter { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+
+/* Staff search shows the appointment facts at a glance and opens attributes on demand. */
+.app-shell.compact-theme .staff-directory-list { grid-auto-rows: auto !important; overflow: auto !important; }
+.app-shell.compact-theme .staff-directory-row {
+  grid-template-columns: 30px minmax(190px, 1fr) 42px 48px minmax(110px, .55fr) auto auto !important;
+  gap: 8px !important;
+  min-height: 48px;
+  padding: 6px 8px !important;
+}
+.app-shell.compact-theme .staff-directory-age,
+.app-shell.compact-theme .staff-directory-ability { color: #dce6e6; font-variant-numeric: tabular-nums; text-align: center; }
+.app-shell.compact-theme .staff-directory-age { font-size: 11px; }
+.app-shell.compact-theme .staff-directory-ability { font-weight: 700; }
+.app-shell.compact-theme .staff-directory-age::after { content: " yrs"; color: #94a6ad; font-size: 8px; }
+.app-shell.compact-theme .staff-directory-ability small { display: block; color: #91a3ad; font-size: 6px; font-weight: 500; }
+.app-shell.compact-theme .staff-database-profile { margin-top: 10px; padding: 12px; border: 1px solid #375061; border-radius: 8px; background: linear-gradient(145deg, #142536, #101d29); }
+.app-shell.compact-theme .staff-database-profile-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.app-shell.compact-theme .staff-database-profile-heading h3 { margin: 3px 0; color: #e6eeef; font-size: 17px; }
+.app-shell.compact-theme .staff-database-profile-heading span,
+.app-shell.compact-theme .staff-database-profile > p { color: #b0c0c5; font-size: 10px; }
+.app-shell.compact-theme .staff-database-profile-heading > strong { color: #dbe990; font-size: 22px; text-align: right; }
+.app-shell.compact-theme .staff-database-profile-heading > strong small { display: block; color: #99a9ae; font-size: 7px; font-weight: 500; }
+.app-shell.compact-theme .staff-attribute-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
+.app-shell.compact-theme .staff-attribute-grid > div { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 3px; color: #b9c9ca; font-size: 8px; }
+.app-shell.compact-theme .staff-attribute-grid strong { color: #e1e8e6; }
+.app-shell.compact-theme .staff-attribute-grid i { grid-column: 1 / -1; height: 3px; overflow: hidden; background: #34444a; border-radius: 3px; }
+.app-shell.compact-theme .staff-attribute-grid i b { display: block; height: 100%; background: #69bda3; }
+
+/* A separate top and sock section keeps the new kit silhouette readable. */
+.app-shell.compact-theme .kit-shirt-illustration { overflow: visible; }
+.app-shell.compact-theme .kit-socks { filter: drop-shadow(0 2px 2px rgb(0 0 0 / 35%)); }
+
+@media (max-width: 1050px) {
+  .app-shell.compact-theme .transfer-workspace .player-directory-filters { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  .app-shell.compact-theme .staff-directory-row { grid-template-columns: 28px minmax(150px, 1fr) 38px 42px auto auto !important; }
+  .app-shell.compact-theme .staff-directory-status { display: none; }
+  .app-shell.compact-theme .staff-attribute-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .app-shell.compact-theme .squad-sort-tools { align-items: stretch; flex-wrap: wrap; }
+  .app-shell.compact-theme .squad-sort-tools label { flex: 1 1 170px; }
+  .app-shell.compact-theme .squad-sort-tools select { width: 100%; }
+  .app-shell.compact-theme .tactics-navigation { align-items: stretch; }
+  .app-shell.compact-theme .tactics-tab-buttons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+  .app-shell.compact-theme .tactics-tab-buttons button { white-space: normal; }
+  .app-shell.compact-theme .tactics-utility-picker { min-width: 100%; }
+  .app-shell.compact-theme .tactics-save-actions { flex-wrap: wrap; }
+  .app-shell.compact-theme .transfer-workspace .world-database-intro { grid-template-columns: 24px minmax(0, 1fr) !important; }
+  .app-shell.compact-theme .transfer-workspace .scout-file-count { display: none; }
+  .app-shell.compact-theme .transfer-workspace .player-directory-filters { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .app-shell.compact-theme .staff-directory-row { grid-template-columns: 28px minmax(0, 1fr) auto auto !important; gap: 6px !important; }
+  .app-shell.compact-theme .staff-directory-age { grid-column: 3; grid-row: 1; }
+  .app-shell.compact-theme .staff-directory-ability { grid-column: 4; grid-row: 1; }
+  .app-shell.compact-theme .staff-directory-row .button { min-height: 28px; font-size: 9px; }
+  .app-shell.compact-theme .staff-attribute-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

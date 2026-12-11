@@ -12,6 +12,7 @@ export const WORLD_FREE_AGENT_COUNT = WORLD_PLAYER_COUNT - WORLD_FIRST_TEAM_COUN
 
 export type WorldPlayerGroup = "First team" | "Academy" | "Free agent";
 export type WorldPlayerFilter = "All players" | WorldPlayerGroup;
+export type WorldMarketStatus = "Transfer listed" | "Loan listed" | "Expiring contract" | "Expired contract" | "Free agent" | "Available";
 
 export type WorldPlayerListing = {
   id: string;
@@ -30,10 +31,11 @@ export type WorldPlayerListing = {
   region: string;
   leagueName: string;
   group: WorldPlayerGroup;
+  marketStatus: WorldMarketStatus;
 };
 
 export type WorldPlayerDetail = WorldPlayerListing & Pick<Player, "retired" | "overall" | "potential" | "wage" | "value" | "contractYears" | "trainingFocus" | "squadLevel" | "morale" | "managerRapport" | "role"> & { dateOfBirth?: string; birthPlace?: string; clubHistory?: PlayerClubRecord[]; academyHistory?: AcademyRecord[]; careerStats?: PlayerStats; seasonStats?: PlayerStats; attributes?: PlayerAttributes };
-export type WorldPlayerCriteria = { position?: Position | "Any"; detailedPosition?: DetailedPosition; includeSecondaryPositions?: boolean; role?: TacticalRole; minAge?: number; maxAge?: number; country?: string | "All countries"; continent?: WorldContinent; region?: string; clubId?: string; leagueName?: string; includePlayerIds?: ReadonlySet<string>; excludePlayerIds?: ReadonlySet<string> };
+export type WorldPlayerCriteria = { position?: Position | "Any"; detailedPosition?: DetailedPosition; includeSecondaryPositions?: boolean; role?: TacticalRole; minAge?: number; maxAge?: number; country?: string | "All countries"; continent?: WorldContinent; region?: string; clubId?: string; leagueName?: string; marketStatus?: WorldMarketStatus | "Any status"; includePlayerIds?: ReadonlySet<string>; excludePlayerIds?: ReadonlySet<string> };
 export type WorldSearchPage = { players: WorldPlayerListing[]; hasMore: boolean; total: number };
 
 const COUNTRIES = WORLD_COUNTRIES.map((entry) => ({ ...entry, league: "", cities: [] as string[] }));
@@ -165,7 +167,12 @@ function worldPlayer(index: number): WorldPlayerDetail {
   const positionProficiency = positionProfile(index, position, overall);
   const detailedPositionProficiency = detailedPositionProfile(index, position, overall);
   const role = pick(ROLES_BY_POSITION[position], index, 71);
-  const contractYears = age < 16 ? 0 : 1 + (hash(index, 53) % 4);
+  const contractYears = age < 16 ? 0 : hash(index, 53) % 5;
+  const marketStatus: WorldMarketStatus = age < 16 ? "Available" : group === "Free agent" ? "Free agent"
+    : contractYears === 0 ? "Expired contract"
+      : contractYears === 1 ? "Expiring contract"
+        : hash(index, 173) % 37 === 0 ? "Transfer listed"
+          : hash(index, 179) % 53 === 0 ? "Loan listed" : "Available";
   return {
     id: `world-${String(index + 1).padStart(5, "0")}`,
     name,
@@ -182,6 +189,7 @@ function worldPlayer(index: number): WorldPlayerDetail {
     region: club.region,
     leagueName: club.leagueName,
     group,
+    marketStatus,
     overall,
     potential,
     wage,
@@ -200,8 +208,8 @@ export function getWorldPlayerName(index: number, nationality = "England") {
 }
 
 function toListing(player: WorldPlayerDetail): WorldPlayerListing {
-  const { id, name, gender, age, position, positionProficiency, detailedPositionProficiency, role, nationality, clubId, clubName, country, continent, region, leagueName, group } = player;
-  return { id, name, gender, age, position, positionProficiency, detailedPositionProficiency, role, nationality, clubId, clubName, country, continent, region, leagueName, group };
+  const { id, name, gender, age, position, positionProficiency, detailedPositionProficiency, role, nationality, clubId, clubName, country, continent, region, leagueName, group, marketStatus } = player;
+  return { id, name, gender, age, position, positionProficiency, detailedPositionProficiency, role, nationality, clubId, clubName, country, continent, region, leagueName, group, marketStatus };
 }
 
 export function getWorldPlayerDetails(playerId: string): WorldPlayerDetail | null {
@@ -303,6 +311,7 @@ export function searchWorldDatabase(query: string, group: WorldPlayerFilter, pag
     if (criteria.region && player.region !== criteria.region) continue;
     if (criteria.clubId && player.clubId !== criteria.clubId) continue;
     if (criteria.leagueName && player.leagueName !== criteria.leagueName) continue;
+    if (criteria.marketStatus && criteria.marketStatus !== "Any status" && player.marketStatus !== criteria.marketStatus) continue;
     if (cleanQuery && !`${player.name} ${player.position} ${player.nationality} ${player.clubName} ${player.country} ${player.region}`.toLocaleLowerCase().includes(cleanQuery)) continue;
     if (matched >= offset && players.length < pageSize) players.push(toListing(player));
     matched += 1;

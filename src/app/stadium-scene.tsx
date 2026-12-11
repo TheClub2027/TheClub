@@ -1073,21 +1073,23 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         new THREE.Vector2(0.23, 0), new THREE.Vector2(0.29, 0.1), new THREE.Vector2(0.27, 0.3),
         new THREE.Vector2(0.31, 0.53), new THREE.Vector2(0.38, 0.72), new THREE.Vector2(0.35, 0.8),
         new THREE.Vector2(0.25, 0.84),
-      ], 12);
-      const playerShortsGeometry = new THREE.CylinderGeometry(0.29, 0.3, 0.32, 10);
-      const playerSleeveGeometry = new THREE.CylinderGeometry(0.095, 0.12, 0.34, 8);
-      const playerForearmGeometry = new THREE.CylinderGeometry(0.072, 0.09, 0.3, 8);
-      const playerThighGeometry = new THREE.CylinderGeometry(0.12, 0.105, 0.39, 8);
-      const playerShinGeometry = new THREE.CylinderGeometry(0.085, 0.105, 0.42, 8);
-      const playerSockCuffGeometry = new THREE.CylinderGeometry(0.098, 0.098, 0.09, 8);
+      ], 24);
+      const playerShortsGeometry = new THREE.CylinderGeometry(0.29, 0.3, 0.32, 14);
+      const playerSleeveGeometry = new THREE.CylinderGeometry(0.095, 0.12, 0.34, 12);
+      const playerForearmGeometry = new THREE.CylinderGeometry(0.072, 0.09, 0.3, 12);
+      const playerThighGeometry = new THREE.CylinderGeometry(0.12, 0.105, 0.39, 12);
+      const playerShinGeometry = new THREE.CylinderGeometry(0.085, 0.105, 0.42, 12);
+      const playerSockCuffGeometry = new THREE.CylinderGeometry(0.098, 0.098, 0.09, 12);
+      const playerSleeveCuffGeometry = new THREE.CylinderGeometry(0.104, 0.124, 0.075, 12);
       const playerNeckGeometry = new THREE.CylinderGeometry(0.075, 0.09, 0.15, 8);
-      const playerHeadGeometry = new THREE.SphereGeometry(0.17, 12, 10);
-      const playerHairGeometry = new THREE.SphereGeometry(0.155, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.48);
+      const playerHeadGeometry = new THREE.SphereGeometry(0.17, 18, 14);
+      const playerHairGeometry = new THREE.SphereGeometry(0.155, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.48);
+      const playerCollarGeometry = new THREE.TorusGeometry(0.148, 0.026, 8, 20);
       const playerBootGeometry = new THREE.BoxGeometry(0.17, 0.09, 0.3);
       const markerEdgeMaterial = new THREE.MeshStandardMaterial({ color: "#f6f4e9", roughness: 0.38, metalness: 0.02 });
-      const hairMaterial = material("#252823", 0.84, 0);
+      const hairPalette = ["#211d1c", "#30231c", "#4b3224", "#73513b", "#a0794c", "#4a3830", "#171a1c", "#815e48"];
       const bootMaterial = material("#18212a", 0.56, 0.02);
-      const skinPalette = ["#e8b78f", "#c9926e", "#efc9a5", "#a96f52", "#dca27e"];
+      const skinPalette = ["#f0c9a9", "#dfad88", "#ca916d", "#ad7254", "#89583f", "#704632", "#e7b996", "#b98264", "#965f49", "#d29a79", "#f2d2b5", "#5e3b2c"];
       for (const [index, marker] of matchPlayers.entries()) {
         const player = new THREE.Group();
         // Anchor the rig to the pitch. The shoes finish at turf level; body
@@ -1100,8 +1102,10 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         const shortsColor = new THREE.Color(marker.color).multiplyScalar(0.56).getStyle();
         const shorts = material(shortsColor, 0.7, 0.01);
         const socks = material(new THREE.Color(marker.color).lerp(new THREE.Color("#f4f0df"), 0.24).getStyle(), 0.66, 0.01);
-        const skinIndex = [...marker.id].reduce((total, character) => total + character.charCodeAt(0), 0) % skinPalette.length;
+        const identitySeed = [...marker.id].reduce((seed, character) => (Math.imul(seed, 33) + character.charCodeAt(0)) | 0, 5381);
+        const skinIndex = Math.abs(identitySeed + index * 17) % skinPalette.length;
         const skin = material(skinPalette[skinIndex], 0.78, 0);
+        const hairMaterial = material(hairPalette[Math.abs(identitySeed + index * 11) % hairPalette.length], 0.84, 0);
         const shadow = new THREE.Mesh(new THREE.CircleGeometry(1.32, 28), new THREE.MeshBasicMaterial({ color: "#061018", transparent: true, opacity: 0.42, depthWrite: false }));
         shadow.rotation.x = -Math.PI / 2;
         shadow.position.y = 0.014;
@@ -1122,6 +1126,11 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         const shirt = new THREE.Mesh(playerBodyGeometry, kit);
         shirt.castShadow = true;
         torso.add(shirt);
+        const collar = new THREE.Mesh(playerCollarGeometry, material(marker.secondaryColor ?? "#f2eddd", 0.74, 0.01));
+        collar.rotation.x = Math.PI / 2;
+        collar.position.set(0, 0.785, 0.005);
+        collar.castShadow = true;
+        torso.add(collar);
         player.add(torso);
         const shortsMesh = new THREE.Mesh(playerShortsGeometry, shorts);
         shortsMesh.position.y = 0.76;
@@ -1136,7 +1145,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         player.add(head);
         const hair = new THREE.Mesh(playerHairGeometry, hairMaterial);
         hair.position.set(0, 1.99, -0.018);
-        hair.scale.set(1, 0.8, 1);
+        const hairStyle = Math.abs(identitySeed + index * 7) % 4;
+        hair.scale.set(hairStyle === 1 ? 0.92 : hairStyle === 2 ? 1.08 : 1, hairStyle === 3 ? 0.58 : hairStyle === 2 ? 0.9 : 0.72, hairStyle === 1 ? 0.9 : 1);
         player.add(hair);
         const arms: THREE.Group[] = [];
         const elbows: THREE.Group[] = [];
@@ -1150,6 +1160,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           sleeve.position.y = -0.16;
           sleeve.castShadow = true;
           arm.add(sleeve);
+          const sleeveCuff = new THREE.Mesh(playerSleeveCuffGeometry, material(marker.secondaryColor ?? "#f2eddd", 0.7, 0.01));
+          sleeveCuff.position.y = -0.31;
+          arm.add(sleeveCuff);
           const elbow = new THREE.Group();
           elbow.position.y = -0.32;
           const forearm = new THREE.Mesh(playerForearmGeometry, skin);
@@ -1192,7 +1205,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           knees.push(knee);
           feet.push(foot);
         }
-        player.scale.setScalar(0.84);
+        player.scale.setScalar(0.9);
         scene.add(player);
         movingPlayers.push({ group: player, torso, ring, arms, elbows, legs, knees, feet, x: marker.x, z: marker.z, phase: index * 1.73, id: marker.id, clubId: marker.clubId, position: marker.position, attacksRight: marker.attacksRight, role: marker.role, formationRole: marker.formationRole, pace: marker.pace, stamina: marker.stamina, condition: marker.condition, style: marker.style, mentality: marker.mentality, pressingIntensity: marker.pressingIntensity, defensiveLine: marker.defensiveLine, passingTempo: marker.passingTempo, tacticalPhasePlan: marker.tacticalPhasePlan, attackingWidth: marker.attackingWidth, defensiveCompactness: marker.defensiveCompactness });
       }
@@ -2997,13 +3010,16 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
             // travel ahead. Long updates and a restrained offset keep the
             // official from appearing to dribble alongside the ball.
             const restart = action.type === "corner" || action.type === "throw-in" || action.type === "free-kick";
-            const trailingDistance = restart ? 11 : 19;
-            const lateralDistance = restart ? 4 : 10;
+            // Officials work a diagonal running line across the play. Keeping
+            // them slightly wider and behind the action avoids the old visual
+            // of a referee shadowing the ball carrier step-for-step.
+            const trailingDistance = restart ? 8 : 12;
+            const lateralDistance = restart ? 9 : 14;
             refereeTrackPoint = {
-              x: THREE.MathUtils.clamp(ballTarget.x - directionX * trailingDistance - directionZ * lateralDistance, -36, 36),
-              z: THREE.MathUtils.clamp(ballTarget.z - directionZ * trailingDistance + directionX * lateralDistance, -22, 22),
+              x: THREE.MathUtils.clamp(ballTarget.x - directionX * trailingDistance - directionZ * lateralDistance, -46, 46),
+              z: THREE.MathUtils.clamp(ballTarget.z - directionZ * trailingDistance + directionX * lateralDistance, -27, 27),
             };
-            nextRefereeTrackAt = now + 1_800;
+            nextRefereeTrackAt = now + 1_100;
           }
           const targetX = official.kind === "referee"
             ? breakMode ? 0 : refereeTrackPoint.x
@@ -3013,8 +3029,21 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
             : official.lane * 35.1;
           const previousX = official.group.position.x;
           const previousZ = official.group.position.z;
-          official.group.position.x = THREE.MathUtils.lerp(previousX, targetX, official.kind === "referee" ? 0.026 : 0.12);
-          official.group.position.z = THREE.MathUtils.lerp(previousZ, targetZ, official.kind === "referee" ? 0.026 : 0.12);
+          if (official.kind === "referee") {
+            // Use a plausible running speed instead of an exponential lerp:
+            // exponential tracking accelerated the referee whenever the ball
+            // moved away and made the official look magnetically attached to it.
+            const dx = targetX - previousX;
+            const dz = targetZ - previousZ;
+            const distance = Math.hypot(dx, dz);
+            const maxTravel = 5.8 * Math.min(frameDelta, 0.05);
+            const step = distance > 0 ? Math.min(distance, maxTravel) / distance : 0;
+            official.group.position.x = previousX + dx * step;
+            official.group.position.z = previousZ + dz * step;
+          } else {
+            official.group.position.x = THREE.MathUtils.lerp(previousX, targetX, 0.12);
+            official.group.position.z = THREE.MathUtils.lerp(previousZ, targetZ, 0.12);
+          }
           const travelDistance = Math.hypot(official.group.position.x - previousX, official.group.position.z - previousZ);
           official.group.position.y = 0.22 + (official.kind === "assistant" ? Math.min(0.04, travelDistance * 0.28) : 0);
           if (travelDistance > 0.003) official.group.rotation.y = Math.atan2(official.group.position.x - previousX, official.group.position.z - previousZ);
