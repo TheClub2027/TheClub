@@ -93,6 +93,8 @@ export type ClubProjectKind = "league" | "academy" | "stadium" | "finances";
 export type ClubProjectStatus = "Active" | "Completed" | "Missed" | "Rejected";
 export type BoardProjectVote = { memberId: string; name: string; role: StaffRole; score: number; vote: "For" | "Against" };
 export type ClubProject = { id: string; kind: ClubProjectKind; title: string; brief: string; metricLabel: string; unit: string; startSeason: number; duration: number; seasonsReviewed: number; seasonsRemaining: number; baseline: number; target: number; current: number; targetPosition?: number; status: ClubProjectStatus; votes: BoardProjectVote[] };
+export type FinancialSeasonReview = { season: number; footballIncome: number; squadCosts: number; operatingResult: number; squadCostRatio: number; squadCostLimit: number; rollingLoss: number; lossAllowance: number; outcome: "Compliant" | "At risk" | "Breach" };
+export type ClubFinancialSanction = { season: number; issuedAfterSeason: number; pointsDeducted: number; registrationEmbargo: boolean; reason: string };
 export type BoardAgendaKind = "results" | "finance" | "supporters" | "dressing-room" | "academy";
 export type BoardAgendaChoiceId = "cash-controls" | "working-capital" | "supporter-forum" | "community-day" | "captains-council" | "manager-standards" | "public-backing" | "tactical-review" | "academy-expansion" | "coach-investment";
 export type BoardAgendaChoice = { id: BoardAgendaChoiceId; label: string; detail: string; cost: number; votes: BoardProjectVote[] };
@@ -860,6 +862,8 @@ export type Club = {
   project?: ClubProject;
   projectHistory?: ClubProject[];
   boardAgenda?: ClubBoardAgenda[];
+  financialSeasonReviews?: FinancialSeasonReview[];
+  financialSanction?: ClubFinancialSanction;
 };
 
 export type LocalFootballPathwayEffects = { intakePlayers: number; potentialBonus: number; earlyGrowthMultiplier: number; annualCost: number; active: boolean };
@@ -4259,7 +4263,7 @@ export function createCareer(manager: string, chosenClubId: string): Career {
   const domesticCup = createDomesticCupSeason(1, clubs, club.country);
   const continental = createContinentalCompetitions(1, clubs);
   const career: Career = {
-    schemaVersion: 55,
+    schemaVersion: 56,
     ownershipCareer: null,
     id,
     saveName: null,
@@ -5177,7 +5181,7 @@ export function normalizeCareer(career: Career): Career {
   for (const competition of [...(next.continentalHistory ?? []), ...(next.continentalCompetitions ?? []).filter((entry) => entry.complete)]) ensureContinentalCompetitionRecords(next, competition);
   normalizeLegacyClubLabels(next, previousClubLabels);
   normalizeLegacyCompetitionNames(next);
-  next.schemaVersion = Math.max(next.schemaVersion ?? 1, 55);
+  next.schemaVersion = Math.max(next.schemaVersion ?? 1, 56);
   return next;
 }
 
@@ -5197,7 +5201,7 @@ export function branchCareerTimeline(career: Career, requestedName: string): Car
     date: getCalendarDate(source),
   };
   branch.timelineDepth = (source.timelineDepth ?? 0) + 1;
-  branch.schemaVersion = 53;
+  branch.schemaVersion = 56;
   return branch;
 }
 
@@ -5303,6 +5307,10 @@ export function getTable(career: Career, leagueId = getClub(career).leagueId) {
       home.points += 1;
       away.points += 1;
     }
+  }
+  for (const row of rows) {
+    const sanction = career.clubs.find((club) => club.id === row.clubId)?.financialSanction;
+    if (sanction?.season === career.season) row.points -= sanction.pointsDeducted;
   }
   return rows.sort((a, b) => b.points - a.points || (b.goalsFor - b.goalsAgainst) - (a.goalsFor - a.goalsAgainst) || b.goalsFor - a.goalsFor || a.club.localeCompare(b.club));
 }
@@ -6904,7 +6912,7 @@ function simulateDeadlineMarketInterval(career: Career, minute: number) {
   const random = randomFrom(seed);
   const lateWindow = minute >= 21 * 60;
   const clubs = career.clubs.filter((club) => club.id !== career.clubId && !isManagedClub(career, club.id));
-  const buyers = clubs.filter((club) => club.balance >= 1_500_000 && club.transferBudget >= 1_000_000)
+  const buyers = clubs.filter((club) => !hasActiveFinancialRegistrationEmbargo(career, club.id) && club.balance >= 1_500_000 && club.transferBudget >= 1_000_000)
     .sort((first, second) => second.reputation - first.reputation || second.transferBudget - first.transferBudget || first.id.localeCompare(second.id));
   const mayDeal = minute < 23 * 60 && random() < (lateWindow ? 0.62 : 0.34);
   if (mayDeal && buyers.length) {
@@ -7972,7 +7980,7 @@ export function resolveClubTransferBid(career: Career, offerId: string, decision
   const releaseClauseTriggered = Boolean(player?.contractTerms?.clubId === career.clubId && player.contractTerms.releaseClause > 0 && offer.fee >= player.contractTerms.releaseClause);
   const acceptedByClause = decision === "Reject" && releaseClauseTriggered;
   const acceptTransfer = decision === "Accept" || acceptedByClause;
-  if (!player || !buyer || acceptTransfer && (buyer.balance < offer.fee || (career.playerLoans ?? []).some((loan) => loan.playerId === player.id && loan.status === "Active"))) return career;
+  if (!player || !buyer || acceptTransfer && (hasActiveFinancialRegistrationEmbargo(career, buyer.id) || buyer.balance < offer.fee || (career.playerLoans ?? []).some((loan) => loan.playerId === player.id && loan.status === "Active"))) return career;
   if (acceptTransfer && career.lineup.includes(player.id)) {
     const replacement = career.players.filter((item) => item.clubId === career.clubId && item.id !== player.id && !career.lineup.includes(item.id) && item.age >= 16 && (item.injuryWeeksRemaining ?? 0) === 0 && (item.suspensionMatchesRemaining ?? 0) === 0)
       .sort((first, second) => Number(second.position === player.position) - Number(first.position === player.position) || second.overall - first.overall)[0];
@@ -8035,7 +8043,7 @@ function maybeGenerateIncomingTransferBid(career: Career, date: string, seed: nu
   const player = candidates[Math.floor(random() * Math.min(6, candidates.length))];
   const fee = Math.max(50_000, Math.round(player.value * (1.2 + random() * 0.6) / 10_000) * 10_000);
   const managerClub = getClub(career);
-  const buyers = career.clubs.filter((club) => club.id !== managerClub.id && club.balance >= fee && (club.country === managerClub.country || club.reputation >= managerClub.reputation + 12))
+  const buyers = career.clubs.filter((club) => club.id !== managerClub.id && !hasActiveFinancialRegistrationEmbargo(career, club.id) && club.balance >= fee && (club.country === managerClub.country || club.reputation >= managerClub.reputation + 12))
     .sort((first, second) => second.reputation - first.reputation || first.id.localeCompare(second.id));
   if (!buyers.length) return;
   const bidder = buyers[Math.floor(random() * Math.min(5, buyers.length))];
@@ -10355,6 +10363,113 @@ export function getClubFinancialForecast(career: Career, clubId = career.clubId,
   });
 }
 
+export type FinancialComplianceReport = {
+  season: number;
+  leagueName: string;
+  footballIncome: number;
+  squadCosts: number;
+  squadCostRatio: number;
+  squadCostLimit: number;
+  currentOperatingResult: number;
+  rollingLoss: number;
+  lossAllowance: number;
+  completedReviewSeasons: number;
+  rollingReviewAvailable: boolean;
+  status: "Compliant" | "At risk" | "Breach";
+  sanction: ClubFinancialSanction | null;
+};
+
+function squadCostLimitForTier(tier: number) {
+  // Lower divisions receive more headroom because local gate and broadcast
+  // income is less predictable and squad costs are a larger share of turnover.
+  return Math.min(1.15, 0.82 + (Math.max(1, Math.min(7, tier)) - 1) * 0.055);
+}
+
+export function getFinancialComplianceReport(career: Career, clubId = career.clubId): FinancialComplianceReport {
+  const club = career.clubs.find((item) => item.id === clubId) ?? getClub(career);
+  const league = leagueDefinition(club.leagueId);
+  const projection = getClubFinancialForecast(career, club.id, 1)[0];
+  const footballIncome = Math.max(1, projection.income - projection.incomeBreakdown.transferSales);
+  const squadCosts = projection.expenditureBreakdown.playerWages + projection.expenditureBreakdown.bonuses + projection.expenditureBreakdown.transferInstallments;
+  const squadCostRatio = squadCosts / footballIncome;
+  const squadCostLimit = squadCostLimitForTier(league.tier);
+  const currentOperatingResult = footballIncome - projection.expenditure;
+  const previousReviews = (club.financialSeasonReviews ?? []).filter((review) => review.season < career.season).slice(-2);
+  const rollingReviews = [...previousReviews, { season: career.season, footballIncome, operatingResult: currentOperatingResult }];
+  const rollingReviewAvailable = rollingReviews.length >= 3;
+  const rollingIncome = rollingReviews.reduce((sum, review) => sum + review.footballIncome, 0);
+  const rollingNet = rollingReviews.reduce((sum, review) => sum + review.operatingResult, 0);
+  const rollingLoss = Math.max(0, -rollingNet);
+  const lossAllowance = Math.max(250_000, Math.round(rollingIncome * 0.25));
+  const rollingLossBreach = rollingReviewAvailable && rollingLoss > lossAllowance;
+  const previousSeasonBreachedCostLimit = previousReviews.length > 0 && previousReviews[previousReviews.length - 1].squadCostRatio > previousReviews[previousReviews.length - 1].squadCostLimit;
+  const repeatedCostBreach = squadCostRatio > squadCostLimit && previousSeasonBreachedCostLimit;
+  const currentCostBreach = squadCostRatio > squadCostLimit;
+  const status = rollingLossBreach || currentCostBreach
+    ? "Breach"
+    : squadCostRatio >= squadCostLimit * 0.9 || (rollingReviewAvailable && rollingLoss >= lossAllowance * 0.75)
+      ? "At risk"
+      : "Compliant";
+  const sanction = club.financialSanction?.season === career.season ? club.financialSanction : null;
+  return {
+    season: career.season,
+    leagueName: league.name,
+    footballIncome,
+    squadCosts,
+    squadCostRatio,
+    squadCostLimit,
+    currentOperatingResult,
+    rollingLoss,
+    lossAllowance,
+    completedReviewSeasons: (club.financialSeasonReviews ?? []).length,
+    rollingReviewAvailable,
+    status,
+    sanction,
+  };
+}
+
+export function hasActiveFinancialRegistrationEmbargo(career: Career, clubId = career.clubId) {
+  const club = career.clubs.find((item) => item.id === clubId);
+  return Boolean(club?.financialSanction?.season === career.season && club.financialSanction.registrationEmbargo);
+}
+
+function recordSeasonFinancialReview(career: Career, club: Club) {
+  const report = getFinancialComplianceReport(career, club.id);
+  const reviews = club.financialSeasonReviews ?? [];
+  if (reviews.some((review) => review.season === career.season)) return null;
+  const outcome = report.status;
+  const review: FinancialSeasonReview = {
+    season: career.season,
+    footballIncome: report.footballIncome,
+    squadCosts: report.squadCosts,
+    operatingResult: report.currentOperatingResult,
+    squadCostRatio: report.squadCostRatio,
+    squadCostLimit: report.squadCostLimit,
+    rollingLoss: report.rollingLoss,
+    lossAllowance: report.lossAllowance,
+    outcome,
+  };
+  club.financialSeasonReviews = [...reviews, review].slice(-8);
+  const previousReview = reviews.filter((entry) => entry.season < career.season).slice(-1)[0];
+  const repeatedCostBreach = review.squadCostRatio > review.squadCostLimit
+    && Boolean(previousReview && previousReview.squadCostRatio > previousReview.squadCostLimit);
+  const rollingLossBreach = report.rollingReviewAvailable && report.rollingLoss > report.lossAllowance;
+  if (repeatedCostBreach || rollingLossBreach) {
+    const reason = rollingLossBreach
+      ? `The club's three-season adjusted operating loss exceeded the ${formatMoney(report.lossAllowance)} sustainability allowance.`
+      : `Squad costs exceeded the ${Math.round(report.squadCostLimit * 100)}% turnover limit in consecutive seasons.`;
+    club.financialSanction = {
+      season: career.season + 1,
+      issuedAfterSeason: career.season,
+      pointsDeducted: 6,
+      registrationEmbargo: true,
+      reason,
+    };
+    return { review, sanction: club.financialSanction };
+  }
+  return { review, sanction: null };
+}
+
 export type SquadSuccessionScenario = "Agreed terms" | "3% annual growth";
 export type SquadSuccessionSeason = {
   season: number;
@@ -10609,7 +10724,7 @@ function cloneCareerForMatchSimulation(career: Career) {
   // Save loading runs normalizeCareer before simulation. Keep migrations for
   // older saves, but avoid re-validating every player and club before every
   // matchday once an in-memory career is already on the current schema.
-  return career.schemaVersion === 55 ? structuredClone(career) : normalizeCareer(career);
+  return career.schemaVersion === 56 ? structuredClone(career) : normalizeCareer(career);
 }
 
 export function playMatchday(career: Career, seed?: number, managementPlan?: MatchdayManagementPlan, liveResult?: ActiveManagedMatch, competitionOverride?: { competition: "national-cup" | "continental-cup"; competitionRound: number; competitionName?: string }): Career {
@@ -11616,7 +11731,7 @@ export function simulateAIDomesticYouthLoans(career: Career) {
   const seasonEndRound = Math.max(46, ...career.clubs.map((club) => leagueDefinition(club.leagueId).rounds));
   let loansMade = 0;
   const borrowers = career.clubs
-    .filter((club) => !isManagedClub(career, club.id))
+    .filter((club) => !isManagedClub(career, club.id) && !hasActiveFinancialRegistrationEmbargo(career, club.id))
     .sort((first, second) => leagueDefinition(second.leagueId).tier - leagueDefinition(first.leagueId).tier
       || first.reputation - second.reputation || first.id.localeCompare(second.id));
 
@@ -11729,7 +11844,7 @@ function runSummerTransferWindow(career: Career) {
   let totalSpend = 0;
   let topSixSignings = 0;
   for (const club of premierLeagueTopSix(career)) {
-    if (isManagedClub(career, club.id)) continue;
+    if (isManagedClub(career, club.id) || hasActiveFinancialRegistrationEmbargo(career, club.id)) continue;
     trimAIEliteSquad(career, club);
     let remaining = Math.min(allocations.get(club.id) ?? 0, club.transferBudget, club.balance);
     const random = randomFrom(stableSeed(`${career.id}:${career.season}:${club.id}:elite-summer-market`));
@@ -11765,7 +11880,7 @@ function simulateAIWinterTransferWindow(career: Career) {
     const threatened = table.slice(-Math.min(league.relegationPlaces + 1, table.length));
     for (const row of threatened) {
       const club = career.clubs.find((item) => item.id === row.clubId);
-      if (!club) continue;
+      if (!club || hasActiveFinancialRegistrationEmbargo(career, club.id)) continue;
       const tier = league.tier;
       const rescue = rescueFunds[tier - 1] ?? 250_000;
       club.balance += rescue;
@@ -11806,7 +11921,7 @@ function simulateAITransferWindow(career: Career, clubsWithSummerBusiness = new 
   };
 
   for (const club of career.clubs) {
-    if (isManagedClub(career, club.id) || tradedClubs.has(club.id) || clubsWithSummerBusiness.has(club.id)) continue;
+    if (isManagedClub(career, club.id) || hasActiveFinancialRegistrationEmbargo(career, club.id) || tradedClubs.has(club.id) || clubsWithSummerBusiness.has(club.id)) continue;
     const roster = seniorPlayersByClub.get(club.id) ?? [];
     const random = randomFrom(stableSeed(`${career.id}:${career.season}:${club.id}:recruitment`));
     if (roster.length >= 21 || (roster.length >= 14 && random() > 0.22)) continue;
@@ -11857,7 +11972,7 @@ function simulateAITransferWindow(career: Career, clubsWithSummerBusiness = new 
   const rosterTargets: Record<Position, number> = { GK: 2, DEF: 5, MID: 6, FWD: 5 };
   let generatedSignings = 0;
   for (const club of career.clubs) {
-    if (isManagedClub(career, club.id)) continue;
+    if (isManagedClub(career, club.id) || hasActiveFinancialRegistrationEmbargo(career, club.id)) continue;
     const roster = career.players.filter((player) => player.clubId === club.id && player.age >= 18);
     const counts = Object.fromEntries((Object.keys(rosterTargets) as Position[]).map((position) => [position, roster.filter((player) => player.position === position).length])) as Record<Position, number>;
     const vacancies = Math.max(0, 18 - roster.length);
@@ -11993,6 +12108,11 @@ export function beginNextSeason(career: Career): Career {
   const row = table.find((entry) => entry.clubId === next.clubId)!;
   const finalPosition = table.findIndex((entry) => entry.clubId === next.clubId) + 1;
   const finalTables = new Map([...new Set(next.clubs.map((club) => club.leagueId))].map((leagueId) => [leagueId, getTable(next, leagueId)]));
+  const regulatedLeagueId = getClub(next).leagueId;
+  const completedFinancialReviews = next.clubs
+    .filter((club) => club.leagueId === regulatedLeagueId)
+    .map((club) => ({ club, result: recordSeasonFinancialReview(next, club) }))
+    .filter((entry): entry is { club: Club; result: NonNullable<ReturnType<typeof recordSeasonFinancialReview>> } => Boolean(entry.result));
   for (const supporterClub of next.clubs) {
     const leagueTable = finalTables.get(supporterClub.leagueId) ?? [];
     const position = leagueTable.findIndex((entry) => entry.clubId === supporterClub.id) + 1;
@@ -12086,6 +12206,33 @@ export function beginNextSeason(career: Career): Career {
   next.season += 1;
   next.round = 1;
   next.calendarDate = `${2026 + next.season - 1}-07-01`;
+  const managedFinancialSanction = completedFinancialReviews.find((entry) => entry.club.id === managedClubId)?.result.sanction;
+  if (managedFinancialSanction && managedClubId) {
+    const sanctionedClub = getClub(next, managedClubId);
+    sanctionedClub.boardTrust = Math.max(0, sanctionedClub.boardTrust - 8);
+    next.pressure = Math.min(100, (next.pressure ?? 18) + 8);
+    next.news.unshift({
+      id: `financial-sanction-s${next.season}-${sanctionedClub.id}`,
+      date: "01 Jul",
+      headline: `${sanctionedClub.name} face a financial registration sanction`,
+      body: `${managedFinancialSanction.reason} The competition regulator deducts ${managedFinancialSanction.pointsDeducted} points and blocks new player registrations for this season. Board confidence and managerial pressure reflect the breach.`,
+      type: "club",
+      urgent: true,
+      relatedClubIds: [sanctionedClub.id],
+    });
+  } else if (managedClubId) {
+    const managedReview = completedFinancialReviews.find((entry) => entry.club.id === managedClubId)?.result?.review;
+    if (managedReview?.outcome === "At risk" || managedReview?.outcome === "Breach") {
+      next.news.unshift({
+        id: `financial-review-s${next.season}-${managedClubId}`,
+        date: "01 Jul",
+        headline: `${getClub(next, managedClubId).name} must review its financial plan`,
+        body: `The season review found squad costs of ${Math.round(managedReview.squadCostRatio * 100)}% of football income. Keep future costs within the ${Math.round(managedReview.squadCostLimit * 100)}% competition limit and monitor the rolling sustainability allowance to avoid restrictions.`,
+        type: "club",
+        relatedClubIds: [managedClubId],
+      });
+    }
+  }
   for (const pathwayClub of next.clubs) {
     const annualPathwayCost = getLocalFootballPathwayEffects(pathwayClub).annualCost;
     if (annualPathwayCost <= 0) continue;
@@ -12577,6 +12724,7 @@ export function setPlayerInLineupSlot(career: Career, slotIndex: number, playerI
 
 export function buyPlayer(career: Career, playerId: string, offer: number, terms?: PlayerTransferOffer) {
   if (career.retiredPlayerIds?.includes(playerId) || career.players.some((item) => item.id === playerId && item.retired)) return career;
+  if (hasActiveFinancialRegistrationEmbargo(career)) return career;
   const next: Career = structuredClone(career);
   let player = next.players.find((item) => item.id === playerId);
   const club = getClub(next);
@@ -12868,6 +13016,9 @@ export function negotiatePlayerLoan(career: Career, playerId: string, offer: Pla
   if (isBorrower && !getScoutingReport(career, playerId)) {
     return { career, status: "rejected", message: "Commission a scouting report before discussing a loan for this player." };
   }
+  if (isBorrower && hasActiveFinancialRegistrationEmbargo(career, borrower.id)) {
+    return { career, status: "rejected", message: "The club is under a financial registration embargo and cannot add players on loan this season." };
+  }
   if (isBorrower && player.clubId === career.clubId) {
     return { career, status: "rejected", message: "This player is already registered with your club." };
   }
@@ -13061,6 +13212,9 @@ export function negotiateTransferOffer(career: Career, playerId: string, offer: 
     return { career, status: "rejected", message: "This bid needs a valid transfer fee, wage, one-to-five-year contract, squad role and signing bonus." };
   }
   const club = getClub(career);
+  if (hasActiveFinancialRegistrationEmbargo(career, club.id)) {
+    return { career, status: "rejected", message: "The club is under a financial registration embargo and cannot register new players this season." };
+  }
   const upfrontFee = Math.round(offer.fee * (offer.upfrontPercent ?? 100) / 100);
   const deferredFee = offer.fee - upfrontFee;
   const installmentCount = offer.installments ?? 0;
@@ -14763,6 +14917,7 @@ export function startAreaScouting(career: Career, scope: AreaScoutingScope, targ
 }
 
 export function signYouthPlayer(career: Career, playerId: string) {
+  if (hasActiveFinancialRegistrationEmbargo(career)) return career;
   const eligibility = getYouthRegistrationEligibility(career, playerId);
   if (!eligibility.eligible) return career;
   const next = normalizeCareer(career);

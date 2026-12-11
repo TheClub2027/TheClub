@@ -14287,6 +14287,19 @@ body { color: #eef2f5 !important; background: #080f19 !important; }
 .app-shell :is(.button-primary, .advance-button, .squad-roster-filters button.selected, .database-filters button.selected, .world-roster-tabs button.selected, .international-age-tabs button[aria-pressed="true"], .transfer-workspace-tabs button.active, .finance-workspace-tabs button.active, .clubhouse-workspace-tabs button.active, .kit-variant-switcher button.active, .kit-tool-tabs button.active, .kit-view-toggle button.active) { color: #101712 !important; }
 .app-shell:not(.app-shell-stadium) .tactics-roster-player.slot-active { color: #111711 !important; background: linear-gradient(180deg,#ffe68d,#dcb53f) !important; border-color: #f3d371 !important; }
 .app-shell:not(.app-shell-stadium) .tactics-roster-player.slot-active > :is(strong,b,small) { color: #111711 !important; }
+
+/* Keep the stadium preview and the build controls both useful on full-size
+   laptop and desktop layouts. A narrow editor column hid the stand controls. */
+@media (min-width: 1241px) {
+  .stadium-layout-rich { grid-template-columns: minmax(0,1.08fr) minmax(440px,.92fr) !important; }
+  .stadium-layout-rich > .architect-controls { grid-template-columns: minmax(0,1fr) 62px !important; }
+  .stadium-layout-rich .architect-control-content,
+  .stadium-layout-rich .architect-tool-section.is-active { min-width: 0 !important; max-width: 100%; }
+  .stadium-layout-rich .architect-tool-section.is-active { overflow-x: hidden !important; overflow-y: auto !important; }
+  .stadium-layout-rich .stand-tier-list { grid-template-columns: minmax(0,1fr) !important; }
+  .stadium-layout-rich .stand-option-main,
+  .stadium-layout-rich .stand-option-adjustments { min-width: 0 !important; max-width: 100%; }
+}
 @media (max-width: 760px) {
   .compact-theme .finance-workspace-panel > .finance-grid { grid-template-columns: minmax(0,1fr); }
   .compact-theme .finance-workspace-panel .finance-side { display: grid; grid-template-rows: auto auto; }
@@ -14393,6 +14406,10 @@ body { color: #eef2f5 !important; background: #080f19 !important; }
 .finance-forecast-grid article > span, .finance-forecast-grid article > small { display: block; color: #99aab7; font: 8px var(--mono); line-height: 1.4; }
 .finance-forecast-grid article > strong { display: block; margin: 5px 0 3px; color: #e6edf1; font-size: 16px; }
 .finance-forecast-grid article > small { font: 9px var(--sans); }
+.financial-rules-grid article > strong { font-size: 14px; line-height: 1.35; }
+.financial-rules-grid article > strong small { color: #aebdc7; font-size: 9px; font-weight: 600; white-space: nowrap; }
+.financial-sanction-reason { margin: 9px 0 0; padding: 9px 10px; color: #e8d5d2; border: 1px solid rgba(204,111,98,.42); border-radius: 7px; background: rgba(108,49,48,.16); font-size: 10px; line-height: 1.5; }
+.financial-sanction-reason strong { color: #f0bd72; }
 .finance-sustainability-foot { display: flex; align-items: flex-start; gap: 9px; margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(153,177,194,.16); }
 .finance-sustainability-foot > span { display: flex; align-items: center; gap: 5px; flex: 0 0 auto; color: #d6c65f; font-size: 9px; font-weight: 700; }
 .finance-sustainability-foot p { margin: 0; color: #9aaebc; font-size: 9px; line-height: 1.5; }

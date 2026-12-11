@@ -82,6 +82,7 @@ import {
   acquireOwnershipClub,
   getClubAcquisitionPrice,
   getClubFinancialForecast,
+  getFinancialComplianceReport,
   estimateMatchdayRevenue,
   getMatchdayProductPrice,
   getClubMarketValue,
@@ -3628,14 +3629,20 @@ function FinanceArea({ career, setCareer, initialWorkspace = "accounts" }: { car
 function FinanceSustainabilityPanel({ career }: { career: Career }) {
   const club = getClub(career);
   const forecast = getClubFinancialForecast(career, club.id, 1)[0];
-  const annualSquadWages = career.players.filter((player) => player.clubId === club.id && !player.retired).reduce((sum, player) => sum + player.wage, 0) * 52;
-  const wageShare = forecast.income > 0 ? Math.round(annualSquadWages / forecast.income * 100) : 100;
-  const status = forecast.net < 0 ? "Review forecast" : wageShare > 75 ? "High wage share" : "Forecast steady";
-  const statusTone = forecast.net < 0 || wageShare > 75 ? "watch" : "stable";
+  const compliance = getFinancialComplianceReport(career, club.id);
+  const status = compliance.sanction ? "Sanction active" : compliance.status === "Breach" ? "Projected breach" : compliance.status;
+  const statusTone = compliance.status === "Compliant" && !compliance.sanction ? "stable" : "watch";
+  const rollingLossLabel = compliance.rollingReviewAvailable ? MONEY(compliance.rollingLoss) : "Monitoring";
   return <section className={`panel finance-sustainability finance-sustainability-${statusTone}`} aria-label="Financial sustainability and competition planning">
-    <div className="finance-sustainability-heading"><div><p className="eyebrow">FINANCIAL SUSTAINABILITY · COMPETITION PLANNING</p><h2>Forecast & compliance check</h2><p>Plan spending against projected turnover, wages and debt before the next window.</p></div><span className={`finance-compliance-status ${statusTone}`}>{status}</span></div>
-    <div className="finance-forecast-grid"><article><span>PROJECTED INCOME</span><strong>{MONEY(forecast.income)}</strong><small>Broadcast, partners, matchday & stadium</small></article><article><span>PROJECTED EXPENDITURE</span><strong>{MONEY(forecast.expenditure)}</strong><small>Payroll, upkeep, bonuses & debt payments</small></article><article><span>OPERATING OUTLOOK</span><strong className={forecast.net < 0 ? "negative" : "positive"}>{forecast.net >= 0 ? "+" : "−"}{MONEY(Math.abs(forecast.net))}</strong><small>{forecast.year} season estimate</small></article><article><span>SQUAD WAGE SHARE</span><strong>{wageShare}%</strong><small>{MONEY(annualSquadWages)} annual player wages</small></article></div>
-    <div className="finance-sustainability-foot"><span><Shield size={14} /> Financial Fair Play & registration planning</span><p>This is an early-warning forecast based on the club’s current squad and commitments. It updates as finances change; each competition’s formal rules and sanctions still need to be applied in the game.</p></div>
+    <div className="finance-sustainability-heading"><div><p className="eyebrow">NATIONAL FINANCIAL RULES · SEASON {career.season}</p><h2>Financial rules & compliance</h2><p>{compliance.leagueName} reviews squad costs and the club’s rolling financial balance at each season close.</p></div><span className={`finance-compliance-status ${statusTone}`}>{status}</span></div>
+    <div className="finance-forecast-grid financial-rules-grid">
+      <article><span>SQUAD COST RATIO</span><strong>{Math.round(compliance.squadCostRatio * 100)}% <small>/ {Math.round(compliance.squadCostLimit * 100)}% limit</small></strong><small>Player wages, bonuses and transfer instalments against football income</small></article>
+      <article><span>ROLLING THREE-SEASON LOSS</span><strong>{rollingLossLabel} <small>/ {MONEY(compliance.lossAllowance)} allowance</small></strong><small>{compliance.rollingReviewAvailable ? "Three completed season accounts are available" : `${Math.min(compliance.completedReviewSeasons, 2)} of 3 completed accounts · forecast only`}</small></article>
+      <article><span>SEASON OPERATING OUTLOOK</span><strong className={forecast.net < 0 ? "negative" : "positive"}>{forecast.net >= 0 ? "+" : "−"}{MONEY(Math.abs(forecast.net))}</strong><small>Projected income after wages, upkeep, bonuses and scheduled payments</small></article>
+      <article><span>COMPETITION DECISION</span><strong>{compliance.sanction ? `${compliance.sanction.pointsDeducted} point deduction` : "No active sanction"}</strong><small>{compliance.sanction?.registrationEmbargo ? "Registration embargo applies this season" : "No registration restriction this season"}</small></article>
+    </div>
+    <div className="finance-sustainability-foot"><span><Shield size={14} /> Sustainability test · {compliance.leagueName}</span><p>A single projected cost breach triggers monitoring. Two consecutive season breaches or a three-season deficit above the allowance bring a six-point deduction and one-season registration embargo. Selling players, reducing payroll and improving recurring income can bring the club back inside the rules.</p></div>
+    {compliance.sanction && <p className="financial-sanction-reason"><strong>Regulator’s decision:</strong> {compliance.sanction.reason}</p>}
   </section>;
 }
 
