@@ -1311,4 +1311,4 @@ Verification: `pnpm typecheck`, isolated production `pnpm build` using `.nfx`, a
 
 Reworked the Professional Development course catalogue to use readable text sizes, flexible course cards and a natural page flow instead of fixed-height dashboard rows. Phone layouts now show one course per row and retain the participant, qualification, eligibility and course-history details. Existing course nomination and board approval behavior is unchanged.
 
-Verification: `pnpm typecheck`, isolated production `pnpm build` using `.nfx-p14`, and CRLF-aware `git diff --check` passed. No test suite was run. Responsive deployment review remains open.
+Verification: `pnpm typecheck`, isolated production `pnpm build` using `.nfx-p14`, and CRLF-aware `git diff --check` passed. The deployed course page was reviewed at phone width; the cards and course record remain in normal page flow. No test suite was run. Desktop review and end-to-end course acceptance remain open.
