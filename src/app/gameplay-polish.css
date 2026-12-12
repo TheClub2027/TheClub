@@ -177,6 +177,20 @@ html body .app-shell.app-shell .content-area.content-area:not(.content-area-stad
   -webkit-text-fill-color: #111820 !important;
   text-shadow: none !important;
 }
+/* The team workspace selector and active sortable table heading are also
+   gold selected states; keep their labels dark for consistent contrast. */
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .team-area-tabs button[aria-selected="true"],
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .squad-sort-heading.is-active {
+  color: #111820 !important;
+  -webkit-text-fill-color: #111820 !important;
+  text-shadow: none !important;
+}
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .team-area-tabs button[aria-selected="true"] *,
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .squad-sort-heading.is-active * {
+  color: #111820 !important;
+  -webkit-text-fill-color: #111820 !important;
+  text-shadow: none !important;
+}
 html body .app-shell.app-shell .content-area:not(.content-area-stadium) .tactics-screen :is(.formation-card[aria-pressed="true"], .formation-card.selected) .formation-mini {
   border-color: #315d40 !important;
   background: linear-gradient(145deg, #d7edb2, #9ac785) !important;
