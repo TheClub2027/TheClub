@@ -3815,6 +3815,7 @@ test("a live match can be saved at half-time, managed, and resolved from its exa
   assert.ok(live.activeMatch?.events.some((event) => event.type === "half-time"));
   const firstHalfEvents = live.activeMatch?.events ?? [];
   const firstHalfGoals = firstHalfEvents.filter((event) => event.type === "goal");
+  const firstHalfShots = firstHalfEvents.filter((event) => event.type === "shot");
   const savedShots = firstHalfEvents.filter((event) => event.type === "shot" && event.shotOutcome === "saved");
   const goalkeeperSaves = firstHalfEvents.filter((event) => event.type === "save");
   const savedShotActions = live.activeMatch?.playHistory?.flatMap((segment) => segment.actions) ?? [];
@@ -3832,8 +3833,13 @@ test("a live match can be saved at half-time, managed, and resolved from its exa
   }
   assert.ok(firstHalfGoals.length > 0, "the fixed live-match seed reaches the goal-sequence regression path");
   assert.equal(firstHalfGoals.length, live.activeMatch!.homeGoals + live.activeMatch!.awayGoals, "the match event stream contains exactly one goal record for each score");
+  for (const [side, clubId] of [["home", fixtureBefore.homeClubId], ["away", fixtureBefore.awayClubId]] as const) {
+    const sideShots = firstHalfShots.filter((event) => event.clubId === clubId);
+    assert.equal(live.activeMatch!.stats[side].shots, sideShots.length, `${side} shot totals match the saved shot events`);
+    assert.equal(live.activeMatch!.stats[side].shotsOnTarget, sideShots.filter((event) => event.shotOutcome === "goal" || event.shotOutcome === "saved").length, `${side} shots on target match saved or scored shot events`);
+  }
   for (const goal of firstHalfGoals) {
-    assert.ok(firstHalfEvents.some((event) => event.type === "shot" && event.clubId === goal.clubId && event.playerId === goal.playerId && event.minute === goal.minute), `goal by ${goal.playerName} at ${goal.minute}′ comes from a matching on-pitch shot action`);
+    assert.ok(firstHalfEvents.some((event) => event.type === "shot" && event.clubId === goal.clubId && event.playerId === goal.playerId && event.minute === goal.minute && event.shotOutcome === "goal"), `goal by ${goal.playerName} at ${goal.minute}′ comes from a matching on-pitch shot action`);
     const replaySegment = live.activeMatch?.playHistory?.find((segment) => goal.minute > segment.from && goal.minute <= segment.to);
     assert.ok(replaySegment?.actions.some((action) => action.type === "shot" && action.clubId === goal.clubId && action.playerId === goal.playerId), `goal by ${goal.playerName} at ${goal.minute}′ has a saved shot for replay`);
     const replayActions = getManagedGoalReplayActions(live.activeMatch!, goal);
@@ -3934,6 +3940,7 @@ test("a live second yellow removes a player, creates a ban, and the ban is serve
   const dismissedAfterMatch = finished.players.find((player) => player.id === dismissed.id)!;
   assert.equal(dismissedAfterMatch.yellowCardsThisSeason, 1, "a second-yellow red also enters the season booking record");
   assert.equal(dismissedAfterMatch.suspensionMatchesRemaining, 1, "the player receives a one-match ban");
+  assert.deepEqual(dismissedAfterMatch.suspensionBans, [{ remainingMatches: 1, scope: "domestic", reason: "second-yellow" }], "the dismissal is recorded as a domestic competition sanction");
   assert.equal(getMatchdaySubstitutionOptions(finished).starting.concat(getMatchdaySubstitutionOptions(finished).bench).some((player) => player.id === dismissed.id), false, "the next matchday selection excludes the banned player");
   assert.ok(getManagerInbox(finished).some((message) => message.subject.includes("sent off and suspended")));
 
@@ -3959,6 +3966,7 @@ test("a straight red is not recorded as a yellow and serves a three-match ban", 
   const dismissedAfterMatch = finished.players.find((player) => player.id === dismissed.id)!;
   assert.equal(dismissedAfterMatch.yellowCardsThisSeason, 2, "a straight red does not add a booking to the accumulation total");
   assert.equal(dismissedAfterMatch.suspensionMatchesRemaining, 3, "serious foul play earns a three-match ban");
+  assert.deepEqual(dismissedAfterMatch.suspensionBans, [{ remainingMatches: 3, scope: "domestic", reason: "straight-red" }], "the dismissal records both its competition scope and reason");
   const committedFixture = finished.fixtures.find((item) => item.id === fixture.id)!;
   assert.ok(committedFixture.events?.some((event) => event.dismissalType === "straight-red" && event.description.includes("3-match suspension")), "the committed report preserves the dismissal and its sanction");
   assert.equal(getMatchdaySubstitutionOptions(finished).starting.concat(getMatchdaySubstitutionOptions(finished).bench).some((player) => player.id === dismissed.id), false, "the banned player is unavailable at selection");
@@ -3969,6 +3977,45 @@ test("a straight red is not recorded as a yellow and serves a three-match ban", 
   assert.equal(afterTwo.players.find((player) => player.id === dismissed.id)?.suspensionMatchesRemaining, 1, "the second competitive fixture serves the next match");
   const afterThree = playMatchday(afterTwo, 90517);
   assert.equal(afterThree.players.find((player) => player.id === dismissed.id)?.suspensionMatchesRemaining, 0, "the player returns after serving all three fixtures");
+});
+
+test("continental suspensions carry across saves and are served only by continental fixtures", () => {
+  const career = createCareer("Morgan Lee", "WPR");
+  const player = career.players.find((item) => item.id === career.lineup[0])!;
+  player.suspensionBans = [{ remainingMatches: 1, scope: "continental", reason: "straight-red" }];
+  player.suspensionMatchesRemaining = 1;
+  const leagueFixture = career.fixtures.find((fixture) => fixture.round === career.round && (fixture.homeClubId === career.clubId || fixture.awayClubId === career.clubId))!;
+  const continentalFixture = {
+    ...leagueFixture,
+    id: "discipline-continental-test",
+    competition: "continental-cup" as const,
+    competitionName: "Test Continental Cup",
+    competitionRound: 1,
+    date: "2026-08-09",
+    played: false,
+    homeGoals: null,
+    awayGoals: null,
+  };
+  career.continentalFixtures = [continentalFixture];
+
+  assert.ok(getMatchdaySubstitutionOptions(career).starting.some((candidate) => candidate.id === player.id), "a continental ban does not block the player's domestic league selection");
+  const afterLeague = playMatchday(career, 883301);
+  assert.equal(afterLeague.players.find((candidate) => candidate.id === player.id)?.suspensionMatchesRemaining, 1, "a domestic league fixture does not serve a continental ban");
+  assert.ok(getMatchdaySubstitutionOptions(afterLeague).starting.concat(getMatchdaySubstitutionOptions(afterLeague).bench).every((candidate) => candidate.id !== player.id), "the upcoming continental fixture excludes the suspended player");
+
+  const afterContinental = playMatchday(afterLeague, 883302, undefined, undefined, {
+    competition: "continental-cup",
+    competitionRound: 1,
+    competitionName: "Test Continental Cup",
+  });
+  assert.equal(afterContinental.players.find((candidate) => candidate.id === player.id)?.suspensionMatchesRemaining, 0, "the continental fixture serves the ban");
+
+  const legacy = structuredClone(career);
+  const legacyPlayer = legacy.players.find((candidate) => candidate.id === player.id)!;
+  legacyPlayer.suspensionBans = undefined;
+  legacyPlayer.suspensionMatchesRemaining = 2;
+  const restored = normalizeCareer(legacy).players.find((candidate) => candidate.id === player.id)!;
+  assert.deepEqual(restored.suspensionBans, [{ remainingMatches: 2, scope: "all", reason: "legacy" }], "older scalar-only saves retain their previous all-competitions sanction");
 });
 
 test("the new-season transfer window creates consistent AI moves and is repeatable", () => {

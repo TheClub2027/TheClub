@@ -377,6 +377,8 @@ export type Player = {
   careerInjuryWeeks?: number;
   yellowCardsThisSeason?: number;
   suspensionMatchesRemaining?: number;
+  /** Sanctions are served only by the competition family that issued them. */
+  suspensionBans?: SuspensionBan[];
   morale: number;
   condition?: number;
   clubId: string | null;
@@ -422,6 +424,12 @@ export type Player = {
   familyClubId?: string;
   familyJoinedSeason?: number;
   childrenPlayerIds?: string[];
+};
+
+export type SuspensionBan = {
+  remainingMatches: number;
+  scope: "domestic" | "continental" | "all";
+  reason: "yellow-accumulation" | "second-yellow" | "straight-red" | "legacy";
 };
 
 const POSITION_ROLE_OPTIONS: Record<Position, TacticalRole[]> = {
@@ -2555,6 +2563,7 @@ function createPlayer(id: string, clubId: string, position: Position, base: numb
     injuryWeeksRemaining: 0,
     yellowCardsThisSeason: 0,
     suspensionMatchesRemaining: 0,
+    suspensionBans: [],
     morale: 55 + Math.floor(random() * 36),
     condition: 100,
     clubId,
@@ -4413,9 +4422,71 @@ export function createCareer(manager: string, chosenClubId: string): Career {
   return career;
 }
 
-function createStartingXI(players: Player[], clubId: string, formation: string, clubPlayers?: Player[]) {
+function competitionScope(competition: Fixture["competition"] | undefined): SuspensionBan["scope"] {
+  return competition === "continental-cup" ? "continental" : "domestic";
+}
+
+function getPlayerSuspensionMatches(player: Player, competition?: Fixture["competition"]) {
+  const bans = player.suspensionBans;
+  if (!Array.isArray(bans) || (!bans.length && (player.suspensionMatchesRemaining ?? 0) > 0)) {
+    return Math.max(0, Math.floor(player.suspensionMatchesRemaining ?? 0));
+  }
+  return bans.reduce((sum, ban) => {
+    if (ban.remainingMatches <= 0) return sum;
+    const applies = !competition || ban.scope === "all" || ban.scope === competitionScope(competition);
+    return applies ? sum + ban.remainingMatches : sum;
+  }, 0);
+}
+
+function isPlayerSuspendedForCompetition(player: Player, competition?: Fixture["competition"]) {
+  return getPlayerSuspensionMatches(player, competition) > 0;
+}
+
+export function isPlayerSuspendedForUpcomingFixture(career: Career, player: Player) {
+  return isPlayerSuspendedForCompetition(player, nextFixtureCompetition(career, career.clubId));
+}
+
+function nextFixtureCompetition(career: Career, clubId: string): Fixture["competition"] | undefined {
+  const allFixtures = [...career.fixtures, ...(career.domesticCupFixtures ?? []), ...(career.continentalFixtures ?? [])];
+  const active = career.activeMatch?.fixtureId
+    ? allFixtures.find((fixture) => fixture.id === career.activeMatch?.fixtureId)
+    : undefined;
+  if (active && (active.homeClubId === clubId || active.awayClubId === clubId)) return active.competition ?? "league";
+  return allFixtures
+    .filter((fixture) => !fixture.played && (fixture.homeClubId === clubId || fixture.awayClubId === clubId))
+    .sort((first, second) => first.date.localeCompare(second.date) || first.id.localeCompare(second.id))[0]?.competition ?? "league";
+}
+
+function addPlayerSuspensionBan(player: Player, matches: number, scope: SuspensionBan["scope"], reason: SuspensionBan["reason"]) {
+  if (!Array.isArray(player.suspensionBans) || (!player.suspensionBans.length && (player.suspensionMatchesRemaining ?? 0) > 0)) {
+    const legacyMatches = Math.max(0, Math.floor(player.suspensionMatchesRemaining ?? 0));
+    player.suspensionBans = legacyMatches ? [{ remainingMatches: legacyMatches, scope: "all", reason: "legacy" }] : [];
+  }
+  const existing = player.suspensionBans.find((ban) => ban.scope === scope && ban.remainingMatches > 0);
+  if (existing) {
+    existing.remainingMatches = Math.max(existing.remainingMatches, matches);
+    if (reason === "straight-red" || reason === "second-yellow") existing.reason = reason;
+  } else {
+    player.suspensionBans.push({ remainingMatches: matches, scope, reason });
+  }
+  player.suspensionMatchesRemaining = player.suspensionBans.reduce((sum, ban) => sum + Math.max(0, ban.remainingMatches), 0);
+}
+
+function serveSuspensionForFixture(player: Player, competition: Fixture["competition"] | undefined) {
+  if (!Array.isArray(player.suspensionBans) || (!player.suspensionBans.length && (player.suspensionMatchesRemaining ?? 0) > 0)) {
+    const legacyMatches = Math.max(0, Math.floor(player.suspensionMatchesRemaining ?? 0));
+    player.suspensionBans = legacyMatches ? [{ remainingMatches: legacyMatches, scope: "all", reason: "legacy" }] : [];
+  }
+  for (const ban of player.suspensionBans) {
+    if (ban.remainingMatches <= 0 || (ban.scope !== "all" && ban.scope !== competitionScope(competition))) continue;
+    ban.remainingMatches -= 1;
+  }
+  player.suspensionMatchesRemaining = player.suspensionBans.reduce((sum, ban) => sum + Math.max(0, ban.remainingMatches), 0);
+}
+
+function createStartingXI(players: Player[], clubId: string, formation: string, clubPlayers?: Player[], competition?: Fixture["competition"]) {
   const selectionRating = (player: Player, position: Position) => playerFootballQuality(player) + getPlayerConditionModifier(player.condition ?? 100) + (player.morale - 60) * 0.025 + (getPlayerPositionProficiency(player, position) - 55) * 0.095;
-  const available = (clubPlayers ?? players.filter((player) => player.clubId === clubId)).filter((player) => player.age >= 16 && (player.injuryWeeksRemaining ?? 0) === 0 && (player.suspensionMatchesRemaining ?? 0) === 0);
+  const available = (clubPlayers ?? players.filter((player) => player.clubId === clubId)).filter((player) => player.age >= 16 && (player.injuryWeeksRemaining ?? 0) === 0 && !isPlayerSuspendedForCompetition(player, competition));
   const lineup: Player[] = [];
   for (const position of getFormationSlots(formation)) {
     // Fill a formation role with a naturally matching player when one remains.
@@ -4450,7 +4521,7 @@ const AI_STYLE_ROLES: Record<FootballStyle, string[]> = {
  * identity, role familiarity, fitness and relevant attributes shape selection;
  * opponents' hidden player ratings are never consulted.
  */
-export function getAIManagerStartingXI(career: Career, clubId: string, playersByClub?: Map<string, Player[]>) {
+export function getAIManagerStartingXI(career: Career, clubId: string, playersByClub?: Map<string, Player[]>, competition?: Fixture["competition"]) {
   const club = getClub(career, clubId);
   const tactics = club.aiTactics ?? createAIClubTactics(club.id, club.reputation);
   const managerAbility = (club.staff ?? []).find((person) => person.role === "First-Team Manager")?.ability ?? 50;
@@ -4474,7 +4545,7 @@ export function getAIManagerStartingXI(career: Career, clubId: string, playersBy
       + (getPlayerPositionProficiency(player, position) - 55) * 0.095;
   };
   const eligible = (playersByClub?.get(clubId) ?? career.players.filter((player) => player.clubId === clubId))
-    .filter((player) => player.clubId === clubId && player.age >= 16 && !player.retired && (player.injuryWeeksRemaining ?? 0) === 0 && (player.suspensionMatchesRemaining ?? 0) === 0);
+    .filter((player) => player.clubId === clubId && player.age >= 16 && !player.retired && (player.injuryWeeksRemaining ?? 0) === 0 && !isPlayerSuspendedForCompetition(player, competition));
   const available = [...eligible];
   const selected: Player[] = [];
   for (const position of getFormationSlots(tactics.formation)) {
@@ -5037,6 +5108,21 @@ export function normalizeCareer(career: Career): Career {
     player.careerInjuryWeeks = Math.max(player.injuryWeeksRemaining, Math.floor(player.careerInjuryWeeks ?? 0));
     player.yellowCardsThisSeason = Math.max(0, Math.floor(player.yellowCardsThisSeason ?? 0));
     player.suspensionMatchesRemaining = Math.max(0, Math.floor(player.suspensionMatchesRemaining ?? 0));
+    if (Array.isArray(player.suspensionBans)) {
+      player.suspensionBans = player.suspensionBans
+        .filter((ban) => Boolean(ban) && ["domestic", "continental", "all"].includes(ban.scope))
+        .map((ban) => ({
+          remainingMatches: Math.max(0, Math.floor(Number.isFinite(ban.remainingMatches) ? ban.remainingMatches : 0)),
+          scope: ban.scope,
+          reason: ["yellow-accumulation", "second-yellow", "straight-red", "legacy"].includes(ban.reason) ? ban.reason : "legacy",
+        }));
+      if (!player.suspensionBans.length && player.suspensionMatchesRemaining > 0) player.suspensionBans = [{ remainingMatches: player.suspensionMatchesRemaining, scope: "all", reason: "legacy" }];
+      player.suspensionMatchesRemaining = player.suspensionBans.reduce((sum, ban) => sum + ban.remainingMatches, 0);
+    } else {
+      player.suspensionBans = player.suspensionMatchesRemaining > 0
+        ? [{ remainingMatches: player.suspensionMatchesRemaining, scope: "all", reason: "legacy" }]
+        : [];
+    }
     player.condition = Math.max(0, Math.min(100, Number.isFinite(player.condition) ? player.condition! : 100));
     if (player.injuryWeeksRemaining === 0) player.injury = null;
     player.managerRapport ??= 58;
@@ -5539,7 +5625,8 @@ function addDailyManagerMessages(career: Career, fromDate: string, toDate: strin
     } else if (opponent && nextFixture && daysUntilFixture >= 0 && daysUntilFixture <= 3) {
       const homeClub = career.clubs.find((item) => item.id === nextFixture.homeClubId);
       const ground = homeClub?.stadium.name ?? homeClub?.name ?? "the home ground";
-      const unavailable = seniorSquad.filter((player) => (player.injuryWeeksRemaining ?? 0) > 0 || (player.suspensionMatchesRemaining ?? 0) > 0);
+      const selectionCompetition = nextFixtureCompetition(career, club.id);
+      const unavailable = seniorSquad.filter((player) => (player.injuryWeeksRemaining ?? 0) > 0 || isPlayerSuspendedForCompetition(player, selectionCompetition));
       const opponentResults = [...career.fixtures, ...(career.domesticCupFixtures ?? []), ...(career.continentalFixtures ?? [])]
         .filter((result) => result.season === career.season && result.played && result.date < date
           && result.homeGoals !== null && result.awayGoals !== null
@@ -7766,7 +7853,8 @@ export function getManagerBriefing(career: Career, limit = 4): ManagerBriefingIt
   const selected = career.lineup
     .map((id) => career.players.find((player) => player.id === id && player.clubId === career.clubId))
     .filter((player): player is Player => Boolean(player));
-  const unavailable = selected.filter((player) => (player.injuryWeeksRemaining ?? 0) > 0 || (player.suspensionMatchesRemaining ?? 0) > 0);
+  const selectionCompetition = nextFixtureCompetition(career, career.clubId);
+  const unavailable = selected.filter((player) => (player.injuryWeeksRemaining ?? 0) > 0 || isPlayerSuspendedForCompetition(player, selectionCompetition));
 
   if (unavailable.length) {
     const names = unavailable.slice(0, 2).map((player) => player.name).join(" and ");
@@ -7775,8 +7863,8 @@ export function getManagerBriefing(career: Career, limit = 4): ManagerBriefingIt
       priority: "Urgent",
       headline: `${unavailable.length} selected player${unavailable.length === 1 ? " is" : "s are"} unavailable`,
       detail: `${names}${unavailable.length > 2 ? ` and ${unavailable.length - 2} more` : ""} cannot take part while injured or serving a ban. Review the XI before the next match.`,
-      evidence: unavailable.map((player) => player.suspensionMatchesRemaining
-        ? `${player.name} · Suspended ${player.suspensionMatchesRemaining} match${player.suspensionMatchesRemaining === 1 ? "" : "es"}`
+      evidence: unavailable.map((player) => getPlayerSuspensionMatches(player, selectionCompetition)
+        ? `${player.name} · Suspended for the next ${getPlayerSuspensionMatches(player, selectionCompetition)} eligible fixture${getPlayerSuspensionMatches(player, selectionCompetition) === 1 ? "" : "s"}`
         : `${player.name} · ${player.injuryWeeksRemaining} week${player.injuryWeeksRemaining === 1 ? "" : "s"}`).join("  /  "),
       actionLabel: "Review selection",
       route: "squad",
@@ -8303,7 +8391,7 @@ export function getTacticalPossessionActionCount(
   return Math.max(2, Math.min(5, baseline + onBallAdjustment + transitionAdjustment + tempoAdjustment));
 }
 
-function clubPower(career: Career, clubId: string, playersByClub?: Map<string, Player[]>, playersById?: Map<string, Player>, isHome = true, teamTalkOverride?: ManagerTeamTalk, professionalStandardsByClub?: ReadonlyMap<string, ReturnType<typeof getClubProfessionalStandards>>) {
+function clubPower(career: Career, clubId: string, playersByClub?: Map<string, Player[]>, playersById?: Map<string, Player>, isHome = true, teamTalkOverride?: ManagerTeamTalk, professionalStandardsByClub?: ReadonlyMap<string, ReturnType<typeof getClubProfessionalStandards>>, competition?: Fixture["competition"]) {
   const club = getClub(career, clubId);
   const pitchFit = isHome ? (club.stadium.pitchQuality - 3) * 0.18 : 0;
   const managed = !isAIControlledClub(career, clubId);
@@ -8311,7 +8399,7 @@ function clubPower(career: Career, clubId: string, playersByClub?: Map<string, P
   const formation = managed ? career.formation : tactics.formation;
   const style = managed ? safeFootballStyle(career.style) : tactics.style ?? club.dna?.tacticalIdentity ?? "Possession";
   const mentality = managed ? career.mentality : tactics.mentality;
-  const selected = fixtureXI(career, clubId, playersByClub, playersById);
+  const selected = fixtureXI(career, clubId, playersByClub, playersById, competition);
   const average = selected.length ? selected.reduce((sum, player) => sum + playerFootballQuality(player) + getPlayerConditionModifier(player.condition ?? 100) + (player.morale - 60) * 0.035 + ((player.managerRapport ?? 58) - 50) * 0.025, 0) / selected.length : getClub(career, clubId).reputation * 0.78;
   const relevantCoaches = (club.staff ?? []).filter((person) => ["First-Team Manager", "Assistant Manager", "First-Team Coach", "Goalkeeping Coach", "Fitness Coach"].includes(person.role));
   const staffAverage = relevantCoaches.length ? relevantCoaches.reduce((sum, person) => sum + person.ability, 0) / relevantCoaches.length : 50;
@@ -8390,6 +8478,7 @@ export type QuickMatchInputOptions = {
   awaySubstitutionPower?: number;
   homeTeamTalk?: ManagerTeamTalk;
   awayTeamTalk?: ManagerTeamTalk;
+  competition?: Fixture["competition"];
 };
 
 export type QuickMatchInputs = {
@@ -8416,12 +8505,12 @@ export function getQuickMatchInputs(career: Career, homeClubId: string, awayClub
   const awayBaseStyle = awayManaged ? safeFootballStyle(career.style) : away.dna?.tacticalIdentity ?? "Possession";
   const homeStyle = options.styles?.home ?? (homeManaged ? safeFootballStyle(career.style) : selectAIManagerStyle(home, awayBaseStyle, career.season, career.round));
   const awayStyle = options.styles?.away ?? (awayManaged ? safeFootballStyle(career.style) : selectAIManagerStyle(away, homeBaseStyle, career.season, career.round));
-  const homePowerWithSubs = clubPower(career, home.id, playersByClub, playersById, true, options.homeTeamTalk, options.professionalStandardsByClub) + (options.homeSubstitutionPower ?? 0);
-  const awayPowerWithSubs = clubPower(career, away.id, playersByClub, playersById, false, options.awayTeamTalk, options.professionalStandardsByClub) + (options.awaySubstitutionPower ?? 0);
+  const homePowerWithSubs = clubPower(career, home.id, playersByClub, playersById, true, options.homeTeamTalk, options.professionalStandardsByClub, options.competition) + (options.homeSubstitutionPower ?? 0);
+  const awayPowerWithSubs = clubPower(career, away.id, playersByClub, playersById, false, options.awayTeamTalk, options.professionalStandardsByClub, options.competition) + (options.awaySubstitutionPower ?? 0);
   const homePower = homePowerWithSubs + tacticalMatchAdjustment(career, home.id, homePowerWithSubs, awayPowerWithSubs) + tacticalStyleAdvantage(homeStyle, awayStyle);
   const awayPower = awayPowerWithSubs + tacticalMatchAdjustment(career, away.id, awayPowerWithSubs, homePowerWithSubs) + tacticalStyleAdvantage(awayStyle, homeStyle);
-  const homeSetPiece = getSetPieceMatchEffects(career, home.id, playersByClub, playersById);
-  const awaySetPiece = getSetPieceMatchEffects(career, away.id, playersByClub, playersById);
+  const homeSetPiece = getSetPieceMatchEffects(career, home.id, playersByClub, playersById, options.competition);
+  const awaySetPiece = getSetPieceMatchEffects(career, away.id, playersByClub, playersById, options.competition);
   return {
     homePower,
     awayPower,
@@ -8562,28 +8651,29 @@ function payPlayerMatchContractBonuses(career: Career, club: Club, player: Playe
   }
 }
 
-function fixtureXI(career: Career, clubId: string, playersByClub?: Map<string, Player[]>, playersById?: Map<string, Player>) {
+function fixtureXI(career: Career, clubId: string, playersByClub?: Map<string, Player[]>, playersById?: Map<string, Player>, competition = nextFixtureCompetition(career, clubId)) {
   const club = getClub(career, clubId);
   const savedStartingIds = career.activeMatch?.startingPlayerIdsByClub?.[clubId];
   if (savedStartingIds?.length) {
     const savedStarting = savedStartingIds.map((id) => playersById?.get(id) ?? career.players.find((player) => player.id === id))
-      .filter((player): player is Player => Boolean(player && player.clubId === clubId));
+      .filter((player): player is Player => Boolean(player && player.clubId === clubId && !isPlayerSuspendedForCompetition(player, competition)));
     if (savedStarting.length === savedStartingIds.length) return savedStarting;
   }
   if (!isAIControlledClub(career, clubId)) {
-    const selected = career.lineup.map((id) => playersById?.get(id) ?? career.players.find((player) => player.id === id)).filter((player): player is Player => Boolean(player && player.clubId === clubId && player.age >= 16 && (player.injuryWeeksRemaining ?? 0) === 0 && (player.suspensionMatchesRemaining ?? 0) === 0));
+    const selected = career.lineup.map((id) => playersById?.get(id) ?? career.players.find((player) => player.id === id)).filter((player): player is Player => Boolean(player && player.clubId === clubId && player.age >= 16 && (player.injuryWeeksRemaining ?? 0) === 0 && !isPlayerSuspendedForCompetition(player, competition)));
     if (selected.length === 11) return selected;
   }
-  if (isAIControlledClub(career, clubId)) return getAIManagerStartingXI(career, clubId, playersByClub);
-  return createStartingXI(career.players, clubId, isManagedClub(career, clubId) ? career.formation : club.aiTactics?.formation ?? "4-2-3-1", playersByClub?.get(clubId))
+  if (isAIControlledClub(career, clubId)) return getAIManagerStartingXI(career, clubId, playersByClub, competition);
+  return createStartingXI(career.players, clubId, isManagedClub(career, clubId) ? career.formation : club.aiTactics?.formation ?? "4-2-3-1", playersByClub?.get(clubId), competition)
     .map((id) => playersById?.get(id) ?? career.players.find((player) => player.id === id))
     .filter((player): player is Player => Boolean(player));
 }
 
 export function getMatchdaySubstitutionOptions(career: Career) {
-  const starting = fixtureXI(career, career.clubId);
+  const competition = nextFixtureCompetition(career, career.clubId);
+  const starting = fixtureXI(career, career.clubId, undefined, undefined, competition);
   const startingIds = new Set(starting.map((player) => player.id));
-  const eligible = (player: Player) => player.clubId === career.clubId && player.age >= 16 && (player.injuryWeeksRemaining ?? 0) === 0 && (player.suspensionMatchesRemaining ?? 0) === 0;
+  const eligible = (player: Player) => player.clubId === career.clubId && player.age >= 16 && (player.injuryWeeksRemaining ?? 0) === 0 && !isPlayerSuspendedForCompetition(player, competition);
   return {
     starting: starting.filter(eligible).map(({ id, name, position, overall, morale }) => ({ id, name, position, overall, morale })),
     bench: career.players.filter((player) => eligible(player) && !startingIds.has(player.id))
@@ -8595,7 +8685,8 @@ export function getMatchdaySubstitutionOptions(career: Career) {
 
 export function getLiveMatchSubstitutionOptions(career: Career) {
   const live = career.activeMatch;
-  const starting = fixtureXI(career, career.clubId);
+  const competition = nextFixtureCompetition(career, career.clubId);
+  const starting = fixtureXI(career, career.clubId, undefined, undefined, competition);
   const onField = new Map(starting.map((player) => [player.id, player]));
   const withdrawn = new Set<string>();
   for (const substitution of [...(live?.executedSubstitutions ?? [])].sort((a, b) => a.minute - b.minute)) {
@@ -8605,7 +8696,7 @@ export function getLiveMatchSubstitutionOptions(career: Career) {
     if (incoming) onField.set(incoming.id, incoming);
   }
   const dismissedPlayers = new Set(live?.events.filter((event) => event.type === "red-card" && event.playerId).map((event) => event.playerId) ?? []);
-  const eligible = (player: Player) => player.clubId === career.clubId && player.age >= 16 && (player.injuryWeeksRemaining ?? 0) === 0 && (player.suspensionMatchesRemaining ?? 0) === 0 && !dismissedPlayers.has(player.id);
+  const eligible = (player: Player) => player.clubId === career.clubId && player.age >= 16 && (player.injuryWeeksRemaining ?? 0) === 0 && !isPlayerSuspendedForCompetition(player, competition) && !dismissedPlayers.has(player.id);
   const currentIds = new Set(onField.keys());
   const project = ({ id, name, position, overall, morale }: Player) => ({ id, name, position, overall, morale });
   return {
@@ -8621,9 +8712,10 @@ export function validateMatchdayManagementPlan(career: Career, plan: MatchdayMan
   const allowedDirectives: SecondHalfDirective[] = ["Balanced", "Raise the press", "Protect the lead", "Overload the wings", "Keep possession"];
   const allowedMinutes = new Set([45, 60, 75]);
   if (!allowedDirectives.includes(plan.secondHalfDirective) || (plan.attackingFocus !== undefined && !["Left", "Middle", "Right"].includes(plan.attackingFocus)) || !Array.isArray(plan.substitutions) || plan.substitutions.length > 5) return false;
-  const starting = fixtureXI(career, career.clubId);
+  const competition = nextFixtureCompetition(career, career.clubId);
+  const starting = fixtureXI(career, career.clubId, undefined, undefined, competition);
   const onField = new Set(starting.map((player) => player.id));
-  const eligible = new Set(career.players.filter((player) => player.clubId === career.clubId && player.age >= 16 && (player.injuryWeeksRemaining ?? 0) === 0 && (player.suspensionMatchesRemaining ?? 0) === 0).map((player) => player.id));
+  const eligible = new Set(career.players.filter((player) => player.clubId === career.clubId && player.age >= 16 && (player.injuryWeeksRemaining ?? 0) === 0 && !isPlayerSuspendedForCompetition(player, competition)).map((player) => player.id));
   const onBench = new Set([...eligible].filter((id) => !onField.has(id)));
   const players = new Map(career.players.map((player) => [player.id, player]));
   const windows = new Set<number>();
@@ -8771,7 +8863,7 @@ function chooseAIManagedMatchSubstitution(career: Career, clubId: string, minute
   const outgoingIds = new Set(planned.map((substitution) => substitution.playerOffId));
   const incomingIds = new Set(planned.map((substitution) => substitution.playerOnId));
   const available = career.players.filter((player) => player.clubId === clubId && player.age >= 16 && !player.retired
-    && (player.injuryWeeksRemaining ?? 0) === 0 && (player.suspensionMatchesRemaining ?? 0) === 0
+    && (player.injuryWeeksRemaining ?? 0) === 0 && !isPlayerSuspendedForCompetition(player, fixture.competition)
     && !dismissed.has(player.id) && !outgoingIds.has(player.id) && !incomingIds.has(player.id));
   const tiredness = (player: Player) => Math.max(0, (100 - (player.condition ?? 100)) / 28)
     + Math.max(0, 58 - (player.attributes?.stamina ?? 55)) / 35 + minute / 180;
@@ -8853,8 +8945,8 @@ export const CORNER_ROUTINES: CornerRoutine[] = ["Near-post dart", "Far-post ove
 export const CORNER_DEFENCES: CornerDefence[] = ["Zonal", "Man marking", "Hybrid"];
 export const FREE_KICK_ROUTINES: FreeKickRoutine[] = ["Direct shot", "Whipped delivery", "Short combination"];
 
-function setPieceCandidates(career: Career, clubId = career.clubId, playersByClub?: Map<string, Player[]>, playersById?: Map<string, Player>) {
-  return fixtureXI(career, clubId, playersByClub, playersById).filter((player) => player.age >= 16);
+function setPieceCandidates(career: Career, clubId = career.clubId, playersByClub?: Map<string, Player[]>, playersById?: Map<string, Player>, competition?: Fixture["competition"]) {
+  return fixtureXI(career, clubId, playersByClub, playersById, competition).filter((player) => player.age >= 16);
 }
 
 function bestSetPiecePlayer(players: Player[], score: (player: Player) => number, fallbackPosition?: Position) {
@@ -8867,8 +8959,8 @@ function bestSetPiecePlayer(players: Player[], score: (player: Player) => number
  * Existing saves receive sensible assignments from their selected XI. If a player
  * is removed from the XI later, their responsibility moves to the next-best starter.
  */
-export function getSetPiecePlan(career: Career, clubId = career.clubId, playersByClub?: Map<string, Player[]>, playersById?: Map<string, Player>): SetPiecePlan {
-  const candidates = setPieceCandidates(career, clubId, playersByClub, playersById);
+export function getSetPiecePlan(career: Career, clubId = career.clubId, playersByClub?: Map<string, Player[]>, playersById?: Map<string, Player>, competition?: Fixture["competition"]): SetPiecePlan {
+  const candidates = setPieceCandidates(career, clubId, playersByClub, playersById, competition);
   const saved = isManagedClub(career, clubId) ? career.setPiecePlan : undefined;
   const isSelected = (id: string | undefined) => Boolean(id && candidates.some((player) => player.id === id));
   const cornerScore = (player: Player) => (player.attributes?.crossing ?? 50) * 0.7 + (player.attributes?.passing ?? 50) * 0.3;
@@ -8957,9 +9049,9 @@ export function setSetPieceSelection(career: Career, field: keyof SetPiecePlan, 
 export type SetPieceMatchEffects = { attackingXg: number; defendingXg: number };
 
 /** The routine quality feeds the same expected-goals model used by both match modes. */
-export function getSetPieceMatchEffects(career: Career, clubId = career.clubId, playersByClub?: Map<string, Player[]>, playersById?: Map<string, Player>): SetPieceMatchEffects {
-  const plan = getSetPiecePlan(career, clubId, playersByClub, playersById);
-  const candidates = setPieceCandidates(career, clubId, playersByClub, playersById);
+export function getSetPieceMatchEffects(career: Career, clubId = career.clubId, playersByClub?: Map<string, Player[]>, playersById?: Map<string, Player>, competition?: Fixture["competition"]): SetPieceMatchEffects {
+  const plan = getSetPiecePlan(career, clubId, playersByClub, playersById, competition);
+  const candidates = setPieceCandidates(career, clubId, playersByClub, playersById, competition);
   const player = (id: string) => candidates.find((candidate) => candidate.id === id);
   const leftCornerTaker = player(plan.duties.leftCorner.primaryId);
   const rightCornerTaker = player(plan.duties.rightCorner.primaryId);
@@ -10022,8 +10114,13 @@ export function advanceManagedMatch(career: Career) {
         goal.description = assister ? `Goal! ${shot.playerName} scores after a pass from ${assister.name}.` : `Goal! ${shot.playerName} finishes the move.`;
       }
     }
-    const shots = offsideStoppedMove || turnoverStoppedMove ? 0 : hasShot ? goals + 1 + Math.floor(random() * 3) : goals;
-    const shotsOnTarget = Math.min(shots, goals + (shotOutcome === "saved" ? 1 : 0) + Math.floor(random() * 2));
+    // The live timeline is the source of truth for both the score and shot
+    // totals. The previous estimate added unshown attempts after each passage,
+    // so the match stats could disagree with the actions on the pitch.
+    goals = events.filter((event) => event.type === "goal").length;
+    const shotEvents = events.filter((event) => event.type === "shot");
+    const shots = shotEvents.length;
+    const shotsOnTarget = shotEvents.filter((event) => event.shotOutcome === "goal" || event.shotOutcome === "saved").length;
     const stylePossession = style === "Possession" ? 4 : style === "High press" ? 2 : -3;
     const possession = Math.max(35, Math.min(65, Math.round(50 + (attack - defence) * 0.42 + stylePossession - (turnoverStoppedMove ? 4 : 0) + (random() - 0.5) * 6)));
     return { goals, expected, shots, shotsOnTarget, corners, possession, events, playSequence, random };
@@ -10130,7 +10227,7 @@ export function advanceManagedMatch(career: Career) {
   return next;
 }
 
-function chooseAIQuickMatchSubstitutions(career: Career, clubId: string, startingXI: Player[], playersByClub?: Map<string, Player[]>): AIManagedMatchSubstitution[] {
+function chooseAIQuickMatchSubstitutions(career: Career, clubId: string, startingXI: Player[], playersByClub?: Map<string, Player[]>, competition?: Fixture["competition"]): AIManagedMatchSubstitution[] {
   const club = getClub(career, clubId);
   const tactics = club.aiTactics ?? createAIClubTactics(club.id, club.reputation);
   const managerAbility = (club.staff ?? []).find((person) => person.role === "First-Team Manager")?.ability ?? 50;
@@ -10139,7 +10236,7 @@ function chooseAIQuickMatchSubstitutions(career: Career, clubId: string, startin
   const styleRoles = AI_STYLE_ROLES[style];
   const onPitch = new Map(startingXI.map((player) => [player.id, player]));
   const available = (playersByClub?.get(clubId) ?? career.players.filter((player) => player.clubId === clubId)).filter((player) => player.age >= 16 && !player.retired
-    && (player.injuryWeeksRemaining ?? 0) === 0 && (player.suspensionMatchesRemaining ?? 0) === 0);
+    && (player.injuryWeeksRemaining ?? 0) === 0 && !isPlayerSuspendedForCompetition(player, competition));
   const substitutions: AIManagedMatchSubstitution[] = [];
   const outgoingIds = new Set<string>();
   const incomingIds = new Set<string>();
@@ -10216,8 +10313,8 @@ export function getSubstitutionMatchPowerChange(startingXI: Player[], substituti
 function simulateFixtureDetails(career: Career, fixture: Fixture, seed: number, managementPlan?: MatchdayManagementPlan, liveResult?: ActiveManagedMatch, playersByClub?: Map<string, Player[]>, playersById?: Map<string, Player>, plannedAISubstitutions?: Map<string, AIManagedMatchSubstitution[]>) {
   const home = getClub(career, fixture.homeClubId);
   const away = getClub(career, fixture.awayClubId);
-  const homeXI = fixtureXI(career, home.id, playersByClub, playersById);
-  const awayXI = fixtureXI(career, away.id, playersByClub, playersById);
+  const homeXI = fixtureXI(career, home.id, playersByClub, playersById, fixture.competition);
+  const awayXI = fixtureXI(career, away.id, playersByClub, playersById, fixture.competition);
   const userIsPlaying = isManagedClub(career, fixture.homeClubId) || isManagedClub(career, fixture.awayClubId);
   const substitutions = userIsPlaying ? managementPlan?.substitutions ?? [] : [];
   const aiSubstitutionsByTeam = new Map<string, AIManagedMatchSubstitution[]>();
@@ -11049,7 +11146,7 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
   const appliedPlan = !next.ownershipCareer && managementPlan && userFixture && validateMatchdayManagementPlan(next, managementPlan) ? managementPlan : undefined;
   const preparation = getMatchPreparation(next);
   const userOpponent = userFixture ? getClub(next, userFixture.homeClubId === next.clubId ? userFixture.awayClubId : userFixture.homeClubId) : null;
-  const userStartingXI = userFixture ? fixtureXI(next, next.clubId, playersByClub, playersById) : [];
+  const userStartingXI = userFixture ? fixtureXI(next, next.clubId, playersByClub, playersById, userFixture.competition) : [];
   const userMatchParticipants = new Set(userStartingXI.map((player) => player.id));
   const debutingPlayers = userStartingXI.filter((player) => (player.careerStats?.appearances ?? 0) === 0);
   const appearanceMilestones = userStartingXI.filter((player) => [49, 99, 199, 299].includes(player.careerStats?.appearances ?? 0)).map((player) => ({ name: player.name, milestone: (player.careerStats?.appearances ?? 0) + 1 }));
@@ -11071,12 +11168,12 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
     const homeStyle = homeManaged ? safeFootballStyle(next.style) : selectAIManagerStyle(home, awayBaseStyle, next.season, next.round);
     const awayStyle = awayManaged ? safeFootballStyle(next.style) : selectAIManagerStyle(away, homeBaseStyle, next.season, next.round);
     const userTalk = fixture.id === userFixture?.id ? appliedPlan?.teamTalk : undefined;
-    const homeXI = fixtureXI(next, home.id, playersByClub, playersById);
-    const awayXI = fixtureXI(next, away.id, playersByClub, playersById);
+    const homeXI = fixtureXI(next, home.id, playersByClub, playersById, fixture.competition);
+    const awayXI = fixtureXI(next, away.id, playersByClub, playersById, fixture.competition);
     const quickAISubstitutions = new Map<string, AIManagedMatchSubstitution[]>();
     if (fixture.id !== liveResult?.fixtureId) {
-      if (isAIControlledClub(next, home.id)) quickAISubstitutions.set(home.id, chooseAIQuickMatchSubstitutions(next, home.id, homeXI, playersByClub));
-      if (isAIControlledClub(next, away.id)) quickAISubstitutions.set(away.id, chooseAIQuickMatchSubstitutions(next, away.id, awayXI, playersByClub));
+      if (isAIControlledClub(next, home.id)) quickAISubstitutions.set(home.id, chooseAIQuickMatchSubstitutions(next, home.id, homeXI, playersByClub, fixture.competition));
+      if (isAIControlledClub(next, away.id)) quickAISubstitutions.set(away.id, chooseAIQuickMatchSubstitutions(next, away.id, awayXI, playersByClub, fixture.competition));
     }
     const homePlannedSubstitutions = homeManaged && fixture.id === userFixture?.id && !liveResult
       ? appliedPlan?.substitutions ?? []
@@ -11095,6 +11192,7 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
       awaySubstitutionPower,
       homeTeamTalk: homeManaged ? userTalk : undefined,
       awayTeamTalk: awayManaged ? userTalk : undefined,
+      competition: fixture.competition,
     });
     const { homePower, awayPower, homeSetPieceXg, awaySetPieceXg } = matchInputs;
     const lockedRoundResult = fixture.id !== userFixture?.id ? liveResult?.otherFixtureResults?.find((result) => result.fixtureId === fixture.id) : undefined;
@@ -11122,8 +11220,8 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
       const awaySecondStyle = isAIControlledClub(next, away.id)
         ? away.aiTactics?.style ?? away.dna?.tacticalIdentity ?? awayStyle
         : safeFootballStyle(next.style);
-      const homeSecondBase = clubPower(next, home.id, playersByClub, playersById, true, homeManaged ? userTalk : undefined, standardsByPlayedClub) + homeSubstitutionPower;
-      const awaySecondBase = clubPower(next, away.id, playersByClub, playersById, false, awayManaged ? userTalk : undefined, standardsByPlayedClub) + awaySubstitutionPower;
+      const homeSecondBase = clubPower(next, home.id, playersByClub, playersById, true, homeManaged ? userTalk : undefined, standardsByPlayedClub, fixture.competition) + homeSubstitutionPower;
+      const awaySecondBase = clubPower(next, away.id, playersByClub, playersById, false, awayManaged ? userTalk : undefined, standardsByPlayedClub, fixture.competition) + awaySubstitutionPower;
       let homeSecondPower = homeSecondBase + tacticalMatchAdjustment(next, home.id, homeSecondBase, awaySecondBase);
       let awaySecondPower = awaySecondBase + tacticalMatchAdjustment(next, away.id, awaySecondBase, homeSecondBase);
       homeSecondPower += tacticalStyleAdvantage(homeSecondStyle, awaySecondStyle);
@@ -11143,7 +11241,7 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
       let homePenalties = 0;
       let awayPenalties = 0;
       const kick = (clubId: string) => {
-        const takers = fixtureXI(next, clubId, playersByClub, playersById);
+        const takers = fixtureXI(next, clubId, playersByClub, playersById, fixture.competition);
         const quality = takers.length ? takers.reduce((sum, player) => sum + ((player.attributes?.finishing ?? 50) * 0.45 + (player.attributes?.composure ?? 50) * 0.55), 0) / takers.length : 50;
         return shootout() < 0.69 + (quality - 50) * 0.0025;
       };
@@ -11165,13 +11263,14 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
       fixture.awayPenalties = awayPenalties;
       fixture.winnerClubId = homePenalties > awayPenalties ? fixture.homeClubId : fixture.awayClubId;
     } else if (cupMatchday) fixture.winnerClubId = fixture.homeGoals! > fixture.awayGoals! ? fixture.homeClubId : fixture.awayClubId;
-    const homeStartingPlayerIds = fixtureXI(next, home.id, playersByClub, playersById).map((player) => player.id);
-    const awayStartingPlayerIds = fixtureXI(next, away.id, playersByClub, playersById).map((player) => player.id);
+    const homeStartingPlayerIds = fixtureXI(next, home.id, playersByClub, playersById, fixture.competition).map((player) => player.id);
+    const awayStartingPlayerIds = fixtureXI(next, away.id, playersByClub, playersById, fixture.competition).map((player) => player.id);
     const details = simulateFixtureDetails(next, fixture, stableSeed(`${simulationSeed}:${fixture.id}:match-report`), fixture.id === userFixture?.id ? (liveResult?.fixtureId === fixture.id ? liveResult.plan : appliedPlan) : undefined, fixture.id === userFixture?.id && liveResult?.fixtureId === fixture.id ? liveResult : undefined, playersByClub, playersById, quickAISubstitutions);
     if (fixture.id === userFixture?.id) {
       for (const event of details.events) if (event.type === "substitution" && event.playerId) userMatchParticipants.add(event.playerId);
     }
     const suspensionNoticesThisMatch = new Set<string>();
+    const suspensionCompetitionLabel = competitionScope(fixture.competition) === "continental" ? "continental" : "domestic";
     for (const event of details.events) {
       if ((event.type !== "yellow-card" && event.type !== "red-card") || !event.playerId) continue;
       const player = playersById.get(event.playerId);
@@ -11189,10 +11288,10 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
         const threshold = [{ cards: 15, matches: 3 }, { cards: 10, matches: 2 }, { cards: 5, matches: 1 }].find((item) => previous < item.cards && current >= item.cards);
         if (threshold) {
           accumulationBanMatches = threshold.matches;
-          player.suspensionMatchesRemaining = Math.max(player.suspensionMatchesRemaining ?? 0, threshold.matches);
+          addPlayerSuspensionBan(player, threshold.matches, competitionScope(fixture.competition), "yellow-accumulation");
           event.description = `${event.description} · ${current} bookings this season; ${threshold.matches}-match suspension.`;
           if (isManagedClub(next, player.clubId ?? "")) {
-            next.news.unshift({ id: `suspension-${next.season}-${next.round}-${player.id}`, date: dateLabel(fixture.date), headline: `${player.name} suspended after ${current} bookings`, body: `${player.name} receives a ${threshold.matches}-match suspension after reaching the ${current}-booking disciplinary threshold. The ban is saved to the squad and selection will exclude the player until served.`, type: "match" });
+            next.news.unshift({ id: `suspension-${next.season}-${next.round}-${player.id}`, date: dateLabel(fixture.date), headline: `${player.name} suspended after ${current} bookings`, body: `${player.name} receives a ${threshold.matches}-match suspension after reaching the ${current}-booking disciplinary threshold. The ban applies to ${suspensionCompetitionLabel} fixtures and remains saved until those matches are served.`, type: "match" });
             suspensionNoticesThisMatch.add(player.id);
           }
         } else if (event.type === "yellow-card") {
@@ -11201,17 +11300,17 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
       }
       if (event.type === "red-card") {
         const banMatches = secondYellow ? Math.max(1, accumulationBanMatches) : 3;
-        player.suspensionMatchesRemaining = Math.max(player.suspensionMatchesRemaining ?? 0, banMatches);
+        addPlayerSuspensionBan(player, banMatches, competitionScope(fixture.competition), secondYellow ? "second-yellow" : "straight-red");
         event.description = `${event.description} · ${banMatches}-match suspension.`;
         if (isManagedClub(next, player.clubId ?? "") && !suspensionNoticesThisMatch.has(player.id)) {
           const dismissal = secondYellow ? "a second yellow card" : "a straight red card";
-          next.news.unshift({ id: `red-card-${next.season}-${next.round}-${player.id}`, date: dateLabel(fixture.date), headline: `${player.name} sent off and suspended`, body: `${player.name} sees red after ${dismissal} and will miss the next ${banMatches} competitive fixture${banMatches === 1 ? "" : "s"}.`, type: "match" });
+          next.news.unshift({ id: `red-card-${next.season}-${next.round}-${player.id}`, date: dateLabel(fixture.date), headline: `${player.name} sent off and suspended`, body: `${player.name} sees red after ${dismissal} and will miss the next ${banMatches} ${suspensionCompetitionLabel} fixture${banMatches === 1 ? "" : "s"}.`, type: "match" });
         }
       }
     }
     const injuryEvents: MatchEvent[] = [];
     for (const team of [home, away]) {
-      const available = fixtureXI(next, team.id, playersByClub, playersById);
+      const available = fixtureXI(next, team.id, playersByClub, playersById, fixture.competition);
       if (!available.length) continue;
       const averageCondition = available.reduce((sum, player) => sum + (player.condition ?? 100), 0) / available.length;
       const style = isManagedClub(next, team.id) ? next.style : team.aiTactics?.style ?? team.dna?.tacticalIdentity ?? "Possession";
@@ -11570,9 +11669,15 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
   }
   for (const player of suspensionsAtRoundStart) {
     const servedClubId = player.clubId;
-    if (!servedClubId || !clubsThatPlayed.has(servedClubId) || (player.suspensionMatchesRemaining ?? 0) <= 0) continue;
-    player.suspensionMatchesRemaining = Math.max(0, player.suspensionMatchesRemaining! - 1);
-    if (player.suspensionMatchesRemaining === 0 && servedClubId === next.clubId) next.news.unshift({ id: `suspension-served-${next.season}-${next.round}-${player.id}`, date: dateLabel(fixtures.find((fixture) => fixture.homeClubId === servedClubId || fixture.awayClubId === servedClubId)?.date ?? getCalendarDate(next)), headline: `${player.name} returns from suspension`, body: `${player.name} has served the suspension and is available for selection again.`, type: "match" });
+    if (!servedClubId || !clubsThatPlayed.has(servedClubId) || getPlayerSuspensionMatches(player) <= 0) continue;
+    const remainingBefore = getPlayerSuspensionMatches(player);
+    const clubFixtures = fixtures.filter((fixture) => fixture.homeClubId === servedClubId || fixture.awayClubId === servedClubId);
+    const servedFixture = clubFixtures.find((fixture) => getPlayerSuspensionMatches(player, fixture.competition) > 0) ?? clubFixtures[0];
+    for (const fixture of clubFixtures) serveSuspensionForFixture(player, fixture.competition);
+    const remainingAfter = getPlayerSuspensionMatches(player);
+    if (remainingBefore > 0 && remainingAfter === 0 && servedClubId === next.clubId) {
+      next.news.unshift({ id: `suspension-served-${next.season}-${next.round}-${player.id}`, date: dateLabel(servedFixture?.date ?? getCalendarDate(next)), headline: `${player.name} returns from suspension`, body: `${player.name} has served the suspension and is available for selection again.`, type: "match" });
+    }
   }
   if (!cupMatchday && next.round === 23) simulateAIWinterTransferWindow(next);
   next.calendarDate = userFixture?.date ?? fixtures[0]?.date ?? next.calendarDate;
@@ -12997,9 +13102,10 @@ export function setPlayerSelection(career: Career, playerId: string) {
   const incoming = career.players.find((player) => player.id === playerId);
   if (incoming?.clubId !== career.clubId || incoming.age < 16) return career;
   const next = structuredClone(career);
+  const competition = nextFixtureCompetition(career, career.clubId);
   const selected = next.lineup.includes(playerId);
   if (selected) next.lineup = next.lineup.filter((id) => id !== playerId);
-  else if ((next.players.find((player) => player.id === playerId)?.injuryWeeksRemaining ?? 0) > 0 || (next.players.find((player) => player.id === playerId)?.suspensionMatchesRemaining ?? 0) > 0) return career;
+  else if ((next.players.find((player) => player.id === playerId)?.injuryWeeksRemaining ?? 0) > 0 || isPlayerSuspendedForCompetition(next.players.find((player) => player.id === playerId)!, competition)) return career;
   else if (next.lineup.length < 11) next.lineup.push(playerId);
   else {
     const slots = getFormationSlots(next.formation);
@@ -13026,7 +13132,7 @@ export function editPlayerAttribute(career: Career, playerId: string, attribute:
 export function setPlayerInLineupSlot(career: Career, slotIndex: number, playerId: string) {
   if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= 11) return career;
   const incoming = career.players.find((player) => player.id === playerId && player.clubId === career.clubId && player.age >= 16);
-  if (!incoming || (incoming.injuryWeeksRemaining ?? 0) > 0 || (incoming.suspensionMatchesRemaining ?? 0) > 0) return career;
+  if (!incoming || (incoming.injuryWeeksRemaining ?? 0) > 0 || isPlayerSuspendedForCompetition(incoming, nextFixtureCompetition(career, career.clubId))) return career;
   const next = structuredClone(career);
   const currentIndex = next.lineup.indexOf(playerId);
   if (currentIndex === slotIndex) return career;
@@ -15411,7 +15517,8 @@ export function saveTacticalSystem(career: Career, requestedName: string, replac
 export function loadTacticalSystem(career: Career, systemId: string) {
   const system = career.tacticalSystems?.find((item) => item.id === systemId);
   if (!system) return career;
-  const available = career.players.filter((player) => player.clubId === career.clubId && player.age >= 16 && (player.injuryWeeksRemaining ?? 0) <= 0 && (player.suspensionMatchesRemaining ?? 0) <= 0);
+  const competition = nextFixtureCompetition(career, career.clubId);
+  const available = career.players.filter((player) => player.clubId === career.clubId && player.age >= 16 && (player.injuryWeeksRemaining ?? 0) <= 0 && !isPlayerSuspendedForCompetition(player, competition));
   const slots = getFormationSlots(system.formation);
   const selected = new Set<string>();
   const lineup = slots.map((slotPosition, index) => {
