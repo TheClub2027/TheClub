@@ -3826,16 +3826,7 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
   const collarColor = Math.abs(shirtLuminance - trimLuminance) > .32 ? trim : shirtLuminance > .56 ? "#173248" : "#f5f0df";
   const patternContrast = Math.hypot(channels[0] - trimRgb[0], channels[1] - trimRgb[1], channels[2] - trimRgb[2]);
   const patternColor = patternContrast > .34 ? trim : shirtLuminance > .52 ? "#152536" : "#f4edcf";
-  // Keep the premium fabric highlights visible after colour treatment.
-  const dyeStrength = shirtLuminance > .86 ? 1 : .9;
-  const fabricHighlight = shirtLuminance > .86 ? 0 : .028;
-  const tintMatrix = [channels[0] * dyeStrength * .299 + fabricHighlight, channels[0] * dyeStrength * .587 + fabricHighlight, channels[0] * dyeStrength * .114 + fabricHighlight, 0, 0, channels[1] * dyeStrength * .299 + fabricHighlight, channels[1] * dyeStrength * .587 + fabricHighlight, channels[1] * dyeStrength * .114 + fabricHighlight, 0, 0, channels[2] * dyeStrength * .299 + fabricHighlight, channels[2] * dyeStrength * .587 + fabricHighlight, channels[2] * dyeStrength * .114 + fabricHighlight, 0, 0, 0, 0, 0, 1, 0].join(" ");
   const shortsColor = /^#[0-9a-f]{6}$/i.test(details.shorts) ? details.shorts : cleanColor;
-  const shortsChannels = [1, 3, 5].map((index) => parseInt(shortsColor.slice(index, index + 2), 16) / 255);
-  const shortsLuminance = shortsChannels[0] * .299 + shortsChannels[1] * .587 + shortsChannels[2] * .114;
-  const shortsDyeStrength = shortsLuminance > .86 ? 1 : .9;
-  const shortsHighlight = shortsLuminance > .86 ? 0 : .028;
-  const shortsTintMatrix = [shortsChannels[0] * shortsDyeStrength * .299 + shortsHighlight, shortsChannels[0] * shortsDyeStrength * .587 + shortsHighlight, shortsChannels[0] * shortsDyeStrength * .114 + shortsHighlight, 0, 0, shortsChannels[1] * shortsDyeStrength * .299 + shortsHighlight, shortsChannels[1] * shortsDyeStrength * .587 + shortsHighlight, shortsChannels[1] * shortsDyeStrength * .114 + shortsHighlight, 0, 0, shortsChannels[2] * shortsDyeStrength * .299 + shortsHighlight, shortsChannels[2] * shortsDyeStrength * .587 + shortsHighlight, shortsChannels[2] * shortsDyeStrength * .114 + shortsHighlight, 0, 0, 0, 0, 0, 1, 0].join(" ");
   const sponsorWords = (sponsor.trim() || club.name).toUpperCase().replace(/[^A-Z0-9&' .-]/g, "").split(/\s+/).filter(Boolean);
   const sponsorLines = sponsorWords.reduce<string[]>((lines, word) => {
     const previous = lines.at(-1) ?? "";
@@ -3901,30 +3892,36 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
   })();
   return <svg viewBox={`0 0 200 ${showShorts ? 405 : shirtHeight}`} width="200" height={showShorts ? 405 : shirtHeight} preserveAspectRatio="xMidYMid meet" className="kit-shirt-illustration" role="img" aria-label={`${edition} ${pattern.toLowerCase()} ${isBack ? "back" : "front"} performance kit for ${club.name}`}>
     <defs>
-      <filter id={id + "-recolor"} colorInterpolationFilters="sRGB"><feColorMatrix type="matrix" values={tintMatrix} /></filter>
-      <filter id={id + "-shorts-recolor"} colorInterpolationFilters="sRGB"><feColorMatrix type="matrix" values={shortsTintMatrix} /></filter>
       <linearGradient id={id + "-fade"} x1="0" y1="0" x2="0" y2="1"><stop stopColor={color} stopOpacity=".08" /><stop offset=".56" stopColor={trim} stopOpacity=".12" /><stop offset="1" stopColor={trim} stopOpacity=".9" /></linearGradient>
       <pattern id={id + "-diamond-weave"} width="18" height="18" patternUnits="userSpaceOnUse"><path d="M9 0 18 9 9 18 0 9Z" fill="none" stroke={patternColor} strokeWidth="1.2" opacity=".72" /><path d="M9 4 14 9 9 14 4 9Z" fill="none" stroke={patternColor} strokeWidth=".7" opacity=".5" /></pattern>
-      <mask id={id + "-silhouette"} maskUnits="userSpaceOnUse" x="0" y="0" width="200" height={shirtHeight} style={{ maskType: "alpha" }}>
-        <image href={source} x={shirtX} y={shirtY} width={shirtWidth} height={shirtHeight} preserveAspectRatio="none" />
-      </mask>
       <clipPath id={id + "-garment-edge"} clipPathUnits="userSpaceOnUse"><path d="M78 5 Q88 10 100 11 Q112 10 122 5 L158 17 Q174 22 182 39 L197 82 Q201 94 194 101 L171 115 L158 99 L158 204 Q100 216 42 204 L42 99 L29 115 L6 101 Q-1 94 3 82 L18 39 Q26 22 42 17Z" /></clipPath>
+      <clipPath id={id + "-shorts-edge"} clipPathUnits="userSpaceOnUse"><path d="M44 224 Q100 230 156 224 L153 299 Q133 304 111 298 L100 273 L89 298 Q67 304 47 299Z" /></clipPath>
       <linearGradient id={id + "-socks-shade"} x1="0" y1="0" x2="1" y2="0"><stop stopColor="#111b25" stopOpacity=".42" /><stop offset=".24" stopColor={socksColor} /><stop offset=".72" stopColor={socksColor} /><stop offset="1" stopColor="#0b1420" stopOpacity=".4" /></linearGradient>
     </defs>
     {showShorts && <g>
     <ellipse cx="100" cy="398" rx="43" ry="3.5" fill="#010609" opacity=".3" />
-    <g className="kit-socks" transform="translate(0 -152) translate(100 0) scale(1.22 1.45) translate(-100 0)" stroke={trim} strokeLinecap="round" strokeLinejoin="round">
+    <foreignObject x={shortsX} y={shortsY} width={shortsWidth} height={shortsHeight}>
+      <div style={{ width: "100%", height: "100%" }}>
+        <img src={shortsSource} alt="" draggable={false} style={{ display: "block", width: "100%", height: "100%", objectFit: "fill" }} />
+      </div>
+    </foreignObject>
+    <g clipPath={`url(#${id}-shorts-edge)`} style={{ mixBlendMode: "multiply" }} opacity=".92"><rect x={shortsX} y={shortsY} width={shortsWidth} height={shortsHeight} fill={shortsColor} /></g>
+    <g className="kit-socks" transform="translate(100 0) scale(1.08 1) translate(-100 0)" stroke={trim} strokeLinecap="round" strokeLinejoin="round">
       <path d="M63 315q11 5 25 0l-2 31q-1 8-7 13l-1 15q-1 4-6 4h-8q-5-1-3-6l4-17q4-5 3-12z" fill={`url(#${id}-socks-shade)`} stroke="#0c1720" strokeWidth="1.2" />
       <path d="M112 315q13 5 25 0l-5 28q-1 7 4 13l4 17q2 5-3 6h-8q-5 0-6-4l-1-15q-6-5-7-13z" fill={`url(#${id}-socks-shade)`} stroke="#0c1720" strokeWidth="1.2" />
       <path d="M64 322q12 4 24 0m24 0q13 4 24 0" fill="none" strokeWidth="3" />
       <path d="M64 328q12 4 24 0m24 0q13 4 24 0" fill="none" strokeWidth="1.4" opacity=".8" />
       <path d="M67 329v10m4-9v11m12-12v10m30-10v10m5-10v10m13-11v10" fill="none" stroke="#ffffff" strokeOpacity=".22" strokeWidth=".8" />
     </g>
-    <image href={shortsSource} x={shortsX} y={shortsY} width={shortsWidth} height={shortsHeight} preserveAspectRatio="none" filter={"url(#" + id + "-shorts-recolor)"} />
     </g>}
-    <image href={source} x={shirtX} y={shirtY} width={shirtWidth} height={shirtHeight} preserveAspectRatio="none" filter={"url(#" + id + "-recolor)"} />
-      <g clipPath={"url(#" + id + "-garment-edge)"} mask={"url(#" + id + "-silhouette)"} opacity=".78">{patternOverlay}</g>
-      <g mask={"url(#" + id + "-silhouette)"} fill="none" stroke="#ffffff" strokeLinecap="round" strokeLinejoin="round">
+    <foreignObject x={shirtX} y={shirtY} width={shirtWidth} height={shirtHeight}>
+      <div style={{ width: "100%", height: "100%" }}>
+        <img src={source} alt="" draggable={false} style={{ display: "block", width: "100%", height: "100%", objectFit: "fill" }} />
+      </div>
+    </foreignObject>
+    <g clipPath={`url(#${id}-garment-edge)`} style={{ mixBlendMode: "multiply" }} opacity=".92"><rect x="0" y="0" width="200" height={shirtHeight} fill={color} /></g>
+      <g clipPath={`url(#${id}-garment-edge)`} opacity=".78">{patternOverlay}</g>
+      <g clipPath={`url(#${id}-garment-edge)`} fill="none" stroke="#ffffff" strokeLinecap="round" strokeLinejoin="round">
         <path d="M57 63q-8 54-6 137m92-137q8 54 6 137M53 207q47 8 94 0" strokeOpacity=".22" strokeWidth="1" />
         <path d="M43 52q8 8 14 19m100-19q-8 8-14 19M47 213q53 9 106 0" strokeOpacity=".24" strokeWidth=".8" strokeDasharray="1 2" />
         <path d="M19 79q14 4 27 1m108-1q13 3 27-1" stroke={trim} strokeOpacity=".62" strokeWidth="2" />
