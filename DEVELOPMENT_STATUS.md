@@ -1385,6 +1385,12 @@ Ground and pitch upkeep, building and facility maintenance, base utilities, and 
 
 Verification: `pnpm run typecheck` passed. `pnpm exec tsx --test --test-name-pattern="club forecasts budget weekly|away match operating statements charge" src/lib/game.test.ts` — 2 passed. Local production builds compiled and passed TypeScript, but static page generation failed twice with Windows `EPERM` errors creating nested build folders under Dropbox, including with an isolated project-local output folder. Remote preview build verification is pending. No full test suite was run. Visual interaction review of the new finance rows, season tax treatment, and broader insurance/facility accounting remain open.
 
+## 12 December continuation — kit collection, newsroom and squad list
+
+The Kit Designer now opens on a minimal collection view with a clear title and three large home, away and third kit previews. Detailed controls remain available when a kit is selected. The Newsroom was trimmed to a lead article, breaking news, Top 10 and a varied article feed; the embedded league table and match-centre block were removed. The Squad list is promoted directly under its page heading, with summary metrics moved below the roster, compact rows and sortable column headings. The kit cards stack on phone screens; the newsroom and squad list adapt to narrow viewports.
+
+Verification: `pnpm typecheck` and an isolated production `pnpm build` using `.nxt-news-kit-squad-20261212` passed, including TypeScript and static page generation. Build-generated edits to `next-env.d.ts` and `tsconfig.json` were restored. No test suite was run. The current hosted preview is still an older release, so hosted visual review and publication of these changes remain open.
+
 ## 11 December continuation — responsive squad roster access
 
 The first-team roster keeps its sortable columns on phones instead of hiding transfer and player information. A swipe cue explains the horizontal table, and player number/name remain pinned while the user browses age, positions, ability, potential, morale, value and actions.

@@ -1202,6 +1202,86 @@ body {
   .content-area:not(.content-area-stadium) .tactics-save-actions { grid-template-columns: minmax(0, 1fr) auto !important; }
 }
 
+/* The kit page opens as a simple collection first. Detailed controls only
+   appear after the manager chooses one of the three shirts to edit. */
+.content-area:not(.content-area-stadium) .clubhouse-grid[data-workspace="kits"] {
+  display: block !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+.content-area:not(.content-area-stadium) .clubhouse-grid[data-workspace="kits"] > .facility-overview-panel,
+.content-area:not(.content-area-stadium) .clubhouse-grid[data-workspace="facilities"] > .kit-panel {
+  display: none !important;
+}
+.content-area:not(.content-area-stadium) .clubhouse-grid[data-workspace="facilities"] > .facility-overview-panel {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+.content-area:not(.content-area-stadium) .kit-panel[data-kit-studio="true"] {
+  display: grid !important;
+  grid-template-rows: auto auto !important;
+  gap: 10px !important;
+  padding: 12px !important;
+}
+.content-area:not(.content-area-stadium) .kit-panel[data-kit-studio="true"] .kit-designer-masthead {
+  display: flex !important;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 46px !important;
+  margin: 0 !important;
+  padding: 0 4px !important;
+}
+.content-area:not(.content-area-stadium) .kit-panel[data-kit-studio="true"] .kit-masthead-icon { display: grid !important; }
+.content-area:not(.content-area-stadium) .kit-panel[data-kit-studio="true"] .kit-masthead-title { display: grid !important; gap: 1px; }
+.content-area:not(.content-area-stadium) .kit-panel[data-kit-studio="true"] .kit-masthead-title h2 { font-size: clamp(23px, 2vw, 30px) !important; }
+.content-area:not(.content-area-stadium) .kit-panel[data-kit-studio="true"] .kit-masthead-title small { display: block; color: #bac7d2; font-size: 11px; }
+.content-area:not(.content-area-stadium) .kit-panel[data-kit-studio="true"] .kit-masthead-club,
+.content-area:not(.content-area-stadium) .kit-panel[data-kit-studio="true"] .kit-masthead-tagline { display: none !important; }
+.content-area:not(.content-area-stadium) .kit-panel[data-kit-studio="true"][data-kit-editor-open="false"] .kit-room-layout {
+  display: block !important;
+  height: auto !important;
+}
+.content-area:not(.content-area-stadium) .kit-panel[data-kit-studio="true"][data-kit-editor-open="false"] :is(.kit-tool-rail, .kit-detail-rail, .kit-design-ideas, .kit-release-row) {
+  display: none !important;
+}
+.content-area:not(.content-area-stadium) .kit-panel[data-kit-studio="true"][data-kit-editor-open="false"] .kit-collection-board {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  grid-template-rows: 36px clamp(390px, calc(100vh - 390px), 650px) !important;
+  min-height: 0 !important;
+  padding: 10px !important;
+  gap: 9px !important;
+}
+.content-area:not(.content-area-stadium) .kit-panel[data-kit-studio="true"][data-kit-editor-open="false"] .kit-shirt-illustration {
+  width: min(100%, 430px) !important;
+  max-height: min(54vh, 520px) !important;
+}
+.content-area:not(.content-area-stadium) .kit-panel[data-kit-studio="true"][data-kit-editor-open="false"] .kit-card-caption strong { font-size: 16px; }
+.content-area:not(.content-area-stadium) .kit-panel[data-kit-studio="true"][data-kit-editor-open="false"] .kit-edit-ribbon { color: #17202a; background: #f0cf69; }
+.content-area:not(.content-area-stadium) .kit-panel[data-kit-studio="true"][data-kit-editor-open="true"] .kit-room-layout {
+  grid-template-columns: minmax(210px, .72fr) minmax(0, 1.8fr) minmax(225px, .76fr) !important;
+}
+.content-area:not(.content-area-stadium) .kit-editor-close { margin-left: auto; flex: 0 0 auto; }
+
+@media (max-width: 900px) {
+  .content-area:not(.content-area-stadium) .kit-panel[data-kit-studio="true"][data-kit-editor-open="false"] .kit-collection-board {
+    grid-template-rows: 36px clamp(340px, calc(100vh - 340px), 540px) !important;
+  }
+  .content-area:not(.content-area-stadium) .kit-panel[data-kit-studio="true"][data-kit-editor-open="false"] .kit-shirt-illustration { max-height: min(48vh, 430px) !important; }
+  .content-area:not(.content-area-stadium) .kit-panel[data-kit-studio="true"][data-kit-editor-open="true"] .kit-room-layout { grid-template-columns: minmax(0, 1fr) !important; }
+}
+@media (max-width: 620px) {
+  .content-area:not(.content-area-stadium) .kit-panel[data-kit-studio="true"] { padding: 9px !important; }
+  .content-area:not(.content-area-stadium) .kit-panel[data-kit-studio="true"] .kit-masthead-icon { display: none !important; }
+  .content-area:not(.content-area-stadium) .kit-panel[data-kit-studio="true"] .kit-masthead-title small { font-size: 10px; }
+  .content-area:not(.content-area-stadium) .kit-panel[data-kit-studio="true"][data-kit-editor-open="false"] .kit-collection-board {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: 36px repeat(3, minmax(340px, auto)) !important;
+  }
+  .content-area:not(.content-area-stadium) .kit-panel[data-kit-studio="true"][data-kit-editor-open="false"] .kit-view-toggle { grid-column: auto; }
+  .content-area:not(.content-area-stadium) .kit-panel[data-kit-studio="true"][data-kit-editor-open="false"] .kit-shirt-illustration { max-height: 340px !important; }
+  .content-area:not(.content-area-stadium) .kit-editor-close { min-height: 34px; padding: 5px 8px; font-size: 11px; }
+}
+
 /* Final shared finish for management pages: the same navy, steel and brass
    broadcast system as the stadium reference, with content allowed to flow. */
 .content-area:not(.content-area-stadium) {
@@ -2183,4 +2263,159 @@ body {
 @media (max-width: 900px) {
   .content-area-stadium .facilities-heading { align-items: flex-start; }
   .content-area-stadium .facility-summary-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* The kit view opens on the collection. Editing controls remain one click away. */
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.clubhouse-workspace-tabs[data-workspace="kits"]) {
+  gap: 8px !important;
+}
+.app-shell.compact-theme .clubhouse-workspace-tabs[data-workspace="kits"] { display: none !important; }
+.app-shell.compact-theme .clubhouse-grid[data-workspace="kits"] { display: block !important; width: 100%; }
+.app-shell.compact-theme .clubhouse-grid[data-workspace="kits"] > .kit-panel[data-kit-studio="true"] {
+  display: grid !important;
+  grid-template-rows: auto auto !important;
+  gap: 8px !important;
+  width: 100%;
+  padding: 8px !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.app-shell.compact-theme .clubhouse-grid[data-workspace="kits"] .kit-designer-masthead {
+  min-height: 36px !important;
+  margin: 0 !important;
+  padding: 0 4px !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+.app-shell.compact-theme .clubhouse-grid[data-workspace="kits"] .kit-masthead-icon,
+.app-shell.compact-theme .clubhouse-grid[data-workspace="kits"] .kit-masthead-title small,
+.app-shell.compact-theme .clubhouse-grid[data-workspace="kits"] .kit-masthead-club,
+.app-shell.compact-theme .clubhouse-grid[data-workspace="kits"] .kit-masthead-tagline { display: none !important; }
+.app-shell.compact-theme .clubhouse-grid[data-workspace="kits"] .kit-masthead-title h2 {
+  margin: 0 !important;
+  color: #f3f5f5 !important;
+  font-size: clamp(25px, 2.4vw, 34px) !important;
+  line-height: 1.05 !important;
+}
+.app-shell.compact-theme .clubhouse-grid[data-workspace="kits"] .kit-panel[data-kit-editor-open="false"] .kit-room-layout { display: block !important; }
+.app-shell.compact-theme .clubhouse-grid[data-workspace="kits"] .kit-panel[data-kit-editor-open="false"] :is(.kit-tool-rail, .kit-detail-rail, .kit-design-ideas, .kit-release-row, .kit-view-toggle) { display: none !important; }
+.app-shell.compact-theme .clubhouse-grid[data-workspace="kits"] .kit-panel[data-kit-editor-open="false"] .kit-collection-board {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  grid-template-rows: minmax(390px, min(68vh, 680px)) !important;
+  align-items: stretch !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 10px !important;
+  gap: 10px !important;
+}
+.app-shell.compact-theme .clubhouse-grid[data-workspace="kits"] .kit-panel[data-kit-editor-open="false"] .kit-card {
+  display: flex !important;
+  flex-direction: column !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 9px !important;
+}
+.app-shell.compact-theme .clubhouse-grid[data-workspace="kits"] .kit-panel[data-kit-editor-open="false"] .kit-art-button {
+  display: grid !important;
+  flex: 1 1 auto !important;
+  grid-template-rows: minmax(0, 1fr) auto !important;
+  align-content: center !important;
+  min-height: 0 !important;
+  padding: 8px 5px 4px !important;
+}
+.app-shell.compact-theme .clubhouse-grid[data-workspace="kits"] .kit-panel[data-kit-editor-open="false"] .kit-shirt-illustration {
+  width: min(100%, 410px) !important;
+  height: auto !important;
+  max-height: min(56vh, 560px) !important;
+  min-height: 0 !important;
+}
+.app-shell.compact-theme .clubhouse-grid[data-workspace="kits"] .kit-panel[data-kit-editor-open="false"] .kit-card-caption { gap: 5px; padding: 10px 5px 4px; }
+.app-shell.compact-theme .clubhouse-grid[data-workspace="kits"] .kit-panel[data-kit-editor-open="false"] .kit-card-caption strong { font-size: clamp(15px, 1.25vw, 19px) !important; }
+
+/* Newsroom leads with stories, not dashboards. The feed is a varied article grid. */
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .newsroom-page { gap: 12px !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .newsroom-heading {
+  display: flex !important;
+  align-items: center !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 2px 8px !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .newsroom-heading h1 {
+  margin: 0 !important;
+  font-size: clamp(27px, 2.2vw, 35px) !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .newsroom-live { display: none !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .newsroom-top-grid { gap: 10px !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .news-lead { min-height: 238px !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .news-lead-art { min-height: 238px !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .newsroom-lower-grid {
+  display: block !important;
+  width: 100%;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .news-feed-panel { width: 100%; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .news-story-list {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 9px !important;
+  padding: 10px !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .news-story-row {
+  display: grid !important;
+  grid-template-columns: 32px minmax(0, 1fr) !important;
+  align-content: start;
+  min-height: 168px !important;
+  padding: 13px !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .news-story-row:first-child {
+  grid-column: 1 / -1 !important;
+  min-height: 190px !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .news-story-row:nth-child(5n + 3) {
+  grid-column: span 2;
+  min-height: 205px !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .news-story-row:nth-child(5n + 4) { min-height: 145px !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .news-story-row .news-read-button { grid-column: 2; justify-self: start; }
+
+/* Put the registered roster directly under the Squad heading on desktop and phone. */
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs[data-team-view="squad"]) {
+  gap: 6px !important;
+  padding-top: 7px !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs[data-team-view="squad"]) > .section-heading {
+  min-height: 34px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs[data-team-view="squad"]) > .section-heading .section-detail,
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs[data-team-view="squad"]) > .section-heading .team-xi-status,
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs[data-team-view="squad"]) > .team-area-tabs { display: none !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs[data-team-view="squad"]) .squad-workspace[data-squad-panel="squad"] {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs[data-team-view="squad"]) .squad-workspace[data-squad-panel="squad"] > .squad-workspace-tabs { order: 0; min-height: 31px; margin: 0; padding: 2px; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs[data-team-view="squad"]) .squad-workspace[data-squad-panel="squad"] > .squad-roster-table-section { order: 1; gap: 6px !important; padding: 9px !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs[data-team-view="squad"]) .squad-workspace[data-squad-panel="squad"] > .squad-summary { order: 2; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs[data-team-view="squad"]) .squad-workspace[data-squad-panel="squad"] > .active-loans-panel { order: 3; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs[data-team-view="squad"]) .squad-roster-card-heading { padding-bottom: 5px !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium):has(.team-area-tabs[data-team-view="squad"]) .squad-sort-tools { display: none !important; }
+
+@media (max-width: 1000px) {
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .news-story-list { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .news-story-row:nth-child(5n + 3) { grid-column: span 2; }
+}
+@media (max-width: 760px) {
+  .app-shell.compact-theme .clubhouse-grid[data-workspace="kits"] .kit-panel[data-kit-editor-open="false"] .kit-collection-board {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: repeat(3, minmax(340px, auto)) !important;
+    gap: 8px !important;
+  }
+  .app-shell.compact-theme .clubhouse-grid[data-workspace="kits"] .kit-panel[data-kit-editor-open="false"] .kit-shirt-illustration { max-height: 340px !important; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .newsroom-page > .newsroom-top-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .news-story-list { grid-template-columns: minmax(0, 1fr) !important; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .news-story-row:nth-child(5n + 3) { grid-column: auto; }
 }
