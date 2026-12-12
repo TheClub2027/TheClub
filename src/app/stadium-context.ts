@@ -14,7 +14,11 @@ export function addStadiumContext(
   acquiredLand: StadiumLandSide[] = [],
 ) {
   const acquired = new Set(acquiredLand);
-  const palette = ["#a8755c", "#b09a7c", "#858b82", "#a9a28d", "#765f51", "#9b9b88", "#718177"];
+  // Real town edges are a mix of warm brick, stone, painted shopfronts and
+  // older industrial buildings. The former grey-heavy palette made every
+  // club's surrounding district look like the same concrete model.
+  const palette = ["#b96d50", "#d2b37c", "#788e69", "#c4a27c", "#805744", "#9c8a69", "#67838a", "#a66c47"];
+  const roofPalette = ["#50443b", "#75624c", "#595b52", "#786050", "#3f514b", "#867252"];
   const seed = [...club.id].reduce((value, character) => Math.imul(value ^ character.charCodeAt(0), 16777619), 2166136261) >>> 0;
   const detail = (index: number) => (seed >>> ((index % 4) * 8)) % 11;
   const material = (color: string, roughness = 0.86, metalness = 0.03) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -119,9 +123,9 @@ export function addStadiumContext(
     const count = 11;
     if (!acquired.has("north")) for (let index = 0; index < count; index += 1) {
       const x = -siteInnerX * 0.9 + index * (siteInnerX * 1.8 / (count - 1));
-      createBlock(x, north, 12 + detail(index) * 0.36, 12, 2 + (index + detail(2)) % 2, palette[(index + detail(3)) % palette.length], index % 2 ? "#544c46" : "#66544a");
+      createBlock(x, north, 12 + detail(index) * 0.36, 12, 2 + (index + detail(2)) % 2, palette[(index + detail(3)) % palette.length], roofPalette[(index + detail(4)) % roofPalette.length]);
     }
-    if (!acquired.has("east")) for (let index = 0; index < 4; index += 1) createBlock(east, -siteInnerZ * 0.62 + index * 31, 18, 20, 3 + index % 2, palette[(index + 2) % palette.length], "#55534d");
+    if (!acquired.has("east")) for (let index = 0; index < 4; index += 1) createBlock(east, -siteInnerZ * 0.62 + index * 31, 18, 20, 3 + index % 2, palette[(index + 2) % palette.length], roofPalette[(index + 2) % roofPalette.length]);
     box(siteInnerX * 2.1, 0.16, 7.5, 0, -0.1, north + 14, "#434844", 0.96);
     return;
   }
@@ -140,7 +144,7 @@ export function addStadiumContext(
       box(4.3, 3.2, 11.3, trackX + 2.1, 2.05, z, carriage ? "#899c94" : club.colors[0], 0.42);
       for (const end of [-1, 1]) box(2.9, 1, 0.16, trackX + 2.1, 2.35, z + end * 5.65, "#65817e", 0.26);
     }
-    if (!acquired.has("west")) for (let index = 0; index < 6; index += 1) createBlock(west, -siteInnerZ * 0.55 + index * 23, 17, 18, 2 + index % 3, palette[(index + 1) % palette.length], "#575750");
+    if (!acquired.has("west")) for (let index = 0; index < 6; index += 1) createBlock(west, -siteInnerZ * 0.55 + index * 23, 17, 18, 2 + index % 3, palette[(index + 1) % palette.length], roofPalette[(index + 1) % roofPalette.length]);
     return;
   }
 

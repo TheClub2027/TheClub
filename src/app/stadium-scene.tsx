@@ -490,7 +490,7 @@ function buildMatchdayRibbonTexture(club: Club) {
   return texture;
 }
 
-function buildCrowdOccupancyTexture(source: CanvasImageSource, attendance: number, seed: number, awayColors?: { primary: string; secondary: string }) {
+function buildCrowdOccupancyTexture(source: CanvasImageSource, attendance: number, seed: number, awayColors?: { primary: string; secondary: string }, homeColors?: { primary: string; secondary: string }) {
   const canvas = document.createElement("canvas");
   // A wider atlas preserves the shape of each supporter and gives a long stand
   // enough unique faces before the texture repeats across the seating bank.
@@ -524,6 +524,27 @@ function buildCrowdOccupancyTexture(source: CanvasImageSource, attendance: numbe
       context.scale(-1, 1);
     }
     context.drawImage(source, sourceX, 0, sourceCropSize, sourceCropSize, targetX, 0, canvas.height, canvas.height);
+    context.restore();
+  }
+
+  // The broadcast crowd layer sits over the saved 3D seats. A light club-colour
+  // wash keeps the home end connected to the ground's identity without hiding
+  // faces, clothing detail or the natural light and dark variation in the photo.
+  if (homeColors) {
+    context.save();
+    context.globalCompositeOperation = "color";
+    context.globalAlpha = 0.26;
+    context.fillStyle = homeColors.primary;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.globalCompositeOperation = "source-over";
+    context.globalAlpha = 0.32;
+    context.fillStyle = homeColors.secondary;
+    for (let flag = 0; flag < 9; flag += 1) {
+      const variation = Math.sin((flag + 1) * (seed + 5.9)) * 0.5 + 0.5;
+      const x = Math.round((flag + variation * 0.35) * canvas.width / 9);
+      const y = Math.round(canvas.height * (0.44 + variation * 0.22));
+      context.fillRect(x, y, Math.max(6, Math.round(canvas.width * 0.003)), Math.max(12, Math.round(canvas.height * 0.055)));
+    }
     context.restore();
   }
 
@@ -767,6 +788,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     const crowdBankTargets: { mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>; side: StandSide; tier: number; span: number; bankHeight: number }[] = [];
     const crowdBankTextures: THREE.CanvasTexture[] = [];
     const awaySupporters = matchPlayers.find((player) => player.team === "away");
+    const homeCrowdColors = mode === "match" ? { primary: club.colors[0], secondary: club.colors[1] } : undefined;
     const awayTeamId = awaySupporters?.clubId;
     const crowdBankTexture = showPhotographicCrowd ? new THREE.TextureLoader().load("/scenes/stadium-crowd-photographic-v2.png", (loadedTexture) => {
       if (sceneDisposed) {
@@ -785,7 +807,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         const awayColors = mode === "match" && target.side === "north" && target.tier === 0 && awaySupporters
           ? { primary: awaySupporters.color, secondary: awaySupporters.secondaryColor ?? awaySupporters.color }
           : undefined;
-        const texture = buildCrowdOccupancyTexture(loadedTexture.image, visibleAttendance, sideIndex * 37 + target.tier * 19 + 11, awayColors);
+        const texture = buildCrowdOccupancyTexture(loadedTexture.image, visibleAttendance, sideIndex * 37 + target.tier * 19 + 11, awayColors, homeCrowdColors);
         texture.wrapS = THREE.RepeatWrapping;
         texture.wrapT = THREE.ClampToEdgeWrapping;
         texture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
@@ -1336,7 +1358,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const vividStandColor = (source: THREE.Color, hueOffset = 0) => {
         const hsl = source.getHSL({ h: 0, s: 0, l: 0 });
         const hue = hsl.s > 0.24 ? hsl.h : (clubHue + hueOffset) % 1;
-        return new THREE.Color().setHSL(hue, Math.max(0.68, hsl.s), THREE.MathUtils.clamp(hsl.l, 0.34, 0.66));
+        return new THREE.Color().setHSL(hue, Math.max(0.76, hsl.s), THREE.MathUtils.clamp(hsl.l, 0.4, 0.7));
       };
       const clubSeatPrimary = vividStandColor(vividClubPrimary);
       const clubSeatAccent = vividStandColor(vividClubAccent, 0.13);
@@ -1798,7 +1820,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         }
         if (!broadcastCutaway) {
           const fasciaY = topY + 5.3;
-          const fasciaColor = mode === "match" ? new THREE.Color("#253b49").lerp(clubSeatPrimary, 0.34).getStyle() : club.colors[0];
+          const fasciaColor = mode === "match" ? new THREE.Color("#253b49").lerp(clubSeatPrimary, 0.58).getStyle() : club.colors[0];
           if (longSide) addBox(span + 2, 0.72, 0.82, 0, fasciaY, sign * (roofInner + 0.7), fasciaColor, group, 0.34);
           else addBox(0.82, 0.72, span + 2, sign * (roofInner + 0.7), fasciaY, 0, fasciaColor, group, 0.34);
           // A fine secondary-colour band makes the roof edge read as club

@@ -2204,11 +2204,24 @@ function Squad({ career, setCareer, onPlayerProfile, contractTalkRequest, onCont
   const selectionPool = getUserPlayers(career);
   const allPlayers = selectionPool.filter((player) => !isAcademyPoolPlayer(player));
   const squadQuality = calculateSquadQuality(allPlayers, career.lineup);
+  const positionGroupOrder: Record<Position, number> = { GK: 0, DEF: 1, MID: 2, FWD: 3 };
+  const positionDetailOrder: Record<string, number> = { GK: 0, DL: 10, DC: 11, DR: 12, CDM: 20, CM: 21, CAM: 22, LW: 30, RW: 31, ST: 32 };
+  const rosterPosition = (player: Player) => {
+    const group = positionGroupOrder[player.position] ?? 9;
+    const allowed = group === 0 ? ["GK"]
+      : group === 1 ? ["DL", "DC", "DR"]
+        : group === 2 ? ["CDM", "CM", "CAM"]
+          : ["LW", "RW", "ST"];
+    return getPlayerDetailedPositions(player).find(({ position }) => allowed.includes(position))?.position ?? player.position;
+  };
   const players = allPlayers.filter((player) => filter === "All players" || getPlayerDetailedPositions(player).some(({ position }) => position === filter)).sort((first, second) => {
-    const positionOrder: Record<string, number> = { GK: 0, DL: 1, DC: 2, DR: 3, CDM: 4, CM: 5, CAM: 6, LW: 7, RW: 8, ST: 9 };
     const values: Record<typeof rosterSort, (player: Player) => number | string> = {
       name: (player) => player.name.toLocaleLowerCase(),
-      position: (player) => positionOrder[getPlayerDetailedPositions(player)[0]?.position ?? player.position] ?? 99,
+      position: (player) => {
+        const group = positionGroupOrder[player.position] ?? 9;
+        const detail = rosterPosition(player);
+        return group * 100 + (positionDetailOrder[detail] ?? 50);
+      },
       age: (player) => player.age,
       ability: (player) => player.overall,
       potential: (player) => player.potential,
@@ -2228,8 +2241,9 @@ function Squad({ career, setCareer, onPlayerProfile, contractTalkRequest, onCont
   const pageCount = Math.max(1, Math.ceil(players.length / pageSize));
   const visiblePlayers = players.slice(Math.min(page, pageCount - 1) * pageSize, Math.min(page + 1, pageCount) * pageSize);
   const visiblePlayerGroups = rosterSort === "position"
-    ? [...new Set(visiblePlayers.map((player) => getPlayerDetailedPositions(player)[0]?.position ?? player.position))]
-      .map((position) => ({ key: position, label: position, players: visiblePlayers.filter((player) => (getPlayerDetailedPositions(player)[0]?.position ?? player.position) === position) }))
+    ? [...new Set(visiblePlayers.map(rosterPosition))]
+      .sort((first, second) => (positionDetailOrder[first] ?? 50) - (positionDetailOrder[second] ?? 50))
+      .map((position) => ({ key: position, label: position, players: visiblePlayers.filter((player) => rosterPosition(player) === position) }))
     : ([{ key: "GK", label: "Goalkeepers" }, { key: "DEF", label: "Defenders" }, { key: "MID", label: "Midfielders" }, { key: "FWD", label: "Forwards" }] as const)
       .map((group) => ({ ...group, players: visiblePlayers.filter((player) => player.position === group.key) }))
       .filter((group) => group.players.length > 0);
@@ -2665,12 +2679,19 @@ function Tactics({ career, setCareer, isMatchday, onPlayerProfile }: { career: C
     const forwards = playersOnPitch.filter((slot) => slot.position === "FWD").sort((first, second) => defaultPoint(first).x - defaultPoint(second).x);
     // Full-backs link into the wide attack. Centre-backs connect through the
     // midfield line rather than receiving artificial links straight to strikers.
-    if (defenders.length >= 4 && forwards.length) {
+    if (defenders.length >= 4) {
+      const midfielders = playersOnPitch.filter((slot) => slot.position === "MID");
       for (const [defender, side] of [[defenders[0], "left"], [defenders.at(-1)!, "right"]] as const) {
-        // Chemistry follows the positions occupied in this shape, not whether
-        // the selected player lists that slot as a natural position. A full-back
-        // still has to combine with the winger in front of them.
-        const wideForward = side === "left" ? forwards[0] : forwards.at(-1);
+        // A full-back's unit includes the goalkeeper behind, near centre-back,
+        // nearest central midfielder and the wide attacker ahead. Use the shape
+        // on the board so role changes and alternate formations remain valid.
+        const nearestMidfielder = midfielders.slice().sort((first, second) => distanceAcross(defender, first) - distanceAcross(defender, second))[0];
+        if (nearestMidfielder) connect(defender, nearestMidfielder);
+        const wideForward = forwards.slice().sort((first, second) => {
+          const firstX = defaultPoint(first).x;
+          const secondX = defaultPoint(second).x;
+          return side === "left" ? firstX - secondX : secondX - firstX;
+        })[0];
         if (wideForward) connect(defender, wideForward);
       }
     }
@@ -3894,7 +3915,6 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
     <defs>
       <linearGradient id={id + "-fade"} x1="0" y1="0" x2="0" y2="1"><stop stopColor={color} stopOpacity=".08" /><stop offset=".56" stopColor={trim} stopOpacity=".12" /><stop offset="1" stopColor={trim} stopOpacity=".9" /></linearGradient>
       <pattern id={id + "-diamond-weave"} width="18" height="18" patternUnits="userSpaceOnUse"><path d="M9 0 18 9 9 18 0 9Z" fill="none" stroke={patternColor} strokeWidth="1.2" opacity=".72" /><path d="M9 4 14 9 9 14 4 9Z" fill="none" stroke={patternColor} strokeWidth=".7" opacity=".5" /></pattern>
-      <clipPath id={id + "-garment-edge"} clipPathUnits="userSpaceOnUse"><path d="M78 5 Q88 10 100 11 Q112 10 122 5 L158 17 Q174 22 182 39 L197 82 Q201 94 194 101 L171 115 L158 99 L158 204 Q100 216 42 204 L42 99 L29 115 L6 101 Q-1 94 3 82 L18 39 Q26 22 42 17Z" /></clipPath>
       <linearGradient id={id + "-socks-shade"} x1="0" y1="0" x2="1" y2="0"><stop stopColor="#111b25" stopOpacity=".42" /><stop offset=".24" stopColor={socksColor} /><stop offset=".72" stopColor={socksColor} /><stop offset="1" stopColor="#0b1420" stopOpacity=".4" /></linearGradient>
     </defs>
     {showShorts && <g>
@@ -3911,10 +3931,10 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
     </g>}
     <defs>
       <filter id={`${id}-shirt-dye`} colorInterpolationFilters="sRGB"><feColorMatrix type="matrix" values={dyeMatrix(color)} /></filter>
-      <mask id={`${id}-garment-mask`} x="0" y="0" width="200" height={shirtHeight} maskUnits="userSpaceOnUse"><image href={source} x="0" y="0" width="200" height={shirtHeight} preserveAspectRatio="none" /></mask>
+      <mask id={`${id}-garment-mask`} x="0" y="0" width="200" height={shirtHeight} maskUnits="userSpaceOnUse" style={{ maskType: "alpha" }}><image href={source} x="0" y="0" width="200" height={shirtHeight} preserveAspectRatio="none" /></mask>
     </defs>
     <image href={source} x="0" y="0" width="200" height={shirtHeight} preserveAspectRatio="none" filter={`url(#${id}-shirt-dye)`} />
-    <g mask={`url(#${id}-garment-mask)`} clipPath={`url(#${id}-garment-edge)`}>
+    <g mask={`url(#${id}-garment-mask)`}>
       <g opacity=".78">{patternOverlay}</g>
       <g fill="none" stroke="#ffffff" strokeLinecap="round" strokeLinejoin="round">
         <path d="M57 63q-8 54-6 137m92-137q8 54 6 137M53 207q47 8 94 0" strokeOpacity=".22" strokeWidth="1" />

@@ -17220,3 +17220,86 @@ body { background: #07111e; }
   stroke-opacity: 1;
   filter: drop-shadow(0 0 1.5px currentColor);
 }
+
+/* Keep transfer headings and every player value on the same ten-column rails. */
+.app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-head,
+.app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-row {
+  grid-template-columns: minmax(190px,1.45fr) 64px minmax(150px,1.18fr) 96px minmax(116px,1fr) 76px 100px 104px minmax(138px,1.12fr) minmax(156px,1.24fr) !important;
+  column-gap: 0 !important;
+  align-items: stretch;
+  min-width: 1420px !important;
+}
+.content-area:not(.content-area-stadium) .transfer-table-head > div,
+.content-area:not(.content-area-stadium) .transfer-table-row > .transfer-table-cell,
+.content-area:not(.content-area-stadium) .transfer-table-row > .transfer-table-actions {
+  box-sizing: border-box;
+  min-width: 0;
+  padding-inline: 8px;
+}
+.content-area:not(.content-area-stadium) .transfer-table-head > div + div,
+.content-area:not(.content-area-stadium) .transfer-table-row > * + * {
+  border-left: 1px solid #31465a;
+}
+.content-area:not(.content-area-stadium) .transfer-table-head > div > button {
+  width: 100%;
+  min-width: 0;
+  justify-content: flex-start;
+  white-space: normal;
+  line-height: 1.2;
+}
+.content-area:not(.content-area-stadium) .transfer-table-row {
+  min-height: 58px;
+  border-bottom: 1px solid #293d50;
+}
+.content-area:not(.content-area-stadium) .transfer-table-row:nth-child(even) { background: #ffffff04; }
+
+/* Gold selected controls in training and tactics need dark labels. This rule
+   intentionally matches the compact theme's older, more specific text rules. */
+.app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) :is(
+  .training-culture-option.selected,
+  .training-culture-option[aria-pressed="true"],
+  .training-position-filters button.selected,
+  .training-position-filters button[aria-pressed="true"],
+  .training-tabs button.active,
+  .training-tabs button[aria-selected="true"],
+  .formation-card.selected,
+  .formation-card[aria-pressed="true"],
+  .tactics-phase-tabs button.selected,
+  .tactics-phase-tabs button[aria-selected="true"],
+  .tactics-tab-buttons button.active,
+  .tactics-tab-buttons button[aria-selected="true"],
+  .choice-row button.selected,
+  .choice-row button[aria-pressed="true"]
+) {
+  color: #111820 !important;
+  background: linear-gradient(180deg,#ffe58a,#d9ad42) !important;
+  border-color: #f1cc5d !important;
+  text-shadow: none !important;
+}
+.app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) :is(
+  .training-culture-option.selected,
+  .training-culture-option[aria-pressed="true"],
+  .training-position-filters button.selected,
+  .training-position-filters button[aria-pressed="true"],
+  .training-tabs button.active,
+  .training-tabs button[aria-selected="true"],
+  .formation-card.selected,
+  .formation-card[aria-pressed="true"],
+  .tactics-phase-tabs button.selected,
+  .tactics-phase-tabs button[aria-selected="true"],
+  .tactics-tab-buttons button.active,
+  .tactics-tab-buttons button[aria-selected="true"],
+  .choice-row button.selected,
+  .choice-row button[aria-pressed="true"]
+) :is(strong,span,small,b,svg) {
+  color: #111820 !important;
+  text-shadow: none !important;
+}
+.app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) :is(.formation-card.selected,.formation-card[aria-pressed="true"]) .formation-mini {
+  border-color: #315d40 !important;
+  background: linear-gradient(145deg,#d7edb2,#9ac785) !important;
+}
+.app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) :is(.formation-card.selected,.formation-card[aria-pressed="true"]) .formation-mini i {
+  background: #315d40 !important;
+  box-shadow: 7px 0 #315d40, 14px 0 #315d40, 21px 0 #315d40 !important;
+}
