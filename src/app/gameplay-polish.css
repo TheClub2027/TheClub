@@ -209,3 +209,73 @@ body .app-shell .content-area:not(.content-area-stadium) .chemistry-pitch-link-l
   stroke-opacity: 1;
   filter: drop-shadow(0 0 2px currentColor);
 }
+
+/* Keep every recruitment field in a compact, aligned table that can fit a
+   laptop viewport. Phones can scroll the same columns without turning each
+   player into a tall card. */
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table-scroll {
+  width: 100% !important;
+  max-width: 100% !important;
+  overflow-x: auto !important;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table {
+  width: max(100%, 960px) !important;
+  min-width: 960px !important;
+}
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table-body {
+  width: 100% !important;
+  min-width: 960px !important;
+}
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table-head,
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table-row {
+  width: 100% !important;
+  min-width: 960px !important;
+  grid-template-columns: minmax(150px,1.55fr) 52px minmax(118px,1.3fr) 68px minmax(92px,1fr) 60px 76px 78px minmax(100px,1.05fr) minmax(112px,1.2fr) !important;
+  box-sizing: border-box;
+}
+
+/* The selected training and formation choices use gold surfaces; keep all
+   nested labels legible even when older page-specific rules set white text. */
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .training-page :is(
+  .training-culture-option.selected,
+  .training-culture-option[aria-pressed="true"],
+  .training-position-filters button.selected,
+  .training-position-filters button[aria-pressed="true"],
+  .training-tabs button.active,
+  .training-tabs button[aria-selected="true"]
+),
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .tactics-screen :is(
+  .formation-card.selected,
+  .formation-card[aria-pressed="true"],
+  .tactics-phase-tabs button.selected,
+  .tactics-phase-tabs button[aria-selected="true"],
+  .tactics-tab-buttons button.active,
+  .tactics-tab-buttons button[aria-selected="true"]
+) {
+  color: #111820 !important;
+  -webkit-text-fill-color: #111820 !important;
+  text-shadow: none !important;
+}
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .training-page :is(
+  .training-culture-option.selected,
+  .training-culture-option[aria-pressed="true"],
+  .training-position-filters button.selected,
+  .training-position-filters button[aria-pressed="true"],
+  .training-tabs button.active,
+  .training-tabs button[aria-selected="true"]
+) *,
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .tactics-screen :is(
+  .formation-card.selected,
+  .formation-card[aria-pressed="true"],
+  .tactics-phase-tabs button.selected,
+  .tactics-phase-tabs button[aria-selected="true"],
+  .tactics-tab-buttons button.active,
+  .tactics-tab-buttons button[aria-selected="true"]
+) * {
+  color: #111820 !important;
+  -webkit-text-fill-color: #111820 !important;
+  text-shadow: none !important;
+}
+
