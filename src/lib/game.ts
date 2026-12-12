@@ -6612,7 +6612,6 @@ export function getTacticalChemistry(career: Career, playerIds = career.lineup) 
       allScores.push(rating);
       const established = sharedMinutes >= 90 || sharedTrainingSessions >= 3 || priorSeasons > 0 || Math.abs(relationship) >= 1;
       if (established) experiencedScores.push(rating);
-      if (!established && roleCompatibility < 4) continue;
       const explanation = sharedMinutes >= 90
         ? `${first.name} and ${second.name} have shared ${Math.round(sharedMinutes / 90)} match-equivalent minutes for this team.`
         : priorSeasons > 0
@@ -6649,7 +6648,7 @@ export function getTacticalChemistry(career: Career, playerIds = career.lineup) 
   const matchImpact = experiencedScores.length
     ? Math.max(-0.22, Math.min(0.32, (experiencedScores.reduce((sum, score) => sum + score, 0) / experiencedScores.length - 50) * 0.012))
     : 0;
-  return { links: links.slice(0, 8), averageRating, matchImpact, tacticalFamiliarity: Math.max(0, Math.min(100, career.tacticalFamiliarity ?? 55)), connectionCount: links.length };
+  return { links, averageRating, matchImpact, tacticalFamiliarity: Math.max(0, Math.min(100, career.tacticalFamiliarity ?? 55)), connectionCount: links.length };
 }
 
 function recordManagedPairChemistry(career: Career, appearances: { player: Player; minutes: number }[]) {

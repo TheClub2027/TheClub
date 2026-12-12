@@ -16952,3 +16952,86 @@ body { background: #07111e; }
     max-height: 340px !important;
   }
 }
+
+/* Match the position-group rhythm in the roster reference without hiding the sortable columns. */
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .squad-roster-table tbody tr.squad-position-group {
+  height: 30px !important;
+  background: linear-gradient(90deg, #3a3020, #242a31 55%, #142235) !important;
+  border-top: 1px solid #705d32;
+  border-bottom: 1px solid #4c452f;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .squad-roster-table tbody tr.squad-position-group > th {
+  width: auto !important;
+  min-width: 0 !important;
+  height: 30px !important;
+  padding: 4px 11px !important;
+  color: #f0d36c !important;
+  font: 700 11px var(--sans) !important;
+  letter-spacing: .02em !important;
+  text-align: left !important;
+  white-space: nowrap !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .squad-roster-table tbody tr.squad-position-group > th > span { display: inline-block; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .squad-roster-table tbody tr.squad-position-group > th > b {
+  display: inline-grid;
+  place-items: center;
+  min-width: 21px;
+  height: 19px;
+  margin-left: 7px;
+  padding: 0 5px;
+  border: 1px solid #766538;
+  border-radius: 999px;
+  color: #e7e4d6;
+  background: #182434;
+  font: 700 9px var(--mono);
+}
+
+/* Keep the recruitment directory aligned from heading to row, including the
+   extra club and player reputation columns. Narrow screens use labelled cards. */
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table { min-width: 1370px !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-head,
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-row {
+  display: grid !important;
+  grid-template-columns: minmax(168px,1.35fr) 58px minmax(140px,1.12fr) 92px minmax(108px,.9fr) 72px 92px 94px minmax(122px,1fr) minmax(140px,1.2fr) !important;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-row { min-height: 52px; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-cell[data-label="Club reputation"],
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-cell[data-label="Player reputation"] { text-align: center; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-head button { color: #e6cf72; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-head button:hover { color: #fff4bf; }
+
+/* Gold selection surfaces need dark labels for reliable contrast. */
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .training-culture-option.selected {
+  color: #111820 !important;
+  background: linear-gradient(180deg,#ffe58a,#d9ad42) !important;
+  border-color: #f1cc5d !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .training-culture-option.selected :is(strong,span,small,svg),
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .formation-card.selected,
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .formation-card.selected :is(strong,small),
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-phase-tabs button.selected,
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-phase-tabs button[aria-selected="true"] {
+  color: #111820 !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .formation-card.selected {
+  background: linear-gradient(180deg,#ffe58a,#d9ad42) !important;
+  border-color: #f1cc5d !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-phase-tabs button.selected,
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-phase-tabs button[aria-selected="true"] {
+  background: linear-gradient(180deg,#ffe58a,#d9ad42) !important;
+  border: 1px solid #f1cc5d !important;
+}
+@media (max-width: 760px) {
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-scroll { overflow-x: visible !important; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table { min-width: 0 !important; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-head { display: none !important; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-body { display: grid !important; gap: 7px; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-row {
+    grid-template-columns: repeat(2,minmax(0,1fr)) !important;
+    min-width: 0 !important;
+  }
+}

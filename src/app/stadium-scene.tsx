@@ -903,11 +903,11 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     if (mode === "match") {
       // Keep the playing ground on its familiar turf, but leave the parking
       // apron, campus ring and distant club land to the Facilities view.
-      addPlane(Math.max(250, siteInnerX * 2 + 70), Math.max(210, siteInnerZ * 2 + 70), 0, -0.62, 0, "#49644c");
+      addPlane(Math.max(250, siteInnerX * 2 + 70), Math.max(210, siteInnerZ * 2 + 70), 0, -0.62, 0, "#55794e");
     } else {
-      addPlane(campusWidth, campusDepth, 0, -0.62, 0, "#49644c");
-      addPlane(hardscapeWidth, hardscapeDepth, 0, -0.47, 0, "#b4b19f");
-      addPlane(Math.max(150, hardscapeWidth - 9), Math.max(128, hardscapeDepth - 9), 0, -0.36, 0, "#566352");
+      addPlane(campusWidth, campusDepth, 0, -0.62, 0, "#55794e");
+      addPlane(hardscapeWidth, hardscapeDepth, 0, -0.47, 0, "#b8aa8b");
+      addPlane(Math.max(150, hardscapeWidth - 9), Math.max(128, hardscapeDepth - 9), 0, -0.36, 0, "#526c4f");
     }
     const addOvalRing = (innerX: number, innerZ: number, outerX: number, outerZ: number, color: string, y: number) => {
       const shape = new THREE.Shape();
@@ -924,8 +924,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     };
     const roadLevel = draft.siteRoadLevel ?? 0;
     if (mode !== "match") {
-      addOvalRing(siteInnerX, siteInnerZ, siteInnerX + 18, siteInnerZ + 17, "#b1b0a1", -0.18);
-      addOvalRing(siteInnerX + 18, siteInnerZ + 17, siteInnerX + 26, siteInnerZ + 24, "#515953", -0.16);
+      addOvalRing(siteInnerX, siteInnerZ, siteInnerX + 18, siteInnerZ + 17, "#c5b38f", -0.18);
+      addOvalRing(siteInnerX + 18, siteInnerZ + 17, siteInnerX + 26, siteInnerZ + 24, "#496746", -0.16);
     }
     if (mode !== "match" && roadLevel >= 1) {
       const road = material(roadLevel >= 2 ? "#343b38" : "#aaa99c", 0.96, 0.01);
@@ -1252,14 +1252,15 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     let previousLiveSimulation: LiveSimulationState = liveSimulation;
 
     // The same compact dimensions carry through to the corners and upper decks.
-    const terrace = material("#656d65", 0.83, 0.02);
+    const terrace = material("#52685b", 0.83, 0.02);
     const chairShape = new THREE.Shape();
     chairShape.moveTo(-0.4, 0); chairShape.lineTo(0.4, 0); chairShape.lineTo(0.4, 0.12); chairShape.lineTo(0.31, 0.17); chairShape.lineTo(0.34, 0.4); chairShape.quadraticCurveTo(0.3, 0.52, 0, 0.52); chairShape.quadraticCurveTo(-0.3, 0.52, -0.34, 0.4); chairShape.lineTo(-0.31, 0.17); chairShape.lineTo(-0.4, 0.12); chairShape.closePath();
     const seatGeometry = new THREE.ExtrudeGeometry(chairShape, { depth: 0.1, bevelEnabled: true, bevelSegments: 1, bevelSize: 0.015, bevelThickness: 0.015 });
     seatGeometry.translate(0, 0, -0.05);
     const seatMaterial = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.62, metalness: 0.015 });
     const cornerPrimary = new THREE.Color(club.colors[0]);
-    const cornerSeatPalette = [cornerPrimary, cornerPrimary.clone().lerp(new THREE.Color("#e7eee1"), 0.2), cornerPrimary.clone().lerp(new THREE.Color(club.colors[1]), 0.28), cornerPrimary.clone().lerp(new THREE.Color("#c8a967"), 0.25)];
+    const cornerAccent = new THREE.Color(club.colors[1]);
+    const cornerSeatPalette = [cornerPrimary, cornerPrimary.clone().lerp(cornerAccent, 0.52), cornerAccent, cornerAccent.clone().lerp(new THREE.Color("#e4be59"), 0.24)];
     const glass = new THREE.MeshPhysicalMaterial({ color: "#8fb6ad", roughness: 0.2, metalness: 0.12, transparent: true, opacity: 0.54, side: THREE.DoubleSide, clearcoat: 0.8, clearcoatRoughness: 0.2 });
     const standPickTargets: THREE.Group[] = [];
     const makeStand = (side: StandSide) => {
@@ -1288,14 +1289,17 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const facadeType = draft.standFacades[side];
       const glassFacade = facadeType === "Curtain glass";
       const openFacade = facadeType === "Open terrace";
-      const shellColor = facadeType === "Brick & stone" ? "#755541" : facadeType === "Ribbed metal" ? "#667770" : facadeType === "Curtain glass" ? "#91aaa4" : openFacade ? "#798a78" : "#8b938a";
+      const clubSteel = new THREE.Color("#82918b").lerp(new THREE.Color(club.colors[0]), 0.28).getStyle();
+      const shellColor = facadeType === "Brick & stone" ? "#755541" : facadeType === "Ribbed metal" ? new THREE.Color("#667770").lerp(new THREE.Color(club.colors[0]), 0.24).getStyle() : facadeType === "Curtain glass" ? new THREE.Color("#91aaa4").lerp(new THREE.Color(club.colors[0]), 0.16).getStyle() : openFacade ? "#798a78" : clubSteel;
       const shell = material(shellColor, 0.75, 0.02);
       const façadeTint = facadeType === "Brick & stone" ? "#71503e" : facadeType === "Ribbed metal" ? "#4f625e" : facadeType === "Curtain glass" ? "#596761" : openFacade ? "#83917c" : "#777e78";
       // An open terrace still needs a solid seating bowl below its seats. Use a
       // concrete plinth there instead of leaving the seating deck floating.
       const facadeMaterial = buildStandFacadeMaterial(openFacade ? "Exposed concrete" : facadeType, façadeTint);
-      const standPrimary = new THREE.Color(draft.standSeatColors[side]);
-      const seatPalette = [standPrimary.clone().lerp(new THREE.Color("#f4f1dc"), 0.2), standPrimary.clone().lerp(new THREE.Color("#f4f1dc"), 0.43), standPrimary.clone().lerp(new THREE.Color(club.colors[1]), 0.45), standPrimary.clone().lerp(new THREE.Color("#d8bd75"), 0.34)];
+      const clubSeatPrimary = new THREE.Color(club.colors[0]);
+      const clubSeatAccent = new THREE.Color(club.colors[1]);
+      const standPrimary = new THREE.Color(draft.standSeatColors[side]).lerp(clubSeatPrimary, 0.7);
+      const seatPalette = [standPrimary, standPrimary.clone().lerp(clubSeatAccent, 0.58), clubSeatPrimary.clone().lerp(clubSeatAccent, 0.2), clubSeatAccent.clone().lerp(new THREE.Color("#e4be59"), 0.24)];
       const seatMatrices: THREE.Matrix4[] = [];
       const seatColorIndices: number[] = [];
       const dummy = new THREE.Object3D();

@@ -26,6 +26,7 @@ export type WorldPlayerListing = {
   nationality: string;
   clubId: string | null;
   clubName: string;
+  clubReputation?: number;
   country: string;
   continent: WorldContinent;
   region: string;
@@ -184,6 +185,7 @@ function worldPlayer(index: number): WorldPlayerDetail {
     nationality,
     clubId: club.id,
     clubName: club.name,
+    clubReputation: club.reputation,
     country: club.country,
     continent: club.continent,
     region: club.region,
@@ -208,8 +210,8 @@ export function getWorldPlayerName(index: number, nationality = "England") {
 }
 
 function toListing(player: WorldPlayerDetail): WorldPlayerListing {
-  const { id, name, gender, age, position, positionProficiency, detailedPositionProficiency, role, nationality, clubId, clubName, country, continent, region, leagueName, group, marketStatus } = player;
-  return { id, name, gender, age, position, positionProficiency, detailedPositionProficiency, role, nationality, clubId, clubName, country, continent, region, leagueName, group, marketStatus };
+  const { id, name, gender, age, position, positionProficiency, detailedPositionProficiency, role, nationality, clubId, clubName, clubReputation, country, continent, region, leagueName, group, marketStatus } = player;
+  return { id, name, gender, age, position, positionProficiency, detailedPositionProficiency, role, nationality, clubId, clubName, clubReputation, country, continent, region, leagueName, group, marketStatus };
 }
 
 export function getWorldPlayerDetails(playerId: string): WorldPlayerDetail | null {
