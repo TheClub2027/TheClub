@@ -1369,7 +1369,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const vividStandColor = (source: THREE.Color, hueOffset = 0) => {
         const hsl = source.getHSL({ h: 0, s: 0, l: 0 });
         const hue = hsl.s > 0.24 ? hsl.h : (clubHue + hueOffset) % 1;
-        return new THREE.Color().setHSL(hue, Math.max(0.82, hsl.s), THREE.MathUtils.clamp(hsl.l, 0.46, 0.7));
+        // Older saved grounds used almost neutral seat colours. Give them a
+        // saturated club palette that remains visible under match lighting.
+        return new THREE.Color().setHSL(hue, Math.max(0.94, hsl.s), THREE.MathUtils.clamp(hsl.l, 0.5, 0.72));
       };
       const clubFacadeRib = new THREE.Color("#85928a").lerp(vividClubPrimary, 0.72).getStyle();
       const neutralConcreteRib = new THREE.Color("#999e96").lerp(vividClubPrimary, 0.68).getStyle();
@@ -1774,9 +1776,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           canopyGeometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
           canopyGeometry.setIndex(indices);
           canopyGeometry.computeVertexNormals();
-          const roofColor = roofType === "Glazed shell"
+        const roofColor = roofType === "Glazed shell"
             ? new THREE.Color("#86b5bd").lerp(clubSeatPrimary, 0.26).getStyle()
-            : new THREE.Color(roofType === "Wave canopy" ? "#385866" : roofType === "Lattice roof" ? "#314b5a" : "#334f60").lerp(clubSeatPrimary, 0.42).getStyle();
+            : new THREE.Color(roofType === "Wave canopy" ? "#385866" : roofType === "Lattice roof" ? "#314b5a" : "#334f60").lerp(clubSeatPrimary, 0.62).getStyle();
           const canopyMaterial = new THREE.MeshPhysicalMaterial({
             color: roofColor,
             map: getRoofPanelTexture(roofType),
@@ -3303,3 +3305,4 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     </>}
   </div>;
 }
+
