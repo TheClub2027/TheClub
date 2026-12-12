@@ -3838,9 +3838,6 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
   // Keep sponsor marks inside the chest panel even for long company names.
   const sponsorPrintWidth = (line: string) => Math.min(86, Math.max(32, line.length * 5.6));
   const sponsorInk = channels[0] * .299 + channels[1] * .587 + channels[2] * .114 > .62 ? "#15201c" : "#fffdf3";
-  const shirtX = 0;
-  const shirtY = 0;
-  const shirtWidth = 200;
   // Every studio cutout uses the same 1199 × 1312 product framing. Render at
   // its natural ratio so the shirts keep real garment proportions.
   const shirtHeight = 219;
@@ -3849,6 +3846,11 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
   const shortsWidth = 112;
   const shortsHeight = 88;
   const socksColor = /^#[0-9a-f]{6}$/i.test(details.socks) ? details.socks : cleanColor;
+  const canvasHeight = showShorts ? 405 : shirtHeight;
+  const garmentLayerStyle = { position: "absolute" as const, left: 0, top: 0, display: "block", width: "100%", height: `${shirtHeight / canvasHeight * 100}%`, objectFit: "fill" as const };
+  const garmentDyeStyle = { ...garmentLayerStyle, backgroundColor: color, mixBlendMode: "multiply" as const, maskImage: `url("${source}")`, WebkitMaskImage: `url("${source}")`, maskSize: "100% 100%", WebkitMaskSize: "100% 100%", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat" };
+  const shortsLayerStyle = { position: "absolute" as const, left: `${shortsX / 200 * 100}%`, top: `${shortsY / canvasHeight * 100}%`, display: "block", width: `${shortsWidth / 200 * 100}%`, height: `${shortsHeight / canvasHeight * 100}%`, objectFit: "fill" as const };
+  const shortsDyeStyle = { ...shortsLayerStyle, backgroundColor: shortsColor, mixBlendMode: "multiply" as const, maskImage: `url("${shortsSource}")`, WebkitMaskImage: `url("${shortsSource}")`, maskSize: "100% 100%", WebkitMaskSize: "100% 100%", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat" };
   const stripeXs = [50, 74, 98, 122, 146];
   const patternOverlay = (() => {
     switch (pattern) {
@@ -3890,22 +3892,22 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
         return <path d="M44 204h112" fill="none" stroke={trim} strokeWidth="6" opacity=".72" />;
     }
   })();
-  return <svg viewBox={`0 0 200 ${showShorts ? 405 : shirtHeight}`} width="200" height={showShorts ? 405 : shirtHeight} preserveAspectRatio="xMidYMid meet" className="kit-shirt-illustration" role="img" aria-label={`${edition} ${pattern.toLowerCase()} ${isBack ? "back" : "front"} performance kit for ${club.name}`}>
+  return <div className="kit-shirt-illustration" role="img" aria-label={`${edition} ${pattern.toLowerCase()} ${isBack ? "back" : "front"} performance kit for ${club.name}`} style={{ position: "relative", aspectRatio: showShorts ? "200 / 405" : "200 / 219" }}>
+    <img src={source} alt="" draggable={false} style={garmentLayerStyle} />
+    <div aria-hidden="true" style={garmentDyeStyle} />
+    {showShorts && <>
+      <img src={shortsSource} alt="" draggable={false} style={shortsLayerStyle} />
+      <div aria-hidden="true" style={shortsDyeStyle} />
+    </>}
+    <svg viewBox={`0 0 200 ${showShorts ? 405 : shirtHeight}`} width="200" height={canvasHeight} preserveAspectRatio="xMidYMid meet" aria-hidden="true" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", overflow: "visible" }}>
     <defs>
       <linearGradient id={id + "-fade"} x1="0" y1="0" x2="0" y2="1"><stop stopColor={color} stopOpacity=".08" /><stop offset=".56" stopColor={trim} stopOpacity=".12" /><stop offset="1" stopColor={trim} stopOpacity=".9" /></linearGradient>
       <pattern id={id + "-diamond-weave"} width="18" height="18" patternUnits="userSpaceOnUse"><path d="M9 0 18 9 9 18 0 9Z" fill="none" stroke={patternColor} strokeWidth="1.2" opacity=".72" /><path d="M9 4 14 9 9 14 4 9Z" fill="none" stroke={patternColor} strokeWidth=".7" opacity=".5" /></pattern>
       <clipPath id={id + "-garment-edge"} clipPathUnits="userSpaceOnUse"><path d="M78 5 Q88 10 100 11 Q112 10 122 5 L158 17 Q174 22 182 39 L197 82 Q201 94 194 101 L171 115 L158 99 L158 204 Q100 216 42 204 L42 99 L29 115 L6 101 Q-1 94 3 82 L18 39 Q26 22 42 17Z" /></clipPath>
-      <clipPath id={id + "-shorts-edge"} clipPathUnits="userSpaceOnUse"><path d="M44 224 Q100 230 156 224 L153 307 Q133 313 111 306 L100 278 L89 306 Q67 313 47 307Z" /></clipPath>
       <linearGradient id={id + "-socks-shade"} x1="0" y1="0" x2="1" y2="0"><stop stopColor="#111b25" stopOpacity=".42" /><stop offset=".24" stopColor={socksColor} /><stop offset=".72" stopColor={socksColor} /><stop offset="1" stopColor="#0b1420" stopOpacity=".4" /></linearGradient>
     </defs>
     {showShorts && <g>
     <ellipse cx="100" cy="398" rx="43" ry="3.5" fill="#010609" opacity=".3" />
-    <foreignObject x={shortsX} y={shortsY} width={shortsWidth} height={shortsHeight}>
-      <div style={{ width: "100%", height: "100%" }}>
-        <img src={shortsSource} alt="" draggable={false} style={{ display: "block", width: "100%", height: "100%", objectFit: "fill" }} />
-      </div>
-    </foreignObject>
-    <g clipPath={`url(#${id}-shorts-edge)`} style={{ mixBlendMode: "color" }}><rect x={shortsX} y={shortsY} width={shortsWidth} height={shortsHeight} fill={shortsColor} /></g>
     <g className="kit-socks" transform="translate(100 0) scale(1.08 1) translate(-100 0)" stroke={trim} strokeLinecap="round" strokeLinejoin="round">
       <path d="M63 315q11 5 25 0l-2 31q-1 8-7 13l-1 15q-1 4-6 4h-8q-5-1-3-6l4-17q4-5 3-12z" fill={`url(#${id}-socks-shade)`} stroke="#0c1720" strokeWidth="1.2" />
       <path d="M112 315q13 5 25 0l-5 28q-1 7 4 13l4 17q2 5-3 6h-8q-5 0-6-4l-1-15q-6-5-7-13z" fill={`url(#${id}-socks-shade)`} stroke="#0c1720" strokeWidth="1.2" />
@@ -3914,12 +3916,6 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
       <path d="M67 329v10m4-9v11m12-12v10m30-10v10m5-10v10m13-11v10" fill="none" stroke="#ffffff" strokeOpacity=".22" strokeWidth=".8" />
     </g>
     </g>}
-    <foreignObject x={shirtX} y={shirtY} width={shirtWidth} height={shirtHeight}>
-      <div style={{ width: "100%", height: "100%" }}>
-        <img src={source} alt="" draggable={false} style={{ display: "block", width: "100%", height: "100%", objectFit: "fill" }} />
-      </div>
-    </foreignObject>
-    <g clipPath={`url(#${id}-garment-edge)`} style={{ mixBlendMode: "color" }}><rect x="0" y="0" width="200" height={shirtHeight} fill={color} /></g>
       <g clipPath={`url(#${id}-garment-edge)`} opacity=".78">{patternOverlay}</g>
       <g clipPath={`url(#${id}-garment-edge)`} fill="none" stroke="#ffffff" strokeLinecap="round" strokeLinejoin="round">
         <path d="M57 63q-8 54-6 137m92-137q8 54 6 137M53 207q47 8 94 0" strokeOpacity=".22" strokeWidth="1" />
@@ -3945,7 +3941,8 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
       {isBack ? <g className="kit-back-print"><text x="100" y="76" textAnchor="middle" fill={sponsorInk} stroke="#0d1721" strokeOpacity=".38" strokeWidth="1.5" paintOrder="stroke" fontFamily="Arial,sans-serif" fontWeight="800" fontSize="10" letterSpacing="1.6">PLAYER</text><text x="100" y="158" textAnchor="middle" fill={sponsorInk} stroke="#0d1721" strokeOpacity=".5" strokeWidth="3" paintOrder="stroke" fontFamily="Arial,sans-serif" fontWeight="900" fontSize="84" letterSpacing="-2">10</text><path d="M76 166h48" stroke={trim} strokeWidth="2.1" opacity=".95" /><path d="M63 44q37 15 74 0M63 53q37 14 74 0" fill="none" stroke={trim} strokeOpacity=".55" strokeWidth="1.8" /></g> : <text x="100" y={sponsorLines.length > 1 ? sponsorLines.length > 2 ? "102" : "108" : "114"} textAnchor="middle" fill={sponsorInk} stroke={sponsorInk === "#fffdf3" ? "#102019" : "#ffffff"} strokeOpacity=".2" strokeWidth=".25" paintOrder="stroke" fontFamily="Arial,sans-serif" fontWeight="750" fontSize={sponsorLines.length > 2 ? 8.3 : sponsorLines.length > 1 ? 9.4 : 10.5} letterSpacing=".01">
         {sponsorLines.map((line, index) => <tspan key={line + index} x="100" dy={index === 0 ? 0 : sponsorLines.length > 2 ? 8 : 9} textLength={sponsorPrintWidth(line)} lengthAdjust="spacingAndGlyphs">{line}</tspan>)}
       </text>}
-  </svg>;
+    </svg>
+  </div>;
 }
 function Clubhouse({ career, setCareer, setView }: { career: Career; setCareer: (career: Career) => void; setView: (view: View) => void }) {
   const club = getClub(career);
