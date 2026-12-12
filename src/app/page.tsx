@@ -2660,7 +2660,18 @@ function Tactics({ career, setCareer, isMatchday, onPlayerProfile }: { career: C
       const line = [...(byLine.get(lineIndex) ?? [])].sort((first, second) => defaultPoint(first).x - defaultPoint(second).x);
       line.slice(1).forEach((slot, index) => connect(line[index], slot));
       const nextLine = byLine.get(lineIndex + 1) ?? [];
-      for (const slot of line) nextLine.slice().sort((first, second) => distanceAcross(slot, first) - distanceAcross(slot, second)).slice(0, 2).forEach((neighbour) => connect(slot, neighbour));
+      // Keep the network readable: each player links to the closest option
+      // ahead, and each player behind links to their closest option. Together
+      // those two passes keep mismatched line sizes connected without drawing
+      // every possible diagonal across the pitch.
+      for (const slot of line) {
+        const nearestAhead = nextLine.slice().sort((first, second) => distanceAcross(slot, first) - distanceAcross(slot, second))[0];
+        if (nearestAhead) connect(slot, nearestAhead);
+      }
+      for (const slot of nextLine) {
+        const nearestBehind = line.slice().sort((first, second) => distanceAcross(slot, first) - distanceAcross(slot, second))[0];
+        if (nearestBehind) connect(slot, nearestBehind);
+      }
     }
     const goalkeeper = playersOnPitch.find((slot) => slot.position === "GK");
     const defenders = playersOnPitch.filter((slot) => slot.position === "DEF").sort((first, second) => defaultPoint(first).x - defaultPoint(second).x);
@@ -2675,8 +2686,8 @@ function Tactics({ career, setCareer, isMatchday, onPlayerProfile }: { career: C
         const nearestDefender = defenders.filter((candidate) => candidate.player?.id !== defender.player?.id)
           .sort((first, second) => distanceAcross(defender, first) - distanceAcross(defender, second))[0];
         if (nearestDefender) connect(defender, nearestDefender);
-        midfielders.slice().sort((first, second) => distanceAcross(defender, first) - distanceAcross(defender, second)).slice(0, 2)
-          .forEach((midfielder) => connect(defender, midfielder));
+        const nearestMidfielder = midfielders.slice().sort((first, second) => distanceAcross(defender, first) - distanceAcross(defender, second))[0];
+        if (nearestMidfielder) connect(defender, nearestMidfielder);
         const wideForward = (side === "left" ? forwards : [...forwards].reverse())[0];
         if (wideForward) connect(defender, wideForward);
       }
