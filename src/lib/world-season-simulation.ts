@@ -24,6 +24,12 @@ export type BackgroundNationalCupFinal = {
   awayPenalties?: number;
 };
 
+/** Ordered, compact league archive row: club id, W, D, L, GF and GA. */
+export type BackgroundLeagueTableArchive = {
+  leagueId: string;
+  rows: Array<[string, number, number, number, number, number]>;
+};
+
 /** Compact per-country season result retained with a career save. */
 export type WorldLeagueSeasonSummary = {
   season: number;
@@ -31,6 +37,8 @@ export type WorldLeagueSeasonSummary = {
   champions: [string, string];
   promotedClubIds: string[];
   relegatedClubIds: string[];
+  /** Optional so careers created before table archiving continue to load. */
+  tables?: [BackgroundLeagueTableArchive, BackgroundLeagueTableArchive];
   nationalCup?: BackgroundNationalCupFinal;
 };
 
@@ -262,6 +270,10 @@ export function simulateWorldCountrySeason(season: number, country: string, curr
       champions: [topTable[0].clubId, secondTable[0].clubId],
       promotedClubIds,
       relegatedClubIds,
+      tables: [
+        { leagueId: topLeague.id, rows: topTable.map((row) => [row.clubId, row.wins, row.draws, row.losses, row.goalsFor, row.goalsAgainst] as [string, number, number, number, number, number]) },
+        { leagueId: secondLeague.id, rows: secondTable.map((row) => [row.clubId, row.wins, row.draws, row.losses, row.goalsFor, row.goalsAgainst] as [string, number, number, number, number, number]) },
+      ],
       ...(nationalCup.final ? { nationalCup: nationalCup.final } : {}),
     },
     overrides,

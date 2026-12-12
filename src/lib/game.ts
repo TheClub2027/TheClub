@@ -4764,6 +4764,7 @@ export function normalizeCareer(career: Career): Career {
     if (!summary || !Number.isInteger(summary.season) || summary.season < 1 || !Number.isInteger(summary.countryIndex) || summary.countryIndex < 0 || summary.countryIndex >= WORLD_COUNTRIES.length) continue;
     const country = WORLD_COUNTRIES[summary.countryIndex].country;
     const countryClubIds = WORLD_CLUB_IDS_BY_COUNTRY.get(country) ?? new Set<string>();
+    const countryLeagues = WORLD_LEAGUES.filter((league) => league.country === country).sort((first, second) => first.tier - second.tier);
     const validIds = (values: unknown) => Array.isArray(values) ? [...new Set(values.filter((id): id is string => typeof id === "string" && countryClubIds.has(id)))].slice(0, 24) : [];
     const champions = Array.isArray(summary.champions) ? summary.champions.filter((id): id is string => typeof id === "string" && countryClubIds.has(id)).slice(0, 2) : [];
     const cup = summary.nationalCup;
@@ -4789,6 +4790,48 @@ export function normalizeCareer(career: Career): Career {
       champions: [champions[0] ?? "", champions[1] ?? ""],
       promotedClubIds: validIds(summary.promotedClubIds),
       relegatedClubIds: validIds(summary.relegatedClubIds),
+      ...(Array.isArray(summary.tables) && summary.tables.length === 2 && countryLeagues.length >= 2 ? (() => {
+        const leagueIds = new Set<string>();
+        const clubIds = new Set<string>();
+        const tables = summary.tables.flatMap((table, tableIndex) => {
+          const expectedLeague = countryLeagues[tableIndex];
+          if (!table || table.leagueId !== expectedLeague.id || leagueIds.has(table.leagueId) || !Array.isArray(table.rows) || table.rows.length !== expectedLeague.clubs) return [];
+          leagueIds.add(table.leagueId);
+          const rows = table.rows.flatMap((row) => {
+            if (!Array.isArray(row) || row.length !== 6) return [];
+            const [clubId, wins, draws, losses, goalsFor, goalsAgainst] = row;
+            const played = 2 * (expectedLeague.clubs - 1);
+            if (typeof clubId !== "string" || !countryClubIds.has(clubId) || clubIds.has(clubId)
+              || ![wins, draws, losses, goalsFor, goalsAgainst].every((value) => Number.isInteger(value) && value >= 0 && value <= 500)
+              || wins + draws + losses !== played) return [];
+            clubIds.add(clubId);
+            return [[clubId, wins, draws, losses, goalsFor, goalsAgainst] as [string, number, number, number, number, number]];
+          });
+          if (rows.length !== expectedLeague.clubs) return [];
+          const totalFor = rows.reduce((sum, row) => sum + row[4], 0);
+          const totalAgainst = rows.reduce((sum, row) => sum + row[5], 0);
+          if (totalFor !== totalAgainst) return [];
+          const orderedRows = [...rows].sort((first, second) => {
+            const firstPoints = first[1] * 3 + first[2];
+            const secondPoints = second[1] * 3 + second[2];
+            const firstDifference = first[4] - first[5];
+            const secondDifference = second[4] - second[5];
+            const firstName = WORLD_CLUB_SEED_BY_SHORT.get(first[0])?.name ?? first[0];
+            const secondName = WORLD_CLUB_SEED_BY_SHORT.get(second[0])?.name ?? second[0];
+            return secondPoints - firstPoints || secondDifference - firstDifference || second[4] - first[4]
+              || firstName.localeCompare(secondName) || first[0].localeCompare(second[0]);
+          });
+          if (orderedRows.some((row, index) => row[0] !== rows[index][0])) return [];
+          return [{ leagueId: table.leagueId, rows }];
+        });
+        const validTables = tables.length === 2
+          && clubIds.size === countryClubIds.size
+          && tables[0].rows[0]?.[0] === champions[0]
+          && tables[1].rows[0]?.[0] === champions[1]
+          ? tables as BackgroundWorldLeagueSeasonSummary["tables"]
+          : undefined;
+        return validTables ? { tables: validTables } : {};
+      })() : {}),
       ...(nationalCup ? { nationalCup } : {}),
     };
     if (!leagueSummary.champions[0] || !leagueSummary.champions[1]) continue;
@@ -6108,6 +6151,24 @@ function generatedBackgroundWorldHistory(career: Career, club: Club): ClubHistor
     if (record.nationalCup?.runnerUpClubId === club.id) moments.push({ year, title: `${record.nationalCup.competition} finalists`, detail: `${club.name} finished runner-up in the ${record.nationalCup.competition} in ${year}/${String(year + 1).slice(-2)}.` });
     if (record.champions[0] === club.id) moments.push({ year, title: `${top.name} champions`, detail: `${club.name} won the ${top.name} in ${year}/${String(year + 1).slice(-2)}.` });
     if (record.champions[1] === club.id) moments.push({ year, title: `${second.name} champions`, detail: `${club.name} won the ${second.name} in ${year}/${String(year + 1).slice(-2)}.` });
+    for (const table of record.tables ?? []) {
+      const position = table.rows.findIndex((row) => row[0] === club.id);
+      if (position < 0) continue;
+      const row = table.rows[position];
+      const [, wins, draws, losses, goalsFor, goalsAgainst] = row;
+      const points = wins * 3 + draws;
+      const goalDifference = goalsFor - goalsAgainst;
+      const league = WORLD_LEAGUES.find((item) => item.id === table.leagueId);
+      if (league) {
+        const place = position + 1;
+        const suffix = place % 100 >= 11 && place % 100 <= 13 ? "th" : place % 10 === 1 ? "st" : place % 10 === 2 ? "nd" : place % 10 === 3 ? "rd" : "th";
+        moments.push({
+          year,
+          title: `${league.name} · ${place}${suffix} place`,
+          detail: `${club.name} recorded ${wins} wins, ${draws} draws and ${losses} losses, scoring ${goalsFor} and conceding ${goalsAgainst} for ${goalDifference >= 0 ? "+" : ""}${goalDifference} goal difference and ${points} points.`,
+        });
+      }
+    }
     if (record.promotedClubIds.includes(club.id)) moments.push({ year, title: "Promotion secured", detail: `${club.name} earned promotion from the ${second.name} to the ${top.name} for the following season.` });
     if (record.relegatedClubIds.includes(club.id)) moments.push({ year, title: "Relegation confirmed", detail: `${club.name} dropped from the ${top.name} to the ${second.name} for the following season.` });
     return moments;

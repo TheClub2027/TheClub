@@ -1605,6 +1605,12 @@ test("inactive world leagues play complete seasons and keep promotion routes bet
     assert.ok(table.every((row) => row.points === row.wins * 3 + row.draws));
     assert.equal(table.reduce((sum, row) => sum + row.goalsFor, 0), table.reduce((sum, row) => sum + row.goalsAgainst, 0));
   }
+  assert.equal(first.summary.tables?.length, 2, "the saved world history keeps both ordered league tables");
+  for (const [index, table] of (first.summary.tables ?? []).entries()) {
+    const expectedIds: string[] = index === 0 ? first.tables.top.map((row) => row.clubId) : first.tables.second.map((row) => row.clubId);
+    assert.deepEqual(table.rows.map(([clubId]) => clubId), expectedIds, "compact archive rows preserve the final table order");
+    assert.ok(table.rows.every(([, wins, draws, losses]) => wins + draws + losses === 2 * (expectedIds.length - 1)));
+  }
   assert.deepEqual(first.summary.promotedClubIds, first.tables.second.slice(0, 2).map((row) => row.clubId));
   assert.deepEqual(first.summary.relegatedClubIds, first.tables.top.slice(-2).map((row) => row.clubId));
   for (const clubId of first.summary.promotedClubIds) assert.equal(first.overrides[clubId], topLeague.id);
@@ -1630,12 +1636,33 @@ test("inactive world leagues play complete seasons and keep promotion routes bet
   assert.equal(promotedProfile.leagueId, topLeague.id, "the club directory follows its new division");
   const archive = getClubArchive(career, promotedId);
   assert.ok(archive.moments.some((moment) => moment.title === "Promotion secured"), "a promoted club receives its own history entry");
+  const promotedTableRow = first.summary.tables?.[1].rows.find(([clubId]) => clubId === promotedId);
+  assert.ok(promotedTableRow);
+  const promotedFinish = archive.moments.find((moment) => moment.title.startsWith(`${secondLeague.name} ·`));
+  assert.ok(promotedFinish?.detail.includes(`${promotedTableRow[1] * 3 + promotedTableRow[2]} points`), "club history shows the finish and points earned in the promotion season");
   const cupChampionArchive = getClubArchive(career, cupFinal.championClubId);
   assert.ok(cupChampionArchive.moments.some((moment) => moment.title === "Japan National Cup winners"), "the directory history includes the cup champion's honour");
   const restored = normalizeCareer(JSON.parse(JSON.stringify(career)) as typeof career);
   assert.equal(getClubDirectoryProfile(restored, promotedId)?.leagueId, topLeague.id, "world movements survive save normalization");
   assert.equal(restored.worldLeagueHistory?.[0]?.promotedClubIds[0], promotedId);
   assert.deepEqual(restored.worldLeagueHistory?.[0]?.nationalCup, cupFinal, "cup winners and final records survive career save normalization");
+  assert.deepEqual(restored.worldLeagueHistory?.[0]?.tables, first.summary.tables, "compact league finishes survive career save normalization");
+
+  const legacyCareer = structuredClone(career);
+  const legacySummary = { ...first.summary } as typeof first.summary;
+  delete legacySummary.tables;
+  legacyCareer.worldLeagueHistory = [legacySummary];
+  const restoredLegacy = normalizeCareer(JSON.parse(JSON.stringify(legacyCareer)) as typeof legacyCareer);
+  assert.deepEqual(restoredLegacy.worldLeagueHistory?.[0]?.champions, first.summary.champions, "older world history remains loadable without archived tables");
+  assert.equal(restoredLegacy.worldLeagueHistory?.[0]?.tables, undefined);
+
+  const invalidArchiveCareer = structuredClone(career);
+  const invalidArchive = structuredClone(first.summary);
+  invalidArchive.tables![0].rows[0][1] = -1;
+  invalidArchiveCareer.worldLeagueHistory = [invalidArchive];
+  const restoredInvalidArchive = normalizeCareer(JSON.parse(JSON.stringify(invalidArchiveCareer)) as typeof invalidArchiveCareer);
+  assert.equal(restoredInvalidArchive.worldLeagueHistory?.[0]?.tables, undefined, "invalid table statistics are discarded safely");
+  assert.deepEqual(restoredInvalidArchive.worldLeagueHistory?.[0]?.champions, first.summary.champions, "valid season honours survive a damaged table archive");
 });
 
 test("a global career starts a full league season with its own academy and staff", () => {
