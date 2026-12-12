@@ -2686,24 +2686,22 @@ function Tactics({ career, setCareer, isMatchday, onPlayerProfile }: { career: C
     const goalkeeper = playersOnPitch.find((slot) => slot.position === "GK");
     const defenders = playersOnPitch.filter((slot) => slot.position === "DEF").sort((first, second) => defaultPoint(first).x - defaultPoint(second).x);
     if (goalkeeper) defenders.forEach((defender) => connect(goalkeeper, defender));
-    const midfielders = playersOnPitch.filter((slot) => slot.position === "MID").sort((first, second) => defaultPoint(first).x - defaultPoint(second).x);
+    // Link every player to the closest options in both immediately adjacent
+    // formation lines. This keeps the chemistry overlay useful in every shape
+    // (including three-at-the-back and two-striker systems), instead of using
+    // a fixed DEF/MID/FWD recipe that can leave real positional relationships
+    // without a line. Wide defenders also link to the winger in their lane.
+    for (let index = 0; index < lineIndexes.length - 1; index += 1) {
+      const line = [...(byLine.get(lineIndexes[index]) ?? [])];
+      const nextLine = [...(byLine.get(lineIndexes[index + 1]) ?? [])];
+      for (const slot of line) closestInLane(slot, nextLine, Math.min(2, nextLine.length)).forEach((neighbor) => connect(slot, neighbor));
+      for (const slot of nextLine) closestInLane(slot, line, Math.min(2, line.length)).forEach((neighbor) => connect(slot, neighbor));
+    }
     const forwards = playersOnPitch.filter((slot) => slot.position === "FWD").sort((first, second) => defaultPoint(first).x - defaultPoint(second).x);
-    // Build the network from adjacent positional lanes: fullbacks naturally
-    // link to their centre-back, same-side and central midfield support, and
-    // the winger ahead of them. Central players link through the lines while
-    // same-line neighbours keep the shape connected. The model supplies each
-    // pair's shared minutes, which control the line colour and weight.
-    for (const defender of defenders) {
-      closestInLane(defender, midfielders, Math.min(2, midfielders.length)).forEach((midfielder) => connect(defender, midfielder));
-      const isWideDefender = defenders.length >= 4 && (defender === defenders[0] || defender === defenders.at(-1));
-      if (isWideDefender) closestInLane(defender, forwards, 1).forEach((forward) => connect(defender, forward));
-    }
-    for (const midfielder of midfielders) {
-      closestInLane(midfielder, defenders, 1).forEach((defender) => connect(midfielder, defender));
-      closestInLane(midfielder, forwards, Math.min(2, forwards.length)).forEach((forward) => connect(midfielder, forward));
-    }
-    for (const forward of forwards) {
-      closestInLane(forward, midfielders, Math.min(2, midfielders.length)).forEach((midfielder) => connect(forward, midfielder));
+    if (defenders.length >= 4 && forwards.length >= 2) {
+      for (const fullback of [defenders[0], defenders.at(-1)!]) {
+        closestInLane(fullback, forwards, 1).forEach((forward) => connect(fullback, forward));
+      }
     }
     return pairs;
   })();
@@ -3927,7 +3925,7 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
         <image href={source} x="0" y="0" width="200" height={shirtHeight} preserveAspectRatio="none" />
       </mask>
       <clipPath id={`${id}-shirt-cut`} clipPathUnits="userSpaceOnUse"><path d="M100 5 C87 5 78 11 70 21 L25 42 C14 47 8 64 4 81 L1 94 27 101 43 84 44 207 Q100 218 156 207 L157 84 173 101 199 94 196 81 C192 64 186 47 175 42 L130 21 C122 11 113 5 100 5 Z" /></clipPath>
-      <clipPath id={`${id}-shirt-pattern-zone`} clipPathUnits="userSpaceOnUse"><path d="M100 23 C88 23 80 29 72 38 L57 49 C52 53 50 60 50 68 L52 191 Q100 201 148 191 L150 68 C150 60 148 53 143 49 L128 38 C120 29 112 23 100 23 Z" /></clipPath>
+      <clipPath id={`${id}-shirt-pattern-zone`} clipPathUnits="userSpaceOnUse"><path d="M100 28 C89 28 81 32 73 40 L60 51 C56 55 54 61 54 68 L56 188 Q100 196 144 188 L146 68 C146 61 144 55 140 51 L127 40 C119 32 111 28 100 28 Z" /></clipPath>
     </defs>
     <defs>
       <clipPath id={`${id}-shorts-cut`} clipPathUnits="userSpaceOnUse"><path d="M44 224Q62 231 81 224L100 230V271Q91 289 74 303L54 301Q48 273 44 224ZM100 230 119 224Q138 231 156 224L152 301 131 303Q109 289 100 271Z" /></clipPath>
@@ -3951,7 +3949,7 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
     <path d="M100 5 C87 5 78 11 70 21 L25 42 C14 47 8 64 4 81 L1 94 27 101 43 84 44 207 Q100 218 156 207 L157 84 173 101 199 94 196 81 C192 64 186 47 175 42 L130 21 C122 11 113 5 100 5 Z" fill={cleanColor} />
     <g clipPath={`url(#${id}-shirt-cut)`}><image href={source} x="0" y="0" width="200" height={shirtHeight} preserveAspectRatio="none" opacity=".36" /></g>
     <g clipPath={`url(#${id}-shirt-cut)`}>
-      <g clipPath={`url(#${id}-shirt-pattern-zone)`} opacity=".78">{patternOverlay}</g>
+      <g clipPath={`url(#${id}-shirt-pattern-zone)`} mask={`url(#${id}-shirt-alpha-mask)`} opacity=".78">{patternOverlay}</g>
       <g fill="none" stroke="#ffffff" strokeLinecap="round" strokeLinejoin="round">
         <path d="M57 63q-8 54-6 137m92-137q8 54 6 137M53 207q47 8 94 0" strokeOpacity=".22" strokeWidth="1" />
         <path d="M43 52q8 8 14 19m100-19q-8 8-14 19M47 213q53 9 106 0" strokeOpacity=".24" strokeWidth=".8" strokeDasharray="1 2" />
@@ -4180,5 +4178,6 @@ function handleCareerNavigation(setView: (view: View) => void) {
     return () => document.removeEventListener("the-club-view", listener);
   }, [setView]);
 }
+
 
 
