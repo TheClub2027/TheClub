@@ -1464,3 +1464,6 @@ Verification: source-level review only. No tests, build or browser review were r
 
 ## 12 December follow-up — startup fallback for local saves
 The deployed preview remained on “Setting the touchline…” because initial rendering waited for the browser's IndexedDB save list without a deadline. Career startup now falls back after five seconds, allowing the game to render and report local-save storage trouble instead of hanging forever. The previous deployment was READY with no server runtime errors; its browser session was still stuck before this change. Redeploy and check the startup screen before visual review of the requested pages.
+
+## 12 December follow-up — kit garment rendering fallback
+The hosted phone preview exposed that the SVG colour-matrix image treatment could leave the shirt and shorts invisible while native-vector socks still rendered. Kit renders now start with visible club-colour garment silhouettes and layer the photographic fabric assets over them; the shirt artwork retains a silhouette clip and the pattern remains clipped to the torso. The latest hosted visual review has not yet confirmed the new rendering on desktop or mobile.

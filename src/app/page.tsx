@@ -3868,10 +3868,6 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
   const patternContrast = Math.hypot(channels[0] - trimRgb[0], channels[1] - trimRgb[1], channels[2] - trimRgb[2]);
   const patternColor = patternContrast > .34 ? trim : shirtLuminance > .52 ? "#152536" : "#f4edcf";
   const shortsColor = /^#[0-9a-f]{6}$/i.test(details.shorts) ? details.shorts : cleanColor;
-  const dyeMatrix = (hex: string) => {
-    const rgb = /^#[0-9a-f]{6}$/i.test(hex) ? [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16) / 255) : [1, 1, 1];
-    return `${rgb[0]} 0 0 0 0 0 ${rgb[1]} 0 0 0 0 0 ${rgb[2]} 0 0 0 0 0 1 0`;
-  };
   const sponsorWords = (sponsor.trim() || club.name).toUpperCase().replace(/[^A-Z0-9&' .-]/g, "").split(/\s+/).filter(Boolean);
   const sponsorLines = sponsorWords.reduce<string[]>((lines, word) => {
     const previous = lines.at(-1) ?? "";
@@ -3940,10 +3936,16 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
       <clipPath id={`${id}-shirt-cut`} clipPathUnits="userSpaceOnUse"><path d="M100 5 C87 5 78 11 70 21 L25 42 C14 47 8 64 4 81 L1 94 27 101 43 84 44 207 Q100 218 156 207 L157 84 173 101 199 94 196 81 C192 64 186 47 175 42 L130 21 C122 11 113 5 100 5 Z" /></clipPath>
       <clipPath id={`${id}-shirt-pattern-zone`} clipPathUnits="userSpaceOnUse"><path d="M100 23 C88 23 80 29 72 38 L57 49 C52 53 50 60 50 68 L52 191 Q100 201 148 191 L150 68 C150 60 148 53 143 49 L128 38 C120 29 112 23 100 23 Z" /></clipPath>
     </defs>
+    <defs>
+      <clipPath id={`${id}-shorts-cut`} clipPathUnits="userSpaceOnUse"><path d="M44 224Q62 231 81 224L100 230V271Q91 289 74 303L54 301Q48 273 44 224ZM100 230 119 224Q138 231 156 224L152 301 131 303Q109 289 100 271Z" /></clipPath>
+    </defs>
     {showShorts && <g>
     <ellipse cx="100" cy="398" rx="43" ry="3.5" fill="#010609" opacity=".3" />
-    <defs><filter id={`${id}-shorts-dye`} colorInterpolationFilters="sRGB"><feColorMatrix type="matrix" values={dyeMatrix(shortsColor)} /></filter></defs>
-    <image href={shortsSource} x={shortsX} y={shortsY} width={shortsWidth} height={shortsHeight} preserveAspectRatio="none" filter={`url(#${id}-shorts-dye)`} />
+    <g clipPath={`url(#${id}-shorts-cut)`}>
+    <path d="M44 224Q62 231 81 224L100 230V271Q91 289 74 303L54 301Q48 273 44 224ZM100 230 119 224Q138 231 156 224L152 301 131 303Q109 289 100 271Z" fill={shortsColor} />
+    <image href={shortsSource} x={shortsX} y={shortsY} width={shortsWidth} height={shortsHeight} preserveAspectRatio="none" opacity=".3" />
+    <path d="M99 229v43m-46 28q24 8 47-27m5-1q22 35 46 27M50 272h43m15 0h42" fill="none" stroke={trim} strokeOpacity=".72" strokeWidth="1.5" />
+    </g>
     <g className="kit-socks" transform="translate(100 0) scale(1.08 1) translate(-100 0)" stroke={trim} strokeLinecap="round" strokeLinejoin="round">
       <path d="M63 315q11 5 25 0l-2 31q-1 8-7 13l-1 15q-1 4-6 4h-8q-5-1-3-6l4-17q4-5 3-12z" fill={`url(#${id}-socks-shade)`} stroke="#0c1720" strokeWidth="1.2" />
       <path d="M112 315q13 5 25 0l-5 28q-1 7 4 13l4 17q2 5-3 6h-8q-5 0-6-4l-1-15q-6-5-7-13z" fill={`url(#${id}-socks-shade)`} stroke="#0c1720" strokeWidth="1.2" />
@@ -3952,12 +3954,9 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
       <path d="M67 329v10m4-9v11m12-12v10m30-10v10m5-10v10m13-11v10" fill="none" stroke="#ffffff" strokeOpacity=".22" strokeWidth=".8" />
     </g>
     </g>}
-    <defs>
-      <filter id={`${id}-shirt-dye`} colorInterpolationFilters="sRGB"><feColorMatrix type="matrix" values={dyeMatrix(color)} /></filter>
-      <mask id={`${id}-garment-mask`} x="0" y="0" width="200" height={shirtHeight} maskUnits="userSpaceOnUse" style={{ maskType: "alpha" }}><image href={source} x="0" y="0" width="200" height={shirtHeight} preserveAspectRatio="none" /></mask>
-    </defs>
-    <image href={source} x="0" y="0" width="200" height={shirtHeight} preserveAspectRatio="none" filter={`url(#${id}-shirt-dye)`} />
-    <g mask={`url(#${id}-garment-mask)`} clipPath={`url(#${id}-shirt-cut)`}>
+    <path d="M100 5 C87 5 78 11 70 21 L25 42 C14 47 8 64 4 81 L1 94 27 101 43 84 44 207 Q100 218 156 207 L157 84 173 101 199 94 196 81 C192 64 186 47 175 42 L130 21 C122 11 113 5 100 5 Z" fill={cleanColor} />
+    <image href={source} x="0" y="0" width="200" height={shirtHeight} preserveAspectRatio="none" opacity=".36" />
+    <g clipPath={`url(#${id}-shirt-cut)`}>
       <g clipPath={`url(#${id}-shirt-pattern-zone)`} opacity=".78">{patternOverlay}</g>
       <g fill="none" stroke="#ffffff" strokeLinecap="round" strokeLinejoin="round">
         <path d="M57 63q-8 54-6 137m92-137q8 54 6 137M53 207q47 8 94 0" strokeOpacity=".22" strokeWidth="1" />
