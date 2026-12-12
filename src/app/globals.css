@@ -14314,9 +14314,9 @@ body { color: #eef2f5 !important; background: #080f19 !important; }
 /* Desktop transfer market: compact, sortable columns with club actions kept
    beside each player. Filters above the table map directly to these columns. */
 .transfer-table-scroll { width: 100%; min-width: 0; overflow-x: auto; overscroll-behavior-inline: contain; border: 1px solid #354a61; border-radius: 8px; scrollbar-color: #52677b #0b1521; }
-.transfer-table { min-width: 920px; color: #e5edf1; background: #0d1825; }
+.transfer-table { min-width: 1380px; color: #e5edf1; background: #0d1825; }
 .transfer-table-head,
-.transfer-table-row { display: grid; grid-template-columns: minmax(145px,1.35fr) 56px minmax(130px,1.15fr) minmax(100px,.9fr) 74px 94px minmax(112px,1fr) minmax(146px,1.3fr); align-items: center; gap: 8px; min-width: 0; }
+.transfer-table-row { display: grid; grid-template-columns: minmax(160px,1.35fr) 58px minmax(140px,1.15fr) 92px minmax(108px,.95fr) 72px 92px 94px minmax(132px,1.1fr) minmax(150px,1.25fr); align-items: center; gap: 8px; min-width: 0; }
 .transfer-table-head { position: sticky; top: 0; z-index: 2; min-height: 37px; padding: 4px 10px; color: #a9b8c6; background: #142337; border-bottom: 1px solid #3a516a; }
 .transfer-table-head > div { min-width: 0; }
 .transfer-table-head button { display: flex; align-items: center; gap: 5px; min-width: 0; padding: 4px 0; color: #d8c36d; background: transparent; border: 0; font: 700 9px var(--sans); text-align: left; cursor: pointer; }
@@ -14669,6 +14669,18 @@ body { color: #eef2f5 !important; background: #080f19 !important; }
     flex-wrap: wrap;
   }
 }
+
+/* Selected gold controls must keep dark labels in both the standard and compact themes. */
+.app-shell:not(.app-shell-stadium) :is(.training-culture-option[aria-pressed="true"], .training-position-filters button[aria-pressed="true"], .training-tabs button[aria-selected="true"], .formation-card[aria-pressed="true"], .tactics-phase-tabs button[aria-selected="true"]) {
+  color: #111820 !important;
+  background: linear-gradient(180deg,#ffe58a,#d9ad42) !important;
+  border-color: #f1cc5d !important;
+}
+.app-shell:not(.app-shell-stadium) :is(.training-culture-option[aria-pressed="true"], .training-position-filters button[aria-pressed="true"], .training-tabs button[aria-selected="true"], .formation-card[aria-pressed="true"], .tactics-phase-tabs button[aria-selected="true"]) :is(strong,span,small,svg) {
+  color: #111820 !important;
+}
+.app-shell:not(.app-shell-stadium) .formation-card[aria-pressed="true"] .formation-mini { border-color: #314321 !important; }
+.app-shell:not(.app-shell-stadium) .formation-card[aria-pressed="true"] .formation-mini i { background: #315d40 !important; box-shadow: 7px 0 #315d40, 14px 0 #315d40, 21px 0 #315d40 !important; }
 
 /* Shared page polish: reserve room for controls, let copy wrap naturally, and
    keep each information panel distinct in the navy/gold game identity. */
@@ -17034,4 +17046,94 @@ body { background: #07111e; }
     grid-template-columns: repeat(2,minmax(0,1fr)) !important;
     min-width: 0 !important;
   }
+}
+
+/* Final contrast guard for the training and tactics selections on every theme. */
+.app-shell:not(.app-shell-stadium) :is(.training-culture-option[aria-pressed="true"], .training-position-filters button[aria-pressed="true"], .training-tabs button[aria-selected="true"], .formation-card[aria-pressed="true"], .tactics-phase-tabs button[aria-selected="true"]) {
+  color: #111820 !important;
+  background: linear-gradient(180deg,#ffe58a,#d9ad42) !important;
+  border-color: #f1cc5d !important;
+}
+.app-shell:not(.app-shell-stadium) :is(.training-culture-option[aria-pressed="true"], .training-position-filters button[aria-pressed="true"], .training-tabs button[aria-selected="true"], .formation-card[aria-pressed="true"], .tactics-phase-tabs button[aria-selected="true"]) * {
+  color: #111820 !important;
+}
+.app-shell:not(.app-shell-stadium) :is(.formation-card[aria-pressed="true"], .tactics-phase-tabs button[aria-selected="true"]) .formation-mini i {
+  background: #315d40 !important;
+  box-shadow: 7px 0 #315d40, 14px 0 #315d40, 21px 0 #315d40 !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .training-culture-option.selected :is(strong,span,small,svg),
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .training-position-filters button.selected,
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .training-tabs button[aria-selected="true"],
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .formation-card.selected,
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .formation-card.selected :is(strong,small),
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-phase-tabs button[aria-selected="true"] {
+  color: #111820 !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium) :is(.training-culture-option.selected, .training-position-filters button.selected, .training-tabs button[aria-selected="true"], .formation-card.selected, .tactics-phase-tabs button[aria-selected="true"]) {
+  background: linear-gradient(180deg,#ffe58a,#d9ad42) !important;
+  border-color: #f1cc5d !important;
+}
+
+/* Keep the transfer directory a true column table at phone widths too. */
+@media (max-width: 760px) {
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-scroll {
+    overflow-x: auto !important;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table { min-width: 1380px !important; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-head,
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-row {
+    display: grid !important;
+    grid-template-columns: minmax(160px,1.35fr) 58px minmax(140px,1.15fr) 92px minmax(108px,.95fr) 72px 92px 94px minmax(132px,1.1fr) minmax(150px,1.25fr) !important;
+    min-width: 1380px !important;
+  }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-head { display: grid !important; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-body { display: block !important; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-cell::before { content: none !important; }
+}
+
+/* These selections use gold backgrounds, so keep every label dark and legible. */
+.app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) :is(
+  .training-culture-option[aria-pressed="true"],
+  .training-position-filters button[aria-pressed="true"],
+  .training-tabs button[aria-selected="true"],
+  .formation-card[aria-pressed="true"],
+  .tactics-phase-tabs button[aria-selected="true"]
+) {
+  color: #111820 !important;
+  background: linear-gradient(180deg,#ffe58a,#d9ad42) !important;
+  border-color: #f1cc5d !important;
+}
+.app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) :is(
+  .training-culture-option[aria-pressed="true"],
+  .training-position-filters button[aria-pressed="true"],
+  .training-tabs button[aria-selected="true"],
+  .formation-card[aria-pressed="true"],
+  .tactics-phase-tabs button[aria-selected="true"]
+) * {
+  color: #111820 !important;
+}
+.app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) .formation-card[aria-pressed="true"] .formation-mini i {
+  background: #315d40 !important;
+  box-shadow: 7px 0 #315d40, 14px 0 #315d40, 21px 0 #315d40 !important;
+}
+.transfer-table-scroll-note { margin: 7px 0; color: #91a3b1; font-size: 10px; line-height: 1.4; }
+@media (max-width: 760px) {
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-head > div:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 4;
+    background: #142337;
+    box-shadow: 7px 0 10px #07111b66;
+  }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-name {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: #101d2c;
+    box-shadow: 7px 0 10px #07111b66;
+  }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-row:nth-child(even) .transfer-table-name { background: #122132; }
 }

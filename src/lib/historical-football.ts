@@ -11,6 +11,7 @@ export type HistoricalClubSeed = {
   country: string;
   region: string;
   reputation: number;
+  stadiumCapacity?: number;
 };
 
 export type PreCareerHistorySeed = {
@@ -181,7 +182,7 @@ export type PreCareerLeagueArchive = {
     promoted: boolean;
     relegated: boolean;
   }[];
-  results: [number, number, number, number, number][];
+  results: [number, number, number, number, number, number?][];
   playerStats: HistoricalPlayerSeasonStat[];
   playerMatchStats: HistoricalPlayerMatchStat[];
   playerAwards: HistoricalPlayerAward[];
@@ -269,7 +270,24 @@ function historicalPlayerNameIndex(season: number, clubId: string, shirtNumber: 
 }
 
 function baselineKey(seed: PreCareerHistorySeed) {
-  return `${seed.version}|${seed.teams.map((team) => `${team.id}:${team.name}:${team.leagueId}:${team.reputation}:${team.region}`).sort().join("|")}`;
+  return `${seed.version}|${seed.teams.map((team) => `${team.id}:${team.name}:${team.leagueId}:${team.reputation}:${team.region}:${team.stadiumCapacity ?? ""}`).sort().join("|")}`;
+}
+
+function historicalCapacity(team: HistoricalClubSeed, league: LeagueDefinition, season: number) {
+  const tierCapacity = [28_000, 17_000, 11_000, 8_000, 5_800, 4_200, 3_200][Math.max(0, Math.min(6, league.tier - 1))];
+  const currentCapacity = Math.max(1_200, Math.min(200_000, Math.round(team.stadiumCapacity ?? tierCapacity + team.reputation * 34)));
+  const eraProgress = Math.max(0, Math.min(1, (season + 29) / 29));
+  return Math.max(1_000, Math.round(currentCapacity * (0.64 + eraProgress * 0.36)));
+}
+
+function historicalMatchAttendance(league: LeagueDefinition, season: number, round: number, home: HistoricalClubSeed, away: HistoricalClubSeed) {
+  const capacity = historicalCapacity(home, league, season);
+  const regionalMatch = home.region === away.region ? 0.035 : 0;
+  const lateSeason = round >= league.rounds - 3 ? 0.025 : 0;
+  const opponentInterest = Math.max(-0.035, Math.min(0.07, (away.reputation - home.reputation) * 0.0012));
+  const baseFill = 0.48 + Math.max(0, Math.min(100, home.reputation)) * 0.0032;
+  const variation = 0.92 + (hash(`${league.id}:${season}:${round}:${home.id}:${away.id}:attendance`) % 17) / 100;
+  return Math.max(0, Math.min(capacity, Math.round(capacity * Math.max(0.35, Math.min(0.97, baseFill + regionalMatch + lateSeason + opponentInterest)) * variation)));
 }
 
 function makeRegionalTeams(teams: Map<string, HistoricalClubSeed>, leagueId: LeagueId) {
@@ -279,7 +297,9 @@ function makeRegionalTeams(teams: Map<string, HistoricalClubSeed>, leagueId: Lea
   for (let index = 0; index < 24; index += 1) {
     const id = `${leagueId}-${String(index + 1).padStart(2, "0")}`;
     const city = cities[index];
-    teams.set(id, { id, name: `${city} ${REGIONAL_SUFFIXES[(index * 7 + (region === "South" ? 5 : 0)) % REGIONAL_SUFFIXES.length]}`, leagueId, country, region, reputation: 28 + (hash(id) % 13) });
+    const reputation = 28 + (hash(id) % 13);
+    const tierCapacity = leagueId.includes("north") || leagueId.includes("south") ? 4_200 : 3_200;
+    teams.set(id, { id, name: `${city} ${REGIONAL_SUFFIXES[(index * 7 + (region === "South" ? 5 : 0)) % REGIONAL_SUFFIXES.length]}`, leagueId, country, region, reputation, stadiumCapacity: tierCapacity + reputation * 34 });
   }
 }
 
@@ -733,7 +753,11 @@ function simulateLeague(league: LeagueDefinition, ids: string[], promotedIds: st
     relegated: relegatedIds.includes(row.clubId),
   }));
   const tableIndex = new Map(table.map((row, index) => [row.clubId, index]));
-  const results = matches.map((match) => [match.round, tableIndex.get(match.homeId)!, tableIndex.get(match.awayId)!, match.homeGoals, match.awayGoals] as [number, number, number, number, number])
+  const results = matches.map((match) => {
+    const home = teams.get(match.homeId)!;
+    const away = teams.get(match.awayId)!;
+    return [match.round, tableIndex.get(match.homeId)!, tableIndex.get(match.awayId)!, match.homeGoals, match.awayGoals, historicalMatchAttendance(league, season, match.round, home, away)] as [number, number, number, number, number, number];
+  })
     .sort((first, second) => first[0] - second[0] || first[1] - second[1] || first[2] - second[2]);
   const playoffWinnerClubId = league.playoffPlaces > 0 ? promotedIds.filter((id) => (tableIndex.get(id) ?? Number.MAX_SAFE_INTEGER) >= league.automaticPromotion && (tableIndex.get(id) ?? Number.MAX_SAFE_INTEGER) < league.automaticPromotion + league.playoffPlaces).sort((first, second) => tableIndex.get(first)! - tableIndex.get(second)!)[0] : undefined;
   if (league.promotionPlaces > league.automaticPromotion && !playoffWinnerClubId) throw new Error(`No promoted club qualified for the ${league.name} play-offs.`);
@@ -1519,7 +1543,12 @@ export function getHistoricalLeagueDefinition(id: string) {
 }
 
 export function getPreCareerHistorySeed(teams: HistoricalClubSeed[]): PreCareerHistorySeed {
-  return { version: 1, teams: teams.map((team) => ({ ...team, name: team.name.slice(0, 100), reputation: Math.max(1, Math.min(100, Math.round(team.reputation))) })) };
+  return { version: 1, teams: teams.map((team) => ({
+    ...team,
+    name: team.name.slice(0, 100),
+    reputation: Math.max(1, Math.min(100, Math.round(team.reputation))),
+    ...(Number.isFinite(team.stadiumCapacity) ? { stadiumCapacity: Math.max(1_000, Math.min(200_000, Math.round(team.stadiumCapacity!))) } : {}),
+  })) };
 }
 
 function staticCountryHistorySeed(country: string): PreCareerHistorySeed | null {
@@ -1531,6 +1560,7 @@ function staticCountryHistorySeed(country: string): PreCareerHistorySeed | null 
       country,
       region: club.region,
       reputation: club.reputation,
+      stadiumCapacity: club.capacity,
     })));
   }
   const teams = WORLD_CLUB_SEEDS.filter((club) => club.country === country).map((club): HistoricalClubSeed => ({
@@ -1540,6 +1570,7 @@ function staticCountryHistorySeed(country: string): PreCareerHistorySeed | null 
     country,
     region: club.region,
     reputation: club.reputation,
+    stadiumCapacity: club.capacity,
   }));
   return teams.length ? getPreCareerHistorySeed(teams) : null;
 }

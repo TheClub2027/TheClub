@@ -1690,7 +1690,7 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
   const fixture = getCareerFixture(career, live.fixtureId);
   const home = fixture ? getClub(career, fixture.homeClubId) : getClub(career);
   const away = fixture ? getClub(career, fixture.awayClubId) : getClub(career);
-  const matchdayGate = estimateMatchdayGate(home);
+  const matchdayGate = estimateMatchdayGate(home, away);
   const nextSubstitutionMinute = live.minute < 45 ? 45 : live.minute < 60 ? 60 : live.minute < 75 ? 75 : null;
   const plannedSubs = live.plan.substitutions;
   const plannedOffIds = new Set(plannedSubs.map((substitution) => substitution.playerOffId));
@@ -2208,7 +2208,7 @@ function Squad({ career, setCareer, onPlayerProfile, contractTalkRequest, onCont
       name: (player) => player.name.toLocaleLowerCase(),
       position: (player) => {
         const order: Record<string, number> = { GK: 0, DL: 1, DC: 2, DR: 3, CDM: 4, CM: 5, CAM: 6, LW: 7, RW: 8, ST: 9 };
-        return Math.min(...getPlayerDetailedPositions(player).map(({ position }) => order[position] ?? 99));
+        return order[getPlayerDetailedPositions(player)[0]?.position ?? player.position] ?? 99;
       },
       age: (player) => player.age,
       ability: (player) => player.overall,
@@ -2228,7 +2228,12 @@ function Squad({ career, setCareer, onPlayerProfile, contractTalkRequest, onCont
   for (const player of allPlayers) if (!squadNumberByPlayer.has(player.id)) squadNumberByPlayer.set(player.id, reserveNumber++);
   const pageCount = Math.max(1, Math.ceil(players.length / pageSize));
   const visiblePlayers = players.slice(Math.min(page, pageCount - 1) * pageSize, Math.min(page + 1, pageCount) * pageSize);
-  const visiblePlayerGroups = ([{ key: "GK", label: "Goalkeepers" }, { key: "DEF", label: "Defenders" }, { key: "MID", label: "Midfielders" }, { key: "FWD", label: "Forwards" }] as const).map((group) => ({ ...group, players: visiblePlayers.filter((player) => player.position === group.key) })).filter((group) => group.players.length > 0);
+  const visiblePlayerGroups = rosterSort === "position"
+    ? [...new Set(visiblePlayers.map((player) => getPlayerDetailedPositions(player)[0]?.position ?? player.position))]
+      .map((position) => ({ key: position, label: position, players: visiblePlayers.filter((player) => (getPlayerDetailedPositions(player)[0]?.position ?? player.position) === position) }))
+    : ([{ key: "GK", label: "Goalkeepers" }, { key: "DEF", label: "Defenders" }, { key: "MID", label: "Midfielders" }, { key: "FWD", label: "Forwards" }] as const)
+      .map((group) => ({ ...group, players: visiblePlayers.filter((player) => player.position === group.key) }))
+      .filter((group) => group.players.length > 0);
   const contractPlayer = contractPlayerId ? allPlayers.find((player) => player.id === contractPlayerId) ?? null : null;
   useEffect(() => {
     if (!contractTalkRequest) return;
@@ -2656,11 +2661,19 @@ function Tactics({ career, setCareer, isMatchday, onPlayerProfile }: { career: C
       for (const slot of line) nextLine.slice().sort((first, second) => distanceAcross(slot, first) - distanceAcross(slot, second)).slice(0, 2).forEach((neighbour) => connect(slot, neighbour));
     }
     const goalkeeper = playersOnPitch.find((slot) => slot.position === "GK");
-    const defenders = playersOnPitch.filter((slot) => slot.position === "DEF");
+    const defenders = playersOnPitch.filter((slot) => slot.position === "DEF").sort((first, second) => defaultPoint(first).x - defaultPoint(second).x);
     if (goalkeeper) defenders.forEach((defender) => connect(goalkeeper, defender));
-    const forwards = playersOnPitch.filter((slot) => slot.position === "FWD");
-    for (const defender of defenders) {
-      forwards.slice().sort((first, second) => distanceAcross(defender, first) - distanceAcross(defender, second)).slice(0, 1).forEach((forward) => connect(defender, forward));
+    const forwards = playersOnPitch.filter((slot) => slot.position === "FWD").sort((first, second) => defaultPoint(first).x - defaultPoint(second).x);
+    // Full-backs link into the wide attack. Centre-backs connect through the
+    // midfield line rather than receiving artificial links straight to strikers.
+    if (defenders.length >= 4 && forwards.length) {
+      for (const [defender, side] of [[defenders[0], "left"], [defenders.at(-1)!, "right"]] as const) {
+        // Chemistry follows the positions occupied in this shape, not whether
+        // the selected player lists that slot as a natural position. A full-back
+        // still has to combine with the winger in front of them.
+        const wideForward = side === "left" ? forwards[0] : forwards.at(-1);
+        if (wideForward) connect(defender, wideForward);
+      }
     }
     return pairs;
   })();
@@ -2721,7 +2734,8 @@ function Tactics({ career, setCareer, isMatchday, onPlayerProfile }: { career: C
             const firstPoint = defaultPoint(firstSlot);
             const secondPoint = defaultPoint(secondSlot);
             const colour = link.rating >= 75 ? "#39df88" : link.rating >= 56 ? "#ffd34f" : "#ff625f";
-            return <g key={`${link.playerId}-${link.linkedPlayerId}`} className="chemistry-pitch-link" pointerEvents="none"><title>{firstSlot.player.name} and {secondSlot.player.name}: {link.rating >= 75 ? "excellent understanding" : link.rating >= 56 ? "average understanding" : "little understanding"} · {link.rating}% · {Math.round(link.sharedMinutes / 90)} shared match-equivalents</title><line className="chemistry-pitch-link-halo" x1={firstPoint.x} y1={firstPoint.y} x2={secondPoint.x} y2={secondPoint.y} /><line className="chemistry-pitch-link-line" x1={firstPoint.x} y1={firstPoint.y} x2={secondPoint.x} y2={secondPoint.y} stroke={colour} strokeDasharray={link.sharedMinutes < 90 ? "7 5" : undefined} /></g>;
+            const lineWidth = 2 + Math.min(2, link.sharedMinutes / 1350);
+            return <g key={`${link.playerId}-${link.linkedPlayerId}`} className="chemistry-pitch-link" pointerEvents="none"><title>{firstSlot.player.name} and {secondSlot.player.name}: {link.rating >= 75 ? "excellent understanding" : link.rating >= 56 ? "average understanding" : "little understanding"} · {link.rating}% · {Math.round(link.sharedMinutes / 90)} shared match-equivalents</title><line className="chemistry-pitch-link-halo" x1={firstPoint.x} y1={firstPoint.y} x2={secondPoint.x} y2={secondPoint.y} /><line className="chemistry-pitch-link-line" x1={firstPoint.x} y1={firstPoint.y} x2={secondPoint.x} y2={secondPoint.y} stroke={colour} strokeWidth={lineWidth} strokeDasharray={link.sharedMinutes < 90 ? "7 5" : undefined} /></g>;
           })}
           {assignments.map((slot) => {
             const player = slot.player;
@@ -3046,14 +3060,14 @@ function LeagueTable({ career, onClubProfile }: { career: Career; onClubProfile:
     return id ? [{ id, name: getReadableClubLabel(career, id, row.club) }] : [];
   }) ?? [];
   const selectedResultsClubId = archivedClubOptions.some((club) => club.id === resultsClubId) ? resultsClubId : archivedClubOptions[0]?.id ?? "";
-  const selectedClubResults = selectedArchive?.results?.flatMap(([round, homeClubIndex, awayClubIndex, homeGoals, awayGoals]) => {
+  const selectedClubResults = selectedArchive?.results?.flatMap(([round, homeClubIndex, awayClubIndex, homeGoals, awayGoals, attendance]) => {
     const home = selectedArchive.table[homeClubIndex];
     const away = selectedArchive.table[awayClubIndex];
     if (!home || !away) return [];
     const homeId = resolveCareerClubId(career, home.clubId ?? home.club);
     const awayId = resolveCareerClubId(career, away.clubId ?? away.club);
     if (homeId !== selectedResultsClubId && awayId !== selectedResultsClubId) return [];
-    return [{ round, home: getReadableClubLabel(career, homeId ?? home.club, home.club), away: getReadableClubLabel(career, awayId ?? away.club, away.club), homeGoals, awayGoals, isHome: homeId === selectedResultsClubId }];
+    return [{ round, home: getReadableClubLabel(career, homeId ?? home.club, home.club), away: getReadableClubLabel(career, awayId ?? away.club, away.club), homeGoals, awayGoals, attendance, isHome: homeId === selectedResultsClubId }];
   }) ?? [];
   const archiveClubLabel = (name?: string) => name ? getReadableClubLabel(career, undefined, name) : "—";
   const zoneFor = (index: number) => {
@@ -3075,6 +3089,9 @@ function LeagueTable({ career, onClubProfile }: { career: Career; onClubProfile:
         <article><small>TOP SCORING TEAM</small><strong>{archiveClubLabel(selectedArchive.records.mostGoals?.clubName)}</strong><span>{selectedArchive.records.mostGoals ? `${selectedArchive.records.mostGoals.goals} goals` : "Scoring record unavailable"}</span></article>
         <article><small>LONGEST WINNING RUN</small><strong>{archiveClubLabel(selectedArchive.records.longestWinRun?.clubName)}</strong><span>{selectedArchive.records.longestWinRun ? `${selectedArchive.records.longestWinRun.matches} consecutive wins` : "No winning run recorded"}</span></article>
         <article><small>LONGEST UNBEATEN RUN</small><strong>{archiveClubLabel(selectedArchive.records.longestUnbeatenRun?.clubName)}</strong><span>{selectedArchive.records.longestUnbeatenRun ? `${selectedArchive.records.longestUnbeatenRun.matches} matches unbeaten` : "No unbeaten run recorded"}</span></article>
+        {selectedArchive.records.averageAttendance !== undefined && <article><small>AVERAGE ATTENDANCE</small><strong>{selectedArchive.records.averageAttendance.toLocaleString("en-GB")}</strong><span>Home gates across recorded league matches</span></article>}
+        {selectedArchive.records.highestAttendance && <article className="league-history-record-wide"><small>HIGHEST ATTENDANCE</small><strong>{selectedArchive.records.highestAttendance.attendance.toLocaleString("en-GB")} · {archiveClubLabel(selectedArchive.records.highestAttendance.homeClubName)} v {archiveClubLabel(selectedArchive.records.highestAttendance.awayClubName)}</strong><span>Round {selectedArchive.records.highestAttendance.round}</span></article>}
+        {selectedArchive.records.lowestAttendance && <article><small>LOWEST ATTENDANCE</small><strong>{selectedArchive.records.lowestAttendance.attendance.toLocaleString("en-GB")}</strong><span>{archiveClubLabel(selectedArchive.records.lowestAttendance.homeClubName)} v {archiveClubLabel(selectedArchive.records.lowestAttendance.awayClubName)} · Round {selectedArchive.records.lowestAttendance.round}</span></article>}
         {selectedArchive.records.biggestVictory && <article className="league-history-record-wide"><small>BIGGEST WIN</small><strong>{archiveClubLabel(selectedArchive.records.biggestVictory.homeClubName)} {selectedArchive.records.biggestVictory.homeGoals}–{selectedArchive.records.biggestVictory.awayGoals} {archiveClubLabel(selectedArchive.records.biggestVictory.awayClubName)}</strong><span>Round {selectedArchive.records.biggestVictory.round}</span></article>}
         {selectedArchive.playerAwards?.map((award) => <article key={award.id}><small>{award.award.toUpperCase()}</small><strong>{award.playerName}</strong><span>{archiveClubLabel(award.clubName)} · {award.goals}G · {award.assists}A · {award.performanceScore}/100</span></article>)}
       </div>}
@@ -3084,7 +3101,7 @@ function LeagueTable({ career, onClubProfile }: { career: Career; onClubProfile:
         {league.relegationPlaces > 0 && <span><i className="legend-relegation" />Relegation · bottom {league.relegationPlaces}</span>}
         <span><i className="legend-current" />Your club</span>
       </div>
-      {selectedArchive && <details className="league-history-results"><summary><span>SEASON RESULTS</span><small>{selectedArchive.results?.length ?? 0} archived matches</small></summary>{selectedArchive.results?.length ? <><label>CLUB<select className="compact-select" aria-label="Choose a club's archived results" value={selectedResultsClubId} onChange={(event) => setResultsClubId(event.target.value)}>{archivedClubOptions.map((club) => <option value={club.id} key={club.id}>{club.name}</option>)}</select></label><div className="league-history-result-list">{selectedClubResults.map((result, index) => <div className="league-history-result" key={`${selectedArchive.season}-${result.round}-${index}`}><span>R{String(result.round).padStart(2, "0")}</span><strong><span>{result.home}</span><b>{result.homeGoals}–{result.awayGoals}</b><span>{result.away}</span></strong><small>{result.isHome ? "HOME" : "AWAY"}</small></div>)}</div></> : <p>Match results were not included in this saved table.</p>}</details>}
+      {selectedArchive && <details className="league-history-results"><summary><span>SEASON RESULTS</span><small>{selectedArchive.results?.length ?? 0} archived matches</small></summary>{selectedArchive.results?.length ? <><label>CLUB<select className="compact-select" aria-label="Choose a club's archived results" value={selectedResultsClubId} onChange={(event) => setResultsClubId(event.target.value)}>{archivedClubOptions.map((club) => <option value={club.id} key={club.id}>{club.name}</option>)}</select></label><div className="league-history-result-list">{selectedClubResults.map((result, index) => <div className="league-history-result" key={`${selectedArchive.season}-${result.round}-${index}`}><span>R{String(result.round).padStart(2, "0")}</span><strong><span>{result.home}</span><b>{result.homeGoals}–{result.awayGoals}</b><span>{result.away}</span></strong><small>{result.isHome ? "HOME" : "AWAY"}{result.attendance !== undefined ? ` · ${result.attendance.toLocaleString("en-GB")} in ground` : ""}</small></div>)}</div></> : <p>Match results were not included in this saved table.</p>}</details>}
     </section>
     <div className="table-note"><Lightbulb size={15} /><span>{leagueIsActive ? "Every club plays each opponent home and away. End-of-season promotions include the listed playoff route; all division sizes are preserved." : "This country's competition is outside the active career simulation. Its historical tables and recorded scorelines are generated when opened."}</span></div>
   </>;
@@ -3491,6 +3508,7 @@ function Transfers({ career, setCareer, onPlayerProfile, onClubProfile, initialW
       <div className="player-directory-filters" aria-label="Additional recruitment filters"><label>COUNTRY<select aria-label="Filter players by country" value={countryFilter} onChange={(event) => { setCountryFilter(event.target.value); setLeagueFilter("All leagues"); setPage(0); }}><option>All countries</option>{ALPHABETICAL_WORLD_PLAYER_COUNTRIES.map((country) => <option key={country}>{country}</option>)}</select></label><label>LEAGUE<select aria-label="Filter players by league" value={leagueFilter} onChange={(event) => { setLeagueFilter(event.target.value); setPage(0); }}><option>All leagues</option>{transferLeagueOptions.map((item) => <option key={item.value} value={item.value}>{item.name} · {item.country}</option>)}</select></label><label>TRANSFER STATUS<select aria-label="Filter players by transfer status" value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value as WorldMarketStatus | "Any status"); setPage(0); }}><option value="Any status">Any status</option>{(["Transfer listed", "Loan listed", "Expiring contract", "Expired contract", "Free agent", "Available"] as WorldMarketStatus[]).map((status) => <option key={status}>{status}</option>)}</select></label><label className="secondary-position-filter"><input type="checkbox" checked={includeSecondaryPositions} onChange={(event) => { setIncludeSecondaryPositions(event.target.checked); setPage(0); }} />Include suitable secondary positions</label></div>
       {hasScoutedRatingFilter && <p className="transfer-value-filter-note">Ability, potential and transfer-value filters only include players with a completed scouting report.</p>}
       {notice && <div className="inline-notice"><Check size={15} />{notice}<button onClick={() => setNotice("")}><X size={13} /></button></div>}
+      <p className="transfer-table-scroll-note">Compare players across the columns. Select a heading to sort; on a small screen, swipe the table sideways.</p>
       <div className="transfer-table-scroll"><div className="transfer-table" role="table" aria-label="Worldwide player transfer table"><div className="transfer-table-head" role="row">{([["name", "Name"], ["age", "Age"], ["club", "Club"], ["clubReputation", "Club Reputation"], ["position", "Position"], ["ability", "Ability"], ["potential", "Potential Ability"], ["reputation", "Player Reputation"], ["value", "Transfer Value"]] as const).map(([key, label]) => <div role="columnheader" aria-sort={sortKey === key ? sortDirection === 1 ? "ascending" : "descending" : "none"} key={key}><button type="button" onClick={() => sortTransferColumn(key)}>{label}<span aria-hidden="true">{sortKey === key ? sortDirection === 1 ? " ↑" : " ↓" : "↕"}</span></button></div>)}<div role="columnheader" className="transfer-actions-heading">Recruitment</div></div><div className="database-results transfer-table-body" role="rowgroup">{sortedListings.map((listing) => {
         const detailedPositions = getPlayerDetailedPositions(listing);
         const selectedPositionFit = positionFilter === "Any" ? 0 : listing.detailedPositionProficiency?.[positionFilter] ?? detailedPositions.find(({ position }) => position === positionFilter)?.proficiency ?? 0;
@@ -3890,7 +3908,7 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
       <mask id={id + "-silhouette"} maskUnits="userSpaceOnUse" x="0" y="0" width="200" height={shirtHeight} style={{ maskType: "alpha" }}>
         <image href={source} x={shirtX} y={shirtY} width={shirtWidth} height={shirtHeight} preserveAspectRatio="none" />
       </mask>
-      <clipPath id={id + "-garment-edge"} clipPathUnits="userSpaceOnUse"><path d="M77 5 Q100 1 123 5 L170 27 Q186 34 191 54 L198 73 176 88 159 60 158 205 Q100 214 42 205 L41 60 24 88 2 73 9 54 Q14 34 30 27Z" /></clipPath>
+      <clipPath id={id + "-garment-edge"} clipPathUnits="userSpaceOnUse"><path d="M78 5 Q88 10 100 11 Q112 10 122 5 L158 17 Q174 22 182 39 L197 82 Q201 94 194 101 L171 115 L158 99 L158 204 Q100 216 42 204 L42 99 L29 115 L6 101 Q-1 94 3 82 L18 39 Q26 22 42 17Z" /></clipPath>
       <linearGradient id={id + "-socks-shade"} x1="0" y1="0" x2="1" y2="0"><stop stopColor="#111b25" stopOpacity=".42" /><stop offset=".24" stopColor={socksColor} /><stop offset=".72" stopColor={socksColor} /><stop offset="1" stopColor="#0b1420" stopOpacity=".4" /></linearGradient>
     </defs>
     {showShorts && <g>

@@ -6,7 +6,17 @@ export type LeagueRecordTableRow = {
   goalsFor?: number;
 };
 
-export type LeagueRecordResult = [number, number, number, number, number];
+/** Round, home/away table indexes, score, and optional recorded home attendance. */
+export type LeagueRecordResult = [number, number, number, number, number, number?];
+
+export type LeagueAttendanceRecord = {
+  homeClubId: string;
+  homeClubName: string;
+  awayClubId: string;
+  awayClubName: string;
+  attendance: number;
+  round: number;
+};
 
 export type LeagueSeasonRecordBook = {
   champion: { clubId: string; clubName: string; points: number } | null;
@@ -17,6 +27,9 @@ export type LeagueSeasonRecordBook = {
   longestWinRun: { clubId: string; clubName: string; matches: number } | null;
   longestUnbeatenRun: { clubId: string; clubName: string; matches: number } | null;
   biggestVictory: { homeClubId: string; homeClubName: string; awayClubId: string; awayClubName: string; homeGoals: number; awayGoals: number; round: number } | null;
+  averageAttendance?: number;
+  highestAttendance?: LeagueAttendanceRecord;
+  lowestAttendance?: LeagueAttendanceRecord;
 };
 
 function clubRecord(row: LeagueRecordTableRow | undefined) {
@@ -33,12 +46,21 @@ export function deriveLeagueSeasonRecordBook(table: LeagueRecordTableRow[], resu
   const streaks = new Map(withIds.map((row) => [row.clubId, { currentWins: 0, bestWins: 0, bestUnbeaten: 0, currentUnbeaten: 0, clubName: row.club }]));
   let biggestVictory: LeagueSeasonRecordBook["biggestVictory"] = null;
   const chronological = [...results].sort((first, second) => first[0] - second[0] || first[1] - second[1] || first[2] - second[2]);
-  for (const [round, homeIndex, awayIndex, homeGoals, awayGoals] of chronological) {
+  const attendanceRecords: LeagueAttendanceRecord[] = [];
+  for (const [round, homeIndex, awayIndex, homeGoals, awayGoals, attendance] of chronological) {
     const home = ordered[homeIndex];
     const away = ordered[awayIndex];
     if (!home?.clubId || !away?.clubId) continue;
     const homeStreak = streaks.get(home.clubId);
     const awayStreak = streaks.get(away.clubId);
+    if (Number.isInteger(attendance) && attendance! >= 0) attendanceRecords.push({
+      homeClubId: home.clubId,
+      homeClubName: home.club,
+      awayClubId: away.clubId,
+      awayClubName: away.club,
+      attendance: attendance!,
+      round,
+    });
     if (homeStreak && awayStreak) {
       if (homeGoals > awayGoals) {
         homeStreak.currentWins += 1;
@@ -78,6 +100,7 @@ export function deriveLeagueSeasonRecordBook(table: LeagueRecordTableRow[], resu
   const unbeatenLeader = streakLeader("bestUnbeaten");
   const longestWinRun = winLeader ? { clubId: winLeader[0], clubName: winLeader[1].clubName, matches: winLeader[1].bestWins } : null;
   const longestUnbeatenRun = unbeatenLeader ? { clubId: unbeatenLeader[0], clubName: unbeatenLeader[1].clubName, matches: unbeatenLeader[1].bestUnbeaten } : null;
+  const attendanceSorted = [...attendanceRecords].sort((first, second) => first.attendance - second.attendance || first.round - second.round || first.homeClubId.localeCompare(second.homeClubId));
   return {
     champion: clubRecord(withIds[0]),
     runnerUp: clubRecord(withIds[1]),
@@ -87,5 +110,10 @@ export function deriveLeagueSeasonRecordBook(table: LeagueRecordTableRow[], resu
     longestWinRun,
     longestUnbeatenRun,
     biggestVictory,
+    ...(attendanceRecords.length ? {
+      averageAttendance: Math.round(attendanceRecords.reduce((sum, record) => sum + record.attendance, 0) / attendanceRecords.length),
+      lowestAttendance: attendanceSorted[0],
+      highestAttendance: attendanceSorted[attendanceSorted.length - 1],
+    } : {}),
   };
 }

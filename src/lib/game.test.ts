@@ -1718,8 +1718,12 @@ test("world season rollover promotes two clubs and relegates two across the acti
   assert.ok(secondArchive?.table.find((entry) => entry.clubId === secondChampion.id)?.promoted);
   assert.ok(topArchive?.table.find((entry) => entry.clubId === topBottom.id)?.relegated);
   assert.ok(next.leagueHistory?.some((record) => record.leagueId === top.id) && next.leagueHistory.some((record) => record.leagueId === second.id), "foreign tables join the same saved football archive");
-  const legacyArchive = normalizeCareer({ ...next, schemaVersion: 44, leagueHistory: [{ ...topArchive!, records: undefined }] });
+  const legacyScoreOnlyResults = topArchive?.results?.map(([round, home, away, homeGoals, awayGoals]) => [round, home, away, homeGoals, awayGoals] as [number, number, number, number, number]);
+  const legacyArchive = normalizeCareer({ ...next, schemaVersion: 44, leagueHistory: [{ ...topArchive!, results: legacyScoreOnlyResults, records: undefined }] });
   assert.equal(legacyArchive.leagueHistory?.[0].records?.champion?.clubId, topArchive?.table[0].clubId, "older saved tables rebuild derived records from the score ledger");
+  assert.equal(legacyArchive.leagueHistory?.[0].records?.highestAttendance, undefined, "older five-value score ledgers do not invent historic gates");
+  const gateArchive = normalizeCareer({ ...next, leagueHistory: [topArchive!] }).leagueHistory?.[0];
+  assert.equal(gateArchive?.records?.highestAttendance?.attendance, topArchive?.records?.highestAttendance?.attendance, "saved attendance tuples survive archive normalization");
   assert.ok(next.news.some((item) => item.body.includes("clubs earn promotion")), "the promotion report remains in the feed alongside season-honours coverage");
 });
 
@@ -4198,6 +4202,9 @@ test("supporter groups keep manager and ownership approval separate across match
 
   const matchday = playMatchday(career, 1729);
   const afterMatchClub = getClub(matchday);
+  const managedPlayedFixture = matchday.fixtures.find((fixture) => fixture.played && (fixture.homeClubId === matchday.clubId || fixture.awayClubId === matchday.clubId));
+  assert.ok(managedPlayedFixture, "the managed club completes its scheduled league fixture");
+  assert.ok(Number.isInteger(managedPlayedFixture.attendance) && managedPlayedFixture.attendance! <= getClub(matchday, managedPlayedFixture.homeClubId).stadium.capacity, "played league fixtures retain the estimated home gate within the ground's capacity");
   assert.ok(afterMatchClub.supporterGroups!.some((group) => group.managerApproval !== club.supporterGroups!.find((previous) => previous.id === group.id)!.managerApproval), "the manager's match result moves cohort approval even when the rounded overall percentage stays level");
   assert.equal(getSupporterApproval(afterMatchClub, "ownership"), ownerBefore, "a manager's result does not change the separate ownership rating");
 
@@ -7293,6 +7300,11 @@ test("pre-career history contains 30 reconciled seasons and moves every club bet
       assertHistoricalPlayerArchiveReconciles(season);
       assert.equal(season.records?.champion?.clubId, season.table[0].clubId);
       assert.equal(season.results?.length, definition.clubs * definition.rounds / 2, `${leagueId} records every fixture`);
+      assert.ok(season.results!.every((result) => result.length === 6 && Number.isInteger(result[5]) && result[5]! >= 0), `${leagueId} records a gate for every historic match`);
+      const historicAttendance = season.results!.map((result) => result[5]!);
+      assert.equal(season.records?.averageAttendance, Math.round(historicAttendance.reduce((sum, attendance) => sum + attendance, 0) / historicAttendance.length));
+      assert.equal(season.records?.highestAttendance?.attendance, Math.max(...historicAttendance));
+      assert.equal(season.records?.lowestAttendance?.attendance, Math.min(...historicAttendance));
       const goals = season.results!.reduce((sum, result) => sum + result[3] + result[4], 0);
       const goalsPerMatch = goals / season.results!.length;
       const maxPoints = Math.max(...season.table.map((entry) => entry.points));
@@ -7385,10 +7397,10 @@ test("league season records reconcile leaders, consecutive form and the biggest 
     { clubId: "c", club: "Cinder Vale", position: 3, points: 3, goalsFor: 5 },
     { clubId: "d", club: "Dunley Rovers", position: 4, points: 1, goalsFor: 2 },
   ];
-  const results: [number, number, number, number, number][] = [
-    [1, 0, 1, 2, 0], [1, 2, 3, 3, 1],
-    [2, 0, 2, 1, 0], [2, 1, 3, 1, 1],
-    [3, 0, 3, 0, 0], [3, 1, 2, 3, 2],
+  const results: [number, number, number, number, number, number][] = [
+    [1, 0, 1, 2, 0, 4_300], [1, 2, 3, 3, 1, 7_100],
+    [2, 0, 2, 1, 0, 8_200], [2, 1, 3, 1, 1, 6_200],
+    [3, 0, 3, 0, 0, 5_100], [3, 1, 2, 3, 2, 9_300],
   ];
   const records = deriveLeagueSeasonRecordBook(table, results);
   assert.deepEqual(records.champion, { clubId: "a", clubName: "Amber City", points: 7 });
@@ -7399,6 +7411,9 @@ test("league season records reconcile leaders, consecutive form and the biggest 
   assert.deepEqual(records.longestWinRun, { clubId: "a", clubName: "Amber City", matches: 2 });
   assert.deepEqual(records.longestUnbeatenRun, { clubId: "a", clubName: "Amber City", matches: 3 });
   assert.deepEqual(records.biggestVictory, { homeClubId: "c", homeClubName: "Cinder Vale", awayClubId: "d", awayClubName: "Dunley Rovers", homeGoals: 3, awayGoals: 1, round: 1 });
+  assert.equal(records.averageAttendance, 6_700);
+  assert.deepEqual(records.lowestAttendance, { homeClubId: "a", homeClubName: "Amber City", awayClubId: "b", awayClubName: "Briar Town", attendance: 4_300, round: 1 });
+  assert.deepEqual(records.highestAttendance, { homeClubId: "b", homeClubName: "Briar Town", awayClubId: "c", awayClubName: "Cinder Vale", attendance: 9_300, round: 3 });
 });
 
 test("national cup rounds resolve as knockout ties without changing league standings or matchweek", () => {

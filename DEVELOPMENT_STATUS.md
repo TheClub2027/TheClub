@@ -1,5 +1,11 @@
 # The Club — Development Status
 
+## 12 December continuation — recorded attendance in league history
+
+Generated 30-season league history now stores a deterministic attendance for every fixture. The estimate respects each club's saved ground capacity, its reputation, the opponent's draw, regional fixtures and late-season demand. Played career fixtures also store the attendance generated from supporter groups, ticket pricing, opponent reputation and rivalry, capped by the home ground. League archives now expose average, highest and lowest attendance, and individual archived results show their gate. Save normalization keeps older five-value scorelines intact without inventing attendance and accepts the new six-value format.
+
+Verification: `pnpm typecheck` passed; the focused league-record and supporter attendance regressions passed (2 tests); the 30-season history reconciliation regression passed (1 test); isolated production `pnpm build` using `.nxt-history-attendance-20261212` passed compilation, TypeScript and static page generation; CRLF-aware `git diff --check` passed. The attendance portion is verified at code and archive levels. Historical transfer fees, the longest losing run, attendance-driven record news and mobile/desktop visual review remain open within the wider history and world requirements.
+
 ## 11 December continuation — direct squad-column sorting
 
 The first-team roster can now be sorted by clicking its Name, Positions, Age, Current ability, Potential ability, Morale, or Transfer value heading. Selecting a new column applies a sensible default direction; clicking it again reverses the order. The active heading exposes its sort direction to assistive technology and a visible arrow, and sorting returns the manager to the first roster page.

@@ -1166,7 +1166,7 @@ function changeSupporterApproval(club: Club, audience: SupporterLeadershipAudien
   }
 }
 
-export function estimateMatchdayGate(club: Club): MatchdayGateEstimate {
+export function estimateMatchdayGate(club: Club, opponent?: Pick<Club, "id" | "reputation">): MatchdayGateEstimate {
   const groups = club.supporterGroups?.length ? club.supporterGroups : createSupporterGroups(club.id, club.stadium.capacity, club.reputation);
   const totalFollowers = groups.reduce((sum, group) => sum + Math.max(0, group.followers), 0);
   const weighted = (key: "loyalty" | "priceSensitivity") => totalFollowers
@@ -1178,7 +1178,9 @@ export function estimateMatchdayGate(club: Club): MatchdayGateEstimate {
   const ticketPrice = Math.max(4, Math.min(80, club.ticketPrice ?? baselinePrice));
   const confidenceDemand = club.stadium.capacity * (0.42 + Math.max(0, Math.min(100, club.supporterConfidence)) / 190);
   const groupDemand = groups.reduce((sum, group) => sum + Math.max(0, group.followers) * group.matchdayTurnout * Math.max(0.35, group.loyalty / 75), 0);
-  const expectedAttendance = Math.min(club.stadium.capacity, Math.max(0, confidenceDemand * 0.7 + groupDemand * 0.3));
+  const opponentReputationEffect = opponent ? Math.max(-0.04, Math.min(0.065, (opponent.reputation - club.reputation) * 0.0012)) : 0;
+  const rivalryEffect = opponent && club.rivals?.includes(opponent.id) ? 0.045 : 0;
+  const expectedAttendance = Math.min(club.stadium.capacity, Math.max(0, confidenceDemand * 0.7 + groupDemand * 0.3) * (1 + opponentReputationEffect + rivalryEffect));
   const priceRatio = ticketPrice / baselinePrice;
   const priceDemandFactor = Math.max(0.55, Math.min(1.18, 1 - (priceRatio - 1) * (priceSensitivity / 100) * 0.85));
   const attendance = Math.max(0, Math.min(club.stadium.capacity, Math.round(expectedAttendance * priceDemandFactor)));
@@ -1787,6 +1789,8 @@ export type Fixture = {
   played: boolean;
   homeGoals: number | null;
   awayGoals: number | null;
+  /** Recorded gate for this fixture, in people. Older saves may not have it. */
+  attendance?: number;
   date: string;
   homePenalties?: number;
   awayPenalties?: number;
@@ -1972,8 +1976,8 @@ export type TransferInstallmentPlan = { id: string; playerId: string; playerName
 export type ClubArchiveLeader = { playerId: string; playerName: string; appearances: number; goals: number; assists: number; cleanSheets: number };
 export type ClubArchiveSeason = { season: number; club: string; clubId?: string; leagueId?: LeagueId; leagueName?: string; position: number; points: number; wins: number; draws?: number; losses?: number; played?: number; goalsFor?: number; goalsAgainst?: number; promoted?: boolean; relegated?: boolean };
 export type ClubArchiveCupHonour = { season: number; competition: string; scope?: "National" | "Continental"; result: "Winner" | "Runner-up"; opponent: string; opponentClubId?: string; score: string; penalties?: string };
-/** Match tuple: round, home club index, away club index, home goals, away goals. Club indexes address the archived final table. */
-export type LeagueSeasonResult = [number, number, number, number, number];
+/** Match tuple: round, home club index, away club index, score, and optional home attendance. */
+export type LeagueSeasonResult = [number, number, number, number, number, number?];
 export type LeagueSeasonArchive = { season: number; leagueId: LeagueId; leagueName: string; country: string; table: ClubArchiveSeason[]; results?: LeagueSeasonResult[]; playerStats?: HistoricalPlayerSeasonStat[]; playerMatchStats?: HistoricalPlayerMatchStat[]; playerAwards?: HistoricalPlayerAward[]; records?: LeagueSeasonRecordBook; promotedClubIds: string[]; relegatedClubIds: string[]; relegationRoutes?: { clubId: string; leagueId: LeagueId }[]; playoffWinnerClubId?: string; playoffResults?: HistoricalPlayoffResult[]; preCareer?: boolean };
 export type LoanPlayingTimeExpectation = "Development minutes" | "Rotation" | "Regular starter" | "Key player";
 const LOAN_PLAYING_TIME_EXPECTATIONS: LoanPlayingTimeExpectation[] = ["Development minutes", "Rotation", "Regular starter", "Key player"];
@@ -3827,7 +3831,7 @@ function endManagerCareerAppointment(career: Career, reason: ManagerCareerAppoin
   appointment.endReason = reason;
 }
 
-function createPreCareerHistorySeedFromClubs(seeds: { short: string; name: string; leagueId: string; country?: string; region: string; reputation: number }[]) {
+function createPreCareerHistorySeedFromClubs(seeds: { short: string; name: string; leagueId: string; country?: string; region: string; reputation: number; capacity: number }[]) {
   return getPreCareerHistorySeed(seeds.map((club): HistoricalClubSeed => ({
     id: club.short,
     name: club.name,
@@ -3835,6 +3839,7 @@ function createPreCareerHistorySeedFromClubs(seeds: { short: string; name: strin
     country: club.country ?? "England",
     region: club.region,
     reputation: club.reputation,
+    stadiumCapacity: club.capacity,
   })));
 }
 
@@ -4674,7 +4679,7 @@ export function normalizeCareer(career: Career): Career {
   const historySeed = next.preCareerHistorySeed;
   const historyTeams = Array.isArray(historySeed?.teams) ? historySeed.teams.flatMap((team) => {
     if (!team || typeof team.id !== "string" || typeof team.name !== "string" || typeof team.leagueId !== "string" || typeof team.country !== "string" || typeof team.region !== "string" || !Number.isFinite(team.reputation)) return [];
-    return [{ id: team.id.slice(0, 100), name: team.name.slice(0, 100), leagueId: team.leagueId, country: team.country.slice(0, 80), region: team.region.slice(0, 80), reputation: Math.max(1, Math.min(100, Math.round(team.reputation))) }];
+    return [{ id: team.id.slice(0, 100), name: team.name.slice(0, 100), leagueId: team.leagueId, country: team.country.slice(0, 80), region: team.region.slice(0, 80), reputation: Math.max(1, Math.min(100, Math.round(team.reputation))), ...(Number.isFinite(team.stadiumCapacity) ? { stadiumCapacity: Math.max(1_000, Math.min(200_000, Math.round(team.stadiumCapacity!))) } : {}) }];
   }).slice(0, 1_000) : [];
   const historyLeagueIds = new Set([...ENGLISH_LEAGUES, ...ENGLISH_REGIONAL_FEEDERS, ...WORLD_LEAGUES, ...HISTORICAL_REGIONAL_LEAGUES].map((league) => league.id));
   const historySeedIsValid = historySeed?.version === 1 && historyTeams.length === historySeed.teams.length
@@ -4716,10 +4721,13 @@ export function normalizeCareer(career: Career): Career {
     }).sort((first, second) => first.position - second.position || first.club.localeCompare(second.club));
     const results = Array.isArray(record.results) && table.length === record.table.length && table.every((row) => typeof row.clubId === "string")
       ? record.results.flatMap((entry) => {
-        if (!Array.isArray(entry) || entry.length !== 5 || !entry.every(Number.isInteger)) return [];
-        const [round, homeClubIndex, awayClubIndex, homeGoals, awayGoals] = entry;
+        if (!Array.isArray(entry) || (entry.length !== 5 && entry.length !== 6) || !entry.every(Number.isInteger)) return [];
+        const [round, homeClubIndex, awayClubIndex, homeGoals, awayGoals, attendance] = entry;
         if (round < 1 || homeClubIndex < 0 || awayClubIndex < 0 || homeClubIndex >= table.length || awayClubIndex >= table.length || homeClubIndex === awayClubIndex || homeGoals < 0 || awayGoals < 0 || homeGoals > 20 || awayGoals > 20) return [];
-        return [[round, homeClubIndex, awayClubIndex, homeGoals, awayGoals] as LeagueSeasonResult];
+        if (attendance !== undefined && (attendance < 0 || attendance > 200_000)) return [];
+        return [attendance === undefined
+          ? [round, homeClubIndex, awayClubIndex, homeGoals, awayGoals] as LeagueSeasonResult
+          : [round, homeClubIndex, awayClubIndex, homeGoals, awayGoals, attendance] as LeagueSeasonResult];
       }).sort((first, second) => first[0] - second[0] || first[1] - second[1] || first[2] - second[2])
       : undefined;
     const key = `${record.season}:${definition.id}`;
@@ -6606,9 +6614,12 @@ export function getTacticalChemistry(career: Career, playerIds = career.lineup) 
       const styleAlignment = Number(styleRoles[style].some((item) => firstRoleName.includes(item)) || styleRoles[style].some((item) => secondRoleName.includes(item)));
       const tacticalFit = Math.max(0, Math.min(100, Math.round(roleCompatibility * 4.4 + roleFitAverage * 0.28 + familiarityAverage * 0.14 + styleAlignment * 8)));
       const tacticalFitBand: TacticalChemistryLink["tacticalFitBand"] = tacticalFit >= 74 ? "good" : tacticalFit >= 56 ? "mixed" : "poor";
-      const experience = Math.min(20, sharedMinutes / 300);
-      const trainingExperience = Math.min(8, sharedTrainingSessions * 0.28);
-      const rating = Math.max(35, Math.min(90, Math.round(50 + experience + trainingExperience + priorSeasons * 1.5 + roleCompatibility * 0.55 + roleLearning + Math.max(-6, Math.min(6, relationship)))));
+      // Minutes together drive the visible partnership rating. Training,
+      // role fit and past overlap help at the edges, but cannot make two new
+      // teammates look well connected before they have played together.
+      const experience = Math.min(58, sharedMinutes / 64);
+      const trainingExperience = Math.min(5, sharedTrainingSessions * 0.17);
+      const rating = Math.max(25, Math.min(90, Math.round(30 + experience + trainingExperience + Math.min(5, priorSeasons) + roleCompatibility * 0.18 + roleLearning * 0.45 + Math.max(-3, Math.min(3, relationship)))));
       allScores.push(rating);
       const established = sharedMinutes >= 90 || sharedTrainingSessions >= 3 || priorSeasons > 0 || Math.abs(relationship) >= 1;
       if (established) experiencedScores.push(rating);
@@ -10965,6 +10976,7 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
     const fixtureRandom = randomFrom(stableSeed(`${simulationSeed}:${fixture.id}:matchday`));
     const home = getClub(next, fixture.homeClubId);
     const away = getClub(next, fixture.awayClubId);
+    fixture.attendance = estimateMatchdayGate(home, away).attendance;
     const homeManaged = isManagedClub(next, home.id);
     const awayManaged = isManagedClub(next, away.id);
     const homeBaseStyle = homeManaged ? safeFootballStyle(next.style) : home.dna?.tacticalIdentity ?? "Possession";
@@ -12397,7 +12409,11 @@ export function beginNextSeason(career: Career): Career {
       .flatMap((fixture): LeagueSeasonResult[] => {
         const homeClubIndex = tableIndexByClubId.get(fixture.homeClubId);
         const awayClubIndex = tableIndexByClubId.get(fixture.awayClubId);
-        return homeClubIndex === undefined || awayClubIndex === undefined ? [] : [[fixture.round, homeClubIndex, awayClubIndex, fixture.homeGoals!, fixture.awayGoals!]];
+        if (homeClubIndex === undefined || awayClubIndex === undefined) return [];
+        const attendance = Number.isInteger(fixture.attendance) ? Math.max(0, Math.min(200_000, fixture.attendance!)) : undefined;
+        return [attendance === undefined
+          ? [fixture.round, homeClubIndex, awayClubIndex, fixture.homeGoals!, fixture.awayGoals!]
+          : [fixture.round, homeClubIndex, awayClubIndex, fixture.homeGoals!, fixture.awayGoals!, attendance]];
       })
       .sort((first, second) => first[0] - second[0] || first[1] - second[1] || first[2] - second[2]);
     next.leagueHistory.push({ season: finishedSeason, leagueId: league.id, leagueName: league.name, country: league.country, table: archivedTable, results, records: deriveLeagueSeasonRecordBook(archivedTable, results), promotedClubIds: [...promotedClubIds], relegatedClubIds: [...relegatedClubIds] });
