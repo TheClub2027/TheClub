@@ -1,5 +1,17 @@
 # The Club — Development Status
 
+## 12 December continuation — visual polish acceptance review
+
+The latest kit, transfer, training/tactics contrast, stadium colour, position sorting and team-chemistry changes were reviewed on the hosted READY preview at 1280×720 and 390×844. Shirt artwork remains inside the garment silhouette; the transfer directory presents aligned columns with club and reputation details and scrollable mobile cards; selected training and tactics options use readable dark text; club colours carry through the stadium seating and campus; squad position sorting follows GK→ST and reverses; and chemistry links connect adjacent tactical roles with line strength reflecting shared playing time and training.
+
+Verification: hosted visual review passed on desktop and mobile. The app commit is [5b07f25](https://github.com/TheClub2027/TheClub/commit/5b07f25febc44cec744fb94a2055457bae2ccbf6), served by the [READY preview](https://the-club-hzvpuv1zn-the-club5.vercel.app/). `pnpm typecheck`, isolated production build and CRLF-aware `git diff --check` passed. Focused automated coverage for this complete visual request remains open, so it is tracked as in progress.
+
+## 12 December continuation — matchday away support and crowd response
+
+The match scene now separates a compact away-support block in the northern lower stand using the visiting side's colours, while leaving the photographed crowd texture visible beneath a restrained tint. The stadium crowd lighting responds in step with the active broadcast action: goals produce the strongest surge, shots a smaller one, corners/free kicks a measured response and routine passes none. The effect follows the attended stadium's crowd material and does not alter match outcomes.
+
+Verification: `pnpm exec tsx --test src/lib/stadium-broadcast.test.ts` — 21 passed, including checks for goal/shot/set-piece response levels; `pnpm typecheck` and isolated production `pnpm build` using `.nxt-away-support-20261212` passed. Hosted visual review of the away block and crowd pulse remains pending. Away allocation driven by travel/form/reputation and individual crowd movement remain open.
+
 ## 12 December continuation — recorded attendance in league history
 
 Generated 30-season league history now stores a deterministic attendance for every fixture. The estimate respects each club's saved ground capacity, its reputation, the opponent's draw, regional fixtures and late-season demand. Played career fixtures also store the attendance generated from supporter groups, ticket pricing, opponent reputation and rivalry, capped by the home ground. League archives now expose average, highest and lowest attendance, and individual archived results show their gate. Save normalization keeps older five-value scorelines intact without inventing attendance and accepts the new six-value format.

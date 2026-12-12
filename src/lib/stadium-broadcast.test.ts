@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getBroadcastActionContact, getBroadcastFacingAngle, getBroadcastPlayerMotion, getBroadcastPlayerPose, getStadiumBroadcastFrame } from "./stadium-broadcast";
+import { getBroadcastActionContact, getBroadcastCrowdReaction, getBroadcastFacingAngle, getBroadcastPlayerMotion, getBroadcastPlayerPose, getStadiumBroadcastFrame } from "./stadium-broadcast";
+
+test("match crowd response follows goals, shots and set-piece highlights", () => {
+  assert.equal(getBroadcastCrowdReaction("pass", undefined, 0.9), 0, "routine passes do not trigger a crowd surge");
+  assert.equal(getBroadcastCrowdReaction("shot", "goal", 0.5), 0, "the crowd reacts after the shot reaches the goal moment");
+  assert.ok(getBroadcastCrowdReaction("shot", "goal", 0.98) > getBroadcastCrowdReaction("shot", "saved", 0.98), "goals produce the strongest response");
+  assert.ok(getBroadcastCrowdReaction("shot", "saved", 0.98) > getBroadcastCrowdReaction("pass", undefined, 0.98), "shots prompt a smaller response than goals");
+  assert.ok(getBroadcastCrowdReaction("corner", undefined, 0.4) > getBroadcastCrowdReaction("throw-in", undefined, 0.4), "corners draw more crowd energy than throw-ins");
+  assert.ok(getBroadcastCrowdReaction("throw-in", undefined, 0.4) > 0, "a restart registers a small crowd response");
+});
 
 test("broadcast player contact peaks as the ball is struck", () => {
   assert.equal(getBroadcastActionContact(0.1), 0, "the player is not in contact before the wind-up");

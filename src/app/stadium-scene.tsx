@@ -12,7 +12,7 @@ import type { FacilitySiteFootprint, StadiumFacilityKey, StadiumLandSide } from 
 import type { Draft } from "./stadium-architect";
 import { addStadiumContext } from "./stadium-context";
 import type { LiveMatchAction, TacticalPhasePlan } from "@/lib/game";
-import { getBroadcastFacingAngle, getBroadcastPlayerPose, getStadiumBroadcastFrame } from "@/lib/stadium-broadcast";
+import { getBroadcastCrowdReaction, getBroadcastFacingAngle, getBroadcastPlayerPose, getStadiumBroadcastFrame } from "@/lib/stadium-broadcast";
 import { LIVE_MATCH_ACTION_SECONDS, LIVE_MATCH_SEQUENCE_SECONDS, LIVE_SIMULATION_STEP_SECONDS, createLiveSimulationState, getLiveSimulationFrameDelta, interpolateLiveSimulation, resumeLiveSimulationPlaybackClock, stepLiveSimulation } from "@/lib/live-match-simulation";
 import type { LiveSimulationPlaybackClock, LiveSimulationPlayer, LiveSimulationState } from "@/lib/live-match-simulation";
 
@@ -490,7 +490,7 @@ function buildMatchdayRibbonTexture(club: Club) {
   return texture;
 }
 
-function buildCrowdOccupancyTexture(source: CanvasImageSource, attendance: number, seed: number) {
+function buildCrowdOccupancyTexture(source: CanvasImageSource, attendance: number, seed: number, awayColors?: { primary: string; secondary: string }) {
   const canvas = document.createElement("canvas");
   // A wider atlas preserves the shape of each supporter and gives a long stand
   // enough unique faces before the texture repeats across the seating bank.
@@ -524,6 +524,29 @@ function buildCrowdOccupancyTexture(source: CanvasImageSource, attendance: numbe
       context.scale(-1, 1);
     }
     context.drawImage(source, sourceX, 0, sourceCropSize, sourceCropSize, targetX, 0, canvas.height, canvas.height);
+    context.restore();
+  }
+
+  // Keep travelling support together in one end block rather than mixing
+  // every visitor into the home crowd. A restrained colour wash keeps the
+  // photographed people visible while giving the away section its own identity.
+  if (awayColors) {
+    const sectionWidth = Math.round(canvas.width * 0.12);
+    const sectionX = Math.round(canvas.width * 0.42);
+    context.save();
+    context.globalCompositeOperation = "color";
+    context.globalAlpha = 0.2;
+    context.fillStyle = awayColors.primary;
+    context.fillRect(sectionX, Math.round(canvas.height * 0.12), sectionWidth, Math.round(canvas.height * 0.82));
+    context.globalCompositeOperation = "source-over";
+    context.globalAlpha = 0.52;
+    context.fillStyle = awayColors.secondary;
+    for (let flag = 0; flag < 9; flag += 1) {
+      const variation = Math.sin((flag + 1) * (seed + 7.3)) * 0.5 + 0.5;
+      const x = sectionX + Math.round((flag + variation * 0.35) * sectionWidth / 9);
+      const y = Math.round(canvas.height * (0.37 + variation * 0.36));
+      context.fillRect(x, y, Math.max(5, Math.round(sectionWidth * 0.025)), Math.max(9, Math.round(canvas.height * 0.045)));
+    }
     context.restore();
   }
 
@@ -743,6 +766,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     let sceneDisposed = false;
     const crowdBankTargets: { mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>; side: StandSide; tier: number; span: number; bankHeight: number }[] = [];
     const crowdBankTextures: THREE.CanvasTexture[] = [];
+    const awaySupporters = matchPlayers.find((player) => player.team === "away");
+    const awayTeamId = awaySupporters?.clubId;
     const crowdBankTexture = showPhotographicCrowd ? new THREE.TextureLoader().load("/scenes/stadium-crowd-photographic-v2.png", (loadedTexture) => {
       if (sceneDisposed) {
         loadedTexture.dispose();
@@ -757,7 +782,10 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         // Keep the live bowl visually lively at modest attendances while still
         // showing real gaps when the ground is genuinely far from full.
         const visibleAttendance = mode === "match" ? Math.max(crowdFill, 0.82) : crowdFill;
-        const texture = buildCrowdOccupancyTexture(loadedTexture.image, visibleAttendance, sideIndex * 37 + target.tier * 19 + 11);
+        const awayColors = mode === "match" && target.side === "north" && target.tier === 0 && awaySupporters
+          ? { primary: awaySupporters.color, secondary: awaySupporters.secondaryColor ?? awaySupporters.color }
+          : undefined;
+        const texture = buildCrowdOccupancyTexture(loadedTexture.image, visibleAttendance, sideIndex * 37 + target.tier * 19 + 11, awayColors);
         texture.wrapS = THREE.RepeatWrapping;
         texture.wrapT = THREE.ClampToEdgeWrapping;
         texture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
@@ -2889,6 +2917,13 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         const action = actionIndex >= 0 ? actions[actionIndex] : undefined;
         namedPlayerIds = new Set([action?.playerId, action?.targetPlayerId].filter((id): id is string => Boolean(id)));
         const actionProgress = action ? (sequenceProgress >= 1 ? 1 : sequenceProgress * actions.length - actionIndex) : 0;
+        const crowdReaction = getBroadcastCrowdReaction(action?.type, action?.shotOutcome, actionProgress);
+        crowdBankTargets.forEach((target) => {
+          const awaySection = target.side === "north" && target.tier === 0;
+          const crowdClubId = awaySection ? awayTeamId : club.id;
+          const responseScale = action ? action.clubId === crowdClubId ? 1 : 0.58 : 0;
+          target.mesh.material.emissiveIntensity = 0.12 + crowdReaction * responseScale;
+        });
         const settle = THREE.MathUtils.smoothstep(simulationElapsed + simulationRemainder, LIVE_MATCH_ACTION_SECONDS, LIVE_MATCH_SEQUENCE_SECONDS);
         const simulationView = interpolateLiveSimulation(previousLiveSimulation, liveSimulation, simulationRemainder / LIVE_SIMULATION_STEP_SECONDS);
         const ballTarget = new THREE.Vector3(simulationView.ball.x, simulationView.ball.y, simulationView.ball.z);

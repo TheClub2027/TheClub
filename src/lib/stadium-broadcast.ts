@@ -61,6 +61,24 @@ export type BroadcastPlayerPoseInput = {
   actionProgress?: number;
 };
 
+/** Matchday crowd response to the active highlight; ordinary circulation stays calm. */
+export function getBroadcastCrowdReaction(
+  actionType: BroadcastActionMotion["type"] | undefined,
+  shotOutcome: BroadcastActionMotion["shotOutcome"] | undefined,
+  progress: number,
+) {
+  const boundedProgress = Math.min(1, Math.max(0, progress));
+  const ramp = (value: number, start: number, end: number) => {
+    const amount = Math.min(1, Math.max(0, (value - start) / (end - start)));
+    return amount * amount * (3 - 2 * amount);
+  };
+  if (actionType === "shot" && shotOutcome === "goal") return 0.52 * ramp(boundedProgress, 0.78, 0.96);
+  if (actionType === "shot") return 0.2 * ramp(boundedProgress, 0.72, 0.94);
+  if (actionType === "corner" || actionType === "free-kick") return 0.11 * (0.65 + Math.sin(boundedProgress * Math.PI) * 0.35);
+  if (actionType === "throw-in") return 0.035;
+  return 0;
+}
+
 export type BroadcastPlayerPose = {
   leftArmSwing: number;
   rightArmSwing: number;
