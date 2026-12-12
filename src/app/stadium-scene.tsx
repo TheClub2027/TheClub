@@ -974,12 +974,12 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     };
     const roadLevel = draft.siteRoadLevel ?? 0;
     if (mode !== "match") {
-      addOvalRing(siteInnerX, siteInnerZ, siteInnerX + 18, siteInnerZ + 17, "#c1a374", -0.18);
-      addOvalRing(siteInnerX + 18, siteInnerZ + 17, siteInnerX + 26, siteInnerZ + 24, "#79bd56", -0.16);
+      addOvalRing(siteInnerX, siteInnerZ, siteInnerX + 18, siteInnerZ + 17, "#c9a062", -0.18);
+      addOvalRing(siteInnerX + 18, siteInnerZ + 17, siteInnerX + 26, siteInnerZ + 24, "#88c95a", -0.16);
       // Give every ground a distinct campus edge instead of the same grey
       // hardscape and flat green plate: planted parkland and a warm access walk.
-      addOvalRing(siteInnerX + 26, siteInnerZ + 24, siteInnerX + 41, siteInnerZ + 38, "#3f9b55", -0.15);
-      addOvalRing(siteInnerX + 41, siteInnerZ + 38, siteInnerX + 57, siteInnerZ + 53, "#b19465", -0.14);
+      addOvalRing(siteInnerX + 26, siteInnerZ + 24, siteInnerX + 41, siteInnerZ + 38, "#4eaa5e", -0.15);
+      addOvalRing(siteInnerX + 41, siteInnerZ + 38, siteInnerX + 57, siteInnerZ + 53, "#d1a867", -0.14);
     }
     if (mode !== "match" && roadLevel >= 1) {
       const road = material(roadLevel >= 2 ? "#45463c" : "#b6a988", 0.96, 0.01);
@@ -1306,7 +1306,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     let previousLiveSimulation: LiveSimulationState = liveSimulation;
 
     // The same compact dimensions carry through to the corners and upper decks.
-    const terrace = material("#52685b", 0.83, 0.02);
+    const terrace = material("#466e50", 0.83, 0.02);
     const chairShape = new THREE.Shape();
     chairShape.moveTo(-0.4, 0); chairShape.lineTo(0.4, 0); chairShape.lineTo(0.4, 0.12); chairShape.lineTo(0.31, 0.17); chairShape.lineTo(0.34, 0.4); chairShape.quadraticCurveTo(0.3, 0.52, 0, 0.52); chairShape.quadraticCurveTo(-0.3, 0.52, -0.34, 0.4); chairShape.lineTo(-0.31, 0.17); chairShape.lineTo(-0.4, 0.12); chairShape.closePath();
     const seatGeometry = new THREE.ExtrudeGeometry(chairShape, { depth: 0.1, bevelEnabled: true, bevelSegments: 1, bevelSize: 0.015, bevelThickness: 0.015 });
@@ -1356,8 +1356,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const primaryHsl = clubPrimary.getHSL({ h: 0, s: 0, l: 0 });
       const accentHsl = clubAccent.getHSL({ h: 0, s: 0, l: 0 });
       const clubHue = primaryHsl.s > 0.24 ? primaryHsl.h : accentHsl.s > 0.24 ? accentHsl.h : (clubColorSeed % 360) / 360;
-      const vividClubPrimary = new THREE.Color().setHSL(clubHue, Math.max(0.82, primaryHsl.s), THREE.MathUtils.clamp(primaryHsl.l, 0.4, 0.62));
-      const vividClubAccent = new THREE.Color().setHSL(accentHsl.s > 0.24 ? accentHsl.h : (clubHue + 0.13) % 1, Math.max(0.88, accentHsl.s), THREE.MathUtils.clamp(accentHsl.l, 0.46, 0.72));
+      const accentHue = accentHsl.s > 0.24 && Math.abs(accentHsl.h - clubHue) > 0.055 ? accentHsl.h : (clubHue + 0.13) % 1;
+      const vividClubPrimary = new THREE.Color().setHSL(clubHue, Math.max(0.86, primaryHsl.s), THREE.MathUtils.clamp(primaryHsl.l, 0.43, 0.64));
+      const vividClubAccent = new THREE.Color().setHSL(accentHue, Math.max(0.9, accentHsl.s), THREE.MathUtils.clamp(accentHsl.l, 0.49, 0.73));
       const clubSteel = new THREE.Color("#304a5a").lerp(vividClubPrimary, 0.98).getStyle();
       const shellColor = facadeType === "Brick & stone" ? new THREE.Color("#87523a").lerp(vividClubPrimary, 0.46).getStyle() : facadeType === "Ribbed metal" ? new THREE.Color("#354d5c").lerp(vividClubPrimary, 0.78).getStyle() : facadeType === "Curtain glass" ? new THREE.Color("#44727a").lerp(vividClubPrimary, 0.64).getStyle() : openFacade ? new THREE.Color("#738c55").lerp(vividClubPrimary, 0.54).getStyle() : clubSteel;
       const shell = material(shellColor, 0.75, 0.02);
@@ -1370,8 +1371,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         const hue = hsl.s > 0.24 ? hsl.h : (clubHue + hueOffset) % 1;
         return new THREE.Color().setHSL(hue, Math.max(0.82, hsl.s), THREE.MathUtils.clamp(hsl.l, 0.46, 0.7));
       };
-      const clubFacadeRib = new THREE.Color("#85928a").lerp(vividClubPrimary, 0.58).getStyle();
-      const neutralConcreteRib = new THREE.Color("#999e96").lerp(vividClubPrimary, 0.46).getStyle();
+      const clubFacadeRib = new THREE.Color("#85928a").lerp(vividClubPrimary, 0.72).getStyle();
+      const neutralConcreteRib = new THREE.Color("#999e96").lerp(vividClubPrimary, 0.68).getStyle();
+      const accentFacadeBand = new THREE.Color("#a3aa9b").lerp(vividClubAccent, 0.66).getStyle();
       const clubSeatPrimary = vividStandColor(vividClubPrimary);
       const clubSeatAccent = vividStandColor(vividClubAccent, 0.13);
       const savedSeat = new THREE.Color(draft.standSeatColors[side]);
@@ -1382,10 +1384,11 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         ? vividStandColor(savedSeat, 0.06)
         : clubSeatPrimary.clone();
       const seatPalette = [
-        standPrimary.clone().multiplyScalar(0.94),
+        standPrimary.clone().multiplyScalar(0.88),
         standPrimary,
-        clubSeatAccent.clone().lerp(standPrimary, 0.12),
-        clubSeatPrimary.clone().lerp(clubSeatAccent, 0.38),
+        clubSeatAccent.clone().lerp(standPrimary, 0.1),
+        clubSeatPrimary.clone().lerp(clubSeatAccent, 0.54),
+        clubSeatAccent.clone().multiplyScalar(0.9),
       ];
       const seatMatrices: THREE.Matrix4[] = [];
       const seatColorIndices: number[] = [];
@@ -1453,11 +1456,10 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
             addBox(0.16, 0.2, span, sign * (radial + rowRun - 0.08), y - 0.31, 0, "#d2d1c3", group, 0.55);
             if (design.profile === "standing") addBox(0.16, 0.16, span - 2, sign * (radial + rowRun - 0.12), y + 0.9, 0, "#d8b761", group, 0.38);
           }
-          // In broadcast mode, high-resolution crowd banks replace low-poly
-          // seats; facilities mode continues to show the editable seat model.
-          // Keep the club's actual seats under the transparent crowd atlas so
-          // quieter sections read as empty seats, not missing pieces of mesh.
-          if (draft.seats && (mode !== "match" || crowdFill < 0.995)) {
+          // Keep the club's coloured seat model beneath the transparent crowd
+          // atlas at every attendance level. Empty gaps still reveal the
+          // actual stand colour on matchday instead of a grey backing.
+          if (draft.seats) {
             const seatSpacing = 0.94;
             const columns = Math.floor(span / seatSpacing);
             for (let column = 0; column < columns; column += 1) {
@@ -1573,13 +1575,13 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       addMasonryArches();
       if (longSide) {
         addBox(span + 4, openFacade ? 1.1 : 2.5, 4, 0, openFacade ? 0.55 : 1.25, sign * facadeRadius, façadeTint, group, 0.58);
-        addBox(span + 4, 0.52, 4.4, 0, 2.7, sign * facadeRadius, "#a3aa9b", group, 0.6);
+        addBox(span + 4, 0.52, 4.4, 0, 2.7, sign * facadeRadius, accentFacadeBand, group, 0.6);
         const windowBandHeight = Math.max(2.2, facadeHeight - 4.2);
         if (glassFacade) {
           const glazedBand = new THREE.Mesh(new THREE.BoxGeometry(span - 1.5, windowBandHeight, 0.22), glass);
           glazedBand.position.set(0, 2.8 + windowBandHeight / 2, sign * (facadeRadius + 2.06));
           group.add(glazedBand);
-          for (let mullion = -8; mullion <= 8; mullion += 1) addBox(0.32, windowBandHeight + 0.2, 0.34, mullion * (span / 17), 2.8 + windowBandHeight / 2, sign * (facadeRadius + 2.13), "#9ba99f", group, 0.42);
+          for (let mullion = -8; mullion <= 8; mullion += 1) addBox(0.32, windowBandHeight + 0.2, 0.34, mullion * (span / 17), 2.8 + windowBandHeight / 2, sign * (facadeRadius + 2.13), clubFacadeRib, group, 0.42);
         } else if (openFacade) {
           const posts = Math.max(8, Math.floor(span / 5));
           for (let post = 0; post <= posts; post += 1) {
@@ -1616,13 +1618,13 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         }
       } else {
         addBox(4, openFacade ? 1.1 : 2.5, span + 4, sign * facadeRadius, openFacade ? 0.55 : 1.25, 0, façadeTint, group, 0.58);
-        addBox(4.4, 0.52, span + 4, sign * facadeRadius, 2.7, 0, "#a3aa9b", group, 0.6);
+        addBox(4.4, 0.52, span + 4, sign * facadeRadius, 2.7, 0, accentFacadeBand, group, 0.6);
         const windowBandHeight = Math.max(2.2, facadeHeight - 4.2);
         if (glassFacade) {
           const glazedBand = new THREE.Mesh(new THREE.BoxGeometry(0.22, windowBandHeight, span - 1.5), glass);
           glazedBand.position.set(sign * (facadeRadius + 2.06), 2.8 + windowBandHeight / 2, 0);
           group.add(glazedBand);
-          for (let mullion = -5; mullion <= 5; mullion += 1) addBox(0.34, windowBandHeight + 0.2, 0.32, sign * (facadeRadius + 2.13), 2.8 + windowBandHeight / 2, mullion * (span / 11), "#9ba99f", group, 0.42);
+          for (let mullion = -5; mullion <= 5; mullion += 1) addBox(0.34, windowBandHeight + 0.2, 0.32, sign * (facadeRadius + 2.13), 2.8 + windowBandHeight / 2, mullion * (span / 11), clubFacadeRib, group, 0.42);
         } else if (openFacade) {
           const posts = Math.max(6, Math.floor(span / 5));
           for (let post = 0; post <= posts; post += 1) {
@@ -2058,7 +2060,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         geometry.computeVertexNormals();
         return geometry;
       };
-      const stoneBase = new THREE.Mesh(bandGeometry(0.7, 4.7), material(cornerDesign.profile === "heritage" ? "#806044" : "#66766d", 0.84, 0.03));
+      const stoneBase = new THREE.Mesh(bandGeometry(0.7, 4.7), material(cornerDesign.profile === "heritage" ? "#98613f" : "#527657", 0.84, 0.03));
       stoneBase.castShadow = true;
       stoneBase.receiveShadow = true;
       group.add(stoneBase);
@@ -2516,7 +2518,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2 * scale, 0.34 * scale, 3.7 * scale, 7), material("#544b38"));
       trunk.position.set(x, 1.85 * scale, z);
       scene.add(trunk);
-      const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(3.05 * scale, 1), material(draft.architecture === "Garden bowl" ? "#507648" : "#3e6747"));
+      const foliage = ["#3d7547", "#52894b", "#6b914c", "#376d55", "#81934d"];
+      const foliageIndex = Math.abs(Math.round(x * 7) + Math.round(z * 11) + clubColorSeed) % foliage.length;
+      const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(3.05 * scale, 1), material(foliage[foliageIndex]));
       crown.position.set(x, 5.3 * scale, z);
       crown.castShadow = true;
       scene.add(crown);

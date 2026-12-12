@@ -2666,56 +2666,44 @@ function Tactics({ career, setCareer, isMatchday, onPlayerProfile }: { career: C
     const connect = (first: typeof playersOnPitch[number], second: typeof playersOnPitch[number]) => {
       if (first.player && second.player && first.player.id !== second.player.id) pairs.add(pairKey(first.player, second.player));
     };
-    const distanceBetween = (first: typeof playersOnPitch[number], second: typeof playersOnPitch[number]) => {
+    const laneDistance = (first: typeof playersOnPitch[number], second: typeof playersOnPitch[number]) => {
       const firstPoint = defaultPoint(first);
       const secondPoint = defaultPoint(second);
-      return Math.hypot(firstPoint.x - secondPoint.x, firstPoint.y - secondPoint.y);
+      // Position lanes matter more than the vertical gap between two lines.
+      return Math.abs(firstPoint.x - secondPoint.x) * 1.15 + Math.abs(firstPoint.y - secondPoint.y) * 0.16;
     };
+    const closestInLane = (slot: typeof playersOnPitch[number], candidates: typeof playersOnPitch, count = 1) =>
+      [...candidates].filter((candidate) => candidate.player?.id !== slot.player?.id)
+        .sort((first, second) => laneDistance(slot, first) - laneDistance(slot, second))
+        .slice(0, count);
     const byLine = new Map<number, typeof playersOnPitch>();
     for (const slot of playersOnPitch) byLine.set(slot.lineIndex, [...(byLine.get(slot.lineIndex) ?? []), slot]);
     const lineIndexes = [...byLine.keys()].sort((first, second) => first - second);
     for (const lineIndex of lineIndexes) {
       const line = [...(byLine.get(lineIndex) ?? [])].sort((first, second) => defaultPoint(first).x - defaultPoint(second).x);
       line.slice(1).forEach((slot, index) => connect(line[index], slot));
-      const nextLine = byLine.get(lineIndex + 1) ?? [];
-      // Keep the network readable: each player links to the closest option
-      // ahead, and each player behind links to their closest option. Together
-      // those two passes keep mismatched line sizes connected without drawing
-      // every possible diagonal across the pitch.
-      for (const slot of line) {
-        const nearestAhead = nextLine.slice().sort((first, second) => distanceBetween(slot, first) - distanceBetween(slot, second))[0];
-        if (nearestAhead) connect(slot, nearestAhead);
-      }
-      for (const slot of nextLine) {
-        const nearestBehind = line.slice().sort((first, second) => distanceBetween(slot, first) - distanceBetween(slot, second))[0];
-        if (nearestBehind) connect(slot, nearestBehind);
-      }
     }
     const goalkeeper = playersOnPitch.find((slot) => slot.position === "GK");
     const defenders = playersOnPitch.filter((slot) => slot.position === "DEF").sort((first, second) => defaultPoint(first).x - defaultPoint(second).x);
     if (goalkeeper) defenders.forEach((defender) => connect(goalkeeper, defender));
     const midfielders = playersOnPitch.filter((slot) => slot.position === "MID").sort((first, second) => defaultPoint(first).x - defaultPoint(second).x);
     const forwards = playersOnPitch.filter((slot) => slot.position === "FWD").sort((first, second) => defaultPoint(first).x - defaultPoint(second).x);
-    // A fullback's connection map follows the football lanes: goalkeeper and
-    // nearest centre-back behind/alongside, the same-side midfielder and a
-    // central midfielder ahead, then the winger on that flank. Shared minutes
-    // determine the colour and strength of each line in the chemistry model.
-    if (defenders.length >= 2) {
-      for (const [defender, side] of [[defenders[0], "left"], [defenders.at(-1)!, "right"]] as const) {
-        const nearestDefender = defenders.filter((candidate) => candidate.player?.id !== defender.player?.id)
-          .sort((first, second) => distanceBetween(defender, first) - distanceBetween(defender, second))[0];
-        if (nearestDefender) connect(defender, nearestDefender);
-        const flankX = defaultPoint(defender).x;
-        const sameSideMidfielder = midfielders.slice().sort((first, second) =>
-          Math.abs(defaultPoint(first).x - flankX) - Math.abs(defaultPoint(second).x - flankX))[0];
-        const centralMidfielder = midfielders.filter((candidate) => candidate.player?.id !== sameSideMidfielder?.player?.id)
-          .sort((first, second) => Math.abs(defaultPoint(first).x - 220) - Math.abs(defaultPoint(second).x - 220))[0];
-        if (sameSideMidfielder) connect(defender, sameSideMidfielder);
-        if (centralMidfielder) connect(defender, centralMidfielder);
-        const wideForward = forwards.slice().sort((first, second) =>
-          Math.abs(defaultPoint(first).x - flankX) - Math.abs(defaultPoint(second).x - flankX))[0];
-        if (wideForward) connect(defender, wideForward);
-      }
+    // Build the network from adjacent positional lanes: fullbacks naturally
+    // link to their centre-back, same-side and central midfield support, and
+    // the winger ahead of them. Central players link through the lines while
+    // same-line neighbours keep the shape connected. The model supplies each
+    // pair's shared minutes, which control the line colour and weight.
+    for (const defender of defenders) {
+      closestInLane(defender, midfielders, Math.min(2, midfielders.length)).forEach((midfielder) => connect(defender, midfielder));
+      const isWideDefender = defenders.length >= 4 && (defender === defenders[0] || defender === defenders.at(-1));
+      if (isWideDefender) closestInLane(defender, forwards, 1).forEach((forward) => connect(defender, forward));
+    }
+    for (const midfielder of midfielders) {
+      closestInLane(midfielder, defenders, 1).forEach((defender) => connect(midfielder, defender));
+      closestInLane(midfielder, forwards, Math.min(2, forwards.length)).forEach((forward) => connect(midfielder, forward));
+    }
+    for (const forward of forwards) {
+      closestInLane(forward, midfielders, Math.min(2, midfielders.length)).forEach((midfielder) => connect(forward, midfielder));
     }
     return pairs;
   })();
@@ -3935,6 +3923,9 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
       <linearGradient id={id + "-fade"} x1="0" y1="0" x2="0" y2="1"><stop stopColor={color} stopOpacity=".08" /><stop offset=".56" stopColor={trim} stopOpacity=".12" /><stop offset="1" stopColor={trim} stopOpacity=".9" /></linearGradient>
       <pattern id={id + "-diamond-weave"} width="18" height="18" patternUnits="userSpaceOnUse"><path d="M9 0 18 9 9 18 0 9Z" fill="none" stroke={patternColor} strokeWidth="1.2" opacity=".72" /><path d="M9 4 14 9 9 14 4 9Z" fill="none" stroke={patternColor} strokeWidth=".7" opacity=".5" /></pattern>
       <linearGradient id={id + "-socks-shade"} x1="0" y1="0" x2="1" y2="0"><stop stopColor="#111b25" stopOpacity=".42" /><stop offset=".24" stopColor={socksColor} /><stop offset=".72" stopColor={socksColor} /><stop offset="1" stopColor="#0b1420" stopOpacity=".4" /></linearGradient>
+      <mask id={`${id}-shirt-alpha-mask`} maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="0" y="0" width="200" height={shirtHeight} style={{ maskType: "alpha" }}>
+        <image href={source} x="0" y="0" width="200" height={shirtHeight} preserveAspectRatio="none" />
+      </mask>
       <clipPath id={`${id}-shirt-cut`} clipPathUnits="userSpaceOnUse"><path d="M100 5 C87 5 78 11 70 21 L25 42 C14 47 8 64 4 81 L1 94 27 101 43 84 44 207 Q100 218 156 207 L157 84 173 101 199 94 196 81 C192 64 186 47 175 42 L130 21 C122 11 113 5 100 5 Z" /></clipPath>
       <clipPath id={`${id}-shirt-pattern-zone`} clipPathUnits="userSpaceOnUse"><path d="M100 23 C88 23 80 29 72 38 L57 49 C52 53 50 60 50 68 L52 191 Q100 201 148 191 L150 68 C150 60 148 53 143 49 L128 38 C120 29 112 23 100 23 Z" /></clipPath>
     </defs>
@@ -3956,6 +3947,7 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
       <path d="M67 329v10m4-9v11m12-12v10m30-10v10m5-10v10m13-11v10" fill="none" stroke="#ffffff" strokeOpacity=".22" strokeWidth=".8" />
     </g>
     </g>}
+    <g mask={`url(#${id}-shirt-alpha-mask)`}>
     <path d="M100 5 C87 5 78 11 70 21 L25 42 C14 47 8 64 4 81 L1 94 27 101 43 84 44 207 Q100 218 156 207 L157 84 173 101 199 94 196 81 C192 64 186 47 175 42 L130 21 C122 11 113 5 100 5 Z" fill={cleanColor} />
     <g clipPath={`url(#${id}-shirt-cut)`}><image href={source} x="0" y="0" width="200" height={shirtHeight} preserveAspectRatio="none" opacity=".36" /></g>
     <g clipPath={`url(#${id}-shirt-cut)`}>
@@ -3984,6 +3976,7 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
       {isBack ? <g className="kit-back-print"><text x="100" y="76" textAnchor="middle" fill={sponsorInk} stroke="#0d1721" strokeOpacity=".38" strokeWidth="1.5" paintOrder="stroke" fontFamily="Arial,sans-serif" fontWeight="800" fontSize="10" letterSpacing="1.6">PLAYER</text><text x="100" y="158" textAnchor="middle" fill={sponsorInk} stroke="#0d1721" strokeOpacity=".5" strokeWidth="3" paintOrder="stroke" fontFamily="Arial,sans-serif" fontWeight="900" fontSize="84" letterSpacing="-2">10</text><path d="M76 166h48" stroke={trim} strokeWidth="2.1" opacity=".95" /><path d="M63 44q37 15 74 0M63 53q37 14 74 0" fill="none" stroke={trim} strokeOpacity=".55" strokeWidth="1.8" /></g> : <text x="100" y={sponsorLines.length > 1 ? sponsorLines.length > 2 ? "102" : "108" : "114"} textAnchor="middle" fill={sponsorInk} stroke={sponsorInk === "#fffdf3" ? "#102019" : "#ffffff"} strokeOpacity=".2" strokeWidth=".25" paintOrder="stroke" fontFamily="Arial,sans-serif" fontWeight="750" fontSize={sponsorLines.length > 2 ? 8.3 : sponsorLines.length > 1 ? 9.4 : 10.5} letterSpacing=".01">
         {sponsorLines.map((line, index) => <tspan key={line + index} x="100" dy={index === 0 ? 0 : sponsorLines.length > 2 ? 8 : 9} textLength={sponsorPrintWidth(line)} lengthAdjust="spacingAndGlyphs">{line}</tspan>)}
       </text>}
+    </g>
     </g>
     </svg>;
 }

@@ -1,0 +1,197 @@
+/* Final corrections for the kit, transfer directory and selected controls. */
+
+/* Keep the transfer market as a genuine set of aligned columns. The first
+   column stays anchored while a laptop or phone scrolls the wider table. */
+body .app-shell .content-area:not(.content-area-stadium) .world-market-panel .transfer-table-scroll {
+  display: block !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  overflow-x: auto !important;
+  overflow-y: visible !important;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+body .app-shell .content-area:not(.content-area-stadium) .world-market-panel .transfer-table {
+  display: block !important;
+  width: max-content !important;
+  min-width: 1374px !important;
+  color: #e5edf1;
+}
+body .app-shell .content-area:not(.content-area-stadium) .world-market-panel .transfer-table-body {
+  display: block !important;
+  width: 1374px !important;
+  min-width: 1374px !important;
+}
+body .app-shell .content-area:not(.content-area-stadium) .world-market-panel .transfer-table-head,
+body .app-shell .content-area:not(.content-area-stadium) .world-market-panel .transfer-table-row {
+  display: grid !important;
+  grid-template-columns: 190px 62px 185px 100px 135px 84px 128px 110px 150px 230px !important;
+  width: 1374px !important;
+  min-width: 1374px !important;
+  max-width: none !important;
+  gap: 0 !important;
+  box-sizing: border-box;
+  align-items: stretch;
+}
+body .app-shell .content-area:not(.content-area-stadium) .world-market-panel .transfer-table-head {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  min-height: 46px;
+  padding: 4px 0;
+  border-bottom: 1px solid #516a7d;
+  background: #142337;
+}
+body .app-shell .content-area:not(.content-area-stadium) .world-market-panel .transfer-table-row {
+  min-height: 58px;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0;
+  border-bottom: 1px solid #293d50;
+  border-radius: 0;
+  background: #101d2c;
+}
+body .app-shell .content-area:not(.content-area-stadium) .world-market-panel .transfer-table-row:nth-child(even) { background: #142337; }
+body .app-shell .content-area:not(.content-area-stadium) .world-market-panel .transfer-table-row:hover { background: #1d3042; }
+body .app-shell .content-area:not(.content-area-stadium) .world-market-panel .transfer-table-head > div,
+body .app-shell .content-area:not(.content-area-stadium) .world-market-panel .transfer-table-row > * {
+  display: flex !important;
+  min-width: 0;
+  box-sizing: border-box;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 9px;
+  border-left: 1px solid #31465a;
+  overflow: hidden;
+}
+body .app-shell .content-area:not(.content-area-stadium) .world-market-panel .transfer-table-head > div:first-child,
+body .app-shell .content-area:not(.content-area-stadium) .world-market-panel .transfer-table-row > *:first-child { border-left: 0; }
+body .app-shell .content-area:not(.content-area-stadium) .world-market-panel .transfer-table-head > div > button {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  color: #f0d46f !important;
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: left;
+  white-space: normal;
+}
+body .app-shell .content-area:not(.content-area-stadium) .world-market-panel .transfer-table-cell {
+  flex-direction: column;
+  align-items: flex-start !important;
+  justify-content: center;
+  color: #dce5e9;
+  font-size: 11px;
+  line-height: 1.3;
+}
+body .app-shell .content-area:not(.content-area-stadium) .world-market-panel .transfer-table-cell > strong,
+body .app-shell .content-area:not(.content-area-stadium) .world-market-panel .transfer-table-name .player-profile-link,
+body .app-shell .content-area:not(.content-area-stadium) .world-market-panel .transfer-table-club .text-button {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+body .app-shell .content-area:not(.content-area-stadium) .world-market-panel .transfer-table-cell > small {
+  max-width: 100%;
+  overflow: hidden;
+  color: #9fb0bd !important;
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+body .app-shell .content-area:not(.content-area-stadium) .world-market-panel .transfer-table-name .player-profile-link,
+body .app-shell .content-area:not(.content-area-stadium) .world-market-panel .transfer-table-club .text-button {
+  color: #edf3f4 !important;
+  font-size: 11px;
+  font-weight: 700;
+}
+body .app-shell .content-area:not(.content-area-stadium) .world-market-panel .transfer-table-actions {
+  display: flex !important;
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 4px;
+}
+@media (max-width: 760px) {
+  body .app-shell .content-area:not(.content-area-stadium) .world-market-panel .transfer-table-head > div:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 7;
+    background: #142337;
+    box-shadow: 7px 0 10px #07111b66;
+  }
+  body .app-shell .content-area:not(.content-area-stadium) .world-market-panel .transfer-table-name {
+    position: sticky;
+    left: 0;
+    z-index: 3;
+    background: #101d2c;
+    box-shadow: 7px 0 10px #07111b66;
+  }
+  body .app-shell .content-area:not(.content-area-stadium) .world-market-panel .transfer-table-row:nth-child(even) .transfer-table-name { background: #142337; }
+}
+
+/* Selected gold controls use dark ink, including every nested label and icon. */
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .training-page :is(
+  .training-culture-option[aria-pressed="true"],
+  .training-culture-option.selected,
+  .training-position-filters button[aria-pressed="true"],
+  .training-position-filters button.selected,
+  .training-tabs button[aria-selected="true"],
+  .training-tabs button.active
+),
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .tactics-screen :is(
+  .formation-card[aria-pressed="true"],
+  .formation-card.selected,
+  .tactics-phase-tabs button[aria-selected="true"],
+  .tactics-phase-tabs button.selected,
+  .tactics-tab-buttons button[aria-selected="true"],
+  .tactics-tab-buttons button.active
+) {
+  color: #111820 !important;
+  -webkit-text-fill-color: #111820 !important;
+  background: linear-gradient(180deg, #ffe58a, #d9ad42) !important;
+  border-color: #f1cc5d !important;
+  text-shadow: none !important;
+}
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .training-page :is(
+  .training-culture-option[aria-pressed="true"],
+  .training-culture-option.selected,
+  .training-position-filters button[aria-pressed="true"],
+  .training-position-filters button.selected,
+  .training-tabs button[aria-selected="true"],
+  .training-tabs button.active
+) *,
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .tactics-screen :is(
+  .formation-card[aria-pressed="true"],
+  .formation-card.selected,
+  .tactics-phase-tabs button[aria-selected="true"],
+  .tactics-phase-tabs button.selected,
+  .tactics-tab-buttons button[aria-selected="true"],
+  .tactics-tab-buttons button.active
+) * {
+  color: #111820 !important;
+  -webkit-text-fill-color: #111820 !important;
+  text-shadow: none !important;
+}
+html body .app-shell.app-shell .content-area:not(.content-area-stadium) .tactics-screen :is(.formation-card[aria-pressed="true"], .formation-card.selected) .formation-mini {
+  border-color: #315d40 !important;
+  background: linear-gradient(145deg, #d7edb2, #9ac785) !important;
+}
+html body .app-shell.app-shell .content-area:not(.content-area-stadium) .tactics-screen :is(.formation-card[aria-pressed="true"], .formation-card.selected) .formation-mini i {
+  background: #315d40 !important;
+  box-shadow: 7px 0 #315d40, 14px 0 #315d40, 21px 0 #315d40 !important;
+}
+
+/* Chemistry lines stay distinct on the pitch and keep the minutes-based width. */
+body .app-shell .content-area:not(.content-area-stadium) .chemistry-pitch-link-halo {
+  stroke-width: 8px;
+  stroke-opacity: .96;
+}
+body .app-shell .content-area:not(.content-area-stadium) .chemistry-pitch-link-line {
+  stroke-opacity: 1;
+  filter: drop-shadow(0 0 2px currentColor);
+}
