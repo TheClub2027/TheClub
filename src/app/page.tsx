@@ -2242,7 +2242,7 @@ function Squad({ career, setCareer, onPlayerProfile, contractTalkRequest, onCont
   const visiblePlayers = players.slice(Math.min(page, pageCount - 1) * pageSize, Math.min(page + 1, pageCount) * pageSize);
   const visiblePlayerGroups = rosterSort === "position"
     ? [...new Set(visiblePlayers.map(rosterPosition))]
-      .sort((first, second) => (positionDetailOrder[first] ?? 50) - (positionDetailOrder[second] ?? 50))
+      .sort((first, second) => ((positionDetailOrder[first] ?? 50) - (positionDetailOrder[second] ?? 50)) * (rosterSortDirection === "asc" ? 1 : -1))
       .map((position) => ({ key: position, label: position, players: visiblePlayers.filter((player) => rosterPosition(player) === position) }))
     : ([{ key: "GK", label: "Goalkeepers" }, { key: "DEF", label: "Defenders" }, { key: "MID", label: "Midfielders" }, { key: "FWD", label: "Forwards" }] as const)
       .map((group) => ({ ...group, players: visiblePlayers.filter((player) => player.position === group.key) }))
