@@ -606,7 +606,18 @@ export default function TheClub() {
         }
 
         try {
-          let summaries = await listLocalCareerSaves();
+          let saveTimeout: ReturnType<typeof setTimeout> | undefined;
+          let summaries: Awaited<ReturnType<typeof listLocalCareerSaves>>;
+          try {
+            summaries = await Promise.race([
+              listLocalCareerSaves(),
+              new Promise<never>((_, reject) => {
+                saveTimeout = setTimeout(() => reject(new Error("Local career storage did not respond in time.")), 5000);
+              }),
+            ]);
+          } finally {
+            if (saveTimeout) clearTimeout(saveTimeout);
+          }
           if (legacyCareer) {
             if (!summaries.some((save) => save.id === legacyCareer!.id)) await saveLocalCareer(legacyCareer);
             summaries = await listLocalCareerSaves();
