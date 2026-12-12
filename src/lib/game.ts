@@ -1338,6 +1338,7 @@ export type MatchEvent = {
   y?: number;
   shotOutcome?: "goal" | "saved" | "missed";
   goalkeeperId?: string;
+  dismissalType?: "second-yellow" | "straight-red";
   description: string;
 };
 export type MatchTeamStats = { shots: number; shotsOnTarget: number; possession: number; corners: number; expectedGoals: number };
@@ -9504,7 +9505,7 @@ export function advanceManagedMatch(career: Career) {
         const cardDescription = cardType === "red-card"
           ? bookedEarlier ? `Second yellow · ${offender.name} is sent off after fouling ${fouled.name}.` : `Straight red · ${offender.name} is dismissed for serious foul play.`
           : `Yellow card · ${offender.name} is booked for the foul on ${fouled.name}.`;
-        events.push({ id: `${fixture.id}-${defendingClub.id}-${cardType}-${minute}-${offender.id}`, minute, type: cardType, clubId: defendingClub.id, playerId: offender.id, playerName: offender.name, x, y: Math.round(y * 100 / 64), description: cardDescription });
+        events.push({ id: `${fixture.id}-${defendingClub.id}-${cardType}-${minute}-${offender.id}`, minute, type: cardType, clubId: defendingClub.id, playerId: offender.id, playerName: offender.name, x, y: Math.round(y * 100 / 64), ...(cardType === "red-card" ? { dismissalType: bookedEarlier ? "second-yellow" as const : "straight-red" as const } : {}), description: cardDescription });
       }
     }
 
@@ -11175,13 +11176,19 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
       if ((event.type !== "yellow-card" && event.type !== "red-card") || !event.playerId) continue;
       const player = playersById.get(event.playerId);
       if (!player) continue;
-      const secondYellow = event.type === "red-card";
+      // Older saved events do not carry dismissalType, so recover second
+      // yellows from their persisted commentary. An unlabelled red is treated
+      // as a straight dismissal rather than inventing a booking.
+      const secondYellow = event.type === "red-card"
+        && (event.dismissalType === "second-yellow" || (!event.dismissalType && /second yellow/i.test(event.description)));
+      let accumulationBanMatches = 0;
       if (event.type === "yellow-card" || secondYellow) {
         const previous = player.yellowCardsThisSeason ?? 0;
         const current = previous + 1;
         player.yellowCardsThisSeason = current;
         const threshold = [{ cards: 15, matches: 3 }, { cards: 10, matches: 2 }, { cards: 5, matches: 1 }].find((item) => previous < item.cards && current >= item.cards);
         if (threshold) {
+          accumulationBanMatches = threshold.matches;
           player.suspensionMatchesRemaining = Math.max(player.suspensionMatchesRemaining ?? 0, threshold.matches);
           event.description = `${event.description} · ${current} bookings this season; ${threshold.matches}-match suspension.`;
           if (isManagedClub(next, player.clubId ?? "")) {
@@ -11192,10 +11199,14 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
           event.description = `${event.description} · ${current} booking${current === 1 ? "" : "s"} this season.`;
         }
       }
-      if (secondYellow) {
-        player.suspensionMatchesRemaining = Math.max(player.suspensionMatchesRemaining ?? 0, 1);
-        event.description = `${event.description} · Suspended for the next match.`;
-        if (isManagedClub(next, player.clubId ?? "") && !suspensionNoticesThisMatch.has(player.id)) next.news.unshift({ id: `red-card-${next.season}-${next.round}-${player.id}`, date: dateLabel(fixture.date), headline: `${player.name} sent off and suspended`, body: `${player.name} sees red after a second yellow card and will miss the next league fixture.`, type: "match" });
+      if (event.type === "red-card") {
+        const banMatches = secondYellow ? Math.max(1, accumulationBanMatches) : 3;
+        player.suspensionMatchesRemaining = Math.max(player.suspensionMatchesRemaining ?? 0, banMatches);
+        event.description = `${event.description} · ${banMatches}-match suspension.`;
+        if (isManagedClub(next, player.clubId ?? "") && !suspensionNoticesThisMatch.has(player.id)) {
+          const dismissal = secondYellow ? "a second yellow card" : "a straight red card";
+          next.news.unshift({ id: `red-card-${next.season}-${next.round}-${player.id}`, date: dateLabel(fixture.date), headline: `${player.name} sent off and suspended`, body: `${player.name} sees red after ${dismissal} and will miss the next ${banMatches} competitive fixture${banMatches === 1 ? "" : "s"}.`, type: "match" });
+        }
       }
     }
     const injuryEvents: MatchEvent[] = [];

@@ -3941,6 +3941,36 @@ test("a live second yellow removes a player, creates a ban, and the ban is serve
   assert.equal(afterBan.players.find((player) => player.id === dismissed.id)?.suspensionMatchesRemaining, 0, "the ban is served after the club's next fixture");
 });
 
+test("a straight red is not recorded as a yellow and serves a three-match ban", () => {
+  const career = createCareer("Morgan Lee", "EMT");
+  const plan = { substitutions: [], secondHalfDirective: "Balanced" as const };
+  let live = startManagedMatch(career, plan, 60420);
+  const fixture = live.fixtures.find((item) => item.id === live.activeMatch?.fixtureId)!;
+  const dismissed = live.players.find((player) => player.clubId === live.clubId && live.lineup.includes(player.id) && (player.position === "DEF" || player.position === "MID"))!;
+  dismissed.yellowCardsThisSeason = 2;
+  live.activeMatch!.minute = 30;
+  live.activeMatch!.events.push({ id: `${fixture.id}-test-straight-red`, minute: 24, type: "red-card", dismissalType: "straight-red", clubId: live.clubId, playerId: dismissed.id, playerName: dismissed.name, x: 44, y: 32, description: `Straight red · ${dismissed.name} is dismissed for serious foul play.` });
+
+  const savedLiveMatch = normalizeCareer(JSON.parse(JSON.stringify(live)) as typeof live);
+  assert.equal(savedLiveMatch.activeMatch?.events.find((event) => event.id.endsWith("test-straight-red"))?.dismissalType, "straight-red", "the card type survives an in-progress save");
+  savedLiveMatch.activeMatch!.minute = 90;
+  savedLiveMatch.activeMatch!.stoppageMinutes = 0;
+  const finished = finishManagedMatch(savedLiveMatch);
+  const dismissedAfterMatch = finished.players.find((player) => player.id === dismissed.id)!;
+  assert.equal(dismissedAfterMatch.yellowCardsThisSeason, 2, "a straight red does not add a booking to the accumulation total");
+  assert.equal(dismissedAfterMatch.suspensionMatchesRemaining, 3, "serious foul play earns a three-match ban");
+  const committedFixture = finished.fixtures.find((item) => item.id === fixture.id)!;
+  assert.ok(committedFixture.events?.some((event) => event.dismissalType === "straight-red" && event.description.includes("3-match suspension")), "the committed report preserves the dismissal and its sanction");
+  assert.equal(getMatchdaySubstitutionOptions(finished).starting.concat(getMatchdaySubstitutionOptions(finished).bench).some((player) => player.id === dismissed.id), false, "the banned player is unavailable at selection");
+
+  const afterOne = playMatchday(finished, 90515);
+  assert.equal(afterOne.players.find((player) => player.id === dismissed.id)?.suspensionMatchesRemaining, 2, "the first competitive fixture serves one match of the ban");
+  const afterTwo = playMatchday(afterOne, 90516);
+  assert.equal(afterTwo.players.find((player) => player.id === dismissed.id)?.suspensionMatchesRemaining, 1, "the second competitive fixture serves the next match");
+  const afterThree = playMatchday(afterTwo, 90517);
+  assert.equal(afterThree.players.find((player) => player.id === dismissed.id)?.suspensionMatchesRemaining, 0, "the player returns after serving all three fixtures");
+});
+
 test("the new-season transfer window creates consistent AI moves and is repeatable", () => {
   const career = createCareer("Casey Rowan", "WPR");
   career.round = getSeasonWeekCount() + 1;
