@@ -715,10 +715,10 @@ function reportPositionConversionMilestones(career: Career, player: Player, targ
   }
 }
 
-export function getPositionTrainingEnvironment(career: Career, player: Player) {
+export function getPositionTrainingEnvironment(career: Career, player: Player, standards?: ReturnType<typeof getClubProfessionalStandards>) {
   const club = career.clubs.find((item) => item.id === player.clubId);
   if (!club) return 1;
-  const trainingStandards = getClubProfessionalStandards(career, club.id).trainingMultiplier;
+  const trainingStandards = (standards ?? getClubProfessionalStandards(career, club.id)).trainingMultiplier;
   const facilities = 1 + Math.min(.4, (club.stadium.trainingCentreLevel ?? 0) * .025 + (club.stadium.trainingPitchesLevel ?? 0) * .02 + club.trainingLevel * .015);
   const professionalism = .9 + (player.professionalism ?? professionalismForPlayer(player.id, player.personality)) / 500;
   return trainingStandards * facilities * professionalism;
@@ -7833,6 +7833,13 @@ export function setManagerInboxDelegation(career: Career, category: ManagerInbox
   return { ...career, delegatedInboxCategories: [...categories] };
 }
 
+/** Full career newsroom, including routine daily notes archived outside the active Inbox. */
+export function getNewsroomArchive(career: Pick<Career, "news" | "managerDailyBriefings">): NewsItem[] {
+  const currentIds = new Set(career.news.map((item) => item.id));
+  const archivedBriefings = new Map((career.managerDailyBriefings ?? []).map((item) => [item.id, item] as const));
+  return [...career.news, ...[...archivedBriefings.values()].filter((item) => !currentIds.has(item.id))];
+}
+
 /** Collects saved club news and time-sensitive decisions into one manager inbox. */
 export function getManagerInbox(career: Career): ManagerInboxMessage[] {
   const today = getCalendarDate(career);
@@ -7842,9 +7849,22 @@ export function getManagerInbox(career: Career): ManagerInboxMessage[] {
     match: "fixtures", club: "overview", transfer: "transfers", stadium: "stadium", press: "newsroom", award: "newsroom",
   };
   const inboxNews = new Map<string, NewsItem>();
-  for (const news of [...career.news, ...(career.managerDailyBriefings ?? [])]) inboxNews.set(news.id, news);
+  // Current career news is authoritative when it reuses an archived briefing ID
+  // (for example, when that item is upgraded into an action-required decision).
+  for (const news of [...(career.managerDailyBriefings ?? []), ...[...career.news].reverse()]) inboxNews.set(news.id, news);
+  const dailyOfficePrefix = `daily-office-${career.id}-`;
+  const todayTime = new Date(`${today}T12:00:00.000Z`).getTime();
   for (const news of inboxNews.values()) {
     if (news.id.startsWith("incoming-bid:")) continue;
+    // Daily operations notes remain in the newsroom archive, but the manager's
+    // working inbox only carries the latest week of routine updates. Decisions,
+    // urgent notices and higher-priority daily items are never aged out here.
+    if (news.id.startsWith(dailyOfficePrefix) && !news.urgent && (news.inboxPriority ?? "Update") === "Update") {
+      const briefingDate = news.id.slice(dailyOfficePrefix.length);
+      const briefingTime = new Date(`${briefingDate}T12:00:00.000Z`).getTime();
+      const ageInDays = (todayTime - briefingTime) / 86_400_000;
+      if (Number.isFinite(ageInDays) && ageInDays >= 7) continue;
+    }
     const transfer = (career.transferHistory ?? []).find((item) => item.id === news.id);
     const relatedPlayerIds = [...new Set([...(news.relatedPlayerIds ?? []), ...(transfer ? [transfer.playerId] : [])])];
     const relatedClubIds = [...new Set([...(news.relatedClubIds ?? []), ...(transfer ? [transfer.fromClubId, transfer.toClubId].filter((id): id is string => Boolean(id)) : [])])];
@@ -8221,7 +8241,7 @@ export function getTacticalPossessionActionCount(
   return Math.max(2, Math.min(5, baseline + onBallAdjustment + transitionAdjustment + tempoAdjustment));
 }
 
-function clubPower(career: Career, clubId: string, playersByClub?: Map<string, Player[]>, playersById?: Map<string, Player>, isHome = true, teamTalkOverride?: ManagerTeamTalk) {
+function clubPower(career: Career, clubId: string, playersByClub?: Map<string, Player[]>, playersById?: Map<string, Player>, isHome = true, teamTalkOverride?: ManagerTeamTalk, professionalStandardsByClub?: ReadonlyMap<string, ReturnType<typeof getClubProfessionalStandards>>) {
   const club = getClub(career, clubId);
   const pitchFit = isHome ? (club.stadium.pitchQuality - 3) * 0.18 : 0;
   const managed = !isAIControlledClub(career, clubId);
@@ -8234,7 +8254,7 @@ function clubPower(career: Career, clubId: string, playersByClub?: Map<string, P
   const relevantCoaches = (club.staff ?? []).filter((person) => ["First-Team Manager", "Assistant Manager", "First-Team Coach", "Goalkeeping Coach", "Fitness Coach"].includes(person.role));
   const staffAverage = relevantCoaches.length ? relevantCoaches.reduce((sum, person) => sum + person.ability, 0) / relevantCoaches.length : 50;
   const backroomBonus = (staffAverage - 50) * 0.025;
-  const professionalStandards = getClubProfessionalStandards(career, clubId, playersByClub);
+  const professionalStandards = professionalStandardsByClub?.get(clubId) ?? getClubProfessionalStandards(career, clubId, playersByClub);
   const leadershipBonus = getLeadershipDynamics(career, clubId, playersByClub).matchImpact;
   const roleBonus = selected.length ? selected.reduce((sum, player) => {
     const assessment = getPlayerRoleAssessment(player);
@@ -8302,6 +8322,7 @@ function clubPower(career: Career, clubId: string, playersByClub?: Map<string, P
 export type QuickMatchInputOptions = {
   playersByClub?: Map<string, Player[]>;
   playersById?: Map<string, Player>;
+  professionalStandardsByClub?: ReadonlyMap<string, ReturnType<typeof getClubProfessionalStandards>>;
   styles?: { home: FootballStyle; away: FootballStyle };
   homeSubstitutionPower?: number;
   awaySubstitutionPower?: number;
@@ -8333,8 +8354,8 @@ export function getQuickMatchInputs(career: Career, homeClubId: string, awayClub
   const awayBaseStyle = awayManaged ? safeFootballStyle(career.style) : away.dna?.tacticalIdentity ?? "Possession";
   const homeStyle = options.styles?.home ?? (homeManaged ? safeFootballStyle(career.style) : selectAIManagerStyle(home, awayBaseStyle, career.season, career.round));
   const awayStyle = options.styles?.away ?? (awayManaged ? safeFootballStyle(career.style) : selectAIManagerStyle(away, homeBaseStyle, career.season, career.round));
-  const homePowerWithSubs = clubPower(career, home.id, playersByClub, playersById, true, options.homeTeamTalk) + (options.homeSubstitutionPower ?? 0);
-  const awayPowerWithSubs = clubPower(career, away.id, playersByClub, playersById, false, options.awayTeamTalk) + (options.awaySubstitutionPower ?? 0);
+  const homePowerWithSubs = clubPower(career, home.id, playersByClub, playersById, true, options.homeTeamTalk, options.professionalStandardsByClub) + (options.homeSubstitutionPower ?? 0);
+  const awayPowerWithSubs = clubPower(career, away.id, playersByClub, playersById, false, options.awayTeamTalk, options.professionalStandardsByClub) + (options.awaySubstitutionPower ?? 0);
   const homePower = homePowerWithSubs + tacticalMatchAdjustment(career, home.id, homePowerWithSubs, awayPowerWithSubs) + tacticalStyleAdvantage(homeStyle, awayStyle);
   const awayPower = awayPowerWithSubs + tacticalMatchAdjustment(career, away.id, awayPowerWithSubs, homePowerWithSubs) + tacticalStyleAdvantage(awayStyle, homeStyle);
   const homeSetPiece = getSetPieceMatchEffects(career, home.id, playersByClub, playersById);
@@ -10758,10 +10779,11 @@ export function getSquadSuccessionPlan(career: Career, clubId = career.clubId, h
 }
 
 /** AI clubs can identify and work on one realistic positional conversion at a time. */
-export function runAIPositionDevelopmentWeek(career: Career, clubId: string, roster = career.players.filter((player) => player.clubId === clubId), startingPlayerIds: readonly string[] = []) {
+export function runAIPositionDevelopmentWeek(career: Career, clubId: string, roster = career.players.filter((player) => player.clubId === clubId), startingPlayerIds: readonly string[] = [], standardsOverride?: ReturnType<typeof getClubProfessionalStandards>) {
   if (clubId === career.clubId || !career.clubs.some((club) => club.id === clubId)) return;
   const senior = roster.filter((player) => player.clubId === clubId && !player.retired && player.age >= 16);
   if (!senior.length) return;
+  const standards = standardsOverride ?? getClubProfessionalStandards(career, clubId, new Map([[clubId, roster]]));
 
   let active = senior.find((player) => positionTrainingTarget(player.trainingFocus) !== null);
   if (!active) {
@@ -10770,7 +10792,7 @@ export function runAIPositionDevelopmentWeek(career: Career, clubId: string, ros
     const candidates = senior.flatMap((player) => {
       if (player.age >= 32 || player.position === "GK" || player.trainingFocus !== "Balanced" || (player.injuryWeeksRemaining ?? 0) > 0) return [];
       return (["DEF", "MID", "FWD"] as const).filter((target) => target !== player.position).map((target) => {
-        const assessment = getPositionConversionAssessment(player, target, "Focused", getPositionTrainingEnvironment(career, player));
+        const assessment = getPositionConversionAssessment(player, target, "Focused", getPositionTrainingEnvironment(career, player, standards));
         if (assessment.attributeFit < 58 || assessment.proficiencyCeiling < 70 || assessment.currentProficiency >= 70) return null;
         const positionalNeed = positionCounts[target] < quota[target] ? 12 : 0;
         const preference = player.preferredPositions?.includes(target) ? 8 : 0;
@@ -10789,7 +10811,7 @@ export function runAIPositionDevelopmentWeek(career: Career, clubId: string, ros
   const target = positionTrainingTarget(active.trainingFocus);
   if (!target || target === "GK" || target === active.position || active.age >= 36 || (active.injuryWeeksRemaining ?? 0) > 0) return;
   const intensity = active.positionTrainingIntensity ?? "Focused";
-  const assessment = getPositionConversionAssessment(active, target, intensity, getPositionTrainingEnvironment(career, active));
+  const assessment = getPositionConversionAssessment(active, target, intensity, getPositionTrainingEnvironment(career, active, standards));
   const progress = (active.positionTrainingProgress?.[target] ?? 0) + assessment.progressPerMatchweek * (startingPlayerIds.includes(active.id) ? 1.12 : 0.95) * positionConversionBuyIn(active, target, assessment);
   const gained = Math.floor(progress);
   active.positionProficiency ??= {};
@@ -10848,11 +10870,11 @@ function advanceOverallProgress(player: Player, weeklyChance: number) {
 }
 
 /** AI squads receive the same weekly training cycle as the managed squad. */
-export function runAIPlayerTrainingWeek(career: Career, clubId: string, roster = career.players.filter((player) => player.clubId === clubId), startingPlayerIds: readonly string[] = []) {
+export function runAIPlayerTrainingWeek(career: Career, clubId: string, roster = career.players.filter((player) => player.clubId === clubId), startingPlayerIds: readonly string[] = [], standardsOverride?: ReturnType<typeof getClubProfessionalStandards>) {
   if (isManagedClub(career, clubId) || !career.clubs.some((club) => club.id === clubId)) return;
   const club = getClub(career, clubId);
   const squad = roster.filter((player) => player.clubId === clubId && !player.retired);
-  const standards = getClubProfessionalStandards(career, clubId, new Map([[clubId, squad]]));
+  const standards = standardsOverride ?? getClubProfessionalStandards(career, clubId, new Map([[clubId, squad]]));
   const localPathways = getLocalFootballPathwayEffects(club, career.season);
   const trainingGroundBonus = Math.min(0.03, (club.stadium.trainingCentreLevel ?? 0) * 0.003 + (club.stadium.trainingPitchesLevel ?? 0) * 0.002 + club.trainingLevel * 0.002);
   const academyDirector = (club.staff ?? []).find((person) => person.role === "Academy Director")?.ability ?? 50;
@@ -10955,6 +10977,9 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
     playersByClub.set(player.clubId, roster);
   }
   const matchdayPlayers = [...clubsThatPlayed].flatMap((clubId) => playersByClub.get(clubId) ?? []);
+  // Standards stay fixed for the duration of a matchday. Compute them once
+  // rather than rechecking the same squads during each match phase.
+  const standardsByPlayedClub = new Map([...clubsThatPlayed].map((clubId) => [clubId, getClubProfessionalStandards(next, clubId, playersByClub)]));
   settleTransferInstallments(next, fixtures[0].date);
   const simulationSeed = seed ?? (Date.now() ^ Math.floor(Math.random() * 0xffffffff));
   const random = randomFrom(simulationSeed);
@@ -11002,6 +11027,7 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
     const matchInputs = getQuickMatchInputs(next, home.id, away.id, {
       playersByClub,
       playersById,
+      professionalStandardsByClub: standardsByPlayedClub,
       styles: { home: homeStyle, away: awayStyle },
       homeSubstitutionPower,
       awaySubstitutionPower,
@@ -11034,8 +11060,8 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
       const awaySecondStyle = isAIControlledClub(next, away.id)
         ? away.aiTactics?.style ?? away.dna?.tacticalIdentity ?? awayStyle
         : safeFootballStyle(next.style);
-      const homeSecondBase = clubPower(next, home.id, playersByClub, playersById, true, homeManaged ? userTalk : undefined) + homeSubstitutionPower;
-      const awaySecondBase = clubPower(next, away.id, playersByClub, playersById, false, awayManaged ? userTalk : undefined) + awaySubstitutionPower;
+      const homeSecondBase = clubPower(next, home.id, playersByClub, playersById, true, homeManaged ? userTalk : undefined, standardsByPlayedClub) + homeSubstitutionPower;
+      const awaySecondBase = clubPower(next, away.id, playersByClub, playersById, false, awayManaged ? userTalk : undefined, standardsByPlayedClub) + awaySubstitutionPower;
       let homeSecondPower = homeSecondBase + tacticalMatchAdjustment(next, home.id, homeSecondBase, awaySecondBase);
       let awaySecondPower = awaySecondBase + tacticalMatchAdjustment(next, away.id, awaySecondBase, homeSecondBase);
       homeSecondPower += tacticalStyleAdvantage(homeSecondStyle, awaySecondStyle);
@@ -11118,7 +11144,7 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
       const averageCondition = available.reduce((sum, player) => sum + (player.condition ?? 100), 0) / available.length;
       const style = isManagedClub(next, team.id) ? next.style : team.aiTactics?.style ?? team.dna?.tacticalIdentity ?? "Possession";
       const intensity = isManagedClub(next, team.id) ? next.pressingIntensity ?? 55 : 55;
-      const standards = getClubProfessionalStandards(next, team.id, playersByClub);
+      const standards = standardsByPlayedClub.get(team.id)!;
       const averageProfessionalism = available.reduce((sum, player) => sum + (player.professionalism ?? professionalismForPlayer(player.id, player.personality)), 0) / available.length;
       const professionalismRisk = 1 - (averageProfessionalism - 60) * 0.0014;
       const injuryChance = Math.min(0.16, (0.085 + Math.max(0, 78 - averageCondition) * 0.001 + (style === "High press" ? Math.max(0, intensity - 50) * 0.00035 : 0)) * standards.injuryRiskModifier * professionalismRisk);
@@ -11203,8 +11229,9 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
   for (const matchResult of AIResults) {
     const club = getClub(next, matchResult.clubId);
     updateAIManagerAfterResult(next, club, matchResult.result, next.season, next.round, matchResult.date, playersByClub.get(club.id) ?? [], matchResult.startingPlayerIds);
-    runAIPositionDevelopmentWeek(next, club.id, playersByClub.get(club.id) ?? [], matchResult.startingPlayerIds);
-    if (club.id !== managedClubId) runAIPlayerTrainingWeek(next, club.id, playersByClub.get(club.id) ?? [], matchResult.startingPlayerIds);
+    const clubStandards = getClubProfessionalStandards(next, club.id, playersByClub);
+    runAIPositionDevelopmentWeek(next, club.id, playersByClub.get(club.id) ?? [], matchResult.startingPlayerIds, clubStandards);
+    if (club.id !== managedClubId) runAIPlayerTrainingWeek(next, club.id, playersByClub.get(club.id) ?? [], matchResult.startingPlayerIds, clubStandards);
     changeSupporterApproval(club, "manager", supporterMatchResponse(club.reputation, matchResult.result));
   }
   if (userFixture) changeSupporterApproval(getClub(next, managedClubId!), "manager", supporterMatchResponse(getClub(next, managedClubId!).reputation, outcome));
@@ -11458,7 +11485,6 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
     player.injuryWeeksRemaining = Math.max(0, player.injuryWeeksRemaining! - 1);
     if (player.injuryWeeksRemaining === 0) player.injury = null;
   }
-  const standardsByPlayedClub = new Map([...clubsThatPlayed].map((clubId) => [clubId, getClubProfessionalStandards(next, clubId, playersByClub)]));
   for (const player of matchdayPlayers) {
     const clubId = player.clubId;
     if (!clubId) continue;

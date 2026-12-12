@@ -116,6 +116,7 @@ import {
   getTacticalChemistry,
   getManagerBriefing,
   getManagerInbox,
+  getNewsroomArchive,
   getUnreadManagerInboxCount,
   markAllManagerInboxRead,
   markManagerInboxRead,
@@ -7098,14 +7099,29 @@ test("daily inbox briefings cover every day and surface persistent injuries and 
   assert.ok(daily.some((message) => message.category === "Player welfare" && message.references?.some((reference) => reference.kind === "player" && reference.id === unsettled.id)), "a player's role concern links to their dossier");
 });
 
-test("a month of daily briefings stays in the inbox after the public newsroom feed is trimmed", () => {
+test("routine daily inbox notes roll into the newsroom while decisions stay in the inbox", () => {
   const career = createCareer("Monthly Inbox Test", "WPR");
   const advanced = advanceCareerDays(career, 35);
-  const daily = getManagerInbox(advanced).filter((message) => message.id.startsWith(`news:daily-office-${career.id}-`));
-  assert.equal(daily.length, 35, "every elapsed day remains represented in the manager inbox");
-  assert.equal(new Set(daily.map((message) => message.id)).size, 35, "calendar replay does not duplicate briefings");
+  const prefix = `daily-office-${career.id}-`;
+  const daily = getManagerInbox(advanced).filter((message) => message.id.startsWith(`news:${prefix}`));
+  assert.equal(daily.length, 7, "the manager inbox keeps only the latest seven routine briefings");
+  assert.equal(new Set(daily.map((message) => message.id)).size, 7, "calendar replay does not duplicate recent briefings");
   assert.equal(advanced.managerDailyBriefings?.length, 35);
+  assert.equal(getNewsroomArchive(advanced).filter((item) => item.id.startsWith(prefix)).length, 35, "older notes remain available in the newsroom archive");
   assert.ok(daily.some((message) => message.id.endsWith(advanced.calendarDate ?? "")), "the final game day has a fresh briefing");
+
+  const overdueDecisionDate = addCalendarDays(advanced.calendarDate!, -14);
+  advanced.news.unshift({
+    id: `${prefix}${overdueDecisionDate}`,
+    date: new Date(`${overdueDecisionDate}T12:00:00.000Z`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "UTC" }),
+    headline: "A contract decision needs the manager",
+    body: "Resolve the outstanding contract offer.",
+    type: "club",
+    inboxCategory: "Contracts",
+    inboxRoute: "transfers",
+    inboxPriority: "Action needed",
+  });
+  assert.ok(getManagerInbox(advanced).some((message) => message.id === `news:${prefix}${overdueDecisionDate}`), "older action-required items stay visible until resolved");
 });
 
 test("staff can take routine inbox briefings while urgent and decision messages remain with the manager", () => {

@@ -1,5 +1,11 @@
 # The Club — Development Status
 
+## 12 December continuation — matchday simulation performance
+
+Removed repeated full-world player scans from matchweek AI position retraining. Position-training environment checks now reuse the club roster and standards already available for that club; match power, injury risk and recovery reuse per-club standards for the round. This preserves the same club coaching, player professionalism and tactical inputs while avoiding repeated recalculation across every fixture phase.
+
+Verification: `pnpm typecheck` passed; the seeded TC-001 replay regression passed; and the three focused AI position development/training regressions passed. A full 82-fixture matchday for the 11,202-player, 164-club ASH118 career fell from 10.5 seconds to 3.5 seconds in the same measured setup. Five consecutive rounds then completed in 3.3–3.6 seconds each (18.1 seconds total, excluding initial career creation). The one-season 14m20s regression and the 30-season soak have not yet been rerun, so long-career stability remains open.
+
 ## 12 December continuation — visual polish acceptance review
 
 The latest kit, transfer, training/tactics contrast, stadium colour, position sorting and team-chemistry changes were reviewed on the hosted READY preview at 1280×720 and 390×844. Shirt artwork remains inside the garment silhouette; the transfer directory presents aligned columns with club and reputation details and scrollable mobile cards; selected training and tactics options use readable dark text; club colours carry through the stadium seating and campus; squad position sorting follows GK→ST and reverses; and chemistry links connect adjacent tactical roles with line strength reflecting shared playing time and training.

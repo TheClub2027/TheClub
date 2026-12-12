@@ -129,6 +129,7 @@ import {
   getClubSeasonDocumentary,
   getClubDNAStatus,
   getClubProfessionalStandards,
+  getNewsroomArchive,
   getLeadershipDynamics,
   getTacticalChemistry,
   normalizeTacticalPhasePlan,
@@ -1458,7 +1459,7 @@ function ManagerInbox({ career, setCareer, setView, onPlayerProfile, onClubProfi
   const title = selected ? selected.subject : "Your office is clear";
 
   return <div className="manager-inbox-page">
-    <SectionHeading kicker="THE MANAGER’S OFFICE" title="Inbox" detail="Club news, press briefings, recruitment decisions and match intelligence in one place." action={<div className="inbox-heading-actions"><button type="button" className="button button-secondary" onClick={() => setView("world")}><Search size={15} /> Search clubs & players</button><button type="button" className="button button-secondary" onClick={() => setView("newsroom")}><Newspaper size={15} /> Open newsroom</button></div>} />
+    <SectionHeading kicker="THE MANAGER’S OFFICE" title="Inbox" detail="Current decisions and the latest week of briefings. Earlier routine updates stay in the Newsroom." action={<div className="inbox-heading-actions"><button type="button" className="button button-secondary" onClick={() => setView("world")}><Search size={15} /> Search clubs & players</button><button type="button" className="button button-secondary" onClick={() => setView("newsroom")}><Newspaper size={15} /> Open newsroom</button></div>} />
     <section className="inbox-summary-strip" aria-label="Inbox summary"><div><Mail size={17} /><span><strong>{messages.length}</strong><small>MESSAGES</small></span></div><div><span className="inbox-unread-dot" /><span><strong>{unread}</strong><small>UNREAD</small></span></div><button type="button" className="button button-secondary button-small" aria-expanded={delegationOpen} onClick={() => setDelegationOpen((open) => !open)}><Users size={14} /> Delegate routine updates{delegatedCount ? ` · ${delegatedCount}` : ""}</button><button type="button" className="button button-secondary button-small" onClick={() => { setCareer(markAllManagerInboxRead(career)); setFeedback("All current messages marked as read."); }} disabled={unread === 0}><Check size={14} /> Mark all read</button></section>
     {delegationOpen && <section className="inbox-delegation-panel" aria-label="Delegate routine inbox updates"><div><strong>Let your staff handle routine briefings</strong><p>Delegated updates remain in the newsroom. Urgent messages and decisions stay in your inbox.</p></div><div className="inbox-delegation-options">{MANAGER_INBOX_DELEGATION_OPTIONS.map(({ category, area }) => { const responsibility = responsibilities.find((item) => item.id === area); const staff = responsibility?.assigned; const isDelegated = career.delegatedInboxCategories?.includes(category) ?? false; const canDelegate = Boolean(staff && staff.role !== "First-Team Manager"); return <label className={`inbox-delegation-option ${!canDelegate ? "is-unavailable" : ""}`} key={category}><input type="checkbox" checked={isDelegated} disabled={!canDelegate} onChange={(event) => setCareer(setManagerInboxDelegation(career, category, event.target.checked))} /><span><strong>{category}</strong><small>{staff ? `${staff.name} · ${staff.role}` : `Assign ${responsibility?.roles.join(" or ") ?? "staff"} in Staff & board`}</small></span></label>; })}</div></section>}
     <div className="inbox-filter-row" role="group" aria-label="Filter inbox messages">{INBOX_FILTERS.map((item) => <button type="button" key={item} className={filter === item ? "active" : ""} aria-pressed={filter === item} onClick={() => { setFilter(item); setSelectedId(null); setFeedback(""); }}>{item}</button>)}</div>
@@ -1564,7 +1565,7 @@ function Newsroom({ career, setView, onPlayerProfile, onClubProfile }: { career:
     const result = `${fixture.homeGoals}–${fixture.awayGoals}`;
     return { id: `world-${fixture.id}`, date: fixture.date, headline: `${home.name} ${result} ${away.name}`, body: `${selectedLeague.name} · Round ${fixture.round}. ${home.name} and ${away.name} share the latest chapter of the title race.`, type: "match", league: leagueShortLabel(leagueId), route: "fixtures", score: result, source: "Matchday Live", reliability: 100, relatedClubIds: [home.id, away.id] };
   });
-  const personalStories: NewsroomStory[] = career.news.map((item) => {
+  const personalStories: NewsroomStory[] = getNewsroomArchive(career).map((item) => {
     const transfer = career.transferHistory?.find((record) => record.id === item.id);
     return {
       ...item,
@@ -2732,8 +2733,8 @@ function Tactics({ career, setCareer, isMatchday, onPlayerProfile }: { career: C
             const firstPoint = defaultPoint(firstSlot);
             const secondPoint = defaultPoint(secondSlot);
             const colour = link.rating >= 75 ? "#39df88" : link.rating >= 56 ? "#ffd34f" : "#ff625f";
-            const lineWidth = 2 + Math.min(2, link.sharedMinutes / 1350);
-            return <g key={`${link.playerId}-${link.linkedPlayerId}`} className="chemistry-pitch-link" pointerEvents="none"><title>{firstSlot.player.name} and {secondSlot.player.name}: {link.rating >= 75 ? "excellent understanding" : link.rating >= 56 ? "average understanding" : "little understanding"} · {link.rating}% · {Math.round(link.sharedMinutes / 90)} shared match-equivalents</title><line className="chemistry-pitch-link-halo" x1={firstPoint.x} y1={firstPoint.y} x2={secondPoint.x} y2={secondPoint.y} /><line className="chemistry-pitch-link-line" x1={firstPoint.x} y1={firstPoint.y} x2={secondPoint.x} y2={secondPoint.y} stroke={colour} strokeWidth={lineWidth} strokeDasharray={link.sharedMinutes < 90 ? "7 5" : undefined} /></g>;
+            const lineWidth = 2.4 + Math.min(2.4, link.sharedMinutes / 1_250);
+            return <g key={`${link.playerId}-${link.linkedPlayerId}`} className="chemistry-pitch-link" pointerEvents="none"><title>{firstSlot.player.name} and {secondSlot.player.name}: {link.rating >= 75 ? "excellent understanding" : link.rating >= 56 ? "average understanding" : "little understanding"} · {link.rating}% · {Math.round(link.sharedMinutes / 90)} shared match-equivalents</title><line className="chemistry-pitch-link-halo" x1={firstPoint.x} y1={firstPoint.y} x2={secondPoint.x} y2={secondPoint.y} /><line className="chemistry-pitch-link-line" x1={firstPoint.x} y1={firstPoint.y} x2={secondPoint.x} y2={secondPoint.y} stroke={colour} style={{ strokeWidth: lineWidth }} strokeDasharray={link.sharedMinutes < 90 ? "7 5" : undefined} /></g>;
           })}
           {assignments.map((slot) => {
             const player = slot.player;
@@ -3913,7 +3914,7 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
       <mask id={`${id}-garment-mask`} x="0" y="0" width="200" height={shirtHeight} maskUnits="userSpaceOnUse"><image href={source} x="0" y="0" width="200" height={shirtHeight} preserveAspectRatio="none" /></mask>
     </defs>
     <image href={source} x="0" y="0" width="200" height={shirtHeight} preserveAspectRatio="none" filter={`url(#${id}-shirt-dye)`} />
-    <g mask={`url(#${id}-garment-mask)`}>
+    <g mask={`url(#${id}-garment-mask)`} clipPath={`url(#${id}-garment-edge)`}>
       <g opacity=".78">{patternOverlay}</g>
       <g fill="none" stroke="#ffffff" strokeLinecap="round" strokeLinejoin="round">
         <path d="M57 63q-8 54-6 137m92-137q8 54 6 137M53 207q47 8 94 0" strokeOpacity=".22" strokeWidth="1" />
