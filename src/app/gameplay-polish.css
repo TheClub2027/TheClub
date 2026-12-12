@@ -177,6 +177,52 @@ html body .app-shell.app-shell .content-area.content-area:not(.content-area-stad
   -webkit-text-fill-color: #111820 !important;
   text-shadow: none !important;
 }
+
+/* Keep partnership detail readable beside the formation board. The map carries
+   every positional link; this panel presents each pair without repeated copy. */
+html body .app-shell .content-area:not(.content-area-stadium) .tactics-screen .chemistry-system-readout > span {
+  padding: 7px;
+}
+html body .app-shell .content-area:not(.content-area-stadium) .tactics-screen .chemistry-system-readout > span small {
+  font-size: 8px;
+  line-height: 1.25;
+}
+html body .app-shell .content-area:not(.content-area-stadium) .tactics-screen .chemistry-system-readout > p {
+  color: #bdc9c1;
+  font-size: 10px;
+  line-height: 1.45;
+}
+html body .app-shell .content-area:not(.content-area-stadium) .tactics-screen .chemistry-link-list {
+  gap: 6px;
+}
+html body .app-shell .content-area:not(.content-area-stadium) .tactics-screen .chemistry-link-card {
+  padding: 8px;
+}
+html body .app-shell .content-area:not(.content-area-stadium) .tactics-screen .chemistry-link-heading {
+  flex-wrap: wrap;
+  row-gap: 5px;
+}
+html body .app-shell .content-area:not(.content-area-stadium) .tactics-screen .chemistry-link-heading button {
+  font-size: 10px;
+}
+html body .app-shell .content-area:not(.content-area-stadium) .tactics-screen .chemistry-link-heading > strong {
+  font-size: 12px;
+}
+html body .app-shell .content-area:not(.content-area-stadium) .tactics-screen .chemistry-link-heading > strong small {
+  font-size: 9px;
+}
+html body .app-shell .content-area:not(.content-area-stadium) .tactics-screen .chemistry-fit-score {
+  font-size: 8px;
+}
+html body .app-shell .content-area:not(.content-area-stadium) .tactics-screen .chemistry-link-detail {
+  flex-wrap: wrap;
+  font-size: 9px;
+  line-height: 1.35;
+}
+html body .app-shell .content-area:not(.content-area-stadium) .tactics-screen .chemistry-method-note {
+  font-size: 9px;
+  line-height: 1.45;
+}
 /* The team workspace selector and active sortable table heading are also
    gold selected states; keep their labels dark for consistent contrast. */
 html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .team-area-tabs button[aria-selected="true"],
@@ -278,4 +324,3 @@ html body .app-shell.app-shell .content-area.content-area:not(.content-area-stad
   -webkit-text-fill-color: #111820 !important;
   text-shadow: none !important;
 }
-
