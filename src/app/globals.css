@@ -17175,7 +17175,7 @@ body { background: #07111e; }
 
 /* Every gold selected surface uses dark text, including the small labels nested
    inside training cards and formation tiles. */
-.app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) :is(
+.app-shell.app-shell .content-area:not(.content-area-stadium) :is(
   .training-culture-option.selected,
   .training-position-filters button.selected,
   .training-position-filters button[aria-pressed="true"],
@@ -17191,7 +17191,7 @@ body { background: #07111e; }
   background: linear-gradient(180deg,#ffe58a,#d9ad42) !important;
   border-color: #f1cc5d !important;
 }
-.app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) :is(
+.app-shell.app-shell .content-area:not(.content-area-stadium) :is(
   .training-culture-option.selected,
   .training-position-filters button.selected,
   .training-position-filters button[aria-pressed="true"],
@@ -17302,4 +17302,163 @@ body { background: #07111e; }
 .app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) :is(.formation-card.selected,.formation-card[aria-pressed="true"]) .formation-mini i {
   background: #315d40 !important;
   box-shadow: 7px 0 #315d40, 14px 0 #315d40, 21px 0 #315d40 !important;
+}
+
+/* The preview source is clipped to the actual garment silhouette as well as
+   the vector pattern. Keep the drawing viewport from exposing stray artwork. */
+.content-area:has(.clubhouse-workspace-tabs[data-workspace="kits"]) .kit-shirt-illustration {
+  overflow: hidden !important;
+}
+
+/* These final selectors intentionally outrank the older card and mobile rules
+   above. Keep transfer rows as a real aligned table at every screen size, and
+   keep every selected gold control readable in every app theme. */
+.app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-scroll,
+.app-shell .content-area:not(.content-area-stadium) .transfer-table-scroll {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto !important;
+  overflow-y: visible;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+.app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table,
+.app-shell .content-area:not(.content-area-stadium) .transfer-table {
+  display: block !important;
+  width: max-content !important;
+  min-width: 1260px !important;
+}
+.app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-head,
+.app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-row,
+.app-shell .content-area:not(.content-area-stadium) .transfer-table-head,
+.app-shell .content-area:not(.content-area-stadium) .transfer-table-row {
+  display: grid !important;
+  width: 1260px !important;
+  min-width: 1260px !important;
+  grid-template-columns: minmax(170px,1.35fr) 58px minmax(138px,1.15fr) 86px minmax(118px,1fr) 68px 88px 90px minmax(128px,1.05fr) minmax(145px,1.2fr) !important;
+  column-gap: 0 !important;
+  align-items: stretch;
+  box-sizing: border-box;
+}
+.app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-head > div,
+.app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-row > .transfer-table-cell,
+.app-shell .content-area:not(.content-area-stadium) .transfer-table-head > div,
+.app-shell .content-area:not(.content-area-stadium) .transfer-table-row > .transfer-table-cell {
+  display: grid;
+  grid-auto-flow: row;
+  align-content: center;
+  align-items: start;
+  gap: 2px;
+  min-width: 0;
+  padding: 5px 8px;
+  border-left: 1px solid #31465a;
+  overflow: hidden;
+}
+.app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-head > div,
+.app-shell .content-area:not(.content-area-stadium) .transfer-table-head > div {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 5px 8px;
+  border-left: 1px solid #31465a;
+  overflow: hidden;
+}
+.app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-row > .transfer-table-actions,
+.app-shell .content-area:not(.content-area-stadium) .transfer-table-row > .transfer-table-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 5px 8px;
+  border-left: 1px solid #31465a;
+  overflow: hidden;
+}
+.app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-head > div:first-child,
+.app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-row > .transfer-table-cell:first-child,
+.app-shell .content-area:not(.content-area-stadium) .transfer-table-head > div:first-child,
+.app-shell .content-area:not(.content-area-stadium) .transfer-table-row > .transfer-table-cell:first-child {
+  border-left: 0;
+}
+.app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-head,
+.app-shell .content-area:not(.content-area-stadium) .transfer-table-head {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  min-height: 48px;
+}
+.app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-head button,
+.app-shell .content-area:not(.content-area-stadium) .transfer-table-head button {
+  width: 100%;
+  justify-content: space-between;
+  white-space: normal;
+  line-height: 1.15;
+}
+.app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-row,
+.app-shell .content-area:not(.content-area-stadium) .transfer-table-row {
+  min-height: 56px;
+  padding: 0;
+  border-radius: 0;
+}
+
+.app-shell.app-shell .content-area:not(.content-area-stadium) :is(
+  .training-culture-option[aria-pressed="true"],
+  .training-culture-option.selected,
+  .training-position-filters button[aria-pressed="true"],
+  .training-position-filters button.selected,
+  .training-tabs button[aria-selected="true"],
+  .training-tabs button.active,
+  .formation-card[aria-pressed="true"],
+  .formation-card.selected,
+  .tactics-phase-tabs button[aria-selected="true"],
+  .tactics-phase-tabs button.selected,
+  .tactics-tab-buttons button[aria-selected="true"],
+  .choice-row button[aria-pressed="true"],
+  .choice-row button.selected
+) {
+  color: #101812 !important;
+  -webkit-text-fill-color: #101812 !important;
+  text-shadow: none !important;
+}
+.app-shell.app-shell .content-area:not(.content-area-stadium) :is(
+  .training-culture-option[aria-pressed="true"],
+  .training-culture-option.selected,
+  .training-position-filters button[aria-pressed="true"],
+  .training-position-filters button.selected,
+  .training-tabs button[aria-selected="true"],
+  .training-tabs button.active,
+  .formation-card[aria-pressed="true"],
+  .formation-card.selected,
+  .tactics-phase-tabs button[aria-selected="true"],
+  .tactics-phase-tabs button.selected,
+  .tactics-tab-buttons button[aria-selected="true"],
+  .choice-row button[aria-pressed="true"],
+  .choice-row button.selected
+) * {
+  color: #101812 !important;
+  -webkit-text-fill-color: #101812 !important;
+  text-shadow: none !important;
+}
+.app-shell.app-shell .content-area:not(.content-area-stadium) :is(
+  .training-culture-option[aria-pressed="true"],
+  .training-culture-option.selected,
+  .training-position-filters button[aria-pressed="true"],
+  .training-position-filters button.selected,
+  .training-tabs button[aria-selected="true"],
+  .training-tabs button.active,
+  .formation-card[aria-pressed="true"],
+  .formation-card.selected,
+  .tactics-phase-tabs button[aria-selected="true"],
+  .tactics-phase-tabs button.selected,
+  .tactics-tab-buttons button[aria-selected="true"],
+  .choice-row button[aria-pressed="true"],
+  .choice-row button.selected
+) {
+  background: linear-gradient(180deg,#ffe58a,#d9ad42) !important;
+  border-color: #f1cc5d !important;
 }

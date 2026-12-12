@@ -533,7 +533,7 @@ function buildCrowdOccupancyTexture(source: CanvasImageSource, attendance: numbe
   if (homeColors) {
     context.save();
     context.globalCompositeOperation = "color";
-    context.globalAlpha = 0.4;
+    context.globalAlpha = 0.58;
     context.fillStyle = homeColors.primary;
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.globalCompositeOperation = "source-over";
@@ -556,7 +556,7 @@ function buildCrowdOccupancyTexture(source: CanvasImageSource, attendance: numbe
     const sectionX = Math.round(canvas.width * 0.42);
     context.save();
     context.globalCompositeOperation = "color";
-    context.globalAlpha = 0.2;
+    context.globalAlpha = 0.34;
     context.fillStyle = awayColors.primary;
     context.fillRect(sectionX, Math.round(canvas.height * 0.12), sectionWidth, Math.round(canvas.height * 0.82));
     context.globalCompositeOperation = "source-over";
@@ -955,9 +955,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       // apron, campus ring and distant club land to the Facilities view.
       addPlane(Math.max(250, siteInnerX * 2 + 70), Math.max(210, siteInnerZ * 2 + 70), 0, -0.62, 0, "#4f9140");
     } else {
-      addPlane(campusWidth, campusDepth, 0, -0.62, 0, "#568b3d");
+      addPlane(campusWidth, campusDepth, 0, -0.62, 0, "#5d9b3f");
       addPlane(hardscapeWidth, hardscapeDepth, 0, -0.47, 0, "#c3a475");
-      addPlane(Math.max(150, hardscapeWidth - 9), Math.max(128, hardscapeDepth - 9), 0, -0.36, 0, "#69a04d");
+      addPlane(Math.max(150, hardscapeWidth - 9), Math.max(128, hardscapeDepth - 9), 0, -0.36, 0, "#73b74e");
     }
     const addOvalRing = (innerX: number, innerZ: number, outerX: number, outerZ: number, color: string, y: number) => {
       const shape = new THREE.Shape();
@@ -975,10 +975,10 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     const roadLevel = draft.siteRoadLevel ?? 0;
     if (mode !== "match") {
       addOvalRing(siteInnerX, siteInnerZ, siteInnerX + 18, siteInnerZ + 17, "#c1a374", -0.18);
-      addOvalRing(siteInnerX + 18, siteInnerZ + 17, siteInnerX + 26, siteInnerZ + 24, "#70a84f", -0.16);
+      addOvalRing(siteInnerX + 18, siteInnerZ + 17, siteInnerX + 26, siteInnerZ + 24, "#79bd56", -0.16);
       // Give every ground a distinct campus edge instead of the same grey
       // hardscape and flat green plate: planted parkland and a warm access walk.
-      addOvalRing(siteInnerX + 26, siteInnerZ + 24, siteInnerX + 41, siteInnerZ + 38, "#42834b", -0.15);
+      addOvalRing(siteInnerX + 26, siteInnerZ + 24, siteInnerX + 41, siteInnerZ + 38, "#3f9b55", -0.15);
       addOvalRing(siteInnerX + 41, siteInnerZ + 38, siteInnerX + 57, siteInnerZ + 53, "#b19465", -0.14);
     }
     if (mode !== "match" && roadLevel >= 1) {
@@ -1311,7 +1311,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     chairShape.moveTo(-0.4, 0); chairShape.lineTo(0.4, 0); chairShape.lineTo(0.4, 0.12); chairShape.lineTo(0.31, 0.17); chairShape.lineTo(0.34, 0.4); chairShape.quadraticCurveTo(0.3, 0.52, 0, 0.52); chairShape.quadraticCurveTo(-0.3, 0.52, -0.34, 0.4); chairShape.lineTo(-0.31, 0.17); chairShape.lineTo(-0.4, 0.12); chairShape.closePath();
     const seatGeometry = new THREE.ExtrudeGeometry(chairShape, { depth: 0.1, bevelEnabled: true, bevelSegments: 1, bevelSize: 0.015, bevelThickness: 0.015 });
     seatGeometry.translate(0, 0, -0.05);
-    const seatMaterial = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.62, metalness: 0.015, emissive: "#172116", emissiveIntensity: 0.22 });
+    const seatMaterial = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.46, metalness: 0.01, emissive: "#071109", emissiveIntensity: 0.04 });
     const cornerPrimary = new THREE.Color(club.colors[0]);
     const cornerAccent = new THREE.Color(club.colors[1]);
     const cornerPrimaryHsl = cornerPrimary.getHSL({ h: 0, s: 0, l: 0 });
@@ -1356,8 +1356,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const primaryHsl = clubPrimary.getHSL({ h: 0, s: 0, l: 0 });
       const accentHsl = clubAccent.getHSL({ h: 0, s: 0, l: 0 });
       const clubHue = primaryHsl.s > 0.24 ? primaryHsl.h : accentHsl.s > 0.24 ? accentHsl.h : (clubColorSeed % 360) / 360;
-      const vividClubPrimary = new THREE.Color().setHSL(clubHue, Math.max(0.56, primaryHsl.s), THREE.MathUtils.clamp(primaryHsl.l, 0.37, 0.57));
-      const vividClubAccent = new THREE.Color().setHSL(accentHsl.s > 0.24 ? accentHsl.h : (clubHue + 0.13) % 1, Math.max(0.58, accentHsl.s), THREE.MathUtils.clamp(accentHsl.l, 0.43, 0.68));
+      const vividClubPrimary = new THREE.Color().setHSL(clubHue, Math.max(0.82, primaryHsl.s), THREE.MathUtils.clamp(primaryHsl.l, 0.4, 0.62));
+      const vividClubAccent = new THREE.Color().setHSL(accentHsl.s > 0.24 ? accentHsl.h : (clubHue + 0.13) % 1, Math.max(0.88, accentHsl.s), THREE.MathUtils.clamp(accentHsl.l, 0.46, 0.72));
       const clubSteel = new THREE.Color("#304a5a").lerp(vividClubPrimary, 0.98).getStyle();
       const shellColor = facadeType === "Brick & stone" ? new THREE.Color("#87523a").lerp(vividClubPrimary, 0.46).getStyle() : facadeType === "Ribbed metal" ? new THREE.Color("#354d5c").lerp(vividClubPrimary, 0.78).getStyle() : facadeType === "Curtain glass" ? new THREE.Color("#44727a").lerp(vividClubPrimary, 0.64).getStyle() : openFacade ? new THREE.Color("#738c55").lerp(vividClubPrimary, 0.54).getStyle() : clubSteel;
       const shell = material(shellColor, 0.75, 0.02);

@@ -2121,12 +2121,31 @@ test("TC-001 foundation: identical team and tactical inputs keep equal baseline 
   assert.equal(aiPreparation?.matchRatingAdjustment, managedPreparation?.matchRatingAdjustment, "saved preparation remains part of the club's match inputs under AI control");
   const sameStartingIds = getAIManagerStartingXI(aiManaged, aiClub.id).map((player) => player.id);
   managed.lineup = sameStartingIds;
+  const chemistryPairIds = [sameStartingIds[0], sameStartingIds[1]].sort();
+  const sharedChemistry: Career["playerPairChemistry"] = [{
+    playerAId: chemistryPairIds[0],
+    playerBId: chemistryPairIds[1],
+    clubId: managed.clubId,
+    sharedMinutes: 1_800,
+    lastPlayedSeason: managed.season,
+    lastPlayedRound: managed.round,
+  }];
+  managed.playerPairChemistry = structuredClone(sharedChemistry);
+  aiManaged.playerPairChemistry = structuredClone(sharedChemistry);
   const startingPlayers = sameStartingIds.map((id) => managed.players.find((player) => player.id === id)!).filter(Boolean);
   const talk = chooseAIManagerTeamTalk(startingPlayers, managed.pressure ?? 18);
   managed.teamTalk = talk;
   aiManaged.teamTalk = talk;
+  const humanChemistry = getTacticalChemistry(managed, sameStartingIds, managed.clubId);
+  const AIchemistry = getTacticalChemistry(aiManaged, sameStartingIds, managed.clubId);
+  assert.ok(humanChemistry.matchImpact > 0, "the parity case includes established player connections");
+  assert.equal(AIchemistry.matchImpact, humanChemistry.matchImpact, "the same saved player connections count after control passes to the AI manager");
   assert.equal(getClubMatchStrength(managed, managed.clubId, true), getClubMatchStrength(aiManaged, managed.clubId, true), "equivalent manager qualifications contribute the same home strength in both control modes");
   assert.equal(getClubMatchStrength(managed, managed.clubId, false), getClubMatchStrength(aiManaged, managed.clubId, false), "equivalent manager qualifications contribute the same away strength in both control modes");
+  const parityStyles = { home: managed.style as FootballStyle, away: managed.style as FootballStyle };
+  const managedInputs = getQuickMatchInputs(managed, parityFixture.homeClubId, parityFixture.awayClubId, { styles: parityStyles });
+  const aiInputs = getQuickMatchInputs(aiManaged, parityFixture.homeClubId, parityFixture.awayClubId, { styles: parityStyles });
+  assert.deepEqual([aiInputs.homePower, aiInputs.awayPower], [managedInputs.homePower, managedInputs.awayPower], "pair chemistry and other matched inputs produce equal team strengths in both control modes");
 
   for (const seed of [1_442_001, 1_442_002, 1_442_003, 1_442_004, 1_442_005]) {
     const managedResult = playMatchday(structuredClone(managed), seed);
@@ -5774,6 +5793,8 @@ test("AI position conversion preserves the old position and only promotes into a
 
 test("tactical partnerships combine shared minutes and role fit, persist across saves and stay separate from shape familiarity", () => {
   const career = createCareer("Jamie Taylor", "WPR");
+  const fixture = career.fixtures.find((item) => item.round === career.round && (item.homeClubId === career.clubId || item.awayClubId === career.clubId))!;
+  const opposingClubId = fixture.homeClubId === career.clubId ? fixture.awayClubId : fixture.homeClubId;
   career.style = "Possession";
   const defender = career.players.find((player) => career.lineup.includes(player.id) && player.position === "DEF")!;
   const midfielder = career.players.find((player) => career.lineup.includes(player.id) && player.position === "MID")!;
@@ -5806,11 +5827,13 @@ test("tactical partnerships combine shared minutes and role fit, persist across 
   assert.deepEqual(getTacticalChemistry(nationalityChanged, [defender.id, midfielder.id]).links, first.links, "nationality alone never changes chemistry");
 
   const savedAndLoaded = normalizeCareer(JSON.parse(JSON.stringify(career)) as typeof career);
-  assert.deepEqual(savedAndLoaded.playerPairChemistry, career.playerPairChemistry, "pair evidence survives a save/load cycle");
-  assert.equal(savedAndLoaded.schemaVersion, 53);
+  assert.deepEqual(savedAndLoaded.playerPairChemistry, career.playerPairChemistry?.map((pair) => ({ ...pair, clubId: career.clubId })), "legacy pair evidence is scoped to its club on save load");
+  assert.equal(savedAndLoaded.schemaVersion, 56);
   const afterMatch = playMatchday(savedAndLoaded, 73_821);
   const updatedPair = afterMatch.playerPairChemistry?.find((pair) => pair.playerAId === playerAId && pair.playerBId === playerBId);
   assert.ok(updatedPair && updatedPair.sharedMinutes > 1_800, "players who share a match build pairing experience");
+  assert.equal(updatedPair.clubId, career.clubId, "pair minutes are scoped to the club that played them");
+  assert.ok(afterMatch.playerPairChemistry?.some((pair) => pair.clubId === opposingClubId), "AI-controlled teams also retain shared match experience");
   assert.equal(updatedPair.sharedTrainingSessions, 1, "players assigned tactical training build their partnership away from match minutes");
   const restedPair = { ...updatedPair, sharedMinutes: 2_000 };
   const replacement = getUserPlayers(afterMatch).find((player) => player.position === defender.position && player.id !== defender.id && !afterMatch.lineup.includes(player.id) && (player.injuryWeeksRemaining ?? 0) === 0 && (player.suspensionMatchesRemaining ?? 0) === 0)!;

@@ -2292,7 +2292,9 @@ function Squad({ career, setCareer, onPlayerProfile, contractTalkRequest, onCont
   const sortableRosterHeading = (key: typeof rosterSort, label: string) => {
     const active = rosterSort === key;
     const directionLabel = rosterSortDirection === "asc" ? "ascending" : "descending";
-    return <th scope="col" aria-sort={active ? directionLabel : "none"} key={key}><button type="button" className={`squad-sort-heading ${active ? "is-active" : ""}`} onClick={() => sortRosterBy(key)} aria-label={`Sort by ${label}${active ? `, currently ${directionLabel}` : ""}`}><span>{label}</span><span className="squad-sort-indicator" aria-hidden="true">{active ? rosterSortDirection === "asc" ? "↑" : "↓" : "↕"}</span></button></th>;
+    const visibleLabel = key === "position" && active ? `Positions · ${rosterSortDirection === "asc" ? "GK → ST" : "ST → GK"}` : label;
+    const spokenDirection = key === "position" && active ? rosterSortDirection === "asc" ? "GK through ST" : "ST through GK" : directionLabel;
+    return <th scope="col" aria-sort={active ? directionLabel : "none"} key={key}><button type="button" className={`squad-sort-heading ${active ? "is-active" : ""}`} onClick={() => sortRosterBy(key)} aria-label={`Sort by ${label}${active ? `, currently ${spokenDirection}` : ""}`}><span>{visibleLabel}</span><span className="squad-sort-indicator" aria-hidden="true">{active ? rosterSortDirection === "asc" ? "↑" : "↓" : "↕"}</span></button></th>;
   };
 
   return <div className="squad-workspace" data-squad-panel={panel}>
@@ -2776,7 +2778,7 @@ function Tactics({ career, setCareer, isMatchday, onPlayerProfile }: { career: C
             const colour = link.rating >= 75 ? "#39df88" : link.rating >= 56 ? "#ffd34f" : "#ff625f";
             const lineWidth = 2 + Math.min(5, Math.sqrt(link.sharedMinutes) / 15);
             const noSharedExperience = link.sharedMinutes === 0 && link.sharedTrainingSessions === 0;
-            return <g key={`${link.playerId}-${link.linkedPlayerId}`} className="chemistry-pitch-link" pointerEvents="none"><title>{firstSlot.player.name} and {secondSlot.player.name}: {link.rating >= 75 ? "excellent understanding" : link.rating >= 56 ? "average understanding" : "little understanding"} · {link.rating}% · {Math.round(link.sharedMinutes / 90)} shared match-equivalents</title><line className="chemistry-pitch-link-halo" x1={firstPoint.x} y1={firstPoint.y} x2={secondPoint.x} y2={secondPoint.y} /><line className="chemistry-pitch-link-line" x1={firstPoint.x} y1={firstPoint.y} x2={secondPoint.x} y2={secondPoint.y} stroke={colour} style={{ strokeWidth: lineWidth }} strokeDasharray={noSharedExperience ? "7 5" : undefined} /></g>;
+            return <g key={`${link.playerId}-${link.linkedPlayerId}`} className="chemistry-pitch-link" pointerEvents="none"><title>{firstSlot.player.name} and {secondSlot.player.name}: {link.rating >= 75 ? "excellent understanding" : link.rating >= 56 ? "average understanding" : "little understanding"} · {link.rating}% · {Math.round(link.sharedMinutes / 90)} shared match-equivalents</title><line className="chemistry-pitch-link-halo" x1={firstPoint.x} y1={firstPoint.y} x2={secondPoint.x} y2={secondPoint.y} stroke="#07111a" strokeOpacity=".96" strokeLinecap="round" /><line className="chemistry-pitch-link-line" x1={firstPoint.x} y1={firstPoint.y} x2={secondPoint.x} y2={secondPoint.y} stroke={colour} strokeLinecap="round" style={{ strokeWidth: lineWidth }} strokeDasharray={noSharedExperience ? "7 5" : undefined} /></g>;
           })}
           {assignments.map((slot) => {
             const player = slot.player;
@@ -3955,7 +3957,7 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
     </g>
     </g>}
     <path d="M100 5 C87 5 78 11 70 21 L25 42 C14 47 8 64 4 81 L1 94 27 101 43 84 44 207 Q100 218 156 207 L157 84 173 101 199 94 196 81 C192 64 186 47 175 42 L130 21 C122 11 113 5 100 5 Z" fill={cleanColor} />
-    <image href={source} x="0" y="0" width="200" height={shirtHeight} preserveAspectRatio="none" opacity=".36" />
+    <g clipPath={`url(#${id}-shirt-cut)`}><image href={source} x="0" y="0" width="200" height={shirtHeight} preserveAspectRatio="none" opacity=".36" /></g>
     <g clipPath={`url(#${id}-shirt-cut)`}>
       <g clipPath={`url(#${id}-shirt-pattern-zone)`} opacity=".78">{patternOverlay}</g>
       <g fill="none" stroke="#ffffff" strokeLinecap="round" strokeLinejoin="round">

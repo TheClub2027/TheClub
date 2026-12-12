@@ -177,8 +177,9 @@ export type PlayerTransferOffer = { fee: number; weeklyWage: number; years: numb
 export type PlayerTransferDemand = PlayerTransferOffer & { sellerClubName: string; reason: string };
 export type PlayerTransferNegotiation = { career: Career; status: "accepted" | "countered" | "rejected"; message: string; counterOffer?: PlayerTransferOffer };
 export type PlayerRelationship = { playerId: string; linkedPlayerId: string; type: "Mentor" | "Friend" | "Rival"; strength: number };
-/** Shared on-pitch minutes are retained only for player pairs from the manager's club. */
-export type PlayerPairChemistry = { playerAId: string; playerBId: string; sharedMinutes: number; sharedTrainingSessions?: number; lastPlayedSeason: number; lastPlayedRound: number };
+/** Shared on-pitch minutes are retained per club so managed and AI sides learn the same way. */
+export type PlayerPairChemistry = { playerAId: string; playerBId: string; clubId?: string; sharedMinutes: number; sharedTrainingSessions?: number; lastPlayedSeason: number; lastPlayedRound: number };
+const MAX_PLAYER_PAIR_CHEMISTRY_RECORDS = 40_000;
 export type PlayerTacticalInstruction = "Balanced" | "Distribute quickly" | "Sweep behind defence" | "Hold position" | "Step into midfield" | "Overlap" | "Tight marking" | "Stay wider" | "Get forward" | "Press aggressively" | "Take more risks" | "Switch play" | "Press from front" | "Run in behind" | "Stay central" | "Roam wide" | "Come short";
 export type PlayerTacticalInstructionPlan = { instruction: PlayerTacticalInstruction; familiarity: number };
 export type ManagerPromiseKind = "League target" | "Regular starts" | "Winning run";
@@ -5175,19 +5176,23 @@ export function normalizeCareer(career: Career): Career {
   next.ownershipCareer ??= null;
   next.managerPromises ??= [];
   const knownPlayerIds = new Set(next.players.map((player) => player.id));
+  const knownClubIds = new Set(next.clubs.map((club) => club.id));
   const chemistryPairs = new Map<string, PlayerPairChemistry>();
   for (const pair of next.playerPairChemistry ?? []) {
     if (!pair || typeof pair.playerAId !== "string" || typeof pair.playerBId !== "string" || pair.playerAId === pair.playerBId
       || !knownPlayerIds.has(pair.playerAId) || !knownPlayerIds.has(pair.playerBId)) continue;
     const [playerAId, playerBId] = [pair.playerAId, pair.playerBId].sort();
+    const clubId = typeof pair.clubId === "string" && knownClubIds.has(pair.clubId) ? pair.clubId : next.clubId;
+    if (!knownClubIds.has(clubId)) continue;
     const sharedMinutes = Math.max(0, Math.min(20_000, Math.floor(Number.isFinite(pair.sharedMinutes) ? pair.sharedMinutes : 0)));
     const sharedTrainingSessions = Math.max(0, Math.min(100, Number.isFinite(pair.sharedTrainingSessions) ? pair.sharedTrainingSessions! : 0));
     if (sharedMinutes < 1 && sharedTrainingSessions <= 0) continue;
-    const key = `${playerAId}\u0000${playerBId}`;
+    const key = `${clubId}\u0000${playerAId}\u0000${playerBId}`;
     const current = chemistryPairs.get(key);
     const normalized: PlayerPairChemistry = {
       playerAId,
       playerBId,
+      clubId,
       sharedMinutes,
       ...(sharedTrainingSessions > 0 ? { sharedTrainingSessions } : {}),
       lastPlayedSeason: Math.max(1, Math.floor(Number.isFinite(pair.lastPlayedSeason) ? pair.lastPlayedSeason : next.season)),
@@ -5198,7 +5203,7 @@ export function normalizeCareer(career: Career): Career {
   }
   next.playerPairChemistry = [...chemistryPairs.values()]
     .sort((first, second) => second.lastPlayedSeason - first.lastPlayedSeason || second.lastPlayedRound - first.lastPlayedRound || second.sharedMinutes - first.sharedMinutes)
-    .slice(0, 800);
+    .slice(0, MAX_PLAYER_PAIR_CHEMISTRY_RECORDS);
   next.relationshipMemory = (next.relationshipMemory ?? []).filter((event) => event && typeof event.id === "string" && typeof event.date === "string"
     && Number.isInteger(event.season) && Number.isInteger(event.round) && typeof event.manager === "string" && next.clubs.some((club) => club.id === event.clubId)
     && ["Player", "Board", "Supporters"].includes(event.subjectType) && typeof event.subjectName === "string"
@@ -6723,10 +6728,15 @@ export type TacticalChemistryLink = {
   label: "Unfamiliar" | "Early link" | "Building" | "Connected";
 };
 
-export function getTacticalChemistry(career: Career, playerIds = career.lineup) {
-  const roster = new Map(career.players.filter((player) => player.clubId === career.clubId && player.age >= 16).map((player) => [player.id, player]));
+export function getTacticalChemistry(career: Career, playerIds = career.lineup, clubId = career.clubId) {
+  const club = career.clubs.find((candidate) => candidate.id === clubId);
+  const isManagedTeam = !career.unemployed && !career.ownershipCareer && clubId === career.clubId;
+  const teamStyle = isManagedTeam ? safeFootballStyle(career.style) : club?.aiTactics?.style ?? club?.dna?.tacticalIdentity ?? "Possession";
+  const roster = new Map(career.players.filter((player) => player.clubId === clubId && player.age >= 16).map((player) => [player.id, player]));
   const players = [...new Set(playerIds)].flatMap((id) => { const player = roster.get(id); return player ? [player] : []; });
-  const pairRecords = new Map((career.playerPairChemistry ?? []).map((pair) => [[pair.playerAId, pair.playerBId].sort().join("\u0000"), pair] as const));
+  const pairRecords = new Map((career.playerPairChemistry ?? [])
+    .filter((pair) => (pair.clubId ?? career.clubId) === clubId)
+    .map((pair) => [[pair.playerAId, pair.playerBId].sort().join("\u0000"), pair] as const));
   const relationshipByPair = new Map<string, PlayerRelationship[]>();
   for (const relationship of career.playerRelationships ?? []) {
     const key = [relationship.playerId, relationship.linkedPlayerId].sort().join("\u0000");
@@ -6745,14 +6755,14 @@ export function getTacticalChemistry(career: Career, playerIds = career.lineup) 
       const key = `${playerAId}\u0000${playerBId}`;
       const record = pairRecords.get(key);
       const sharedMinutes = record?.sharedMinutes ?? 0;
-      const priorSeasons = priorSharedClubSeasons(first, second, career.clubId, career.season);
+      const priorSeasons = priorSharedClubSeasons(first, second, clubId, career.season);
       const roleCompatibility = rolePairCompatibility(first, second);
       const sharedTrainingSessions = record?.sharedTrainingSessions ?? 0;
       const relationship = (relationshipByPair.get(key) ?? []).reduce((sum, link) => sum + (link.type === "Friend" ? 0.055 : link.type === "Mentor" ? 0.04 : -0.065) * Math.max(0, Math.min(100, link.strength)), 0);
       const roleLearning = Math.max(-4, Math.min(4, (((first.roleFamiliarity ?? 55) + (second.roleFamiliarity ?? 55)) / 2 - 50) * 0.08));
       const roleFitAverage = (getPlayerRoleAssessment(first).positionFit + getPlayerRoleAssessment(second).positionFit) / 2;
       const familiarityAverage = ((first.roleFamiliarity ?? 55) + (second.roleFamiliarity ?? 55)) / 2;
-      const style = FOOTBALL_STYLES.includes(career.style as FootballStyle) ? career.style as FootballStyle : "Possession";
+      const style = teamStyle;
       const styleRoles: Record<FootballStyle, string[]> = {
         Possession: ["playmaker", "ball-playing", "holding midfielder", "sweeper keeper"],
         "High press": ["pressing", "box-to-box", "wing-back", "wide midfielder"],
@@ -6808,13 +6818,16 @@ export function getTacticalChemistry(career: Career, playerIds = career.lineup) 
   const matchImpact = experiencedScores.length
     ? Math.max(-0.22, Math.min(0.32, (experiencedScores.reduce((sum, score) => sum + score, 0) / experiencedScores.length - 50) * 0.012))
     : 0;
-  return { links, averageRating, matchImpact, tacticalFamiliarity: Math.max(0, Math.min(100, career.tacticalFamiliarity ?? 55)), connectionCount: links.length };
+  return { links, averageRating, matchImpact, tacticalFamiliarity: Math.max(0, Math.min(100, isManagedTeam ? career.tacticalFamiliarity ?? 55 : club?.tacticalFamiliarity ?? 55)), connectionCount: links.length };
 }
 
-function recordManagedPairChemistry(career: Career, appearances: { player: Player; minutes: number }[]) {
-  if (career.unemployed || career.ownershipCareer || !career.clubId) return;
-  const onPitch = appearances.filter(({ player, minutes }) => player.age >= 16 && player.clubId === career.clubId && minutes >= 15);
-  const byKey = new Map<string, PlayerPairChemistry>((career.playerPairChemistry ?? []).map((pair) => [[pair.playerAId, pair.playerBId].sort().join("\u0000"), { ...pair }]));
+function recordClubPairChemistry(career: Career, clubId: string, appearances: { player: Player; minutes: number }[]) {
+  const onPitch = appearances.filter(({ player, minutes }) => player.age >= 16 && player.clubId === clubId && minutes >= 15);
+  const existingRecords = career.playerPairChemistry ?? [];
+  const otherClubs = existingRecords.filter((pair) => (pair.clubId ?? career.clubId) !== clubId);
+  const byKey = new Map<string, PlayerPairChemistry>(existingRecords
+    .filter((pair) => (pair.clubId ?? career.clubId) === clubId)
+    .map((pair) => [[pair.playerAId, pair.playerBId].sort().join("\u0000"), { ...pair, clubId }]));
   for (const [key, pair] of byKey) {
     const bothPlaying = onPitch.some(({ player }) => player.id === pair.playerAId) && onPitch.some(({ player }) => player.id === pair.playerBId);
     if (!bothPlaying) pair.sharedMinutes = Math.max(0, pair.sharedMinutes - 24);
@@ -6832,6 +6845,7 @@ function recordManagedPairChemistry(career: Career, appearances: { player: Playe
       byKey.set(key, {
         playerAId,
         playerBId,
+        clubId,
         sharedMinutes: Math.min(20_000, (existing?.sharedMinutes ?? 0) + sharedMinutes),
         sharedTrainingSessions: existing?.sharedTrainingSessions ?? 0,
         lastPlayedSeason: career.season,
@@ -6839,18 +6853,21 @@ function recordManagedPairChemistry(career: Career, appearances: { player: Playe
       });
     }
   }
-  career.playerPairChemistry = [...byKey.values()]
+  career.playerPairChemistry = [...otherClubs, ...byKey.values()]
     .filter((pair) => pair.sharedMinutes > 0 || (pair.sharedTrainingSessions ?? 0) > 0)
     .sort((first, second) => second.lastPlayedSeason - first.lastPlayedSeason || second.lastPlayedRound - first.lastPlayedRound || second.sharedMinutes - first.sharedMinutes)
-    .slice(0, 800);
+    .slice(0, MAX_PLAYER_PAIR_CHEMISTRY_RECORDS);
 }
 
-function recordManagedPairTraining(career: Career, clubId: string) {
-  if (career.unemployed || career.ownershipCareer || clubId !== career.clubId) return;
+function recordClubPairTraining(career: Career, clubId: string) {
   const tacticalPlayers = career.players.filter((player) => player.clubId === clubId && player.age >= 16
     && player.trainingFocus === "Tactical" && (player.injuryWeeksRemaining ?? 0) <= 0);
   if (tacticalPlayers.length < 2) return;
-  const byKey = new Map<string, PlayerPairChemistry>((career.playerPairChemistry ?? []).map((pair) => [[pair.playerAId, pair.playerBId].sort().join("\u0000"), { ...pair }]));
+  const existingRecords = career.playerPairChemistry ?? [];
+  const otherClubs = existingRecords.filter((pair) => (pair.clubId ?? career.clubId) !== clubId);
+  const byKey = new Map<string, PlayerPairChemistry>(existingRecords
+    .filter((pair) => (pair.clubId ?? career.clubId) === clubId)
+    .map((pair) => [[pair.playerAId, pair.playerBId].sort().join("\u0000"), { ...pair, clubId }]));
   for (let firstIndex = 0; firstIndex < tacticalPlayers.length; firstIndex += 1) {
     for (let secondIndex = firstIndex + 1; secondIndex < tacticalPlayers.length; secondIndex += 1) {
       const [playerAId, playerBId] = [tacticalPlayers[firstIndex].id, tacticalPlayers[secondIndex].id].sort();
@@ -6859,6 +6876,7 @@ function recordManagedPairTraining(career: Career, clubId: string) {
       byKey.set(key, {
         playerAId,
         playerBId,
+        clubId,
         sharedMinutes: existing?.sharedMinutes ?? 0,
         sharedTrainingSessions: Math.min(100, (existing?.sharedTrainingSessions ?? 0) + 1),
         lastPlayedSeason: career.season,
@@ -6866,10 +6884,10 @@ function recordManagedPairTraining(career: Career, clubId: string) {
       });
     }
   }
-  career.playerPairChemistry = [...byKey.values()]
+  career.playerPairChemistry = [...otherClubs, ...byKey.values()]
     .filter((pair) => pair.sharedMinutes > 0 || (pair.sharedTrainingSessions ?? 0) > 0)
     .sort((first, second) => second.lastPlayedSeason - first.lastPlayedSeason || second.lastPlayedRound - first.lastPlayedRound || second.sharedMinutes - first.sharedMinutes)
-    .slice(0, 800);
+    .slice(0, MAX_PLAYER_PAIR_CHEMISTRY_RECORDS);
 }
 
 export function getClubProfessionalStandards(career: Career, clubId = career.clubId, playersByClub?: Map<string, Player[]>) {
@@ -8472,6 +8490,7 @@ function clubPower(career: Career, clubId: string, playersByClub?: Map<string, P
 export type QuickMatchInputOptions = {
   playersByClub?: Map<string, Player[]>;
   playersById?: Map<string, Player>;
+  startingXIsByClub?: ReadonlyMap<string, Player[]>;
   professionalStandardsByClub?: ReadonlyMap<string, ReturnType<typeof getClubProfessionalStandards>>;
   styles?: { home: FootballStyle; away: FootballStyle };
   homeSubstitutionPower?: number;
@@ -8499,6 +8518,8 @@ export function getQuickMatchInputs(career: Career, homeClubId: string, awayClub
   const { playersByClub, playersById } = options;
   const home = getClub(career, homeClubId);
   const away = getClub(career, awayClubId);
+  const homeXI = options.startingXIsByClub?.get(home.id) ?? fixtureXI(career, home.id, playersByClub, playersById, options.competition);
+  const awayXI = options.startingXIsByClub?.get(away.id) ?? fixtureXI(career, away.id, playersByClub, playersById, options.competition);
   const homeManaged = isManagedClub(career, home.id);
   const awayManaged = isManagedClub(career, away.id);
   const homeBaseStyle = homeManaged ? safeFootballStyle(career.style) : home.dna?.tacticalIdentity ?? "Possession";
@@ -8507,8 +8528,8 @@ export function getQuickMatchInputs(career: Career, homeClubId: string, awayClub
   const awayStyle = options.styles?.away ?? (awayManaged ? safeFootballStyle(career.style) : selectAIManagerStyle(away, homeBaseStyle, career.season, career.round));
   const homePowerWithSubs = clubPower(career, home.id, playersByClub, playersById, true, options.homeTeamTalk, options.professionalStandardsByClub, options.competition) + (options.homeSubstitutionPower ?? 0);
   const awayPowerWithSubs = clubPower(career, away.id, playersByClub, playersById, false, options.awayTeamTalk, options.professionalStandardsByClub, options.competition) + (options.awaySubstitutionPower ?? 0);
-  const homePower = homePowerWithSubs + tacticalMatchAdjustment(career, home.id, homePowerWithSubs, awayPowerWithSubs) + tacticalStyleAdvantage(homeStyle, awayStyle);
-  const awayPower = awayPowerWithSubs + tacticalMatchAdjustment(career, away.id, awayPowerWithSubs, homePowerWithSubs) + tacticalStyleAdvantage(awayStyle, homeStyle);
+  const homePower = homePowerWithSubs + tacticalMatchAdjustment(career, home.id, homePowerWithSubs, awayPowerWithSubs, homeXI) + tacticalStyleAdvantage(homeStyle, awayStyle);
+  const awayPower = awayPowerWithSubs + tacticalMatchAdjustment(career, away.id, awayPowerWithSubs, homePowerWithSubs, awayXI) + tacticalStyleAdvantage(awayStyle, homeStyle);
   const homeSetPiece = getSetPieceMatchEffects(career, home.id, playersByClub, playersById, options.competition);
   const awaySetPiece = getSetPieceMatchEffects(career, away.id, playersByClub, playersById, options.competition);
   return {
@@ -8578,7 +8599,7 @@ function updateAIClubTactics(club: Club, result: "win" | "draw" | "loss", season
   return true;
 }
 
-function tacticalMatchAdjustment(career: Career, clubId: string, ownPower: number, oppositionPower: number) {
+function tacticalMatchAdjustment(career: Career, clubId: string, ownPower: number, oppositionPower: number, startingXI?: Player[]) {
   const club = getClub(career, clubId);
   const managed = !isAIControlledClub(career, clubId);
   const tactics = club.aiTactics ?? createAIClubTactics(club.id, club.reputation);
@@ -8594,7 +8615,8 @@ function tacticalMatchAdjustment(career: Career, clubId: string, ownPower: numbe
   // A settled, well-drilled side gets a meaningful but bounded edge; a side
   // repeatedly asked to play beyond its familiarity loses some coordination.
   const cohesion = Math.max(-1.75, Math.min(1.75, (familiarity - 50) * 0.035));
-  const playerChemistry = managed && clubId === career.clubId ? getTacticalChemistry(career).matchImpact : 0;
+  const chemistryXI = startingXI ?? fixtureXI(career, clubId);
+  const playerChemistry = getTacticalChemistry(career, chemistryXI.map((player) => player.id), clubId).matchImpact;
   return mentalityAdjustment + cohesion + aiFormationFit(style, formation) * 0.45 + playerChemistry;
 }
 
@@ -10426,7 +10448,7 @@ function simulateFixtureDetails(career: Career, fixture: Fixture, seed: number, 
       const cleanSheet = keptCleanSheet && (player.position === "GK" || player.position === "DEF") ? 1 : 0;
       payPlayerMatchContractBonuses(career, club, player, fixture.date, 1, goalsScored, assistsMade, cleanSheet);
     }
-    if (teamId === career.clubId && !career.unemployed && !career.ownershipCareer) recordManagedPairChemistry(career, [...appearances.values()]);
+    recordClubPairChemistry(career, teamId, [...appearances.values()]);
     return events;
   };
 
@@ -11186,6 +11208,7 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
     const matchInputs = getQuickMatchInputs(next, home.id, away.id, {
       playersByClub,
       playersById,
+      startingXIsByClub: new Map([[home.id, homeXI], [away.id, awayXI]]),
       professionalStandardsByClub: standardsByPlayedClub,
       styles: { home: homeStyle, away: awayStyle },
       homeSubstitutionPower,
@@ -11222,8 +11245,8 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
         : safeFootballStyle(next.style);
       const homeSecondBase = clubPower(next, home.id, playersByClub, playersById, true, homeManaged ? userTalk : undefined, standardsByPlayedClub, fixture.competition) + homeSubstitutionPower;
       const awaySecondBase = clubPower(next, away.id, playersByClub, playersById, false, awayManaged ? userTalk : undefined, standardsByPlayedClub, fixture.competition) + awaySubstitutionPower;
-      let homeSecondPower = homeSecondBase + tacticalMatchAdjustment(next, home.id, homeSecondBase, awaySecondBase);
-      let awaySecondPower = awaySecondBase + tacticalMatchAdjustment(next, away.id, awaySecondBase, homeSecondBase);
+      let homeSecondPower = homeSecondBase + tacticalMatchAdjustment(next, home.id, homeSecondBase, awaySecondBase, homeXI);
+      let awaySecondPower = awaySecondBase + tacticalMatchAdjustment(next, away.id, awaySecondBase, homeSecondBase, awayXI);
       homeSecondPower += tacticalStyleAdvantage(homeSecondStyle, awaySecondStyle);
       awaySecondPower += tacticalStyleAdvantage(awaySecondStyle, homeSecondStyle);
       const directiveEffects = fixture.id === userFixture?.id && appliedPlan?.secondHalfDirective
@@ -11402,7 +11425,10 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
     updateAIManagerAfterResult(next, club, matchResult.result, next.season, next.round, matchResult.date, playersByClub.get(club.id) ?? [], matchResult.startingPlayerIds);
     const clubStandards = getClubProfessionalStandards(next, club.id, playersByClub);
     runAIPositionDevelopmentWeek(next, club.id, playersByClub.get(club.id) ?? [], matchResult.startingPlayerIds, clubStandards);
-    if (club.id !== managedClubId) runAIPlayerTrainingWeek(next, club.id, playersByClub.get(club.id) ?? [], matchResult.startingPlayerIds, clubStandards);
+    if (isAIControlledClub(next, club.id)) {
+      runAIPlayerTrainingWeek(next, club.id, playersByClub.get(club.id) ?? [], matchResult.startingPlayerIds, clubStandards);
+      recordClubPairTraining(next, club.id);
+    }
     changeSupporterApproval(club, "manager", supporterMatchResponse(club.reputation, matchResult.result));
   }
   if (userFixture) changeSupporterApproval(getClub(next, managedClubId!), "manager", supporterMatchResponse(getClub(next, managedClubId!).reputation, outcome));
@@ -11553,7 +11579,7 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
     player.attributes = profileAttributes(player.id, player.overall, player.position, player.attributeGrowth);
     player.value = calculatePlayerMarketValue(player.overall, player.potential, player.age);
   }
-  if (userFixture && !next.unemployed && !next.ownershipCareer) recordManagedPairTraining(next, userClub.id);
+  if (userFixture && !next.unemployed && !next.ownershipCareer) recordClubPairTraining(next, userClub.id);
   if (userClub.stadium.project) {
     userClub.stadium.project.weeksLeft -= 1;
     if (userClub.stadium.project.weeksLeft <= 0) {
