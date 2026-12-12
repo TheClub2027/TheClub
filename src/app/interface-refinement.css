@@ -402,3 +402,76 @@
   .app-shell.compact-theme .local-pathway-grid { grid-template-columns: minmax(0, 1fr) !important; }
   .app-shell.compact-theme .academy-stage-track { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Keep the transfer market aligned on laptops; phone users can swipe the same
+   labelled columns instead of the table collapsing into unrelated cards. */
+body .app-shell .content-area:not(.content-area-stadium) .transfer-table-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto !important;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+body .app-shell .content-area:not(.content-area-stadium) .transfer-table {
+  width: max-content;
+  min-width: 1040px !important;
+}
+body .app-shell .content-area:not(.content-area-stadium) .transfer-table-head,
+body .app-shell .content-area:not(.content-area-stadium) .transfer-table-row {
+  display: grid !important;
+  grid-template-columns: minmax(130px,1.38fr) 54px minmax(120px,1.3fr) 82px minmax(82px,.95fr) 62px 68px 78px 95px minmax(118px,1.25fr) !important;
+  min-width: 1040px !important;
+  gap: 0 !important;
+  box-sizing: border-box;
+  align-items: center;
+}
+body .app-shell .content-area:not(.content-area-stadium) .transfer-table-head > div,
+body .app-shell .content-area:not(.content-area-stadium) .transfer-table-row > .transfer-table-cell,
+body .app-shell .content-area:not(.content-area-stadium) .transfer-table-row > .transfer-table-actions {
+  min-width: 0;
+  box-sizing: border-box;
+  padding-inline: 6px;
+}
+body .app-shell .content-area:not(.content-area-stadium) .transfer-table-head > div + div,
+body .app-shell .content-area:not(.content-area-stadium) .transfer-table-row > * + * {
+  border-left: 1px solid #31465a;
+}
+body .app-shell .content-area:not(.content-area-stadium) .transfer-table-head > div > button {
+  width: 100%;
+  white-space: normal;
+  line-height: 1.2;
+}
+body .app-shell .content-area:not(.content-area-stadium) .transfer-table-row { min-height: 56px; }
+
+/* Training and team-shape selections stay gold, with dark text at every level. */
+body .app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) :is(
+  .training-culture-option[aria-pressed="true"],
+  .training-position-filters button[aria-pressed="true"],
+  .training-tabs button[aria-selected="true"],
+  .formation-card[aria-pressed="true"],
+  .tactics-phase-tabs button[aria-selected="true"],
+  .tactics-tab-buttons button[aria-selected="true"],
+  .choice-row button[aria-pressed="true"]
+) {
+  color: #111820 !important;
+  background: linear-gradient(180deg,#ffe58a,#d9ad42) !important;
+  border-color: #f1cc5d !important;
+  text-shadow: none !important;
+}
+body .app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) :is(
+  .training-culture-option[aria-pressed="true"],
+  .training-position-filters button[aria-pressed="true"],
+  .training-tabs button[aria-selected="true"],
+  .formation-card[aria-pressed="true"],
+  .tactics-phase-tabs button[aria-selected="true"],
+  .tactics-tab-buttons button[aria-selected="true"],
+  .choice-row button[aria-pressed="true"]
+) * {
+  color: #111820 !important;
+  -webkit-text-fill-color: #111820 !important;
+  text-shadow: none !important;
+}
+body .app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) :is(.formation-card[aria-pressed="true"], .formation-card.selected) .formation-mini {
+  border-color: #315d40 !important;
+  background: linear-gradient(145deg,#d7edb2,#9ac785) !important;
+}

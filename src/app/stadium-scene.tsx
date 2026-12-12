@@ -976,6 +976,10 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     if (mode !== "match") {
       addOvalRing(siteInnerX, siteInnerZ, siteInnerX + 18, siteInnerZ + 17, "#c1a374", -0.18);
       addOvalRing(siteInnerX + 18, siteInnerZ + 17, siteInnerX + 26, siteInnerZ + 24, "#70a84f", -0.16);
+      // Give every ground a distinct campus edge instead of the same grey
+      // hardscape and flat green plate: planted parkland and a warm access walk.
+      addOvalRing(siteInnerX + 26, siteInnerZ + 24, siteInnerX + 41, siteInnerZ + 38, "#42834b", -0.15);
+      addOvalRing(siteInnerX + 41, siteInnerZ + 38, siteInnerX + 57, siteInnerZ + 53, "#b19465", -0.14);
     }
     if (mode !== "match" && roadLevel >= 1) {
       const road = material(roadLevel >= 2 ? "#45463c" : "#b6a988", 0.96, 0.01);
@@ -1346,9 +1350,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const primaryHsl = clubPrimary.getHSL({ h: 0, s: 0, l: 0 });
       const accentHsl = clubAccent.getHSL({ h: 0, s: 0, l: 0 });
       const clubHue = primaryHsl.s > 0.24 ? primaryHsl.h : accentHsl.s > 0.24 ? accentHsl.h : 0.12;
-      const vividClubPrimary = new THREE.Color().setHSL(clubHue, Math.max(0.46, primaryHsl.s), THREE.MathUtils.clamp(primaryHsl.l, 0.31, 0.52));
-      const vividClubAccent = new THREE.Color().setHSL(accentHsl.s > 0.24 ? accentHsl.h : (clubHue + 0.13) % 1, Math.max(0.48, accentHsl.s), THREE.MathUtils.clamp(accentHsl.l, 0.39, 0.64));
-      const clubSteel = new THREE.Color("#304a5a").lerp(vividClubPrimary, 0.86).getStyle();
+      const vividClubPrimary = new THREE.Color().setHSL(clubHue, Math.max(0.56, primaryHsl.s), THREE.MathUtils.clamp(primaryHsl.l, 0.37, 0.57));
+      const vividClubAccent = new THREE.Color().setHSL(accentHsl.s > 0.24 ? accentHsl.h : (clubHue + 0.13) % 1, Math.max(0.58, accentHsl.s), THREE.MathUtils.clamp(accentHsl.l, 0.43, 0.68));
+      const clubSteel = new THREE.Color("#304a5a").lerp(vividClubPrimary, 0.9).getStyle();
       const shellColor = facadeType === "Brick & stone" ? new THREE.Color("#87523a").lerp(vividClubPrimary, 0.34).getStyle() : facadeType === "Ribbed metal" ? new THREE.Color("#354d5c").lerp(vividClubPrimary, 0.78).getStyle() : facadeType === "Curtain glass" ? new THREE.Color("#44727a").lerp(vividClubPrimary, 0.64).getStyle() : openFacade ? new THREE.Color("#738c55").lerp(vividClubPrimary, 0.28).getStyle() : clubSteel;
       const shell = material(shellColor, 0.75, 0.02);
       const façadeTint = facadeType === "Brick & stone" ? new THREE.Color("#966243").lerp(vividClubPrimary, 0.34).getStyle() : facadeType === "Ribbed metal" ? new THREE.Color("#344b57").lerp(vividClubPrimary, 0.82).getStyle() : facadeType === "Curtain glass" ? new THREE.Color("#416d70").lerp(vividClubPrimary, 0.7).getStyle() : openFacade ? new THREE.Color("#83a05b").lerp(vividClubPrimary, 0.35).getStyle() : new THREE.Color("#445b5e").lerp(vividClubPrimary, 0.72).getStyle();
@@ -1362,12 +1366,18 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       };
       const clubSeatPrimary = vividStandColor(vividClubPrimary);
       const clubSeatAccent = vividStandColor(vividClubAccent, 0.13);
-      const standPrimary = vividStandColor(new THREE.Color(draft.standSeatColors[side]), 0.06);
+      const savedSeat = new THREE.Color(draft.standSeatColors[side]);
+      const savedSeatHsl = savedSeat.getHSL({ h: 0, s: 0, l: 0 });
+      // Older careers saved neutral grey seats. Preserve deliberately chosen
+      // saturated colours; upgrade neutral defaults to the club's own palette.
+      const standPrimary = savedSeatHsl.s > 0.4
+        ? vividStandColor(savedSeat, 0.06)
+        : clubSeatPrimary.clone();
       const seatPalette = [
-        standPrimary.clone().multiplyScalar(0.96),
+        standPrimary.clone().multiplyScalar(0.82),
         standPrimary,
-        standPrimary.clone().lerp(clubSeatAccent, 0.42),
-        clubSeatPrimary.clone().lerp(clubSeatAccent, 0.48),
+        clubSeatAccent.clone().lerp(standPrimary, 0.2),
+        clubSeatPrimary.clone().lerp(clubSeatAccent, 0.35),
       ];
       const seatMatrices: THREE.Matrix4[] = [];
       const seatColorIndices: number[] = [];
@@ -1453,7 +1463,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
               dummy.scale.set(1.12, 1.18, 1);
               dummy.updateMatrix();
               seatMatrices.push(dummy.matrix.clone());
-              seatColorIndices.push((Math.floor(column / 24) + tier + (row % 3 === 0 ? 1 : 0)) % seatPalette.length);
+              seatColorIndices.push((Math.floor(column / 13) + tier + Math.floor(row / 2)) % seatPalette.length);
             }
           } else {
             for (const aisle of [-0.4, 0, 0.4]) {
