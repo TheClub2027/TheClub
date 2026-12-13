@@ -1416,7 +1416,7 @@ export function resolveCarryChallenge(settings: {
     carrierControl: settings.carrierControl,
     nearbyDefenderCount: settings.nearbyDefenderCount,
   });
-  const outcome = stableSeed(${settings.seed}:${settings.fixtureId}:carry-tackle:${settings.attackingClubId}:${settings.from}:${settings.step}:${settings.challenger.id}) / 0xffffffff;
+  const outcome = stableSeed(`${settings.seed}:${settings.fixtureId}:carry-tackle:${settings.attackingClubId}:${settings.from}:${settings.step}:${settings.challenger.id}`) / 0xffffffff;
   if (outcome >= chance) return null;
 
   const challengedCarry: LiveMatchAction = {
