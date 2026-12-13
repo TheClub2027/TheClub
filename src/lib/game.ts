@@ -1790,7 +1790,7 @@ export type Fixture = {
   id: string;
   season: number;
   round: number;
-  competition?: "league" | "national-cup" | "continental-cup";
+  competition?: "league" | "national-cup" | "continental-cup" | "friendly";
   competitionName?: string;
   competitionRound?: number;
   leagueId?: string;
@@ -2640,6 +2640,130 @@ export function generateCareerFixtures(season: number, clubs: Pick<Club, "id" | 
     fixtures.push(...generateFixtures(season, clubIds, leagueId));
   }
   return fixtures;
+}
+
+export type PreSeasonPlanInfo = {
+  open: boolean;
+  openerDate: string | null;
+  daysToOpener: number | null;
+  scheduled: Fixture[];
+  count: number;
+  minimum: number;
+  maximum: number;
+};
+
+function preSeasonFixtureSlots(career: Career, openerDate: string) {
+  const occupied = new Set((career.fixtures ?? []).filter((fixture) => fixture.competition === "friendly" && fixture.season === career.season).map((fixture) => fixture.date));
+  return Array.from({ length: 5 }, (_, index) => addCalendarDays(openerDate, -5 - index * 7))
+    .sort((first, second) => first.localeCompare(second))
+    .filter((date) => date > getCalendarDate(career) && !occupied.has(date));
+}
+
+export function getPreSeasonPlanInfo(career: Career): PreSeasonPlanInfo {
+  const club = career.clubs.find((item) => item.id === career.clubId);
+  const leagueId = club?.leagueId;
+  const firstCompetitive = (career.fixtures ?? [])
+    .filter((fixture) => fixture.season === career.season && fixture.competition !== "friendly" && fixture.leagueId === leagueId && fixture.round === 1 && (fixture.homeClubId === career.clubId || fixture.awayClubId === career.clubId))
+    .sort((first, second) => first.date.localeCompare(second.date))[0];
+  const scheduled = (career.fixtures ?? [])
+    .filter((fixture) => fixture.season === career.season && fixture.competition === "friendly" && (fixture.homeClubId === career.clubId || fixture.awayClubId === career.clubId))
+    .sort((first, second) => first.date.localeCompare(second.date) || first.id.localeCompare(second.id));
+  const daysToOpener = firstCompetitive ? Math.round((Date.parse(`${firstCompetitive.date}T12:00:00Z`) - Date.parse(`${getCalendarDate(career)}T12:00:00Z`)) / 86_400_000) : null;
+  return {
+    open: Boolean(firstCompetitive && career.round === 1 && !career.unemployed && !career.ownershipCareer && getCalendarDate(career) < firstCompetitive.date),
+    openerDate: firstCompetitive?.date ?? null,
+    daysToOpener,
+    scheduled,
+    count: scheduled.length,
+    minimum: 2,
+    maximum: 5,
+  };
+}
+
+export function getPreSeasonFriendlyInvitations(career: Career) {
+  const info = getPreSeasonPlanInfo(career);
+  if (!info.open || info.count >= info.maximum) return [];
+  const club = career.clubs.find((item) => item.id === career.clubId);
+  if (!club) return [];
+  const alreadyPlayed = new Set(info.scheduled.map((fixture) => fixture.homeClubId === club.id ? fixture.awayClubId : fixture.homeClubId));
+  const candidates = career.clubs.filter((item) => item.id !== club.id && item.country === club.country && !alreadyPlayed.has(item.id));
+  const homeTier = leagueDefinition(club.leagueId).tier;
+  const higherProfile = candidates
+    .filter((item) => leagueDefinition(item.leagueId).tier < homeTier || item.reputation >= club.reputation + 12)
+    .sort((first, second) => second.reputation - first.reputation || first.name.localeCompare(second.name))[0];
+  const nearbyLevel = candidates
+    .filter((item) => item.id !== higherProfile?.id)
+    .sort((first, second) => Math.abs(first.reputation - club.reputation) - Math.abs(second.reputation - club.reputation) || first.name.localeCompare(second.name))[0];
+  return [
+    higherProfile ? { club: higherProfile, type: "Showcase invitation" as const } : null,
+    nearbyLevel ? { club: nearbyLevel, type: "Regional invitation" as const } : null,
+  ].filter((item): item is NonNullable<typeof item> => Boolean(item));
+}
+
+export function schedulePreSeasonFriendly(career: Career, opponentClubId: string) {
+  const info = getPreSeasonPlanInfo(career);
+  const opponent = career.clubs.find((item) => item.id === opponentClubId);
+  const club = career.clubs.find((item) => item.id === career.clubId);
+  if (!info.open || !info.openerDate || !club || !opponent || opponent.id === club.id || info.count >= info.maximum) return career;
+  if (info.scheduled.some((fixture) => fixture.homeClubId === opponent.id || fixture.awayClubId === opponent.id)) return career;
+  const date = preSeasonFixtureSlots(career, info.openerDate)[0];
+  if (!date) return career;
+  const next: Career = structuredClone(career);
+  const homeClubId = info.count % 2 === 0 ? club.id : opponent.id;
+  const awayClubId = homeClubId === club.id ? opponent.id : club.id;
+  next.fixtures.push({
+    id: `s${career.season}-friendly-${club.id}-${opponent.id}`,
+    season: career.season,
+    round: 0,
+    competition: "friendly",
+    competitionName: "Pre-season friendly",
+    homeClubId,
+    awayClubId,
+    played: false,
+    homeGoals: null,
+    awayGoals: null,
+    date,
+  });
+  return next;
+}
+
+export function schedulePreSeasonInvitational(career: Career, opponentClubIds: string[]) {
+  const info = getPreSeasonPlanInfo(career);
+  const club = career.clubs.find((item) => item.id === career.clubId);
+  const opponentIds = [...new Set(opponentClubIds)].filter((id) => id !== career.clubId);
+  const opponents = opponentIds.map((id) => career.clubs.find((item) => item.id === id)).filter((item): item is Club => Boolean(item));
+  if (!info.open || !info.openerDate || !club || opponents.length !== 3 || opponents.length + info.count > info.maximum) return career;
+  if (info.scheduled.some((fixture) => opponents.some((opponent) => fixture.homeClubId === opponent.id || fixture.awayClubId === opponent.id))) return career;
+  const dates = preSeasonFixtureSlots(career, info.openerDate).slice(0, 3);
+  if (dates.length !== 3) return career;
+  const [first, second, third] = opponents;
+  const teams = [club, first, second, third];
+  const pairings: Array<Array<[number, number]>> = [
+    [[0, 1], [2, 3]],
+    [[0, 2], [3, 1]],
+    [[0, 3], [1, 2]],
+  ];
+  const next: Career = structuredClone(career);
+  for (const [roundIndex, fixtures] of pairings.entries()) {
+    for (const [matchIndex, [homeIndex, awayIndex]] of fixtures.entries()) {
+      const home = teams[homeIndex];
+      const away = teams[awayIndex];
+      next.fixtures.push({
+        id: `s${career.season}-invitational-${club.id}-r${roundIndex + 1}-m${matchIndex + 1}`,
+        season: career.season,
+        round: 0,
+        competition: "friendly",
+        competitionName: `${club.city} Pre-season Invitational`,
+        homeClubId: home.id,
+        awayClubId: away.id,
+        played: false,
+        homeGoals: null,
+        awayGoals: null,
+        date: dates[roundIndex],
+      });
+    }
+  }
+  return next;
 }
 
 function powerOfTwoBelow(value: number) {
@@ -7352,7 +7476,7 @@ export function advanceCareerDays(career: Career, days = 1) {
   return next;
 }
 
-export type DailyAdvanceResult = { career: Career; event: "day" | "matchday" | "international" | "scouting" | "inbox" | "unavailable"; advancedDays: number; message: string };
+export type DailyAdvanceResult = { career: Career; event: "day" | "matchday" | "international" | "scouting" | "inbox" | "preseason" | "unavailable"; advancedDays: number; message: string };
 
 function nextInternationalFixtureDate(career: Career, afterDate: string) {
   return (career.internationalFixtures ?? []).filter((fixture) => !fixture.played && fixture.date > afterDate).map((fixture) => fixture.date).sort()[0];
@@ -7377,6 +7501,10 @@ export function advanceCareerCalendarDay(career: Career): DailyAdvanceResult {
   const requiredInboxActions = getRequiredManagerInboxActions(career);
   if (requiredInboxActions.length) return { career, event: "inbox", advancedDays: 0, message: `Resolve ${requiredInboxActions.length} required inbox decision${requiredInboxActions.length === 1 ? "" : "s"} before advancing the calendar.` };
   const currentDate = getCalendarDate(career);
+  const preSeason = getPreSeasonPlanInfo(career);
+  if (preSeason.open && preSeason.count < preSeason.minimum && (preSeason.daysToOpener ?? Infinity) <= 14) {
+    return { career, event: "preseason", advancedDays: 0, message: "Arrange at least two pre-season matches before the league campaign begins." };
+  }
   const unresolvedBid = (career.incomingTransferOffers ?? []).find((offer) => offer.status === "Pending" && offer.expiresDate >= currentDate);
   if (unresolvedBid && !career.unemployed) {
     return { career, event: "inbox", advancedDays: 0, message: "A club has made a formal bid. Resolve the urgent transfer message before the calendar or matchday can continue." };
@@ -7395,8 +7523,12 @@ export function advanceCareerCalendarDay(career: Career): DailyAdvanceResult {
   const continentalCompetitionName = nextContinentalFixture?.competitionName;
   const continentalRoundFixtures = continentalRound === undefined ? [] : (career.continentalFixtures ?? []).filter((item) => item.competitionName === continentalCompetitionName && item.competitionRound === continentalRound && item.date === continentalDate && !item.played);
   const userContinentalFixture = career.unemployed ? undefined : continentalRoundFixtures.find((item) => item.homeClubId === career.clubId || item.awayClubId === career.clubId);
-  if (!eventDate && !cupDate && !continentalDate) return { career, event: "unavailable", advancedDays: 0, message: "There are no fixtures scheduled for this world week." };
-  const nextFootballDate = [eventDate, cupDate, continentalDate].filter((date): date is string => Boolean(date)).sort()[0];
+  const nextFriendlyFixture = preSeason.scheduled.find((fixture) => !fixture.played);
+  const friendlyDate = nextFriendlyFixture?.date;
+  const friendlyDateFixtures = friendlyDate ? preSeason.scheduled.filter((fixture) => fixture.date === friendlyDate && !fixture.played) : [];
+  const userFriendlyFixture = career.unemployed ? undefined : friendlyDateFixtures.find((fixture) => fixture.homeClubId === career.clubId || fixture.awayClubId === career.clubId);
+  if (!eventDate && !cupDate && !continentalDate && !friendlyDate) return { career, event: "unavailable", advancedDays: 0, message: "There are no fixtures scheduled for this world week." };
+  const nextFootballDate = [eventDate, cupDate, continentalDate, friendlyDate].filter((date): date is string => Boolean(date)).sort()[0];
   const settleCupRound = (date: string) => {
     const next = prepareCalendarArrival(career, date, currentDate);
     const result = playMatchday(next, undefined, undefined, undefined, { competition: "national-cup", competitionRound: cupRound! });
@@ -7411,11 +7543,22 @@ export function advanceCareerCalendarDay(career: Career): DailyAdvanceResult {
     addRegularNewsroomUpdates(result, currentDate, date);
     return result;
   };
+  const settleFriendlyRound = (date: string) => {
+    const next = prepareCalendarArrival(career, date, currentDate);
+    const result = playMatchday(next, undefined, undefined, undefined, { competition: "friendly", date });
+    addScoutingCompletionNews(result, currentDate, date);
+    addRegularNewsroomUpdates(result, currentDate, date);
+    return result;
+  };
   const todaysInternationalFixtures = (career.internationalFixtures ?? []).some((item) => !item.played && item.date <= currentDate);
   if (todaysInternationalFixtures) {
     const internationalDate = (career.internationalFixtures ?? []).filter((item) => !item.played && item.date <= currentDate).map((item) => item.date).sort()[0];
     const next = simulateInternationalCalendarEvent(career, internationalDate, currentDate);
     return { career: next, event: "international", advancedDays: 0, message: "International results are recorded. Group tables, call-ups and player appearances are saved in the international centre." };
+  }
+  if (friendlyDate && currentDate >= friendlyDate && friendlyDate === nextFootballDate) {
+    if (userFriendlyFixture) return { career: prepareCalendarArrival(career, currentDate), event: "matchday", advancedDays: 0, message: `${userFriendlyFixture.competitionName ?? "Pre-season friendly"}. Select your team and match plan.` };
+    return { career: settleFriendlyRound(friendlyDate), event: "day", advancedDays: 0, message: "Pre-season results are in." };
   }
   if (continentalDate && currentDate >= continentalDate && continentalDate === nextFootballDate) {
     if (userContinentalFixture) return { career: prepareCalendarArrival(career, currentDate), event: "matchday", advancedDays: 0, message: `${nextContinentalFixture.competitionName} · ${CONTINENTAL_STAGE_NAMES[Math.max(0, (continentalRound ?? 1) - 1)]}. Select your team and match plan.` };
@@ -7436,6 +7579,11 @@ export function advanceCareerCalendarDay(career: Career): DailyAdvanceResult {
     const next = simulateInternationalCalendarEvent(career, nextInternationalDate, currentDate);
     const days = Math.max(1, Math.round((new Date(`${nextInternationalDate}T12:00:00Z`).getTime() - new Date(`${currentDate}T12:00:00Z`).getTime()) / 86_400_000));
     return { career: next, event: "international", advancedDays: days, message: "International results are recorded. Group tables, call-ups and player appearances are saved in the international centre." };
+  }
+  if (friendlyDate && friendlyDate <= nextDate && friendlyDate === nextFootballDate) {
+    const days = Math.max(1, Math.round((Date.parse(`${friendlyDate}T12:00:00Z`) - Date.parse(`${currentDate}T12:00:00Z`)) / 86_400_000));
+    if (userFriendlyFixture) return { career: prepareCalendarArrival(career, friendlyDate, currentDate), event: "matchday", advancedDays: days, message: `${userFriendlyFixture.competitionName ?? "Pre-season friendly"}. Select your team and match plan.` };
+    return { career: settleFriendlyRound(friendlyDate), event: "day", advancedDays: days, message: "Pre-season results are in." };
   }
   if (continentalDate && continentalDate <= nextDate && continentalDate === nextFootballDate) {
     const days = Math.max(1, Math.round((new Date(`${continentalDate}T12:00:00Z`).getTime() - new Date(`${currentDate}T12:00:00Z`).getTime()) / 86_400_000));
@@ -7463,7 +7611,7 @@ export function advanceCareerCalendarDay(career: Career): DailyAdvanceResult {
   addScoutingCompletionNews(next, currentDate, nextDate);
   addRegularNewsroomUpdates(next, currentDate, nextDate);
   const oppositionReportFiled = (next.oppositionScoutingReports ?? []).some((report) => report.completedDate === nextDate && (report.managerId === career.id || report.clubId === career.clubId));
-  const event = leagueFixture && nextDate === leagueFixture.date || userCupFixture && nextDate === cupDate ? "matchday" : oppositionReportFiled || (next.scoutingReports ?? []).some((report) => report.availableDate === nextDate && (report.managerId === career.id || report.clubId === career.clubId)) || (next.areaScoutingAssignments ?? []).some((assignment) => assignment.status === "Complete" && assignment.availableDate === nextDate && assignment.managerId === career.id) ? "scouting" : "day";
+  const event = leagueFixture && nextDate === leagueFixture.date || userCupFixture && nextDate === cupDate || userFriendlyFixture && nextDate === friendlyDate ? "matchday" : oppositionReportFiled || (next.scoutingReports ?? []).some((report) => report.availableDate === nextDate && (report.managerId === career.id || report.clubId === career.clubId)) || (next.areaScoutingAssignments ?? []).some((assignment) => assignment.status === "Complete" && assignment.availableDate === nextDate && assignment.managerId === career.id) ? "scouting" : "day";
   return { career: next, event, advancedDays: 1, message: event === "matchday" ? "It is matchday. Set your team and match plan." : oppositionReportFiled ? "The opposition analysis is filed. Review the tactical report before matchday." : event === "scouting" ? "Your scouting assessment is complete. New player ratings are available." : "The club day has advanced." };
 }
 
@@ -7477,6 +7625,8 @@ export function requestManagerLeave(career: Career, days: number) {
   if (![3, 7, 14].includes(days)) return { career, approved: false, message: "Choose a three, seven or fourteen day request." };
   if (career.unemployed || isSeasonComplete(career) || career.activeMatch) return { career, approved: false, message: "The board cannot approve leave during this management situation." };
   if (career.managerLeave?.status === "active") return { career, approved: false, message: "You are already on approved leave." };
+  const preSeason = getPreSeasonPlanInfo(career);
+  if (preSeason.open && preSeason.count < preSeason.minimum) return { career, approved: false, message: "Schedule at least two pre-season matches before taking leave." };
   const club = getClub(career);
   const pressure = career.pressure ?? 18;
   const boardTrust = club.boardTrust;
@@ -7525,9 +7675,12 @@ export function advanceToNextCalendarEvent(career: Career, seed?: number): Calen
   const nextContinentalFixture = (career.continentalFixtures ?? []).filter((fixture) => !fixture.played).sort((first, second) => first.date.localeCompare(second.date))[0];
   const continentalDate = nextContinentalFixture?.date;
   const continentalRound = nextContinentalFixture?.competitionRound;
-  const cupIsNext = Boolean(cupDate && (!leagueDate || cupDate <= leagueDate) && (!continentalDate || cupDate <= continentalDate));
-  const continentalIsNext = Boolean(!cupIsNext && continentalDate && (!leagueDate || continentalDate <= leagueDate));
-  const eventDate = cupIsNext ? cupDate : continentalIsNext ? continentalDate : leagueDate;
+  const nextFriendlyFixture = (career.fixtures ?? []).filter((fixture) => fixture.season === career.season && fixture.competition === "friendly" && !fixture.played && (fixture.homeClubId === career.clubId || fixture.awayClubId === career.clubId)).sort((first, second) => first.date.localeCompare(second.date))[0];
+  const friendlyDate = nextFriendlyFixture?.date;
+  const eventDate = [cupDate, continentalDate, friendlyDate, leagueDate].filter((date): date is string => Boolean(date)).sort()[0];
+  const cupIsNext = Boolean(cupDate && cupDate === eventDate);
+  const continentalIsNext = Boolean(continentalDate && continentalDate === eventDate);
+  const friendlyIsNext = Boolean(friendlyDate && friendlyDate === eventDate);
   if (!eventDate) return { career, advancedDays: 0, event: "unavailable", urgentNews: [], message: "There are no further fixtures in this calendar week." };
   const currentDate = getCalendarDate(career);
   const internationalDate = nextInternationalFixtureDate(career, currentDate);
@@ -7577,6 +7730,8 @@ export function advanceToNextCalendarEvent(career: Career, seed?: number): Calen
     ? { competition: "national-cup" as const, competitionRound: cupRound }
     : continentalIsNext && continentalRound !== undefined
       ? { competition: "continental-cup" as const, competitionRound: continentalRound, competitionName: nextContinentalFixture?.competitionName }
+      : friendlyIsNext && friendlyDate
+        ? { competition: "friendly" as const, date: friendlyDate }
       : undefined;
   const next = playMatchday({ ...career, calendarDate: eventDate }, seed, undefined, undefined, competitionOverride);
   addScoutingCompletionNews(next, currentDate, eventDate);
@@ -7589,7 +7744,7 @@ export function advanceToNextCalendarEvent(career: Career, seed?: number): Calen
       next.managerLeave = { ...next.managerLeave, status: "completed", message: "Your approved leave has ended. You are back in charge." };
     }
   }
-  const message = urgentNews.length ? urgentNews[0].headline : next.managerLeave?.status === "completed" ? next.managerLeave.message : continentalIsNext ? `${nextContinentalFixture?.competitionName ?? "Continental cup"} matchday has been played.` : "The calendar has advanced to matchday.";
+  const message = urgentNews.length ? urgentNews[0].headline : next.managerLeave?.status === "completed" ? next.managerLeave.message : friendlyIsNext ? "Your assistant has recorded the pre-season friendly result." : continentalIsNext ? `${nextContinentalFixture?.competitionName ?? "Continental cup"} matchday has been played.` : "The calendar has advanced to matchday.";
   return { career: next, advancedDays: days, event: "matchday", urgentNews, message };
 }
 
@@ -9290,11 +9445,15 @@ export function startManagedMatch(career: Career, plan: MatchdayManagementPlan, 
   // table show the same results that will be committed at full-time.
   const cupRound = fixture.competition === "national-cup" || fixture.competition === "continental-cup" ? fixture.competitionRound : undefined;
   const cupCompetition = fixture.competition === "national-cup" || fixture.competition === "continental-cup" ? fixture.competition : undefined;
-  const competitionOverride = cupRound !== undefined && cupCompetition ? { competition: cupCompetition, competitionRound: cupRound, competitionName: fixture.competitionName } : undefined;
+  const competitionOverride = fixture.competition === "friendly"
+    ? { competition: "friendly" as const, date: fixture.date }
+    : cupRound !== undefined && cupCompetition ? { competition: cupCompetition, competitionRound: cupRound, competitionName: fixture.competitionName } : undefined;
   const roundPreview = playMatchday(structuredClone(next), liveMatch.seed, liveMatch.plan, undefined, competitionOverride);
   const previewFixtures = cupCompetition === "national-cup" ? roundPreview.domesticCupFixtures ?? [] : cupCompetition === "continental-cup" ? roundPreview.continentalFixtures ?? [] : roundPreview.fixtures;
   liveMatch.otherFixtureResults = previewFixtures
-    .filter((item) => item.id !== fixture.id && (cupRound
+    .filter((item) => item.id !== fixture.id && (fixture.competition === "friendly"
+      ? item.competition === "friendly" && item.date === fixture.date && item.competitionName === fixture.competitionName
+      : cupRound
       ? item.competition === cupCompetition && item.competitionRound === cupRound && (cupCompetition !== "continental-cup" || item.competitionName === fixture.competitionName)
       : item.leagueId === fixture.leagueId && item.round === fixture.round) && item.played && item.homeGoals !== null && item.awayGoals !== null)
     .map((item) => ({
@@ -11120,21 +11279,27 @@ function cloneCareerForMatchSimulation(career: Career) {
   return career.schemaVersion === 56 ? structuredClone(career) : normalizeCareer(career);
 }
 
-export function playMatchday(career: Career, seed?: number, managementPlan?: MatchdayManagementPlan, liveResult?: ActiveManagedMatch, competitionOverride?: { competition: "national-cup" | "continental-cup"; competitionRound: number; competitionName?: string }): Career {
+export function playMatchday(career: Career, seed?: number, managementPlan?: MatchdayManagementPlan, liveResult?: ActiveManagedMatch, competitionOverride?: { competition: "national-cup" | "continental-cup"; competitionRound: number; competitionName?: string } | { competition: "friendly"; date: string }): Career {
   if (career.activeMatch && !isManagedMatchComplete(career.activeMatch)) return career;
   if (career.round > getSeasonWeekCount(career)) return career;
   const next: Career = cloneCareerForMatchSimulation(career);
   const activeFixture = (liveResult?.fixtureId ?? career.activeMatch?.fixtureId) ? getCareerFixture(career, liveResult?.fixtureId ?? career.activeMatch!.fixtureId) : null;
-  const cupCompetition = competitionOverride?.competition
-    ?? (activeFixture?.competition === "national-cup" || activeFixture?.competition === "continental-cup" ? activeFixture.competition : undefined);
-  const cupRound = competitionOverride?.competitionRound
-    ?? (activeFixture?.competition === "national-cup" || activeFixture?.competition === "continental-cup" ? activeFixture.competitionRound : undefined);
-  const cupCompetitionName = competitionOverride?.competitionName ?? activeFixture?.competitionName;
+  const cupCompetition = competitionOverride?.competition === "national-cup" || competitionOverride?.competition === "continental-cup"
+    ? competitionOverride.competition
+    : activeFixture?.competition === "national-cup" || activeFixture?.competition === "continental-cup" ? activeFixture.competition : undefined;
+  const cupRound = competitionOverride && competitionOverride.competition !== "friendly"
+    ? competitionOverride.competitionRound
+    : activeFixture?.competition === "national-cup" || activeFixture?.competition === "continental-cup" ? activeFixture.competitionRound : undefined;
+  const cupCompetitionName = competitionOverride && competitionOverride.competition !== "friendly" ? competitionOverride.competitionName : activeFixture?.competitionName;
+  const friendlyMatchday = competitionOverride?.competition === "friendly" || activeFixture?.competition === "friendly";
+  const friendlyDate = competitionOverride?.competition === "friendly" ? competitionOverride.date : activeFixture?.competition === "friendly" ? activeFixture.date : undefined;
   const cupMatchday = cupRound !== undefined;
   const domesticCupMatchday = cupMatchday && cupCompetition === "national-cup";
   const continentalCupMatchday = cupMatchday && cupCompetition === "continental-cup";
   const managedClubId = next.unemployed ? null : next.clubId;
-  const fixtures = domesticCupMatchday
+  const fixtures = friendlyMatchday
+    ? next.fixtures.filter((fixture) => fixture.competition === "friendly" && fixture.date === friendlyDate && !fixture.played)
+    : domesticCupMatchday
     ? (next.domesticCupFixtures ?? []).filter((fixture) => fixture.competitionRound === cupRound && !fixture.played)
     : continentalCupMatchday
       ? (next.continentalFixtures ?? []).filter((fixture) => fixture.competitionRound === cupRound && !fixture.played && (cupCompetitionName ? fixture.competitionName === cupCompetitionName : (next.continentalCompetitions ?? []).find((competition) => competition.name === fixture.competitionName)?.scope !== "league-cup" && (next.continentalCompetitions ?? []).find((competition) => competition.name === fixture.competitionName)?.scope !== "lower-league-cup"))
@@ -11295,6 +11460,7 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
     const suspensionNoticesThisMatch = new Set<string>();
     const suspensionCompetitionLabel = competitionScope(fixture.competition) === "continental" ? "continental" : "domestic";
     for (const event of details.events) {
+      if (fixture.competition === "friendly") continue;
       if ((event.type !== "yellow-card" && event.type !== "red-card") || !event.playerId) continue;
       const player = playersById.get(event.playerId);
       if (!player) continue;
@@ -11382,12 +11548,12 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
     }
     const homeOutcome = fixture.homeGoals > fixture.awayGoals ? "win" : fixture.homeGoals === fixture.awayGoals ? "draw" : "loss";
     const awayOutcome = homeOutcome === "win" ? "loss" : homeOutcome === "loss" ? "win" : "draw";
-    if (!homeManaged) AIResults.push({ clubId: home.id, result: homeOutcome, date: fixture.date, startingPlayerIds: homeStartingPlayerIds });
-    if (!awayManaged) AIResults.push({ clubId: away.id, result: awayOutcome, date: fixture.date, startingPlayerIds: awayStartingPlayerIds });
-    if (!homeManaged) recordClubStyleResult(home, homeStyle, homeOutcome);
-    if (!awayManaged) recordClubStyleResult(away, awayStyle, awayOutcome);
-    const homeAdapted = homeManaged ? false : updateAIClubTactics(home, homeOutcome, next.season, next.round);
-    const awayAdapted = awayManaged ? false : updateAIClubTactics(away, awayOutcome, next.season, next.round);
+    if (fixture.competition !== "friendly" && !homeManaged) AIResults.push({ clubId: home.id, result: homeOutcome, date: fixture.date, startingPlayerIds: homeStartingPlayerIds });
+    if (fixture.competition !== "friendly" && !awayManaged) AIResults.push({ clubId: away.id, result: awayOutcome, date: fixture.date, startingPlayerIds: awayStartingPlayerIds });
+    if (fixture.competition !== "friendly" && !homeManaged) recordClubStyleResult(home, homeStyle, homeOutcome);
+    if (fixture.competition !== "friendly" && !awayManaged) recordClubStyleResult(away, awayStyle, awayOutcome);
+    const homeAdapted = homeManaged || fixture.competition === "friendly" ? false : updateAIClubTactics(home, homeOutcome, next.season, next.round);
+    const awayAdapted = awayManaged || fixture.competition === "friendly" ? false : updateAIClubTactics(away, awayOutcome, next.season, next.round);
     for (const [team, adapted] of [[home, homeAdapted], [away, awayAdapted]] as const) {
       if (!adapted || team.reputation < 68) continue;
       next.news.unshift({ id: `ai-tactics-${next.season}-${next.round}-${team.id}`, date: dateLabel(fixture.date), headline: `${team.name} change their tactical approach`, body: `${team.name} move to ${team.aiTactics?.formation} with a ${team.aiTactics?.mentality.toLowerCase()} mentality after a difficult run. The manager is asking the squad to learn the revised system quickly.`, type: "club" });
@@ -11403,7 +11569,7 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
           next.news.unshift({ id: `contract-watch-${next.season}-${next.clubId}`, date: dateLabel(fixture.date), headline: `${expiringContracts.length} contracts enter their final year`, body: `${names}${expiringContracts.length > 4 ? ` and ${expiringContracts.length - 4} others` : ""} can negotiate with other clubs as the season ends. Open contract talks before the final matchday.`, type: "transfer" });
         }
       }
-      notes.push(userGoals > opponentGoals ? "The dressing room leaves with three points." : userGoals === opponentGoals ? "A hard-earned point keeps the season moving." : "The squad will be asked to respond next week.");
+      notes.push(fixture.competition === "friendly" ? "The squad build match sharpness and work on their combinations." : userGoals > opponentGoals ? "The dressing room leaves with three points." : userGoals === opponentGoals ? "A hard-earned point keeps the season moving." : "The squad will be asked to respond next week.");
       notes.push(`${home.name} ${fixture.homeGoals}–${fixture.awayGoals} ${away.name}`);
       if (preparation?.plan) notes.push(preparation.feedback);
       if (appliedPlan?.secondHalfDirective && appliedPlan.secondHalfDirective !== "Balanced") notes.push(`Half-time instruction applied: ${appliedPlan.secondHalfDirective}.`);
@@ -11418,7 +11584,7 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
     }
   }
   const outcome = userGoals > opponentGoals ? "win" : userGoals === opponentGoals ? "draw" : "loss";
-  if (userFixture) recordManagerCareerMatch(next, outcome);
+  if (userFixture && userFixture.competition !== "friendly") recordManagerCareerMatch(next, outcome);
   if (userFixture && !next.ownershipCareer) updateSquadAfterMatchResult(playersByClub.get(next.clubId) ?? [], outcome, userStartingXI.map((player) => player.id), next.teamTalk ?? "Encouraging");
   for (const matchResult of AIResults) {
     const club = getClub(next, matchResult.clubId);
@@ -11431,21 +11597,21 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
     }
     changeSupporterApproval(club, "manager", supporterMatchResponse(club.reputation, matchResult.result));
   }
-  if (userFixture) changeSupporterApproval(getClub(next, managedClubId!), "manager", supporterMatchResponse(getClub(next, managedClubId!).reputation, outcome));
+  if (userFixture && userFixture.competition !== "friendly") changeSupporterApproval(getClub(next, managedClubId!), "manager", supporterMatchResponse(getClub(next, managedClubId!).reputation, outcome));
   if (managedClubId) {
   const userClub = getClub(next, managedClubId);
   const matchdayStyleFit = dnaStyleFit(userClub.dna ?? createClubDNA(userClub.id, userClub.name, userClub.reputation), next.style);
-  if (userFixture && !next.ownershipCareer) recordClubStyleResult(userClub, next.style, outcome);
-  if (userFixture && !next.ownershipCareer && outcome === "win") {
+  if (userFixture && userFixture.competition !== "friendly" && !next.ownershipCareer) recordClubStyleResult(userClub, next.style, outcome);
+  if (userFixture && userFixture.competition !== "friendly" && !next.ownershipCareer && outcome === "win") {
     userClub.boardTrust = Math.min(100, userClub.boardTrust + 3);
     userClub.supporterConfidence = Math.min(100, userClub.supporterConfidence + 4);
     next.managerReputation = Math.min(100, next.managerReputation + 2);
     next.winlessRun = 0;
-  } else if (userFixture && !next.ownershipCareer && outcome === "draw") {
+  } else if (userFixture && userFixture.competition !== "friendly" && !next.ownershipCareer && outcome === "draw") {
     userClub.boardTrust = Math.min(100, userClub.boardTrust + 1);
     userClub.supporterConfidence = Math.min(100, userClub.supporterConfidence + 1);
     next.winlessRun = (next.winlessRun ?? 0) + 1;
-  } else if (userFixture && !next.ownershipCareer) {
+  } else if (userFixture && userFixture.competition !== "friendly" && !next.ownershipCareer) {
     userClub.boardTrust = Math.max(0, userClub.boardTrust - 4);
     const dna = userClub.dna ?? createClubDNA(userClub.id, userClub.name, userClub.reputation);
     const supporterBacklash = matchdayStyleFit < 45 && supporterStyleAffinity(dna, next.style) < 50
@@ -11456,7 +11622,7 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
     next.managerReputation = Math.max(0, next.managerReputation - 1);
     next.winlessRun = (next.winlessRun ?? 0) + 1;
   }
-  if (userFixture && !next.ownershipCareer) {
+  if (userFixture && userFixture.competition !== "friendly" && !next.ownershipCareer) {
     const leaders = getLeadershipDynamics(next);
     const captainSupport = (leaders.captain?.managerRapport ?? 58) >= 68 ? 1 : 0;
     const resultTension = outcome === "win" ? -3 - captainSupport : outcome === "draw" ? 1 : 4 + (leaders.captain?.personality === "Fiery" ? 2 : 0) + Math.min(4, Math.floor((next.winlessRun ?? 0) / 3));
@@ -11595,8 +11761,15 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
     const activeSystem = next.tacticalSystems?.find((system) => system.id === next.activeTacticalSystemId);
     if (activeSystem) activeSystem.tacticalFamiliarity = next.tacticalFamiliarity;
   }
+  if (userFixture && userFixture.competition === "friendly") {
+    const opponent = getClub(next, userFixture.homeClubId === next.clubId ? userFixture.awayClubId : userFixture.homeClubId);
+    const score = `${userGoals}–${opponentGoals}`;
+    const headline = `${userClub.name} tune up against ${opponent.name}`;
+    next.lastReport = { fixtureId: userFixture.id, result: score, headline, notes };
+    next.news.unshift({ id: `friendly-${next.season}-${userFixture.id}`, date: dateLabel(userFixture.date), headline, body: `Pre-season friendly · ${userClub.name} ${score} ${opponent.name}. The result does not count in the league table.`, type: "match", source: userFixture.competitionName, reliability: 100, relatedClubIds: [userClub.id, opponent.id] });
+  }
   if (userFixture) next.matchPreparation = undefined;
-  if (userFixture && !next.ownershipCareer) {
+  if (userFixture && !next.ownershipCareer && userFixture.competition !== "friendly") {
   const table = getTable(next, userClub.leagueId);
   const position = table.findIndex((row) => row.clubId === next.clubId) + 1;
   const expectationMultiplier = 0.86 + userClub.reputation / 250;
@@ -11622,7 +11795,7 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
     next.managerContract = null;
     next.news.unshift({ id: `sacked-${Date.now()}`, date: dateLabel(userFixture.date), headline: `${next.manager} leaves ${userClub.name}`, body: "After reviewing the club's results, media scrutiny, supporter confidence and dressing-room mood, the board has ended the manager's tenure.", type: "club", urgent: true });
   }
-  } else if (userFixture && next.ownershipCareer) {
+  } else if (userFixture && next.ownershipCareer && userFixture.competition !== "friendly") {
     const table = getTable(next, userClub.leagueId);
     const position = table.findIndex((row) => row.clubId === next.clubId) + 1;
     const opponent = getClub(next, userFixture.homeClubId === next.clubId ? userFixture.awayClubId : userFixture.homeClubId);
@@ -11633,7 +11806,7 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
     next.lastReport = { fixtureId: userFixture.id, result: `${userGoals}–${opponentGoals}`, headline, notes: reportNotes };
     next.news.unshift({ id: `owner-match-${next.season}-${next.round}-${userFixture.id}`, date: dateLabel(userFixture.date), headline, body: `${manager} managed the match. The club ${resultLabel === "defeat" ? "lost" : resultLabel === "draw" ? "drew" : "won"} ${userGoals}–${opponentGoals} and sit ${position === 1 ? "top" : `in ${position}${position === 2 ? "nd" : position === 3 ? "rd" : "th"} place`}.`, type: "match", source: "Club report", reliability: 100, relatedClubIds: [userClub.id, opponent.id] });
     next.news = next.news.slice(0, 28);
-  } else {
+  } else if (!userFixture) {
     next.lastReport = null;
   }
   } else {
@@ -11705,7 +11878,7 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
       next.news.unshift({ id: `suspension-served-${next.season}-${next.round}-${player.id}`, date: dateLabel(servedFixture?.date ?? getCalendarDate(next)), headline: `${player.name} returns from suspension`, body: `${player.name} has served the suspension and is available for selection again.`, type: "match" });
     }
   }
-  if (!cupMatchday && next.round === 23) simulateAIWinterTransferWindow(next);
+  if (!cupMatchday && !friendlyMatchday && next.round === 23) simulateAIWinterTransferWindow(next);
   next.calendarDate = userFixture?.date ?? fixtures[0]?.date ?? next.calendarDate;
   maybeGenerateIncomingTransferBid(next, next.calendarDate, simulationSeed);
   if (domesticCupMatchday && cupRound !== undefined) {
@@ -11741,7 +11914,7 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
       });
     }
     advanceContinentalRound(next, cupRound);
-  } else next.round += 1;
+  } else if (!friendlyMatchday) next.round += 1;
   settleDuePlayerLoans(next);
   next.activeMatch = null;
   addManagedParentLoanReports(next);

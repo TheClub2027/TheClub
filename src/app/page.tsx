@@ -188,6 +188,10 @@ import {
   getInternationalTables,
   advanceToNextCalendarEvent,
   advanceCareerCalendarDay,
+  getPreSeasonPlanInfo,
+  getPreSeasonFriendlyInvitations,
+  schedulePreSeasonFriendly,
+  schedulePreSeasonInvitational,
   endManagerLeaveEarly,
   getSecondHalfDirectiveEffects,
   getMatchPreparation,
@@ -1246,7 +1250,7 @@ function CareerLayout({ career, setCareer, view, setView, session, syncLabel, se
     if (blockForRequiredInboxActions()) return;
     if (seasonEnd) { setCareer(beginNextSeason(career)); return; }
     if (career.ownershipCareer && isMatchday && nextFixture) {
-      const result = playMatchday({ ...career, calendarDate: nextFixture.date }, undefined, undefined, undefined, nextFixture.competition === "national-cup" || nextFixture.competition === "continental-cup" ? { competition: nextFixture.competition, competitionRound: nextFixture.competitionRound ?? 1, competitionName: nextFixture.competitionName } : undefined);
+      const result = playMatchday({ ...career, calendarDate: nextFixture.date }, undefined, undefined, undefined, nextFixture.competition === "friendly" ? { competition: "friendly", date: nextFixture.date } : nextFixture.competition === "national-cup" || nextFixture.competition === "continental-cup" ? { competition: nextFixture.competition, competitionRound: nextFixture.competitionRound ?? 1, competitionName: nextFixture.competitionName } : undefined);
       setCareer(result);
       setCalendarNotice(`${getClub(career).name} played under the first-team manager. The result and board report are recorded.`);
       if (result.lastReport) setPostMatchReport({ career: result, fixtureId: result.lastReport.fixtureId });
@@ -1263,6 +1267,7 @@ function CareerLayout({ career, setCareer, view, setView, session, syncLabel, se
       if (progression.event === "matchday") setView("tactics");
       if (progression.event === "international") setView("international");
       if (progression.event === "inbox") setView("inbox");
+      if (progression.event === "preseason") setView("fixtures");
       return;
     }
     const progression = advanceToNextCalendarEvent(career);
@@ -1278,7 +1283,7 @@ function CareerLayout({ career, setCareer, view, setView, session, syncLabel, se
     if (blockForRequiredInboxActions()) return;
     if ((career.incomingTransferOffers ?? []).some((offer) => offer.status === "Pending" && offer.expiresDate >= currentDate)) { setCalendarNotice("Resolve the urgent transfer bid in the inbox before playing this fixture."); setView("inbox"); return; }
     const beforeIds = new Set(career.news.map((item) => item.id));
-      const result = playMatchday({ ...career, calendarDate: nextFixture.date }, undefined, undefined, undefined, nextFixture.competition === "national-cup" || nextFixture.competition === "continental-cup" ? { competition: nextFixture.competition, competitionRound: nextFixture.competitionRound ?? 1, competitionName: nextFixture.competitionName } : undefined);
+    const result = playMatchday({ ...career, calendarDate: nextFixture.date }, undefined, undefined, undefined, nextFixture.competition === "friendly" ? { competition: "friendly", date: nextFixture.date } : nextFixture.competition === "national-cup" || nextFixture.competition === "continental-cup" ? { competition: nextFixture.competition, competitionRound: nextFixture.competitionRound ?? 1, competitionName: nextFixture.competitionName } : undefined);
     setCareer(result);
     setCalendarNotice("Instant result recorded. Review the score, scorers and match report.");
     if (result.lastReport) setPostMatchReport({ career: result, fixtureId: result.lastReport.fixtureId });
@@ -2824,6 +2829,9 @@ function Tactics({ career, setCareer, isMatchday, onPlayerProfile }: { career: C
 
 function Fixtures({ career, setCareer, onAdvance, seasonEnd, onClubProfile }: { career: Career; setCareer: (career: Career) => void; onAdvance: () => void; seasonEnd: boolean; onClubProfile: (clubId: string) => void }) {
   const [openedMatchId, setOpenedMatchId] = useState<string | null>(null);
+  const [friendlyOpponentId, setFriendlyOpponentId] = useState("");
+  const [tournamentOpponentIds, setTournamentOpponentIds] = useState<[string, string, string]>(["", "", ""]);
+  const [preSeasonNotice, setPreSeasonNotice] = useState("");
   const clubContinent = WORLD_COUNTRIES.find((country) => country.country === getClub(career).country)?.continent ?? "Europe";
   const [selectedContinent, setSelectedContinent] = useState<string>(clubContinent);
   const [selectedCompetitionName, setSelectedCompetitionName] = useState("");
@@ -2834,6 +2842,18 @@ function Fixtures({ career, setCareer, onAdvance, seasonEnd, onClubProfile }: { 
   const openedMatch = openedMatchId ? getCareerFixture(career, openedMatchId) : null;
   const currentFixture = getNextFixture(career);
   const matchday = Boolean(currentFixture && getCalendarDate(career) >= currentFixture.date);
+  const preSeason = getPreSeasonPlanInfo(career);
+  const preSeasonInvitations = getPreSeasonFriendlyInvitations(career);
+  const scheduledFriendlyOpponents = new Set(preSeason.scheduled.map((fixture) => fixture.homeClubId === career.clubId ? fixture.awayClubId : fixture.homeClubId));
+  const friendlyClubOptions = career.clubs
+    .filter((club) => club.id !== career.clubId && !scheduledFriendlyOpponents.has(club.id) && club.country === getClub(career).country)
+    .sort((first, second) => Math.abs(first.reputation - getClub(career).reputation) - Math.abs(second.reputation - getClub(career).reputation) || first.name.localeCompare(second.name))
+    .slice(0, 60);
+  useEffect(() => {
+    setFriendlyOpponentId("");
+    setTournamentOpponentIds(["", "", ""]);
+    setPreSeasonNotice("");
+  }, [career.id, career.season, career.clubId]);
   const cup = career.domesticCup;
   const cupFixtures = (career.domesticCupFixtures ?? []).filter((fixture) => fixture.competitionRound === cup?.round).sort((first, second) => first.id.localeCompare(second.id));
   const continentalCompetitions = career.continentalCompetitions ?? [];
@@ -2843,6 +2863,22 @@ function Fixtures({ career, setCareer, onAdvance, seasonEnd, onClubProfile }: { 
   const continentalFixtures = selectedContinental ? (career.continentalFixtures ?? []).filter((fixture) => fixture.competitionName === selectedContinental.name && fixture.competitionRound === selectedContinental.round).sort((first, second) => first.id.localeCompare(second.id)) : [];
   const continentalQualificationSlots = selectedContinental ? [...new Set(selectedContinental.entrants.map((entrant) => entrant.qualificationSlot))].sort((first, second) => first - second) : [];
   const continentalHistory = [...(career.continentalHistory ?? [])].sort((first, second) => second.season - first.season || first.continent.localeCompare(second.continent) || first.name.localeCompare(second.name));
+  const scheduleFriendly = (opponentId: string) => {
+    if (!opponentId) return;
+    const next = schedulePreSeasonFriendly(career, opponentId);
+    if (next === career) { setPreSeasonNotice("That club is unavailable or the friendly calendar is full."); return; }
+    setCareer(next);
+    setFriendlyOpponentId("");
+    setPreSeasonNotice("Friendly arranged. It has been added to your calendar.");
+  };
+  const scheduleInvitational = () => {
+    if (tournamentOpponentIds.some((id) => !id)) return;
+    const next = schedulePreSeasonInvitational(career, tournamentOpponentIds);
+    if (next === career) { setPreSeasonNotice("Choose three different clubs and leave room for all three tournament matches."); return; }
+    setCareer(next);
+    setTournamentOpponentIds(["", "", ""]);
+    setPreSeasonNotice("The four-club invitational is scheduled across three match dates.");
+  };
   const renderFixture = (fixture: Fixture, cupTie = false) => {
     const isUser = fixture.homeClubId === career.clubId || fixture.awayClubId === career.clubId;
     const isCurrent = currentFixture?.id === fixture.id && !fixture.played;
@@ -2857,6 +2893,18 @@ function Fixtures({ career, setCareer, onAdvance, seasonEnd, onClubProfile }: { 
     return <div key={fixture.id} className={`fixture-row ${isCurrent ? "fixture-current" : ""} ${isUser ? "fixture-user" : ""}`}><div className="fixture-round"><small>{roundLabel}</small><strong>{String(cupTie ? fixture.competitionRound : fixture.round).padStart(2, "0")}</strong></div><div className="fixture-date">{pageDate(fixture.date)}</div><div className="fixture-home"><strong>{homeName}</strong><ClubCrest club={home} size="small" /></div><div className="fixture-score">{score}</div><div className="fixture-away"><ClubCrest club={away} size="small" /><strong>{awayName}</strong></div><div className="fixture-status">{fixture.played ? <button type="button" className="fixture-report-button" onClick={() => setOpenedMatchId(fixture.id)}>MATCH REPORT</button> : isCurrent ? <span className="up-next-label">UP NEXT</span> : <span className="scheduled-label">SCHEDULED</span>}</div></div>;
   };
   return <><SectionHeading kicker={league.name.toUpperCase() + " · " + (2026 + career.season - 1) + "/" + String(2027 + career.season - 1).slice(-2)} title="Fixtures & results" detail="League weeks, the all-division National Challenge Cup, English Knockout Cup, Regional Counties Shield and three European nights share the season calendar." action={<button className="button button-primary" onClick={onAdvance}>{career.unemployed ? "Advance world" : seasonEnd ? "Begin next season" : matchday ? currentFixture?.competition === "national-cup" ? "National Cup Match" : currentFixture?.competition === "continental-cup" ? `${currentFixture.competitionName ?? "Cup"} Match` : "Match Day" : "Advance one day"}{matchday && !career.unemployed ? <Flag size={15} /> : <Clock3 size={15} />}</button>} />
+    {(preSeason.open || preSeason.count > 0) && <section className="panel preseason-planner" aria-labelledby="preseason-title">
+      <div className="preseason-planner-heading"><div><p className="eyebrow">PRE-SEASON · MATCH PREPARATION</p><h2 id="preseason-title">Friendly fixtures</h2><p>{preSeason.open ? `Arrange two to five warm-up matches before the league opener on ${preSeason.openerDate ? pageDate(preSeason.openerDate) : "the scheduled date"}. Friendly results do not count in the league.` : "Your pre-season fixtures and results are kept here for the season record."}</p></div><div className="preseason-count"><strong>{preSeason.count}<small> / {preSeason.maximum}</small></strong><span>{preSeason.count < preSeason.minimum ? `${preSeason.minimum - preSeason.count} more needed` : "matches arranged"}</span></div></div>
+      {preSeason.open && <>
+        {preSeason.daysToOpener !== null && <div className={`preseason-deadline ${preSeason.daysToOpener <= 14 && preSeason.count < preSeason.minimum ? "is-urgent" : ""}`}><CalendarDays size={15} /><span>{preSeason.daysToOpener} days until the league opener</span><strong>{preSeason.count >= preSeason.minimum ? "READY TO ADVANCE" : `MINIMUM ${preSeason.minimum} MATCHES`}</strong></div>}
+        {preSeasonInvitations.length > 0 && <div className="preseason-invitations"><div className="preseason-subheading"><strong>Club invitations</strong><span>Accept a showcase or regional warm-up</span></div><div className="preseason-invitation-grid">{preSeasonInvitations.map((invitation) => <article key={invitation.club.id}><span>{invitation.type.toUpperCase()}</span><strong>{getReadableClubLabel(career, invitation.club.id, invitation.club.name)}</strong><small>{invitation.club.leagueId === getClub(career).leagueId ? "Same division" : "Different level"} · {invitation.club.country}</small><button type="button" className="button button-secondary button-small" disabled={preSeason.count >= preSeason.maximum} onClick={() => scheduleFriendly(invitation.club.id)}>Accept invitation</button></article>)}</div></div>}
+        <div className="preseason-arrange-grid"><div className="preseason-arrange-card"><div><strong>Arrange a friendly</strong><small>Choose a club for a single warm-up fixture.</small></div><div className="preseason-form-row"><select className="field-select" aria-label="Choose friendly opponent" value={friendlyOpponentId} onChange={(event) => setFriendlyOpponentId(event.target.value)}><option value="">Choose a club…</option>{friendlyClubOptions.map((club) => <option value={club.id} key={club.id}>{getReadableClubLabel(career, club.id, club.name)} · {club.leagueId}</option>)}</select><button type="button" className="button button-primary button-small" disabled={!friendlyOpponentId || preSeason.count >= preSeason.maximum} onClick={() => scheduleFriendly(friendlyOpponentId)}>Arrange</button></div></div>
+          <div className="preseason-arrange-card"><div><strong>Stage a four-club invitational</strong><small>Three matches for your club across three dates.</small></div><div className="preseason-tournament-selects">{tournamentOpponentIds.map((selectedId, index) => { const available = friendlyClubOptions.filter((club) => !tournamentOpponentIds.some((otherId, otherIndex) => otherIndex !== index && otherId === club.id)); return <select className="field-select" aria-label={`Choose invitational club ${index + 1}`} value={selectedId} key={index} onChange={(event) => setTournamentOpponentIds((current) => current.map((id, itemIndex) => itemIndex === index ? event.target.value : id) as [string, string, string])}><option value="">Club {index + 1}…</option>{available.map((club) => <option value={club.id} key={club.id}>{getReadableClubLabel(career, club.id, club.name)}</option>)}</select>; })}</div><button type="button" className="button button-secondary button-small" disabled={tournamentOpponentIds.some((id) => !id) || preSeason.count + 3 > preSeason.maximum} onClick={scheduleInvitational}>Schedule invitational</button></div>
+        </div>
+      </>}
+      {preSeasonNotice && <p className="preseason-notice" role="status">{preSeasonNotice}</p>}
+      {preSeason.scheduled.length > 0 ? <div className="preseason-scheduled-list"><div className="preseason-subheading"><strong>Scheduled matches</strong><span>{preSeason.scheduled.filter((fixture) => fixture.played).length} played</span></div>{preSeason.scheduled.map((fixture) => { const opponentId = fixture.homeClubId === career.clubId ? fixture.awayClubId : fixture.homeClubId; const opponent = getClub(career, opponentId); const score = fixture.played ? fixture.homeClubId === career.clubId ? `${fixture.homeGoals}–${fixture.awayGoals}` : `${fixture.awayGoals}–${fixture.homeGoals}` : "v"; return <div className="preseason-match-row" key={fixture.id}><CalendarDays size={15} /><span className="preseason-match-date">{pageDate(fixture.date)}</span><span className="preseason-match-opponent"><strong>{getReadableClubLabel(career, opponentId, opponent.name)}</strong><small>{fixture.competitionName ?? "Pre-season friendly"}</small></span><b className={fixture.played ? "is-played" : ""}>{score}</b><span className="preseason-match-status">{fixture.played ? "FULL TIME" : "UPCOMING"}</span></div>; })}</div> : <div className="preseason-empty">No fixtures arranged yet. Accept an invitation, choose a club or build a small pre-season tournament.</div>}
+    </section>}
     {cup && <section className="panel domestic-cup-panel"><div className="domestic-cup-heading"><div><p className="eyebrow">NATIONAL KNOCKOUT · {cup.country.toUpperCase()}</p><h2>{cup.name}</h2><span>{cup.cancelled ? "The season was already underway when this save was upgraded. The cup returns next season." : cup.complete ? `${cup.winnerClubId ? getClub(career, cup.winnerClubId).name : "No eligible club"} ${cup.winnerClubId ? "are the cup holders." : "entered the season without a cup opponent."}` : `Round ${cup.round} of ${cup.totalRounds} · ${cupFixtures.length} ties scheduled · ${cup.byeClubIds.length} clubs received a bye.`}</span></div><div className="domestic-cup-mark"><Trophy size={22} /><strong>{cup.cancelled ? "NEXT SEASON" : cup.complete ? "CHAMPIONS" : `${cup.round}/${cup.totalRounds}`}</strong></div></div><div className="fixture-list domestic-cup-fixture-list">{cupFixtures.map((fixture) => renderFixture(fixture, true))}</div></section>}
     {selectedContinental && <section className="panel domestic-cup-panel continental-cup-panel"><div className="domestic-cup-heading"><div><p className="eyebrow">{selectedContinental.scope === "league-cup" ? "ENGLISH KNOCKOUT CUP · CROWN DIVISION & NATIONAL CHAMPIONSHIP" : selectedContinental.scope === "lower-league-cup" ? "REGIONAL COUNTIES SHIELD · REGIONAL DIVISION ONE TO NON-LEAGUE" : "SIX CONFEDERATIONS · CONTINENTAL CLUB FOOTBALL"}</p><h2>{selectedContinental.name}</h2><span>{selectedContinental.complete ? `${selectedContinental.winnerClubId ? getClub(career, selectedContinental.winnerClubId).name : "Competition"} are champions.` : `${CONTINENTAL_STAGE_NAMES[selectedContinental.round - 1]} · ${selectedContinental.entrants.length} qualified clubs · results feed the permanent record book.`}</span></div><label className="continental-confederation-picker"><span>TOURNAMENT</span><select className="compact-select" aria-label="Choose a cup competition" value={`${selectedContinental.continent}|${selectedContinental.name}`} onChange={(event) => { const [continent, name] = event.target.value.split("|"); setSelectedContinent(continent); setSelectedCompetitionName(name); }}>{continentalCompetitions.map((competition) => <option key={`${competition.continent}|${competition.name}`} value={`${competition.continent}|${competition.name}`}>{competition.country ?? competition.continent} · {competition.name}</option>)}</select></label><div className="domestic-cup-mark"><Trophy size={22} /><strong>{selectedContinental.complete ? "CHAMPIONS" : `${selectedContinental.round}/${selectedContinental.totalRounds}`}</strong></div></div><div className="fixture-list domestic-cup-fixture-list">{continentalFixtures.map((fixture) => renderFixture(fixture, true))}</div>{selectedContinental.entrants.some((entrant) => entrant.clubId === career.clubId) && <p className="continental-qualified-note">{getClub(career).name} qualified for this season’s {selectedContinental.name}.</p>}<details className="continental-qualification"><summary><span>QUALIFIED CLUB FIELD</span><small>{selectedContinental.entrants.length} clubs · select a club to open its profile</small></summary><div className="continental-qualification-slots">{continentalQualificationSlots.map((slot) => { const entrants = selectedContinental.entrants.filter((entrant) => entrant.qualificationSlot === slot).sort((first, second) => first.seed - second.seed); return <section key={slot}><div className="continental-qualification-slot-heading"><strong>{slot === 1 ? "Champions & first coefficient places" : `Domestic place ${slot}`}</strong><span>{entrants.length} CLUBS</span></div>{entrants.map((entrant) => { const club = getClub(career, entrant.clubId); return <button type="button" key={entrant.clubId} onClick={() => onClubProfile(entrant.clubId)}><span className="continental-qualification-seed">{String(entrant.seed).padStart(2, "0")}</span><ClubCrest club={club} size="small" /><span className="continental-qualification-club"><strong>{getReadableClubLabel(career, entrant.clubId, entrant.clubName)}</strong><small>{entrant.country} · {entrant.qualificationRoute}{entrant.leaguePosition ? ` · ${ordinalLabel(entrant.leaguePosition)}` : ""}</small></span><ChevronRight size={14} /></button>; })}</section>; })}</div></details></section>}
     {continentalHistory.length > 0 && <section className="panel domestic-cup-history-panel"><div className="domestic-cup-heading"><div><p className="eyebrow">PERMANENT RECORD</p><h2>Cup champions</h2><span>Every final remains linked to its match report and its qualified-club field.</span></div><Trophy size={20} /></div><div className="domestic-cup-history-grid">{continentalHistory.slice(0, 12).map((record) => { const final = record.final; const finalFixture = final && record.matches?.find((fixture) => fixture.homeClubId === final.homeClubId && fixture.awayClubId === final.awayClubId && fixture.date === final.date); return <article className="domestic-cup-history-card" key={`${record.continent}-${record.name}-${record.season}`}><span>SEASON {record.season} · {(record.country ?? record.continent).toUpperCase()}</span><strong>{record.winnerClubId ? getClub(career, record.winnerClubId).name : "Final recorded"}</strong><small>{final ? `${getClub(career, final.homeClubId).name} ${final.homeGoals}–${final.awayGoals} ${getClub(career, final.awayClubId).name}${final.homePenalties === undefined ? "" : ` · pens ${final.homePenalties}–${final.awayPenalties}`}` : record.name}</small><button type="button" className="fixture-report-button" disabled={!finalFixture} onClick={() => finalFixture && setOpenedMatchId(finalFixture.id)}>FINAL REPORT</button></article>; })}</div></section>}

@@ -17935,3 +17935,60 @@ body { background: #07111e; }
     background-attachment: scroll !important;
   }
 }
+
+.preseason-planner { margin: 0 0 18px; padding: 20px; border-color: rgba(192, 164, 77, .38); background: linear-gradient(135deg, rgba(22, 39, 52, .96), rgba(12, 24, 34, .96)); }
+.preseason-planner-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
+.preseason-planner-heading h2 { margin: 2px 0 5px; color: #f3f5f4; font-size: clamp(20px, 2vw, 27px); }
+.preseason-planner-heading p:not(.eyebrow) { margin: 0; color: #b8c6d0; line-height: 1.5; }
+.preseason-count { min-width: 135px; padding: 12px 15px; border: 1px solid #675b32; border-radius: 12px; background: rgba(205, 171, 61, .12); text-align: center; }
+.preseason-count strong { display: block; color: #ffdb72; font-size: 25px; }
+.preseason-count strong small { color: #c6b36f; font-size: 15px; }
+.preseason-count span { color: #d5dce0; font-size: 12px; }
+.preseason-deadline { display: flex; align-items: center; gap: 9px; margin: 16px 0; padding: 10px 12px; border: 1px solid #344b58; border-radius: 9px; background: #101e2b; color: #c7d2d8; }
+.preseason-deadline svg { color: #e7c65b; }
+.preseason-deadline strong { margin-left: auto; color: #d6e98f; font-size: 11px; letter-spacing: .08em; }
+.preseason-deadline.is-urgent { border-color: #a45a4f; background: rgba(120, 45, 41, .18); }
+.preseason-deadline.is-urgent strong { color: #ffc3a8; }
+.preseason-subheading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 14px 0 8px; }
+.preseason-subheading strong { color: #f0f3f4; font-size: 14px; }
+.preseason-subheading span { color: #94aab9; font-size: 12px; }
+.preseason-invitation-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.preseason-invitation-grid article, .preseason-arrange-card { display: grid; gap: 8px; min-width: 0; padding: 13px; border: 1px solid #304454; border-radius: 10px; background: rgba(10, 22, 32, .76); }
+.preseason-invitation-grid article > span { color: #e6c75f; font-size: 10px; font-weight: 700; letter-spacing: .1em; }
+.preseason-invitation-grid article > strong, .preseason-arrange-card strong { color: #f0f3f4; font-size: 14px; }
+.preseason-invitation-grid article > small, .preseason-arrange-card small { color: #a9bbc6; font-size: 12px; line-height: 1.4; }
+.preseason-invitation-grid article .button { justify-self: start; margin-top: 3px; }
+.preseason-arrange-grid { display: grid; grid-template-columns: 1fr 1.2fr; gap: 11px; margin-top: 12px; }
+.preseason-form-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; align-items: center; }
+.preseason-tournament-selects { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 7px; }
+.preseason-form-row .field-select, .preseason-tournament-selects .field-select { min-width: 0; max-width: 100%; }
+.preseason-notice { margin: 10px 0 0; color: #d8e89a; font-size: 13px; }
+.preseason-scheduled-list { margin-top: 15px; }
+.preseason-match-row { display: grid; grid-template-columns: 20px 100px minmax(0,1fr) 56px 82px; align-items: center; gap: 10px; padding: 10px 8px; border-top: 1px solid rgba(138, 162, 177, .2); color: #a9bbc6; }
+.preseason-match-row > svg { color: #d4b94f; }
+.preseason-match-date { color: #c0ccd3; font-size: 12px; }
+.preseason-match-opponent { display: grid; gap: 2px; min-width: 0; }
+.preseason-match-opponent strong { overflow: hidden; color: #f0f3f4; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.preseason-match-opponent small { overflow: hidden; color: #91a7b5; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.preseason-match-row > b { color: #dce2e4; text-align: center; }
+.preseason-match-row > b.is-played { color: #e8cf71; }
+.preseason-match-status { color: #91a7b5; font-size: 9px; letter-spacing: .08em; text-align: right; }
+.preseason-empty { margin-top: 12px; padding: 13px; border: 1px dashed #3a5362; border-radius: 9px; color: #a8bbc5; font-size: 13px; }
+
+@media (max-width: 900px) {
+  .preseason-arrange-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .preseason-planner { padding: 14px; }
+  .preseason-planner-heading { gap: 10px; }
+  .preseason-count { min-width: 96px; padding: 9px; }
+  .preseason-invitation-grid { grid-template-columns: 1fr; }
+  .preseason-tournament-selects { grid-template-columns: 1fr; }
+  .preseason-deadline { flex-wrap: wrap; }
+  .preseason-deadline strong { width: 100%; margin-left: 24px; }
+  .preseason-match-row { grid-template-columns: 18px 1fr 48px; gap: 6px; }
+  .preseason-match-date { grid-column: 2; }
+  .preseason-match-opponent { grid-column: 1 / 3; grid-row: 2; padding-left: 24px; }
+  .preseason-match-row > b { grid-column: 3; grid-row: 1 / 3; }
+  .preseason-match-status { grid-column: 2 / 4; grid-row: 3; text-align: left; }
+}
