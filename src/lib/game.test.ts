@@ -3496,6 +3496,42 @@ test("a successful carry challenge creates a deterministic tackle and continuous
   assert.equal(resolveCarryChallenge({ ...settings, seed, nearestDefenderDistance: 31 }), null, "a distant defender does not teleport into a tackle");
 });
 
+test("a generated high-press match can win a carry and transition with the ball", () => {
+  const career = createCareer("Generated tackle probe", "EMT");
+  const fixture = career.fixtures.find((item) => item.round === career.round && [item.homeClubId, item.awayClubId].includes(career.clubId))!;
+  const opponentId = fixture.homeClubId === career.clubId ? fixture.awayClubId : fixture.homeClubId;
+  const opponent = career.clubs.find((club) => club.id === opponentId)!;
+  opponent.dna!.tacticalIdentity = "High press";
+  opponent.dna!.styleAdaptation = { Possession: 0, "High press": 100, "Counter attack": 0 };
+  opponent.staff!.find((staff) => staff.role === "First-Team Manager")!.ability = 95;
+  opponent.aiTactics!.style = "High press";
+  opponent.aiTactics!.formation = "4-2-3-1";
+  opponent.aiTactics!.tacticalPhasePlan = { onBall: "Quick combinations", transition: "Counter-press", offBall: "High press" };
+  opponent.aiTactics!.pressingIntensity = 100;
+  opponent.aiTactics!.defensiveLine = 82;
+  opponent.aiTactics!.defensiveCompactness = 55;
+  career.style = "Possession";
+  career.tacticalPhasePlan = { onBall: "Overload the flanks", transition: "Counter-attack", offBall: "Mid block" };
+  career.individualInstructions = Object.fromEntries(career.players
+    .filter((player) => player.clubId === career.clubId && player.position !== "GK")
+    .map((player) => [player.id, { instruction: "Stay wider" as const, familiarity: 100 }]));
+
+  const live = advanceManagedMatch(startManagedMatch(career, { substitutions: [], secondHalfDirective: "Balanced" }, 2));
+  const actions = live.activeMatch?.playSequence ?? [];
+  const tackleIndex = actions.findIndex((action) => action.description.includes("drives into a challenge"));
+  assert.ok(tackleIndex >= 0, "the seeded, wide-carrying attack encounters the opponent's high press");
+  const challengedCarry = actions[tackleIndex];
+  const counterCarry = actions[tackleIndex + 1];
+  assert.ok(counterCarry, "the successful tackle is followed by the new carrier's transition");
+  assert.equal(challengedCarry.clubId, career.clubId);
+  assert.equal(challengedCarry.targetPlayerId, counterCarry.playerId, "the named tackler wins possession");
+  assert.equal(counterCarry.clubId, opponentId);
+  assert.equal(counterCarry.minute, challengedCarry.minute);
+  assert.equal(counterCarry.x, challengedCarry.targetX, "the defender controls the ball at the tackle contact point");
+  assert.equal(counterCarry.y, challengedCarry.targetY, "the turnover keeps the same pitch lane");
+  assert.ok(counterCarry.targetX !== counterCarry.x || counterCarry.targetY !== counterCarry.y, "the defender carries away instead of the ball remaining loose");
+});
+
 test("a forward run beyond the defensive line creates an offside stoppage and indirect free kick", () => {
   const career = createCareer("Offside run check", "ASH118");
   career.style = "Counter attack";

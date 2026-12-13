@@ -2,7 +2,7 @@
 
 The generated match engine now routes successful close challenges through one deterministic resolver that builds both the challenged carry and the defending player's counter-carry. Its regression confirms repeated seeds produce the same turnover, the ball changes sides at the contact point, the counter-carry moves toward goal, and distant defenders cannot teleport into a tackle. The renderer regression also confirms the named tackler closes to the contact point and controls the ball before carrying away.
 
-Verification: the deterministic event-construction regression passed, the focused renderer suite passed (**18/18**), `pnpm typecheck` passed, and CRLF-aware `git diff --check` passed. A full generated match segment did not finish within the practical seed-search window, so a career-seeded match showing this branch and broader realism calibration remain open. The selected Floodlit Ground background and prior website changes are recorded in the entries below.
+Verification: deterministic action construction passed; a full seeded 15-minute generated match passed with a high press winning the ball from a wide carry and transitioning immediately; the focused renderer suite passed (**18/18**); `pnpm typecheck` and CRLF-aware `git diff --check` passed. The synthetic renderer regression and generated-match regression are separate checks; a browser replay of the exact generated event, broader realism calibration, and desktop/mobile visual review remain open. The selected Floodlit Ground background and prior website changes are recorded in the entries below.
 
 ## 13 December continuation — selected Floodlit Ground and opponent player evidence
 
@@ -14,7 +14,7 @@ Verification: `pnpm run typecheck` and isolated production `pnpm run build` usin
 
 Generated live play now allows a nearby defender to win a clean tackle during a carry. The outcome depends on the defending team's off-ball block, transition plan and press intensity, both players' defensive/control attributes, distance to the carrier and nearby cover. A successful challenge ends the dribble at contact, transfers possession to the defender and adds a continuous counter-carry. Challenge outcomes use a stable seed so they do not consume random draws for later shots, cards or fixtures.
 
-Verification: tactical chance regression, the fixed-step match movement suite, `pnpm typecheck`, isolated production build, and the saved half-time match/save-load regression passed. The career seed used by the long regression contained no carry actions, so that run did not observe the tackle branch firing. A seeded end-to-end challenge example, broader match realism calibration and hosted desktop/mobile acceptance remain open.
+Verification: tactical chance regression, the fixed-step match movement suite, `pnpm typecheck`, isolated production build, and the saved half-time match/save-load regression passed. The career seed used by the long regression contained no carry actions, so that run did not observe the tackle branch firing. A dedicated seeded full-segment regression now observes the challenge branch firing and verifies the defender takes possession in the generated action sequence. Broader match realism calibration and hosted desktop/mobile acceptance remain open.
 
 ## 13 December continuation — rendered carry challenges
 
