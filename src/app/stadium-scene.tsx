@@ -12,7 +12,7 @@ import type { FacilitySiteFootprint, StadiumFacilityKey, StadiumLandSide } from 
 import type { Draft } from "./stadium-architect";
 import { addStadiumContext } from "./stadium-context";
 import type { LiveMatchAction, TacticalPhasePlan } from "@/lib/game";
-import { getBroadcastCrowdReaction, getBroadcastFacingAngle, getBroadcastPlayerPose, getStadiumBroadcastFrame } from "@/lib/stadium-broadcast";
+import { getBroadcastCrowdReaction, getBroadcastFacingAngle, getBroadcastPlayerPose, getBroadcastRefereeTarget, getStadiumBroadcastFrame, stepBroadcastOfficial } from "@/lib/stadium-broadcast";
 import { LIVE_MATCH_ACTION_SECONDS, LIVE_MATCH_SEQUENCE_SECONDS, LIVE_SIMULATION_STEP_SECONDS, createLiveSimulationState, getLiveSimulationFrameDelta, interpolateLiveSimulation, resumeLiveSimulationPlaybackClock, stepLiveSimulation } from "@/lib/live-match-simulation";
 import type { LiveSimulationPlaybackClock, LiveSimulationPlayer, LiveSimulationState } from "@/lib/live-match-simulation";
 
@@ -3129,19 +3129,14 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           const directionZ = movementLength > 0.45 ? movementZ / movementLength : 0;
           const breakMode = matchPlayingRef.current ? null : matchBreakRef.current;
           if (official.kind === "referee" && !breakMode && action && now >= nextRefereeTrackAt) {
-            // The referee uses a broad diagonal support lane and lets play
-            // travel ahead. Long updates and a restrained offset keep the
-            // official from appearing to dribble alongside the ball.
             const restart = action.type === "corner" || action.type === "throw-in" || action.type === "free-kick";
-            // Officials work a diagonal running line across the play. Keeping
-            // them slightly wider and behind the action avoids the old visual
-            // of a referee shadowing the ball carrier step-for-step.
-            const trailingDistance = restart ? 8 : 12;
-            const lateralDistance = restart ? 9 : 14;
-            refereeTrackPoint = {
-              x: THREE.MathUtils.clamp(ballTarget.x - directionX * trailingDistance - directionZ * lateralDistance, -46, 46),
-              z: THREE.MathUtils.clamp(ballTarget.z - directionZ * trailingDistance + directionX * lateralDistance, -27, 27),
-            };
+            refereeTrackPoint = getBroadcastRefereeTarget({
+              ball: { x: ballTarget.x, z: ballTarget.z },
+              movement: { x: movementX, z: movementZ },
+              fallbackAttackDirection: playTeam?.attacksRight === false ? -1 : 1,
+              current: refereeTrackPoint,
+              restart,
+            });
             nextRefereeTrackAt = now + 1_100;
           }
           const targetX = official.kind === "referee"
@@ -3153,16 +3148,13 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           const previousX = official.group.position.x;
           const previousZ = official.group.position.z;
           if (official.kind === "referee") {
-            // Use a plausible running speed instead of an exponential lerp:
-            // exponential tracking accelerated the referee whenever the ball
-            // moved away and made the official look magnetically attached to it.
-            const dx = targetX - previousX;
-            const dz = targetZ - previousZ;
-            const distance = Math.hypot(dx, dz);
-            const maxTravel = 5.8 * Math.min(frameDelta, 0.05);
-            const step = distance > 0 ? Math.min(distance, maxTravel) / distance : 0;
-            official.group.position.x = previousX + dx * step;
-            official.group.position.z = previousZ + dz * step;
+            const nextPosition = stepBroadcastOfficial(
+              { x: previousX, z: previousZ },
+              { x: targetX, z: targetZ },
+              frameDelta,
+            );
+            official.group.position.x = nextPosition.x;
+            official.group.position.z = nextPosition.z;
           } else {
             official.group.position.x = THREE.MathUtils.lerp(previousX, targetX, 0.12);
             official.group.position.z = THREE.MathUtils.lerp(previousZ, targetZ, 0.12);
