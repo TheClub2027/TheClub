@@ -3923,9 +3923,6 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
       <linearGradient id={id + "-fade"} x1="0" y1="0" x2="0" y2="1"><stop stopColor={color} stopOpacity=".08" /><stop offset=".56" stopColor={trim} stopOpacity=".12" /><stop offset="1" stopColor={trim} stopOpacity=".9" /></linearGradient>
       <pattern id={id + "-diamond-weave"} width="18" height="18" patternUnits="userSpaceOnUse"><path d="M9 0 18 9 9 18 0 9Z" fill="none" stroke={patternColor} strokeWidth="1.2" opacity=".72" /><path d="M9 4 14 9 9 14 4 9Z" fill="none" stroke={patternColor} strokeWidth=".7" opacity=".5" /></pattern>
       <linearGradient id={id + "-socks-shade"} x1="0" y1="0" x2="1" y2="0"><stop stopColor="#111b25" stopOpacity=".42" /><stop offset=".24" stopColor={socksColor} /><stop offset=".72" stopColor={socksColor} /><stop offset="1" stopColor="#0b1420" stopOpacity=".4" /></linearGradient>
-      <mask id={`${id}-shirt-alpha-mask`} maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="0" y="0" width="200" height={shirtHeight} style={{ maskType: "alpha" }}>
-        <image href={source} x="0" y="0" width="200" height={shirtHeight} preserveAspectRatio="none" />
-      </mask>
       <clipPath id={`${id}-shirt-cut`} clipPathUnits="userSpaceOnUse"><path d="M100 7 C88 7 79 12 71 22 L27 43 C18 48 12 64 8 80 L5 92 28 98 44 82 46 204 Q100 213 154 204 L156 82 172 98 195 92 192 80 C188 64 182 48 173 43 L129 22 C121 12 112 7 100 7 Z" /></clipPath>
       <clipPath id={`${id}-shirt-pattern-zone`} clipPathUnits="userSpaceOnUse"><path d="M100 31 C89 31 82 35 74 42 L62 52 C58 56 57 62 57 69 L59 187 Q100 194 141 187 L143 69 C143 62 142 56 138 52 L126 42 C118 35 111 31 100 31 Z" /></clipPath>
     </defs>
@@ -3947,11 +3944,11 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
       <path d="M67 329v10m4-9v11m12-12v10m30-10v10m5-10v10m13-11v10" fill="none" stroke="#ffffff" strokeOpacity=".22" strokeWidth=".8" />
     </g>
     </g>}
-    <g clipPath={`url(#${id}-shirt-cut)`} mask={`url(#${id}-shirt-alpha-mask)`}>
+    <g clipPath={`url(#${id}-shirt-cut)`}>
     <path d="M100 5 C87 5 78 11 70 21 L25 42 C14 47 8 64 4 81 L1 94 27 101 43 84 44 207 Q100 218 156 207 L157 84 173 101 199 94 196 81 C192 64 186 47 175 42 L130 21 C122 11 113 5 100 5 Z" fill={cleanColor} />
     <g clipPath={`url(#${id}-shirt-cut)`}><image href={source} x="0" y="0" width="200" height={shirtHeight} preserveAspectRatio="none" opacity=".36" /></g>
     <g clipPath={`url(#${id}-shirt-cut)`}>
-      <g clipPath={`url(#${id}-shirt-pattern-zone)`} mask={`url(#${id}-shirt-alpha-mask)`} opacity=".78">{patternOverlay}</g>
+      <g clipPath={`url(#${id}-shirt-pattern-zone)`} opacity=".78">{patternOverlay}</g>
       <g fill="none" stroke="#ffffff" strokeLinecap="round" strokeLinejoin="round">
         <path d="M57 63q-8 54-6 137m92-137q8 54 6 137M53 207q47 8 94 0" strokeOpacity=".22" strokeWidth="1" />
         <path d="M43 52q8 8 14 19m100-19q-8 8-14 19M47 213q53 9 106 0" strokeOpacity=".24" strokeWidth=".8" strokeDasharray="1 2" />
