@@ -3,7 +3,7 @@
 
 The Live Match League tab now places the current provisional table and the rest of the round's fixtures in one scrollable, compact broadcast panel. Each other fixture shows kick-off/live/half-time/full-time status, both clubs and its current score; it uses the existing synchronized matchday fixture results, leaving the pitch-side LiveWire and bottom score rail intact. Mobile inherits the same list inside its existing match-information drawer.
 
-Verification: `pnpm typecheck` and `pnpm build` passed. The local development server started on port 3001, but the connected browser could not reach the local port, so desktop/mobile screenshot review and hosted preview verification remain outstanding. Do not mark playable acceptance complete until a deployed preview is checked.
+Verification: `pnpm typecheck` and `pnpm build` passed. Commit `f4a1049` is deployed in the [READY preview](https://the-club-jy8zdmdnk-the-club5.vercel.app/). The deployed site and new-career flow were reviewed on a phone-sized viewport. A fresh test career confirmed that Advance one day is blocked while two contract decisions are unresolved. The live League tab itself still needs desktop and mobile screenshot review after the test career reaches matchday; playable acceptance remains open.
 
 ## 12 December continuation — matchday simulation performance
 
