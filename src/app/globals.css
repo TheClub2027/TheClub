@@ -17744,7 +17744,7 @@ body { background: #07111e; }
 .app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) {
   background-color: #09131d;
   background-image:
-    linear-gradient(180deg, rgba(7, 15, 23, .90), rgba(7, 15, 23, .96) 72%),
+    linear-gradient(180deg, rgba(7, 15, 23, .66), rgba(7, 15, 23, .82) 72%),
     url("/kits/floodlit-stadium.webp");
   background-position: center top;
   background-size: cover;
