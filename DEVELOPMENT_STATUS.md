@@ -1,8 +1,38 @@
+## 13 December continuation — live shot rebounds
+
+Saved shots can now be cleanly gathered or parried into the penalty area. A parry creates a seeded deflection point, names the nearest eligible outfield player, animates the goalkeeper and rebounder toward the ball, and transfers control to the first player on the rebound. If the defending team wins it, the attacking passage stops and the opponent continues from the recovery touch. The opposite goalkeeper no longer reacts to a shot at the other end.
+
+Verification: the combined fixed-step simulation and stadium broadcast suites passed (**42 passed, 0 failed**); the seeded saved-match/save-load regression passed with the rebound continuation assertion (**1 passed, 0 failed**); `pnpm typecheck` and CRLF-aware `git diff --check` passed. Full event/result causality, keeper decision variety, shot trajectory calibration, and desktop/mobile visual acceptance remain open.
+
+## 13 December continuation — referee support lane
+
+The match official now chooses the nearer of two diagonal support lanes behind the ball, so play switching direction does not pull the referee across the carrier's path. Dead-ball positions bring the official closer without standing on the kicker. Referee movement is capped at 4.8 metres per second and remains inside the pitch envelope.
+
+Verification: `pnpm exec tsx --test src/lib/stadium-broadcast.test.ts` — 23 passed, 0 failed, including open-play/restart distance, corner clearance and frame-speed checks; `pnpm typecheck` passed; CRLF-aware `git diff --check` passed. Full visual review of a match and the broader player-event/result engine remain open.
+
+## 13 December continuation — ball-side foul contacts
+
+Foul events now select nearby attackers and defenders around the anticipated ball-side duel and place the event between those players. The free-kick restart uses the same recorded contact point, replacing the old unrelated player/location pairing. The pitch-side resolver mirrors correctly for either attack direction. The generated high-press match regression now checks both a tackle-to-counter transition and that a foul's awarded restart returns to the incident location.
+
+Verification: the mirrored ball-side contact test passed; the seeded full-passage match test passed and confirmed the foul/free-kick coordinates correspond; `pnpm typecheck` passed. The renderer's full generated-event replay, broader realism calibration, and match-view visual review remain open. The selected Floodlit Ground background and prior website changes are recorded in the entries below.
+
 ## 13 December continuation — selected Floodlit Ground and opponent player evidence
 
 Applied the selected Floodlit Ground image across the game background with subdued overlays behind content. The overview next-opponent report now lists up to three players with recent goal contributions and opens their restricted scouting profile when selected.
 
 Verification: `pnpm run typecheck` and isolated production `pnpm run build` using `.nxt-review-build-20261213` passed. Hosted desktop and mobile visual acceptance and focused regression coverage remain open.
+
+## 13 December continuation — live carry challenges
+
+Generated live play now allows a nearby defender to win a clean tackle during a carry. The outcome depends on the defending team's off-ball block, transition plan and press intensity, both players' defensive/control attributes, distance to the carrier and nearby cover. A successful challenge ends the dribble at contact, transfers possession to the defender and adds a continuous counter-carry. Challenge outcomes use a stable seed so they do not consume random draws for later shots, cards or fixtures.
+
+Verification: tactical chance regression, the fixed-step match movement suite, `pnpm typecheck`, isolated production build, and the saved half-time match/save-load regression passed. The later dedicated seeded full-segment regression now observes the challenge branch firing and verifies the defender takes possession in the generated action sequence. Broader match realism calibration and hosted desktop/mobile acceptance remain open.
+
+## 13 December continuation — rendered carry challenges
+
+The live renderer now sends the named defender toward the challenge point during a successful tackle sequence and lets that defender step through the shared defensive-line constraint. At contact the ball is controlled at the defender's feet, then remains with them through the following counter-carry.
+
+Verification: the focused fixed-step movement suite passed (**18 passed, 0 failed**), including a full challenged-carry, possession change and counter-carry handoff with the ball on the defender's feet. `pnpm typecheck` and isolated production `pnpm build` passed. A generated seeded career action still needs to demonstrate the tackle branch; broader match calibration and hosted desktop/mobile review remain open.
 
 # The Club — Development Status
 ## 13 December continuation — player links and desktop/mobile readability

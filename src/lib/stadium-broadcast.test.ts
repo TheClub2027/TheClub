@@ -1,6 +1,45 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getBroadcastActionContact, getBroadcastCrowdReaction, getBroadcastFacingAngle, getBroadcastPlayerMotion, getBroadcastPlayerPose, getStadiumBroadcastFrame } from "./stadium-broadcast";
+import { getBroadcastActionContact, getBroadcastCrowdReaction, getBroadcastFacingAngle, getBroadcastPlayerMotion, getBroadcastPlayerPose, getBroadcastRefereeTarget, getStadiumBroadcastFrame, stepBroadcastOfficial } from "./stadium-broadcast";
+
+test("the referee holds a stable diagonal support lane away from the ball", () => {
+  const target = getBroadcastRefereeTarget({
+    ball: { x: 16, z: 4 },
+    movement: { x: 1, z: 0 },
+    fallbackAttackDirection: 1,
+    current: { x: -14, z: -4 },
+  });
+  const restartTarget = getBroadcastRefereeTarget({
+    ball: { x: 16, z: 4 },
+    movement: { x: 0, z: 0 },
+    fallbackAttackDirection: 1,
+    current: target,
+    restart: true,
+  });
+  const distance = (point: { x: number; z: number }, ball: { x: number; z: number }) => Math.hypot(point.x - ball.x, point.z - ball.z);
+
+  assert.ok(distance(target, { x: 16, z: 4 }) >= 14, "open play keeps the referee several metres outside the immediate duel");
+  assert.ok(distance(restartTarget, { x: 16, z: 4 }) >= 8, "the referee can approach a restart without standing over the ball");
+  assert.ok(Math.abs(target.x) <= 43 && Math.abs(target.z) <= 23.5, "the support lane remains inside the touchlines and goal-line envelope");
+
+  const byTheCorner = getBroadcastRefereeTarget({
+    ball: { x: 50, z: 30 },
+    movement: { x: 0.8, z: 0.6 },
+    fallbackAttackDirection: 1,
+    current: target,
+  });
+  assert.ok(distance(byTheCorner, { x: 50, z: 30 }) > 8, "the official stays clear of the ball at a pitch corner");
+});
+
+test("referee movement is capped at a steady running speed", () => {
+  const current = { x: -14, z: -4 };
+  const target = { x: 10, z: 8 };
+  const next = stepBroadcastOfficial(current, target, 1 / 60);
+  const travelled = Math.hypot(next.x - current.x, next.z - current.z);
+
+  assert.ok(Math.abs(travelled - 4.8 / 60) < 0.00001, "a frame advances at no more than 4.8 metres per second");
+  assert.notDeepEqual(next, target, "a distant ball-side target cannot pull the referee across the pitch in one frame");
+});
 
 test("match crowd response follows goals, shots and set-piece highlights", () => {
   assert.equal(getBroadcastCrowdReaction("pass", undefined, 0.9), 0, "routine passes do not trigger a crowd surge");
@@ -291,14 +330,16 @@ test("each on-ball instruction changes support movement in the live view", () =>
 
 test("the defending goalkeeper reads the shot path and moves across the goalmouth", () => {
   const keeper = { id: "away-keeper", clubId: "away", position: "GK" as const, attacksRight: false, baseX: 43, baseZ: 0, phase: 0.5 };
-  const shot = { clubId: "home", playerId: "striker", type: "shot" as const, x: 83, y: 32, targetX: 97, targetY: 28 };
+  const shot = { clubId: "home", playerId: "striker", goalkeeperId: keeper.id, type: "shot" as const, x: 83, y: 32, targetX: 97, targetY: 28 };
   const pass = { ...shot, type: "pass" as const, targetPlayerId: "receiver" };
   const shotResponse = getBroadcastPlayerMotion(keeper, shot, 0.72);
   const openPlayResponse = getBroadcastPlayerMotion(keeper, pass, 0.72);
+  const distantKeeper = getBroadcastPlayerMotion({ ...keeper, id: "home-keeper", clubId: "home", attacksRight: true, baseX: -43 }, shot, 0.72);
 
   assert.ok(shotResponse.x > 47, "the keeper closes the angle instead of staying eight metres off the goal line");
   assert.ok(shotResponse.z < -3, "the keeper anticipates the ball crossing toward the near side of the goal");
   assert.ok(Math.abs(shotResponse.z) > Math.abs(openPlayResponse.z) + 2, "a shot prompts a goalmouth reaction distinct from ordinary ball tracking");
   assert.ok(shotResponse.x <= 48.5 && Math.abs(shotResponse.z) <= 5.4, "the response stays inside the goal area");
+  assert.ok(distantKeeper.x < 0, "the goalkeeper at the opposite end does not teleport to the shot");
 });
 

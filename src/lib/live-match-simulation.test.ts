@@ -234,6 +234,56 @@ test("an intercepted pass reaches the defender who wins possession", () => {
   assert.ok(distanceToFoot < 1.2, `the intercepted ball is ${distanceToFoot.toFixed(2)} metres from the defender's feet`);
 });
 
+test("a named tackler closes on the carrier and controls the ball before the counter-carry", () => {
+  const carrierStart = { x: (50 - 50) * 1.05, z: (32 - 32) * 1.0625 };
+  const contactPoint = { x: (58 - 50) * 1.05, z: (32 - 32) * 1.0625 };
+  const players = makePlayers().map((player) => player.id === "player-5"
+    ? { ...player, baseX: carrierStart.x, baseZ: carrierStart.z }
+    : player.id === "player-15"
+      ? { ...player, baseX: contactPoint.x + 17, baseZ: contactPoint.z + 13 }
+      : player);
+  const challenge: BroadcastActionMotion = {
+    id: "fixture-carry-challenge",
+    clubId: "home",
+    playerId: "player-5",
+    targetPlayerId: "player-15",
+    type: "carry",
+    x: 50,
+    y: 32,
+    targetX: 58,
+    targetY: 32,
+  };
+  let state = createLiveSimulationState(players, { x: challenge.x, y: challenge.y });
+  const startingDistance = Math.hypot(state.players["player-15"].x - contactPoint.x, state.players["player-15"].z - contactPoint.z);
+  for (let frame = 1; frame <= 288; frame += 1) {
+    state = stepLiveSimulation(state, players, challenge, frame / 288, LIVE_SIMULATION_STEP_SECONDS);
+  }
+  const tackler = state.players["player-15"];
+  assert.ok(Math.hypot(tackler.x - contactPoint.x, tackler.z - contactPoint.z) < startingDistance / 3,
+    "the defender named by the carry reaches the challenge point instead of being held in the defensive line");
+  assert.equal(state.possessionPlayerId, "player-15", "the clean challenge transfers control to the named defender");
+  assert.equal(state.possessionClubId, "away", "the tackle transfers possession to the defending side");
+  assert.equal(state.ball.y, 0.34, "the defender controls the ball on the turf at contact");
+  assert.ok(Math.hypot(state.ball.x - (tackler.x - 0.28), state.ball.z - tackler.z) < 1.2,
+    "the recovered ball stays at the tackler's feet");
+
+  const counterCarry: BroadcastActionMotion = {
+    id: "fixture-tackle-counter-carry",
+    clubId: "away",
+    playerId: "player-15",
+    type: "carry",
+    x: 58,
+    y: 32,
+    targetX: 49,
+    targetY: 28,
+  };
+  for (let frame = 1; frame <= 80; frame += 1) {
+    state = stepLiveSimulation(state, players, counterCarry, frame / 80, LIVE_SIMULATION_STEP_SECONDS);
+  }
+  assert.equal(state.possessionPlayerId, "player-15", "the following counter-carry keeps the ball with the recovering defender");
+  assert.equal(state.possessionClubId, "away");
+});
+
 test("passes stay at the start point until contact, then release toward the receiver", () => {
   const players = makePlayers();
   let state = createLiveSimulationState(players, { x: passAction.x, y: passAction.y });
@@ -433,6 +483,43 @@ test("a saved shot reaches the goalkeeper and ends in keeper control", () => {
   assert.equal(state.ball.y, 0.34, "the keeper gathers the saved shot at ground height");
   assert.ok(Math.hypot(state.ball.x - (keeperState.x - 0.34), state.ball.z - keeperState.z) < 1.3,
     "the ball finishes at the keeper's feet rather than continuing through the goal");
+});
+
+test("a parried shot spills into the area and the named player controls the rebound", () => {
+  const reboundPoint = { x: 94, y: 30 };
+  const reboundWorld = { x: (reboundPoint.x - 50) * 1.05, z: (reboundPoint.y - 32) * 1.0625 };
+  const players = makePlayers().map((player) => player.id === "player-8"
+    ? { ...player, baseX: reboundWorld.x, baseZ: reboundWorld.z }
+    : player);
+  const goalkeeper = players.find((player) => player.id === "player-11")!;
+  const shot: BroadcastActionMotion = {
+    id: "fixture-parried-shot",
+    clubId: "home",
+    playerId: "player-5",
+    goalkeeperId: goalkeeper.id,
+    shotOutcome: "rebound",
+    reboundPlayerId: "player-8",
+    reboundX: reboundPoint.x,
+    reboundY: reboundPoint.y,
+    type: "shot",
+    x: 86,
+    y: 32,
+    targetX: 97,
+    targetY: 32,
+  };
+  let state = createLiveSimulationState(players, { x: shot.x, y: shot.y });
+  for (let frame = 1; frame <= 100; frame += 1) {
+    state = stepLiveSimulation(state, players, shot, frame / 100, LIVE_SIMULATION_STEP_SECONDS);
+  }
+
+  assert.ok(state.ball.x < (shot.targetX - 50) * 1.05,
+    "the parry redirects the shot away from the goal line and back into the pitch");
+  assert.equal(state.possessionPlayerId, "player-8", "the named first player to the rebound controls the loose ball");
+  assert.equal(state.possessionClubId, "home");
+  assert.equal(state.ball.y, 0.34, "the rebound is gathered back onto the turf");
+  const rebounder = state.players["player-8"];
+  assert.ok(Math.hypot(state.ball.x - (rebounder.x + 0.28), state.ball.z - rebounder.z) < 1.2,
+    "the recovered second ball stays at the rebounder's feet");
 });
 
 test("match effort drains energy and fatigue reduces a player's running speed", () => {

@@ -294,7 +294,8 @@ export function stepLiveSimulation(
     const lineX = defensiveLineX.get(player.id);
     const lineOffset = pressingRoles.get(player.id) === "primary" ? clamp(target.x - (lineX ?? target.x), -1.5, 1.5) : 0;
     const isInterceptionTarget = action?.type === "pass" && action.targetPlayerId === player.id && player.clubId !== action.clubId;
-    const movementTarget = lineX === undefined || isInterceptionTarget ? target : { ...target, x: lineX + lineOffset };
+    const isNamedTackleTarget = action?.type === "carry" && action.targetPlayerId === player.id && player.clubId !== action.clubId;
+    const movementTarget = lineX === undefined || isInterceptionTarget || isNamedTackleTarget ? target : { ...target, x: lineX + lineOffset };
     const desired = cappedVelocity(movementTarget.x - current.x, movementTarget.z - current.z, 3.6, playerTopSpeed(player, current.energy));
     const acceleration = 20 * dt * (0.82 + clamp(current.energy, 0, 100) / 555);
     const vx = approachVelocity(current.vx, desired.x, acceleration);
@@ -503,6 +504,24 @@ export function stepLiveSimulation(
     }
   }
 
+  // The defending player named on a challenged carry takes control when they
+  // reach the duel. This makes the clean-tackle action itself transfer the
+  // ball at contact; the next saved counter-carry then starts at that touch.
+  if (action?.type === "carry" && action.targetPlayerId && progress >= 0.92) {
+    const tackler = nextPlayers[action.targetPlayerId];
+    const tacklerSource = players.find((player) => player.id === action.targetPlayerId);
+    if (tackler && tacklerSource && tacklerSource.clubId !== action.clubId) {
+      ballTarget = {
+        x: tackler.x + (tacklerSource.attacksRight ? 0.28 : -0.28),
+        z: tackler.z,
+      };
+      ballHeight = 0.34;
+      ballMaxSpeed = Math.min(ballMaxSpeed, 2.2);
+      possessionPlayerId = tackler.id;
+      possessionClubId = tackler.clubId;
+    }
+  }
+
   // On-target efforts marked as saved finish at the keeper's feet. The keeper
   // still has to get across in the normal acceleration-limited simulation;
   // this only resolves control once the shot reaches the keeper late in flight.
@@ -524,6 +543,37 @@ export function stepLiveSimulation(
       if (progress >= 0.94) {
         possessionPlayerId = goalkeeper.id;
         possessionClubId = goalkeeper.clubId;
+      }
+    }
+  }
+
+  // A parried effort stays live. The ball deflects back into the area, where
+  // the named nearest player can reach it and take control before the saved
+  // recovery carry begins. This keeps the keeper save and second ball in one
+  // continuous, seeded passage.
+  if (action?.type === "shot" && action.shotOutcome === "rebound"
+    && action.reboundPlayerId && action.reboundX !== undefined && action.reboundY !== undefined) {
+    const looseBall = broadcastPitchPoint(action.reboundX, action.reboundY);
+    const parry = smoothstep(progress, 0.7, 0.94);
+    ballTarget = {
+      x: ballTarget.x + (looseBall.x - ballTarget.x) * parry,
+      z: ballTarget.z + (looseBall.z - ballTarget.z) * parry,
+    };
+    const bounceProgress = clamp((progress - 0.69) / 0.29, 0, 1);
+    ballHeight = 0.34 + Math.sin(Math.PI * bounceProgress) * 0.52;
+    ballMaxSpeed = Math.min(ballMaxSpeed, progress >= 0.9 ? 8 : 22);
+    if (progress >= 0.9) {
+      const rebounder = nextPlayers[action.reboundPlayerId];
+      const rebounderSource = players.find((player) => player.id === action.reboundPlayerId);
+      if (rebounder && rebounderSource) {
+        ballTarget = {
+          x: rebounder.x + (rebounderSource.attacksRight ? 0.28 : -0.28),
+          z: rebounder.z,
+        };
+        ballHeight = 0.34;
+        ballMaxSpeed = Math.min(ballMaxSpeed, 2.2);
+        possessionPlayerId = rebounder.id;
+        possessionClubId = rebounder.clubId;
       }
     }
   }

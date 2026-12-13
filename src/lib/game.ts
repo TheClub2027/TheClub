@@ -258,6 +258,34 @@ export function getTacticalPressInterceptionChance(settings: {
   return Math.round(clamp(offBallBase * transitionMultiplier * intensityScale * lineScale * compactnessScale * qualityScale * proximity * coverSupportScale, 0, 0.38) * 10_000) / 10_000;
 }
 
+/** A close defender may win a clean challenge on a dribble; a low block is
+ * more selective, and the outcome still depends on both players' attributes. */
+export function getTacticalCarryTackleChance(settings: {
+  plan: TacticalPhasePlan;
+  pressingIntensity: number;
+  nearestDefenderDistance: number;
+  tacklingQuality?: number;
+  carrierControl?: number;
+  nearbyDefenderCount?: number;
+}) {
+  const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+  const intent = settings.plan.offBall === "High press" ? 0.3
+    : settings.plan.offBall === "Mid block" ? 0.2
+      : settings.plan.offBall === "Low block" ? 0.1
+        : settings.plan.offBall === "Protect the centre" ? 0.13
+          : settings.plan.offBall === "Force play wide" ? 0.18 : 0.16;
+  const transitionMultiplier = settings.plan.transition === "Counter-press" ? 1.28
+    : settings.plan.transition === "Counter-attack" ? 0.78
+      : settings.plan.transition === "Regroup" || settings.plan.transition === "Hold shape" ? 0.88 : 0.96;
+  const intensityScale = 0.7 + clamp(settings.pressingIntensity, 0, 100) * 0.004;
+  const tacklingScale = 0.76 + clamp(settings.tacklingQuality ?? 50, 0, 100) * 0.0048;
+  const controlScale = 1.22 - clamp(settings.carrierControl ?? 50, 0, 100) * 0.0044;
+  const proximity = clamp((30 - settings.nearestDefenderDistance) / 30, 0, 1);
+  const supportingDefenders = clamp(Math.floor(settings.nearbyDefenderCount ?? 1) - 1, 0, 3);
+  const supportScale = 1 + supportingDefenders * 0.04;
+  return Math.round(clamp(intent * transitionMultiplier * intensityScale * tacklingScale * controlScale * proximity * supportScale, 0, 0.38) * 10_000) / 10_000;
+}
+
 export type TacticalSystem = {
   id: string;
   name: string;
@@ -1345,14 +1373,83 @@ export type MatchEvent = {
   assistPlayerName?: string;
   x?: number;
   y?: number;
-  shotOutcome?: "goal" | "saved" | "missed";
+  shotOutcome?: "goal" | "saved" | "rebound" | "missed";
   goalkeeperId?: string;
   dismissalType?: "second-yellow" | "straight-red";
   description: string;
 };
 export type MatchTeamStats = { shots: number; shotsOnTarget: number; possession: number; corners: number; expectedGoals: number };
 export type MatchStats = { home: MatchTeamStats; away: MatchTeamStats };
-export type LiveMatchAction = { id: string; minute: number; clubId: string; type: "kickoff" | "pass" | "carry" | "shot" | "corner" | "throw-in" | "free-kick"; playerId: string; playerName: string; targetPlayerId?: string; targetPlayerName?: string; goalkeeperId?: string; shotOutcome?: "goal" | "saved" | "missed"; x: number; y: number; targetX: number; targetY: number; description: string };
+export type LiveMatchAction = { id: string; minute: number; clubId: string; type: "kickoff" | "pass" | "carry" | "shot" | "corner" | "throw-in" | "free-kick"; playerId: string; playerName: string; targetPlayerId?: string; targetPlayerName?: string; goalkeeperId?: string; shotOutcome?: "goal" | "saved" | "rebound" | "missed"; reboundPlayerId?: string; reboundX?: number; reboundY?: number; x: number; y: number; targetX: number; targetY: number; description: string };
+
+/** Resolve a close challenge and create the continuous two-touch turnover shown in the live match. */
+export function resolveCarryChallenge(settings: {
+  seed: number;
+  fixtureId: string;
+  attackingClubId: string;
+  defendingClubId: string;
+  from: number;
+  step: number;
+  minute: number;
+  direction: number;
+  carrier: { id: string; name: string };
+  challenger: { id: string; name: string };
+  sourceX: number;
+  sourceY: number;
+  targetX: number;
+  targetY: number;
+  contactX: number;
+  contactY: number;
+  plan: TacticalPhasePlan;
+  pressingIntensity: number;
+  nearestDefenderDistance: number;
+  tacklingQuality: number;
+  carrierControl: number;
+  nearbyDefenderCount: number;
+}): { challengedCarry: LiveMatchAction; counterCarry: LiveMatchAction } | null {
+  if (settings.nearestDefenderDistance > 30) return null;
+  const chance = getTacticalCarryTackleChance({
+    plan: settings.plan,
+    pressingIntensity: settings.pressingIntensity,
+    nearestDefenderDistance: settings.nearestDefenderDistance,
+    tacklingQuality: settings.tacklingQuality,
+    carrierControl: settings.carrierControl,
+    nearbyDefenderCount: settings.nearbyDefenderCount,
+  });
+  const outcome = stableSeed(`${settings.seed}:${settings.fixtureId}:carry-tackle:${settings.attackingClubId}:${settings.from}:${settings.step}:${settings.challenger.id}`) / 0xffffffff;
+  if (outcome >= chance) return null;
+
+  const challengedCarry: LiveMatchAction = {
+    id: `${settings.fixtureId}-${settings.attackingClubId}-challenged-carry-${settings.from}-${settings.step}`,
+    minute: settings.minute,
+    clubId: settings.attackingClubId,
+    type: "carry",
+    playerId: settings.carrier.id,
+    playerName: settings.carrier.name,
+    targetPlayerId: settings.challenger.id,
+    targetPlayerName: settings.challenger.name,
+    x: settings.sourceX,
+    y: settings.sourceY,
+    targetX: settings.contactX,
+    targetY: settings.contactY,
+    description: `${settings.carrier.name} drives into a challenge from ${settings.challenger.name}.`,
+  };
+  const counterDistance = 5 + stableSeed(`${challengedCarry.id}:counter`) % 6;
+  const counterCarry: LiveMatchAction = {
+    id: `${settings.fixtureId}-${settings.defendingClubId}-tackle-carry-${settings.from}-${settings.step}`,
+    minute: settings.minute,
+    clubId: settings.defendingClubId,
+    type: "carry",
+    playerId: settings.challenger.id,
+    playerName: settings.challenger.name,
+    x: settings.contactX,
+    y: settings.contactY,
+    targetX: Math.max(3, Math.min(97, settings.contactX - settings.direction * counterDistance)),
+    targetY: Math.max(4, Math.min(60, Math.round(settings.contactY + (32 - settings.contactY) * 0.28))),
+    description: `${settings.challenger.name} wins a clean tackle on ${settings.carrier.name} and carries into transition.`,
+  };
+  return { challengedCarry, counterCarry };
+}
 
 export type MatchShapePhase = "In possession" | "In transition" | "Out of possession";
 export type MatchShapeSettings = {
@@ -1650,6 +1747,37 @@ export function isOffsideAtPass(attackerX: number, ballX: number, opponentXs: nu
   const defenders = opponentXs.map(towardGoal).sort((first, second) => second - first);
   const secondLastOpponent = defenders[1] ?? 0;
   return attacker > 50 && attacker > ball && attacker > secondLastOpponent;
+}
+
+export type MatchFoulPositionCandidate = { id: string; x: number; y: number };
+
+/** Resolve a foul around the ball-side duel instead of selecting unrelated
+ * players and inventing a location elsewhere in the attacking half. The
+ * inputs use the same 100 × 64 pitch coordinates as the match actions. */
+export function resolveMatchFoulContact(
+  attackers: MatchFoulPositionCandidate[],
+  defenders: MatchFoulPositionCandidate[],
+  anticipatedBall: { x: number; y: number },
+  attackerChoice = 0,
+  defenderChoice = 0,
+) {
+  if (!attackers.length || !defenders.length) return null;
+  const distanceFrom = (candidate: MatchFoulPositionCandidate, point: { x: number; y: number }) =>
+    Math.hypot((candidate.x - point.x) * 1.05, (candidate.y - point.y) * 1.0625);
+  const pickNearby = (candidates: MatchFoulPositionCandidate[], point: { x: number; y: number }, choice: number) => {
+    const ranked = [...candidates].sort((first, second) => distanceFrom(first, point) - distanceFrom(second, point) || first.id.localeCompare(second.id));
+    const nearbyCount = Math.min(3, ranked.length);
+    const index = Math.min(nearbyCount - 1, Math.floor(Math.pow(Math.max(0, Math.min(0.999999, choice)), 2) * nearbyCount));
+    return ranked[index];
+  };
+  const fouled = pickNearby(attackers, anticipatedBall, attackerChoice);
+  const offender = pickNearby(defenders, fouled, defenderChoice);
+  return {
+    offenderId: offender.id,
+    fouledPlayerId: fouled.id,
+    x: Math.max(2, Math.min(98, (fouled.x + offender.x) / 2)),
+    y: Math.max(2, Math.min(62, (fouled.y + offender.y) / 2)),
+  };
 }
 
 export function getMatchShapeMetrics(formation: string, attacksRight: boolean, settings: MatchShapeSettings = {}) {
@@ -9760,12 +9888,37 @@ export function advanceManagedMatch(career: Career) {
     const foulCount = 1 + (random() < 0.45 ? 1 : 0);
     const foulIncidents: MatchEvent[] = [];
     for (let index = 0; index < foulCount; index += 1) {
-      const offender = foulCandidates[Math.floor(random() * Math.max(1, foulCandidates.length))] ?? defendingPlayers[0];
-      const fouled = fouledCandidates[Math.floor(random() * Math.max(1, fouledCandidates.length))] ?? players[0];
+      // Keep the match's random stream stable while placing the incident at
+      // the likely next ball-side duel. Select nearby players from each
+      // formation instead of attaching a random defender to an unrelated
+      // attacker somewhere across the pitch.
+      const offenderChoice = random();
+      const fouledChoice = random();
+      const minuteChoice = random();
+      const progressChoice = random();
+      const laneChoice = random();
+      const anticipatedBall = {
+        x: Math.max(4, Math.min(96, ballX + direction * (5 + progressChoice * 24))),
+        y: Math.max(4, Math.min(60, ballY + (laneChoice - 0.5) * 18)),
+      };
+      const contact = resolveMatchFoulContact(
+        fouledCandidates.map((player) => {
+          const point = playerSlots.get(player.id) ?? { x: ballX, y: ballY };
+          return { id: player.id, x: point.x, y: point.y };
+        }),
+        opponentsAtPass(anticipatedBall.x, anticipatedBall.y)
+          .filter(({ player }) => player.position === "DEF" || player.position === "MID")
+          .map(({ player, x, y }) => ({ id: player.id, x, y })),
+        anticipatedBall,
+        fouledChoice,
+        offenderChoice,
+      );
+      const offender = contact ? foulCandidates.find((player) => player.id === contact.offenderId) : undefined;
+      const fouled = contact ? fouledCandidates.find((player) => player.id === contact.fouledPlayerId) : undefined;
       if (!offender || !fouled) continue;
-      const minute = from + 1 + Math.floor(random() * duration);
-      const x = direction > 0 ? 48 + random() * 43 : 52 - random() * 43;
-      const y = 5 + random() * 54;
+      const minute = from + 1 + Math.floor(minuteChoice * duration);
+      const x = contact!.x;
+      const y = contact!.y;
       const incident: MatchEvent = { id: `${fixture.id}-${defendingClub.id}-foul-${minute}-${index}`, minute, type: "foul", clubId: defendingClub.id, playerId: offender.id, playerName: offender.name, x, y: Math.round(y * 100 / 64), description: `${offender.name} fouls ${fouled.name}; ${club.name} win a free kick.` };
       foulIncidents.push(incident);
       events.push(incident);
@@ -9787,8 +9940,11 @@ export function advanceManagedMatch(career: Career) {
     // the ball had not gone out and no foul had been awarded.
     const hasShot = goals > 0 || random() < 0.46;
     const goalkeeper = defendingPlayers.find((player) => player.position === "GK");
-    const shotOutcome: LiveMatchAction["shotOutcome"] = goals > 0 ? "goal"
+    const initialShotOutcome: LiveMatchAction["shotOutcome"] = goals > 0 ? "goal"
       : hasShot ? Math.abs(stableSeed(`${state.seed}:${fixture.id}:shot:${club.id}:${from}-${to}`)) % 100 < 52 ? "saved" : "missed" : undefined;
+    const shotOutcome: LiveMatchAction["shotOutcome"] = initialShotOutcome === "saved"
+      && Math.abs(stableSeed(`${state.seed}:${fixture.id}:rebound:${club.id}:${from}-${to}`)) % 100 < 26
+      ? "rebound" : initialShotOutcome;
     // A corner comes from a missed attacking effort that is turned behind,
     // while fouls always award a free kick. Keep the scoreboard count tied to
     // the actual restart shown in the broadcast instead of inventing corners.
@@ -10187,6 +10343,64 @@ export function advanceManagedMatch(career: Career) {
           break;
         }
       }
+      // A dribbler can be dispossessed if a defender gets close enough to
+      // challenge. Keep the action timeline continuous: the carry ends at the
+      // challenge point, then the winner recovers the ball and carries away.
+      // The challenge uses its own stable seed so it cannot consume random
+      // draws that belong to later shots, cards or fixtures.
+      if (type === "carry" && !isFinalAction && goals === 0) {
+        const challengeX = Math.max(3, Math.min(97, Math.round(sourceX + (targetX - sourceX) * 0.68)));
+        const challengeY = Math.max(4, Math.min(60, Math.round(sourceY + (targetY - sourceY) * 0.68)));
+        const nearbyChallengers = opponentsAtPass(challengeX, challengeY)
+          .filter(({ player }) => player.position !== "GK")
+          .map((opponent) => ({
+            ...opponent,
+            distance: Math.hypot((opponent.x - challengeX) * 1.05, (opponent.y - challengeY) * 1.0625),
+          }))
+          .sort((first, second) => first.distance - second.distance);
+        const challenger = nearbyChallengers[0];
+        const nearbyDefenderCount = nearbyChallengers.filter(({ distance }) => distance <= 12).length;
+        if (challenger && challenger.distance <= 30) {
+          const attributes = challenger.player.attributes;
+          const carrierAttributes = passer.attributes;
+          const challenge = resolveCarryChallenge({
+            seed: state.seed,
+            fixtureId: fixture.id,
+            attackingClubId: club.id,
+            defendingClubId: defendingClub.id,
+            from,
+            step,
+            minute,
+            direction,
+            carrier: passer,
+            challenger: challenger.player,
+            sourceX,
+            sourceY,
+            targetX,
+            targetY,
+            contactX: challengeX,
+            contactY: challengeY,
+            plan: oppositionShape.tacticalPhasePlan,
+            pressingIntensity: oppositionShape.pressingIntensity,
+            nearestDefenderDistance: challenger.distance,
+            tacklingQuality: attributes ? ((attributes.tackling ?? 50) + (attributes.defending ?? 50) + (attributes.strength ?? 50)) / 3 : challenger.player.overall,
+            carrierControl: carrierAttributes ? ((carrierAttributes.dribbling ?? 50) + (carrierAttributes.strength ?? 50) + (carrierAttributes.pace ?? 50)) / 3 : passer.overall,
+            nearbyDefenderCount,
+          });
+          if (challenge) {
+            const { challengedCarry, counterCarry } = challenge;
+            playSequence.push(challengedCarry, counterCarry);
+            events.push({ ...challengedCarry, type: "carry" }, { ...counterCarry, type: "carry" });
+            previousPasser = challenger.player;
+            previousReceiver = undefined;
+            previousAction = counterCarry;
+            ballX = counterCarry.targetX;
+            ballY = counterCarry.targetY;
+            turnoverStoppedMove = true;
+            break;
+          }
+        }
+      }
       const roleAction: Record<string, { pass?: string; carry?: string; shot?: string }> = {
         "Ball-playing defender": { pass: "steps into midfield and threads a progressive pass" },
         "Sweeper keeper": { pass: "moves beyond the defensive line and starts the attack with a driven pass" },
@@ -10228,7 +10442,26 @@ export function advanceManagedMatch(career: Career) {
             : type === "carry" && phasePlan.transition === "Secure possession" ? "carries into space while teammates offer safe passing options"
               : undefined;
       const scoredGoal = isFinalAction && hasShot ? sequenceGoal : undefined;
-      const description = type === "shot" && shotOutcome === "saved" ? `${passer.name} shoots on target; ${goalkeeper?.name ?? "the goalkeeper"} makes the save.`
+      const rebound = type === "shot" && shotOutcome === "rebound" && goalkeeper
+        ? (() => {
+          const reboundSeed = Math.abs(stableSeed(`${state.seed}:${fixture.id}:rebound-point:${club.id}:${from}-${step}`));
+          const reboundX = Math.max(5, Math.min(95, targetX - direction * (4 + reboundSeed % 5)));
+          const reboundY = Math.max(7, Math.min(57, targetY + ((reboundSeed >>> 4) % 9) - 4));
+          const candidates = [
+            ...players.filter((player) => player.position !== "GK").map((player) => ({ player, ...(playerSlots.get(player.id) ?? { x: 50, y: 32 }) })),
+            ...opponentsAtPass(reboundX, reboundY).filter(({ player }) => player.position !== "GK"),
+          ];
+          const nearest = candidates.sort((first, second) => {
+            const score = (candidate: typeof first) => Math.hypot((candidate.x - reboundX) * 1.05, (candidate.y - reboundY) * 1.0625)
+              - (candidate.player.attributes?.reactions ?? candidate.player.overall) * 0.006
+              - (candidate.player.attributes?.pace ?? candidate.player.overall) * 0.004;
+            return score(first) - score(second) || first.player.id.localeCompare(second.player.id);
+          })[0]?.player;
+          return nearest ? { player: nearest, x: reboundX, y: reboundY } : undefined;
+        })()
+        : undefined;
+      const description = type === "shot" && shotOutcome === "saved" ? `${passer.name} shoots on target; ${goalkeeper?.name ?? "the goalkeeper"} gathers the ball.`
+        : type === "shot" && shotOutcome === "rebound" ? `${passer.name} forces a parry from ${goalkeeper?.name ?? "the goalkeeper"}; ${rebound?.player.name ?? "players"} race for the loose ball.`
         : type === "shot" && shotOutcome === "missed" ? `${passer.name} shoots, but the effort goes wide.`
           : type === "shot" ? `${passer.name} drives a shot towards goal.`
             : phaseDescription ? `${passer.name} ${phaseDescription}.`
@@ -10236,17 +10469,47 @@ export function advanceManagedMatch(career: Career) {
         : roleDescription ? `${passer.name} ${roleDescription}.`
         : type === "carry" ? `${passer.name} carries the ball into space.`
           : receiver ? `${passer.name} passes forward to ${receiver.name}.` : `${passer.name} moves the ball on.`;
-      const action: LiveMatchAction = { id: `${fixture.id}-${club.id}-action-${from}-${step}`, minute, clubId: club.id, type, playerId: passer.id, playerName: passer.name, ...(receiver ? { targetPlayerId: receiver.id, targetPlayerName: receiver.name } : {}), ...(type === "shot" && goalkeeper ? { goalkeeperId: goalkeeper.id, shotOutcome } : {}), x: sourceX, y: sourceY, targetX, targetY, description };
+      const action: LiveMatchAction = { id: `${fixture.id}-${club.id}-action-${from}-${step}`, minute, clubId: club.id, type, playerId: passer.id, playerName: passer.name, ...(receiver ? { targetPlayerId: receiver.id, targetPlayerName: receiver.name } : {}), ...(type === "shot" && goalkeeper ? { goalkeeperId: goalkeeper.id, shotOutcome } : {}), ...(rebound ? { reboundPlayerId: rebound.player.id, reboundX: rebound.x, reboundY: rebound.y } : {}), x: sourceX, y: sourceY, targetX, targetY, description };
       playSequence.push(action);
       events.push({ id: action.id, minute, type, clubId: club.id, playerId: passer.id, playerName: passer.name, ...(type === "shot" && goalkeeper ? { goalkeeperId: goalkeeper.id, shotOutcome } : {}), x: targetX, y: targetY, description });
-      if (type === "shot" && shotOutcome === "saved" && goalkeeper) {
-        events.push({ id: `${action.id}-save`, minute, type: "save", clubId: defendingClub.id, playerId: goalkeeper.id, playerName: goalkeeper.name, goalkeeperId: goalkeeper.id, x: targetX, y: Math.round(targetY * 100 / 64), description: `${goalkeeper.name} gets behind ${passer.name}'s shot and gathers the ball.` });
+      let reboundRecovery: LiveMatchAction | undefined;
+      if (type === "shot" && (shotOutcome === "saved" || shotOutcome === "rebound") && goalkeeper) {
+        const gathers = shotOutcome === "saved";
+        events.push({ id: `${action.id}-save`, minute, type: "save", clubId: defendingClub.id, playerId: goalkeeper.id, playerName: goalkeeper.name, goalkeeperId: goalkeeper.id, x: targetX, y: Math.round(targetY * 100 / 64), description: gathers
+          ? `${goalkeeper.name} gets behind ${passer.name}'s shot and gathers the ball.`
+          : `${goalkeeper.name} reacts to ${passer.name}'s shot and parries it into the penalty area.` });
       }
-      previousPasser = passer;
-      previousReceiver = receiver;
-      previousAction = action;
-      ballX = targetX;
-      ballY = targetY;
+      if (type === "shot" && shotOutcome === "rebound" && rebound) {
+        const reboundClubId = rebound.player.clubId ?? club.id;
+        const recoveryDirection = reboundClubId === club.id ? direction : -direction;
+        reboundRecovery = {
+          id: `${action.id}-rebound-recovery`,
+          minute,
+          clubId: reboundClubId,
+          type: "carry",
+          playerId: rebound.player.id,
+          playerName: rebound.player.name,
+          x: rebound.x,
+          y: rebound.y,
+          targetX: Math.max(3, Math.min(97, rebound.x + recoveryDirection * 4)),
+          targetY: Math.max(5, Math.min(59, Math.round(32 + (rebound.y - 32) * 0.55))),
+          description: reboundClubId === club.id
+            ? `${rebound.player.name} reacts first to the parry and keeps the attack alive.`
+            : `${rebound.player.name} wins the rebound and carries the danger clear.`,
+        };
+        playSequence.push(reboundRecovery);
+        events.push({ ...reboundRecovery, type: "carry" });
+        turnoverStoppedMove ||= reboundClubId !== club.id;
+      }
+      // The recovery touch is the final action in a parry passage. Preserve it
+      // as the next possession's starting point instead of resetting the ball
+      // to the shot's original goal-line target.
+      previousPasser = reboundRecovery ? rebound!.player : passer;
+      previousReceiver = reboundRecovery ? undefined : receiver;
+      previousAction = reboundRecovery ?? action;
+      ballX = previousAction.targetX;
+      ballY = previousAction.targetY;
+      if (reboundRecovery && reboundRecovery.clubId !== club.id) break;
     }
     const scoringGoals = events.filter((event) => event.type === "goal");
     if (scoringGoals.length && playSequence.length) {
@@ -10301,7 +10564,7 @@ export function advanceManagedMatch(career: Career) {
     goals = events.filter((event) => event.type === "goal").length;
     const shotEvents = events.filter((event) => event.type === "shot");
     const shots = shotEvents.length;
-    const shotsOnTarget = shotEvents.filter((event) => event.shotOutcome === "goal" || event.shotOutcome === "saved").length;
+    const shotsOnTarget = shotEvents.filter((event) => event.shotOutcome === "goal" || event.shotOutcome === "saved" || event.shotOutcome === "rebound").length;
     const stylePossession = style === "Possession" ? 4 : style === "High press" ? 2 : -3;
     const possession = Math.max(35, Math.min(65, Math.round(50 + (attack - defence) * 0.42 + stylePossession - (turnoverStoppedMove ? 4 : 0) + (random() - 0.5) * 6)));
     return { goals, expected, shots, shotsOnTarget, corners, possession, events, playSequence, random };

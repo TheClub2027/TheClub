@@ -90,6 +90,8 @@ import {
   getManagedMatchPlayerRatings,
   getManagedGoalReplayActions,
   getLiveWireEntries,
+  getTacticalCarryTackleChance,
+  resolveCarryChallenge,
   getLiveFixtureScore,
   isLiveFixtureComplete,
   getMatchdayLiveWireEntries,
@@ -162,6 +164,7 @@ import {
   getMatchShapeReadiness,
   getMatchShapeMetrics,
   isOffsideAtPass,
+  resolveMatchFoulContact,
   getAIManagerStartingXI,
   getCurrentLeague,
   getActivePlayerLoans,
@@ -3370,6 +3373,39 @@ test("offside is decided from the ball, halfway line and second-last opponent in
   assert.equal(isOffsideAtPass(38, 45, [82, 42, 66], false), true, "the same law is mirrored when attacking toward the left goal");
 });
 
+test("foul incidents identify nearby opponents and mirror across the pitch", () => {
+  const homeDirection = resolveMatchFoulContact(
+    [
+      { id: "home-carrier", x: 60, y: 32 },
+      { id: "home-wide", x: 80, y: 52 },
+      { id: "home-cover", x: 48, y: 24 },
+    ],
+    [
+      { id: "away-marker", x: 62, y: 32 },
+      { id: "away-cover", x: 55, y: 29 },
+      { id: "away-far", x: 78, y: 54 },
+    ],
+    { x: 60, y: 32 },
+  );
+  assert.deepEqual(homeDirection, { offenderId: "away-marker", fouledPlayerId: "home-carrier", x: 61, y: 32 });
+
+  const awayDirection = resolveMatchFoulContact(
+    [
+      { id: "home-carrier", x: 40, y: 32 },
+      { id: "home-wide", x: 20, y: 52 },
+      { id: "home-cover", x: 52, y: 24 },
+    ],
+    [
+      { id: "away-marker", x: 38, y: 32 },
+      { id: "away-cover", x: 45, y: 29 },
+      { id: "away-far", x: 22, y: 54 },
+    ],
+    { x: 40, y: 32 },
+  );
+  assert.deepEqual(awayDirection, { offenderId: "away-marker", fouledPlayerId: "home-carrier", x: 39, y: 32 });
+  assert.equal(resolveMatchFoulContact([], [], { x: 50, y: 32 }), null, "an incomplete formation cannot invent a player contact");
+});
+
 test("broadcast formation points identify the role each player should occupy", () => {
   const home433 = getMatchFormationPoints("4-3-3", true).map((point) => point.slotRole);
   const away433 = getMatchFormationPoints("4-3-3", false).map((point) => point.slotRole);
@@ -3434,6 +3470,107 @@ test("pressing plans change the chance of winning a live pass", () => {
   assert.ok(chance("High press", "Regroup", 8, 80, 0.5, false, 3) > chance("Low block", "Counter-attack", 8, 80, 0.5, false, 3), "a low-block counter team is less likely to crowd the same passing lane");
   assert.ok(chance("Force play wide", "Regroup", 6, 80, 0.95) > chance("Force play wide", "Regroup", 6, 80, 0.05), "forcing wide makes central passing lanes harder to use");
   assert.ok(chance("Protect the centre", "Regroup", 6, 80, 0.95) > chance("Protect the centre", "Regroup", 6, 80, 0.05), "protecting the centre directs pressure toward central lanes");
+});
+
+test("carry challenges reflect the block, pressing intent and both players' quality", () => {
+  const chance = (offBall: TacticalPhasePlan["offBall"], tacklingQuality = 60, carrierControl = 60, distance = 8, nearbyDefenders = 1) => getTacticalCarryTackleChance({
+    plan: { onBall: "Patient build-up", transition: "Regroup", offBall },
+    pressingIntensity: 70,
+    nearestDefenderDistance: distance,
+    tacklingQuality,
+    carrierControl,
+    nearbyDefenderCount: nearbyDefenders,
+  });
+  assert.ok(chance("High press") > chance("Mid block"), "a high press challenges carriers more often than a mid block");
+  assert.ok(chance("Mid block") > chance("Low block"), "a low block remains selective rather than chasing every dribble");
+  assert.ok(chance("High press", 85) > chance("High press", 35), "better tackling and defensive quality improve the challenge");
+  assert.ok(chance("High press", 60, 35) > chance("High press", 60, 85), "a strong dribbler is harder to dispossess");
+  assert.ok(chance("High press", 60, 60, 5) > chance("High press", 60, 60, 19), "a defender closer to the carrier is more likely to win the ball");
+  assert.ok(chance("High press", 60, 60, 8, 3) > chance("High press", 60, 60, 8, 1), "nearby cover makes a challenge more likely");
+  assert.ok(chance("High press", 99, 1, 0, 12) <= 0.38, "even an extreme mismatch cannot exceed the tackle chance cap");
+});
+
+test("a successful carry challenge creates a deterministic tackle and continuous counter-carry", () => {
+  const settings = {
+    fixtureId: "fixture-tackle-regression",
+    attackingClubId: "club-attacking",
+    defendingClubId: "club-defending",
+    from: 15,
+    step: 2,
+    minute: 23,
+    direction: 1,
+    carrier: { id: "player-carrier", name: "A. Carrier" },
+    challenger: { id: "player-challenger", name: "B. Defender" },
+    sourceX: 42,
+    sourceY: 28,
+    targetX: 62,
+    targetY: 42,
+    contactX: 56,
+    contactY: 38,
+    plan: { onBall: "Patient build-up", transition: "Counter-press", offBall: "High press" } as const,
+    pressingIntensity: 95,
+    nearestDefenderDistance: 3,
+    tacklingQuality: 88,
+    carrierControl: 38,
+    nearbyDefenderCount: 3,
+  };
+  const seed = Array.from({ length: 500 }, (_, index) => index + 1)
+    .find((candidate) => resolveCarryChallenge({ ...settings, seed: candidate }) !== null);
+  assert.ok(seed, "a close, well-supported high press can win a tackle in the deterministic match engine");
+  const challenge = resolveCarryChallenge({ ...settings, seed })!;
+  const repeated = resolveCarryChallenge({ ...settings, seed });
+  assert.deepEqual(repeated, challenge, "the same match state always reproduces the same challenge without consuming later match randomness");
+  assert.equal(challenge.challengedCarry.playerId, settings.carrier.id);
+  assert.equal(challenge.challengedCarry.targetPlayerId, settings.challenger.id);
+  assert.equal(challenge.counterCarry.playerId, settings.challenger.id);
+  assert.equal(challenge.counterCarry.clubId, settings.defendingClubId);
+  assert.equal(challenge.counterCarry.x, challenge.challengedCarry.targetX, "the tackler wins the ball exactly where the challenged carry ends");
+  assert.equal(challenge.counterCarry.y, challenge.challengedCarry.targetY, "the counter-carry begins in the same lane as the tackle contact");
+  assert.ok(challenge.counterCarry.targetX < challenge.counterCarry.x, "the new carrier breaks into space toward the opponent's goal");
+  assert.equal(resolveCarryChallenge({ ...settings, seed, nearestDefenderDistance: 31 }), null, "a distant defender does not teleport into a tackle");
+});
+
+test("a generated high-press match can win a carry and transition with the ball", () => {
+  const career = createCareer("Generated tackle probe", "EMT");
+  const fixture = career.fixtures.find((item) => item.round === career.round && [item.homeClubId, item.awayClubId].includes(career.clubId))!;
+  const opponentId = fixture.homeClubId === career.clubId ? fixture.awayClubId : fixture.homeClubId;
+  const opponent = career.clubs.find((club) => club.id === opponentId)!;
+  opponent.dna!.tacticalIdentity = "High press";
+  opponent.dna!.styleAdaptation = { Possession: 0, "High press": 100, "Counter attack": 0 };
+  opponent.staff!.find((staff) => staff.role === "First-Team Manager")!.ability = 95;
+  opponent.aiTactics!.style = "High press";
+  opponent.aiTactics!.formation = "4-2-3-1";
+  opponent.aiTactics!.tacticalPhasePlan = { onBall: "Quick combinations", transition: "Counter-press", offBall: "High press" };
+  opponent.aiTactics!.pressingIntensity = 100;
+  opponent.aiTactics!.defensiveLine = 82;
+  opponent.aiTactics!.defensiveCompactness = 55;
+  career.style = "Possession";
+  career.tacticalPhasePlan = { onBall: "Overload the flanks", transition: "Counter-attack", offBall: "Mid block" };
+  career.individualInstructions = Object.fromEntries(career.players
+    .filter((player) => player.clubId === career.clubId && player.position !== "GK")
+    .map((player) => [player.id, { instruction: "Stay wider" as const, familiarity: 100 }]));
+
+  const live = advanceManagedMatch(startManagedMatch(career, { substitutions: [], secondHalfDirective: "Balanced" }, 2));
+  const actions = live.activeMatch?.playSequence ?? [];
+  const tackleIndex = actions.findIndex((action) => action.description.includes("drives into a challenge"));
+  assert.ok(tackleIndex >= 0, "the seeded, wide-carrying attack encounters the opponent's high press");
+  const challengedCarry = actions[tackleIndex];
+  const counterCarry = actions[tackleIndex + 1];
+  assert.ok(counterCarry, "the successful tackle is followed by the new carrier's transition");
+  assert.equal(challengedCarry.clubId, career.clubId);
+  assert.equal(challengedCarry.targetPlayerId, counterCarry.playerId, "the named tackler wins possession");
+  assert.equal(counterCarry.clubId, opponentId);
+  assert.equal(counterCarry.minute, challengedCarry.minute);
+  assert.equal(counterCarry.x, challengedCarry.targetX, "the defender controls the ball at the tackle contact point");
+  assert.equal(counterCarry.y, challengedCarry.targetY, "the turnover keeps the same pitch lane");
+  assert.ok(counterCarry.targetX !== counterCarry.x || counterCarry.targetY !== counterCarry.y, "the defender carries away instead of the ball remaining loose");
+
+  const restart = actions.find((action) => action.type === "free-kick" && action.id.includes("-restart-"));
+  assert.ok(restart, "the generated passage includes its awarded free-kick restart");
+  assert.ok(live.activeMatch?.events.some((event) => event.type === "foul"
+    && event.clubId !== restart.clubId
+    && event.x === restart.x
+    && Math.abs((event.y ?? 50) * 64 / 100 - restart.y) <= 1), "the free kick is placed at the recorded foul contact, not at a separate invented location");
 });
 
 test("a forward run beyond the defensive line creates an offside stoppage and indirect free kick", () => {
@@ -3805,7 +3942,11 @@ test("a live match can be saved at half-time, managed, and resolved from its exa
     assert.equal(nextAction.x, action.targetX, "the next touch starts where the preceding pass or carry arrived");
     assert.equal(nextAction.y, action.targetY, "the next touch follows the ball's actual lane");
     if (action.type === "pass") assert.equal(nextAction.playerId, action.targetPlayerId, "a pass is received by the named next player");
-    if (action.type === "carry") assert.equal(nextAction.playerId, action.playerId, "a carry keeps the ball with the carrier");
+    if (action.type === "carry" && action.targetPlayerId && action.description.includes("challenge")) {
+      assert.equal(nextAction.playerId, action.targetPlayerId, "a clean challenge hands the ball to the named defender");
+    } else if (action.type === "carry") {
+      assert.equal(nextAction.playerId, action.playerId, "an uninterrupted carry keeps the ball with the carrier");
+    }
   }
   live = advanceManagedMatch(live);
   const secondLiveSequence = live.activeMatch?.playSequence ?? [];
@@ -3829,7 +3970,7 @@ test("a live match can be saved at half-time, managed, and resolved from its exa
   );
   live = advanceManagedMatch(live);
   assert.equal(live.activeMatch?.minute, 45);
-  assert.ok((live.activeMatch?.playSequence?.length ?? 0) >= 4 && (live.activeMatch?.playSequence?.length ?? 0) <= 12, "both teams publish a short, varied passing/carrying/shot sequence with any awarded restart each 15-minute segment");
+  assert.ok((live.activeMatch?.playSequence?.length ?? 0) >= 4 && (live.activeMatch?.playSequence?.length ?? 0) <= 16, "both teams publish a short, varied passing/carrying/shot sequence with any awarded restart or tackle turnover each 15-minute segment");
   assert.ok(live.activeMatch?.playSequence?.some((action) => action.type === "pass"));
   assert.ok(live.activeMatch?.playSequence?.some((action) => action.type === "shot"));
   assert.ok(Object.values(live.activeMatch?.playerRatings ?? {}).some((rating) => rating !== 6.2), "match events and play update player ratings during the first half");
@@ -3838,6 +3979,7 @@ test("a live match can be saved at half-time, managed, and resolved from its exa
   const firstHalfGoals = firstHalfEvents.filter((event) => event.type === "goal");
   const firstHalfShots = firstHalfEvents.filter((event) => event.type === "shot");
   const savedShots = firstHalfEvents.filter((event) => event.type === "shot" && event.shotOutcome === "saved");
+  const parriedShots = firstHalfEvents.filter((event) => event.type === "shot" && event.shotOutcome === "rebound");
   const goalkeeperSaves = firstHalfEvents.filter((event) => event.type === "save");
   const savedShotActions = live.activeMatch?.playHistory?.flatMap((segment) => segment.actions) ?? [];
   const interceptions = savedShotActions.filter((action) => action.id.includes("-intercepted-pass-"));
@@ -3846,18 +3988,37 @@ test("a live match can be saved at half-time, managed, and resolved from its exa
     assert.ok(interceptor && interceptor.clubId !== interception.clubId, "the intercepted pass names a defender from the opposing team");
     assert.ok(savedShotActions.some((action) => action.id.includes("-press-carry-") && action.playerId === interception.targetPlayerId), "the defender who reads the pass carries the recovered ball into transition");
   }
-  assert.ok(savedShots.length > 0, "the seeded live fixture includes an on-target non-goal shot for the keeper to save");
-  assert.equal(goalkeeperSaves.length, savedShots.length, "each on-target live shot has a matching recorded goalkeeper save");
+  assert.ok(savedShots.length + parriedShots.length > 0, "the seeded live fixture includes an on-target non-goal shot for the keeper to handle");
+  assert.equal(goalkeeperSaves.length, savedShots.length + parriedShots.length, "each on-target live shot has a matching recorded goalkeeper save or parry");
   for (const shot of savedShots) {
     assert.ok(goalkeeperSaves.some((event) => event.minute === shot.minute && event.playerId === shot.goalkeeperId), "the save event names the goalkeeper attached to the shot action");
     assert.ok(savedShotActions.some((action) => action.id === shot.id && action.shotOutcome === "saved"), "the same saved-shot outcome drives the saved live broadcast action");
+  }
+  for (const shot of parriedShots) {
+    const action = savedShotActions.find((item) => item.id === shot.id);
+    assert.ok(action?.shotOutcome === "rebound" && action.reboundPlayerId && action.reboundX !== undefined && action.reboundY !== undefined,
+      "a parried shot names its rebound point and player in the saved broadcast action");
+    const recoveryId = `${shot.id}-rebound-recovery`;
+    const recovery = savedShotActions.find((item) => item.id === recoveryId);
+    assert.ok(recovery && recovery.type === "carry" && recovery.playerId === action.reboundPlayerId,
+      "the rebounder immediately controls the loose ball in the same match passage");
+    const recoverySegmentActions: LiveMatchAction[] | undefined = live.activeMatch?.playHistory?.find((segment: { actions: LiveMatchAction[] }) =>
+      segment.actions.some((item: LiveMatchAction) => item.id === recoveryId))?.actions;
+    const recoveryIndex: number = recoverySegmentActions?.findIndex((item: LiveMatchAction) => item.id === recoveryId) ?? -1;
+    const nextTouch: LiveMatchAction | undefined = recoveryIndex >= 0 ? recoverySegmentActions?.[recoveryIndex + 1] : undefined;
+    if (nextTouch) {
+      assert.equal(nextTouch.x, recovery.targetX, "the next action starts from the rebounder's recovery touch");
+      assert.equal(nextTouch.y, recovery.targetY, "the next action keeps the recovered ball's lane");
+    }
+    assert.ok(goalkeeperSaves.some((event) => event.minute === shot.minute && event.playerId === shot.goalkeeperId && /parries it into the penalty area/.test(event.description)),
+      "the keeper's saved event distinguishes a parry from a clean gather");
   }
   assert.ok(firstHalfGoals.length > 0, "the fixed live-match seed reaches the goal-sequence regression path");
   assert.equal(firstHalfGoals.length, live.activeMatch!.homeGoals + live.activeMatch!.awayGoals, "the match event stream contains exactly one goal record for each score");
   for (const [side, clubId] of [["home", fixtureBefore.homeClubId], ["away", fixtureBefore.awayClubId]] as const) {
     const sideShots = firstHalfShots.filter((event) => event.clubId === clubId);
     assert.equal(live.activeMatch!.stats[side].shots, sideShots.length, `${side} shot totals match the saved shot events`);
-    assert.equal(live.activeMatch!.stats[side].shotsOnTarget, sideShots.filter((event) => event.shotOutcome === "goal" || event.shotOutcome === "saved").length, `${side} shots on target match saved or scored shot events`);
+    assert.equal(live.activeMatch!.stats[side].shotsOnTarget, sideShots.filter((event) => event.shotOutcome === "goal" || event.shotOutcome === "saved" || event.shotOutcome === "rebound").length, `${side} shots on target match saved or scored shot events`);
   }
   for (const goal of firstHalfGoals) {
     assert.ok(firstHalfEvents.some((event) => event.type === "shot" && event.clubId === goal.clubId && event.playerId === goal.playerId && event.minute === goal.minute && event.shotOutcome === "goal"), `goal by ${goal.playerName} at ${goal.minute}′ comes from a matching on-pitch shot action`);
@@ -3871,7 +4032,7 @@ test("a live match can be saved at half-time, managed, and resolved from its exa
   assert.equal(firstHalfEvents.filter((event) => event.type === "shot" && event.description.startsWith("Goal!")).length, 0, "the shot in a scoring sequence is described as a shot, not a second goal");
   const restored = normalizeCareer(JSON.parse(JSON.stringify(live)) as typeof live);
   assert.equal(restored.activeMatch?.minute, 45, "active match state survives a save/load round trip");
-  assert.ok((restored.activeMatch?.playSequence?.length ?? 0) >= 2 && (restored.activeMatch?.playSequence?.length ?? 0) <= 12, "the animated play route survives a match save/load round trip");
+  assert.ok((restored.activeMatch?.playSequence?.length ?? 0) >= 2 && (restored.activeMatch?.playSequence?.length ?? 0) <= 16, "the animated play route survives a match save/load round trip");
   assert.equal(restored.activeMatch?.playHistory?.length, 3, "all first-half action segments survive a match save/load round trip");
   live = setManagedMatchDirective(restored, "Keep possession");
   assert.equal(live.activeMatch?.plan.secondHalfDirective, "Keep possession");

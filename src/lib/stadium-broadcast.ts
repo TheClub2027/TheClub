@@ -36,13 +36,58 @@ export type BroadcastPlayerMotion = {
   formationRole?: string;
 };
 
+export type BroadcastGroundPoint = { x: number; z: number };
+
+/** Keep the referee in a diagonal support lane instead of sending them to the ball. */
+export function getBroadcastRefereeTarget(input: {
+  ball: BroadcastGroundPoint;
+  movement: BroadcastGroundPoint;
+  fallbackAttackDirection: -1 | 1;
+  current: BroadcastGroundPoint;
+  restart?: boolean;
+}): BroadcastGroundPoint {
+  const movementLength = Math.hypot(input.movement.x, input.movement.z);
+  const direction = movementLength > 0.45
+    ? { x: input.movement.x / movementLength, z: input.movement.z / movementLength }
+    : { x: input.fallbackAttackDirection, z: 0 };
+  const trailingDistance = input.restart ? 7.5 : 12.5;
+  const lateralDistance = input.restart ? 6 : 10.5;
+  const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+  const candidates = ([-1, 1] as const).map((side) => ({
+    x: clamp(input.ball.x - direction.x * trailingDistance - direction.z * lateralDistance * side, -43, 43),
+    z: clamp(input.ball.z - direction.z * trailingDistance + direction.x * lateralDistance * side, -23.5, 23.5),
+  }));
+  return candidates.sort((first, second) =>
+    Math.hypot(first.x - input.current.x, first.z - input.current.z)
+    - Math.hypot(second.x - input.current.x, second.z - input.current.z),
+  )[0];
+}
+
+/** Move an official at a human running pace; elapsed frame time cannot create a snap. */
+export function stepBroadcastOfficial(
+  current: BroadcastGroundPoint,
+  target: BroadcastGroundPoint,
+  deltaSeconds: number,
+  maximumSpeed = 4.8,
+): BroadcastGroundPoint {
+  const dx = target.x - current.x;
+  const dz = target.z - current.z;
+  const distance = Math.hypot(dx, dz);
+  if (distance < 0.0001) return { ...target };
+  const travel = Math.min(distance, Math.max(0, maximumSpeed) * Math.max(0, deltaSeconds));
+  return { x: current.x + dx / distance * travel, z: current.z + dz / distance * travel };
+}
+
 export type BroadcastActionMotion = {
   id?: string;
   clubId: string;
   playerId: string;
   targetPlayerId?: string;
   goalkeeperId?: string;
-  shotOutcome?: "goal" | "saved" | "missed";
+  shotOutcome?: "goal" | "saved" | "rebound" | "missed";
+  reboundPlayerId?: string;
+  reboundX?: number;
+  reboundY?: number;
   type: "kickoff" | "pass" | "carry" | "shot" | "corner" | "throw-in" | "free-kick";
   x: number;
   y: number;
@@ -223,6 +268,24 @@ export function getBroadcastPlayerMotion(
   const phaseOffset = Math.sin(player.phase + progress * Math.PI * 1.5);
   let desired = base;
 
+  if (action.type === "shot" && action.goalkeeperId === player.id && player.position === "GK" && !hasBall) {
+    const shot = worldPoint(action.targetX, action.targetY);
+    const ownGoalSide = player.attacksRight ? -1 : 1;
+    const keeperPoint = {
+      x: clamp(shot.x - ownGoalSide * 2.1, ownGoalSide < 0 ? -49 : 38, ownGoalSide < 0 ? -38 : 49),
+      z: clamp(shot.z, -3.65, 3.65),
+    };
+    const saveRead = smoothstep(progress, 0.08, 0.8);
+    return { x: base.x + (keeperPoint.x - base.x) * saveRead, z: base.z + (keeperPoint.z - base.z) * saveRead };
+  }
+
+  if (action.type === "shot" && action.shotOutcome === "rebound" && action.reboundPlayerId === player.id
+    && action.reboundX !== undefined && action.reboundY !== undefined) {
+    const looseBall = worldPoint(action.reboundX, action.reboundY);
+    const reaction = smoothstep(progress, 0.04, 0.84);
+    return { x: base.x + (looseBall.x - base.x) * reaction, z: base.z + (looseBall.z - base.z) * reaction };
+  }
+
   // Keep the opening shape legal until the ball is actually played. Applying
   // the usual pressing and support movement during the kick animation sent
   // both teams toward the centre spot before the receiver had the ball.
@@ -311,6 +374,15 @@ export function getBroadcastPlayerMotion(
     desired = {
       x: source.x + (target.x - source.x) * arriving,
       z: source.z + (target.z - source.z) * arriving,
+    };
+  } else if (!hasBall && action.type === "carry" && player.id === action.targetPlayerId && player.clubId !== action.clubId) {
+    // A successful tackle sequence names the defender who closes down the
+    // carrier. Let that player leave the block and arrive at the challenge
+    // point before the following counter-carry takes over possession.
+    const closing = smoothstep(progress, 0.06, 0.86);
+    desired = {
+      x: base.x + (target.x - base.x) * closing,
+      z: base.z + (target.z - base.z) * closing,
     };
   } else if (player.position === "GK") {
     const ownGoalSide = player.attacksRight ? -1 : 1;
