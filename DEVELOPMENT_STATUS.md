@@ -4,6 +4,12 @@ Applied the selected Floodlit Ground image across the game background with subdu
 
 Verification: `pnpm run typecheck` and isolated production `pnpm run build` using `.nxt-review-build-20261213` passed. Hosted desktop and mobile visual acceptance and focused regression coverage remain open.
 
+## 13 December continuation — live carry challenges
+
+Generated live play now allows a nearby defender to win a clean tackle during a carry. The outcome depends on the defending team's off-ball block, transition plan and press intensity, both players' defensive/control attributes, distance to the carrier and nearby cover. A successful challenge ends the dribble at contact, transfers possession to the defender and adds a continuous counter-carry. Challenge outcomes use a stable seed so they do not consume random draws for later shots, cards or fixtures.
+
+Verification: tactical chance regression, the fixed-step match movement suite, `pnpm typecheck`, isolated production build, and the saved half-time match/save-load regression passed. The career seed used by the long regression contained no carry actions, so that run did not observe the tackle branch firing. A seeded end-to-end challenge example, broader match realism calibration and hosted desktop/mobile acceptance remain open.
+
 # The Club — Development Status
 ## 13 December continuation — player links and desktop/mobile readability
 
