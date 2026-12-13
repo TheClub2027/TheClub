@@ -6,17 +6,18 @@ import { formatMoney, getClub, getTransferDemand, getTransferPlayer, negotiateTr
 import type { Career, ContractSquadRole, PlayerTransferOffer } from "@/lib/game";
 import { PlayerPortrait } from "./player-portrait";
 
-type Props = { career: Career; playerId: string; initialFee?: number; setCareer: (career: Career) => void; onClose: () => void; onAccepted: (message: string) => void };
+type Props = { career: Career; playerId: string; initialFee?: number; scouted?: boolean; knownOverall?: number; setCareer: (career: Career) => void; onClose: () => void; onAccepted: (message: string) => void };
 
 const SQUAD_ROLES: ContractSquadRole[] = ["Prospect", "Rotation", "First team", "Important", "Star"];
 
-export default function TransferNegotiation({ career, playerId, initialFee, setCareer, onClose, onAccepted }: Props) {
+export default function TransferNegotiation({ career, playerId, initialFee, scouted = true, knownOverall, setCareer, onClose, onAccepted }: Props) {
   const dialogRef = useRef<HTMLElement>(null);
   const player = getTransferPlayer(career, playerId);
-  const demand = getTransferDemand(career, playerId);
+  const preContract = Boolean(player?.clubId && player.contractYears === 1);
+  const demand = getTransferDemand(career, playerId, preContract ? "pre-contract" : "transfer");
   const club = getClub(career);
-  const [fee, setFee] = useState(() => String(initialFee ?? demand?.fee ?? 0));
-  const [weeklyWage, setWeeklyWage] = useState(() => String(demand?.weeklyWage ?? player?.wage ?? 100));
+  const [fee, setFee] = useState(() => String(initialFee ?? (preContract || !scouted ? 0 : demand?.fee ?? 0)));
+  const [weeklyWage, setWeeklyWage] = useState(() => String(scouted ? demand?.weeklyWage ?? player?.wage ?? 100 : 100));
   const [years, setYears] = useState(() => String(demand?.years ?? 3));
   const [squadRole, setSquadRole] = useState<ContractSquadRole>(demand?.squadRole ?? "Rotation");
   const [signingBonus, setSigningBonus] = useState(() => String(demand?.signingBonus ?? 0));
@@ -75,7 +76,7 @@ export default function TransferNegotiation({ career, playerId, initialFee, setC
       upfrontPercent: Number(upfrontPercent),
       installments: Number(installments),
     };
-    const result = negotiateTransferOffer(career, playerId, offer);
+    const result = negotiateTransferOffer(career, playerId, offer, preContract ? "pre-contract" : "transfer");
     if (result.status === "accepted") {
       setCareer(result.career);
       onAccepted(result.message);
@@ -98,24 +99,24 @@ export default function TransferNegotiation({ career, playerId, initialFee, setC
     <section ref={dialogRef} className="contract-modal transfer-modal" role="dialog" aria-modal="true" aria-labelledby="transfer-modal-title" aria-describedby={demand ? "transfer-demand-copy" : undefined} tabIndex={-1}>
       <header className="contract-modal-heading">
         <PlayerPortrait id={player.id} name={player.name} age={player.age} />
-        <div><p className="eyebrow">TRANSFER DESK · {player.clubId ? "CLUB + REPRESENTATIVE" : "FREE AGENT"}</p><h2 id="transfer-modal-title">Negotiate with {player.name}</h2><span>{player.position} · {player.age} · {player.overall} OVR · {player.potential} POT · {player.clubId ? demand?.sellerClubName : "Available without a transfer fee"}</span></div>
+        <div><p className="eyebrow">{preContract ? "CONTRACT DESK · PRE-CONTRACT" : `TRANSFER DESK · ${player.clubId ? "CLUB + REPRESENTATIVE" : "FREE AGENT"}`}</p><h2 id="transfer-modal-title">Negotiate with {player.name}</h2><span>{player.position} · {player.age} · {scouted ? `${player.overall} OVR · ${player.potential} POT` : knownOverall ? `${knownOverall} OVR · potential unknown` : "Ability report not available"} · {preContract ? "Joins when current deal expires" : player.clubId ? demand?.sellerClubName : "Available without a transfer fee"}</span></div>
         <button type="button" className="contract-modal-close" onClick={onClose} aria-label="Close transfer negotiation"><X size={18} /></button>
       </header>
       {demand ? <div className="transfer-demand-card">
-        <div><small>{player.clubId ? "SELLING CLUB VALUE" : "TRANSFER FEE"}</small><strong>{demand.fee ? formatMoney(demand.fee, true) : "Free"}</strong></div>
-        <div><small>WEEKLY WAGE</small><strong>{formatMoney(demand.weeklyWage, true)}</strong></div>
-        <div><small>CONTRACT</small><strong>{demand.years} years</strong></div>
-        <div><small>SQUAD ROLE</small><strong>{demand.squadRole}</strong></div>
-        <p id="transfer-demand-copy">{demand.reason}</p>
-      </div> : <p className="transfer-demand-missing">A completed scouting report is required before formal talks can begin.</p>}
+        <div><small>{preContract ? "TRANSFER FEE" : player.clubId ? "SELLING CLUB VALUE" : "TRANSFER FEE"}</small><strong>{preContract ? "No fee · joins next season" : demand.fee ? scouted ? formatMoney(demand.fee, true) : "Seller valuation unknown" : "Free"}</strong></div>
+        <div><small>WEEKLY WAGE</small><strong>{scouted ? formatMoney(demand.weeklyWage, true) : "To be negotiated"}</strong></div>
+        <div><small>CONTRACT</small><strong>{scouted ? `${demand.years} years` : "To be negotiated"}</strong></div>
+        <div><small>SQUAD ROLE</small><strong>{scouted ? demand.squadRole : "To be agreed"}</strong></div>
+        <p id="transfer-demand-copy">{scouted ? demand.reason : preContract ? "The player is in the final year of their deal. Agree personal terms now and the move takes effect after the contract expires." : "No scouting report is required to make an approach. The seller or representative may counter or reject your offer."}</p>
+      </div> : <p className="transfer-demand-missing">The player is not currently available for formal talks.</p>}
       <form className="contract-offer-form" onSubmit={submit}>
-        <label>Transfer fee <span className="contract-input-wrap"><b>{formatMoney(0).replace(/[\d.,\s]/g, "")}</b><input type="number" min="0" max={club.transferBudget} step="10000" required value={fee} onChange={(event) => setFee(event.target.value)} aria-label="Transfer fee offer" disabled={!player.clubId} /></span></label>
+        <label>{preContract ? "Transfer fee · payable on arrival" : "Transfer fee"}<span className="contract-input-wrap"><b>{formatMoney(0).replace(/[\d.,\s]/g, "")}</b><input type="number" min="0" max={club.transferBudget} step="10000" required value={fee} onChange={(event) => setFee(event.target.value)} aria-label="Transfer fee offer" disabled={!player.clubId || preContract} /></span></label>
         <label>Weekly wage <span className="contract-input-wrap"><b>{formatMoney(0).replace(/[\d.,\s]/g, "")}</b><input type="number" min="100" step="100" required value={weeklyWage} onChange={(event) => setWeeklyWage(event.target.value)} aria-label="Weekly wage offer" /></span></label>
         <label>Contract length<select value={years} onChange={(event) => setYears(event.target.value)} aria-label="Contract length"><option value="1">1 year</option><option value="2">2 years</option><option value="3">3 years</option><option value="4">4 years</option><option value="5">5 years</option></select></label>
         <label>Promised squad role<select value={squadRole} onChange={(event) => setSquadRole(event.target.value as ContractSquadRole)} aria-label="Promised squad role">{SQUAD_ROLES.map((role) => <option key={role}>{role}</option>)}</select></label>
         <label>Signing bonus <span className="contract-input-wrap"><b>{formatMoney(0).replace(/[\d.,\s]/g, "")}</b><input type="number" min="0" max={fundsAvailableForBonus} step="100" required value={signingBonus} onChange={(event) => setSigningBonus(event.target.value)} aria-label="Signing bonus" /></span></label>
         <div className={"contract-budget-note " + (proposedWages > club.wageBudget ? "over-budget" : "within-budget")}><span>Weekly squad wages after signing</span><strong>{formatMoney(proposedWages, true)} <i>/ {formatMoney(club.wageBudget, true)} budget</i></strong></div>
-        {player.clubId && <div className="transfer-payment-terms">
+        {player.clubId && !preContract && <div className="transfer-payment-terms">
           <label>Pay upfront<select value={upfrontPercent} onChange={(event) => { setUpfrontPercent(event.target.value); if (event.target.value === "100") setInstallments("0"); }} aria-label="Upfront transfer fee percentage"><option value="100">100% upfront</option><option value="75">75% upfront</option><option value="50">50% upfront</option><option value="25">25% upfront</option><option value="0">No upfront payment</option></select></label>
           <label>Monthly instalments<select value={installments} disabled={deferredValue === 0} onChange={(event) => setInstallments(event.target.value)} aria-label="Monthly transfer instalments"><option value="0">No instalments</option><option value="3">3 months</option><option value="6">6 months</option><option value="9">9 months</option><option value="12">12 months</option></select></label>
           <p>{deferredValue > 0 ? `${formatMoney(upfrontValue, true)} due now · ${formatMoney(deferredValue, true)} deferred across ${installments} monthly instalments of about ${formatMoney(Math.floor(deferredValue / Number(installments)), true)} each. The full fee uses the transfer budget.` : `${formatMoney(feeValue, true)} due on completion.`}</p>
@@ -124,7 +125,7 @@ export default function TransferNegotiation({ career, playerId, initialFee, setC
         {(feeValue > club.transferBudget || upfrontValue + bonusValue > club.balance) && <p className="contract-budget-warning">This offer exceeds the club’s available transfer funds. Lower the fee or signing bonus to continue.</p>}
         {proposedWages > club.wageBudget && <p className="contract-budget-warning">The squad would move above its current wage budget. The board will expect that overspend to be managed.</p>}
         {feedback && <div className={"contract-feedback " + (rejected ? "feedback-rejected" : "feedback-countered")}><span className="transfer-feedback-icon">{rejected ? <X size={15} /> : <TrendingUp size={15} />}</span><span>{feedback}</span></div>}
-        <footer className="contract-modal-actions"><button type="button" className="button button-secondary" onClick={onClose}>Close talks</button><button type="submit" className="button button-primary" disabled={!canSubmit || !demand}>Submit offer <ArrowRightLeft size={15} /></button></footer>
+        <footer className="contract-modal-actions"><button type="button" className="button button-secondary" onClick={onClose}>Close talks</button><button type="submit" className="button button-primary" disabled={!canSubmit || !demand}>{preContract ? "Offer pre-contract" : player.clubId ? "Submit transfer offer" : "Offer contract"} <ArrowRightLeft size={15} /></button></footer>
       </form>
     </section>
   </div>;

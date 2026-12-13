@@ -1328,7 +1328,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       cornerClubAccent,
       cornerClubAccent.clone().lerp(new THREE.Color("#f1ca63"), 0.32),
     ];
-    const glass = new THREE.MeshPhysicalMaterial({ color: "#8fb6ad", roughness: 0.2, metalness: 0.12, transparent: true, opacity: 0.54, side: THREE.DoubleSide, clearcoat: 0.8, clearcoatRoughness: 0.2 });
+    // Keep concourses readable as glazed architecture, but make the glass read
+    // as a real tinted surface instead of an open frame through the whole bowl.
+    const glass = new THREE.MeshPhysicalMaterial({ color: "#789397", roughness: 0.34, metalness: 0.16, transparent: true, opacity: 0.86, side: THREE.DoubleSide, clearcoat: 0.42, clearcoatRoughness: 0.3 });
     const standPickTargets: THREE.Group[] = [];
     const makeStand = (side: StandSide) => {
       const group = new THREE.Group();
@@ -1366,10 +1368,13 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const accentHue = accentHsl.s > 0.24 && Math.abs(accentHsl.h - clubHue) > 0.055 ? accentHsl.h : (clubHue + 0.13) % 1;
       const vividClubPrimary = new THREE.Color().setHSL(clubHue, Math.max(0.86, primaryHsl.s), THREE.MathUtils.clamp(primaryHsl.l, 0.43, 0.64));
       const vividClubAccent = new THREE.Color().setHSL(accentHue, Math.max(0.9, accentHsl.s), THREE.MathUtils.clamp(accentHsl.l, 0.49, 0.73));
-      const clubSteel = new THREE.Color("#304a5a").lerp(vividClubPrimary, 0.98).getStyle();
-      const shellColor = facadeType === "Brick & stone" ? new THREE.Color("#98583b").lerp(vividClubPrimary, 0.78).getStyle() : facadeType === "Ribbed metal" ? new THREE.Color("#354d5c").lerp(vividClubPrimary, 0.98).getStyle() : facadeType === "Curtain glass" ? new THREE.Color("#44727a").lerp(vividClubPrimary, 0.88).getStyle() : openFacade ? new THREE.Color("#738c55").lerp(vividClubPrimary, 0.86).getStyle() : new THREE.Color("#85785d").lerp(vividClubPrimary, 0.86).getStyle();
+      // Team colours belong on the seats, signs and small identity details.
+      // The previous near-total blend dyed the concrete, roof and steel the
+      // same colour as the seats, making red clubs look like a solid red toy.
+      const structureBase = facadeType === "Brick & stone" ? "#986447" : facadeType === "Ribbed metal" ? "#536570" : facadeType === "Curtain glass" ? "#607a80" : openFacade ? "#858778" : "#837d70";
+      const shellColor = new THREE.Color(structureBase).lerp(vividClubPrimary, 0.07).getStyle();
       const shell = material(shellColor, 0.75, 0.02);
-      const façadeTint = facadeType === "Brick & stone" ? new THREE.Color("#a66a47").lerp(vividClubPrimary, 0.76).getStyle() : facadeType === "Ribbed metal" ? new THREE.Color("#344b57").lerp(vividClubPrimary, 0.99).getStyle() : facadeType === "Curtain glass" ? new THREE.Color("#416d70").lerp(vividClubPrimary, 0.9).getStyle() : openFacade ? new THREE.Color("#83a05b").lerp(vividClubPrimary, 0.88).getStyle() : new THREE.Color("#907d5b").lerp(vividClubPrimary, 0.88).getStyle();
+      const façadeTint = new THREE.Color(structureBase).lerp(vividClubPrimary, 0.09).getStyle();
       // An open terrace still needs a solid seating bowl below its seats. Use a
       // concrete plinth there instead of leaving the seating deck floating.
       const facadeMaterial = buildStandFacadeMaterial(openFacade ? "Exposed concrete" : facadeType, façadeTint);
@@ -1380,9 +1385,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         // saturated club palette that remains visible under match lighting.
         return new THREE.Color().setHSL(hue, Math.max(0.98, hsl.s), THREE.MathUtils.clamp(hsl.l, 0.55, 0.76));
       };
-      const clubFacadeRib = new THREE.Color("#85928a").lerp(vividClubPrimary, 0.94).getStyle();
-      const neutralConcreteRib = new THREE.Color("#999e96").lerp(vividClubPrimary, 0.88).getStyle();
-      const accentFacadeBand = new THREE.Color("#a3aa9b").lerp(vividClubAccent, 0.94).getStyle();
+      const clubFacadeRib = facadeType === "Ribbed metal" ? "#829097" : "#68756f";
+      const neutralConcreteRib = "#a39d8e";
+      const accentFacadeBand = "#b4a375";
       const clubSeatPrimary = vividStandColor(vividClubPrimary);
       const clubSeatAccent = vividStandColor(vividClubAccent, 0.13);
       const savedSeat = new THREE.Color(draft.standSeatColors[side]);
@@ -1504,7 +1509,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         if (tier < tierCount - 1) {
           const concourseRadius = startRadius + tier * tierRun + rows * rowRun + 1.9;
           const concourseY = 1.7 + tier * tierRise + rows * rowRise + 1.9;
-          const concourseColor = new THREE.Color("#b1a17e").lerp(clubSeatAccent, 0.22).getStyle();
+          const concourseColor = "#a99b7d";
           const concourseFloor = addBox(longSide ? span : 4.4, 0.55, longSide ? 4.4 : span, longSide ? 0 : sign * concourseRadius, concourseY, longSide ? sign * concourseRadius : 0, concourseColor, group, 0.54);
           concourseFloor.receiveShadow = true;
           const outerConcourseEdge = concourseRadius + 1.94;
@@ -1788,8 +1793,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           canopyGeometry.setIndex(indices);
           canopyGeometry.computeVertexNormals();
         const roofColor = roofType === "Glazed shell"
-            ? new THREE.Color("#86b5bd").lerp(clubSeatPrimary, 0.34).getStyle()
-            : new THREE.Color(roofType === "Wave canopy" ? "#385866" : roofType === "Lattice roof" ? "#314b5a" : "#334f60").lerp(clubSeatPrimary, 0.88).getStyle();
+            ? "#8da9aa"
+            : roofType === "Wave canopy" ? "#647780" : roofType === "Lattice roof" ? "#566b73" : "#596e78";
           const canopyMaterial = new THREE.MeshPhysicalMaterial({
             color: roofColor,
             map: getRoofPanelTexture(roofType),
@@ -1799,8 +1804,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
             clearcoat: roofType === "Glazed shell" ? 0.62 : 0.24,
             clearcoatRoughness: roofType === "Glazed shell" ? 0.2 : 0.36,
             side: THREE.DoubleSide,
-            transparent: roofType === "Glazed shell",
-            opacity: roofType === "Glazed shell" ? 0.48 : 1,
+            transparent: false,
+            opacity: 1,
             emissive: club.colors[0],
             emissiveIntensity: 0.01,
           });
@@ -1853,7 +1858,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         }
         if (!broadcastCutaway) {
           const fasciaY = topY + 5.3;
-          const fasciaColor = mode === "match" ? new THREE.Color("#253b49").lerp(clubSeatPrimary, 0.82).getStyle() : club.colors[0];
+          const fasciaColor = new THREE.Color("#354650").lerp(vividClubPrimary, 0.1).getStyle();
           if (longSide) addBox(span + 2, 0.72, 0.82, 0, fasciaY, sign * (roofInner + 0.7), fasciaColor, group, 0.34);
           else addBox(0.82, 0.72, span + 2, sign * (roofInner + 0.7), fasciaY, 0, fasciaColor, group, 0.34);
           // A fine secondary-colour band makes the roof edge read as club
@@ -2122,8 +2127,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         const lowestRoofTier = Math.max(0, countTiers - 2);
         const roofInnerRadius = Math.max(8, 12 + lowestRoofTier * tierRun - 1.5);
         const cornerBase = draft.roof === "Glazed shell" ? new THREE.Color("#86a9a4") : cornerDesign.profile === "heritage" ? new THREE.Color("#725e4d") : new THREE.Color("#52666b");
-        const cornerRoofColor = cornerBase.lerp(cornerClubPrimary, draft.roof === "Glazed shell" ? 0.35 : 0.5).getStyle();
-        const canopy = new THREE.Mesh(sectorGeometry(roofInnerRadius, outerRadius + 6.5, start, end, centerX, centerZ), new THREE.MeshStandardMaterial({ color: cornerRoofColor, roughness: 0.54, metalness: 0.2, side: THREE.DoubleSide, transparent: draft.roof === "Glazed shell", opacity: draft.roof === "Glazed shell" ? 0.62 : 1 }));
+        const cornerRoofColor = cornerBase.lerp(cornerClubPrimary, 0.08).getStyle();
+        const canopy = new THREE.Mesh(sectorGeometry(roofInnerRadius, outerRadius + 6.5, start, end, centerX, centerZ), new THREE.MeshStandardMaterial({ color: cornerRoofColor, roughness: 0.54, metalness: 0.2, side: THREE.DoubleSide, transparent: draft.roof === "Glazed shell", opacity: draft.roof === "Glazed shell" ? 0.86 : 1 }));
         canopy.position.y = topY + 4.8;
         if (!broadcastCornerCutaway) group.add(canopy);
         for (const angle of [start, (start + end) / 2, end]) {
@@ -2190,7 +2195,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const brickFront = /brick|heritage|clubhouse|archive|lodge/i.test(style);
       const openFront = /garden|courtyard|street food|covered terrace|plaza/i.test(style);
       const wallColor = glassFront ? "#607e78" : brickFront ? "#75543f" : color;
-      const trimColor = brickFront ? "#d0ae79" : club.colors[0];
+      const trimColor = brickFront ? "#d0ae79" : glassFront ? "#84928c" : "#69776f";
       for (let floor = 0; floor < floors; floor += 1) {
         const floorY = floorHeight / 2 + floor * floorHeight;
         const facadeWidth = openFront && floor === 0 ? width * 0.72 : width;
@@ -2220,7 +2225,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
             const canopySupport = addBox(0.24, 1.8, 0.24, x + beamX * width * 0.34, floors * floorHeight + 1.15, z - depth / 2 - 1.4, "#c8d6c8", group, 0.42);
             canopySupport.rotation.z = beamX * -0.08;
           }
-          addBox(width * 0.86, 0.24, 3.1, x, floors * floorHeight + 2, z - depth / 2 - 1.1, glassFront ? "#7ea39a" : club.colors[0], group, 0.38);
+          addBox(width * 0.86, 0.24, 3.1, x, floors * floorHeight + 2, z - depth / 2 - 1.1, glassFront ? "#7ea39a" : "#788078", group, 0.38);
         }
       }
       if (openFront) {
@@ -2534,10 +2539,20 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       scene.add(trunk);
       const foliage = ["#3d7547", "#52894b", "#6b914c", "#376d55", "#81934d"];
       const foliageIndex = Math.abs(Math.round(x * 7) + Math.round(z * 11) + clubColorSeed) % foliage.length;
-      const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(3.05 * scale, 1), material(foliage[foliageIndex]));
-      crown.position.set(x, 5.3 * scale, z);
-      crown.castShadow = true;
-      scene.add(crown);
+      const crownParts = [
+        { dx: 0, dy: 5.15, dz: 0, size: 2.55 },
+        { dx: -1.38, dy: 4.75, dz: 0.42, size: 1.9 },
+        { dx: 1.28, dy: 4.82, dz: -0.36, size: 1.95 },
+        { dx: 0.15, dy: 6.25, dz: 0.12, size: 1.65 },
+      ];
+      crownParts.forEach((part, index) => {
+        const shade = foliage[(foliageIndex + index) % foliage.length];
+        const crown = new THREE.Mesh(new THREE.SphereGeometry(part.size * scale, 14, 10), material(shade, 0.94, 0));
+        crown.position.set(x + part.dx * scale, part.dy * scale, z + part.dz * scale);
+        crown.castShadow = true;
+        crown.receiveShadow = true;
+        scene.add(crown);
+      });
     };
     const siteSetting: StadiumSiteSetting = draft.siteSetting ?? "Suburban campus";
     const urbanSetting = ["Dense terraces", "Railway quarter", "Industrial fringe", "Market streets"].includes(siteSetting);

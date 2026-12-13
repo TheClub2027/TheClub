@@ -157,6 +157,52 @@ html body .app-shell.app-shell .content-area.content-area:not(.content-area-stad
   border-color: #f1cc5d !important;
   text-shadow: none !important;
 }
+
+/* Landing access options: keep the toolbar focused on the club identity and account. */
+.start-screen-landing .start-top { grid-template-columns: minmax(0,1fr) auto !important; }
+.landing-pricing { position: relative; z-index: 1; width: min(1120px,100%); margin: 0 auto; padding: 12px clamp(16px,4vw,54px) 34px; }
+.landing-pricing-heading { display: flex; align-items: end; justify-content: space-between; gap: 18px; margin-bottom: 14px; }
+.landing-pricing-heading .eyebrow { margin: 0 0 4px; color: #e4c45c; font: 10px var(--mono); letter-spacing: .13em; }
+.landing-pricing-heading h2 { margin: 0; color: #f4f0e4; font: 700 clamp(24px,3vw,34px)/1.08 var(--display); }
+.landing-pricing-heading > span { color: #b8c4ce; font-size: 12px; }
+.landing-pricing-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.landing-price-card { min-height: 186px; padding: 19px 21px; border: 1px solid #52647a; border-radius: 11px; background: linear-gradient(145deg,#14283d,#0b1725); box-shadow: 0 14px 32px #0004; }
+.landing-price-featured { border-color: #d7b747; background: linear-gradient(145deg,#182c39,#102117 90%); }
+.landing-price-top { display: flex; align-items: center; gap: 10px; color: #e9c957; }
+.landing-price-icon { display: grid; width: 38px; height: 38px; place-items: center; border: 1px solid #d9b84b61; border-radius: 9px; background: #e4c45c12; }
+.landing-price-label { font: 9px var(--mono); letter-spacing: .1em; }
+.landing-price-card h3 { margin: 13px 0 4px; color: #f4f0e4; font: 700 23px/1.1 var(--display); }
+.landing-price-card > p { margin: 0; color: #b8c6d1; font-size: 12px; }
+.landing-price { display: flex; align-items: baseline; gap: 10px; margin-top: 15px; }
+.landing-price strong { color: #f5d36c; font: 800 29px/1 var(--display); }
+.landing-price span { color: #c2cbd2; font-size: 11px; }
+.landing-pricing-note { margin: 9px 0 0; color: #8998a7; font-size: 10px; }
+.owner-takeover-review { display: grid; gap: 11px; margin-top: 13px; padding: 13px; border: 1px solid #445975; border-radius: 9px; background: linear-gradient(135deg,#112236,#101d27); }
+.owner-takeover-step { display: grid; gap: 7px; }
+.owner-takeover-step p { margin: 0; color: #c2cbd4; font-size: 12px; line-height: 1.55; }
+.owner-takeover-status { width: fit-content; padding: 5px 8px; border: 1px solid #687c80; border-radius: 999px; color: #d8e1e3; background: #1c3133; font: 9px var(--mono); letter-spacing: .08em; }
+.owner-takeover-status.accepted { color: #172116; border-color: #b7d35b; background: #c5e065; }
+.owner-takeover-status.rejected { color: #f1c6c2; border-color: #8f514c; background: #382421; }
+.owner-takeover-offer, .owner-takeover-complete { display: flex; align-items: end; justify-content: space-between; gap: 12px; padding-top: 10px; border-top: 1px solid #34495a; }
+.owner-takeover-offer label { display: grid; flex: 1; gap: 6px; color: #d6e0e6; font-size: 12px; }
+.owner-takeover-offer input { max-width: 260px; }
+.owner-takeover-offer small, .owner-takeover-complete > span { max-width: 58ch; color: #9cabb7; font-size: 10px; line-height: 1.45; }
+.owner-manager-interview { display: grid; justify-items: start; gap: 7px; padding: 11px; border: 1px solid #43556a; border-radius: 8px; background: #0d1b29; }
+.owner-manager-interview .eyebrow { margin: 0; color: #e9c957; font: 9px var(--mono); letter-spacing: .08em; }
+.owner-manager-interview > strong { color: #f2f5f4; font-size: 14px; }
+.owner-manager-interview > span { color: #bac6cf; font-size: 11px; line-height: 1.45; }
+.owner-manager-interview .button { margin-top: 2px; }
+@media (max-width: 760px) {
+  .landing-pricing { padding: 8px 12px 24px; }
+  .landing-pricing-heading { align-items: flex-start; flex-direction: column; gap: 5px; }
+  .landing-pricing-heading > span { font-size: 10px; }
+  .landing-pricing-grid { grid-template-columns: minmax(0,1fr); }
+  .landing-price-card { min-height: 0; padding: 15px; }
+  .landing-price-card h3 { margin-top: 10px; font-size: 20px; }
+  .landing-price { margin-top: 10px; }
+  .owner-takeover-offer, .owner-takeover-complete { align-items: stretch; flex-direction: column; }
+  .owner-takeover-offer input { max-width: none; }
+}
 html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .training-page :is(
   .training-culture-option[aria-pressed="true"],
   .training-culture-option.selected,
@@ -593,4 +639,83 @@ html body .app-shell.app-shell .content-area.content-area:not(.content-area-stad
   color: #111820 !important;
   -webkit-text-fill-color: #111820 !important;
   text-shadow: none !important;
+}
+
+/* Final overrides: these follow older legacy styles so the current table and
+   selected gold controls retain their scroll behaviour and readable ink. */
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table-scroll {
+  max-height: min(68vh, 760px) !important;
+  overflow-x: auto !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table thead th {
+  top: 0 !important;
+  z-index: 5;
+}
+.squad-group-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 12px;
+  padding: 8px;
+  border: 1px solid #354a61;
+  border-radius: 12px;
+  background: #101c29;
+}
+.squad-group-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 13px;
+  border: 1px solid #3b536b;
+  border-radius: 9px;
+  color: #dce6ec;
+  background: #172739;
+  font-weight: 700;
+}
+.squad-group-tabs button.active,
+.squad-group-tabs button[aria-selected="true"] {
+  border-color: #e6bd4d;
+  color: #111820 !important;
+  background: linear-gradient(180deg, #ffe27d, #d6a936);
+}
+.squad-group-tabs button.active *,
+.squad-group-tabs button[aria-selected="true"] * { color: #111820 !important; -webkit-text-fill-color: #111820 !important; }
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .training-page :is(
+  .training-culture-option.selected, .training-culture-option[aria-pressed="true"],
+  .training-position-filters button.selected, .training-position-filters button[aria-pressed="true"],
+  .training-tabs button.active, .training-tabs button[aria-selected="true"]
+),
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .tactics-screen :is(
+  .formation-card.selected, .formation-card[aria-pressed="true"],
+  .tactics-phase-tabs button.selected, .tactics-phase-tabs button[aria-selected="true"],
+  .tactics-tab-buttons button.active, .tactics-tab-buttons button[aria-selected="true"],
+  .choice-row button.selected, .choice-row button[aria-pressed="true"], .tactics-roster-player.slot-active
+) {
+  color: #111820 !important;
+  -webkit-text-fill-color: #111820 !important;
+  text-shadow: none !important;
+}
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .training-page :is(
+  .training-culture-option.selected, .training-culture-option[aria-pressed="true"],
+  .training-position-filters button.selected, .training-position-filters button[aria-pressed="true"],
+  .training-tabs button.active, .training-tabs button[aria-selected="true"]
+) *,
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .tactics-screen :is(
+  .formation-card.selected, .formation-card[aria-pressed="true"],
+  .tactics-phase-tabs button.selected, .tactics-phase-tabs button[aria-selected="true"],
+  .tactics-tab-buttons button.active, .tactics-tab-buttons button[aria-selected="true"],
+  .choice-row button.selected, .choice-row button[aria-pressed="true"], .tactics-roster-player.slot-active
+) * {
+  color: #111820 !important;
+  -webkit-text-fill-color: #111820 !important;
+  text-shadow: none !important;
+}
+@media (max-width: 760px) {
+  .squad-group-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+  .squad-group-tabs button { flex: 0 0 auto; }
+  html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table-scroll { max-height: 62vh !important; }
 }

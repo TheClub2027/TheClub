@@ -42,7 +42,33 @@ export function addStadiumContext(
     const floorHeight = style === "warehouse" ? 5.2 : 3.25;
     const height = floors * floorHeight;
     box(width, height, depth, x, height / 2, z, wall);
-    box(width + 1.1, 0.68, depth + 1, x, height + 0.28, z, roof);
+    if (style === "homes") {
+      // A pitched roof, eaves and solid facade give the residential blocks a
+      // recognizable local-town silhouette instead of a flat stack of boxes.
+      const roofShape = new THREE.Shape();
+      roofShape.moveTo(-width / 2 - 1, 0);
+      roofShape.lineTo(0, Math.max(2.2, width * 0.22));
+      roofShape.lineTo(width / 2 + 1, 0);
+      roofShape.lineTo(width / 2 + 1, -0.48);
+      roofShape.lineTo(-width / 2 - 1, -0.48);
+      roofShape.closePath();
+      const roofMesh = new THREE.Mesh(new THREE.ExtrudeGeometry(roofShape, { depth: depth + 1.8, bevelEnabled: true, bevelSegments: 1, steps: 1, bevelSize: 0.12, bevelThickness: 0.1 }), material(roof, 0.9, 0.02));
+      roofMesh.position.set(x, height + 0.46, z - depth / 2 - 0.9);
+      roofMesh.castShadow = true;
+      roofMesh.receiveShadow = true;
+      scene.add(roofMesh);
+      // Eaves and visible brick lintels add depth when the camera is zoomed
+      // out, without turning every house into the same colour block.
+      box(width + 1.4, 0.26, depth + 1.2, x, height + 0.14, z, roof);
+      if ((Math.round(x + z) & 1) === 0) {
+        const chimneyX = x + width * 0.28;
+        const chimneyZ = z - depth * 0.12;
+        box(1.8, 2.6, 1.8, chimneyX, height + 2.05, chimneyZ, wall);
+        box(2.2, 0.24, 2.2, chimneyX, height + 3.42, chimneyZ, "#73665b");
+      }
+    } else {
+      box(width + 1.1, 0.68, depth + 1, x, height + 0.28, z, roof);
+    }
     const window = style === "warehouse" ? "#566c70" : "#6e8785";
     if (style === "warehouse") {
       box(width * 0.3, height * 0.55, 0.2, x, height * 0.34, z + depth / 2 + 0.13, "#4c5550");
@@ -54,6 +80,13 @@ export function addStadiumContext(
         const wy = floor * floorHeight + floorHeight * 0.57;
         box(style === "shops" ? 1.65 : 1.25, style === "shops" ? 1.42 : 1.12, 0.16, wx, wy, z + depth / 2 + 0.1, window, 0.28);
         box(1.55, 0.14, 0.2, wx, wy - 0.66, z + depth / 2 + 0.18, "#c3b9a2", 0.62);
+      }
+      if (style === "homes") for (let floor = 0; floor < floors; floor += 1) {
+        const wy = floor * floorHeight + floorHeight * 0.57;
+        for (const side of [-1, 1] as const) {
+          box(0.16, 1.08, 1.16, x + side * (width / 2 + 0.1), wy, z, window, 0.28);
+          box(0.2, 0.14, 1.38, x + side * (width / 2 + 0.17), wy - 0.64, z, "#c3b9a2", 0.62);
+        }
       }
       box(1.7, Math.min(2.6, height * 0.42), 0.24, x, Math.min(1.4, height * 0.3), z + depth / 2 + 0.18, "#564b3e");
       if (style === "shops") {
@@ -104,6 +137,55 @@ export function addStadiumContext(
       box(0.52, 0.028, 5.4, x + stripe * 0.82, 0.055, avenueZ, "#e6e2d0", 0.84);
     }
   }
+
+  // A second street on each side and a southern connector make this feel like
+  // a stadium embedded in a town, rather than a ground sitting on a blank mat.
+  const sideRoadX = siteInnerX + 91;
+  const southRoadZ = siteInnerZ + 88;
+  const sideRoadLength = southRoadZ - (avenueZ - 4);
+  for (const side of [-1, 1] as const) {
+    street(8.5, sideRoadLength, side * sideRoadX, (southRoadZ + avenueZ - 4) / 2, "#4a4c46");
+    pavement(2.6, sideRoadLength, side * (sideRoadX + 5.5), (southRoadZ + avenueZ - 4) / 2);
+    const marks = Math.max(5, Math.floor(sideRoadLength / 24));
+    for (let mark = 0; mark < marks; mark += 1) {
+      const z = avenueZ + 5 + mark * (sideRoadLength - 12) / Math.max(1, marks - 1);
+      box(0.2, 0.028, 6, side * sideRoadX, 0.055, z, "#d4cfbc", 0.9);
+    }
+  }
+  street(avenueWidth + 36, 9.5, 0, southRoadZ, "#484a44");
+  pavement(avenueWidth + 36, 2.8, 0, southRoadZ + 6.2);
+  for (let mark = 0; mark < dashCount; mark += 1) {
+    const x = -avenueWidth / 2 + 9 + mark * (avenueWidth - 18) / Math.max(1, dashCount - 1);
+    box(6, 0.028, 0.2, x, 0.055, southRoadZ, "#d4cfbc", 0.9);
+  }
+
+  const addResidentialDistrict = () => {
+    const houseColors = ["#b56d50", "#d0b384", "#8c6b55", "#a67f61", "#7a8b72", "#c09a70"];
+    const housesOn = (side: "north" | "south" | "east" | "west", count: number) => {
+      const blocked = acquired.has(side);
+      if (blocked) return;
+      for (let index = 0; index < count; index += 1) {
+        let x = 0;
+        let z = 0;
+        if (side === "north" || side === "south") {
+          x = -siteInnerX * 0.82 + index * (siteInnerX * 1.64 / Math.max(1, count - 1));
+          z = side === "north" ? north - 34 : southRoadZ + 34;
+        } else {
+          x = side === "east" ? east + 38 : west - 38;
+          z = -siteInnerZ * 0.72 + index * (siteInnerZ * 1.44 / Math.max(1, count - 1));
+        }
+        const houseWidth = 15.5 + detail(index + side.length) * 0.42;
+        const houseDepth = 13 + detail(index + 4) * 0.34;
+        createBlock(x, z, houseWidth, houseDepth, 1 + ((index + detail(index + 5)) % 2), houseColors[(index + detail(index + 2)) % houseColors.length], roofPalette[(index + detail(index + 3)) % roofPalette.length]);
+        if (index % 2 === 0) addTree(x + houseWidth * 0.68, z + houseDepth * 0.54, 0.58 + (index % 3) * 0.06);
+      }
+    };
+    housesOn("north", 6);
+    housesOn("south", 5);
+    housesOn("east", 3);
+    housesOn("west", 3);
+  };
+  addResidentialDistrict();
 
   // Simple pole-and-arm streetlights provide scale cues without overpowering
   // the club's own floodlights or stadium silhouette.

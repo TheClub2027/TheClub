@@ -15,6 +15,8 @@ import {
   applyForJob,
   answerJobInterviewQuestion,
   appointOwnerManager,
+  advanceOwnerManagerInterview,
+  startOwnerManagerInterview,
   addCalendarDays,
   advanceCareerDays,
   advanceCareerCalendarDay,
@@ -58,6 +60,8 @@ import {
   startAreaScouting,
   toggleScoutingShortlist,
   acquireOwnershipClub,
+  startOwnershipDueDiligence,
+  submitOwnershipTakeoverOffer,
   getClubAcquisitionPrice,
   getClubMarketValue,
   getOwnershipNetWorth,
@@ -4620,11 +4624,22 @@ test("owners can acquire clubs, invest capital, set manager mandates and sell ho
   const ownership = career.ownershipCareer!;
   const primaryClubId = career.clubId;
   const candidate = career.clubs.filter((club) => !ownership.ownedClubIds.includes(club.id)).sort((a, b) => getClubAcquisitionPrice(career, a.id) - getClubAcquisitionPrice(career, b.id))[0];
-  const purchasePrice = getClubAcquisitionPrice(career, candidate.id);
-  assert.ok(ownership.capital >= purchasePrice, "the market starts with at least one affordable second club");
+  const askingPrice = getClubAcquisitionPrice(career, candidate.id);
+  assert.ok(ownership.capital >= askingPrice, "the market starts with at least one affordable second club");
+  assert.ok(!acquireOwnershipClub(career, candidate.id).ownershipCareer!.ownedClubIds.includes(candidate.id), "a direct takeover cannot bypass the offer process");
+  const beforeDueDiligence = ownership.capital;
+  career = startOwnershipDueDiligence(career, candidate.id);
+  assert.equal(career.ownershipCareer!.takeoverProposal?.status, "review");
+  assert.ok(career.ownershipCareer!.capital < beforeDueDiligence, "due diligence is funded before any bid is submitted");
+  const proposal = career.ownershipCareer!.takeoverProposal!;
+  const purchasePrice = Math.ceil(askingPrice * 1.3 / 100_000) * 100_000;
+  career = submitOwnershipTakeoverOffer(career, purchasePrice);
+  assert.equal(career.ownershipCareer!.takeoverProposal?.status, "accepted", "the seller accepts a properly funded, serious offer");
+  const beforeCompletion = career.ownershipCareer!.capital;
+  const transactionFee = Math.ceil(purchasePrice * 0.025 / 100_000) * 100_000;
   career = acquireOwnershipClub(career, candidate.id);
   assert.ok(career.ownershipCareer!.ownedClubIds.includes(candidate.id));
-  assert.equal(career.ownershipCareer!.capital, ownership.capital - purchasePrice);
+  assert.equal(career.ownershipCareer!.capital, beforeCompletion - purchasePrice - transactionFee);
 
   const primary = getClub(career, primaryClubId);
   const cashBefore = primary.balance;
@@ -7438,10 +7453,15 @@ test("scouting shortlist is capped, toggleable and retained by career normalizat
 });
 
 test("owner careers control manager appointments and dismissals without becoming a manager career", () => {
-  const ownerCareer = createOwnershipCareer("Jordan Ellis", "WPR");
+  let ownerCareer = createOwnershipCareer("Jordan Ellis", "WPR");
   const club = getClub(ownerCareer);
   const available = searchWorldStaff("", "First-Team Manager", "Available", 0, 3, ownerCareer.staffChanges ?? {}).people;
   assert.ok(available.length > 1);
+  assert.equal(appointOwnerManager(ownerCareer, club.id, available[0].id), ownerCareer, "appointment cannot bypass the interview");
+  ownerCareer = startOwnerManagerInterview(ownerCareer, club.id, available[0].id);
+  assert.equal(ownerCareer.ownershipCareer?.managerInterview?.status, "in-progress");
+  for (let index = 0; index < 3; index += 1) ownerCareer = advanceOwnerManagerInterview(ownerCareer);
+  assert.equal(ownerCareer.ownershipCareer?.managerInterview?.status, "eligible");
   const appointed = appointOwnerManager(ownerCareer, club.id, available[0].id);
   assert.equal(getClub(appointed).staff?.find((person) => person.role === "First-Team Manager")?.id, available[0].id);
   assert.ok(appointed.ownershipCareer, "the owner remains in ownership mode after appointing a manager");
@@ -7449,7 +7469,9 @@ test("owner careers control manager appointments and dismissals without becoming
   assert.notEqual(dismissed, appointed);
   assert.ok(dismissed.ownershipCareer);
   assert.ok(dismissed.ownershipCareer?.history.some((event) => event.kind === "Dismissal"));
-  const replacement = appointOwnerManager(dismissed, club.id, available[1].id);
+  let replacementInterview = startOwnerManagerInterview(dismissed, club.id, available[1].id);
+  for (let index = 0; index < 3; index += 1) replacementInterview = advanceOwnerManagerInterview(replacementInterview);
+  const replacement = appointOwnerManager(replacementInterview, club.id, available[1].id);
   assert.equal(getClub(replacement).staff?.find((person) => person.role === "First-Team Manager")?.id, available[1].id);
 });
 
