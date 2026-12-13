@@ -1,3 +1,9 @@
+## 13 December continuation — club-specific stadium identity and districts
+
+Grounds now show readable sponsor advertising around all four pitch sides, with a brighter digital-board treatment when the club has invested in LED boards. Each stand has a large sign facing the pitch as well as an exterior sign; untouched generic stand names are presented as a stadium sponsor stand, Club Legends Stand, Founders' Stand and Supporters' End, while edited names remain intact. Stadium settings now have more recognizable variety: dense terrace housing, a signed station with a covered platform in railway quarters, hotels and taller commercial buildings in market and waterfront districts, and capacity-appropriate hotel or social-club landmarks near suburban grounds.
+
+Verification: `pnpm run typecheck` passed. Desktop and mobile visual acceptance of the hosted stadium preview remains to be completed; full stadium-context interaction and performance review remain open.
+
 ## 13 December continuation — variable live foul rhythm
 
 Live foul frequency is no longer forced to produce at least one foul in every possession passage. Each passage now samples a bounded Poisson rate from a 12.5-fouls-per-90 team baseline; the defending side's press intensity and average tackling skill move that rate up or down. Discipline and restart choices use isolated deterministic random streams, preserving seeded shots, passes and other match actions. Existing ball-side contact and free-kick placement now sit on top of those variable incidents.

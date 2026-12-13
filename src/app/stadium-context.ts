@@ -2,7 +2,15 @@ import * as THREE from "three";
 import type { StadiumLandSide } from "@/lib/stadium-facilities";
 import type { StadiumSiteSetting } from "@/lib/game";
 
-type ContextClub = { id: string; city: string; colors: [string, string] };
+type ContextClub = {
+  id: string;
+  city: string;
+  shortName?: string;
+  sponsor?: string;
+  reputation?: number;
+  stadium?: { capacity: number };
+  colors: [string, string];
+};
 
 export function addStadiumContext(
   scene: THREE.Scene,
@@ -111,6 +119,58 @@ export function addStadiumContext(
       }
     }
     box(width + 1.8, 0.38, 0.7, x, 0.22, z + depth / 2 + 0.48, "#77796d");
+  };
+  const addDistrictSign = (text: string, x: number, y: number, z: number, width: number, height: number, background = "#17332e") => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 768;
+    canvas.height = 192;
+    const context = canvas.getContext("2d");
+    if (context) {
+      context.fillStyle = background;
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.strokeStyle = club.colors[1];
+      context.lineWidth = 10;
+      context.strokeRect(7, 7, canvas.width - 14, canvas.height - 14);
+      context.fillStyle = "#fff5d9";
+      context.font = `700 ${Math.max(32, Math.min(62, 780 / Math.max(10, text.length * 0.58)))}px Arial, sans-serif`;
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillText(text.toUpperCase(), canvas.width / 2, canvas.height / 2, canvas.width - 40);
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 4;
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide, toneMapped: false }));
+    sign.position.set(x, y, z);
+    scene.add(sign);
+  };
+  const createLandmark = (x: number, z: number, width: number, depth: number, floors: number, title: string, glassFront = false) => {
+    const floorHeight = 4.1;
+    const height = floors * floorHeight;
+    const shell = glassFront ? "#607c79" : "#a67c5e";
+    const trim = glassFront ? "#becdc1" : "#e1c99f";
+    const glazing = glassFront ? "#add0ca" : "#748f8d";
+    box(width + 3.5, 1.15, depth + 3, x, 0.56, z, glassFront ? "#8b9c91" : "#78614b", 0.78);
+    box(width, height, depth, x, height / 2 + 0.9, z, shell, 0.74);
+    for (let floor = 0; floor < floors; floor += 1) {
+      const windowY = 1.3 + floor * floorHeight + 1.85;
+      const panes = Math.max(3, Math.floor(width / 5));
+      for (let pane = 0; pane < panes; pane += 1) {
+        const windowX = x - width * 0.4 + pane * (width * 0.8 / Math.max(1, panes - 1));
+        box(width / (panes + 1) * 0.64, 2.25, 0.2, windowX, windowY, z + depth / 2 + 0.13, glazing, 0.28);
+        if (!glassFront) box(width / (panes + 1) * 0.8, 0.22, 1.55, windowX, windowY - 1.18, z + depth / 2 + 0.72, trim, 0.5);
+      }
+      box(width + 0.9, 0.28, depth + 0.55, x, 1.25 + floor * floorHeight, z, floor % 2 ? trim : "#6c5948", 0.74);
+    }
+    box(width + 2, 1.35, depth + 1.8, x, height + 1.65, z, glassFront ? "#405c5c" : "#54473b", 0.78);
+    box(width * 0.42, 1.1, 3.8, x, 4, z + depth / 2 + 1.35, club.colors[0], 0.46);
+    addDistrictSign(title, x, 4, z + depth / 2 + 3.32, Math.min(width * 0.9, 29), 2.7, "#15312e");
+    const lightColor = club.colors[1];
+    for (const side of [-1, 1]) {
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.34, 0.28), new THREE.MeshStandardMaterial({ color: lightColor, emissive: lightColor, emissiveIntensity: 0.22, roughness: 0.36 }));
+      lamp.position.set(x + side * (width * 0.38), 3.2, z + depth / 2 + 1.02);
+      scene.add(lamp);
+    }
   };
   const north = -(siteInnerZ + 105);
   const east = siteInnerX + 112;
@@ -290,7 +350,22 @@ export function addStadiumContext(
     for (const offset of [-1.45, 1.45]) box(0.28, 0.24, trackLength, trackX + offset, 0.32, 0, "#6e7772", 0.48);
     for (let sleeper = 0; sleeper < Math.floor(trackLength / 4.5); sleeper += 1) box(4.8, 0.19, 0.34, trackX, 0.2, sleeperStart + sleeper * 4.5, "#54473c", 0.96);
     box(12, 0.55, trackLength * 0.68, trackX - 8, 0.28, 0, "#b1ab99", 0.88);
-    createBlock(trackX - 9, -siteInnerZ - 42, 32, 15, 1, "#8b806b", "#555e59", "shops");
+    const stationZ = -siteInnerZ - 45;
+    createBlock(trackX - 32, stationZ, 35, 17, 1, "#a37e5c", "#4c4d46", "shops");
+    addDistrictSign(`${club.city} Station`, trackX - 32, 4.1, stationZ + 9.1, 28, 2.3, "#203b36");
+    // Give the rail quarter a recognizable platform and covered waiting area;
+    // the train line used to be little more than two rails and carriages.
+    const platformZ = stationZ + 25;
+    box(10, 0.55, 58, trackX - 8, 0.22, platformZ, "#b8ae94", 0.88);
+    box(0.42, 0.08, 54, trackX - 3.5, 0.54, platformZ, "#e8d68e", 0.58);
+    box(12, 0.62, 34, trackX - 8, 5.2, platformZ, "#536963", 0.48);
+    for (let post = -3; post <= 3; post += 1) box(0.34, 5.15, 0.34, trackX - 11.2, 2.55, platformZ + post * 5.1, "#89958c", 0.52);
+    addDistrictSign(`${club.city} · Matchday service`, trackX - 5, 7.1, platformZ + 17.4, 21, 2.2, "#17342c");
+    for (const bench of [-1, 1]) {
+      box(4.3, 0.22, 0.58, trackX - 4.5, 1.18, platformZ + bench * 12, "#674d39", 0.82);
+      box(0.24, 0.96, 0.24, trackX - 6.3, 0.72, platformZ + bench * 12, "#4c544d", 0.58);
+      box(0.24, 0.96, 0.24, trackX - 2.7, 0.72, platformZ + bench * 12, "#4c544d", 0.58);
+    }
     for (let carriage = 0; carriage < 4; carriage += 1) {
       const z = -siteInnerZ + 5 + carriage * 12;
       box(4.3, 3.2, 11.3, trackX + 2.1, 2.05, z, carriage ? "#899c94" : club.colors[0], 0.42);
@@ -315,10 +390,13 @@ export function addStadiumContext(
       box(5, 2.1, waterDepth, waterX - Math.sign(waterX) * 27, 0.85, waterZ, "#77786c", 0.92);
       box(9, 0.25, waterDepth - 8, waterX - Math.sign(waterX) * 22, 1.95, waterZ, "#c0b89f", 0.88);
       if (!acquired.has("west")) for (let index = 0; index < 4; index += 1) createBlock(west - 12, -siteInnerZ * 0.62 + index * 37, 28, 24, 2 + index % 2, "#805e47", "#545a54", "warehouse");
+      const hotelX = waterX - Math.sign(waterX) * 38;
+      createLandmark(hotelX, north - 28, 28, 20, 6 + (detail(8) % 3), `${club.city} Quayside Hotel`, true);
     } else {
       box(waterWidth + 8, 2.2, 5.5, 0, 0.9, waterZ + waterDepth / 2 - 1, "#747468", 0.92);
       box(waterWidth - 4, 0.24, 10, 0, 1.95, waterZ + waterDepth / 2 + 4, "#b7b29f", 0.88);
       if (!acquired.has("north")) for (let index = 0; index < 4; index += 1) createBlock(-siteInnerX * 0.8 + index * siteInnerX * 0.53, north - 30, 30, 23, 1 + index % 2, "#815f4b", "#4e5753", "warehouse");
+      createLandmark(-siteInnerX * 0.42, waterZ + waterDepth / 2 + 38, 30, 20, 6, `${club.city} Quay Hotel`, true);
     }
     for (let crane = 0; crane < 2; crane += 1) {
       const x = verticalWater ? waterX - Math.sign(waterX) * 36 : -waterWidth * 0.28 + crane * waterWidth * 0.56;
@@ -338,6 +416,7 @@ export function addStadiumContext(
       box(3.4, height, 3.4, x, height / 2, north + 40, "#875e4c", 0.82);
       box(5, 1.3, 5, x, height + 0.6, north + 40, "#a38e75", 0.78);
     }
+    if (!acquired.has("west")) createLandmark(west - 35, north - 28, 25, 21, 4, `${club.city} Works`, false);
     box(12, 0.2, siteInnerZ * 2.1, east - 14, 0.02, 0, "#414744", 0.98);
     return;
   }
@@ -367,6 +446,8 @@ export function addStadiumContext(
       const x = -siteInnerX * 0.85 + index * (siteInnerX * 1.7 / 7);
       createBlock(x, north, 19 + detail(index) * 0.45, 17, 2 + index % 2, palette[(index + 3) % palette.length], "#514b45", "shops");
     }
+    if (!acquired.has("east")) createLandmark(east + 38, north - 26, 28, 22, 7 + (detail(6) % 3), `${club.city} Grand Hotel`, true);
+    if (!acquired.has("west")) createLandmark(west - 35, north - 36, 22, 19, 5, `${club.city} Exchange`, false);
     box(siteInnerX * 2.05, 0.16, 8, 0, -0.08, north + 19, "#444a45", 0.98);
     return;
   }
@@ -378,6 +459,15 @@ export function addStadiumContext(
     if (acquired.has(homeSide)) continue;
     createBlock(x, z, 19 + detail(home) * 0.5, 15 + detail(home + 2) * 0.35, 1 + home % 2, palette[(home + detail(1)) % palette.length], home % 2 ? "#554e45" : "#756454");
     addTree(x + 15, z + 13, 0.76);
+  }
+  const districtScale = club.reputation ?? 0;
+  const stadiumScale = club.stadium?.capacity ?? 0;
+  // Suburban grounds keep their housing and local roads, with a hotel or
+  // business tower only when the club or town is large enough to support it.
+  if (!acquired.has("east") && (districtScale >= 46 || stadiumScale >= 25_000 || seed % 4 === 0)) {
+    createLandmark(east + 42, north - 32, 27, 21, stadiumScale >= 40_000 ? 8 : 5, `${club.city} Stadium Hotel`, true);
+  } else if (!acquired.has("west") && seed % 3 === 1) {
+    createLandmark(west - 31, north - 28, 23, 18, 4, `${club.city} Social Club`, false);
   }
   box(siteInnerX * 1.6, 0.14, 8, 0, -0.08, north + 27, "#51554d", 0.98);
 }
