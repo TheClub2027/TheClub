@@ -3564,7 +3564,6 @@ test("a generated high-press match can win a carry and transition with the ball"
   assert.equal(counterCarry.x, challengedCarry.targetX, "the defender controls the ball at the tackle contact point");
   assert.equal(counterCarry.y, challengedCarry.targetY, "the turnover keeps the same pitch lane");
   assert.ok(counterCarry.targetX !== counterCarry.x || counterCarry.targetY !== counterCarry.y, "the defender carries away instead of the ball remaining loose");
-
   const restart = actions.find((action) => action.type === "free-kick" && action.id.includes("-restart-"));
   assert.ok(restart, "the generated passage includes its awarded free-kick restart");
   assert.ok(live.activeMatch?.events.some((event) => event.type === "foul"

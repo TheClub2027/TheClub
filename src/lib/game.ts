@@ -1450,7 +1450,6 @@ export function resolveCarryChallenge(settings: {
   };
   return { challengedCarry, counterCarry };
 }
-
 export type MatchShapePhase = "In possession" | "In transition" | "Out of possession";
 export type MatchShapeSettings = {
   style?: string;

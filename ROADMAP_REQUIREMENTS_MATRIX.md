@@ -31,7 +31,7 @@ Live foul events now choose the ball-side attacker and nearby defender from the 
 
 ## 13 December continuation — referee support lane
 
-The match official now selects a stable diagonal support position behind the ball, choosing the nearer side of the play when direction changes. Restart coverage is closer while still leaving space around the ball. Position targets stay within the playing area and per-frame movement is limited to a 4.8 m/s running pace. `pnpm exec tsx --test src/lib/stadium-broadcast.test.ts` passed (23 tests); `pnpm typecheck` and CRLF-aware diff check passed. Match-view visual acceptance remains open, and TC-003 remains in progress.
+The match official now selects a stable diagonal support position behind the ball, choosing the nearer side of the play when direction changes. Restart coverage is closer while still leaving space around the ball. Position targets stay within the playing area and per-frame movement is limited to a 4.8 m/s running pace. `pnpm exec tsx --test src/lib/stadium-broadcast.test.ts` passed (23 tests); `pnpm typecheck`, isolated production build, and CRLF-aware diff check passed. Match-view visual acceptance remains open, and TC-003 remains in progress.
 
 ## Atomic acceptance requirements
 
