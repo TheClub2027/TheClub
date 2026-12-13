@@ -2762,7 +2762,9 @@ function Tactics({ career, setCareer, isMatchday, onPlayerProfile }: { career: C
             const firstPoint = defaultPoint(firstSlot);
             const secondPoint = defaultPoint(secondSlot);
             const colour = link.rating >= 75 ? "#39df88" : link.rating >= 56 ? "#ffd34f" : "#ff625f";
-            const lineWidth = 2 + Math.min(5, Math.sqrt(link.sharedMinutes) / 15);
+            // Shared match minutes should be visible at a glance: new pairings
+            // stay fine, while established partnerships gain a stronger stroke.
+            const lineWidth = 1.8 + Math.min(4.8, Math.sqrt(link.sharedMinutes / 10_000) * 4.8);
             const noSharedExperience = link.sharedMinutes === 0 && link.sharedTrainingSessions === 0;
             return <g key={`${link.playerId}-${link.linkedPlayerId}`} className="chemistry-pitch-link" pointerEvents="none"><title>{firstSlot.player.name} and {secondSlot.player.name}: {link.rating >= 75 ? "excellent understanding" : link.rating >= 56 ? "average understanding" : "little understanding"} · {link.rating}% · {Math.round(link.sharedMinutes / 90)} shared match-equivalents</title><line className="chemistry-pitch-link-halo" x1={firstPoint.x} y1={firstPoint.y} x2={secondPoint.x} y2={secondPoint.y} stroke="#07111a" strokeOpacity=".96" strokeLinecap="round" /><line className="chemistry-pitch-link-line" x1={firstPoint.x} y1={firstPoint.y} x2={secondPoint.x} y2={secondPoint.y} stroke={colour} strokeLinecap="round" style={{ strokeWidth: lineWidth }} strokeDasharray={noSharedExperience ? "7 5" : undefined} /></g>;
           })}
@@ -3538,7 +3540,7 @@ function Transfers({ career, setCareer, onPlayerProfile, onClubProfile, initialW
       {hasScoutedRatingFilter && <p className="transfer-value-filter-note">Ability, potential and transfer-value filters only include players with a completed scouting report.</p>}
       {notice && <div className="inline-notice"><Check size={15} />{notice}<button onClick={() => setNotice("")}><X size={13} /></button></div>}
       <p className="transfer-table-scroll-note">Compare players across the columns. Select a heading to sort; on a small screen, swipe the table sideways.</p>
-      <div className="transfer-table-scroll"><div className="transfer-table" role="table" aria-label="Worldwide player transfer table"><div className="transfer-table-head" role="row">{([["name", "Name"], ["age", "Age"], ["club", "Club"], ["clubReputation", "Club Reputation"], ["position", "Position"], ["ability", "Ability"], ["potential", "Potential Ability"], ["reputation", "Player Reputation"], ["value", "Transfer Value"]] as const).map(([key, label]) => <div role="columnheader" aria-sort={sortKey === key ? sortDirection === 1 ? "ascending" : "descending" : "none"} key={key}><button type="button" onClick={() => sortTransferColumn(key)}>{label}<span aria-hidden="true">{sortKey === key ? sortDirection === 1 ? " ↑" : " ↓" : "↕"}</span></button></div>)}<div role="columnheader" className="transfer-actions-heading">Recruitment</div></div><div className="database-results transfer-table-body" role="rowgroup">{sortedListings.map((listing) => {
+      <div className="transfer-table-scroll"><table className="transfer-table" aria-label="Worldwide player transfer table"><thead><tr>{([["name", "Name"], ["age", "Age"], ["club", "Club"], ["clubReputation", "Club Reputation"], ["position", "Position"], ["ability", "Ability"], ["potential", "Potential Ability"], ["reputation", "Player Reputation"], ["value", "Transfer Value"]] as const).map(([key, label]) => <th scope="col" aria-sort={sortKey === key ? sortDirection === 1 ? "ascending" : "descending" : "none"} key={key}><button type="button" onClick={() => sortTransferColumn(key)}>{label}<span aria-hidden="true">{sortKey === key ? sortDirection === 1 ? " ↑" : " ↓" : "↕"}</span></button></th>)}<th scope="col" className="transfer-actions-heading">Recruitment</th></tr></thead><tbody className="transfer-table-body">{sortedListings.map((listing) => {
         const detailedPositions = getPlayerDetailedPositions(listing);
         const selectedPositionFit = positionFilter === "Any" ? 0 : listing.detailedPositionProficiency?.[positionFilter] ?? detailedPositions.find(({ position }) => position === positionFilter)?.proficiency ?? 0;
         const report = getScoutingReport(career, listing.id);
@@ -3561,17 +3563,17 @@ function Transfers({ career, setCareer, onPlayerProfile, onClubProfile, initialW
         const canLoan = Boolean(availablePlayer?.clubId && report && listing.age >= 16 && !alreadyLoaned);
         const clubReputation = listing.clubReputation ?? career.clubs.find((item) => item.id === listing.clubId)?.reputation ?? 36;
         const playerReputation = Math.round((availablePlayer?.overall ?? getWorldPlayerDetails(listing.id)?.overall ?? 45) * 0.72 + clubReputation * 0.28);
-        return <article className="database-player transfer-table-row" role="row" key={listing.id}>
-          <div className="transfer-table-cell transfer-table-name" data-label="Name" role="cell"><button className="player-profile-link" onClick={() => onPlayerProfile(listing.id)}>{listing.name}</button><small>{listing.nationality} · {listing.group}</small><span className={`database-market-status status-${listing.marketStatus.toLowerCase().replaceAll(" ", "-")}`}>{listing.marketStatus}</span></div>
-          <div className="transfer-table-cell" data-label="Age" role="cell"><strong>{listing.age}</strong><small>years</small></div>
-          <div className="transfer-table-cell transfer-table-club" data-label="Club" role="cell">{listing.clubId ? <button type="button" className="text-button" onClick={() => onClubProfile(listing.clubId!)}>{getReadableClubLabel(career, listing.clubId, listing.clubName)}</button> : <strong>Free agent</strong>}<small>{listing.country}</small></div>
-          <div className="transfer-table-cell" data-label="Club reputation" role="cell"><strong>{clubReputation}</strong><small>club standing</small></div>
-          <div className="transfer-table-cell transfer-table-position" data-label="Position" role="cell"><strong>{detailedPositions.map(({ position }) => position).join(" / ") || listing.position}</strong>{includeSecondaryPositions && positionFilter !== "Any" && detailedPositions[0]?.position !== positionFilter && <small>{positionFilter} · {selectedPositionFit}% fit</small>}</div>
-          <div className="transfer-table-cell" data-label="Ability" role="cell">{report ? <strong>{report.currentAbility}</strong> : <span className="transfer-unscouted">{assignment ? `Scouting · ${scoutingDays}d` : "Not scouted"}</span>}</div>
-          <div className="transfer-table-cell" data-label="Potential Ability" role="cell">{report ? <strong>{report.potential}</strong> : <span className="transfer-unscouted">Not scouted</span>}</div>
-          <div className="transfer-table-cell" data-label="Player reputation" role="cell"><strong>{playerReputation}</strong><small>world standing</small></div>
-          <div className="transfer-table-cell transfer-table-value" data-label="Transfer Value" role="cell"><strong>{isFree ? "No fee" : report ? formatPlayerValue(report.marketValue) : estimatedFee}</strong><small>{report ? "Scouted estimate" : "Indicative range"}</small></div>
-          <div className="database-player-action transfer-table-actions" role="cell">
+        return <tr className="transfer-table-row" key={listing.id}>
+          <td className="transfer-table-cell transfer-table-name" data-label="Name"><button className="player-profile-link" onClick={() => onPlayerProfile(listing.id)}>{listing.name}</button><small>{listing.nationality} · {listing.group}</small><span className={`database-market-status status-${listing.marketStatus.toLowerCase().replaceAll(" ", "-")}`}>{listing.marketStatus}</span></td>
+          <td className="transfer-table-cell" data-label="Age"><strong>{listing.age}</strong><small>years</small></td>
+          <td className="transfer-table-cell transfer-table-club" data-label="Club">{listing.clubId ? <button type="button" className="text-button" onClick={() => onClubProfile(listing.clubId!)}>{getReadableClubLabel(career, listing.clubId, listing.clubName)}</button> : <strong>Free agent</strong>}<small>{listing.country}</small></td>
+          <td className="transfer-table-cell" data-label="Club reputation"><strong>{clubReputation}</strong><small>club standing</small></td>
+          <td className="transfer-table-cell transfer-table-position" data-label="Position"><strong>{detailedPositions.map(({ position }) => position).join(" / ") || listing.position}</strong>{includeSecondaryPositions && positionFilter !== "Any" && detailedPositions[0]?.position !== positionFilter && <small>{positionFilter} · {selectedPositionFit}% fit</small>}</td>
+          <td className="transfer-table-cell" data-label="Ability">{report ? <strong>{report.currentAbility}</strong> : <span className="transfer-unscouted">{assignment ? `Scouting · ${scoutingDays}d` : "Not scouted"}</span>}</td>
+          <td className="transfer-table-cell" data-label="Potential Ability">{report ? <strong>{report.potential}</strong> : <span className="transfer-unscouted">Not scouted</span>}</td>
+          <td className="transfer-table-cell" data-label="Player reputation"><strong>{playerReputation}</strong><small>world standing</small></td>
+          <td className="transfer-table-cell transfer-table-value" data-label="Transfer Value"><strong>{isFree ? "No fee" : report ? formatPlayerValue(report.marketValue) : estimatedFee}</strong><small>{report ? "Scouted estimate" : "Indicative range"}</small></td>
+          <td className="database-player-action transfer-table-actions" data-label="Recruitment"><div className="transfer-action-stack">
             {inClub && <span className="signed-player-label">YOUR SQUAD</span>}
             {!inClub && alreadyLoaned && <span className="signed-player-label">ON LOAN</span>}
             {!inClub && !alreadyLoaned && trial?.status === "In progress" && <button className="button button-small button-secondary" disabled>Trial · {trialDays}d</button>}
@@ -3579,10 +3581,10 @@ function Transfers({ career, setCareer, onPlayerProfile, onClubProfile, initialW
             {!inClub && !alreadyLoaned && trial?.status !== "In progress" && !assignment && !report && canTrial && <button className="button button-small button-primary" onClick={() => invitePlayerToTrial(listing.id)}>Invite to trial</button>}
             {!inClub && !alreadyLoaned && trial?.status !== "In progress" && !assignment && !report && !canTrial && <button className="button button-small button-primary" onClick={() => commissionReport(listing.id)} disabled={club.balance < scoutingCost}>Scout · {MONEY(scoutingCost)}</button>}
             {!inClub && !alreadyLoaned && report && listing.age < 18 && <><button className="button button-small button-secondary" onClick={() => signAcademyPlayer(listing.id)} disabled={club.balance < registrationFee}>Invite · {MONEY(registrationFee)}</button>{canLoan && <button className="button button-small button-secondary" onClick={() => setLoanPlayerId(listing.id)}>Loan offer</button>}</>}
-            {!inClub && !alreadyLoaned && report && listing.age >= 18 && <><label className="database-offer-label">{isFree ? "No fee" : "Your offer"}<input aria-label={`Offer for ${listing.name}`} className="offer-input" type="number" min="0" step="10000" disabled={isFree} value={isFree ? 0 : offers[listing.id] ?? value} onChange={(event) => setOffers({ ...offers, [listing.id]: event.target.value })} /></label><button className="button button-small button-secondary" disabled={Number(offers[listing.id] ?? (isFree ? 0 : value)) > club.transferBudget} onClick={() => makeOffer(listing.id)}>{isFree ? "Sign player" : "Make offer"}</button>{canLoan && <button className="button button-small button-secondary" onClick={() => setLoanPlayerId(listing.id)}>Loan offer</button>}</>}
-          </div>
-        </article>;
-      })}{!listings.length && <div className="database-empty"><Search size={20} /><strong>No players match that search</strong><span>Try a name, position, club or country.</span></div>}</div></div></div>
+            {!inClub && !alreadyLoaned && report && listing.age >= 18 && <><label className="database-offer-label">{isFree ? "No fee" : "Your offer"}<input aria-label={`Offer for ${listing.name}`} className="offer-input" type="number" min="0" step="10000" disabled={isFree} value={isFree ? 0 : offers[listing.id] ?? value} onChange={(event) => setOffers({ ...offers, [listing.id]: event.target.value })} /></label><button className="button button-small button-secondary" disabled={Number(offers[listing.id] ?? (isFree ? 0 : value)) > club.transferBudget} onClick={() => makeOffer(listing.id)}>{isFree ? "Sign player" : "Make offer"}</button>{canLoan && <button className="button button-small button-secondary" onClick={() => setLoanPlayerId(listing.id)}>Loan offer</button>}</>}</div>
+          </td>
+        </tr>;
+      })}</tbody></table>{!listings.length && <div className="database-empty"><Search size={20} /><strong>No players match that search</strong><span>Try a name, position, club or country.</span></div>}</div>
       <div className="database-pagination"><span>Page {page + 1} · {filter === "Career clubs" ? "Players in this career world" : "Global player database"}</span><div><button className="button button-secondary button-small" onClick={() => setPage((current) => Math.max(0, current - 1))} disabled={page === 0}>Previous</button><button className="button button-secondary button-small" onClick={() => setPage((current) => current + 1)} disabled={!hasMore}>Next players</button></div></div>
       <div className="table-footer"><span>A scouting report is saved to your manager file and the club file that commissioned it.</span><span>Reports found · {knownReports}</span></div>
     </section>}
@@ -3924,8 +3926,8 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
       <mask id={`${id}-shirt-alpha-mask`} maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="0" y="0" width="200" height={shirtHeight} style={{ maskType: "alpha" }}>
         <image href={source} x="0" y="0" width="200" height={shirtHeight} preserveAspectRatio="none" />
       </mask>
-      <clipPath id={`${id}-shirt-cut`} clipPathUnits="userSpaceOnUse"><path d="M100 5 C87 5 78 11 70 21 L25 42 C14 47 8 64 4 81 L1 94 27 101 43 84 44 207 Q100 218 156 207 L157 84 173 101 199 94 196 81 C192 64 186 47 175 42 L130 21 C122 11 113 5 100 5 Z" /></clipPath>
-      <clipPath id={`${id}-shirt-pattern-zone`} clipPathUnits="userSpaceOnUse"><path d="M100 28 C89 28 81 32 73 40 L60 51 C56 55 54 61 54 68 L56 188 Q100 196 144 188 L146 68 C146 61 144 55 140 51 L127 40 C119 32 111 28 100 28 Z" /></clipPath>
+      <clipPath id={`${id}-shirt-cut`} clipPathUnits="userSpaceOnUse"><path d="M100 7 C88 7 79 12 71 22 L27 43 C18 48 12 64 8 80 L5 92 28 98 44 82 46 204 Q100 213 154 204 L156 82 172 98 195 92 192 80 C188 64 182 48 173 43 L129 22 C121 12 112 7 100 7 Z" /></clipPath>
+      <clipPath id={`${id}-shirt-pattern-zone`} clipPathUnits="userSpaceOnUse"><path d="M100 31 C89 31 82 35 74 42 L62 52 C58 56 57 62 57 69 L59 187 Q100 194 141 187 L143 69 C143 62 142 56 138 52 L126 42 C118 35 111 31 100 31 Z" /></clipPath>
     </defs>
     <defs>
       <clipPath id={`${id}-shorts-cut`} clipPathUnits="userSpaceOnUse"><path d="M44 224Q62 231 81 224L100 230V271Q91 289 74 303L54 301Q48 273 44 224ZM100 230 119 224Q138 231 156 224L152 301 131 303Q109 289 100 271Z" /></clipPath>
@@ -3945,7 +3947,7 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
       <path d="M67 329v10m4-9v11m12-12v10m30-10v10m5-10v10m13-11v10" fill="none" stroke="#ffffff" strokeOpacity=".22" strokeWidth=".8" />
     </g>
     </g>}
-    <g mask={`url(#${id}-shirt-alpha-mask)`}>
+    <g clipPath={`url(#${id}-shirt-cut)`} mask={`url(#${id}-shirt-alpha-mask)`}>
     <path d="M100 5 C87 5 78 11 70 21 L25 42 C14 47 8 64 4 81 L1 94 27 101 43 84 44 207 Q100 218 156 207 L157 84 173 101 199 94 196 81 C192 64 186 47 175 42 L130 21 C122 11 113 5 100 5 Z" fill={cleanColor} />
     <g clipPath={`url(#${id}-shirt-cut)`}><image href={source} x="0" y="0" width="200" height={shirtHeight} preserveAspectRatio="none" opacity=".36" /></g>
     <g clipPath={`url(#${id}-shirt-cut)`}>
