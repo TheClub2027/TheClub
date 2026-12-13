@@ -3900,7 +3900,7 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
       <linearGradient id={id + "-fade"} x1="0" y1="0" x2="0" y2="1"><stop stopColor={color} stopOpacity=".08" /><stop offset=".56" stopColor={trim} stopOpacity=".12" /><stop offset="1" stopColor={trim} stopOpacity=".9" /></linearGradient>
       <pattern id={id + "-diamond-weave"} width="18" height="18" patternUnits="userSpaceOnUse"><path d="M9 0 18 9 9 18 0 9Z" fill="none" stroke={patternColor} strokeWidth="1.2" opacity=".72" /><path d="M9 4 14 9 9 14 4 9Z" fill="none" stroke={patternColor} strokeWidth=".7" opacity=".5" /></pattern>
       <linearGradient id={id + "-socks-shade"} x1="0" y1="0" x2="1" y2="0"><stop stopColor="#111b25" stopOpacity=".42" /><stop offset=".24" stopColor={socksColor} /><stop offset=".72" stopColor={socksColor} /><stop offset="1" stopColor="#0b1420" stopOpacity=".4" /></linearGradient>
-        <mask id={`${id}-shirt-alpha-mask`} maskUnits="userSpaceOnUse" mask-type="alpha" x="0" y="0" width="200" height={shirtHeight}>
+      <mask id={`${id}-shirt-alpha-mask`} maskUnits="userSpaceOnUse" style={{ maskType: "alpha" }} x="0" y="0" width="200" height={shirtHeight}>
          <image href={source} x="0" y="0" width="200" height={shirtHeight} preserveAspectRatio="none" />
        </mask>
       {/* Keep every custom mark inside the same exact silhouette as the shirt
@@ -3929,7 +3929,7 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
     <g clipPath={`url(#${id}-shirt-cut)`}>
     <path d="M100 5 C87 5 78 11 70 21 L25 42 C14 47 8 64 4 81 L1 94 27 101 43 84 44 207 Q100 218 156 207 L157 84 173 101 199 94 196 81 C192 64 186 47 175 42 L130 21 C122 11 113 5 100 5 Z" fill={cleanColor} />
     <image href={source} x="0" y="0" width="200" height={shirtHeight} preserveAspectRatio="none" opacity=".36" />
-       <g opacity=".78" mask={`url(#${id}-shirt-alpha-mask)`}>{patternOverlay}</g>
+       <g opacity=".78" clipPath={`url(#${id}-shirt-cut)`} mask={`url(#${id}-shirt-alpha-mask)`}>{patternOverlay}</g>
       <g fill="none" stroke="#ffffff" strokeLinecap="round" strokeLinejoin="round">
         <path d="M57 63q-8 54-6 137m92-137q8 54 6 137M53 207q47 8 94 0" strokeOpacity=".22" strokeWidth="1" />
         <path d="M43 52q8 8 14 19m100-19q-8 8-14 19M47 213q53 9 106 0" strokeOpacity=".24" strokeWidth=".8" strokeDasharray="1 2" />

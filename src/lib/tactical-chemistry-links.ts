@@ -59,23 +59,31 @@ export function getChemistryPitchPairKeys(slots: ChemistryPitchSlot[]) {
   }
 
   const midfielders = slots.filter((slot) => slot.position === "MID");
+  // Formation slot and pitch side define a fullback's live links. This also
+  // covers old saves where natural-position data is missing or a left back is
+  // selected on the right side of the defence.
   const defensiveFullbacks = defenders.filter((slot, index) => slot.detailedPosition === "DL" || slot.detailedPosition === "DR"
     || (defenders.length >= 4 && (index === 0 || index === defenders.length - 1)));
-  const defenderMidpoint = ((defenders[0]?.x ?? 0) + (defenders.at(-1)?.x ?? 0)) / 2;
+  const defenderXValues = defenders.map((slot) => slot.x);
+  const defenderMidpoint = defenderXValues.length ? (Math.min(...defenderXValues) + Math.max(...defenderXValues)) / 2 : 0;
+  const pitchXValues = slots.map((slot) => slot.x);
+  const pitchMidpoint = pitchXValues.length ? (Math.min(...pitchXValues) + Math.max(...pitchXValues)) / 2 : 0;
   const backlineFullbacks = [...new Map([...fullbacks, ...defensiveFullbacks].map((slot) => [slot.playerId, slot])).values()];
   const widePlayers = slots.filter((slot) => slot.detailedPosition === "LW" || slot.detailedPosition === "RW");
   for (const fullback of backlineFullbacks) {
-    const rightSide = fullback.detailedPosition === "DR" || (fullback.detailedPosition !== "DL" && fullback.x >= defenderMidpoint);
-    const centreBacks = defenders.filter((slot) => slot.playerId !== fullback.playerId && (slot.detailedPosition === "DC" || !slot.detailedPosition));
+    const rightSide = fullback.x >= defenderMidpoint;
+    const centreBacks = defenders.filter((slot) => slot.playerId !== fullback.playerId
+      && (slot.detailedPosition === "DC" || !slot.detailedPosition || !backlineFullbacks.some((back) => back.playerId === slot.playerId)));
     closestInLane(fullback, centreBacks.length ? centreBacks : defenders.filter((slot) => slot.playerId !== fullback.playerId), 1).forEach((slot) => connect(fullback, slot));
 
     const centralCover = midfielders.filter((slot) => slot.detailedPosition === "CM" || slot.detailedPosition === "CDM" || !slot.detailedPosition);
-    closestInLane(fullback, centralCover.length ? centralCover : midfielders, 2).forEach((slot) => connect(fullback, slot));
+    closestInLane(fullback, centralCover.length ? centralCover : midfielders, Math.min(2, (centralCover.length || midfielders.length))).forEach((slot) => connect(fullback, slot));
 
     const preferredWing = rightSide ? "RW" : "LW";
     const sameSideWingers = widePlayers.filter((slot) => slot.playerId !== fullback.playerId && slot.detailedPosition === preferredWing);
-    const forwards = slots.filter((slot) => slot.position === "FWD" && slot.playerId !== fullback.playerId).sort((first, second) => first.x - second.x);
-    const widePartner = sameSideWingers.length ? sameSideWingers : forwards;
+    const wideAttackers = slots.filter((slot) => slot.playerId !== fullback.playerId
+      && (slot.detailedPosition === preferredWing || (slot.position === "FWD" && (rightSide ? slot.x >= pitchMidpoint : slot.x < pitchMidpoint))));
+    const widePartner = sameSideWingers.length ? sameSideWingers : wideAttackers;
     closestInLane(fullback, widePartner, 1).forEach((slot) => connect(fullback, slot));
   }
 
@@ -84,5 +92,5 @@ export function getChemistryPitchPairKeys(slots: ChemistryPitchSlot[]) {
 
 /** Shared match minutes make experienced partnerships visually stronger. */
 export function chemistryPitchLineWidth(sharedMinutes: number) {
-  return 1.8 + Math.min(4.8, Math.sqrt(Math.max(0, sharedMinutes) / 10_000) * 4.8);
+  return 1.8 + Math.min(4.8, Math.sqrt(Math.max(0, sharedMinutes) / 7_500) * 4.8);
 }

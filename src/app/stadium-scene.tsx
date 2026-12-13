@@ -1391,10 +1391,10 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         ? vividStandColor(savedSeat, 0.06)
         : clubSeatPrimary.clone();
       const seatPalette = [
-        standPrimary.clone().multiplyScalar(0.72),
-        standPrimary,
-        clubSeatAccent,
-        clubSeatPrimary.clone().lerp(clubSeatAccent, 0.36),
+        standPrimary.clone().lerp(new THREE.Color("#101a20"), 0.1),
+        standPrimary.clone().lerp(clubSeatAccent, 0.18),
+        clubSeatAccent.clone().lerp(new THREE.Color("#f1ca63"), 0.12),
+        clubSeatPrimary.clone().lerp(clubSeatAccent, 0.55),
       ];
       const seatMatrices: THREE.Matrix4[] = [];
       const seatColorIndices: number[] = [];
@@ -1411,8 +1411,10 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         side: THREE.DoubleSide,
         roughness: 0.96,
         metalness: 0,
-        emissive: new THREE.Color("#19231f"),
-        emissiveIntensity: 0.12,
+        // The crowd atlas should still read as clothing and skin, but a gentle
+        // home-colour tint lets the real seat sections remain visible below it.
+        emissive: clubSeatPrimary.clone().multiplyScalar(0.12),
+        emissiveIntensity: 0.16,
       }) : null;
 
       // A solid, tapered concrete substructure closes the space beneath each seating deck.

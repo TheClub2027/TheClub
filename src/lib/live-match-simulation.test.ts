@@ -435,6 +435,69 @@ test("a saved shot reaches the goalkeeper and ends in keeper control", () => {
     "the ball finishes at the keeper's feet rather than continuing through the goal");
 });
 
+test("match effort drains energy and fatigue reduces a player's running speed", () => {
+  const players = makePlayers().map((player) => ({ ...player, stamina: 72, condition: 100 }));
+  const runner = players.find((player) => player.id === "player-5")!;
+  const carry: BroadcastActionMotion = {
+    id: "fixture-fatigue-carry",
+    clubId: runner.clubId,
+    playerId: runner.id,
+    type: "carry",
+    x: 44,
+    y: 30,
+    targetX: 83,
+    targetY: 19,
+  };
+  let workingState = createLiveSimulationState(players);
+  let restingState = createLiveSimulationState(players);
+  const start = workingState.players[runner.id];
+  for (let frame = 1; frame <= 300; frame += 1) {
+    workingState = stepLiveSimulation(workingState, players, carry, frame / 300, LIVE_SIMULATION_STEP_SECONDS);
+    restingState = stepLiveSimulation(restingState, players, undefined, 0, LIVE_SIMULATION_STEP_SECONDS);
+  }
+
+  const workedRunner = workingState.players[runner.id];
+  const restedRunner = restingState.players[runner.id];
+  assert.ok(Math.hypot(workedRunner.x - start.x, workedRunner.z - start.z) > 8,
+    "the player covers ground during the sustained carry");
+  assert.ok(workedRunner.energy < restedRunner.energy - 1,
+    "high running effort costs more energy than spending the same match time at rest");
+
+  for (let segment = 1; segment < 6; segment += 1) {
+    const segmentCarry: BroadcastActionMotion = {
+      ...carry,
+      id: `fixture-fatigue-carry-${segment}`,
+      targetX: segment % 2 === 0 ? 82 : 18,
+      targetY: segment % 2 === 0 ? 18 : 46,
+    };
+    for (let frame = 1; frame <= 300; frame += 1) {
+      workingState = stepLiveSimulation(workingState, players, segmentCarry, frame / 300, LIVE_SIMULATION_STEP_SECONDS);
+      restingState = stepLiveSimulation(restingState, players, undefined, 0, LIVE_SIMULATION_STEP_SECONDS);
+    }
+  }
+  const fullMatchEnergy = workingState.players[runner.id].energy;
+  const fullMatchRestEnergy = restingState.players[runner.id].energy;
+  assert.ok(fullMatchEnergy > 40 && fullMatchEnergy < 100,
+    "a fit player can complete a full match without either keeping perfect energy or collapsing completely");
+  assert.ok(fullMatchEnergy < fullMatchRestEnergy - 3,
+    "repeated match running accumulates a meaningful fatigue cost over 90 minutes");
+
+  const fatiguedStart = createLiveSimulationState(players);
+  fatiguedStart.players[runner.id] = { ...fatiguedStart.players[runner.id], energy: 40 };
+  let freshState = createLiveSimulationState(players);
+  let fatiguedState = fatiguedStart;
+  const repeatedCarry = { ...carry, id: "fixture-fatigue-speed", targetX: 88, targetY: 27 };
+  for (let frame = 1; frame <= 100; frame += 1) {
+    const progress = frame / 100;
+    freshState = stepLiveSimulation(freshState, players, repeatedCarry, progress, LIVE_SIMULATION_STEP_SECONDS);
+    fatiguedState = stepLiveSimulation(fatiguedState, players, repeatedCarry, progress, LIVE_SIMULATION_STEP_SECONDS);
+  }
+  const freshSpeed = Math.hypot(freshState.players[runner.id].vx, freshState.players[runner.id].vz);
+  const fatiguedSpeed = Math.hypot(fatiguedState.players[runner.id].vx, fatiguedState.players[runner.id].vz);
+  assert.ok(freshSpeed > fatiguedSpeed + 0.5,
+    "the same player reaches a lower speed when they start the passage fatigued");
+});
+
 test("crowded marker positions separate without leaving the pitch", () => {
   const players = makePlayers().map((player, index) => index < 3 ? { ...player, baseX: 0, baseZ: 0 } : player);
   let state = createLiveSimulationState(players);

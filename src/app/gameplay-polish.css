@@ -428,6 +428,152 @@ html body .app-shell.app-shell .content-area.content-area:not(.content-area-stad
   -webkit-text-fill-color: #111820 !important;
   text-shadow: none !important;
 }
+
+/* Keep every active training/tactics choice readable, including labels nested
+   in compact cards and the selected slot in the team-shape player rail. */
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .training-page :is(
+  button[aria-pressed="true"], button[aria-selected="true"], button.selected, button.active
+),
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .tactics-screen :is(
+  .formation-card[aria-pressed="true"], .formation-card.selected,
+  .tactics-phase-tabs button[aria-selected="true"], .tactics-phase-tabs button.selected,
+  .tactics-tab-buttons button[aria-selected="true"], .tactics-tab-buttons button.active,
+  .choice-row button[aria-pressed="true"], .choice-row button.selected,
+  .tactics-roster-player.slot-active
+) {
+  color: #101820 !important;
+  -webkit-text-fill-color: #101820 !important;
+  text-shadow: none !important;
+}
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .training-page :is(
+  button[aria-pressed="true"], button[aria-selected="true"], button.selected, button.active
+) *,
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .tactics-screen :is(
+  .formation-card[aria-pressed="true"], .formation-card.selected,
+  .tactics-phase-tabs button[aria-selected="true"], .tactics-phase-tabs button.selected,
+  .tactics-tab-buttons button[aria-selected="true"], .tactics-tab-buttons button.active,
+  .choice-row button[aria-pressed="true"], .choice-row button.selected,
+  .tactics-roster-player.slot-active
+) * {
+  color: #101820 !important;
+  -webkit-text-fill-color: #101820 !important;
+  text-shadow: none !important;
+}
+
+/* Use native table rails for both the column headings and the player rows.
+   The missing header-row grid was the reason the directory labels drifted. */
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table-scroll {
+  overflow-x: auto !important;
+  overflow-y: visible !important;
+  border: 1px solid #354a61;
+  border-radius: 9px;
+  background: #0c1724;
+}
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel table.transfer-table {
+  display: table !important;
+  width: 100% !important;
+  min-width: 1320px !important;
+  table-layout: fixed !important;
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+}
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table thead {
+  display: table-header-group !important;
+}
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table tbody.transfer-table-body {
+  display: table-row-group !important;
+  width: auto !important;
+  min-width: 0 !important;
+}
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table thead > tr,
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table tbody > tr.transfer-table-row {
+  display: table-row !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table :is(th, td) {
+  display: table-cell !important;
+  box-sizing: border-box;
+  padding: 8px 9px !important;
+  overflow: hidden;
+  border-bottom: 1px solid #293d50 !important;
+  border-left: 1px solid #293d50 !important;
+  vertical-align: middle;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table :is(th, td):first-child { border-left: 0 !important; }
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table th:nth-child(1) { width: 194px; }
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table th:nth-child(2) { width: 58px; }
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table th:nth-child(3) { width: 166px; }
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table th:nth-child(4) { width: 104px; }
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table th:nth-child(5) { width: 112px; }
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table th:nth-child(6) { width: 82px; }
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table th:nth-child(7) { width: 116px; }
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table th:nth-child(8) { width: 116px; }
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table th:nth-child(9) { width: 144px; }
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table th:nth-child(10) { width: 188px; }
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 42px;
+  color: #f2d477 !important;
+  background: #15263a !important;
+  font-size: 10px;
+  text-align: left;
+}
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table thead th button {
+  display: inline-flex !important;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 0 !important;
+  color: inherit !important;
+  font-size: inherit;
+  line-height: 1.25;
+  text-align: left;
+  white-space: normal;
+}
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table tbody tr:nth-child(even) { background: #132235 !important; }
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table tbody tr:hover { background: #20334a !important; }
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table .transfer-table-cell {
+  color: #dce5e9 !important;
+  font-size: 11px;
+  line-height: 1.3;
+}
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table .transfer-table-cell > small {
+  display: block;
+  color: #9fb0bd !important;
+  font-size: 9px;
+  white-space: normal;
+}
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table .transfer-table-name > * {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table .transfer-table-actions {
+  white-space: normal;
+}
+@media (max-width: 760px) {
+  html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table th:first-child,
+  html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table td.transfer-table-name {
+    position: sticky;
+    left: 0;
+    z-index: 3;
+    background: #0f1d2b;
+    box-shadow: 7px 0 10px #07111b66;
+  }
+  html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table thead th:first-child { z-index: 4; background: #15263a !important; }
+  html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .world-market-panel .transfer-table tbody tr:nth-child(even) td.transfer-table-name { background: #132235; }
+}
 html body .app-shell.app-shell .content-area.content-area:not(.content-area-stadium) .training-page :is(
   .training-culture-option.selected,
   .training-culture-option[aria-pressed="true"],

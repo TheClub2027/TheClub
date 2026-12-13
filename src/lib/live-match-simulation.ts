@@ -44,6 +44,7 @@ export type LiveSimulationPlayerState = {
   z: number;
   vx: number;
   vz: number;
+  energy: number;
 };
 
 export type LiveSimulationState = {
@@ -93,6 +94,7 @@ export function createLiveSimulationState(players: LiveSimulationPlayer[], ballS
       z: clamp(previous?.players[player.id]?.z ?? player.baseZ, -PLAYER_PITCH_LIMIT_Z, PLAYER_PITCH_LIMIT_Z),
       vx: previous?.players[player.id]?.vx ?? 0,
       vz: previous?.players[player.id]?.vz ?? 0,
+      energy: clamp(previous?.players[player.id]?.energy ?? player.condition ?? 100, 0, 100),
     }])),
     // The Three.js pitch is at world y=0.22 and the ball radius is 0.12m.
     // Keep the centre above the turf so ground passes are visible instead of
@@ -120,12 +122,13 @@ function cappedVelocity(dx: number, dz: number, response: number, maxSpeed: numb
   return { x: x / speed * maxSpeed, z: z / speed * maxSpeed };
 }
 
-function playerTopSpeed(player: LiveSimulationPlayer) {
+function playerTopSpeed(player: LiveSimulationPlayer, energy = 100) {
   const positionSpeed = player.position === "GK" ? 5.3 : player.position === "DEF" ? 6.7 : player.position === "MID" ? 7.1 : 7.35;
   const pace = clamp(player.pace ?? 58, 20, 99);
   const stamina = clamp(player.stamina ?? 58, 20, 99);
   const condition = clamp(player.condition ?? 100, 20, 100);
-  return positionSpeed * (0.8 + pace / 250) * (0.86 + stamina / 750) * (0.74 + condition / 385);
+  const matchEnergy = 0.68 + clamp(energy, 0, 100) / 312.5;
+  return positionSpeed * (0.8 + pace / 250) * (0.86 + stamina / 750) * (0.74 + condition / 385) * matchEnergy;
 }
 
 type PressingRole = NonNullable<BroadcastPlayerMotion["pressingRole"]>;
@@ -285,15 +288,15 @@ export function stepLiveSimulation(
   for (const player of players) {
     const current = state.players[player.id] ?? {
       id: player.id, clubId: player.clubId, position: player.position,
-      x: player.baseX, z: player.baseZ, vx: 0, vz: 0,
+      x: player.baseX, z: player.baseZ, vx: 0, vz: 0, energy: clamp(player.condition ?? 100, 0, 100),
     };
     const target = movementTargets.get(player.id) ?? { x: player.baseX, z: player.baseZ };
     const lineX = defensiveLineX.get(player.id);
     const lineOffset = pressingRoles.get(player.id) === "primary" ? clamp(target.x - (lineX ?? target.x), -1.5, 1.5) : 0;
     const isInterceptionTarget = action?.type === "pass" && action.targetPlayerId === player.id && player.clubId !== action.clubId;
     const movementTarget = lineX === undefined || isInterceptionTarget ? target : { ...target, x: lineX + lineOffset };
-    const desired = cappedVelocity(movementTarget.x - current.x, movementTarget.z - current.z, 3.6, playerTopSpeed(player));
-    const acceleration = 20 * dt;
+    const desired = cappedVelocity(movementTarget.x - current.x, movementTarget.z - current.z, 3.6, playerTopSpeed(player, current.energy));
+    const acceleration = 20 * dt * (0.82 + clamp(current.energy, 0, 100) / 555);
     const vx = approachVelocity(current.vx, desired.x, acceleration);
     const vz = approachVelocity(current.vz, desired.z, acceleration);
     movementPlans.set(player.id, { player, current, desired });
@@ -307,6 +310,7 @@ export function stepLiveSimulation(
       z: clamp(current.z + vz * dt, -PLAYER_PITCH_LIMIT_Z, PLAYER_PITCH_LIMIT_Z),
       vx,
       vz,
+      energy: current.energy,
     };
   }
 
@@ -355,9 +359,16 @@ export function stepLiveSimulation(
   for (const [playerId, plan] of movementPlans) {
     const current = plan.current;
     const avoid = avoidance.get(playerId) ?? { x: 0, z: 0 };
-    const preferred = cappedVelocity(plan.desired.x + avoid.x, plan.desired.z + avoid.z, 1, playerTopSpeed(plan.player));
-    const vx = approachVelocity(current.vx, preferred.x, 20 * dt);
-    const vz = approachVelocity(current.vz, preferred.z, 20 * dt);
+    const maxSpeed = playerTopSpeed(plan.player, current.energy);
+    const preferred = cappedVelocity(plan.desired.x + avoid.x, plan.desired.z + avoid.z, 1, maxSpeed);
+    const acceleration = 20 * dt * (0.82 + clamp(current.energy, 0, 100) / 555);
+    const vx = approachVelocity(current.vx, preferred.x, acceleration);
+    const vz = approachVelocity(current.vz, preferred.z, acceleration);
+    const speed = Math.hypot(vx, vz);
+    const effort = clamp((speed - 1.25) / Math.max(0.1, maxSpeed - 1.25), 0, 1);
+    const pressingLoad = pressingRoles.has(playerId) ? 1.1 : 1;
+    const endurance = 1.12 - clamp(plan.player.stamina ?? 58, 20, 99) / 500;
+    const energy = clamp(current.energy - dt * (0.16 + effort * 0.48) * endurance * pressingLoad, 0, 100);
     nextPlayers[playerId] = {
       id: plan.player.id,
       clubId: plan.player.clubId,
@@ -366,6 +377,7 @@ export function stepLiveSimulation(
       z: clamp(current.z + vz * dt, -PLAYER_PITCH_LIMIT_Z, PLAYER_PITCH_LIMIT_Z),
       vx,
       vz,
+      energy,
     };
   }
 
