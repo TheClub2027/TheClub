@@ -438,11 +438,24 @@ test("a saved shot reaches the goalkeeper and ends in keeper control", () => {
 test("crowded marker positions separate without leaving the pitch", () => {
   const players = makePlayers().map((player, index) => index < 3 ? { ...player, baseX: 0, baseZ: 0 } : player);
   let state = createLiveSimulationState(players);
-  for (let tick = 0; tick < 80; tick += 1) state = stepLiveSimulation(state, players, passAction, tick / 80);
+  let largestSingleTickMove = 0;
+  for (let tick = 0; tick < 80; tick += 1) {
+    const previous = state;
+    state = stepLiveSimulation(state, players, passAction, tick / 80);
+    for (const player of players) {
+      const before = previous.players[player.id];
+      const after = state.players[player.id];
+      largestSingleTickMove = Math.max(largestSingleTickMove, Math.hypot(after.x - before.x, after.z - before.z));
+      assert.ok(after.x >= -51.7 && after.x <= 51.7, "every player stays between the goal lines");
+      assert.ok(after.z >= -33.2 && after.z <= 33.2, "every player stays between the touchlines");
+    }
+  }
   const crowded = players.slice(0, 3).map((player) => state.players[player.id]);
+  assert.ok(largestSingleTickMove < 0.5, "collision avoidance changes velocity gradually instead of snapping player positions");
   for (let first = 0; first < crowded.length; first += 1) {
     for (let second = first + 1; second < crowded.length; second += 1) {
-      assert.ok(Math.hypot(crowded[first].x - crowded[second].x, crowded[first].z - crowded[second].z) > 0.2);
+      assert.ok(Math.hypot(crowded[first].x - crowded[second].x, crowded[first].z - crowded[second].z) > 0.55,
+        "same-team players separate enough to keep their broadcast markers legible");
     }
   }
 });

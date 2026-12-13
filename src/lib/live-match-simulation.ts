@@ -276,6 +276,11 @@ export function stepLiveSimulation(
     }
   }
   const nextPlayers: Record<string, LiveSimulationPlayerState> = {};
+  const movementPlans = new Map<string, {
+    player: LiveSimulationPlayer;
+    current: LiveSimulationPlayerState;
+    desired: { x: number; z: number };
+  }>();
 
   for (const player of players) {
     const current = state.players[player.id] ?? {
@@ -291,6 +296,9 @@ export function stepLiveSimulation(
     const acceleration = 20 * dt;
     const vx = approachVelocity(current.vx, desired.x, acceleration);
     const vz = approachVelocity(current.vz, desired.z, acceleration);
+    movementPlans.set(player.id, { player, current, desired });
+    // Project the ordinary acceleration-limited movement first. Nearby
+    // players can then steer away before the next position is committed.
     nextPlayers[player.id] = {
       id: player.id,
       clubId: player.clubId,
@@ -302,7 +310,12 @@ export function stepLiveSimulation(
     };
   }
 
-  // Resolve close contacts symmetrically so markers do not occupy the same spot.
+  // Treat nearby players as a soft collision-avoidance problem. The projected
+  // positions are used to steer their velocities apart on this tick; their
+  // positions are never teleported to resolve a collision. Teammates keep
+  // more room for support runs, while opponents may close enough to contest
+  // the ball naturally.
+  const avoidance = new Map<string, { x: number; z: number }>();
   const movedPlayers = Object.values(nextPlayers);
   for (let index = 0; index < movedPlayers.length; index += 1) {
     for (let otherIndex = index + 1; otherIndex < movedPlayers.length; otherIndex += 1) {
@@ -311,14 +324,49 @@ export function stepLiveSimulation(
       const dx = second.x - first.x;
       const dz = second.z - first.z;
       const distance = Math.hypot(dx, dz);
-      if (distance >= 1.42) continue;
+      const sameTeam = first.clubId === second.clubId;
+      const preferredDistance = sameTeam ? 1.12 : 0.72;
+      const avoidanceRadius = preferredDistance + (sameTeam ? 0.72 : 0.48);
+      if (distance >= avoidanceRadius) continue;
       const angle = distance > 0.001 ? Math.atan2(dz, dx) : ((index * 17 + otherIndex * 31) % 360) * Math.PI / 180;
-      const separation = (1.42 - distance) * 0.5;
-      first.x = clamp(first.x - Math.cos(angle) * separation, -PLAYER_PITCH_LIMIT_X, PLAYER_PITCH_LIMIT_X);
-      first.z = clamp(first.z - Math.sin(angle) * separation, -PLAYER_PITCH_LIMIT_Z, PLAYER_PITCH_LIMIT_Z);
-      second.x = clamp(second.x + Math.cos(angle) * separation, -PLAYER_PITCH_LIMIT_X, PLAYER_PITCH_LIMIT_X);
-      second.z = clamp(second.z + Math.sin(angle) * separation, -PLAYER_PITCH_LIMIT_Z, PLAYER_PITCH_LIMIT_Z);
+      const nx = Math.cos(angle);
+      const nz = Math.sin(angle);
+      const compression = clamp((avoidanceRadius - distance) / Math.max(0.01, avoidanceRadius - preferredDistance), 0, 1);
+      const firstPlan = movementPlans.get(first.id);
+      const secondPlan = movementPlans.get(second.id);
+      const closingSpeed = firstPlan && secondPlan
+        ? Math.max(0, -((secondPlan.current.vx - firstPlan.current.vx) * nx + (secondPlan.current.vz - firstPlan.current.vz) * nz))
+        : 0;
+      const steeringSpeed = Math.min(3.2, 2.25 * compression + closingSpeed * 0.55);
+      const firstAvoidance = avoidance.get(first.id) ?? { x: 0, z: 0 };
+      const secondAvoidance = avoidance.get(second.id) ?? { x: 0, z: 0 };
+      firstAvoidance.x -= nx * steeringSpeed;
+      firstAvoidance.z -= nz * steeringSpeed;
+      secondAvoidance.x += nx * steeringSpeed;
+      secondAvoidance.z += nz * steeringSpeed;
+      avoidance.set(first.id, firstAvoidance);
+      avoidance.set(second.id, secondAvoidance);
     }
+  }
+
+  // Re-run the same acceleration-limited integration with the avoidance
+  // steering included. This keeps separation continuous at the fixed step
+  // rate and leaves the pitch-bound clamps as the final authority.
+  for (const [playerId, plan] of movementPlans) {
+    const current = plan.current;
+    const avoid = avoidance.get(playerId) ?? { x: 0, z: 0 };
+    const preferred = cappedVelocity(plan.desired.x + avoid.x, plan.desired.z + avoid.z, 1, playerTopSpeed(plan.player));
+    const vx = approachVelocity(current.vx, preferred.x, 20 * dt);
+    const vz = approachVelocity(current.vz, preferred.z, 20 * dt);
+    nextPlayers[playerId] = {
+      id: plan.player.id,
+      clubId: plan.player.clubId,
+      position: plan.player.position,
+      x: clamp(current.x + vx * dt, -PLAYER_PITCH_LIMIT_X, PLAYER_PITCH_LIMIT_X),
+      z: clamp(current.z + vz * dt, -PLAYER_PITCH_LIMIT_Z, PLAYER_PITCH_LIMIT_Z),
+      vx,
+      vz,
+    };
   }
 
   let ballTarget = { x: state.ball.x, z: state.ball.z };
