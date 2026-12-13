@@ -36,6 +36,48 @@ export type BroadcastPlayerMotion = {
   formationRole?: string;
 };
 
+export type BroadcastGroundPoint = { x: number; z: number };
+
+/** Keep the referee in a diagonal support lane instead of sending them to the ball. */
+export function getBroadcastRefereeTarget(input: {
+  ball: BroadcastGroundPoint;
+  movement: BroadcastGroundPoint;
+  fallbackAttackDirection: -1 | 1;
+  current: BroadcastGroundPoint;
+  restart?: boolean;
+}): BroadcastGroundPoint {
+  const movementLength = Math.hypot(input.movement.x, input.movement.z);
+  const direction = movementLength > 0.45
+    ? { x: input.movement.x / movementLength, z: input.movement.z / movementLength }
+    : { x: input.fallbackAttackDirection, z: 0 };
+  const trailingDistance = input.restart ? 7.5 : 12.5;
+  const lateralDistance = input.restart ? 6 : 10.5;
+  const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+  const candidates = ([-1, 1] as const).map((side) => ({
+    x: clamp(input.ball.x - direction.x * trailingDistance - direction.z * lateralDistance * side, -43, 43),
+    z: clamp(input.ball.z - direction.z * trailingDistance + direction.x * lateralDistance * side, -23.5, 23.5),
+  }));
+  return candidates.sort((first, second) =>
+    Math.hypot(first.x - input.current.x, first.z - input.current.z)
+    - Math.hypot(second.x - input.current.x, second.z - input.current.z),
+  )[0];
+}
+
+/** Move an official at a human running pace; elapsed frame time cannot create a snap. */
+export function stepBroadcastOfficial(
+  current: BroadcastGroundPoint,
+  target: BroadcastGroundPoint,
+  deltaSeconds: number,
+  maximumSpeed = 4.8,
+): BroadcastGroundPoint {
+  const dx = target.x - current.x;
+  const dz = target.z - current.z;
+  const distance = Math.hypot(dx, dz);
+  if (distance < 0.0001) return { ...target };
+  const travel = Math.min(distance, Math.max(0, maximumSpeed) * Math.max(0, deltaSeconds));
+  return { x: current.x + dx / distance * travel, z: current.z + dz / distance * travel };
+}
+
 export type BroadcastActionMotion = {
   id?: string;
   clubId: string;
