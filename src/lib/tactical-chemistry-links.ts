@@ -49,13 +49,14 @@ export function getChemistryPitchPairKeys(slots: ChemistryPitchSlot[]) {
     fullbacks.forEach((fullback) => connect(goalkeeper, fullback));
   }
 
-  // Connect players across each adjacent formation line to their nearest two
-  // lane partners. This adapts to narrow and wide formations alike.
+  // Connect players across each adjacent formation line to their nearest
+  // lane partner. A single lane link keeps the chemistry pitch readable while
+  // still adapting to narrow and wide formations alike.
   for (let index = 0; index < lineIndexes.length - 1; index += 1) {
     const line = [...(byLine.get(lineIndexes[index]) ?? [])];
     const nextLine = [...(byLine.get(lineIndexes[index + 1]) ?? [])];
-    for (const slot of line) closestInLane(slot, nextLine, Math.min(2, nextLine.length)).forEach((neighbor) => connect(slot, neighbor));
-    for (const slot of nextLine) closestInLane(slot, line, Math.min(2, line.length)).forEach((neighbor) => connect(slot, neighbor));
+    for (const slot of line) closestInLane(slot, nextLine, 1).forEach((neighbor) => connect(slot, neighbor));
+    for (const slot of nextLine) closestInLane(slot, line, 1).forEach((neighbor) => connect(slot, neighbor));
   }
 
   const midfielders = slots.filter((slot) => slot.position === "MID");
@@ -94,3 +95,4 @@ export function getChemistryPitchPairKeys(slots: ChemistryPitchSlot[]) {
 export function chemistryPitchLineWidth(sharedMinutes: number) {
   return 1.8 + Math.min(4.8, Math.sqrt(Math.max(0, sharedMinutes) / 7_500) * 4.8);
 }
+
