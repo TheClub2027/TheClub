@@ -258,6 +258,34 @@ export function getTacticalPressInterceptionChance(settings: {
   return Math.round(clamp(offBallBase * transitionMultiplier * intensityScale * lineScale * compactnessScale * qualityScale * proximity * coverSupportScale, 0, 0.38) * 10_000) / 10_000;
 }
 
+/** A close defender may win a clean challenge on a dribble; a low block is
+ * more selective, and the outcome still depends on both players' attributes. */
+export function getTacticalCarryTackleChance(settings: {
+  plan: TacticalPhasePlan;
+  pressingIntensity: number;
+  nearestDefenderDistance: number;
+  tacklingQuality?: number;
+  carrierControl?: number;
+  nearbyDefenderCount?: number;
+}) {
+  const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+  const intent = settings.plan.offBall === "High press" ? 0.3
+    : settings.plan.offBall === "Mid block" ? 0.2
+      : settings.plan.offBall === "Low block" ? 0.1
+        : settings.plan.offBall === "Protect the centre" ? 0.13
+          : settings.plan.offBall === "Force play wide" ? 0.18 : 0.16;
+  const transitionMultiplier = settings.plan.transition === "Counter-press" ? 1.28
+    : settings.plan.transition === "Counter-attack" ? 0.78
+      : settings.plan.transition === "Regroup" || settings.plan.transition === "Hold shape" ? 0.88 : 0.96;
+  const intensityScale = 0.7 + clamp(settings.pressingIntensity, 0, 100) * 0.004;
+  const tacklingScale = 0.76 + clamp(settings.tacklingQuality ?? 50, 0, 100) * 0.0048;
+  const controlScale = 1.22 - clamp(settings.carrierControl ?? 50, 0, 100) * 0.0044;
+  const proximity = clamp((30 - settings.nearestDefenderDistance) / 30, 0, 1);
+  const supportingDefenders = clamp(Math.floor(settings.nearbyDefenderCount ?? 1) - 1, 0, 3);
+  const supportScale = 1 + supportingDefenders * 0.04;
+  return Math.round(clamp(intent * transitionMultiplier * intensityScale * tacklingScale * controlScale * proximity * supportScale, 0, 0.38) * 10_000) / 10_000;
+}
+
 export type TacticalSystem = {
   id: string;
   name: string;
@@ -10185,6 +10213,82 @@ export function advanceManagedMatch(career: Career) {
           ballY = carryTargetY;
           turnoverStoppedMove = true;
           break;
+        }
+      }
+      // A dribbler can be dispossessed if a defender gets close enough to
+      // challenge. Keep the action timeline continuous: the carry ends at the
+      // challenge point, then the winner recovers the ball and carries away.
+      // The challenge uses its own stable seed so it cannot consume random
+      // draws that belong to later shots, cards or fixtures.
+      if (type === "carry" && !isFinalAction && goals === 0) {
+        const challengeX = Math.max(3, Math.min(97, Math.round(sourceX + (targetX - sourceX) * 0.68)));
+        const challengeY = Math.max(4, Math.min(60, Math.round(sourceY + (targetY - sourceY) * 0.68)));
+        const nearbyChallengers = opponentsAtPass(challengeX, challengeY)
+          .filter(({ player }) => player.position !== "GK")
+          .map((opponent) => ({
+            ...opponent,
+            distance: Math.hypot((opponent.x - challengeX) * 1.05, (opponent.y - challengeY) * 1.0625),
+          }))
+          .sort((first, second) => first.distance - second.distance);
+        const challenger = nearbyChallengers[0];
+        const nearbyDefenderCount = nearbyChallengers.filter(({ distance }) => distance <= 12).length;
+        if (challenger && challenger.distance <= 30) {
+          const attributes = challenger.player.attributes;
+          const carrierAttributes = passer.attributes;
+          const tackleChance = getTacticalCarryTackleChance({
+            plan: oppositionShape.tacticalPhasePlan,
+            pressingIntensity: oppositionShape.pressingIntensity,
+            nearestDefenderDistance: challenger.distance,
+            tacklingQuality: attributes ? ((attributes.tackling ?? 50) + (attributes.defending ?? 50) + (attributes.strength ?? 50)) / 3 : challenger.player.overall,
+            carrierControl: carrierAttributes ? ((carrierAttributes.dribbling ?? 50) + (carrierAttributes.strength ?? 50) + (carrierAttributes.pace ?? 50)) / 3 : passer.overall,
+            nearbyDefenderCount,
+          });
+          const challengeSeed = stableSeed(`${state.seed}:${fixture.id}:carry-tackle:${club.id}:${from}:${step}:${challenger.player.id}`) / 0xffffffff;
+          if (challengeSeed < tackleChance) {
+            const challengedCarry: LiveMatchAction = {
+              id: `${fixture.id}-${club.id}-challenged-carry-${from}-${step}`,
+              minute,
+              clubId: club.id,
+              type: "carry",
+              playerId: passer.id,
+              playerName: passer.name,
+              targetPlayerId: challenger.player.id,
+              targetPlayerName: challenger.player.name,
+              x: sourceX,
+              y: sourceY,
+              targetX: challengeX,
+              targetY: challengeY,
+              description: `${passer.name} drives into a challenge from ${challenger.player.name}.`,
+            };
+            const counterDistance = 5 + stableSeed(`${challengedCarry.id}:counter`) % 6;
+            const counterTargetX = Math.max(3, Math.min(97, challengeX - direction * counterDistance));
+            const counterTargetY = Math.max(4, Math.min(60, Math.round(challengeY + (32 - challengeY) * 0.28)));
+            const counterCarry: LiveMatchAction = {
+              id: `${fixture.id}-${defendingClub.id}-tackle-carry-${from}-${step}`,
+              minute,
+              clubId: defendingClub.id,
+              type: "carry",
+              playerId: challenger.player.id,
+              playerName: challenger.player.name,
+              x: challengeX,
+              y: challengeY,
+              targetX: counterTargetX,
+              targetY: counterTargetY,
+              description: `${challenger.player.name} wins a clean tackle on ${passer.name} and carries into transition.`,
+            };
+            playSequence.push(challengedCarry, counterCarry);
+            events.push(
+              { ...challengedCarry, type: "carry", clubId: club.id },
+              { ...counterCarry, type: "carry", clubId: defendingClub.id },
+            );
+            previousPasser = challenger.player;
+            previousReceiver = undefined;
+            previousAction = counterCarry;
+            ballX = counterTargetX;
+            ballY = counterTargetY;
+            turnoverStoppedMove = true;
+            break;
+          }
         }
       }
       const roleAction: Record<string, { pass?: string; carry?: string; shot?: string }> = {
