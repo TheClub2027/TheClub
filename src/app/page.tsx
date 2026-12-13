@@ -6,6 +6,7 @@ import type { CSSProperties, FormEvent, PointerEvent as ReactPointerEvent, React
 import type { Session } from "@supabase/supabase-js";
 import { createClubPersonnel, staffStartIndexForClub } from "@/lib/world-staff-database";
 import { chemistryPitchLineWidth, getChemistryPitchPairKeys } from "@/lib/tactical-chemistry-links";
+import { compareDetailedPositionOrder } from "@/lib/detailed-position-order";
 import {
   Activity,
   AlertTriangle,
@@ -2217,13 +2218,12 @@ function Squad({ career, setCareer, onPlayerProfile, contractTalkRequest, onCont
   const selectionPool = getUserPlayers(career);
   const allPlayers = selectionPool.filter((player) => !isAcademyPoolPlayer(player));
   const squadQuality = calculateSquadQuality(allPlayers, career.lineup);
-  const positionDetailOrder: Record<string, number> = { GK: 0, DL: 1, DC: 2, DR: 3, CDM: 4, CM: 5, CAM: 6, LW: 7, RW: 8, ST: 9 };
   const rosterPosition = (player: Player) => getPlayerDetailedPositions(player)[0]?.position
     ?? (player.position === "GK" ? "GK" : player.position === "DEF" ? "DC" : player.position === "MID" ? "CM" : "ST");
   const players = allPlayers.filter((player) => filter === "All players" || getPlayerDetailedPositions(player).some(({ position }) => position === filter)).sort((first, second) => {
     const values: Record<typeof rosterSort, (player: Player) => number | string> = {
       name: (player) => player.name.toLocaleLowerCase(),
-      position: (player) => positionDetailOrder[rosterPosition(player)] ?? 99,
+      position: (player) => rosterPosition(player),
       age: (player) => player.age,
       ability: (player) => player.overall,
       potential: (player) => player.potential,
@@ -2232,8 +2232,10 @@ function Squad({ career, setCareer, onPlayerProfile, contractTalkRequest, onCont
     };
     const a = values[rosterSort](first);
     const b = values[rosterSort](second);
-    const compared = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b));
-    return (rosterSortDirection === "asc" ? compared : -compared) || (rosterSortDirection === "asc" ? first.name.localeCompare(second.name) : second.name.localeCompare(first.name));
+    const compared = rosterSort === "position"
+      ? compareDetailedPositionOrder(String(a) as DetailedPosition, String(b) as DetailedPosition, rosterSortDirection)
+      : typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b));
+    return (rosterSort === "position" ? compared : rosterSortDirection === "asc" ? compared : -compared) || (rosterSortDirection === "asc" ? first.name.localeCompare(second.name) : second.name.localeCompare(first.name));
   });
   const pageSize = 18;
   const squadNumberByPlayer = new Map<string, number>();
@@ -2244,7 +2246,7 @@ function Squad({ career, setCareer, onPlayerProfile, contractTalkRequest, onCont
   const visiblePlayers = players.slice(Math.min(page, pageCount - 1) * pageSize, Math.min(page + 1, pageCount) * pageSize);
   const visiblePlayerGroups = rosterSort === "position"
     ? [...new Set(visiblePlayers.map(rosterPosition))]
-      .sort((first, second) => ((positionDetailOrder[first] ?? 50) - (positionDetailOrder[second] ?? 50)) * (rosterSortDirection === "asc" ? 1 : -1))
+       .sort((first, second) => compareDetailedPositionOrder(first as DetailedPosition, second as DetailedPosition, rosterSortDirection))
       .map((position) => ({ key: position, label: position, players: visiblePlayers.filter((player) => rosterPosition(player) === position) }))
     : ([{ key: "GK", label: "Goalkeepers" }, { key: "DEF", label: "Defenders" }, { key: "MID", label: "Midfielders" }, { key: "FWD", label: "Forwards" }] as const)
       .map((group) => ({ ...group, players: visiblePlayers.filter((player) => player.position === group.key) }))
@@ -2663,7 +2665,22 @@ function Tactics({ career, setCareer, isMatchday, onPlayerProfile }: { career: C
   const chemistryPairKeys = getChemistryPitchPairKeys(assignments.flatMap((slot) => {
     if (!slot.player) return [];
     const point = defaultPoint(slot);
-    return [{ playerId: slot.player.id, position: slot.position, lineIndex: slot.lineIndex, ...point }];
+    const line = assignments.filter((candidate) => candidate.lineIndex === slot.lineIndex).sort((first, second) => defaultPoint(first).x - defaultPoint(second).x);
+    const lane = line.findIndex((candidate) => candidate.player?.id === slot.player?.id);
+    const preferred = getPlayerDetailedPositions(slot.player).map(({ position }) => position);
+    const wideBackRole = preferred.find((position) => position === "DL" || position === "DR");
+    let detailedPosition: DetailedPosition = slot.position === "GK" ? "GK" : slot.position === "DEF" ? "DC" : slot.position === "FWD" ? "ST" : "CM";
+    if (slot.position === "DEF" && wideBackRole) detailedPosition = wideBackRole;
+    else if (slot.position === "DEF" && line.length >= 4) detailedPosition = lane === 0 ? "DL" : lane === line.length - 1 ? "DR" : "DC";
+    if (slot.position === "MID") {
+      if (wideBackRole) detailedPosition = wideBackRole;
+      else if (line.length >= 4 && lane === 0) detailedPosition = "LW";
+      else if (line.length >= 4 && lane === line.length - 1) detailedPosition = "RW";
+      else if (lane === Math.floor((line.length - 1) / 2) && preferred.includes("CDM")) detailedPosition = "CDM";
+      else detailedPosition = "CM";
+    }
+    if (slot.position === "FWD" && line.length >= 3) detailedPosition = lane === 0 ? "LW" : lane === line.length - 1 ? "RW" : "ST";
+    return [{ playerId: slot.player.id, position: slot.position, detailedPosition, lineIndex: slot.lineIndex, ...point }];
   }));
   const chemistryLineLinks = chemistry.links.filter((link) => chemistryPairKeys.has([link.playerId, link.linkedPlayerId].sort().join("\u0000")));
   const shapeMetrics = (() => {
@@ -3883,6 +3900,9 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
       <linearGradient id={id + "-fade"} x1="0" y1="0" x2="0" y2="1"><stop stopColor={color} stopOpacity=".08" /><stop offset=".56" stopColor={trim} stopOpacity=".12" /><stop offset="1" stopColor={trim} stopOpacity=".9" /></linearGradient>
       <pattern id={id + "-diamond-weave"} width="18" height="18" patternUnits="userSpaceOnUse"><path d="M9 0 18 9 9 18 0 9Z" fill="none" stroke={patternColor} strokeWidth="1.2" opacity=".72" /><path d="M9 4 14 9 9 14 4 9Z" fill="none" stroke={patternColor} strokeWidth=".7" opacity=".5" /></pattern>
       <linearGradient id={id + "-socks-shade"} x1="0" y1="0" x2="1" y2="0"><stop stopColor="#111b25" stopOpacity=".42" /><stop offset=".24" stopColor={socksColor} /><stop offset=".72" stopColor={socksColor} /><stop offset="1" stopColor="#0b1420" stopOpacity=".4" /></linearGradient>
+        <mask id={`${id}-shirt-alpha-mask`} maskUnits="userSpaceOnUse" mask-type="alpha" x="0" y="0" width="200" height={shirtHeight}>
+         <image href={source} x="0" y="0" width="200" height={shirtHeight} preserveAspectRatio="none" />
+       </mask>
       {/* Keep every custom mark inside the same exact silhouette as the shirt
           base. Matching this path to the rendered body prevents patterns from
           crossing the sleeves and hem without depending on image-mask loading. */}
@@ -3909,7 +3929,7 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
     <g clipPath={`url(#${id}-shirt-cut)`}>
     <path d="M100 5 C87 5 78 11 70 21 L25 42 C14 47 8 64 4 81 L1 94 27 101 43 84 44 207 Q100 218 156 207 L157 84 173 101 199 94 196 81 C192 64 186 47 175 42 L130 21 C122 11 113 5 100 5 Z" fill={cleanColor} />
     <image href={source} x="0" y="0" width="200" height={shirtHeight} preserveAspectRatio="none" opacity=".36" />
-      <g opacity=".78">{patternOverlay}</g>
+       <g opacity=".78" mask={`url(#${id}-shirt-alpha-mask)`}>{patternOverlay}</g>
       <g fill="none" stroke="#ffffff" strokeLinecap="round" strokeLinejoin="round">
         <path d="M57 63q-8 54-6 137m92-137q8 54 6 137M53 207q47 8 94 0" strokeOpacity=".22" strokeWidth="1" />
         <path d="M43 52q8 8 14 19m100-19q-8 8-14 19M47 213q53 9 106 0" strokeOpacity=".24" strokeWidth=".8" strokeDasharray="1 2" />

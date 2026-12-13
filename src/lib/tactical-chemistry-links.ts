@@ -1,8 +1,9 @@
-import type { Position } from "./game";
+import type { DetailedPosition, Position } from "./game";
 
 export type ChemistryPitchSlot = {
   playerId: string;
   position: Position;
+  detailedPosition?: DetailedPosition;
   lineIndex: number;
   x: number;
   y: number;
@@ -16,7 +17,7 @@ function pairKey(first: string, second: string) {
  * Return the player pairs that should be drawn on the team-chemistry pitch.
  * Links follow the formation: players in a line connect to their neighbour,
  * adjacent lines connect by lane, keepers connect to every defender, and
- * fullbacks connect to the winger in their lane.
+ * fullbacks connect to their centre-back, central midfield cover and winger.
  */
 export function getChemistryPitchPairKeys(slots: ChemistryPitchSlot[]) {
   const pairs = new Set<string>();
@@ -42,7 +43,11 @@ export function getChemistryPitchPairKeys(slots: ChemistryPitchSlot[]) {
 
   const defenders = slots.filter((slot) => slot.position === "DEF").sort((first, second) => first.x - second.x);
   const goalkeeper = slots.find((slot) => slot.position === "GK");
-  if (goalkeeper) defenders.forEach((defender) => connect(goalkeeper, defender));
+  const fullbacks = slots.filter((slot) => slot.detailedPosition === "DL" || slot.detailedPosition === "DR");
+  if (goalkeeper) {
+    defenders.forEach((defender) => connect(goalkeeper, defender));
+    fullbacks.forEach((fullback) => connect(goalkeeper, fullback));
+  }
 
   // Connect players across each adjacent formation line to their nearest two
   // lane partners. This adapts to narrow and wide formations alike.
@@ -53,11 +58,25 @@ export function getChemistryPitchPairKeys(slots: ChemistryPitchSlot[]) {
     for (const slot of nextLine) closestInLane(slot, line, Math.min(2, line.length)).forEach((neighbor) => connect(slot, neighbor));
   }
 
-  const forwards = slots.filter((slot) => slot.position === "FWD").sort((first, second) => first.x - second.x);
-  if (defenders.length >= 4 && forwards.length >= 2) {
-    for (const fullback of [defenders[0], defenders.at(-1)!]) {
-      closestInLane(fullback, forwards, 1).forEach((forward) => connect(fullback, forward));
-    }
+  const midfielders = slots.filter((slot) => slot.position === "MID");
+  const defensiveFullbacks = defenders.filter((slot, index) => slot.detailedPosition === "DL" || slot.detailedPosition === "DR"
+    || (defenders.length >= 4 && (index === 0 || index === defenders.length - 1)));
+  const defenderMidpoint = ((defenders[0]?.x ?? 0) + (defenders.at(-1)?.x ?? 0)) / 2;
+  const backlineFullbacks = [...new Map([...fullbacks, ...defensiveFullbacks].map((slot) => [slot.playerId, slot])).values()];
+  const widePlayers = slots.filter((slot) => slot.detailedPosition === "LW" || slot.detailedPosition === "RW");
+  for (const fullback of backlineFullbacks) {
+    const rightSide = fullback.detailedPosition === "DR" || (fullback.detailedPosition !== "DL" && fullback.x >= defenderMidpoint);
+    const centreBacks = defenders.filter((slot) => slot.playerId !== fullback.playerId && (slot.detailedPosition === "DC" || !slot.detailedPosition));
+    closestInLane(fullback, centreBacks.length ? centreBacks : defenders.filter((slot) => slot.playerId !== fullback.playerId), 1).forEach((slot) => connect(fullback, slot));
+
+    const centralCover = midfielders.filter((slot) => slot.detailedPosition === "CM" || slot.detailedPosition === "CDM" || !slot.detailedPosition);
+    closestInLane(fullback, centralCover.length ? centralCover : midfielders, 2).forEach((slot) => connect(fullback, slot));
+
+    const preferredWing = rightSide ? "RW" : "LW";
+    const sameSideWingers = widePlayers.filter((slot) => slot.playerId !== fullback.playerId && slot.detailedPosition === preferredWing);
+    const forwards = slots.filter((slot) => slot.position === "FWD" && slot.playerId !== fullback.playerId).sort((first, second) => first.x - second.x);
+    const widePartner = sameSideWingers.length ? sameSideWingers : forwards;
+    closestInLane(fullback, widePartner, 1).forEach((slot) => connect(fullback, slot));
   }
 
   return pairs;

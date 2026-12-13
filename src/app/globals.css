@@ -17462,3 +17462,140 @@ body { background: #07111e; }
   background: linear-gradient(180deg,#ffe58a,#d9ad42) !important;
   border-color: #f1cc5d !important;
 }
+
+/* Keep the recruitment directory as a true table so every heading stays over
+   its own values. The same horizontal-scroll layout works on touch screens. */
+.app-shell .content-area:not(.content-area-stadium) .transfer-table-scroll {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto !important;
+  overflow-y: visible;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.app-shell .content-area:not(.content-area-stadium) table.transfer-table {
+  display: table !important;
+  width: 100% !important;
+  min-width: 1360px !important;
+  table-layout: fixed !important;
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+}
+.app-shell .content-area:not(.content-area-stadium) .transfer-table thead { display: table-header-group !important; }
+.app-shell .content-area:not(.content-area-stadium) .transfer-table tbody.transfer-table-body { display: table-row-group !important; }
+.app-shell .content-area:not(.content-area-stadium) .transfer-table thead > tr,
+.app-shell .content-area:not(.content-area-stadium) .transfer-table tbody > tr.transfer-table-row { display: table-row !important; width: auto !important; min-width: 0 !important; }
+.app-shell .content-area:not(.content-area-stadium) .transfer-table :is(th, td) {
+  display: table-cell !important;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 9px 10px;
+  vertical-align: middle;
+  border-bottom: 1px solid #2b4052;
+  border-left: 1px solid #25384a;
+  overflow-wrap: anywhere;
+}
+.app-shell .content-area:not(.content-area-stadium) .transfer-table :is(th, td):first-child { border-left: 0; }
+.app-shell .content-area:not(.content-area-stadium) .transfer-table th:nth-child(1) { width: 190px; }
+.app-shell .content-area:not(.content-area-stadium) .transfer-table th:nth-child(2) { width: 64px; }
+.app-shell .content-area:not(.content-area-stadium) .transfer-table th:nth-child(3) { width: 170px; }
+.app-shell .content-area:not(.content-area-stadium) .transfer-table th:nth-child(4) { width: 118px; }
+.app-shell .content-area:not(.content-area-stadium) .transfer-table th:nth-child(5) { width: 126px; }
+.app-shell .content-area:not(.content-area-stadium) .transfer-table th:nth-child(6) { width: 82px; }
+.app-shell .content-area:not(.content-area-stadium) .transfer-table th:nth-child(7) { width: 120px; }
+.app-shell .content-area:not(.content-area-stadium) .transfer-table th:nth-child(8) { width: 132px; }
+.app-shell .content-area:not(.content-area-stadium) .transfer-table th:nth-child(9) { width: 156px; }
+.app-shell .content-area:not(.content-area-stadium) .transfer-table th:nth-child(10) { width: 202px; }
+.app-shell .content-area:not(.content-area-stadium) .transfer-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: #172535;
+  color: #c6d5e2;
+  text-align: left;
+  white-space: normal;
+  line-height: 1.25;
+}
+.app-shell .content-area:not(.content-area-stadium) .transfer-table thead th button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: inherit;
+  white-space: normal;
+  text-align: left;
+  line-height: 1.25;
+}
+.app-shell .content-area:not(.content-area-stadium) .transfer-table tbody tr:nth-child(even) { background: #ffffff06; }
+.app-shell .content-area:not(.content-area-stadium) .transfer-table tbody tr:hover { background: #d8ed8510; }
+.app-shell .content-area:not(.content-area-stadium) .transfer-table td[data-label="Age"],
+.app-shell .content-area:not(.content-area-stadium) .transfer-table td[data-label="Club reputation"],
+.app-shell .content-area:not(.content-area-stadium) .transfer-table td[data-label="Ability"],
+.app-shell .content-area:not(.content-area-stadium) .transfer-table td[data-label="Potential Ability"],
+.app-shell .content-area:not(.content-area-stadium) .transfer-table td[data-label="Player reputation"] { text-align: center; }
+.app-shell .content-area:not(.content-area-stadium) .transfer-table .transfer-table-actions { overflow: visible !important; }
+
+/* Force legible ink inside selected gold cards even where older page rules
+   colour the card's headings and helper text white. */
+.app-shell .content-area:not(.content-area-stadium) .training-page .training-culture-option[aria-pressed="true"],
+.app-shell .content-area:not(.content-area-stadium) .training-page .training-culture-option.selected,
+.app-shell .content-area:not(.content-area-stadium) .training-page .training-position-filters button[aria-pressed="true"],
+.app-shell .content-area:not(.content-area-stadium) .training-page .training-position-filters button.selected,
+.app-shell .content-area:not(.content-area-stadium) .training-page .training-tabs button[aria-selected="true"],
+.app-shell .content-area:not(.content-area-stadium) .tactic-controls .formation-card[aria-pressed="true"],
+.app-shell .content-area:not(.content-area-stadium) .tactic-controls .formation-card.selected {
+  color: #0a120e !important;
+  -webkit-text-fill-color: #0a120e !important;
+  background: linear-gradient(180deg,#ffe58a,#d9ad42) !important;
+  border-color: #f1cc5d !important;
+  text-shadow: none !important;
+}
+.app-shell .content-area:not(.content-area-stadium) .training-page .training-culture-option[aria-pressed="true"] *,
+.app-shell .content-area:not(.content-area-stadium) .training-page .training-culture-option.selected *,
+.app-shell .content-area:not(.content-area-stadium) .training-page .training-position-filters button[aria-pressed="true"] *,
+.app-shell .content-area:not(.content-area-stadium) .training-page .training-position-filters button.selected *,
+.app-shell .content-area:not(.content-area-stadium) .training-page .training-tabs button[aria-selected="true"] *,
+.app-shell .content-area:not(.content-area-stadium) .tactic-controls .formation-card[aria-pressed="true"] :is(strong, small),
+.app-shell .content-area:not(.content-area-stadium) .tactic-controls .formation-card.selected :is(strong, small) {
+  color: #0a120e !important;
+  -webkit-text-fill-color: #0a120e !important;
+  text-shadow: none !important;
+}
+
+/* Compact-theme table and selected-card overrides outrank legacy responsive
+   grid rules that previously split the header away from its player columns. */
+.app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) table.transfer-table {
+  display: table !important;
+  width: 100% !important;
+  min-width: 1360px !important;
+  table-layout: fixed !important;
+}
+.app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table thead { display: table-header-group !important; }
+.app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table tbody.transfer-table-body { display: table-row-group !important; }
+.app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table thead > tr,
+.app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table tbody > tr.transfer-table-row {
+  display: table-row !important;
+  width: auto !important;
+  min-width: 0 !important;
+}
+.app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table :is(th, td) { display: table-cell !important; }
+.app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) .transfer-table-scroll {
+  display: block !important;
+  overflow-x: auto !important;
+  overflow-y: visible !important;
+}
+.app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) .training-page :is(
+  .training-culture-option[aria-pressed="true"],
+  .training-culture-option.selected,
+  .training-position-filters button[aria-pressed="true"],
+  .training-position-filters button.selected,
+  .training-tabs button[aria-selected="true"]
+) :is(strong, span, small, b, svg),
+.app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) .tactic-controls .formation-card[aria-pressed="true"] :is(strong, small),
+.app-shell.app-shell.compact-theme .content-area:not(.content-area-stadium) .tactic-controls .formation-card.selected :is(strong, small) {
+  color: #0a120e !important;
+  -webkit-text-fill-color: #0a120e !important;
+  text-shadow: none !important;
+}

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { StaffMember } from "./world-staff-database";
 import { chemistryPitchLineWidth, getChemistryPitchPairKeys } from "./tactical-chemistry-links";
+import { compareDetailedPositionOrder, DETAILED_POSITION_ORDER } from "./detailed-position-order";
 import {
   type Career,
   type AIClubTactics,
@@ -5847,17 +5848,17 @@ test("tactical partnerships combine shared minutes and role fit, persist across 
 
 test("chemistry pitch links follow defensive, midfield and same-side wide relationships", () => {
   const slots = [
-    { playerId: "keeper", position: "GK" as const, lineIndex: 0, x: 50, y: 94 },
-    { playerId: "leftBack", position: "DEF" as const, lineIndex: 1, x: 18, y: 76 },
-    { playerId: "leftCentreBack", position: "DEF" as const, lineIndex: 1, x: 39, y: 76 },
-    { playerId: "rightCentreBack", position: "DEF" as const, lineIndex: 1, x: 61, y: 76 },
-    { playerId: "rightBack", position: "DEF" as const, lineIndex: 1, x: 82, y: 76 },
-    { playerId: "leftMidfielder", position: "MID" as const, lineIndex: 2, x: 24, y: 55 },
-    { playerId: "centralMidfielder", position: "MID" as const, lineIndex: 2, x: 50, y: 55 },
-    { playerId: "rightMidfielder", position: "MID" as const, lineIndex: 2, x: 76, y: 55 },
-    { playerId: "leftWinger", position: "FWD" as const, lineIndex: 3, x: 25, y: 30 },
-    { playerId: "striker", position: "FWD" as const, lineIndex: 3, x: 50, y: 30 },
-    { playerId: "rightWinger", position: "FWD" as const, lineIndex: 3, x: 76, y: 30 },
+    { playerId: "keeper", position: "GK" as const, detailedPosition: "GK" as const, lineIndex: 0, x: 50, y: 94 },
+    { playerId: "leftBack", position: "DEF" as const, detailedPosition: "DL" as const, lineIndex: 1, x: 18, y: 76 },
+    { playerId: "leftCentreBack", position: "DEF" as const, detailedPosition: "DC" as const, lineIndex: 1, x: 39, y: 76 },
+    { playerId: "rightCentreBack", position: "DEF" as const, detailedPosition: "DC" as const, lineIndex: 1, x: 61, y: 76 },
+    { playerId: "rightBack", position: "DEF" as const, detailedPosition: "DR" as const, lineIndex: 1, x: 82, y: 76 },
+    { playerId: "leftMidfielder", position: "MID" as const, detailedPosition: "CM" as const, lineIndex: 2, x: 24, y: 55 },
+    { playerId: "centralMidfielder", position: "MID" as const, detailedPosition: "CDM" as const, lineIndex: 2, x: 50, y: 55 },
+    { playerId: "rightMidfielder", position: "MID" as const, detailedPosition: "CM" as const, lineIndex: 2, x: 76, y: 55 },
+    { playerId: "leftWinger", position: "FWD" as const, detailedPosition: "LW" as const, lineIndex: 3, x: 25, y: 30 },
+    { playerId: "striker", position: "FWD" as const, detailedPosition: "ST" as const, lineIndex: 3, x: 50, y: 30 },
+    { playerId: "rightWinger", position: "FWD" as const, detailedPosition: "RW" as const, lineIndex: 3, x: 76, y: 30 },
   ];
   const links = getChemistryPitchPairKeys(slots);
   const hasLink = (first: string, second: string) => links.has([first, second].sort().join("\u0000"));
@@ -5865,8 +5866,33 @@ test("chemistry pitch links follow defensive, midfield and same-side wide relati
   assert.ok(hasLink("rightBack", "keeper"), "the goalkeeper connects to every defender");
   assert.ok(hasLink("rightBack", "rightCentreBack"), "defenders connect along the back line");
   assert.ok(hasLink("rightBack", "rightMidfielder"), "the fullback connects into its adjacent midfield lane");
+  assert.ok(hasLink("rightBack", "centralMidfielder"), "the fullback connects to the holding midfielder who covers its side");
   assert.ok(hasLink("rightBack", "rightWinger"), "the fullback connects to the winger in its lane");
   assert.ok(hasLink("keeper", "leftBack"), "the other side of the defensive line is also linked to the goalkeeper");
+});
+
+test("chemistry links fullbacks in a midfield line to the goalkeeper, centre-back, wide player and central cover", () => {
+  const slots = [
+    { playerId: "keeper", position: "GK" as const, detailedPosition: "GK" as const, lineIndex: 0, x: 50, y: 94 },
+    { playerId: "leftCentreBack", position: "DEF" as const, detailedPosition: "DC" as const, lineIndex: 1, x: 25, y: 76 },
+    { playerId: "centreBack", position: "DEF" as const, detailedPosition: "DC" as const, lineIndex: 1, x: 50, y: 76 },
+    { playerId: "rightCentreBack", position: "DEF" as const, detailedPosition: "DC" as const, lineIndex: 1, x: 75, y: 76 },
+    { playerId: "leftWingBack", position: "MID" as const, detailedPosition: "DL" as const, lineIndex: 2, x: 15, y: 55 },
+    { playerId: "centralMidfielder", position: "MID" as const, detailedPosition: "CM" as const, lineIndex: 2, x: 40, y: 55 },
+    { playerId: "holdingMidfielder", position: "MID" as const, detailedPosition: "CDM" as const, lineIndex: 2, x: 60, y: 55 },
+    { playerId: "rightWingBack", position: "MID" as const, detailedPosition: "DR" as const, lineIndex: 2, x: 85, y: 55 },
+    { playerId: "leftWinger", position: "FWD" as const, detailedPosition: "LW" as const, lineIndex: 3, x: 20, y: 30 },
+    { playerId: "striker", position: "FWD" as const, detailedPosition: "ST" as const, lineIndex: 3, x: 50, y: 30 },
+    { playerId: "rightWinger", position: "FWD" as const, detailedPosition: "RW" as const, lineIndex: 3, x: 80, y: 30 },
+  ];
+  const links = getChemistryPitchPairKeys(slots);
+  const hasLink = (first: string, second: string) => links.has([first, second].sort().join("\u0000"));
+
+  assert.ok(hasLink("rightWingBack", "keeper"), "a wing-back retains the goalkeeper connection when deployed in midfield");
+  assert.ok(hasLink("rightWingBack", "rightCentreBack"), "a wing-back links to the nearest centre-back behind them");
+  assert.ok(hasLink("rightWingBack", "rightWinger"), "a wing-back links to the same-side wide attacker");
+  assert.ok(hasLink("rightWingBack", "centralMidfielder"), "a wing-back links to central midfield cover");
+  assert.ok(hasLink("rightWingBack", "holdingMidfielder"), "a wing-back also links to the holding midfielder when present");
 });
 
 test("chemistry pitch connections grow with shared minutes and stop at the display cap", () => {
@@ -5874,6 +5900,13 @@ test("chemistry pitch connections grow with shared minutes and stop at the displ
   assert.ok(chemistryPitchLineWidth(1_800) > chemistryPitchLineWidth(0));
   assert.ok(chemistryPitchLineWidth(8_000) > chemistryPitchLineWidth(1_800));
   assert.equal(chemistryPitchLineWidth(20_000), chemistryPitchLineWidth(10_000));
+});
+
+test("squad position sorting follows the football line from goalkeeper to striker in either direction", () => {
+  const ascending = [...DETAILED_POSITION_ORDER].sort((first, second) => compareDetailedPositionOrder(first, second, "asc"));
+  const descending = [...DETAILED_POSITION_ORDER].sort((first, second) => compareDetailedPositionOrder(first, second, "desc"));
+  assert.deepEqual(ascending, ["GK", "DL", "DC", "DR", "CDM", "CM", "CAM", "LW", "RW", "ST"]);
+  assert.deepEqual(descending, [...ascending].reverse());
 });
 
 test("individual tactical instructions are position-safe, learned through match use and influence team preparation", () => {

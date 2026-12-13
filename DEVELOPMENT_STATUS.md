@@ -1,4 +1,10 @@
 # The Club — Development Status
+## 13 December continuation — player links and desktop/mobile readability
+
+This increment strengthens chemistry links for full-backs and wing-backs placed in midfield lines: they connect to the goalkeeper, nearest centre-back, same-side wide attacker and nearby central cover. Pair-line thickness continues to scale with recorded shared match minutes. The kit pattern overlay uses the garment artwork's alpha as an additional cutout; transfer headers and values share fixed aligned columns with horizontal touch scrolling; selected training and tactics controls force dark, high-contrast labels; stadium seats, facades and walkways carry stronger club and material colour. Squad position sorting uses the football order from GK to ST and reverses to ST to GK.
+
+Verification: focused chemistry/position-sort regressions — 4 passed across two commands; `pnpm typecheck`, `pnpm build`, and CRLF-aware `git diff --check` passed. A desktop review of the pre-increment hosted preview at 1280px confirmed the squad columns and direction controls, the selected training card's dark labels, and the selected 4-3-3 card's dark label. This preview predates the local follow-up. Review of the new kit cutout, aligned transfer directory, stadium colour changes and midfield wing-back links on the resulting deployment, plus mobile screenshots, remains required; the visual request is still in progress.
+
 ## 13 December continuation — live league fixture panel
 
 The Live Match League tab now places the current provisional table and the rest of the round's fixtures in one scrollable, compact broadcast panel. Each other fixture shows kick-off/live/half-time/full-time status, both clubs and its current score; it uses the existing synchronized matchday fixture results, leaving the pitch-side LiveWire and bottom score rail intact. Mobile inherits the same list inside its existing match-information drawer.
