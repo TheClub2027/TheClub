@@ -72,6 +72,8 @@ import {
   estimateStadiumCommercialIncome,
   estimateMatchdayGate,
   expectedMatchGoalsPer90,
+  getWidePassThrowIn,
+  buildWidePassThrowIn,
   simulateGoalsFromMatchPower,
   fundSupporterInitiative,
   fundLocalFootballPathways,
@@ -3382,6 +3384,26 @@ test("live foul counts vary by passage and respond to press and tackling", () =>
   assert.ok(average(higherContactRate) > average(lowerContactRate), "a harder press and weaker tackling should increase foul frequency without guaranteeing a foul");
 });
 
+test("wide-pass throw-ins are seeded, touchline-bound and reflect execution quality", () => {
+  const base = {
+    fixtureId: "wide-pass-fixture",
+    clubId: "attacking-club",
+    periodStart: 15,
+    step: 2,
+    passerId: "wide-passer",
+    receiverId: "wide-receiver",
+    targetY: 8,
+    plan: { onBall: "Switch play early", transition: "Release quickly", offBall: "Mid block" } as const,
+  };
+  const first = getWidePassThrowIn({ ...base, seed: 902, passing: 38, vision: 41, composure: 44, condition: 72 });
+  assert.deepEqual(first, getWidePassThrowIn({ ...base, seed: 902, passing: 38, vision: 41, composure: 44, condition: 72 }), "the same pass and seed always produce the same outcome");
+  assert.equal(getWidePassThrowIn({ ...base, seed: 902, targetY: 32, passing: 38, vision: 41, composure: 44, condition: 72 }), null, "central passes cannot be called out for a throw-in");
+
+  const lowQualityOutcomes = Array.from({ length: 2_000 }, (_, seed) => getWidePassThrowIn({ ...base, seed: seed + 1, passing: 35, vision: 35, composure: 35, condition: 100 }) !== null).filter(Boolean).length;
+  const highQualityOutcomes = Array.from({ length: 2_000 }, (_, seed) => getWidePassThrowIn({ ...base, seed: seed + 1, passing: 90, vision: 90, composure: 90, condition: 100 }) !== null).filter(Boolean).length;
+  assert.ok(lowQualityOutcomes > highQualityOutcomes, "inaccurate wide passing produces more touchline errors than accurate passing");
+});
+
 test("offside is decided from the ball, halfway line and second-last opponent in either direction", () => {
   assert.equal(isOffsideAtPass(62, 55, [58, 56, 34], true), true, "an attacker beyond the ball and second-last opponent in the opponent half is offside");
   assert.equal(isOffsideAtPass(56, 55, [58, 56, 34], true), false, "level with the second-last opponent is onside");
@@ -3604,6 +3626,46 @@ test("a generated high-press match can win a carry and transition with the ball"
     && event.clubId !== restart.clubId
     && event.x === restart.x
     && Math.abs((event.y ?? 50) * 64 / 100 - restart.y) <= 1), "the free kick is placed at the recorded foul contact, not at a separate invented location");
+});
+
+test("a failed wide pass produces a defending throw-in at the crossing point", () => {
+  const pass: LiveMatchAction = {
+    id: "fixture-home-action-12-4",
+    minute: 27,
+    clubId: "home",
+    type: "pass",
+    playerId: "home-winger",
+    playerName: "Home Winger",
+    targetPlayerId: "home-forward",
+    targetPlayerName: "Home Forward",
+    x: 63,
+    y: 17,
+    targetX: 72,
+    targetY: 12,
+    description: "Home Winger passes forward to Home Forward.",
+  };
+  const { failedPass, restart, event } = buildWidePassThrowIn({
+    pass,
+    touchlineY: 0,
+    defendingClubId: "away",
+    defendingClubName: "Away Club",
+    throwerId: "away-fullback",
+    throwerName: "Away Fullback",
+    receiverId: "away-winger",
+    receiverName: "Away Winger",
+    direction: 1,
+  });
+
+  assert.equal(failedPass.targetPlayerId, undefined, "the intended receiver is not credited with controlling a ball that left play");
+  assert.equal(failedPass.targetY, 0, "the failed pass ends on the touchline");
+  assert.match(failedPass.description, /runs out of play/);
+  assert.equal(restart.type, "throw-in");
+  assert.equal(restart.clubId, "away", "the opponents take possession from the throw-in");
+  assert.equal(restart.x, failedPass.targetX, "the throw-in is awarded where the pass crossed the line");
+  assert.equal(restart.y, failedPass.targetY, "the throw-in uses the same touchline as the pass");
+  assert.equal(restart.targetY, 6, "the throw-in target is placed inside the pitch");
+  assert.equal(event.id, restart.id, "the stoppage is written to the match event timeline");
+  assert.equal(event.type, "throw-in");
 });
 
 test("a forward run beyond the defensive line creates an offside stoppage and indirect free kick", () => {

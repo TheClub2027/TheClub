@@ -33,6 +33,12 @@ Live foul events now choose the ball-side attacker and nearby defender from the 
 
 The match official now selects a stable diagonal support position behind the ball, choosing the nearer side of the play when direction changes. Restart coverage is closer while still leaving space around the ball. Position targets stay within the playing area and per-frame movement is limited to a 4.8 m/s running pace. `pnpm exec tsx --test src/lib/stadium-broadcast.test.ts` passed (23 tests); `pnpm typecheck`, isolated production build, and CRLF-aware diff check passed. Match-view visual acceptance remains open, and TC-003 remains in progress.
 
+## 13 December continuation — touchline throw-in causality
+
+Removed the generic random throw-in restart. A seeded wide pass can now leave play only near a touchline; its error chance responds to the passer's passing, vision, composure, condition and the on-ball plan. The failed delivery ends at the line without crediting the intended receiver, then the defending team takes a throw-in from that exact crossing point to a nearby teammate. The restart and stoppage event share an ID, and the ball continues from the throw-in target.
+
+Verification: focused engine tests for seeded wide-pass errors and failed-pass-to-defending-throw-in causality passed (**2 passed, 0 failed**); the throw-in pose regression passed (**1 passed**); all live-match movement cases passed (**19 passed**); `pnpm typecheck`, isolated production build (`NEXT_DIST_DIR=.nxt-throwin-build-20261213`) and CRLF-aware `git diff --check` passed. The long generated-match seed search was replaced by a deterministic restart-builder regression after it exceeded 90 seconds without finding a case. Rendered restart timing, full-match event/result reconciliation, and browser acceptance remain open; TC-003 remains **IN PROGRESS**.
+
 ## Atomic acceptance requirements
 
 | Acceptance ID | Source | Source section / paragraph | Owner workstream | Dependencies | Status | Implementation | Focused test | Integration | Playable acceptance | Acceptance criterion | Evidence / remaining work |
