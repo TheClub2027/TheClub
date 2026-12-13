@@ -25,6 +25,10 @@ GitHub still has 32 open issues, with #32 the newest and canonical tracker; no l
 | W10 | Editor, launch, onboarding, pricing, visual QA and release gates | NOT AUDITED |
 | Meta | Coordination rules and acceptance tracking from issue #32 | IN PROGRESS |
 
+## 13 December match-engine update
+
+Live foul events now choose the ball-side attacker and nearby defender from the two teams' current formation points; the free-kick action uses that incident location. A symmetric resolver regression covers both attacking directions, and a seeded generated match confirms the awarded restart matches a recorded foul contact. TC-003 remains **IN PROGRESS**: movement is still action-highlight driven rather than a full continuous decision simulation, so event/result causality, all-player browser replay, tactical calibration and desktop/mobile acceptance are still open.
+
 ## Atomic acceptance requirements
 
 | Acceptance ID | Source | Source section / paragraph | Owner workstream | Dependencies | Status | Implementation | Focused test | Integration | Playable acceptance | Acceptance criterion | Evidence / remaining work |
