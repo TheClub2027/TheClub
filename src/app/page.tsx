@@ -3883,12 +3883,10 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
       <linearGradient id={id + "-fade"} x1="0" y1="0" x2="0" y2="1"><stop stopColor={color} stopOpacity=".08" /><stop offset=".56" stopColor={trim} stopOpacity=".12" /><stop offset="1" stopColor={trim} stopOpacity=".9" /></linearGradient>
       <pattern id={id + "-diamond-weave"} width="18" height="18" patternUnits="userSpaceOnUse"><path d="M9 0 18 9 9 18 0 9Z" fill="none" stroke={patternColor} strokeWidth="1.2" opacity=".72" /><path d="M9 4 14 9 9 14 4 9Z" fill="none" stroke={patternColor} strokeWidth=".7" opacity=".5" /></pattern>
       <linearGradient id={id + "-socks-shade"} x1="0" y1="0" x2="1" y2="0"><stop stopColor="#111b25" stopOpacity=".42" /><stop offset=".24" stopColor={socksColor} /><stop offset=".72" stopColor={socksColor} /><stop offset="1" stopColor="#0b1420" stopOpacity=".4" /></linearGradient>
-      {/* Use the source jersey's transparent edge as the exact garment mask. A
-          hand-drawn torso clip can drift from the photographed sleeves and hem,
-          which lets custom patterns appear to spill beyond the shirt. */}
-      <mask id={`${id}-shirt-matte`} x="0" y="0" width="200" height={shirtHeight} maskUnits="userSpaceOnUse" style={{ maskType: "alpha" }}>
-        <image href={source} x="0" y="0" width="200" height={shirtHeight} preserveAspectRatio="none" />
-      </mask>
+      {/* Keep every custom mark inside the same exact silhouette as the shirt
+          base. Matching this path to the rendered body prevents patterns from
+          crossing the sleeves and hem without depending on image-mask loading. */}
+      <clipPath id={`${id}-shirt-cut`} clipPathUnits="userSpaceOnUse"><path d="M100 5 C87 5 78 11 70 21 L25 42 C14 47 8 64 4 81 L1 94 27 101 43 84 44 207 Q100 218 156 207 L157 84 173 101 199 94 196 81 C192 64 186 47 175 42 L130 21 C122 11 113 5 100 5 Z" /></clipPath>
     </defs>
     <defs>
       <clipPath id={`${id}-shorts-cut`} clipPathUnits="userSpaceOnUse"><path d="M44 224Q62 231 81 224L100 230V271Q91 289 74 303L54 301Q48 273 44 224ZM100 230 119 224Q138 231 156 224L152 301 131 303Q109 289 100 271Z" /></clipPath>
@@ -3908,7 +3906,7 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
       <path d="M67 329v10m4-9v11m12-12v10m30-10v10m5-10v10m13-11v10" fill="none" stroke="#ffffff" strokeOpacity=".22" strokeWidth=".8" />
     </g>
     </g>}
-    <g mask={`url(#${id}-shirt-matte)`}>
+    <g clipPath={`url(#${id}-shirt-cut)`}>
     <path d="M100 5 C87 5 78 11 70 21 L25 42 C14 47 8 64 4 81 L1 94 27 101 43 84 44 207 Q100 218 156 207 L157 84 173 101 199 94 196 81 C192 64 186 47 175 42 L130 21 C122 11 113 5 100 5 Z" fill={cleanColor} />
     <image href={source} x="0" y="0" width="200" height={shirtHeight} preserveAspectRatio="none" opacity=".36" />
       <g opacity=".78">{patternOverlay}</g>
