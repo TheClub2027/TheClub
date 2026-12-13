@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { StaffMember } from "./world-staff-database";
+import { chemistryPitchLineWidth, getChemistryPitchPairKeys } from "./tactical-chemistry-links";
 import {
   type Career,
   type AIClubTactics,
@@ -5842,6 +5843,37 @@ test("tactical partnerships combine shared minutes and role fit, persist across 
   const decayedPair = nextMatch.playerPairChemistry?.find((pair) => pair.playerAId === playerAId && pair.playerBId === playerBId);
   assert.ok(decayedPair);
   assert.equal(decayedPair.sharedMinutes, restedPair.sharedMinutes - 24, "players who stop sharing the pitch slowly lose familiarity");
+});
+
+test("chemistry pitch links follow defensive, midfield and same-side wide relationships", () => {
+  const slots = [
+    { playerId: "keeper", position: "GK" as const, lineIndex: 0, x: 50, y: 94 },
+    { playerId: "leftBack", position: "DEF" as const, lineIndex: 1, x: 18, y: 76 },
+    { playerId: "leftCentreBack", position: "DEF" as const, lineIndex: 1, x: 39, y: 76 },
+    { playerId: "rightCentreBack", position: "DEF" as const, lineIndex: 1, x: 61, y: 76 },
+    { playerId: "rightBack", position: "DEF" as const, lineIndex: 1, x: 82, y: 76 },
+    { playerId: "leftMidfielder", position: "MID" as const, lineIndex: 2, x: 24, y: 55 },
+    { playerId: "centralMidfielder", position: "MID" as const, lineIndex: 2, x: 50, y: 55 },
+    { playerId: "rightMidfielder", position: "MID" as const, lineIndex: 2, x: 76, y: 55 },
+    { playerId: "leftWinger", position: "FWD" as const, lineIndex: 3, x: 25, y: 30 },
+    { playerId: "striker", position: "FWD" as const, lineIndex: 3, x: 50, y: 30 },
+    { playerId: "rightWinger", position: "FWD" as const, lineIndex: 3, x: 76, y: 30 },
+  ];
+  const links = getChemistryPitchPairKeys(slots);
+  const hasLink = (first: string, second: string) => links.has([first, second].sort().join("\u0000"));
+
+  assert.ok(hasLink("rightBack", "keeper"), "the goalkeeper connects to every defender");
+  assert.ok(hasLink("rightBack", "rightCentreBack"), "defenders connect along the back line");
+  assert.ok(hasLink("rightBack", "rightMidfielder"), "the fullback connects into its adjacent midfield lane");
+  assert.ok(hasLink("rightBack", "rightWinger"), "the fullback connects to the winger in its lane");
+  assert.ok(hasLink("keeper", "leftBack"), "the other side of the defensive line is also linked to the goalkeeper");
+});
+
+test("chemistry pitch connections grow with shared minutes and stop at the display cap", () => {
+  assert.equal(chemistryPitchLineWidth(0), 1.8);
+  assert.ok(chemistryPitchLineWidth(1_800) > chemistryPitchLineWidth(0));
+  assert.ok(chemistryPitchLineWidth(8_000) > chemistryPitchLineWidth(1_800));
+  assert.equal(chemistryPitchLineWidth(20_000), chemistryPitchLineWidth(10_000));
 });
 
 test("individual tactical instructions are position-safe, learned through match use and influence team preparation", () => {

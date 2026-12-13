@@ -186,11 +186,11 @@ function buildStadiumSkyTexture(matchday = false) {
   const context = canvas.getContext("2d");
   if (!context) return null;
   const sky = context.createLinearGradient(0, 0, 0, canvas.height);
-  sky.addColorStop(0, matchday ? "#1c4e89" : "#587e91");
-  sky.addColorStop(0.37, matchday ? "#5e9dcc" : "#91b2ba");
-  sky.addColorStop(0.55, matchday ? "#a7d3ef" : "#ccd8d4");
-  sky.addColorStop(0.72, matchday ? "#dcecf1" : "#e0dbca");
-  sky.addColorStop(1, matchday ? "#b9d3d8" : "#b8c2ba");
+  sky.addColorStop(0, matchday ? "#16487f" : "#4b7790");
+  sky.addColorStop(0.37, matchday ? "#5798cf" : "#91bdca");
+  sky.addColorStop(0.55, matchday ? "#a9d9f2" : "#d2e5dc");
+  sky.addColorStop(0.72, matchday ? "#e3f1f1" : "#f0e2c5");
+  sky.addColorStop(1, matchday ? "#a9ced8" : "#b8d0b5");
   context.fillStyle = sky;
   context.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -767,7 +767,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = mode === "match" ? 1.08 : 0.92;
+    renderer.toneMappingExposure = mode === "match" ? 1.12 : 1.02;
     renderer.domElement.className = "stadium-webgl-canvas";
     renderer.domElement.setAttribute("aria-label", mode === "match"
       ? `${club.stadium.name} live broadcast view with players, match officials and team technical areas. Use the wheel to zoom.`
@@ -1320,7 +1320,12 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     const stadiumClubHue = cornerPrimaryHsl.s > 0.24 ? cornerPrimaryHsl.h : cornerAccentHsl.s > 0.24 ? cornerAccentHsl.h : (clubColorSeed % 360) / 360;
     const cornerClubPrimary = new THREE.Color().setHSL(stadiumClubHue, Math.max(0.78, cornerPrimaryHsl.s), THREE.MathUtils.clamp(cornerPrimaryHsl.l, 0.4, 0.58));
     const cornerClubAccent = new THREE.Color().setHSL(cornerAccentHsl.s > 0.24 ? cornerAccentHsl.h : (stadiumClubHue + 0.14) % 1, Math.max(0.82, cornerAccentHsl.s), THREE.MathUtils.clamp(cornerAccentHsl.l, 0.48, 0.7));
-    const cornerSeatPalette = [cornerClubPrimary, cornerClubPrimary.clone().lerp(cornerClubAccent, 0.42), cornerClubAccent, cornerClubAccent.clone().lerp(new THREE.Color("#e4be59"), 0.3)];
+    const cornerSeatPalette = [
+      cornerClubPrimary.clone().multiplyScalar(0.82),
+      cornerClubPrimary,
+      cornerClubAccent,
+      cornerClubAccent.clone().lerp(new THREE.Color("#f1ca63"), 0.32),
+    ];
     const glass = new THREE.MeshPhysicalMaterial({ color: "#8fb6ad", roughness: 0.2, metalness: 0.12, transparent: true, opacity: 0.54, side: THREE.DoubleSide, clearcoat: 0.8, clearcoatRoughness: 0.2 });
     const standPickTargets: THREE.Group[] = [];
     const makeStand = (side: StandSide) => {
@@ -1360,9 +1365,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const vividClubPrimary = new THREE.Color().setHSL(clubHue, Math.max(0.86, primaryHsl.s), THREE.MathUtils.clamp(primaryHsl.l, 0.43, 0.64));
       const vividClubAccent = new THREE.Color().setHSL(accentHue, Math.max(0.9, accentHsl.s), THREE.MathUtils.clamp(accentHsl.l, 0.49, 0.73));
       const clubSteel = new THREE.Color("#304a5a").lerp(vividClubPrimary, 0.98).getStyle();
-      const shellColor = facadeType === "Brick & stone" ? new THREE.Color("#87523a").lerp(vividClubPrimary, 0.46).getStyle() : facadeType === "Ribbed metal" ? new THREE.Color("#354d5c").lerp(vividClubPrimary, 0.78).getStyle() : facadeType === "Curtain glass" ? new THREE.Color("#44727a").lerp(vividClubPrimary, 0.64).getStyle() : openFacade ? new THREE.Color("#738c55").lerp(vividClubPrimary, 0.54).getStyle() : new THREE.Color("#7b7560").lerp(vividClubPrimary, 0.58).getStyle();
+      const shellColor = facadeType === "Brick & stone" ? new THREE.Color("#98583b").lerp(vividClubPrimary, 0.58).getStyle() : facadeType === "Ribbed metal" ? new THREE.Color("#354d5c").lerp(vividClubPrimary, 0.9).getStyle() : facadeType === "Curtain glass" ? new THREE.Color("#44727a").lerp(vividClubPrimary, 0.74).getStyle() : openFacade ? new THREE.Color("#738c55").lerp(vividClubPrimary, 0.7).getStyle() : new THREE.Color("#85785d").lerp(vividClubPrimary, 0.7).getStyle();
       const shell = material(shellColor, 0.75, 0.02);
-      const façadeTint = facadeType === "Brick & stone" ? new THREE.Color("#966243").lerp(vividClubPrimary, 0.46).getStyle() : facadeType === "Ribbed metal" ? new THREE.Color("#344b57").lerp(vividClubPrimary, 0.82).getStyle() : facadeType === "Curtain glass" ? new THREE.Color("#416d70").lerp(vividClubPrimary, 0.7).getStyle() : openFacade ? new THREE.Color("#83a05b").lerp(vividClubPrimary, 0.58).getStyle() : new THREE.Color("#907d5b").lerp(vividClubPrimary, 0.62).getStyle();
+      const façadeTint = facadeType === "Brick & stone" ? new THREE.Color("#a66a47").lerp(vividClubPrimary, 0.56).getStyle() : facadeType === "Ribbed metal" ? new THREE.Color("#344b57").lerp(vividClubPrimary, 0.92).getStyle() : facadeType === "Curtain glass" ? new THREE.Color("#416d70").lerp(vividClubPrimary, 0.76).getStyle() : openFacade ? new THREE.Color("#83a05b").lerp(vividClubPrimary, 0.72).getStyle() : new THREE.Color("#907d5b").lerp(vividClubPrimary, 0.72).getStyle();
       // An open terrace still needs a solid seating bowl below its seats. Use a
       // concrete plinth there instead of leaving the seating deck floating.
       const facadeMaterial = buildStandFacadeMaterial(openFacade ? "Exposed concrete" : facadeType, façadeTint);
@@ -1373,9 +1378,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         // saturated club palette that remains visible under match lighting.
         return new THREE.Color().setHSL(hue, Math.max(0.98, hsl.s), THREE.MathUtils.clamp(hsl.l, 0.55, 0.76));
       };
-      const clubFacadeRib = new THREE.Color("#85928a").lerp(vividClubPrimary, 0.72).getStyle();
-      const neutralConcreteRib = new THREE.Color("#999e96").lerp(vividClubPrimary, 0.68).getStyle();
-      const accentFacadeBand = new THREE.Color("#a3aa9b").lerp(vividClubAccent, 0.66).getStyle();
+      const clubFacadeRib = new THREE.Color("#85928a").lerp(vividClubPrimary, 0.84).getStyle();
+      const neutralConcreteRib = new THREE.Color("#999e96").lerp(vividClubPrimary, 0.78).getStyle();
+      const accentFacadeBand = new THREE.Color("#a3aa9b").lerp(vividClubAccent, 0.78).getStyle();
       const clubSeatPrimary = vividStandColor(vividClubPrimary);
       const clubSeatAccent = vividStandColor(vividClubAccent, 0.13);
       const savedSeat = new THREE.Color(draft.standSeatColors[side]);
@@ -1386,12 +1391,10 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         ? vividStandColor(savedSeat, 0.06)
         : clubSeatPrimary.clone();
       const seatPalette = [
-        standPrimary.clone().multiplyScalar(0.82),
+        standPrimary.clone().multiplyScalar(0.72),
         standPrimary,
-        clubSeatAccent.clone().lerp(standPrimary, 0.18),
-        clubSeatPrimary.clone().lerp(clubSeatAccent, 0.44),
-        clubSeatAccent.clone().multiplyScalar(0.82),
-        new THREE.Color().setHSL((clubHue + 0.5) % 1, 0.88, 0.58),
+        clubSeatAccent,
+        clubSeatPrimary.clone().lerp(clubSeatAccent, 0.36),
       ];
       const seatMatrices: THREE.Matrix4[] = [];
       const seatColorIndices: number[] = [];
@@ -1476,7 +1479,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
               dummy.scale.set(1.12, 1.18, 1);
               dummy.updateMatrix();
               seatMatrices.push(dummy.matrix.clone());
-              seatColorIndices.push((Math.floor(column / 13) + tier + Math.floor(row / 2)) % seatPalette.length);
+              // Seat sections read as intentional blocks of home and accent
+              // colours at match distance, with aisles separating each block.
+              seatColorIndices.push((Math.floor(column / 24) + tier) % seatPalette.length);
             }
           } else {
             for (const aisle of [-0.4, 0, 0.4]) {
