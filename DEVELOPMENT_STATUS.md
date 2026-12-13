@@ -2,7 +2,7 @@
 
 Live foul frequency is no longer forced to produce at least one foul in every possession passage. Each passage now samples a bounded Poisson rate from a 12.5-fouls-per-90 team baseline; the defending side's press intensity and average tackling skill move that rate up or down. Discipline and restart choices use isolated deterministic random streams, preserving seeded shots, passes and other match actions. Existing ball-side contact and free-kick placement now sit on top of those variable incidents.
 
-Verification: targeted live foul-count, generated high-press passage and foul-contact/restart regressions passed (**3 passed, 0 failed**); `pnpm run typecheck` and CRLF-aware `git diff --check` passed. The production build compiled and passed TypeScript but failed while prerendering `/_not-found`, with Windows `EPERM` creating an isolated output directory. Next's generated `tsconfig.json` and `next-env.d.ts` changes were reverted. Hosted preview build and visual acceptance remain outstanding; broad event/result realism remains open.
+Verification: targeted live foul-count, generated high-press passage and foul-contact/restart regressions passed (**3 passed, 0 failed**); `pnpm run typecheck` and CRLF-aware `git diff --check` passed. The local production build compiled and passed TypeScript but failed while prerendering `/_not-found`, with Windows `EPERM` creating an isolated output directory; Next's generated `tsconfig.json` and `next-env.d.ts` changes were reverted. Vercel's remote production build succeeded and the [READY preview](https://the-club-872vyg84y-the-club5.vercel.app/) contains commit `ca0a0af`. Full visual match acceptance and broader event/result realism remain open.
 
 ## 13 December continuation — live shot rebounds
 
