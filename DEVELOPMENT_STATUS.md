@@ -1,4 +1,9 @@
 # The Club — Development Status
+## 13 December continuation — live league fixture panel
+
+The Live Match League tab now places the current provisional table and the rest of the round's fixtures in one scrollable, compact broadcast panel. Each other fixture shows kick-off/live/half-time/full-time status, both clubs and its current score; it uses the existing synchronized matchday fixture results, leaving the pitch-side LiveWire and bottom score rail intact. Mobile inherits the same list inside its existing match-information drawer.
+
+Verification: `pnpm typecheck` and `pnpm build` passed. The local development server started on port 3001, but the connected browser could not reach the local port, so desktop/mobile screenshot review and hosted preview verification remain outstanding. Do not mark playable acceptance complete until a deployed preview is checked.
 
 ## 12 December continuation — matchday simulation performance
 
