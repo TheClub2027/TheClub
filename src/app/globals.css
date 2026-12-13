@@ -17917,3 +17917,21 @@ body { background: #07111e; }
   .app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) .fixture-date,
   .app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) .fixture-status { display: none !important; }
 }
+
+/* Keep the selected Floodlit Ground treatment above the compact theme's later
+   !important surface rules. Stadium design owns its separate full-screen view. */
+.app-shell:not(.app-shell-stadium) .main-shell:not(.main-shell-stadium) > .content-area:not(.content-area-stadium) {
+  background-color: #09131d !important;
+  background-image:
+    linear-gradient(180deg, rgba(7, 15, 23, .62), rgba(7, 15, 23, .78) 72%),
+    url("/kits/floodlit-stadium.webp") !important;
+  background-position: center top !important;
+  background-size: cover !important;
+  background-attachment: fixed !important;
+}
+
+@media (max-width: 760px) {
+  .app-shell:not(.app-shell-stadium) .main-shell:not(.main-shell-stadium) > .content-area:not(.content-area-stadium) {
+    background-attachment: scroll !important;
+  }
+}
