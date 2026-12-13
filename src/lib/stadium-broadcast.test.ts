@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getBroadcastActionContact, getBroadcastCrowdReaction, getBroadcastFacingAngle, getBroadcastPlayerMotion, getBroadcastPlayerPose, getStadiumBroadcastFrame } from "./stadium-broadcast";
+import { getBroadcastActionContact, getBroadcastCrowdReaction, getBroadcastFacingAngle, getBroadcastPlayerMotion, getBroadcastPlayerPose, getBroadcastRefereeTarget, getStadiumBroadcastFrame, stepBroadcastOfficial } from "./stadium-broadcast";
 
 test("match crowd response follows goals, shots and set-piece highlights", () => {
   assert.equal(getBroadcastCrowdReaction("pass", undefined, 0.9), 0, "routine passes do not trigger a crowd surge");
@@ -302,3 +302,43 @@ test("the defending goalkeeper reads the shot path and moves across the goalmout
   assert.ok(shotResponse.x <= 48.5 && Math.abs(shotResponse.z) <= 5.4, "the response stays inside the goal area");
 });
 
+
+
+test("the referee holds a stable diagonal support lane away from the ball", () => {
+  const target = getBroadcastRefereeTarget({
+    ball: { x: 16, z: 4 },
+    movement: { x: 1, z: 0 },
+    fallbackAttackDirection: 1,
+    current: { x: -14, z: -4 },
+  });
+  const restartTarget = getBroadcastRefereeTarget({
+    ball: { x: 16, z: 4 },
+    movement: { x: 0, z: 0 },
+    fallbackAttackDirection: 1,
+    current: target,
+    restart: true,
+  });
+  const distance = (point: { x: number; z: number }, ball: { x: number; z: number }) => Math.hypot(point.x - ball.x, point.z - ball.z);
+
+  assert.ok(distance(target, { x: 16, z: 4 }) >= 14, "open play keeps the referee several metres outside the immediate duel");
+  assert.ok(distance(restartTarget, { x: 16, z: 4 }) >= 8, "the referee can approach a restart without standing over the ball");
+  assert.ok(Math.abs(target.x) <= 43 && Math.abs(target.z) <= 23.5, "the support lane remains inside the touchlines and goal-line envelope");
+
+  const byTheCorner = getBroadcastRefereeTarget({
+    ball: { x: 50, z: 30 },
+    movement: { x: 0.8, z: 0.6 },
+    fallbackAttackDirection: 1,
+    current: target,
+  });
+  assert.ok(distance(byTheCorner, { x: 50, z: 30 }) > 8, "the official stays clear of the ball at a pitch corner");
+});
+
+test("referee movement is capped at a steady running speed", () => {
+  const current = { x: -14, z: -4 };
+  const target = { x: 10, z: 8 };
+  const next = stepBroadcastOfficial(current, target, 1 / 60);
+  const travelled = Math.hypot(next.x - current.x, next.z - current.z);
+
+  assert.ok(Math.abs(travelled - 4.8 / 60) < 0.00001, "a frame advances at no more than 4.8 metres per second");
+  assert.notDeepEqual(next, target, "a distant ball-side target cannot pull the referee across the pitch in one frame");
+});
