@@ -1,3 +1,9 @@
+## 13 December continuation — selected Floodlit Ground and opponent player evidence
+
+Applied the selected Floodlit Ground image across the game background with subdued overlays behind content. The overview next-opponent report now lists up to three players with recent goal contributions and opens their restricted scouting profile when selected.
+
+Verification: `pnpm run typecheck` and isolated production `pnpm run build` using `.nxt-review-build-20261213` passed. Hosted desktop and mobile visual acceptance and focused regression coverage remain open.
+
 # The Club — Development Status
 ## 13 December continuation — player links and desktop/mobile readability
 

@@ -1306,7 +1306,6 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     let previousLiveSimulation: LiveSimulationState = liveSimulation;
 
     // The same compact dimensions carry through to the corners and upper decks.
-    const terrace = material(new THREE.Color("#28523d").lerp(new THREE.Color(club.colors[0]), 0.42).getStyle(), 0.83, 0.02);
     const chairShape = new THREE.Shape();
     chairShape.moveTo(-0.4, 0); chairShape.lineTo(0.4, 0); chairShape.lineTo(0.4, 0.12); chairShape.lineTo(0.31, 0.17); chairShape.lineTo(0.34, 0.4); chairShape.quadraticCurveTo(0.3, 0.52, 0, 0.52); chairShape.quadraticCurveTo(-0.3, 0.52, -0.34, 0.4); chairShape.lineTo(-0.31, 0.17); chairShape.lineTo(-0.4, 0.12); chairShape.closePath();
     const seatGeometry = new THREE.ExtrudeGeometry(chairShape, { depth: 0.1, bevelEnabled: true, bevelSegments: 1, bevelSize: 0.015, bevelThickness: 0.015 });
@@ -1320,6 +1319,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     const stadiumClubHue = cornerPrimaryHsl.s > 0.24 ? cornerPrimaryHsl.h : cornerAccentHsl.s > 0.24 ? cornerAccentHsl.h : (clubColorSeed % 360) / 360;
     const cornerClubPrimary = new THREE.Color().setHSL(stadiumClubHue, Math.max(0.78, cornerPrimaryHsl.s), THREE.MathUtils.clamp(cornerPrimaryHsl.l, 0.4, 0.58));
     const cornerClubAccent = new THREE.Color().setHSL(cornerAccentHsl.s > 0.24 ? cornerAccentHsl.h : (stadiumClubHue + 0.14) % 1, Math.max(0.82, cornerAccentHsl.s), THREE.MathUtils.clamp(cornerAccentHsl.l, 0.48, 0.7));
+    // Exposed terraces need a visible club palette too; smaller grounds have
+    // no individual seats and previously rendered their rake as grey slabs.
+    const terrace = material(new THREE.Color("#b49a63").lerp(cornerClubPrimary, 0.5).getStyle(), 0.83, 0.02);
     const cornerSeatPalette = [
       cornerClubPrimary.clone().multiplyScalar(0.82),
       cornerClubPrimary,
@@ -1502,7 +1504,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         if (tier < tierCount - 1) {
           const concourseRadius = startRadius + tier * tierRun + rows * rowRun + 1.9;
           const concourseY = 1.7 + tier * tierRise + rows * rowRise + 1.9;
-          const concourseFloor = addBox(longSide ? span : 4.4, 0.55, longSide ? 4.4 : span, longSide ? 0 : sign * concourseRadius, concourseY, longSide ? sign * concourseRadius : 0, "#c4c6bb", group, 0.54);
+          const concourseColor = new THREE.Color("#b1a17e").lerp(clubSeatAccent, 0.22).getStyle();
+          const concourseFloor = addBox(longSide ? span : 4.4, 0.55, longSide ? 4.4 : span, longSide ? 0 : sign * concourseRadius, concourseY, longSide ? sign * concourseRadius : 0, concourseColor, group, 0.54);
           concourseFloor.receiveShadow = true;
           const outerConcourseEdge = concourseRadius + 1.94;
           const glassWall = new THREE.Mesh(new THREE.BoxGeometry(longSide ? span : 0.35, 3.15, longSide ? 0.35 : span), glass);
@@ -1786,7 +1789,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           canopyGeometry.computeVertexNormals();
         const roofColor = roofType === "Glazed shell"
             ? new THREE.Color("#86b5bd").lerp(clubSeatPrimary, 0.34).getStyle()
-            : new THREE.Color(roofType === "Wave canopy" ? "#385866" : roofType === "Lattice roof" ? "#314b5a" : "#334f60").lerp(clubSeatPrimary, 0.78).getStyle();
+            : new THREE.Color(roofType === "Wave canopy" ? "#385866" : roofType === "Lattice roof" ? "#314b5a" : "#334f60").lerp(clubSeatPrimary, 0.88).getStyle();
           const canopyMaterial = new THREE.MeshPhysicalMaterial({
             color: roofColor,
             map: getRoofPanelTexture(roofType),
@@ -2000,7 +2003,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         : ["west", "south"];
       standPickTargets.push(group);
       const cornerDesign = getStandDesign(draft.standDesigns[firstSide]);
-      const cornerMaterial = material(cornerDesign.profile === "heritage" ? "#815840" : "#78847a", 0.76, 0.07);
+      const cornerBase = cornerDesign.profile === "heritage" ? new THREE.Color("#a16b42") : new THREE.Color("#78847a");
+      const cornerMaterial = material(cornerBase.lerp(cornerClubPrimary, 0.54).getStyle(), 0.76, 0.07);
       const centerX = corner.includes("West") ? -48 : 48;
       const centerZ = corner.includes("north") ? -30 : 30;
       const cornerSeats: THREE.Matrix4[] = [];

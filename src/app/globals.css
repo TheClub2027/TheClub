@@ -17671,3 +17671,249 @@ body { background: #07111e; }
   max-width: calc(100% - 24px);
   text-align: center;
 }
+
+/* Final readable selected states: keep the gold highlight, give every label
+   inside it ink-dark contrast, and cover the compact theme's nested text rules. */
+.app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) .training-page :is(
+  .training-culture-option[aria-pressed="true"],
+  .training-culture-option.selected,
+  .training-position-filters button[aria-pressed="true"],
+  .training-position-filters button.selected,
+  .training-tabs button[aria-selected="true"]
+),
+.app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) .tactic-controls :is(
+  .formation-card[aria-pressed="true"],
+  .formation-card.selected
+) {
+  color: #11170d !important;
+  -webkit-text-fill-color: #11170d !important;
+  background: linear-gradient(180deg, #ffe78f, #e1b73d) !important;
+  border-color: #f3d269 !important;
+  text-shadow: none !important;
+}
+.app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) .training-page :is(
+  .training-culture-option[aria-pressed="true"],
+  .training-culture-option.selected,
+  .training-position-filters button[aria-pressed="true"],
+  .training-position-filters button.selected,
+  .training-tabs button[aria-selected="true"]
+) *,
+.app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) .tactic-controls :is(
+  .formation-card[aria-pressed="true"],
+  .formation-card.selected
+) * {
+  color: #11170d !important;
+  -webkit-text-fill-color: #11170d !important;
+  text-shadow: none !important;
+}
+
+/* Keep the transfer directory as a real, aligned column table in every theme
+   and viewport. Small screens scroll the table instead of stacking cells. */
+.app-shell .content-area:not(.content-area-stadium) .transfer-table-scroll {
+  display: block !important;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto !important;
+  overflow-y: visible !important;
+  overscroll-behavior-inline: contain;
+  scrollbar-gutter: stable;
+}
+.app-shell .content-area:not(.content-area-stadium) table.transfer-table {
+  display: table !important;
+  width: 100% !important;
+  min-width: 1360px !important;
+  table-layout: fixed !important;
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+}
+.app-shell .content-area:not(.content-area-stadium) .transfer-table thead { display: table-header-group !important; }
+.app-shell .content-area:not(.content-area-stadium) .transfer-table tbody.transfer-table-body { display: table-row-group !important; }
+.app-shell .content-area:not(.content-area-stadium) .transfer-table thead > tr,
+.app-shell .content-area:not(.content-area-stadium) .transfer-table tbody > tr.transfer-table-row {
+  display: table-row !important;
+  width: auto !important;
+  min-width: 0 !important;
+}
+.app-shell .content-area:not(.content-area-stadium) .transfer-table :is(th, td) {
+  display: table-cell !important;
+  vertical-align: middle;
+  white-space: normal;
+}
+
+/* Floodlit Ground: a quiet, cinematic surface behind opaque game panels. */
+.app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) {
+  background-color: #09131d;
+  background-image:
+    linear-gradient(180deg, rgba(7, 15, 23, .90), rgba(7, 15, 23, .96) 72%),
+    url("/kits/floodlit-stadium.webp");
+  background-position: center top;
+  background-size: cover;
+  background-attachment: fixed;
+}
+
+/* Keep player rows calm and high contrast; reserve colour for small signals. */
+.app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) .squad-roster-table tbody tr:not(.squad-position-group) {
+  background: #111e2b !important;
+  border-bottom-color: #2b3e50 !important;
+}
+.app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) .squad-roster-table tbody tr:not(.squad-position-group):nth-child(even) {
+  background: #152334 !important;
+}
+.app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) .squad-roster-table tbody tr:not(.squad-position-group):hover {
+  background: #1b2d41 !important;
+}
+.app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) .squad-roster-table tbody tr.in-starting-xi {
+  box-shadow: inset 3px 0 #e2bd4f !important;
+}
+.app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) .squad-roster-table .squad-position-tag {
+  border-color: #455970 !important;
+  color: #d9e3ec !important;
+  background: #1b2b3c !important;
+}
+.app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) .squad-roster-table-player-name { color: #f2f5f7 !important; }
+.app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) .squad-roster-table-player:hover .squad-roster-table-player-name { color: #ffda72 !important; }
+
+/* Fixture cards breathe without the heavy table rules crossing the scoreline. */
+.app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) .fixture-list {
+  display: grid !important;
+  gap: 6px !important;
+  overflow: visible !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+.app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) .fixture-row {
+  min-height: 58px !important;
+  margin: 0 !important;
+  padding: 8px 13px !important;
+  border: 1px solid #2b4155 !important;
+  border-radius: 9px !important;
+  background: linear-gradient(105deg, #111e2c, #142235) !important;
+  box-shadow: 0 2px 8px rgba(0,0,0,.13);
+}
+.app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) .fixture-row.fixture-current {
+  border-color: #b69b4d !important;
+  background: linear-gradient(105deg, rgba(203,164,53,.18), #172433 58%) !important;
+  box-shadow: inset 3px 0 #e0bc4d, 0 3px 10px rgba(0,0,0,.18) !important;
+}
+.app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) .fixture-row.fixture-user:not(.fixture-current) { background: #132130 !important; }
+.app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) .fixture-round strong { color: #edf2f6 !important; }
+.app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) .fixture-home strong,
+.app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) .fixture-away strong { color: #f2f5f6 !important; font-size: 12px !important; }
+.app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) .fixture-score { color: #ffe082 !important; font-size: 15px !important; }
+
+/* Compact, pitch-like team selection with one slot per player, not a text wall. */
+.app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) .matchday-selection-panel {
+  overflow: visible !important;
+  padding: clamp(12px, 1.4vw, 20px) !important;
+  border-color: #354b60 !important;
+  background: linear-gradient(145deg, rgba(18,31,46,.98), rgba(12,23,35,.98)) !important;
+}
+.app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) .matchday-selection-head {
+  align-items: center !important;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #304358;
+}
+.app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) .starting-xi-slots {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  margin-top: 12px;
+}
+.app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) .starting-xi-slot {
+  min-width: 0;
+  padding: 9px !important;
+  border: 1px solid #344b60 !important;
+  border-radius: 9px !important;
+  background: #132235 !important;
+}
+.app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) .starting-xi-slot-number {
+  color: #111a24 !important;
+  background: #e7c65b !important;
+}
+.app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) .starting-xi-slot-detail strong { color: #f1f4f7 !important; }
+.app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) .starting-xi-slot select { color: #edf2f6 !important; background: #0d1927 !important; border-color: #435b72 !important; }
+
+/* The overview's scouting read is an actionable match brief, not another dashboard. */
+.overview-opposition-card {
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+  padding: clamp(14px, 1.7vw, 22px) !important;
+  border-color: #40566c !important;
+  background: linear-gradient(135deg, rgba(19,34,50,.98), rgba(13,24,36,.98)) !important;
+}
+.overview-opposition-heading { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+.overview-opposition-heading h2 { margin: 3px 0; color: #f1f4f6; font-size: 20px; }
+.overview-opposition-heading > div > span { color: #aab9c6; font-size: 12px; }
+.overview-opposition-summary { display: grid; grid-template-columns: 1.2fr 1fr .7fr; gap: 8px; }
+.overview-opposition-summary > div { display: grid; gap: 5px; min-width: 0; padding: 10px 12px; border: 1px solid #30465b; border-radius: 8px; background: #101e2d; }
+.overview-opposition-summary small, .overview-opposition-details small { color: #94aabc; font: 8px var(--mono); letter-spacing: .08em; }
+.overview-opposition-summary strong { color: #e9eef2; font-size: 12px; }
+.overview-opposition-form { display: flex; gap: 5px; }
+.overview-opposition-form i { display: grid; place-items: center; width: 21px; height: 21px; border-radius: 5px; color: #0d1720; background: #90d7a2; font: 800 10px var(--mono); font-style: normal; }
+.overview-opposition-form i.form-draw { background: #e0bd5a; }
+.overview-opposition-form i.form-loss { color: #fff; background: #c36d70; }
+.overview-opposition-details { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.overview-opposition-details article { padding: 11px 12px; border-left: 2px solid #738b5a; background: rgba(24,39,52,.8); }
+.overview-opposition-details p { margin: 5px 0 0; color: #d2dce4; font-size: 12px; line-height: 1.5; }
+.overview-opposition-players { display: grid; gap: 7px; padding: 10px 12px; border: 1px solid #30465b; border-radius: 8px; background: rgba(13,26,39,.92); }
+.overview-opposition-players-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.overview-opposition-players-heading > span { color: #c4d19a; font: 8px var(--mono); letter-spacing: .08em; }
+.overview-opposition-players-heading > small { color: #97a9b8; font-size: 9px; }
+.overview-opposition-players > div:last-child { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; }
+.overview-opposition-players button { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 8px 9px; border: 1px solid #34495b; border-radius: 7px; color: #e7edf1; background: #142332; text-align: left; cursor: pointer; }
+.overview-opposition-players button:hover, .overview-opposition-players button:focus-visible { border-color: #93c1a2; background: #1c302e; }
+.overview-opposition-players button > span { display: grid; flex: 1; min-width: 0; gap: 2px; }
+.overview-opposition-players button strong { overflow: hidden; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.overview-opposition-players button small { color: #a5b5c2; font-size: 9px; }
+.overview-opposition-players button b { color: #e6d082; font: 9px var(--mono); white-space: nowrap; }
+.overview-opposition-players button > svg { flex: 0 0 auto; color: #aac5b2; }
+.overview-opposition-advice { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; border: 1px solid #7d6935; border-radius: 9px; background: linear-gradient(110deg, rgba(133,103,30,.2), rgba(17,30,44,.9)); }
+.overview-opposition-advice > div { display: grid; gap: 4px; }
+.overview-opposition-advice > div > span { display: flex; align-items: center; gap: 6px; color: #f1ca60; font: 8px var(--mono); letter-spacing: .08em; }
+.overview-opposition-advice strong { color: #fff0bd; font-size: 13px; }
+.overview-opposition-advice small { color: #b8c4ce; font-size: 10px; line-height: 1.45; }
+.overview-opposition-unscouted { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px; border: 1px solid #30465b; border-radius: 8px; background: #101e2d; }
+.overview-opposition-unscouted strong { color: #edf2f5; font-size: 13px; }
+.overview-opposition-unscouted p { max-width: 740px; margin: 4px 0 0; color: #aab9c6; font-size: 11px; line-height: 1.5; }
+.overview-opposition-notice { margin: 0; color: #aed8bb; font-size: 11px; }
+
+/* Archive honours: trophy plinths, a legible record-holder area, and no empty space. */
+.archive-legacy-grid { grid-template-columns: minmax(0, 1fr) !important; }
+.archive-honour-hall { display: grid; gap: 13px; }
+.archive-cabinet-counts { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; }
+.archive-cabinet-counts > span { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid #36485a; border-radius: 8px; background: #111f2d; }
+.archive-cabinet-counts small { color: #a4b5c3; font: 8px var(--mono); letter-spacing: .06em; }
+.archive-cabinet-counts strong { color: #f1cf6b; font: 700 21px var(--display); }
+.archive-trophy-shelf { display: flex; align-items: stretch; flex-wrap: wrap; gap: 9px; padding: 12px; border: 1px solid #3c4c58; border-radius: 10px; background: linear-gradient(180deg,#192838,#101d29 68%,#273325 69%,#19261e); }
+.archive-trophy-shelf article { display: grid; justify-items: center; gap: 5px; min-width: 128px; padding: 8px 12px; border: 1px solid #49505a; border-radius: 8px; background: linear-gradient(145deg,#243343,#121e2b); text-align: center; }
+.archive-trophy-cup { display: grid; place-items: center; width: 35px; height: 35px; border: 1px solid #94783b; border-radius: 50%; color: #f1cc61; background: radial-gradient(circle,#604d24,#182535 72%); }
+.archive-trophy-shelf article strong { color: #edf1f4; font-size: 11px; }
+.archive-trophy-shelf article small { color: #b4c0c9; font-size: 9px; }
+.archive-cabinet-empty { display: flex; align-items: center; gap: 9px; color: #aebdca; font-size: 11px; }
+.archive-hall-lists { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 9px; }
+.archive-hall-lists > section { min-width: 0; padding: 12px; border: 1px solid #35495e; border-radius: 9px; background: #111f2d; }
+.archive-hall-lists > section:first-child { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.archive-hall-lists > section > div { min-width: 0; width: 100%; }
+.archive-hall-lists h3 { margin: 4px 0; color: #f4f6f8; font-size: 14px; }
+.archive-hall-lists > section:first-child > strong { display: grid; justify-items: end; gap: 4px; color: #f1cc61; white-space: nowrap; }
+.archive-hall-lists > section > div > button { display: flex; align-items: center; gap: 7px; width: 100%; min-width: 0; padding: 7px 0; border: 0; border-top: 1px solid #2c4053; color: #e3eaf0; background: transparent; text-align: left; cursor: pointer; }
+.archive-hall-lists > section > div > button > span { color: #a4b7c7; font: 8px var(--mono); }
+.archive-hall-lists > section > div > button > strong { overflow: hidden; flex: 1; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.archive-hall-lists > section > div > button > b { color: #e9cf7b; font: 9px var(--mono); white-space: nowrap; }
+.archive-hall-lists > section > div > button > svg { flex: 0 0 auto; color: #e6c65e; }
+
+@media (max-width: 760px) {
+  .app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) { background-attachment: scroll; }
+  .app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) .starting-xi-slots { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+  .overview-opposition-summary { grid-template-columns: 1fr 1fr; }
+  .overview-opposition-summary > div:first-child { grid-column: 1 / -1; }
+  .overview-opposition-details, .archive-hall-lists { grid-template-columns: 1fr; }
+  .overview-opposition-players > div:last-child { grid-template-columns: 1fr; }
+  .overview-opposition-players-heading { align-items: flex-start; flex-direction: column; }
+  .overview-opposition-advice, .overview-opposition-unscouted { align-items: stretch; flex-direction: column; }
+  .archive-cabinet-counts { grid-template-columns: 1fr; }
+  .archive-trophy-shelf article { flex: 1 1 130px; }
+  .app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) .fixture-row { grid-template-columns: 40px minmax(0,1fr) 52px minmax(0,1fr) !important; gap: 5px !important; padding: 8px !important; }
+  .app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) .fixture-date,
+  .app-shell:not(.app-shell-stadium) .content-area:not(.content-area-stadium) .fixture-status { display: none !important; }
+}
