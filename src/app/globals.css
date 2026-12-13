@@ -17957,6 +17957,8 @@ body { background: #07111e; }
 .preseason-invitation-grid article > span { color: #e6c75f; font-size: 10px; font-weight: 700; letter-spacing: .1em; }
 .preseason-invitation-grid article > strong, .preseason-arrange-card strong { color: #f0f3f4; font-size: 14px; }
 .preseason-invitation-grid article > small, .preseason-arrange-card small { color: #a9bbc6; font-size: 12px; line-height: 1.4; }
+.preseason-arrange-card > div:first-child { display: grid; gap: 4px; }
+.preseason-arrange-card > div:first-child > strong, .preseason-arrange-card > div:first-child > small { display: block; }
 .preseason-invitation-grid article .button { justify-self: start; margin-top: 3px; }
 .preseason-arrange-grid { display: grid; grid-template-columns: 1fr 1.2fr; gap: 11px; margin-top: 12px; }
 .preseason-form-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; align-items: center; }
