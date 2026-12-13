@@ -440,48 +440,39 @@ function buildRoofPanelTexture(roofType: string) {
 function buildMatchdayRibbonTexture(club: Club) {
   const canvas = document.createElement("canvas");
   canvas.width = 2048;
-  canvas.height = 128;
+  canvas.height = 256;
   const context = canvas.getContext("2d");
   if (!context) return new THREE.CanvasTexture(canvas);
 
   const primary = club.colors?.[0] ?? "#17345a";
   const accent = club.colors?.[1] ?? "#e7c44f";
-  context.fillStyle = "#07111b";
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  context.fillStyle = primary;
-  context.globalAlpha = 0.7;
-  context.fillRect(0, 12, canvas.width, 104);
-  context.globalAlpha = 1;
-
+  const sponsor = club.sponsor?.trim() || `${club.city} businesses`;
   const messages = [
-    club.name.toUpperCase(),
-    `${club.stadium.name.toUpperCase()} · MATCHDAY`,
-    "THE CLUB · LIVE",
-    `${club.name.toUpperCase()} · TOGETHER WE PLAY`,
+    { title: sponsor, detail: "Official club partner", background: primary, foreground: "#fff7df" },
+    { title: `${club.shortName} · Matchday`, detail: "Tickets and hospitality", background: "#f1ead7", foreground: "#15212a" },
+    { title: `${club.city} businesses`, detail: "Proud to back the home side", background: accent, foreground: "#111c20" },
+    { title: "The Club", detail: "Football · built together", background: "#102033", foreground: "#f6f4e9" },
   ];
   const blockWidth = canvas.width / messages.length;
   for (let index = 0; index < messages.length; index += 1) {
     const x = index * blockWidth;
-    context.fillStyle = index % 2 === 0 ? accent : primary;
-    context.globalAlpha = 0.92;
-    context.fillRect(x, 12, 4, 104);
-    context.globalAlpha = 1;
-    context.fillStyle = "#07111b";
-    context.fillRect(x + 8, 12, blockWidth - 12, 104);
-    const fade = context.createLinearGradient(x, 0, x + blockWidth, 0);
-    fade.addColorStop(0, `${primary}cc`);
-    fade.addColorStop(0.55, "#102235");
-    fade.addColorStop(1, `${primary}cc`);
-    context.fillStyle = fade;
-    context.fillRect(x + 8, 12, blockWidth - 12, 104);
-    context.fillStyle = "#f5f6ed";
-    context.font = "700 31px Arial, sans-serif";
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    context.fillText(messages[index], x + blockWidth / 2 + 2, 66, blockWidth - 32);
+    const message = messages[(index + (club.id.length % messages.length)) % messages.length];
+    context.fillStyle = message.background;
+    context.fillRect(x + 2, 8, blockWidth - 4, canvas.height - 16);
     context.fillStyle = accent;
-    context.fillRect(x + 18, 24, blockWidth - 36, 2);
-    context.fillRect(x + 18, 102, blockWidth - 36, 2);
+    context.fillRect(x + 2, 8, 7, canvas.height - 16);
+    context.fillRect(x + blockWidth - 9, 8, 7, canvas.height - 16);
+    context.textAlign = "center";
+    context.textBaseline = "alphabetic";
+    context.fillStyle = message.foreground;
+    context.font = `700 ${message.title.length > 22 ? 43 : 54}px Arial, sans-serif`;
+    context.fillText(message.title.toUpperCase(), x + blockWidth / 2, 112, blockWidth - 38);
+    context.font = "600 22px Arial, sans-serif";
+    context.fillText(message.detail.toUpperCase(), x + blockWidth / 2, 164, blockWidth - 38);
+    context.globalAlpha = 0.32;
+    context.fillRect(x + 24, 42, blockWidth - 48, 2);
+    context.fillRect(x + 24, 190, blockWidth - 48, 2);
+    context.globalAlpha = 1;
   }
 
   const texture = new THREE.CanvasTexture(canvas);
@@ -612,6 +603,36 @@ function labelTexture(text: string, background: string, foreground = "#eef0d8") 
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+function standPlaqueTexture(name: string, detail: string, primary: string, accent: string) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1280;
+  canvas.height = 240;
+  const context = canvas.getContext("2d");
+  if (context) {
+    context.fillStyle = "#0b1820";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.fillStyle = primary;
+    context.fillRect(0, 0, 28, canvas.height);
+    context.fillRect(canvas.width - 28, 0, 28, canvas.height);
+    context.fillStyle = accent;
+    context.fillRect(28, 0, canvas.width - 56, 8);
+    context.fillRect(28, canvas.height - 8, canvas.width - 56, 8);
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    const titleSize = Math.max(44, Math.min(84, 860 / Math.max(8, name.length * 0.62)));
+    context.font = `700 ${titleSize}px Arial, sans-serif`;
+    context.fillStyle = "#f6f4e9";
+    context.fillText(name.toUpperCase(), canvas.width / 2, 89, canvas.width - 100);
+    context.font = "700 28px Arial, sans-serif";
+    context.fillStyle = accent;
+    context.fillText(detail.toUpperCase(), canvas.width / 2, 178, canvas.width - 100);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
   return texture;
 }
 
@@ -827,7 +848,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     const materials = new Map<string, THREE.MeshStandardMaterial>();
     const matchKitMaterials = new Map<string, THREE.MeshStandardMaterial>();
     const roofPanelTextures = new Map<string, THREE.CanvasTexture>();
-    const matchdayRibbonTexture = draft.ledBoardsLevel > 0 ? buildMatchdayRibbonTexture(club) : null;
+    const matchdayRibbonTexture = buildMatchdayRibbonTexture(club);
     const getRoofPanelTexture = (roofType: string) => {
       const existing = roofPanelTextures.get(roofType);
       if (existing) return existing;
@@ -867,12 +888,12 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       parent.add(mesh);
       return mesh;
     };
-    const addLabel = (text: string, x: number, y: number, z: number, width: number, height: number, background: string, rotateY = 0) => {
+    const addLabel = (text: string, x: number, y: number, z: number, width: number, height: number, background: string, rotateY = 0, parent: THREE.Object3D = scene) => {
       const map = labelTexture(text, background);
       const sign = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide, toneMapped: false }));
       sign.position.set(x, y, z);
       sign.rotation.y = rotateY;
-      scene.add(sign);
+      parent.add(sign);
       return sign;
     };
     const beam = (from: THREE.Vector3, to: THREE.Vector3, thickness: number, color: string, parent: THREE.Object3D = scene) => {
@@ -1684,7 +1705,37 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const faceX = longSide ? 0 : sign * (facadeRadius + 2.55);
       const faceZ = longSide ? sign * (facadeRadius + 2.55) : 0;
       const faceRotation = longSide ? side === "north" ? Math.PI : 0 : side === "west" ? -Math.PI / 2 : Math.PI / 2;
-      const standName = draft.standNames[side]?.trim() || `${side[0].toUpperCase()}${side.slice(1)} Stand`;
+      const savedStandName = draft.standNames[side]?.trim() || `${side[0].toUpperCase()}${side.slice(1)} Stand`;
+      const isUncustomizedName = savedStandName.toLowerCase() === `${side} stand`;
+      const fallbackNames: Record<StandSide, string> = {
+        north: `${club.sponsor?.trim() || club.shortName} Stand`,
+        east: "Club Legends Stand",
+        south: "Founders' Stand",
+        west: "Supporters' End",
+      };
+      const standName = isUncustomizedName ? fallbackNames[side] : savedStandName;
+      const plaqueNote = side === "north" ? "Official stadium partner"
+        : side === "east" ? "Honouring the club's greats"
+          : side === "south" ? `Established ${club.foundedYear ?? "by the community"}`
+            : "The home end";
+      const plaqueWidth = Math.min(span * 0.48, 46);
+      const plaqueY = topY + 1.35;
+      const plaqueRadial = Math.max(startRadius + 8, outerRadius - 2.4);
+      if (longSide) {
+        const plaqueZ = sign * plaqueRadial;
+        addBox(plaqueWidth + 1.4, 2.7, 0.78, 0, plaqueY, plaqueZ, "#101d23", group, 0.38);
+        const namePlaque = new THREE.Mesh(new THREE.PlaneGeometry(plaqueWidth, 2.35), new THREE.MeshBasicMaterial({ map: standPlaqueTexture(standName, plaqueNote, club.colors[0], club.colors[1]), side: THREE.DoubleSide, toneMapped: false }));
+        namePlaque.position.set(0, plaqueY, plaqueZ - sign * 0.43);
+        namePlaque.rotation.y = side === "north" ? 0 : Math.PI;
+        group.add(namePlaque);
+      } else {
+        const plaqueX = sign * plaqueRadial;
+        addBox(0.78, 2.7, plaqueWidth + 1.4, plaqueX, plaqueY, 0, "#101d23", group, 0.38);
+        const namePlaque = new THREE.Mesh(new THREE.PlaneGeometry(plaqueWidth, 2.35), new THREE.MeshBasicMaterial({ map: standPlaqueTexture(standName, plaqueNote, club.colors[0], club.colors[1]), side: THREE.DoubleSide, toneMapped: false }));
+        namePlaque.position.set(plaqueX - sign * 0.43, plaqueY, 0);
+        namePlaque.rotation.y = side === "east" ? -Math.PI / 2 : Math.PI / 2;
+        group.add(namePlaque);
+      }
       addLabel(standName.toUpperCase(), faceX, Math.max(5.8, Math.min(10, facadeHeight - 1)), faceZ, Math.min(span * 0.47, 46), 1.9, club.colors[0], faceRotation);
       const frontage = draft.standFrontages[side];
       if (frontage !== "None") {
@@ -1942,20 +1993,6 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     };
     (["north", "east", "south", "west"] as const).forEach(makeStand);
 
-    if (draft.ledBoardsLevel === 0) {
-      for (const end of [-1, 1]) {
-        addBox(96, 0.85, 0.5, 0, 0.48, end * 36.7, "#d7d8c7", scene, 0.54);
-        for (let panel = 0; panel < 8; panel += 1) {
-          const x = -42 + panel * 12;
-          addBox(10.6, 0.62, 0.12, x, 0.55, end * 37.01, panel % 2 ? club.colors[0] : club.colors[1], scene, 0.48);
-        }
-        addBox(0.5, 0.85, 60, end * 53.7, 0.48, 0, "#d7d8c7", scene, 0.54);
-        for (let panel = 0; panel < 5; panel += 1) {
-          const z = -24 + panel * 12;
-          addBox(0.12, 0.62, 10.6, end * 54.01, 0.55, z, panel % 2 ? club.colors[1] : club.colors[0], scene, 0.48);
-        }
-      }
-    }
     for (const end of [-1, 1]) {
       const dugoutZ = end * 39.1;
       addBox(16.5, 0.3, 2.7, 0, 2.25, dugoutZ, glass, scene, 0.32);
@@ -2143,25 +2180,34 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       scene.add(group);
     });
 
-    if (draft.ledBoardsLevel > 0) {
-      const boardMaterial = matchdayRibbonTexture
-        ? new THREE.MeshBasicMaterial({ map: matchdayRibbonTexture, side: THREE.DoubleSide, toneMapped: false })
-        : material(club.colors[0], 0.38, 0.12);
-      const boards = [
-        { width: 100, x: 0, z: -37, rotation: 0 },
-        { width: 100, x: 0, z: 37, rotation: Math.PI },
-        { width: 64, x: -54, z: 0, rotation: Math.PI / 2 },
-        { width: 64, x: 54, z: 0, rotation: -Math.PI / 2 },
-      ];
-      for (const board of boards) {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(board.width, 0.86, 0.62), material("#101a21", 0.72, 0.16));
-        rail.position.set(board.x, 1.03, board.z);
-        scene.add(rail);
-        const display = new THREE.Mesh(new THREE.PlaneGeometry(board.width - 1.4, 0.58), boardMaterial);
-        display.position.set(board.x, 1.06, board.z);
-        display.rotation.y = board.rotation;
-        display.renderOrder = 3;
-        scene.add(display);
+    const digitalBoards = draft.ledBoardsLevel > 0;
+    const boardMaterial = digitalBoards
+      ? new THREE.MeshBasicMaterial({ map: matchdayRibbonTexture, side: THREE.DoubleSide, toneMapped: false })
+      : new THREE.MeshStandardMaterial({ map: matchdayRibbonTexture, color: "#e8e5d9", roughness: 0.76, metalness: 0.02, side: THREE.DoubleSide });
+    const boards = [
+      { width: 108, x: 0, z: -36.8, rotation: 0, faceX: 0, faceZ: -36.46 },
+      { width: 108, x: 0, z: 36.8, rotation: Math.PI, faceX: 0, faceZ: 36.46 },
+      { width: 70, x: -53.8, z: 0, rotation: Math.PI / 2, faceX: -53.46, faceZ: 0 },
+      { width: 70, x: 53.8, z: 0, rotation: -Math.PI / 2, faceX: 53.46, faceZ: 0 },
+    ];
+    for (const board of boards) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(board.width, 0.94, 0.72), material("#18222a", 0.58, 0.14));
+      rail.position.set(board.x, 1.05, board.z);
+      rail.castShadow = true;
+      scene.add(rail);
+      const display = new THREE.Mesh(new THREE.PlaneGeometry(board.width - 1.2, 0.72), boardMaterial);
+      display.position.set(board.faceX, 1.06, board.faceZ);
+      display.rotation.y = board.rotation;
+      display.renderOrder = 3;
+      scene.add(display);
+      const supportCount = Math.max(3, Math.floor(board.width / 24));
+      for (let support = 0; support < supportCount; support += 1) {
+        const offset = -board.width * 0.43 + support * (board.width * 0.86 / Math.max(1, supportCount - 1));
+        addBox(board.rotation === 0 || board.rotation === Math.PI ? 0.34 : 0.72, 0.72, board.rotation === 0 || board.rotation === Math.PI ? 0.72 : 0.34,
+          board.rotation === 0 || board.rotation === Math.PI ? offset : board.x,
+          0.4,
+          board.rotation === 0 || board.rotation === Math.PI ? board.z : offset,
+          "#303a3b", scene, 0.7);
       }
     }
 
