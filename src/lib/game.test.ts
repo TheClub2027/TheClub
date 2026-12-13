@@ -164,6 +164,7 @@ import {
   getMatchShapeReadiness,
   getMatchShapeMetrics,
   isOffsideAtPass,
+  resolveMatchFoulContact,
   getAIManagerStartingXI,
   getCurrentLeague,
   getActivePlayerLoans,
@@ -3372,6 +3373,39 @@ test("offside is decided from the ball, halfway line and second-last opponent in
   assert.equal(isOffsideAtPass(38, 45, [82, 42, 66], false), true, "the same law is mirrored when attacking toward the left goal");
 });
 
+test("foul incidents identify nearby opponents and mirror across the pitch", () => {
+  const homeDirection = resolveMatchFoulContact(
+    [
+      { id: "home-carrier", x: 60, y: 32 },
+      { id: "home-wide", x: 80, y: 52 },
+      { id: "home-cover", x: 48, y: 24 },
+    ],
+    [
+      { id: "away-marker", x: 62, y: 32 },
+      { id: "away-cover", x: 55, y: 29 },
+      { id: "away-far", x: 78, y: 54 },
+    ],
+    { x: 60, y: 32 },
+  );
+  assert.deepEqual(homeDirection, { offenderId: "away-marker", fouledPlayerId: "home-carrier", x: 61, y: 32 });
+
+  const awayDirection = resolveMatchFoulContact(
+    [
+      { id: "home-carrier", x: 40, y: 32 },
+      { id: "home-wide", x: 20, y: 52 },
+      { id: "home-cover", x: 52, y: 24 },
+    ],
+    [
+      { id: "away-marker", x: 38, y: 32 },
+      { id: "away-cover", x: 45, y: 29 },
+      { id: "away-far", x: 22, y: 54 },
+    ],
+    { x: 40, y: 32 },
+  );
+  assert.deepEqual(awayDirection, { offenderId: "away-marker", fouledPlayerId: "home-carrier", x: 39, y: 32 });
+  assert.equal(resolveMatchFoulContact([], [], { x: 50, y: 32 }), null, "an incomplete formation cannot invent a player contact");
+});
+
 test("broadcast formation points identify the role each player should occupy", () => {
   const home433 = getMatchFormationPoints("4-3-3", true).map((point) => point.slotRole);
   const away433 = getMatchFormationPoints("4-3-3", false).map((point) => point.slotRole);
@@ -3530,6 +3564,12 @@ test("a generated high-press match can win a carry and transition with the ball"
   assert.equal(counterCarry.x, challengedCarry.targetX, "the defender controls the ball at the tackle contact point");
   assert.equal(counterCarry.y, challengedCarry.targetY, "the turnover keeps the same pitch lane");
   assert.ok(counterCarry.targetX !== counterCarry.x || counterCarry.targetY !== counterCarry.y, "the defender carries away instead of the ball remaining loose");
+  const restart = actions.find((action) => action.type === "free-kick" && action.id.includes("-restart-"));
+  assert.ok(restart, "the generated passage includes its awarded free-kick restart");
+  assert.ok(live.activeMatch?.events.some((event) => event.type === "foul"
+    && event.clubId !== restart.clubId
+    && event.x === restart.x
+    && Math.abs((event.y ?? 50) * 64 / 100 - restart.y) <= 1), "the free kick is placed at the recorded foul contact, not at a separate invented location");
 });
 
 test("a forward run beyond the defensive line creates an offside stoppage and indirect free kick", () => {
