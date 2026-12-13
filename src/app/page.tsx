@@ -7,6 +7,7 @@ import type { Session } from "@supabase/supabase-js";
 import { createClubPersonnel, staffStartIndexForClub } from "@/lib/world-staff-database";
 import { chemistryPitchLineWidth, getChemistryPitchPairKeys } from "@/lib/tactical-chemistry-links";
 import { compareDetailedPositionOrder } from "@/lib/detailed-position-order";
+import { buildMonthlyProfitAndLoss } from "@/lib/finance-report";
 import {
   Activity,
   AlertTriangle,
@@ -3690,20 +3691,51 @@ function Finance({ career, setCareer }: { career: Career; setCareer: (career: Ca
 }
 
 function FinanceArea({ career, setCareer, initialWorkspace = "accounts" }: { career: Career; setCareer: (career: Career) => void; initialWorkspace?: "accounts" | "supporters" | "commercial" }) {
-  const [workspace, setWorkspace] = useState<"accounts" | "supporters" | "commercial">(initialWorkspace);
+  const [workspace, setWorkspace] = useState<"accounts" | "profit-loss" | "supporters" | "commercial">(initialWorkspace);
   return <div className={`finance-workspace finance-workspace-${workspace}`}>
     <nav className="compact-workspace-tabs finance-workspace-tabs" aria-label="Finance workspaces">
       <button type="button" className={workspace === "accounts" ? "active" : ""} aria-pressed={workspace === "accounts"} onClick={() => setWorkspace("accounts")}>Club accounts</button>
+      <button type="button" className={workspace === "profit-loss" ? "active" : ""} aria-pressed={workspace === "profit-loss"} onClick={() => setWorkspace("profit-loss")}>Monthly profit &amp; loss</button>
       <button type="button" className={workspace === "supporters" ? "active" : ""} aria-pressed={workspace === "supporters"} onClick={() => setWorkspace("supporters")}>Supporters & matchday</button>
       <button type="button" className={workspace === "commercial" ? "active" : ""} aria-pressed={workspace === "commercial"} onClick={() => setWorkspace("commercial")}>Commercial</button>
     </nav>
     <div className="finance-workspace-panel">
-      {workspace === "accounts" ? <><Finance career={career} setCareer={setCareer} /><FinanceBreakdown career={career} /><FinanceSustainabilityPanel career={career} /></> : workspace === "supporters" ? <>
+      {workspace === "accounts" ? <><Finance career={career} setCareer={setCareer} /><FinanceBreakdown career={career} /><FinanceSustainabilityPanel career={career} /></> : workspace === "profit-loss" ? <FinanceProfitAndLoss career={career} /> : workspace === "supporters" ? <>
         <SectionHeading kicker="TICKET STRATEGY & SUPPORTER RELATIONS" title="Supporters & matchday" detail="Balance access, loyalty and gate income across every generation of supporter." />
         <SupporterFinancePanel career={career} setCareer={setCareer} />
       </> : <Commercial career={career} setCareer={setCareer} />}
     </div>
   </div>;
+}
+
+function FinanceProfitAndLoss({ career }: { career: Career }) {
+  const club = getClub(career);
+  const periods = buildMonthlyProfitAndLoss(career.finance, getCalendarDate(career));
+  const [selectedKey, setSelectedKey] = useState("");
+  const selected = periods.find((period) => period.key === selectedKey) ?? periods[0];
+  const reportingWindowIncome = periods.reduce((sum, period) => sum + period.income, 0);
+  const reportingWindowCosts = periods.reduce((sum, period) => sum + period.expenditure, 0);
+  const money = (value: number) => MONEY(value);
+  const renderLines = (lines: readonly { label: string; amount: number }[], emptyLabel: string) => lines.length
+    ? lines.map((line) => <div className="finance-pnl-line" key={line.label}><span>{line.label}</span><b>{money(line.amount)}</b></div>)
+    : <p className="finance-pnl-empty-lines">{emptyLabel}</p>;
+  return <>
+    <SectionHeading kicker="CLUB ACCOUNTS · ACTUALS" title="Monthly profit & loss" detail={`${club.name} · Itemised operating statements, grouped by calendar month.`} />
+    <div className="finance-pnl-metrics">
+      <Metric icon={Banknote} label="Income · 12 months" value={money(reportingWindowIncome)} foot="From itemised operating statements" accent />
+      <Metric icon={Coins} label="Operating costs · 12 months" value={money(reportingWindowCosts)} foot="Wages, upkeep and matchday costs" />
+      <Metric icon={BarChart3} label="Net operating result" value={`${reportingWindowIncome - reportingWindowCosts < 0 ? "−" : "+"}${money(Math.abs(reportingWindowIncome - reportingWindowCosts))}`} foot="Income less itemised costs" />
+      <Metric icon={CalendarDays} label="Months reported" value={`${periods.length} / 12`} foot={`${periods.reduce((sum, period) => sum + period.statements, 0)} statements`} />
+    </div>
+    <section className="panel finance-pnl-panel" aria-label="Monthly profit and loss report">
+      <div className="finance-pnl-heading"><div><p className="eyebrow">ACTUAL OPERATING RESULTS</p><h2>Month by month</h2><p>Select a month to see the recorded income and expenditure categories.</p></div><span className="finance-pnl-basis">CASH BASIS · GBP</span></div>
+      {periods.length ? <div className="finance-pnl-layout">
+        <div className="finance-pnl-table-wrap"><table className="finance-pnl-table"><caption className="sr-only">Monthly operating income, expenditure and net result for {club.name}</caption><thead><tr><th scope="col">Period</th><th scope="col">Statements</th><th scope="col">Income</th><th scope="col">Costs</th><th scope="col">Net</th></tr></thead><tbody>{periods.map((period) => <tr key={period.key} className={selected?.key === period.key ? "selected" : ""}><th scope="row"><button type="button" aria-pressed={selected?.key === period.key} onClick={() => setSelectedKey(period.key)}>{period.label}</button></th><td>{period.statements}</td><td>{money(period.income)}</td><td>{money(period.expenditure)}</td><td className={period.net < 0 ? "negative" : "positive"}>{period.net < 0 ? "−" : "+"}{money(Math.abs(period.net))}</td></tr>)}</tbody></table></div>
+        {selected ? <div className="finance-pnl-detail"><div className="finance-pnl-selected-heading"><div><span>SELECTED PERIOD</span><h3>{selected.label}</h3></div><b className={selected.net < 0 ? "negative" : "positive"}>{selected.net < 0 ? "−" : "+"}{money(Math.abs(selected.net))}</b></div><div className="finance-pnl-category-grid"><section className="finance-pnl-category income"><h4>Income <b>{money(selected.income)}</b></h4>{renderLines(selected.incomeLines, "No recorded income lines.")}</section><section className="finance-pnl-category expenditure"><h4>Expenditure <b>{money(selected.expenditure)}</b></h4>{renderLines(selected.expenditureLines, "No recorded cost lines.")}</section></div></div> : null}
+      </div> : <div className="finance-pnl-empty"><BarChart3 size={25} /><strong>No itemised statements yet</strong><p>The first monthly result will appear after the next operating statement is recorded.</p></div>}
+      <p className="finance-pnl-note">This report uses saved itemised operating statements. Transfer fees, loans, investments and other non-itemised cash movements stay in the transaction ledger and are not treated as operating income or expenditure here.</p>
+    </section>
+  </>;
 }
 
 function FinanceSustainabilityPanel({ career }: { career: Career }) {
