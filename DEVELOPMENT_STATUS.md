@@ -1,8 +1,8 @@
-## 13 December continuation — deterministic tackle event construction
+## 13 December continuation — ball-side foul contacts
 
-The generated match engine now routes successful close challenges through one deterministic resolver that builds both the challenged carry and the defending player's counter-carry. Its regression confirms repeated seeds produce the same turnover, the ball changes sides at the contact point, the counter-carry moves toward goal, and distant defenders cannot teleport into a tackle. The renderer regression also confirms the named tackler closes to the contact point and controls the ball before carrying away.
+Foul events now select nearby attackers and defenders around the anticipated ball-side duel and place the incident between those players. The free-kick restart uses the same recorded contact point, replacing the old unrelated player/location pairing. The pitch-side resolver mirrors correctly for either attack direction. The seeded generated-match regression now checks both a high-press tackle-to-counter transition and that an awarded restart returns to the foul location.
 
-Verification: deterministic action construction passed; a full seeded 15-minute generated match passed with a high press winning the ball from a wide carry and transitioning immediately; the focused renderer suite passed (**18/18**); `pnpm typecheck` and CRLF-aware `git diff --check` passed. The synthetic renderer regression and generated-match regression are separate checks; a browser replay of the exact generated event, broader realism calibration, and desktop/mobile visual review remain open. The selected Floodlit Ground background and prior website changes are recorded in the entries below.
+Verification: the mirrored ball-side contact test passed; the seeded full-passage match test passed and confirmed the foul/free-kick coordinates correspond; `pnpm typecheck` passed. Renderer replay of the exact generated event, broader realism calibration, and match-view visual review remain open.
 
 ## 13 December continuation — selected Floodlit Ground and opponent player evidence
 
