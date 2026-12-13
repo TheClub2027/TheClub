@@ -330,12 +330,12 @@ const NAV_ITEMS: { id: View; label: string; icon: LucideIcon; section: string }[
   { id: "newsroom", label: "Newsroom", icon: Newspaper, section: "Club" },
   { id: "archive", label: "Club Archive", icon: Archive, section: "Club" },
   { id: "world", label: "Worldwide Clubs", icon: Globe, section: "Recruitment" },
-  { id: "ownership", label: "Owner's office", icon: Crown, section: "Club" },
+  { id: "ownership", label: "Owner's Office", icon: Crown, section: "Club" },
   { id: "squad", label: "Squad", icon: Users, section: "Team" },
   { id: "tactics", label: "Tactics", icon: Activity, section: "Team" },
   { id: "training", label: "Training", icon: Dumbbell, section: "Team" },
   { id: "fixtures", label: "Fixtures", icon: CalendarDays, section: "Competition" },
-  { id: "international", label: "International football", icon: Globe, section: "Competition" },
+  { id: "international", label: "International Football", icon: Globe, section: "Competition" },
   { id: "calendar", label: "Calendar & leave", icon: CalendarDays, section: "Competition" },
   { id: "table", label: "League table", icon: Trophy, section: "Competition" },
   { id: "transfers", label: "Transfers", icon: RefreshCw, section: "Recruitment" },
@@ -350,7 +350,7 @@ const NAV_ITEMS: { id: View; label: string; icon: LucideIcon; section: string }[
   { id: "academy", label: "Youth Academy", icon: GraduationCap, section: "Development" },
   { id: "editor", label: "Editor", icon: Database, section: "Manager" },
   { id: "jobs", label: "Worldwide Jobs", icon: BriefcaseBusiness, section: "Manager" },
-  { id: "manager-career", label: "Manager career", icon: BriefcaseBusiness, section: "Manager" },
+  { id: "manager-career", label: "Manager Career", icon: BriefcaseBusiness, section: "Manager" },
   { id: "settings", label: "Settings", icon: Settings2, section: "Manager" },
 ];
 

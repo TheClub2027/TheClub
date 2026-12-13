@@ -6262,7 +6262,9 @@ export function createOwnershipCareer(ownerName: string, chosenClubId: string) {
   const next = createCareer(ownerName, chosenClubId);
   const club = getClub(next);
   const acquisitionPrice = getClubAcquisitionPrice(next, club.id);
-  const capital = Math.max(50_000_000, Math.ceil(acquisitionPrice * 3.4 / 1_000_000) * 1_000_000);
+  // Keep a new ownership group solvent after the first acquisition without
+  // giving lower-league owners enough cash to buy a portfolio on day one.
+  const capital = Math.max(5_000_000, Math.ceil(acquisitionPrice * 1.4 / 1_000_000) * 1_000_000);
   const appointedManager = club.staff?.find((person) => person.role === "First-Team Manager");
   if (appointedManager) {
     next.manager = appointedManager.name;
