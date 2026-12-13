@@ -1748,6 +1748,37 @@ export function isOffsideAtPass(attackerX: number, ballX: number, opponentXs: nu
   return attacker > 50 && attacker > ball && attacker > secondLastOpponent;
 }
 
+export type MatchFoulPositionCandidate = { id: string; x: number; y: number };
+
+/** Resolve a foul around the ball-side duel instead of selecting unrelated
+ * players and inventing a location elsewhere in the attacking half. The
+ * inputs use the same 100 × 64 pitch coordinates as the match actions. */
+export function resolveMatchFoulContact(
+  attackers: MatchFoulPositionCandidate[],
+  defenders: MatchFoulPositionCandidate[],
+  anticipatedBall: { x: number; y: number },
+  attackerChoice = 0,
+  defenderChoice = 0,
+) {
+  if (!attackers.length || !defenders.length) return null;
+  const distanceFrom = (candidate: MatchFoulPositionCandidate, point: { x: number; y: number }) =>
+    Math.hypot((candidate.x - point.x) * 1.05, (candidate.y - point.y) * 1.0625);
+  const pickNearby = (candidates: MatchFoulPositionCandidate[], point: { x: number; y: number }, choice: number) => {
+    const ranked = [...candidates].sort((first, second) => distanceFrom(first, point) - distanceFrom(second, point) || first.id.localeCompare(second.id));
+    const nearbyCount = Math.min(3, ranked.length);
+    const index = Math.min(nearbyCount - 1, Math.floor(Math.pow(Math.max(0, Math.min(0.999999, choice)), 2) * nearbyCount));
+    return ranked[index];
+  };
+  const fouled = pickNearby(attackers, anticipatedBall, attackerChoice);
+  const offender = pickNearby(defenders, fouled, defenderChoice);
+  return {
+    offenderId: offender.id,
+    fouledPlayerId: fouled.id,
+    x: Math.max(2, Math.min(98, (fouled.x + offender.x) / 2)),
+    y: Math.max(2, Math.min(62, (fouled.y + offender.y) / 2)),
+  };
+}
+
 export function getMatchShapeMetrics(formation: string, attacksRight: boolean, settings: MatchShapeSettings = {}) {
   const outfield = getMatchFormationPoints(formation, attacksRight, settings).filter((point) => point.role !== "GK");
   const ys = outfield.map((point) => point.y);
@@ -9856,12 +9887,37 @@ export function advanceManagedMatch(career: Career) {
     const foulCount = 1 + (random() < 0.45 ? 1 : 0);
     const foulIncidents: MatchEvent[] = [];
     for (let index = 0; index < foulCount; index += 1) {
-      const offender = foulCandidates[Math.floor(random() * Math.max(1, foulCandidates.length))] ?? defendingPlayers[0];
-      const fouled = fouledCandidates[Math.floor(random() * Math.max(1, fouledCandidates.length))] ?? players[0];
+      // Keep the match's random stream stable while placing the incident at
+      // the likely next ball-side duel. Select nearby players from each
+      // formation instead of attaching a random defender to an unrelated
+      // attacker somewhere across the pitch.
+      const offenderChoice = random();
+      const fouledChoice = random();
+      const minuteChoice = random();
+      const progressChoice = random();
+      const laneChoice = random();
+      const anticipatedBall = {
+        x: Math.max(4, Math.min(96, ballX + direction * (5 + progressChoice * 24))),
+        y: Math.max(4, Math.min(60, ballY + (laneChoice - 0.5) * 18)),
+      };
+      const contact = resolveMatchFoulContact(
+        fouledCandidates.map((player) => {
+          const point = playerSlots.get(player.id) ?? { x: ballX, y: ballY };
+          return { id: player.id, x: point.x, y: point.y };
+        }),
+        opponentsAtPass(anticipatedBall.x, anticipatedBall.y)
+          .filter(({ player }) => player.position === "DEF" || player.position === "MID")
+          .map(({ player, x, y }) => ({ id: player.id, x, y })),
+        anticipatedBall,
+        fouledChoice,
+        offenderChoice,
+      );
+      const offender = contact ? foulCandidates.find((player) => player.id === contact.offenderId) : undefined;
+      const fouled = contact ? fouledCandidates.find((player) => player.id === contact.fouledPlayerId) : undefined;
       if (!offender || !fouled) continue;
-      const minute = from + 1 + Math.floor(random() * duration);
-      const x = direction > 0 ? 48 + random() * 43 : 52 - random() * 43;
-      const y = 5 + random() * 54;
+      const minute = from + 1 + Math.floor(minuteChoice * duration);
+      const x = contact!.x;
+      const y = contact!.y;
       const incident: MatchEvent = { id: `${fixture.id}-${defendingClub.id}-foul-${minute}-${index}`, minute, type: "foul", clubId: defendingClub.id, playerId: offender.id, playerName: offender.name, x, y: Math.round(y * 100 / 64), description: `${offender.name} fouls ${fouled.name}; ${club.name} win a free kick.` };
       foulIncidents.push(incident);
       events.push(incident);
