@@ -1,3 +1,9 @@
+## 13 December continuation — referee support lane
+
+The match official now chooses the nearer of two diagonal support lanes behind the ball, so play switching direction does not pull the referee across the carrier's path. Dead-ball positions bring the official closer without standing on the kicker. Referee movement is capped at 4.8 metres per second and remains inside the pitch envelope.
+
+Verification: `pnpm exec tsx --test src/lib/stadium-broadcast.test.ts` — 23 passed, 0 failed, including open-play/restart distance, corner clearance and frame-speed checks; `pnpm typecheck` and an isolated production build passed. Full visual review of a match and the broader player-event/result engine remain open.
+
 ## 13 December continuation — ball-side foul contacts
 
 Foul events now select nearby attackers and defenders around the anticipated ball-side duel and place the incident between those players. The free-kick restart uses the same recorded contact point, replacing the old unrelated player/location pairing. The pitch-side resolver mirrors correctly for either attack direction. The seeded generated-match regression now checks both a high-press tackle-to-counter transition and that an awarded restart returns to the foul location.
