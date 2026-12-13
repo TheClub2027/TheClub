@@ -29,6 +29,10 @@ GitHub still has 32 open issues, with #32 the newest and canonical tracker; no l
 
 Live foul events now choose the ball-side attacker and nearby defender from the two teams' current formation points; the free-kick action uses that incident location. A symmetric resolver regression covers both attacking directions, and a seeded generated match confirms the awarded restart matches a recorded foul contact. TC-003 remains **IN PROGRESS**: movement is still action-highlight driven rather than a full continuous decision simulation, so event/result causality, all-player browser replay, tactical calibration and desktop/mobile acceptance are still open.
 
+## 13 December continuation — referee support lane
+
+The match official now selects a stable diagonal support position behind the ball, choosing the nearer side of the play when direction changes. Restart coverage is closer while still leaving space around the ball. Position targets stay within the playing area and per-frame movement is limited to a 4.8 m/s running pace. `pnpm exec tsx --test src/lib/stadium-broadcast.test.ts` passed (23 tests); `pnpm typecheck`, isolated production build, and CRLF-aware diff check passed. Match-view visual acceptance remains open, and TC-003 remains in progress.
+
 ## Atomic acceptance requirements
 
 | Acceptance ID | Source | Source section / paragraph | Owner workstream | Dependencies | Status | Implementation | Focused test | Integration | Playable acceptance | Acceptance criterion | Evidence / remaining work |
