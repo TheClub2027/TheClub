@@ -91,6 +91,7 @@ import {
   getManagedGoalReplayActions,
   getLiveWireEntries,
   getTacticalCarryTackleChance,
+  resolveCarryChallenge,
   getLiveFixtureScore,
   isLiveFixtureComplete,
   getMatchdayLiveWireEntries,
@@ -3453,6 +3454,46 @@ test("carry challenges reflect the block, pressing intent and both players' qual
   assert.ok(chance("High press", 60, 60, 5) > chance("High press", 60, 60, 19), "a defender closer to the carrier is more likely to win the ball");
   assert.ok(chance("High press", 60, 60, 8, 3) > chance("High press", 60, 60, 8, 1), "nearby cover makes a challenge more likely");
   assert.ok(chance("High press", 99, 1, 0, 12) <= 0.38, "even an extreme mismatch cannot exceed the tackle chance cap");
+});
+
+test("a successful carry challenge creates a deterministic tackle and continuous counter-carry", () => {
+  const settings = {
+    fixtureId: "fixture-tackle-regression",
+    attackingClubId: "club-attacking",
+    defendingClubId: "club-defending",
+    from: 15,
+    step: 2,
+    minute: 23,
+    direction: 1,
+    carrier: { id: "player-carrier", name: "A. Carrier" },
+    challenger: { id: "player-challenger", name: "B. Defender" },
+    sourceX: 42,
+    sourceY: 28,
+    targetX: 62,
+    targetY: 42,
+    contactX: 56,
+    contactY: 38,
+    plan: { onBall: "Patient build-up", transition: "Counter-press", offBall: "High press" } as const,
+    pressingIntensity: 95,
+    nearestDefenderDistance: 3,
+    tacklingQuality: 88,
+    carrierControl: 38,
+    nearbyDefenderCount: 3,
+  };
+  const seed = Array.from({ length: 500 }, (_, index) => index + 1)
+    .find((candidate) => resolveCarryChallenge({ ...settings, seed: candidate }) !== null);
+  assert.ok(seed, "a close, well-supported high press can win a tackle in the deterministic match engine");
+  const challenge = resolveCarryChallenge({ ...settings, seed })!;
+  const repeated = resolveCarryChallenge({ ...settings, seed });
+  assert.deepEqual(repeated, challenge, "the same match state always reproduces the same challenge without consuming later match randomness");
+  assert.equal(challenge.challengedCarry.playerId, settings.carrier.id);
+  assert.equal(challenge.challengedCarry.targetPlayerId, settings.challenger.id);
+  assert.equal(challenge.counterCarry.playerId, settings.challenger.id);
+  assert.equal(challenge.counterCarry.clubId, settings.defendingClubId);
+  assert.equal(challenge.counterCarry.x, challenge.challengedCarry.targetX, "the tackler wins the ball exactly where the challenged carry ends");
+  assert.equal(challenge.counterCarry.y, challenge.challengedCarry.targetY, "the counter-carry begins in the same lane as the tackle contact");
+  assert.ok(challenge.counterCarry.targetX < challenge.counterCarry.x, "the new carrier breaks into space toward the opponent's goal");
+  assert.equal(resolveCarryChallenge({ ...settings, seed, nearestDefenderDistance: 31 }), null, "a distant defender does not teleport into a tackle");
 });
 
 test("a forward run beyond the defensive line creates an offside stoppage and indirect free kick", () => {

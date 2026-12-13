@@ -1,3 +1,9 @@
+## 13 December continuation — deterministic tackle event construction
+
+The generated match engine now routes successful close challenges through one deterministic resolver that builds both the challenged carry and the defending player's counter-carry. Its regression confirms repeated seeds produce the same turnover, the ball changes sides at the contact point, the counter-carry moves toward goal, and distant defenders cannot teleport into a tackle. The renderer regression also confirms the named tackler closes to the contact point and controls the ball before carrying away.
+
+Verification: the deterministic event-construction regression passed, the focused renderer suite passed (**18/18**), `pnpm typecheck` passed, and CRLF-aware `git diff --check` passed. A full generated match segment did not finish within the practical seed-search window, so a career-seeded match showing this branch and broader realism calibration remain open. The selected Floodlit Ground background and prior website changes are recorded in the entries below.
+
 ## 13 December continuation — selected Floodlit Ground and opponent player evidence
 
 Applied the selected Floodlit Ground image across the game background with subdued overlays behind content. The overview next-opponent report now lists up to three players with recent goal contributions and opens their restricted scouting profile when selected.
