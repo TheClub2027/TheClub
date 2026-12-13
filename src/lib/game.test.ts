@@ -90,6 +90,7 @@ import {
   getManagedMatchPlayerRatings,
   getManagedGoalReplayActions,
   getLiveWireEntries,
+  getTacticalCarryTackleChance,
   getLiveFixtureScore,
   isLiveFixtureComplete,
   getMatchdayLiveWireEntries,
@@ -3436,6 +3437,24 @@ test("pressing plans change the chance of winning a live pass", () => {
   assert.ok(chance("Protect the centre", "Regroup", 6, 80, 0.95) > chance("Protect the centre", "Regroup", 6, 80, 0.05), "protecting the centre directs pressure toward central lanes");
 });
 
+test("carry challenges reflect the block, pressing intent and both players' quality", () => {
+  const chance = (offBall: TacticalPhasePlan["offBall"], tacklingQuality = 60, carrierControl = 60, distance = 8, nearbyDefenders = 1) => getTacticalCarryTackleChance({
+    plan: { onBall: "Patient build-up", transition: "Regroup", offBall },
+    pressingIntensity: 70,
+    nearestDefenderDistance: distance,
+    tacklingQuality,
+    carrierControl,
+    nearbyDefenderCount: nearbyDefenders,
+  });
+  assert.ok(chance("High press") > chance("Mid block"), "a high press challenges carriers more often than a mid block");
+  assert.ok(chance("Mid block") > chance("Low block"), "a low block remains selective rather than chasing every dribble");
+  assert.ok(chance("High press", 85) > chance("High press", 35), "better tackling and defensive quality improve the challenge");
+  assert.ok(chance("High press", 60, 35) > chance("High press", 60, 85), "a strong dribbler is harder to dispossess");
+  assert.ok(chance("High press", 60, 60, 5) > chance("High press", 60, 60, 19), "a defender closer to the carrier is more likely to win the ball");
+  assert.ok(chance("High press", 60, 60, 8, 3) > chance("High press", 60, 60, 8, 1), "nearby cover makes a challenge more likely");
+  assert.ok(chance("High press", 99, 1, 0, 12) <= 0.38, "even an extreme mismatch cannot exceed the tackle chance cap");
+});
+
 test("a forward run beyond the defensive line creates an offside stoppage and indirect free kick", () => {
   const career = createCareer("Offside run check", "ASH118");
   career.style = "Counter attack";
@@ -3805,7 +3824,11 @@ test("a live match can be saved at half-time, managed, and resolved from its exa
     assert.equal(nextAction.x, action.targetX, "the next touch starts where the preceding pass or carry arrived");
     assert.equal(nextAction.y, action.targetY, "the next touch follows the ball's actual lane");
     if (action.type === "pass") assert.equal(nextAction.playerId, action.targetPlayerId, "a pass is received by the named next player");
-    if (action.type === "carry") assert.equal(nextAction.playerId, action.playerId, "a carry keeps the ball with the carrier");
+    if (action.type === "carry" && action.targetPlayerId && action.description.includes("challenge")) {
+      assert.equal(nextAction.playerId, action.targetPlayerId, "a clean challenge hands the ball to the named defender");
+    } else if (action.type === "carry") {
+      assert.equal(nextAction.playerId, action.playerId, "an uninterrupted carry keeps the ball with the carrier");
+    }
   }
   live = advanceManagedMatch(live);
   const secondLiveSequence = live.activeMatch?.playSequence ?? [];
@@ -3829,7 +3852,7 @@ test("a live match can be saved at half-time, managed, and resolved from its exa
   );
   live = advanceManagedMatch(live);
   assert.equal(live.activeMatch?.minute, 45);
-  assert.ok((live.activeMatch?.playSequence?.length ?? 0) >= 4 && (live.activeMatch?.playSequence?.length ?? 0) <= 12, "both teams publish a short, varied passing/carrying/shot sequence with any awarded restart each 15-minute segment");
+  assert.ok((live.activeMatch?.playSequence?.length ?? 0) >= 4 && (live.activeMatch?.playSequence?.length ?? 0) <= 16, "both teams publish a short, varied passing/carrying/shot sequence with any awarded restart or tackle turnover each 15-minute segment");
   assert.ok(live.activeMatch?.playSequence?.some((action) => action.type === "pass"));
   assert.ok(live.activeMatch?.playSequence?.some((action) => action.type === "shot"));
   assert.ok(Object.values(live.activeMatch?.playerRatings ?? {}).some((rating) => rating !== 6.2), "match events and play update player ratings during the first half");
@@ -3871,7 +3894,7 @@ test("a live match can be saved at half-time, managed, and resolved from its exa
   assert.equal(firstHalfEvents.filter((event) => event.type === "shot" && event.description.startsWith("Goal!")).length, 0, "the shot in a scoring sequence is described as a shot, not a second goal");
   const restored = normalizeCareer(JSON.parse(JSON.stringify(live)) as typeof live);
   assert.equal(restored.activeMatch?.minute, 45, "active match state survives a save/load round trip");
-  assert.ok((restored.activeMatch?.playSequence?.length ?? 0) >= 2 && (restored.activeMatch?.playSequence?.length ?? 0) <= 12, "the animated play route survives a match save/load round trip");
+  assert.ok((restored.activeMatch?.playSequence?.length ?? 0) >= 2 && (restored.activeMatch?.playSequence?.length ?? 0) <= 16, "the animated play route survives a match save/load round trip");
   assert.equal(restored.activeMatch?.playHistory?.length, 3, "all first-half action segments survive a match save/load round trip");
   live = setManagedMatchDirective(restored, "Keep possession");
   assert.equal(live.activeMatch?.plan.secondHalfDirective, "Keep possession");
