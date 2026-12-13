@@ -15,6 +15,7 @@ import type { LiveMatchAction, TacticalPhasePlan } from "@/lib/game";
 import { getBroadcastCrowdReaction, getBroadcastFacingAngle, getBroadcastPlayerPose, getBroadcastRefereeTarget, getStadiumBroadcastFrame, stepBroadcastOfficial } from "@/lib/stadium-broadcast";
 import { LIVE_MATCH_ACTION_SECONDS, LIVE_MATCH_SEQUENCE_SECONDS, LIVE_SIMULATION_STEP_SECONDS, createLiveSimulationState, getLiveSimulationFrameDelta, interpolateLiveSimulation, resumeLiveSimulationPlaybackClock, stepLiveSimulation } from "@/lib/live-match-simulation";
 import type { LiveSimulationPlaybackClock, LiveSimulationPlayer, LiveSimulationState } from "@/lib/live-match-simulation";
+import { StadiumDistrictBackdrop, StadiumSignageOverlay } from "./stadium-svg-details";
 
 export type MatchSceneMarker = { id: string; clubId: string; team: "home" | "away"; attacksRight: boolean; position: Position; role?: string; formationRole?: string; pace?: number; stamina?: number; condition?: number; style?: "Possession" | "High press" | "Counter attack"; mentality?: "Attacking" | "Balanced" | "Cautious"; pressingIntensity?: number; defensiveLine?: number; passingTempo?: number; tacticalPhasePlan?: TacticalPhasePlan; attackingWidth?: number; defensiveCompactness?: number; x: number; z: number; color: string; secondaryColor?: string; number: number; name: string };
 type Props = { club: Club; draft: Draft; selectedStand: StandSide | null; onSelectStand: (side: StandSide) => void; placementFacility: StadiumFacilityKey | null; onPlaceFacility: (key: StadiumFacilityKey, position: { x: number; z: number }) => void; mode?: "facilities" | "match"; matchMinute?: number; matchSpeed?: number; matchPlaying?: boolean; matchBreak?: "half-time" | "full-time" | null; matchPlayers?: MatchSceneMarker[]; matchActions?: LiveMatchAction[]; crowdFill?: number };
@@ -38,6 +39,7 @@ function StadiumSceneFallback({ club, draft, selectedStand, placementFacility, o
   const primary = club.colors?.[0] ?? "#315c49";
   const secondary = club.colors?.[1] ?? "#d9e993";
   const site = draft.siteSetting ?? club.stadium.siteSetting ?? "Suburban campus";
+  const facadeColours: Record<string, string> = { "Brick & stone": "#9a6d4e", "Curtain glass": "#71979a", "Ribbed metal": "#78817d", "Exposed concrete": "#888a81", "Open terrace": "#685a49" };
   const stand = (side: StandSide, points: string, x: number, y: number) => <g
     key={side}
     className={`stadium-fallback-stand ${selectedStand === side ? "selected" : ""}`}
@@ -47,7 +49,8 @@ function StadiumSceneFallback({ club, draft, selectedStand, placementFacility, o
     onClick={(event) => { event.stopPropagation(); onSelectStand(side); }}
     onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelectStand(side); } }}
   >
-    <polygon points={points} fill={primary} stroke={selectedStand === side ? secondary : "#d9e0cd"} strokeWidth={selectedStand === side ? 5 : 2} />
+    <polygon points={points} fill={draft.standSeatColors[side] ?? primary} stroke={facadeColours[draft.standFacades[side]] ?? "#78817d"} strokeWidth="7" />
+    <polygon points={points} fill="none" stroke={selectedStand === side ? secondary : "#d9e0cd"} strokeWidth={selectedStand === side ? 5 : 2} />
     <path d={side === "north" || side === "south" ? `M${x - 104} ${y - 5}h208 M${x - 102} ${y + 2}h204 M${x - 98} ${y + 9}h196` : `M${x - 5} ${y - 32}v64 M${x + 2} ${y - 29}v58 M${x + 9} ${y - 25}v50`} fill="none" stroke="#dce3d0" strokeOpacity=".62" strokeWidth="2" />
     <text x={x} y={y + 4} textAnchor="middle">{side.toUpperCase()} · {draft.standTiers[side]} TIER</text>
   </g>;
@@ -65,7 +68,7 @@ function StadiumSceneFallback({ club, draft, selectedStand, placementFacility, o
         <linearGradient id="fallback-sky" x2="0" y2="1"><stop stopColor="#91a8a7" /><stop offset="1" stopColor="#d6d4c3" /></linearGradient>
         <linearGradient id="fallback-ground" x2="0" y2="1"><stop stopColor="#6d9e56" /><stop offset=".46" stopColor="#4d8048" /><stop offset="1" stopColor="#32613a" /></linearGradient>
         <linearGradient id="fallback-roof" x2=".2" y2="1"><stop stopColor={secondary} /><stop offset=".42" stopColor="#c7d4b9" /><stop offset="1" stopColor="#819b7a" /></linearGradient>
-        <linearGradient id="fallback-facade" x2="0" y2="1"><stop stopColor={primary} /><stop offset=".52" stopColor="#53675a" /><stop offset="1" stopColor="#344a42" /></linearGradient>
+        <linearGradient id="fallback-facade" x2="0" y2="1"><stop stopColor="#8b8a7f" /><stop offset=".52" stopColor="#58645d" /><stop offset="1" stopColor="#2d3d38" /></linearGradient>
         <pattern id="fallback-seats" width="12" height="8" patternUnits="userSpaceOnUse"><rect width="12" height="8" fill={primary} /><path d="M0 2h12M0 6h12" stroke={secondary} strokeOpacity=".5" strokeWidth="2" /><path d="M6 0v8" stroke="#f1eacb" strokeOpacity=".26" /></pattern>
         <filter id="fallback-shadow" x="-30%" y="-30%" width="160%" height="180%"><feDropShadow dx="0" dy="12" stdDeviation="12" floodColor="#102018" floodOpacity=".42" /></filter>
       </defs>
@@ -73,8 +76,13 @@ function StadiumSceneFallback({ club, draft, selectedStand, placementFacility, o
       <path d="M0 375 170 330 283 389 418 334 602 390 767 327 1000 390v210H0Z" fill="url(#fallback-ground)" />
       <path d="M-30 469 345 285M-18 532 406 324M600 600 1040 387M-80 287 1040 536" fill="none" stroke="#424b48" strokeWidth="32" opacity=".9" />
       <path d="M-30 469 345 285M-18 532 406 324M600 600 1040 387M-80 287 1040 536" fill="none" stroke="#d1c9a8" strokeWidth="2" strokeDasharray="13 13" opacity=".65" />
-      {Array.from({ length: 13 }, (_, index) => <g key={`block-${index}`} opacity=".94"><path d={`M${index * 86 - 24} ${190 + (index % 4) * 15}h52v${30 + index % 3 * 8}h-52z`} fill={index % 2 ? "#a89e8c" : "#8c9388"} stroke="#e2dfd0" strokeWidth="2" /><path d={`M${index * 86 - 16} ${201 + (index % 4) * 15}h8v7h-8zm20 0h8v7h-8zm20 0h8v7h-8z`} fill="#536967" /></g>)}
-      {Array.from({ length: 16 }, (_, index) => <g key={`tree-${index}`}><circle cx={35 + index * 61} cy={436 + Math.sin(index * 2.1) * 20} r="12" fill="#35543c" /><circle cx={33 + index * 61} cy={432 + Math.sin(index * 2.1) * 20} r="8" fill="#739067" /></g>)}
+      <StadiumDistrictBackdrop club={club} site={site} accent={secondary} />
+      {Array.from({ length: site === "Parkland" || site === "Hillside green" ? 20 : 13 }, (_, index) => {
+        const x = 25 + index * 61;
+        const y = 438 + Math.sin(index * 2.1 + club.id.length) * 18;
+        const scale = 0.76 + ((index * 5 + club.id.length) % 5) * 0.09;
+        return <g key={`tree-${index}`}><ellipse cx={x + 2} cy={y + 5} rx={9 * scale} ry={4 * scale} fill="#263b2c" opacity=".38" /><rect x={x - 2 * scale} y={y - 2 * scale} width={4 * scale} height={14 * scale} fill="#614d36" /><circle cx={x} cy={y - 8 * scale} r={12 * scale} fill={index % 2 ? "#477843" : "#71924d"} /><circle cx={x - 4 * scale} cy={y - 13 * scale} r={7.5 * scale} fill="#8caa61" /></g>;
+      })}
       <path d="M127 375 500 176 873 375 500 548Z" fill="#73766c" opacity=".58" />
       <path d="M160 346 500 159 840 346 500 533Z" fill="#d0cbb4" stroke="#f3f0dd" strokeWidth="4" filter="url(#fallback-shadow)" />
       <path d="M180 332 500 506 820 332v34L500 545 180 366Z" fill="url(#fallback-facade)" stroke="#d6d4c4" strokeWidth="2" />
@@ -91,6 +99,7 @@ function StadiumSceneFallback({ club, draft, selectedStand, placementFacility, o
       <path d="M458 187 500 164 542 187" fill="none" stroke={secondary} strokeWidth="5" />
       <g transform="translate(70 428)"><rect width="132" height="70" rx="5" fill="#39443b" stroke="#c7c5b5" strokeWidth="3" /><path d="M10 20h112M10 35h112M10 50h112" stroke="#e0dbc2" strokeWidth="2" strokeDasharray="7 7" />{[20,52,84,112].map((x) => <rect key={x} x={x} y="5" width="12" height="8" rx="2" fill="#dfe4d8" />)}<text x="66" y="64" textAnchor="middle">CAR PARK</text></g>
       <g transform="translate(782 407)"><rect width="126" height="54" rx="3" fill="#79583f" stroke="#e6d9b8" strokeWidth="3" /><path d="M-5 5 63 -20 131 5Z" fill={primary} stroke="#e6d9b8" strokeWidth="2" /><rect x="12" y="20" width="20" height="25" fill="#d2c8a4" /><rect x="46" y="16" width="34" height="29" fill="#5f8177" /><text x="63" y="50" textAnchor="middle">CLUB SHOP</text></g>
+      <StadiumSignageOverlay club={club} draft={draft} primary={primary} accent={secondary} />
       <text x="500" y="579" textAnchor="middle" className="stadium-fallback-caption">{club.stadium.name} · {site} · {draft.capacity.toLocaleString("en-GB")} CAPACITY</text>
     </svg>
     <span className="stadium-fallback-status">{placementFacility && mode !== "match" ? "Click the campus to place this project" : unavailable ? "Click a stand to plan an upgrade · illustrated campus view" : "Preparing 360° view · click a stand to select it"}</span>

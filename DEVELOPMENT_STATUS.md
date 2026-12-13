@@ -1,8 +1,10 @@
 ## 13 December continuation — club-specific stadium identity and districts
 
-Grounds now show readable sponsor advertising around all four pitch sides, with a brighter digital-board treatment when the club has invested in LED boards. Each stand has a large sign facing the pitch as well as an exterior sign; untouched generic stand names are presented as a stadium sponsor stand, Club Legends Stand, Founders' Stand and Supporters' End, while edited names remain intact. Stadium settings now have more recognizable variety: dense terrace housing, a signed station with a covered platform in railway quarters, hotels and taller commercial buildings in market and waterfront districts, and capacity-appropriate hotel or social-club landmarks near suburban grounds.
+Grounds now show readable sponsor advertising around all four pitch sides, with a brighter digital-board treatment when the club has invested in LED boards. Each stand has a large sign facing the pitch as well as an exterior sign; untouched generic stand names are presented as a stadium sponsor stand, Club Legends Stand, Founders' Stand and Supporters' End, while edited names remain intact. Stadium settings now have more recognizable variety: dense terrace housing, a signed station with a covered platform and train in railway quarters, hotels and taller commercial buildings in market and waterfront districts, and capacity-appropriate hotel or social-club landmarks near suburban grounds.
 
-Verification: `pnpm run typecheck` passed. Desktop and mobile visual acceptance of the hosted stadium preview remains to be completed; full stadium-context interaction and performance review remain open.
+The facilities preview and the renderer's no-WebGL fallback now use the same club-specific streets and stand signage. Houses vary in colour, roof, height and windows; local settings add station platforms and trains, hotel/exchange skylines, quay fronts or factory works. Stand seating and exterior material selections are reflected in the preview, and the club and sponsor sign sits on the stadium frontage.
+
+Verification: `pnpm run typecheck` passed after the preview changes. The 1280×720 hosted page review exposed that the facilities screen uses the simplified poster, so this follow-up brings the new details into that view; final deployed desktop and mobile review remains open. Full stadium-context interaction and performance review remain open.
 
 ## 13 December continuation — variable live foul rhythm
 
