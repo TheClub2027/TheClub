@@ -76,10 +76,19 @@ export function addStadiumContext(
     } else {
       const windows = Math.max(2, Math.floor(width / 5.1));
       for (let floor = 0; floor < floors; floor += 1) for (let pane = 0; pane < windows; pane += 1) {
+        // Keep the middle of the ground floor clear for the entrance; the old
+        // layout placed a window directly over the front door on most homes.
+        if ((style === "homes" || style === "shops") && floor === 0 && pane === Math.floor(windows / 2)) continue;
         const wx = x - width * 0.38 + pane * (width * 0.76 / Math.max(1, windows - 1));
         const wy = floor * floorHeight + floorHeight * 0.57;
         box(style === "shops" ? 1.65 : 1.25, style === "shops" ? 1.42 : 1.12, 0.16, wx, wy, z + depth / 2 + 0.1, window, 0.28);
         box(1.55, 0.14, 0.2, wx, wy - 0.66, z + depth / 2 + 0.18, "#c3b9a2", 0.62);
+        if (style === "homes") {
+          for (const side of [-1, 1] as const) {
+            box(0.18, 1.28, 0.22, wx + side * 0.76, wy + 0.02, z + depth / 2 + 0.16, "#e0d1b9", 0.66);
+          }
+          box(1.3, 0.12, 0.24, wx, wy + 0.61, z + depth / 2 + 0.18, "#e0d1b9", 0.66);
+        }
       }
       if (style === "homes") for (let floor = 0; floor < floors; floor += 1) {
         const wy = floor * floorHeight + floorHeight * 0.57;
@@ -88,7 +97,14 @@ export function addStadiumContext(
           box(0.2, 0.14, 1.38, x + side * (width / 2 + 0.17), wy - 0.64, z, "#c3b9a2", 0.62);
         }
       }
-      box(1.7, Math.min(2.6, height * 0.42), 0.24, x, Math.min(1.4, height * 0.3), z + depth / 2 + 0.18, "#564b3e");
+      box(2.05, 2.55, 0.34, x, 1.28, z + depth / 2 + 0.15, style === "homes" ? "#e3d5bc" : "#5a4c3e", 0.76);
+      box(1.48, 2.18, 0.26, x, 1.13, z + depth / 2 + 0.34, style === "homes" ? "#4e4034" : "#564b3e", 0.64);
+      if (style === "homes") {
+        box(1.7, 0.18, 1.32, x, 2.62, z + depth / 2 + 0.72, roof, 0.72);
+        for (const side of [-1, 1] as const) box(0.16, 1.3, 0.16, x + side * 0.74, 1.9, z + depth / 2 + 1.12, "#e2d1b4", 0.68);
+        box(2.4, 0.24, 1.85, x, 0.16, z + depth / 2 + 1.05, "#aaa38f", 0.92);
+        if (floors > 1) box(width + 0.7, 0.22, depth + 0.4, x, floorHeight, z, "#e0d1b9", 0.72);
+      }
       if (style === "shops") {
         box(width + 1.8, 0.52, 2.4, x, floorHeight * 0.84, z + depth / 2 + 0.7, club.colors[0], 0.48);
         box(width * 0.52, 1.05, 0.18, x, floorHeight * 0.62, z + depth / 2 + 0.96, club.colors[1], 0.48);
@@ -161,7 +177,9 @@ export function addStadiumContext(
 
   const addResidentialDistrict = () => {
     const houseColors = ["#b56d50", "#d0b384", "#8c6b55", "#a67f61", "#7a8b72", "#c09a70"];
-    const housesOn = (side: "north" | "south" | "east" | "west", count: number) => {
+    const compactTown = ["Dense terraces", "Railway quarter", "Industrial fringe", "Market streets"].includes(setting);
+    const greenSetting = ["Parkland", "Hillside green"].includes(setting);
+    const housesOn = (side: "north" | "south" | "east" | "west", count: number, row = 0) => {
       const blocked = acquired.has(side);
       if (blocked) return;
       for (let index = 0; index < count; index += 1) {
@@ -169,23 +187,54 @@ export function addStadiumContext(
         let z = 0;
         if (side === "north" || side === "south") {
           x = -siteInnerX * 0.82 + index * (siteInnerX * 1.64 / Math.max(1, count - 1));
-          z = side === "north" ? north - 34 : southRoadZ + 34;
+          z = side === "north" ? north - 34 - row * 50 : southRoadZ + 34 + row * 50;
         } else {
-          x = side === "east" ? east + 38 : west - 38;
-          z = -siteInnerZ * 0.72 + index * (siteInnerZ * 1.44 / Math.max(1, count - 1));
+          x = side === "east" ? east + 38 + row * 38 : west - 38 - row * 38;
+          z = -siteInnerZ * 0.82 + index * (siteInnerZ * 1.64 / Math.max(1, count - 1));
         }
-        const houseWidth = 15.5 + detail(index + side.length) * 0.42;
-        const houseDepth = 13 + detail(index + 4) * 0.34;
-        createBlock(x, z, houseWidth, houseDepth, 1 + ((index + detail(index + 5)) % 2), houseColors[(index + detail(index + 2)) % houseColors.length], roofPalette[(index + detail(index + 3)) % roofPalette.length]);
-        if (index % 2 === 0) addTree(x + houseWidth * 0.68, z + houseDepth * 0.54, 0.58 + (index % 3) * 0.06);
+        // Offset houses between rows so the neighbourhood reads as blocks,
+        // with space for access streets, rather than one long repeated wall.
+        if ((side === "north" || side === "south") && row === 1) x += index % 2 ? 8 : -8;
+        if ((side === "east" || side === "west") && row === 1) z += index % 2 ? 8 : -8;
+        const houseWidth = 15.5 + detail(index + side.length + row * 3) * 0.42;
+        const houseDepth = 13 + detail(index + 4 + row) * 0.34;
+        createBlock(x, z, houseWidth, houseDepth, 1 + ((index + detail(index + 5 + row)) % 2), houseColors[(index + detail(index + 2 + row)) % houseColors.length], roofPalette[(index + detail(index + 3 + row)) % roofPalette.length]);
+        if (index % 2 === 0) addTree(x + houseWidth * 0.72, z + houseDepth * 0.55, 0.62 + (index % 3) * 0.06);
       }
     };
-    housesOn("north", 6);
-    housesOn("south", 5);
-    housesOn("east", 3);
-    housesOn("west", 3);
+    const mainCount = greenSetting ? 5 : compactTown ? 8 : 8;
+    housesOn("north", mainCount);
+    housesOn("south", greenSetting ? 4 : compactTown ? 7 : 7);
+    housesOn("east", greenSetting ? 2 : compactTown ? 5 : 4);
+    housesOn("west", greenSetting ? 2 : compactTown ? 5 : 4);
+    if (!greenSetting) {
+      housesOn("north", compactTown ? 7 : 6, 1);
+      housesOn("south", compactTown ? 6 : 5, 1);
+    }
   };
   addResidentialDistrict();
+
+  // A second set of neighbourhood streets ties the rows of homes into the
+  // perimeter roads. The town grid stays beyond the stadium footprint and
+  // respects parcels already acquired by the club.
+  if (!["Parkland", "Hillside green"].includes(setting)) {
+    const backNorthZ = north - 60;
+    const backSouthZ = southRoadZ + 60;
+    street(avenueWidth + 28, 8, 0, backNorthZ, "#4b4d47");
+    street(avenueWidth + 28, 8, 0, backSouthZ, "#4b4d47");
+    pavement(avenueWidth + 28, 2, 0, backNorthZ - 5.2);
+    pavement(avenueWidth + 28, 2, 0, backSouthZ + 5.2);
+    const sideStreetX = siteInnerX + 205;
+    const streetLength = backSouthZ - backNorthZ;
+    for (const side of [-1, 1] as const) {
+      street(8, streetLength, side * sideStreetX, (backNorthZ + backSouthZ) / 2, "#4b4d47");
+      pavement(2, streetLength, side * (sideStreetX + 5), (backNorthZ + backSouthZ) / 2);
+      for (let marking = 0; marking < 6; marking += 1) {
+        const z = backNorthZ + 8 + marking * ((streetLength - 16) / 5);
+        box(0.18, 0.028, 5.4, side * sideStreetX, 0.055, z, "#d7d1bb", 0.9);
+      }
+    }
+  }
 
   // Simple pole-and-arm streetlights provide scale cues without overpowering
   // the club's own floodlights or stadium silhouette.
