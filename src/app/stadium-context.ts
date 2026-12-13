@@ -202,14 +202,23 @@ export function addStadiumContext(
         if (index % 2 === 0) addTree(x + houseWidth * 0.72, z + houseDepth * 0.55, 0.62 + (index % 3) * 0.06);
       }
     };
-    const mainCount = greenSetting ? 5 : compactTown ? 8 : 8;
+    const mainCount = greenSetting ? 5 : 8;
     housesOn("north", mainCount);
-    housesOn("south", greenSetting ? 4 : compactTown ? 7 : 7);
+    housesOn("south", greenSetting ? 4 : 7);
     housesOn("east", greenSetting ? 2 : compactTown ? 5 : 4);
     housesOn("west", greenSetting ? 2 : compactTown ? 5 : 4);
-    if (!greenSetting) {
+    if (greenSetting) {
+      // Parkland means a village edge rather than an empty field. Keep the
+      // housing loose, with another small row of homes beyond the local lane.
+      housesOn("north", 4, 1);
+      housesOn("south", 4, 1);
+      housesOn("east", 2, 1);
+      housesOn("west", 2, 1);
+    } else {
       housesOn("north", compactTown ? 7 : 6, 1);
       housesOn("south", compactTown ? 6 : 5, 1);
+      housesOn("east", compactTown ? 4 : 2, 1);
+      housesOn("west", compactTown ? 4 : 2, 1);
     }
   };
   addResidentialDistrict();
@@ -217,22 +226,34 @@ export function addStadiumContext(
   // A second set of neighbourhood streets ties the rows of homes into the
   // perimeter roads. The town grid stays beyond the stadium footprint and
   // respects parcels already acquired by the club.
-  if (!["Parkland", "Hillside green"].includes(setting)) {
+  {
+    const greenSetting = ["Parkland", "Hillside green"].includes(setting);
     const backNorthZ = north - 60;
     const backSouthZ = southRoadZ + 60;
-    street(avenueWidth + 28, 8, 0, backNorthZ, "#4b4d47");
-    street(avenueWidth + 28, 8, 0, backSouthZ, "#4b4d47");
-    pavement(avenueWidth + 28, 2, 0, backNorthZ - 5.2);
-    pavement(avenueWidth + 28, 2, 0, backSouthZ + 5.2);
-    const sideStreetX = siteInnerX + 205;
+    const localRoad = greenSetting ? "#5c5a50" : "#4b4d47";
+    const localRoadWidth = greenSetting ? 6.5 : 8;
+    street(avenueWidth + 28, localRoadWidth, 0, backNorthZ, localRoad);
+    street(avenueWidth + 28, localRoadWidth, 0, backSouthZ, localRoad);
+    pavement(avenueWidth + 28, greenSetting ? 1.5 : 2, 0, backNorthZ - 5.2);
+    pavement(avenueWidth + 28, greenSetting ? 1.5 : 2, 0, backSouthZ + 5.2);
+    const sideStreetX = siteInnerX + 220;
     const streetLength = backSouthZ - backNorthZ;
     for (const side of [-1, 1] as const) {
-      street(8, streetLength, side * sideStreetX, (backNorthZ + backSouthZ) / 2, "#4b4d47");
-      pavement(2, streetLength, side * (sideStreetX + 5), (backNorthZ + backSouthZ) / 2);
-      for (let marking = 0; marking < 6; marking += 1) {
-        const z = backNorthZ + 8 + marking * ((streetLength - 16) / 5);
+      street(localRoadWidth, streetLength, side * sideStreetX, (backNorthZ + backSouthZ) / 2, localRoad);
+      pavement(greenSetting ? 1.5 : 2, streetLength, side * (sideStreetX + 5), (backNorthZ + backSouthZ) / 2);
+      for (let marking = 0; marking < (greenSetting ? 3 : 6); marking += 1) {
+        const markingCount = greenSetting ? 3 : 6;
+        const z = backNorthZ + 8 + marking * ((streetLength - 16) / (markingCount - 1));
         box(0.18, 0.028, 5.4, side * sideStreetX, 0.055, z, "#d7d1bb", 0.9);
       }
+    }
+    // Trees and occasional road lamps give the residential lanes a human
+    // scale, and make the newly added streets visible from the aerial view.
+    const vergeTrees = greenSetting ? 9 : 7;
+    for (let tree = 0; tree < vergeTrees; tree += 1) {
+      const x = -avenueWidth * 0.42 + tree * (avenueWidth * 0.84 / Math.max(1, vergeTrees - 1));
+      addTree(x, backNorthZ + 9, greenSetting ? 0.9 : 0.82);
+      addTree(-x, backSouthZ - 9, greenSetting ? 0.9 : 0.82);
     }
   }
 
