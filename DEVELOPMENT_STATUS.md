@@ -10,6 +10,12 @@ Generated live play now allows a nearby defender to win a clean tackle during a 
 
 Verification: tactical chance regression, the fixed-step match movement suite, `pnpm typecheck`, isolated production build, and the saved half-time match/save-load regression passed. The career seed used by the long regression contained no carry actions, so that run did not observe the tackle branch firing. A seeded end-to-end challenge example, broader match realism calibration and hosted desktop/mobile acceptance remain open.
 
+## 13 December continuation — rendered carry challenges
+
+The live renderer now sends the named defender toward the challenge point during a successful tackle sequence and lets that defender step through the shared defensive-line constraint. At contact the ball is controlled at the defender's feet, then remains with them through the following counter-carry.
+
+Verification: the focused fixed-step movement suite passed (**18 passed, 0 failed**), including a full challenged-carry, possession change and counter-carry handoff with the ball on the defender's feet. `pnpm typecheck` and isolated production `pnpm build` passed. A generated seeded career action still needs to demonstrate the tackle branch; broader match calibration and hosted desktop/mobile review remain open.
+
 # The Club — Development Status
 ## 13 December continuation — player links and desktop/mobile readability
 

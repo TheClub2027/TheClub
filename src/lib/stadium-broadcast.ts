@@ -312,6 +312,15 @@ export function getBroadcastPlayerMotion(
       x: source.x + (target.x - source.x) * arriving,
       z: source.z + (target.z - source.z) * arriving,
     };
+  } else if (!hasBall && action.type === "carry" && player.id === action.targetPlayerId && player.clubId !== action.clubId) {
+    // A successful tackle sequence names the defender who closes down the
+    // carrier. Let that player leave the block and arrive at the challenge
+    // point before the following counter-carry takes over possession.
+    const closing = smoothstep(progress, 0.06, 0.86);
+    desired = {
+      x: base.x + (target.x - base.x) * closing,
+      z: base.z + (target.z - base.z) * closing,
+    };
   } else if (player.position === "GK") {
     const ownGoalSide = player.attacksRight ? -1 : 1;
     const ownGoalBounds = ownGoalSide < 0 ? [-48.5, -38] as const : [38, 48.5] as const;

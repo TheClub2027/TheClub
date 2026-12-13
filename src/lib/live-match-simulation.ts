@@ -294,7 +294,8 @@ export function stepLiveSimulation(
     const lineX = defensiveLineX.get(player.id);
     const lineOffset = pressingRoles.get(player.id) === "primary" ? clamp(target.x - (lineX ?? target.x), -1.5, 1.5) : 0;
     const isInterceptionTarget = action?.type === "pass" && action.targetPlayerId === player.id && player.clubId !== action.clubId;
-    const movementTarget = lineX === undefined || isInterceptionTarget ? target : { ...target, x: lineX + lineOffset };
+    const isNamedTackleTarget = action?.type === "carry" && action.targetPlayerId === player.id && player.clubId !== action.clubId;
+    const movementTarget = lineX === undefined || isInterceptionTarget || isNamedTackleTarget ? target : { ...target, x: lineX + lineOffset };
     const desired = cappedVelocity(movementTarget.x - current.x, movementTarget.z - current.z, 3.6, playerTopSpeed(player, current.energy));
     const acceleration = 20 * dt * (0.82 + clamp(current.energy, 0, 100) / 555);
     const vx = approachVelocity(current.vx, desired.x, acceleration);
@@ -500,6 +501,24 @@ export function stepLiveSimulation(
         possessionPlayerId = receiver.id;
         possessionClubId = receiver.clubId;
       }
+    }
+  }
+
+  // The defending player named on a challenged carry takes control when they
+  // reach the duel. This makes the clean-tackle action itself transfer the
+  // ball at contact; the next saved counter-carry then starts at that touch.
+  if (action?.type === "carry" && action.targetPlayerId && progress >= 0.92) {
+    const tackler = nextPlayers[action.targetPlayerId];
+    const tacklerSource = players.find((player) => player.id === action.targetPlayerId);
+    if (tackler && tacklerSource && tacklerSource.clubId !== action.clubId) {
+      ballTarget = {
+        x: tackler.x + (tacklerSource.attacksRight ? 0.28 : -0.28),
+        z: tackler.z,
+      };
+      ballHeight = 0.34;
+      ballMaxSpeed = Math.min(ballMaxSpeed, 2.2);
+      possessionPlayerId = tackler.id;
+      possessionClubId = tackler.clubId;
     }
   }
 
