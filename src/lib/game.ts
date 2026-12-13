@@ -9089,6 +9089,15 @@ function samplePoisson(lambda: number, random: () => number) {
   return count - 1;
 }
 
+/** Sample a team's fouls for one live passage from a 12.5-per-90 baseline. */
+export function sampleLiveMatchFoulCount(random: () => number, minutes: number, pressingIntensity: number, averageTackling: number) {
+  const duration = Math.max(0, Math.min(90, minutes));
+  const press = Math.max(0, Math.min(100, pressingIntensity));
+  const tackling = Math.max(0, Math.min(100, averageTackling));
+  const foulsPer90 = Math.max(8.5, Math.min(16.5, 12.5 + (press - 50) * 0.035 + (50 - tackling) * 0.012));
+  return samplePoisson(foulsPer90 * duration / 90, random);
+}
+
 function playersOnPitch(career: Career, clubId: string, minute: number, plan: MatchdayManagementPlan) {
   const dismissed = new Set(career.activeMatch?.events.filter((event) => event.type === "red-card" && event.clubId === clubId && event.playerId).map((event) => event.playerId) ?? []);
   const players = new Map(fixtureXI(career, clubId).filter((player) => !dismissed.has(player.id)).map((player) => [player.id, player]));
@@ -9884,18 +9893,28 @@ export function advanceManagedMatch(career: Career) {
     // the incident that earned it, with the correct player taking the kick.
     const foulCandidates = defendingPlayers.filter((player) => player.position === "DEF" || player.position === "MID");
     const fouledCandidates = players.filter((player) => player.position !== "GK");
-    const foulCount = 1 + (random() < 0.45 ? 1 : 0);
+    const defendingTactics = isAIControlledClub(next, defendingClub.id) ? defendingClub.aiTactics : next;
+    const averageTackling = foulCandidates.length
+      ? foulCandidates.reduce((total, player) => total + (player.attributes?.tackling ?? player.overall), 0) / foulCandidates.length
+      : 50;
+    // Keep the established seeded stream for tackles, shots and passes stable
+    // while discipline gets its own deterministic event stream.
+    const compatibilityFoulDrawCount = 1 + (random() < 0.45 ? 1 : 0);
+    for (let draw = 0; draw < compatibilityFoulDrawCount * 6; draw += 1) random();
+    const foulRandom = randomFrom(stableSeed(`${state.seed}:${fixture.id}:foul-events:${club.id}:${from}-${to}`));
+    const restartRandom = randomFrom(stableSeed(`${state.seed}:${fixture.id}:restart-events:${club.id}:${from}-${to}`));
+    const foulCount = sampleLiveMatchFoulCount(foulRandom, actionWindow.to - actionWindow.from, defendingTactics?.pressingIntensity ?? 55, averageTackling);
     const foulIncidents: MatchEvent[] = [];
     for (let index = 0; index < foulCount; index += 1) {
       // Keep the match's random stream stable while placing the incident at
       // the likely next ball-side duel. Select nearby players from each
       // formation instead of attaching a random defender to an unrelated
       // attacker somewhere across the pitch.
-      const offenderChoice = random();
-      const fouledChoice = random();
-      const minuteChoice = random();
-      const progressChoice = random();
-      const laneChoice = random();
+      const offenderChoice = foulRandom();
+      const fouledChoice = foulRandom();
+      const minuteChoice = foulRandom();
+      const progressChoice = foulRandom();
+      const laneChoice = foulRandom();
       const anticipatedBall = {
         x: Math.max(4, Math.min(96, ballX + direction * (5 + progressChoice * 24))),
         y: Math.max(4, Math.min(60, ballY + (laneChoice - 0.5) * 18)),
@@ -9922,7 +9941,7 @@ export function advanceManagedMatch(career: Career) {
       foulIncidents.push(incident);
       events.push(incident);
       const bookedEarlier = [...state.events, ...events].some((event) => event.type === "yellow-card" && event.playerId === offender.id);
-      const cardRoll = random();
+      const cardRoll = foulRandom();
       const cardType = bookedEarlier
         ? cardRoll < 0.045 ? "red-card" : cardRoll < 0.05 ? "red-card" : null
         : cardRoll < 0.15 ? "yellow-card" : cardRoll < 0.155 ? "red-card" : null;
@@ -9947,38 +9966,42 @@ export function advanceManagedMatch(career: Career) {
     // A corner comes from a missed attacking effort that is turned behind,
     // while fouls always award a free kick. Keep the scoreboard count tied to
     // the actual restart shown in the broadcast instead of inventing corners.
-    const corners = foulIncidents.length === 0 && hasShot && goals === 0 && random() < 0.18 ? 1 : 0;
+    const corners = foulIncidents.length === 0 && hasShot && goals === 0 && restartRandom() < 0.18 ? 1 : 0;
     const restartType: "corner" | "free-kick" | "throw-in" | null = foulIncidents.length
       ? "free-kick"
       : corners > 0 ? "corner"
-        : random() > 0.94 ? "throw-in" : null;
+        : restartRandom() > 0.94 ? "throw-in" : null;
     const setPiecePlan = getSetPiecePlan(next, club.id);
     const restartDuty: SetPieceDuty | null = restartType === "corner"
-      ? random() < 0.5 ? "leftCorner" : "rightCorner"
+      ? restartRandom() < 0.5 ? "leftCorner" : "rightCorner"
       : restartType === "throw-in" ? "throwIn" : restartType === "free-kick" ? "freeKick" : null;
     const dutyAssignment = restartDuty ? setPiecePlan.duties[restartDuty] : undefined;
     const restartTaker = [dutyAssignment?.primaryId, ...(dutyAssignment?.fallbackIds ?? [])]
       .map((id) => players.find((player) => player.id === id))
       .find((player): player is Player => Boolean(player))
       ?? players.find((player) => player.position !== "GK");
-    const awardedFoul = restartType === "free-kick" ? foulIncidents[Math.floor(random() * Math.max(1, foulIncidents.length))] : undefined;
+    const awardedFoul = restartType === "free-kick" ? foulIncidents[Math.floor(restartRandom() * Math.max(1, foulIncidents.length))] : undefined;
     const restartMinute = awardedFoul?.minute ?? actionWindow.from + 1;
-    const cornerY = random() < 0.5 ? 1 : 63;
+    const cornerY = restartRandom() < 0.5 ? 1 : 63;
     const restartSource = restartType === "corner"
       ? { x: direction > 0 ? 99 : 1, y: cornerY }
       : restartType === "throw-in"
-        ? { x: direction > 0 ? 62 + random() * 26 : 38 - random() * 26, y: cornerY }
+        ? { x: direction > 0 ? 62 + restartRandom() * 26 : 38 - restartRandom() * 26, y: cornerY }
         : { x: awardedFoul?.x ?? 50, y: awardedFoul ? Math.round((awardedFoul.y ?? 50) * 64 / 100) : 32 };
     const restartTarget = restartType === "corner"
-      ? { x: direction > 0 ? 89 : 11, y: 27 + random() * 10 }
+      ? { x: direction > 0 ? 89 : 11, y: 27 + restartRandom() * 10 }
       : restartType === "throw-in"
-        ? { x: Math.max(3, Math.min(97, restartSource.x + direction * (4 + random() * 8))), y: cornerY < 32 ? 5 + random() * 5 : 54 + random() * 5 }
-        : { x: Math.max(3, Math.min(97, restartSource.x + direction * (5 + random() * 12))), y: 24 + random() * 16 };
+        ? { x: Math.max(3, Math.min(97, restartSource.x + direction * (4 + restartRandom() * 8))), y: cornerY < 32 ? 5 + restartRandom() * 5 : 54 + restartRandom() * 5 }
+        : { x: Math.max(3, Math.min(97, restartSource.x + direction * (5 + restartRandom() * 12))), y: 24 + restartRandom() * 16 };
     const namedCornerTarget = restartType === "corner" ? players.find((player) => player.id === setPiecePlan.cornerTargetId) : undefined;
     const restartTargetCandidates = players.filter((player) => player.id !== restartTaker?.id && player.position !== "GK");
     const restartTargetPlayer = namedCornerTarget && namedCornerTarget.id !== restartTaker?.id
       ? namedCornerTarget
-      : restartTargetCandidates[Math.floor(random() * Math.max(1, restartTargetCandidates.length))];
+      : restartTargetCandidates[Math.floor(restartRandom() * Math.max(1, restartTargetCandidates.length))];
+    // Historically the forced free-kick path consumed five restart draws
+    // before the possession-length roll. Retain that budget so live actions
+    // other than discipline keep their established seeded behavior.
+    for (let draw = 0; draw < 5; draw += 1) random();
     if (restartTaker && restartType) {
       const description = restartType === "corner"
         ? `${restartTaker.name} swings in a corner; ${restartTargetPlayer?.name ?? "the attack"} attacks the box.`

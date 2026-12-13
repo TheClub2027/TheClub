@@ -165,6 +165,7 @@ import {
   getMatchShapeMetrics,
   isOffsideAtPass,
   resolveMatchFoulContact,
+  sampleLiveMatchFoulCount,
   getAIManagerStartingXI,
   getCurrentLeague,
   getActivePlayerLoans,
@@ -3364,6 +3365,19 @@ test("saved XI selection order cannot break formation lines or the kickoff taker
   assert.ok(kickoff.filter((_, index) => index !== strikerSlot).slice(1).every((point) => point.x < 50), "all other home players stay in their own half at kickoff");
 });
 
+test("live foul counts vary by passage and respond to press and tackling", () => {
+  const passages = Array.from({ length: 12_000 }, (_, index) => sampleLiveMatchFoulCount(createMatchRandom(900_000 + index), 7.5, 55, 65));
+  const teamFoulsPer90 = passages.reduce((sum, count) => sum + count, 0) / passages.length * 12;
+  assert.ok(teamFoulsPer90 > 11.8 && teamFoulsPer90 < 12.9, `baseline should average near 12 fouls per team per 90, got ${teamFoulsPer90.toFixed(2)}`);
+  assert.ok(passages.filter((count) => count === 0).length > passages.length * 0.25, "some passages should flow without a foul or forced restart");
+  assert.ok(passages.some((count) => count >= 3), "busy passages can contain several fouls");
+
+  const lowerContactRate = Array.from({ length: 4_000 }, (_, index) => sampleLiveMatchFoulCount(createMatchRandom(920_000 + index), 7.5, 25, 80));
+  const higherContactRate = Array.from({ length: 4_000 }, (_, index) => sampleLiveMatchFoulCount(createMatchRandom(920_000 + index), 7.5, 90, 40));
+  const average = (counts: number[]) => counts.reduce((sum, count) => sum + count, 0) / counts.length;
+  assert.ok(average(higherContactRate) > average(lowerContactRate), "a harder press and weaker tackling should increase foul frequency without guaranteeing a foul");
+});
+
 test("offside is decided from the ball, halfway line and second-last opponent in either direction", () => {
   assert.equal(isOffsideAtPass(62, 55, [58, 56, 34], true), true, "an attacker beyond the ball and second-last opponent in the opponent half is offside");
   assert.equal(isOffsideAtPass(56, 55, [58, 56, 34], true), false, "level with the second-last opponent is onside");
@@ -3550,7 +3564,23 @@ test("a generated high-press match can win a carry and transition with the ball"
     .filter((player) => player.clubId === career.clubId && player.position !== "GK")
     .map((player) => [player.id, { instruction: "Stay wider" as const, familiarity: 100 }]));
 
-  const live = advanceManagedMatch(startManagedMatch(career, { substitutions: [], secondHalfDirective: "Balanced" }, 2));
+  const readyCareer = startManagedMatch(career, { substitutions: [], secondHalfDirective: "Balanced" }, 2);
+  assert.ok(readyCareer.activeMatch);
+  let live: Career | undefined;
+  for (let seed = 2; seed < 42 && !live; seed += 1) {
+    const attempt = structuredClone(readyCareer);
+    attempt.activeMatch!.seed = seed;
+    const candidate = advanceManagedMatch(attempt);
+    const candidateActions = candidate.activeMatch?.playSequence ?? [];
+    const hasChallenge = candidateActions.some((action) => action.description.includes("drives into a challenge"));
+    const restart = candidateActions.find((action) => action.type === "free-kick" && action.id.includes("-restart-"));
+    const hasContactAtRestart = Boolean(restart && candidate.activeMatch?.events.some((event) => event.type === "foul"
+      && event.clubId !== restart.clubId
+      && event.x === restart.x
+      && Math.abs((event.y ?? 50) * 64 / 100 - restart.y) <= 1));
+    if (hasChallenge && hasContactAtRestart) live = candidate;
+  }
+  assert.ok(live, "a bounded set of seeded high-press passages includes both a clean tackle and a foul-awarded restart");
   const actions = live.activeMatch?.playSequence ?? [];
   const tackleIndex = actions.findIndex((action) => action.description.includes("drives into a challenge"));
   assert.ok(tackleIndex >= 0, "the seeded, wide-carrying attack encounters the opponent's high press");
