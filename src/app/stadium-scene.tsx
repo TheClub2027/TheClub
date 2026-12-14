@@ -23,7 +23,8 @@ type ViewPreset = "Aerial" | "Campus" | "Broadcast" | "Pitch" | "Matchday";
 
 const CAMERA: Record<ViewPreset, [number, number, number]> = {
   Aerial: [148, 166, 148],
-  Campus: [325, 410, 325],
+  // Pull the campus camera in so neighborhood, signage and small venue details read clearly.
+  Campus: [245, 292, 245],
   Broadcast: [190, 135, 190],
   Pitch: [140, 65, 140],
   // The broadcast frame is calculated from the saved stadium dimensions below.
@@ -1762,16 +1763,16 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         namePlaque.rotation.y = side === "east" ? -Math.PI / 2 : Math.PI / 2;
         group.add(namePlaque);
       }
-      const exteriorSignWidth = Math.min(span * 0.6, 62);
-      const exteriorSignY = Math.max(6.2, Math.min(10.5, facadeHeight - 1.5));
+      const exteriorSignWidth = Math.min(span * 0.76, 78);
+      const exteriorSignY = Math.max(7.2, Math.min(12, facadeHeight - 1.5));
       if (longSide) {
-        addBox(exteriorSignWidth + 2.2, 3.6, 0.82, 0, exteriorSignY, sign * (facadeRadius + 2.5), "#0b1820", scene, 0.34);
-        addBox(exteriorSignWidth + 1.7, 0.18, 0.88, 0, exteriorSignY + 1.72, sign * (facadeRadius + 2.55), club.colors[1], scene, 0.34);
-        addLabel(standName.toUpperCase(), 0, exteriorSignY, sign * (facadeRadius + 2.94), exteriorSignWidth, 2.75, club.colors[0], faceRotation);
+        addBox(exteriorSignWidth + 2.8, 4.7, 0.96, 0, exteriorSignY, sign * (facadeRadius + 2.5), "#0b1820", scene, 0.34);
+        addBox(exteriorSignWidth + 2.1, 0.24, 1.02, 0, exteriorSignY + 2.25, sign * (facadeRadius + 2.55), club.colors[1], scene, 0.34);
+        addLabel(standName.toUpperCase(), 0, exteriorSignY, sign * (facadeRadius + 3.02), exteriorSignWidth, 3.85, club.colors[0], faceRotation);
       } else {
-        addBox(0.82, 3.6, exteriorSignWidth + 2.2, sign * (facadeRadius + 2.5), exteriorSignY, 0, "#0b1820", scene, 0.34);
-        addBox(0.88, 0.18, exteriorSignWidth + 1.7, sign * (facadeRadius + 2.55), exteriorSignY + 1.72, 0, club.colors[1], scene, 0.34);
-        addLabel(standName.toUpperCase(), sign * (facadeRadius + 2.94), exteriorSignY, 0, exteriorSignWidth, 2.75, club.colors[0], faceRotation);
+        addBox(0.96, 4.7, exteriorSignWidth + 2.8, sign * (facadeRadius + 2.5), exteriorSignY, 0, "#0b1820", scene, 0.34);
+        addBox(1.02, 0.24, exteriorSignWidth + 2.1, sign * (facadeRadius + 2.55), exteriorSignY + 2.25, 0, club.colors[1], scene, 0.34);
+        addLabel(standName.toUpperCase(), sign * (facadeRadius + 3.02), exteriorSignY, 0, exteriorSignWidth, 3.85, club.colors[0], faceRotation);
       }
       // Put the name on a pitch-facing fascia as well as the exterior plaque.
       // This keeps the stand identity visible in aerial and broadcast views,
