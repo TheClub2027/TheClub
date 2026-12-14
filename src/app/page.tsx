@@ -2387,7 +2387,7 @@ function StartingXISelector({ career, setCareer }: { career: Career; setCareer: 
       const label = `${position}${slots.filter((slot) => slot === position).length > 1 ? ` ${number}` : ""}`;
       return <label className="starting-xi-slot" key={`${position}-${index}`}>
         <span className={`player-position position-${position.toLowerCase()}`}>{position}</span>
-        <span className="starting-xi-slot-detail"><strong>{label}</strong><small>{player ? `${player.overall} OVR · ${player.role ?? position}` : "Select a player"}</small>{player && <span className={`starting-xi-fit ${positionalAssessment?.mismatchSeverity ? "is-mismatch" : ""}`} title="Positional suitability affects team performance, not the player's OVR">{positionalAssessment?.mismatchSeverity ? `Natural ${player.position} · fit ${positionalAssessment.fit}%` : "Natural position · fit 100%"}</span>}</span>
+        <span className="starting-xi-slot-detail"><strong>{label}</strong><small>{player ? `${player.overall} OVR · ${player.role ?? position}` : "Select a player"}</small>{player && <span className={`starting-xi-fit ${positionalAssessment?.mismatchSeverity ? "is-mismatch" : ""}`} title="Positional suitability affects team performance, not the player's OVR">{positionalAssessment?.detailedPosition ? `${positionalAssessment.detailedPosition} · ${positionalAssessment.fit}% fit` : positionalAssessment?.mismatchSeverity ? `Natural ${player.position} · fit ${positionalAssessment.fit}%` : "Natural position · fit 100%"}</span>}</span>
         <select aria-label={`${label} starting player`} value={playerId} onChange={(event) => { if (event.target.value) setCareer(setPlayerInLineupSlot(career, index, event.target.value)); }}>
           <option value="">Choose player…</option>
           {squad.map((option) => {
@@ -2671,8 +2671,8 @@ function Tactics({ career, setCareer, isMatchday, onPlayerProfile }: { career: C
   const phasePlan = career.tacticalPhasePlan ? normalizeTacticalPhasePlan(career.tacticalPhasePlan) : tacticalPhasePlanForStyle(career.style);
   const shapeReadiness = getMatchShapeReadiness(career, career.clubId, 0);
   const updatePhasePlan = <K extends keyof TacticalPhasePlan>(key: K, value: TacticalPhasePlan[K]) => setCareer({ ...career, tacticalPhasePlan: { ...phasePlan, [key]: value }, tacticalFamiliarity: Math.max(0, (career.tacticalFamiliarity ?? 55) - 1), activeTacticalSystemId: null });
-  const tacticalZoneAt = (x: number, y: number) => {
-    if (y >= 570) return "GK" as const;
+  const tacticalZoneAt = (x: number, y: number, naturalPosition: Position) => {
+    if (naturalPosition === "GK") return "GK" as const;
     if (y >= 425) return x < 145 ? "DL" as const : x > 295 ? "DR" as const : "DC" as const;
     if (y >= 300) return x < 110 ? "LW" as const : x > 330 ? "RW" as const : y >= 375 ? "CDM" as const : y < 335 ? "CAM" as const : "CM" as const;
     if (y < 205) return x < 145 ? "LW" as const : x > 295 ? "RW" as const : "ST" as const;
@@ -2682,14 +2682,15 @@ function Tactics({ career, setCareer, isMatchday, onPlayerProfile }: { career: C
   const movePlayer = (playerId: string, x: number, y: number) => {
     const point = boundedPitchPoint(x, y);
     const key = phase + "|" + playerId;
-    const zone = tacticalZoneAt(point.x, point.y);
-    setCareer({ ...career, playerPositions: { ...(career.playerPositions ?? {}), [key]: point }, tacticalPositionAssignments: { ...(career.tacticalPositionAssignments ?? {}), [playerId]: zone }, activeTacticalSystemId: null });
     const player = career.players.find((item) => item.id === playerId);
+    const zone = tacticalZoneAt(point.x, point.y, player?.position ?? "MID");
+    setCareer({ ...career, playerPositions: { ...(career.playerPositions ?? {}), [key]: point }, tacticalPositionAssignments: { ...(career.tacticalPositionAssignments ?? {}), [playerId]: zone }, activeTacticalSystemId: null });
     setPitchZoneNotice(player ? `${player.name} · ${zone} · ${getPlayerDetailedPositions(player).find((item) => item.position === zone)?.proficiency ?? 18}% positional fit` : `${zone} zone selected`);
   };
   const finishPlayerDrag = (event: ReactPointerEvent<SVGSVGElement>) => {
     if (!dragging) return;
     const draggedId = dragging;
+    const draggedPlayer = career.players.find((player) => player.id === draggedId);
     const rawRelease = pitchPoint(event) ?? dragPoint ?? dragOriginRef.current ?? { x: 220, y: 310 };
     const release = boundedPitchPoint(rawRelease.x, rawRelease.y);
     const origin = dragOriginRef.current ?? release;
@@ -2702,11 +2703,13 @@ function Tactics({ career, setCareer, isMatchday, onPlayerProfile }: { career: C
       const swapped = setPlayerInLineupSlot(career, targetSlotIndex, draggedId);
       if (swapped !== career) {
         const nextPositions = { ...(career.playerPositions ?? {}), [`${phase}|${draggedId}`]: release, [`${phase}|${targetId}`]: boundedPitchPoint(origin.x, origin.y) };
-        const nextZones = { ...(career.tacticalPositionAssignments ?? {}), [draggedId]: tacticalZoneAt(release.x, release.y), [targetId]: tacticalZoneAt(origin.x, origin.y) };
+        const targetPlayer = career.players.find((player) => player.id === targetId);
+        const draggedZone = tacticalZoneAt(release.x, release.y, draggedPlayer?.position ?? "MID");
+        const targetZone = tacticalZoneAt(origin.x, origin.y, targetPlayer?.position ?? "MID");
+        const nextZones = { ...(career.tacticalPositionAssignments ?? {}), [draggedId]: draggedZone, [targetId]: targetZone };
         setCareer({ ...swapped, playerPositions: nextPositions, tacticalPositionAssignments: nextZones, activeTacticalSystemId: null });
-        const movedPlayer = career.players.find((player) => player.id === draggedId);
-        const fit = movedPlayer ? getPlayerDetailedPositions(movedPlayer).find((item) => item.position === tacticalZoneAt(release.x, release.y))?.proficiency ?? 18 : 18;
-        setPitchZoneNotice(`${movedPlayer?.name ?? "Player"} swapped into ${tacticalZoneAt(release.x, release.y)} · ${fit}% positional fit`);
+        const fit = draggedPlayer ? getPlayerDetailedPositions(draggedPlayer).find((item) => item.position === draggedZone)?.proficiency ?? 18 : 18;
+        setPitchZoneNotice(`${draggedPlayer?.name ?? "Player"} swapped into ${draggedZone} · ${fit}% fit`);
       } else {
         movePlayer(draggedId, release.x, release.y);
       }
@@ -2860,13 +2863,17 @@ function Tactics({ career, setCareer, isMatchday, onPlayerProfile }: { career: C
             if (!player) return null;
             const point = dragging === player.id && dragPoint ? dragPoint : defaultPoint(slot);
             const shortName = (player.name.split(" ").at(-1) ?? player.name).slice(0, 12);
-            const role = career.tacticalPositionAssignments?.[player.id] ?? slot.position;
+            const draggingThisPlayer = dragging === player.id && dragPoint;
+            const role = draggingThisPlayer ? tacticalZoneAt(point.x, point.y, player.position) : career.tacticalPositionAssignments?.[player.id] ?? slot.position;
+            const positionalFit = draggingThisPlayer
+              ? getPlayerDetailedPositions(player).find((item) => item.position === role)?.proficiency ?? 18
+              : undefined;
             return <g key={player.id} className={"pitch-player" + (dragging === player.id ? " pitch-player-dragging" : "")} transform={"translate(" + point.x + " " + point.y + ")"} tabIndex={0} role="button" aria-label={player.name + ", " + role + ". Drag to reposition and change zone."} onPointerDown={(event) => { event.stopPropagation(); dragOriginRef.current = defaultPoint(slot); setDragPoint(defaultPoint(slot)); setDragging(player.id); pitchRef.current?.setPointerCapture(event.pointerId); }} onKeyDown={(event) => { const shift = event.shiftKey ? 20 : 8; if (event.key === "ArrowLeft") { event.preventDefault(); movePlayer(player.id, point.x - shift, point.y); } else if (event.key === "ArrowRight") { event.preventDefault(); movePlayer(player.id, point.x + shift, point.y); } else if (event.key === "ArrowUp") { event.preventDefault(); movePlayer(player.id, point.x, point.y - shift); } else if (event.key === "ArrowDown") { event.preventDefault(); movePlayer(player.id, point.x, point.y + shift); } }}>
-              <circle r="21" fill="#07111a" opacity=".82" cy="3" /><circle r="19" fill={career.kit.home} stroke="#f8f8ee" strokeWidth="2.5" /><circle r="15" fill="none" stroke="#08151a" strokeOpacity=".85" strokeWidth="1.5" /><text y="4" textAnchor="middle" fill="#fffdf4" stroke="#07111a" strokeWidth=".6" paintOrder="stroke" fontSize="11" fontWeight="900">{player.overall}</text><rect x="-36" y="24" width="72" height="18" rx="5" fill="#07131c" stroke="#d6e4e8" strokeWidth=".8" /><text y="36" textAnchor="middle" fill="#fffdf4" fontSize="9" fontWeight="800">{shortName}</text><rect x="-29" y="44" width="58" height="13" rx="4" fill="#102329" stroke="#4d7c79" strokeWidth=".6" /><text y="53" textAnchor="middle" fill="#d9f2e8" fontSize="7" fontWeight="800" letterSpacing=".3">{role}</text>
+              <circle r="21" fill="#07111a" opacity=".82" cy="3" /><circle r="19" fill={career.kit.home} stroke="#f8f8ee" strokeWidth="2.5" /><circle r="15" fill="none" stroke="#08151a" strokeOpacity=".85" strokeWidth="1.5" /><text y="4" textAnchor="middle" fill="#fffdf4" stroke="#07111a" strokeWidth=".6" paintOrder="stroke" fontSize="11" fontWeight="900">{player.overall}</text><rect x="-36" y="24" width="72" height="18" rx="5" fill="#07131c" stroke="#d6e4e8" strokeWidth=".8" /><text y="36" textAnchor="middle" fill="#fffdf4" fontSize="9" fontWeight="800">{shortName}</text><rect x={draggingThisPlayer ? "-43" : "-29"} y="44" width={draggingThisPlayer ? "86" : "58"} height="13" rx="4" fill={draggingThisPlayer ? (positionalFit! >= 72 ? "#bfe779" : positionalFit! >= 56 ? "#f3c94d" : "#e77d73") : "#102329"} stroke="#101820" strokeWidth=".8" /><text y="53" textAnchor="middle" fill={draggingThisPlayer ? "#101820" : "#d9f2e8"} fontSize={draggingThisPlayer ? "6.4" : "7"} fontWeight="800" letterSpacing=".2">{draggingThisPlayer ? `${role} · ${positionalFit}% FIT` : role}</text>
             </g>;
           })}
         </svg>
-        <div className="pitch-legend"><span>{tacticsTab === "partnerships" ? <><span className="chemistry-legend-item"><i className="chemistry-key-excellent" />Excellent</span><span className="chemistry-legend-item"><i className="chemistry-key-average" />Average</span><span className="chemistry-legend-item"><i className="chemistry-key-low" />Limited</span></> : <><i className="legend-dot" /> Drag to reposition · drop on a teammate to swap · arrow keys also work</>}</span><span>{pitchZoneNotice || `WIDTH ${shapeMetrics.blockWidth}m · PRESS LINE ${shapeMetrics.pressingLineHeight}m`}</span><span>{selected.length} / 11 selected</span></div>
+        <div className="pitch-legend"><span>{tacticsTab === "partnerships" ? <><span className="chemistry-legend-item"><i className="chemistry-key-excellent" />Excellent</span><span className="chemistry-legend-item"><i className="chemistry-key-average" />Average</span><span className="chemistry-legend-item"><i className="chemistry-key-low" />Limited</span></> : <><i className="legend-dot" /> Drag to reposition · drop on a teammate to swap · arrow keys also work</>}</span><span>{dragging && dragPoint ? "Release to assign this zone and check the player's fit" : pitchZoneNotice || `WIDTH ${shapeMetrics.blockWidth}m · PRESS LINE ${shapeMetrics.pressingLineHeight}m`}</span><span>{selected.length} / 11 selected</span></div>
       </section>
       <section className="tactic-controls">
         <section hidden={tacticsTab !== "partnerships"} className="panel card-pad tactical-chemistry-panel" aria-labelledby="tactical-chemistry-title"><div className="card-heading"><div><p className="eyebrow">XI CONNECTIONS</p><h2 id="tactical-chemistry-title">Player partnerships</h2></div><Users size={17} /></div><div className="chemistry-system-readout"><span><strong>{chemistry.tacticalFamiliarity}%</strong><small>TEAM SHAPE</small></span><span><strong>{chemistry.averageRating}%</strong><small>PAIR AVERAGE</small></span><span><strong>{chemistry.matchImpact >= 0 ? "+" : ""}{chemistry.matchImpact.toFixed(2)}</strong><small>PAIR EFFECT</small></span><p>Every line joins players in linked positions: goalkeeper to defenders, defenders across the line and into midfield, then midfield into attack. Green means 75%+, amber 56–74%, red below 56%.</p></div><div className="chemistry-link-list">{chemistryLineLinks.length ? chemistryLineLinks.map((link) => { const first = career.players.find((player) => player.id === link.playerId); const second = career.players.find((player) => player.id === link.linkedPlayerId); if (!first || !second) return null; return <article className={`chemistry-link-card chemistry-fit-${link.tacticalFitBand}`} key={`${link.playerId}-${link.linkedPlayerId}`}><div className="chemistry-link-heading"><span><button type="button" onClick={() => onPlayerProfile(first.id)}>{first.name}</button><b>↔</b><button type="button" onClick={() => onPlayerProfile(second.id)}>{second.name}</button></span><strong>{link.rating}<small>% connection</small></strong><span className="chemistry-fit-score" title={link.tacticalExplanation}>TACTICAL FIT {link.tacticalFit}% · {link.tacticalFitBand}</span></div><div className="chemistry-link-meter"><i style={{ width: `${link.rating}%` }} /></div><div className="chemistry-link-detail"><b>{link.label}</b><span>{link.sharedMinutes ? `${Math.round(link.sharedMinutes / 90)} shared match-equivalents` : link.sharedTrainingSessions ? `${Math.floor(link.sharedTrainingSessions)} shared tactical sessions` : `${link.roleCompatibility}/10 role connection`}</span></div></article>; }) : <div className="chemistry-empty-state"><strong>Partnerships are just starting</strong><span>Connections strengthen as these players share competitive minutes and training in a settled formation.</span></div>}</div><div className="chemistry-method-note">Pair understanding grows with time played together and shared tactical training. It is recalculated for the current formation, so the lines follow each player's on-pitch neighbours.</div></section>

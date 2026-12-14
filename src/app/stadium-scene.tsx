@@ -1746,34 +1746,20 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         : side === "east" ? "Honouring the club's greats"
           : side === "south" ? `Established ${club.foundedYear ?? "by the community"}`
             : "The home end";
-      const plaqueWidth = Math.min(span * 0.62, longSide ? 64 : 48);
-      const plaqueY = topY + 1.7;
-      const plaqueRadial = Math.max(startRadius + 8, outerRadius - 2.4);
-      if (longSide) {
-        const plaqueZ = sign * plaqueRadial;
-        addBox(plaqueWidth + 1.8, 3.2, 0.78, 0, plaqueY, plaqueZ, "#101d23", group, 0.38);
-        const namePlaque = new THREE.Mesh(new THREE.PlaneGeometry(plaqueWidth, 2.85), new THREE.MeshBasicMaterial({ map: standPlaqueTexture(standName, plaqueNote, club.colors[0], club.colors[1]), side: THREE.DoubleSide, toneMapped: false }));
-        namePlaque.position.set(0, plaqueY, plaqueZ - sign * 0.43);
-        namePlaque.rotation.y = side === "north" ? 0 : Math.PI;
-        group.add(namePlaque);
-      } else {
-        const plaqueX = sign * plaqueRadial;
-        addBox(0.78, 3.2, plaqueWidth + 1.8, plaqueX, plaqueY, 0, "#101d23", group, 0.38);
-        const namePlaque = new THREE.Mesh(new THREE.PlaneGeometry(plaqueWidth, 2.85), new THREE.MeshBasicMaterial({ map: standPlaqueTexture(standName, plaqueNote, club.colors[0], club.colors[1]), side: THREE.DoubleSide, toneMapped: false }));
-        namePlaque.position.set(plaqueX - sign * 0.43, plaqueY, 0);
-        namePlaque.rotation.y = side === "east" ? -Math.PI / 2 : Math.PI / 2;
-        group.add(namePlaque);
-      }
       const exteriorSignWidth = Math.min(span * 0.82, 88);
       const exteriorSignY = Math.max(8.2, Math.min(13.2, facadeHeight - 0.1));
-      if (longSide) {
+      // Keep one stand name visible per view: the campus view shows the outside
+      // sign; pitch, aerial and match views show the pitch-facing fascia.
+      const showExteriorStandName = mode === "facilities" && preset === "Campus";
+      const showPitchStandName = !showExteriorStandName;
+      if (showExteriorStandName && longSide) {
         addBox(exteriorSignWidth + 2.8, 6, 0.96, 0, exteriorSignY, sign * (facadeRadius + 2.5), "#0b1820", scene, 0.34);
         addBox(exteriorSignWidth + 2.1, 0.28, 1.02, 0, exteriorSignY + 2.9, sign * (facadeRadius + 2.55), club.colors[1], scene, 0.34);
         const exteriorPlaque = new THREE.Mesh(new THREE.PlaneGeometry(exteriorSignWidth, 5.2), new THREE.MeshBasicMaterial({ map: standPlaqueTexture(standName, plaqueNote, club.colors[0], club.colors[1]), side: THREE.DoubleSide, toneMapped: false }));
         exteriorPlaque.position.set(0, exteriorSignY, sign * (facadeRadius + 3.02));
         exteriorPlaque.rotation.y = faceRotation;
         scene.add(exteriorPlaque);
-      } else {
+      } else if (showExteriorStandName) {
         addBox(0.96, 6, exteriorSignWidth + 2.8, sign * (facadeRadius + 2.5), exteriorSignY, 0, "#0b1820", scene, 0.34);
         addBox(1.02, 0.28, exteriorSignWidth + 2.1, sign * (facadeRadius + 2.55), exteriorSignY + 2.9, 0, club.colors[1], scene, 0.34);
         const exteriorPlaque = new THREE.Mesh(new THREE.PlaneGeometry(exteriorSignWidth, 5.2), new THREE.MeshBasicMaterial({ map: standPlaqueTexture(standName, plaqueNote, club.colors[0], club.colors[1]), side: THREE.DoubleSide, toneMapped: false }));
@@ -1781,27 +1767,26 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         exteriorPlaque.rotation.y = faceRotation;
         scene.add(exteriorPlaque);
       }
-      // Put the name on a pitch-facing fascia as well as the exterior plaque.
-      // This keeps the stand identity visible in aerial and broadcast views,
-      // where a label printed only on the outside wall disappears from view.
       const fasciaNameWidth = Math.min(span * 0.67, 74);
       const fasciaNameY = Math.max(8.2, Math.min(topY - 1.25, topY - 0.6));
       const fasciaNameRadial = startRadius - 0.9;
       const fasciaNameX = longSide ? 0 : sign * fasciaNameRadial;
       const fasciaNameZ = longSide ? sign * fasciaNameRadial : 0;
-      if (longSide) addBox(fasciaNameWidth + 2, 4.9, 0.92, fasciaNameX, fasciaNameY, fasciaNameZ, "#0b1820", group, 0.36);
-      else addBox(0.92, 4.9, fasciaNameWidth + 2, fasciaNameX, fasciaNameY, fasciaNameZ, "#0b1820", group, 0.36);
-      const fasciaName = new THREE.Mesh(
-        new THREE.PlaneGeometry(fasciaNameWidth, 4.4),
-        new THREE.MeshBasicMaterial({ map: standFasciaTexture(standName, plaqueNote, club.colors[0], club.colors[1]), side: THREE.DoubleSide, toneMapped: false }),
-      );
-      fasciaName.position.set(
-        longSide ? 0 : fasciaNameX - sign * 0.4,
-        fasciaNameY,
-        longSide ? fasciaNameZ - sign * 0.46 : 0,
-      );
-      fasciaName.rotation.y = longSide ? (side === "north" ? 0 : Math.PI) : (side === "east" ? -Math.PI / 2 : Math.PI / 2);
-      group.add(fasciaName);
+      if (showPitchStandName) {
+        if (longSide) addBox(fasciaNameWidth + 2, 4.9, 0.92, fasciaNameX, fasciaNameY, fasciaNameZ, "#0b1820", group, 0.36);
+        else addBox(0.92, 4.9, fasciaNameWidth + 2, fasciaNameX, fasciaNameY, fasciaNameZ, "#0b1820", group, 0.36);
+        const fasciaName = new THREE.Mesh(
+          new THREE.PlaneGeometry(fasciaNameWidth, 4.4),
+          new THREE.MeshBasicMaterial({ map: standFasciaTexture(standName, plaqueNote, club.colors[0], club.colors[1]), side: THREE.DoubleSide, toneMapped: false }),
+        );
+        fasciaName.position.set(
+          longSide ? 0 : fasciaNameX - sign * 0.4,
+          fasciaNameY,
+          longSide ? fasciaNameZ - sign * 0.46 : 0,
+        );
+        fasciaName.rotation.y = longSide ? (side === "north" ? 0 : Math.PI) : (side === "east" ? -Math.PI / 2 : Math.PI / 2);
+        group.add(fasciaName);
+      }
       const frontage = draft.standFrontages[side];
       if (frontage !== "None") {
         if (longSide) {

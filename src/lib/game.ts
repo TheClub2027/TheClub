@@ -14460,6 +14460,21 @@ export function setPlayerInLineupSlot(career: Career, slotIndex: number, playerI
   return next;
 }
 
+function eliteYoungPlayerRejectsDrop(career: Career, player: Player, destination: Club) {
+  const eliteYoung = player.age <= 22 && (player.overall >= 80 || player.potential >= 89);
+  if (!eliteYoung) return false;
+  const sourceClub = player.clubId
+    ? career.clubs.find((item) => item.id === player.clubId)
+    : career.clubs.find((item) => item.id === player.clubHistory?.at(-1)?.clubId);
+  const inferredTier = player.overall >= 80 || player.potential >= 89 ? 1
+    : player.overall >= 73 || player.potential >= 83 ? 2
+      : player.overall >= 66 || player.potential >= 76 ? 3 : 5;
+  const sourceTier = sourceClub ? leagueDefinition(sourceClub.leagueId).tier : inferredTier;
+  const outOfFavor = player.morale <= 35 || Boolean(sourceClub && player.squadLevel === "Reserves" && player.overall >= 70
+    && (player.contractRole === "Important" || player.contractRole === "Star"));
+  return !outOfFavor && leagueDefinition(destination.leagueId).tier > sourceTier;
+}
+
 export function buyPlayer(career: Career, playerId: string, offer: number, terms?: PlayerTransferOffer) {
   if (career.retiredPlayerIds?.includes(playerId) || career.players.some((item) => item.id === playerId && item.retired)) return career;
   if (hasActiveFinancialRegistrationEmbargo(career)) return career;
@@ -14482,6 +14497,7 @@ export function buyPlayer(career: Career, playerId: string, offer: number, terms
     next.players.push(player);
   }
   if (player.age < 18 || player.clubId === next.clubId || (next.playerLoans ?? []).some((loan) => loan.playerId === playerId && loan.status === "Active")) return career;
+  if (eliteYoungPlayerRejectsDrop(career, player, club)) return career;
   if (player.clubId !== null && !terms && offer < player.value * 0.72) return career;
   const previousClub = player.clubId ? next.clubs.find((item) => item.id === player!.clubId) ?? null : null;
   if ((player.clubId !== null && !previousClub) || (player.clubId === null && offer !== 0)) return career;
@@ -17241,6 +17257,8 @@ export type LineupPositionAssessment = {
   playerName: string;
   naturalPosition: Position;
   assignedPosition: Position;
+  detailedPosition?: DetailedPosition;
+  detailedFit?: number;
   fit: number;
   mismatchSeverity: number;
 };
@@ -17252,16 +17270,25 @@ export function getLineupPositionReport(career: Career, players: (Player | null)
     const assignedPosition = slots[index] ?? player.position;
     const naturalPosition = player.position;
     const positionalSuitability = getPlayerPositionProficiency(player, assignedPosition);
-    const mismatchSeverity = naturalPosition === assignedPosition ? 0
+    const detailedPosition = career.tacticalPositionAssignments?.[player.id];
+    const detailedFit = detailedPosition
+      ? getPlayerDetailedPositions(player).find((item) => item.position === detailedPosition)?.proficiency ?? 18
+      : undefined;
+    const broadMismatchSeverity = naturalPosition === assignedPosition ? 0
       : assignedPosition === "GK" ? Math.max(3, (100 - positionalSuitability) / 8)
         : naturalPosition === "GK" ? 5
           : Math.max(0, (100 - positionalSuitability) / 12);
+    // A detailed job such as RW or DL can be a poor fit even when the player's
+    // broad formation slot still matches their normal GK/DEF/MID/FWD category.
+    const detailedMismatchSeverity = detailedFit === undefined ? 0 : Math.max(0, 72 - detailedFit) / 8;
+    const mismatchSeverity = Math.max(broadMismatchSeverity, detailedMismatchSeverity);
     return [{
       playerId: player.id,
       playerName: player.name,
       naturalPosition,
       assignedPosition,
-      fit: positionalSuitability,
+      ...(detailedPosition ? { detailedPosition, detailedFit } : {}),
+      fit: detailedFit ?? positionalSuitability,
       mismatchSeverity,
     }];
   });

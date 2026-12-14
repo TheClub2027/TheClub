@@ -5260,6 +5260,26 @@ test("playing players out of position lowers tactical fit without changing their
   assert.ok(improvisedReport.matchPenalty > 0, "an improvised lineup has a measurable team-level match penalty");
 });
 
+test("a tactical zone such as RW contributes detailed positional fit and match penalty", () => {
+  const career = createCareer("Taylor Quinn", "WPR");
+  const forwardSlot = getFormationSlots(career.formation).findIndex((position) => position === "FWD");
+  const forward = career.players.find((player) => player.id === career.lineup[forwardSlot])!;
+  forward.detailedPositionProficiency = { ST: 90, RW: 60 };
+
+  const naturalReport = getLineupPositionReport(career);
+  const movedCareer = { ...career, tacticalPositionAssignments: { [forward.id]: "RW" as const } };
+  const movedReport = getLineupPositionReport(movedCareer);
+  const movedAssessment = movedReport.players.find((item) => item.playerId === forward.id)!;
+
+  assert.equal(naturalReport.matchPenalty, 0, "the player's broad forward slot remains a natural fit");
+  assert.equal(movedAssessment.detailedPosition, "RW");
+  assert.equal(movedAssessment.detailedFit, 60);
+  assert.equal(movedAssessment.fit, 60);
+  assert.ok(movedAssessment.mismatchSeverity > 0, "limited winger familiarity creates a team performance cost");
+  assert.ok(movedReport.matchPenalty > naturalReport.matchPenalty);
+  assert.equal(movedCareer.players.find((player) => player.id === forward.id)?.overall, forward.overall, "a tactical move does not change player ability");
+});
+
 test("a selling club counters, then records an agreed player transfer and negotiated deal", () => {
   const career = createCareer("Taylor Quinn", "WPR");
   const target = career.players.find((item) => item.age >= 18 && item.clubId !== null && item.clubId !== career.clubId && item.value < 500_000)!;
@@ -5419,6 +5439,13 @@ test("a lower-division club cannot outbid an elite young free agent's ambition w
   assert.equal(exceptionalOffer.status, "rejected", "even a top squad role and exceptional wages cannot pull an elite 20-year-old from the top tier to the fourth tier");
   assert.match(exceptionalOffer.message, /step below the level|not willing to drop/i);
   assert.equal(exceptionalOffer.career, report, "ambition refusal leaves the free agent available to pursue better career options");
+  const directSigning = buyPlayer(report, target.id, 0, {
+    ...demand,
+    weeklyWage: demand.weeklyWage * 3,
+    signingBonus: demand.signingBonus * 3,
+    squadRole: "Star",
+  });
+  assert.equal(directSigning, report, "the lower-level registration path cannot bypass the player's ambition decision");
 });
 
 test("outgoing loans move a player temporarily, credit the parent and support recall", () => {
