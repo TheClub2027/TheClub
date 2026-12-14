@@ -214,13 +214,14 @@ export default function StadiumArchitect({ career, setCareer }: Props) {
   const [message, setMessage] = useState("");
   const [pickerSide, setPickerSide] = useState<StandSide | null>(null);
   const [selectedStand, setSelectedStand] = useState<StandSide | null>(null);
+  const [editingStand, setEditingStand] = useState<StandSide | null>(null);
   const [selectedFacility, setSelectedFacility] = useState<StadiumFacilityKey | null>(null);
   const [placementFacility, setPlacementFacility] = useState<StadiumFacilityKey | null>(null);
   const [activeUpgradeTool, setActiveUpgradeTool] = useState<(typeof UPGRADE_TOOLS)[number]["id"] | null>("stands");
   const [summaryTab, setSummaryTab] = useState<(typeof FACILITY_SUMMARY_TABS)[number]["id"]>("overview");
   const [placementBaseline, setPlacementBaseline] = useState<{ key: StadiumFacilityKey; levelKey: keyof Stadium; beforeLevel: number; before?: { x: number; z: number } } | null>(null);
   const [placementDecision, setPlacementDecision] = useState<{ key: StadiumFacilityKey; levelKey: keyof Stadium; beforeLevel: number; before?: { x: number; z: number }; placed: { x: number; z: number } } | null>(null);
-  const selectStand = useCallback((side: StandSide) => { setSelectedStand(side); setPickerSide(null); setActiveUpgradeTool("stands"); }, []);
+  const selectStand = useCallback((side: StandSide) => { setSelectedStand(side); setPickerSide(null); setEditingStand(side); setActiveUpgradeTool("stands"); }, []);
   useEffect(() => setDraft(makeDraft({ ...stadium, ...(stadium.project?.upgrades ?? {}) }, club.colors[0], club.id)), [career.clubId, stadium.capacity, stadium.tiers, stadium.project?.weeksLeft, club.colors, club.id]);
 
   const cost = useMemo(() => {
@@ -412,7 +413,7 @@ export default function StadiumArchitect({ career, setCareer }: Props) {
           <StadiumScene club={club} draft={draft} selectedStand={selectedStand} onSelectStand={selectStand} placementFacility={placementFacility} onPlaceFacility={placeFacility} />
         </div>
         {placementDecision && <div className="facility-placement-confirmation" role="status"><div><small>LOCATION PREVIEW · {FACILITY_DESIGNS[placementDecision.key].label.toUpperCase()}</small><strong>Keep this plot?</strong><span>Campus coordinates {Math.round(placementDecision.placed.x)}, {Math.round(placementDecision.placed.z)}. The building remains a preview until board approval.</span></div><div><button type="button" className="button button-secondary button-small" onClick={undoFacilityPlacement}>Undo move</button><button type="button" className="button button-primary button-small" onClick={confirmFacilityPlacement}>Confirm location</button></div></div>}
-        <div className={`stadium-selection-bar ${selectedStand ? "has-selection" : ""}`} aria-live="polite"><div><small>{selectedStand ? "STAND SELECTED" : "STAND DESIGNER"}</small><strong>{selectedStand ? SIDES.find((side) => side.id === selectedStand)?.label : "Choose a stand to redesign"}</strong>{!selectedStand && <span>Select a side on the stadium or open its design card below. Stand, tier, roof, seating and finishes can all be previewed before approval.</span>}</div>{selectedStand ? <button type="button" className="button button-primary button-small" aria-expanded={pickerSide === selectedStand} onClick={() => setPickerSide(pickerSide === selectedStand ? null : selectedStand)}>{pickerSide === selectedStand ? "Close designs" : "Open stand designs"}</button> : <button type="button" className="button button-primary button-small" onClick={() => { setSelectedStand("north"); setPickerSide("north"); setActiveUpgradeTool("stands"); }}>Design a stand <Building2 size={14} /></button>}</div>
+        <div className={`stadium-selection-bar ${selectedStand ? "has-selection" : ""}`} aria-live="polite"><div><small>{selectedStand ? "STAND SELECTED" : "STAND DESIGNER"}</small><strong>{selectedStand ? SIDES.find((side) => side.id === selectedStand)?.label : "Choose a stand to redesign"}</strong>{!selectedStand && <span>Select a side on the stadium or open its design card below. Stand, tier, roof, seating and finishes can all be previewed before approval.</span>}</div>{selectedStand ? <button type="button" className="button button-primary button-small" aria-expanded={pickerSide === selectedStand} onClick={() => { setEditingStand(null); setPickerSide(pickerSide === selectedStand ? null : selectedStand); }}>{pickerSide === selectedStand ? "Close designs" : "Open stand designs"}</button> : <button type="button" className="button button-primary button-small" onClick={() => { setSelectedStand("north"); setEditingStand(null); setPickerSide("north"); setActiveUpgradeTool("stands"); }}>Design a stand <Building2 size={14} /></button>}</div>
         <nav className="facility-summary-tabs" aria-label="Club facilities overview" role="tablist">{FACILITY_SUMMARY_TABS.map((tab) => <button type="button" role="tab" key={tab.id} id={`facility-summary-tab-${tab.id}`} aria-selected={summaryTab === tab.id} aria-controls="facility-summary-panel" className={summaryTab === tab.id ? "active" : ""} onClick={() => setSummaryTab(tab.id)}>{tab.label}</button>)}</nav>
         <div className="facility-summary-panel" role="tabpanel" id="facility-summary-panel" aria-labelledby={`facility-summary-tab-${summaryTab}`}>
           {summaryTab === "overview" && <><div><small>CAPACITY</small><strong>{capacity.toLocaleString("en-GB")}</strong></div><div><small>HOME MATCH REVENUE</small><strong>{MONEY(projectedCommercialIncome)}</strong></div><div><small>GROUND STANDARD</small><strong>{stadium.tiers} tier · {draft.pitchCondition}% pitch</strong></div><div><small>PROJECT STATUS</small><strong>{stadium.project ? `${stadium.project.weeksLeft} matchdays left` : changed ? "Blueprint in review" : "Ready for planning"}</strong></div></>}
@@ -433,29 +434,30 @@ export default function StadiumArchitect({ career, setCareer }: Props) {
           const sideRoof = draft.standRoofs[side.id];
           const suites = draft.executiveBoxesBySide[side.id];
           const open = pickerSide === side.id;
+          const detailsOpen = editingStand === side.id;
           const selected = selectedStand === side.id;
           return <article className={`stand-design-card ${open ? "picker-open" : ""} ${selected ? "stand-selected" : ""}`} key={side.id}>
             <div className="stand-option-main stand-editor-head">
               <StandBlueprint designId={designId} tiers={tiers[side.id]} seating={draft.seats} color={draft.standSeatColors[side.id]} />
               <div className="stand-option-copy stand-editor-identity"><span className="eyebrow">{side.label.toUpperCase()}</span><strong>{design.name}</strong><small>{design.detail}</small><em>{sideRoof}</em></div>
               <div className="stand-editor-actions">
-                <div className="stand-editor-action-label">Stand tiers</div>
-                <div className="stepper stand-tier-stepper"><button type="button" aria-label={`Reduce ${side.label} tier`} disabled={tiers[side.id] <= 1} onClick={() => updateSideTier(side.id, -1)}>−</button><span aria-live="polite">Tier {tiers[side.id]}</span><button type="button" className="stand-add-tier" aria-label={`Add a tier to the ${side.label}`} disabled={tiers[side.id] >= 4} onClick={() => updateSideTier(side.id, 1)}>+ Add tier</button></div>
-                <button type="button" className="button button-secondary button-small stand-change-button" aria-expanded={open} onClick={() => { setSelectedStand(side.id); setPickerSide(open ? null : side.id); }}>{open ? "Close designs" : "Choose stand design"}</button>
+                <div className="stand-editor-action-label">Stand height</div>
+                <div className="stepper stand-tier-stepper"><button type="button" aria-label={`Reduce ${side.label} tier`} disabled={tiers[side.id] <= 1} onClick={() => updateSideTier(side.id, -1)}>−</button><span aria-live="polite">Tier {tiers[side.id]} of 4</span><button type="button" className="stand-add-tier" aria-label={`Add a tier to the ${side.label}`} disabled={tiers[side.id] >= 4} onClick={() => updateSideTier(side.id, 1)}>+ Add tier</button></div>
+                <div className="stand-editor-buttons"><button type="button" className="button button-secondary button-small stand-change-button" aria-expanded={open} onClick={() => { setSelectedStand(side.id); setEditingStand(null); setPickerSide(open ? null : side.id); }}>{open ? "Close designs" : "Choose design"}</button><button type="button" className="button button-secondary button-small stand-details-button" aria-expanded={detailsOpen} onClick={() => { setSelectedStand(side.id); setPickerSide(null); setEditingStand(detailsOpen ? null : side.id); }}>{detailsOpen ? "Close details" : "Edit details"}</button></div>
               </div>
             </div>
-            <section className="stand-option-adjustments stand-editor-settings" aria-label={`${side.label} structure and hospitality`}>
+            {detailsOpen && <section className="stand-option-adjustments stand-editor-settings" aria-label={`${side.label} structure and hospitality`}>
               <h4>Structure &amp; hospitality</h4>
               <label>Roof<select className="field-select" aria-label={`${side.label} roof`} value={sideRoof} onChange={(event) => updateStandRoof(side.id, event.target.value as Roof)}>{ROOF_OPTIONS.map((roof) => <option key={roof}>{roof}</option>)}</select><small>{sideRoof === "Open sky" ? "No roof" : `${MONEY(ROOF_COST[sideRoof])} roof specification`}</small></label>
               <div className="stand-suites-control"><span>Executive boxes <small>£18k each · revenue-ready</small></span><div className="stepper"><button type="button" aria-label={`Remove ${side.label} executive boxes`} disabled={suites <= 0} onClick={() => updateExecutiveBoxes(side.id, -1)}>−</button><b>{suites}</b><button type="button" aria-label={`Add ${side.label} executive boxes`} disabled={draft.boxes >= 192} onClick={() => updateExecutiveBoxes(side.id, 1)}>+</button></div></div>
-            </section>
-            <section className="stand-option-adjustments stand-finish-grid stand-editor-settings" aria-label={`${side.label} finishes`}>
+            </section>}
+            {detailsOpen && <section className="stand-option-adjustments stand-finish-grid stand-editor-settings" aria-label={`${side.label} finishes`}>
               <h4>Stand identity &amp; finishes</h4>
               <label>Stand name<input className="field-input" aria-label={`${side.label} name`} maxLength={26} value={draft.standNames[side.id]} onChange={(event) => updateStandSetting("standNames", side.id, event.target.value)} /></label>
               <label>Exterior<select className="field-select" aria-label={`${side.label} exterior`} value={draft.standFacades[side.id]} onChange={(event) => updateStandSetting("standFacades", side.id, event.target.value as StandFacades[StandSide])}>{STAND_FACADES.map((facade) => <option key={facade}>{facade}</option>)}</select></label>
               <label>Built-in frontage<select className="field-select" aria-label={`${side.label} frontage`} value={draft.standFrontages[side.id]} onChange={(event) => updateStandSetting("standFrontages", side.id, event.target.value as StandFrontages[StandSide])}>{STAND_FRONTAGES.map((frontage) => <option key={frontage}>{frontage}</option>)}</select></label>
               <label>Seat colour<select className="field-select" aria-label={`${side.label} seating colour`} value={draft.standSeatColors[side.id]} onChange={(event) => updateStandSetting("standSeatColors", side.id, event.target.value)}>{seatColorOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
-            </section>
+            </section>}
             {open && <div className="stand-design-gallery">
               <div className="stand-gallery-heading"><strong>Design the {side.label.toLowerCase()} stand</strong><span>Choose a structure to preview · every change updates the stadium before you submit it for approval</span></div>
               <div className="stand-gallery-grid">{STAND_DESIGN_OPTIONS.map((option) => {
@@ -505,3 +507,4 @@ export default function StadiumArchitect({ career, setCareer }: Props) {
     </div>
   </div>;
 }
+
