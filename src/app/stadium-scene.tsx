@@ -449,11 +449,11 @@ function buildRoofPanelTexture(roofType: string) {
 function buildPitchAdvertisementTexture(club: Club, title: string, detail: string, index: number, digital: boolean) {
   const canvas = document.createElement("canvas");
   canvas.width = 2048;
-  canvas.height = 104;
+  canvas.height = 128;
   const context = canvas.getContext("2d");
   if (!context) return new THREE.CanvasTexture(canvas);
 
-  const backgrounds = [club.colors[0], "#f3ead4", "#102532", "#2c765d", "#bd654b", "#d9b747"];
+  const backgrounds = [club.colors[0], "#f3ead4", "#102532", "#2c765d", "#bd654b", "#d9b747", "#087f79", "#704a91"];
   const background = backgrounds[index % backgrounds.length];
   const lightBackground = index % backgrounds.length === 1 || index % backgrounds.length === 5;
   const foreground = lightBackground ? "#17252a" : "#fff8e6";
@@ -463,21 +463,21 @@ function buildPitchAdvertisementTexture(club: Club, title: string, detail: strin
   context.fillRect(0, 0, 18, canvas.height);
   context.fillRect(canvas.width - 18, 0, 18, canvas.height);
   context.fillStyle = lightBackground ? "#ffffff" : "#07171d";
-  context.globalAlpha = digital ? 0.1 : 0.24;
+  context.globalAlpha = digital ? 0.06 : 0.02;
   context.fillRect(18, 0, canvas.width - 36, canvas.height);
   context.globalAlpha = 1;
   context.textAlign = "center";
   context.textBaseline = "middle";
-  const titleSize = Math.max(34, Math.min(60, 1540 / Math.max(14, title.length * 0.68)));
+  const titleSize = Math.max(42, Math.min(78, 1660 / Math.max(14, title.length * 0.68)));
   context.font = `800 ${titleSize}px Arial, sans-serif`;
   context.fillStyle = foreground;
-  context.fillText(title.toUpperCase(), canvas.width / 2, 39, canvas.width - 80);
-  context.font = "700 17px Arial, sans-serif";
+  context.fillText(title.toUpperCase(), canvas.width / 2, 48, canvas.width - 80);
+  context.font = "700 21px Arial, sans-serif";
   context.fillStyle = lightBackground ? "#44565a" : "#e8d79c";
-  context.fillText(detail.toUpperCase(), canvas.width / 2, 75, canvas.width - 90);
+  context.fillText(detail.toUpperCase(), canvas.width / 2, 99, canvas.width - 90);
   context.strokeStyle = lightBackground ? "#283b3c" : club.colors[1];
   context.globalAlpha = 0.82;
-  context.lineWidth = 3;
+  context.lineWidth = 4;
   context.strokeRect(22, 8, canvas.width - 44, canvas.height - 16);
   context.globalAlpha = 1;
   const texture = new THREE.CanvasTexture(canvas);
@@ -2248,7 +2248,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     ];
     const clubAdSeed = [...club.id].reduce((hash, character) => Math.imul(hash ^ character.charCodeAt(0), 16777619), 2166136261) >>> 0;
     for (const [boardIndex, board] of boards.entries()) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(board.width, 0.94, 0.72), material("#18222a", 0.58, 0.14));
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(board.width, 1.2, 0.72), material("#18222a", 0.58, 0.14));
       rail.position.set(board.x, 1.05, board.z);
       rail.castShadow = true;
       scene.add(rail);
@@ -2261,7 +2261,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         const message = advertising[messageIndex];
         const texture = buildPitchAdvertisementTexture(club, message.title, message.detail, clubAdSeed + boardIndex + panelIndex, digitalBoards);
         const display = new THREE.Mesh(
-          new THREE.PlaneGeometry(panelWidth, 0.72),
+          new THREE.PlaneGeometry(panelWidth, 1.04),
           new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide, toneMapped: false }),
         );
         display.position.set(
