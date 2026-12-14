@@ -366,6 +366,68 @@ export function addStadiumContext(
   };
   addResidentialDistrict();
 
+  // Bring a second, closer line of the local neighbourhood around the bowl.
+  // The first district rows sit beyond the campus avenue and disappear in a
+  // standard stadium view; this frontage makes the ground feel part of its
+  // town while leaving the access ring and acquired land clear.
+  {
+    const compactTown = ["Dense terraces", "Railway quarter", "Industrial fringe", "Market streets"].includes(setting);
+    const greenSetting = ["Parkland", "Hillside green"].includes(setting);
+    const frontageDistance = 68;
+    const makeFrontage = (side: "north" | "south" | "east" | "west", count: number) => {
+      if (acquired.has(side)) return;
+      for (let index = 0; index < count; index += 1) {
+        const along = count === 1 ? 0 : -0.84 + index * 1.68 / (count - 1);
+        const stagger = (detail(index + side.length + 50) % 5) * 2.1;
+        const x = side === "east" ? siteInnerX + frontageDistance : side === "west" ? -siteInnerX - frontageDistance : along * siteInnerX + (index % 2 ? stagger : -stagger);
+        const z = side === "north" ? -siteInnerZ - frontageDistance : side === "south" ? siteInnerZ + frontageDistance : along * siteInnerZ + (index % 2 ? stagger : -stagger);
+        const style = setting === "Dense terraces" ? "terrace"
+          : setting === "Market streets" ? index % 3 === 0 ? "shops" : "apartments"
+          : setting === "Railway quarter" ? index % 4 === 0 ? "apartments" : "terrace"
+          : setting === "Industrial fringe" && index % 5 === 0 ? "warehouse"
+          : "homes";
+        const width = style === "warehouse" ? 25 + detail(index + 4) * 1.4 : 13.5 + detail(index + side.length + 52) * (compactTown ? 0.5 : 0.82);
+        const depth = style === "warehouse" ? 19 : 12.5 + detail(index + side.length + 54) * 0.55;
+        const floors = style === "warehouse" ? 1
+          : style === "apartments" ? (majorTown ? 4 : 3) + detail(index + 57) % 2
+          : style === "shops" ? 2 + detail(index + 59) % 2
+          : style === "terrace" ? 2 + detail(index + 61) % 2
+          : 1 + detail(index + 63) % 2;
+        const wall = palette[(index + side.length + detail(index + 65)) % palette.length];
+        const roof = roofPalette[(index + side.length + detail(index + 67)) % roofPalette.length];
+        createBlock(x, z, width, depth, floors, wall, roof, style);
+        if (index % (greenSetting ? 2 : 3) === 0) addTree(x + (side === "east" ? 1 : -1) * (width * 0.72), z + depth * 0.58, greenSetting ? 0.72 : 0.58);
+      }
+    };
+
+    const endCount = compactTown ? 9 : greenSetting ? 4 : 6;
+    const sideCount = compactTown ? 6 : greenSetting ? 2 : 4;
+    makeFrontage("north", endCount);
+    makeFrontage("south", endCount - (greenSetting ? 1 : 0));
+    makeFrontage("east", sideCount);
+    makeFrontage("west", sideCount);
+
+    // Short local streets with pavements, centre markings and crossings frame
+    // the homes rather than leaving them on a featureless green plane.
+    const northSouthX = siteInnerX + 86;
+    const eastWestZ = siteInnerZ + 86;
+    const northSouthLength = siteInnerZ * 1.9;
+    const eastWestLength = siteInnerX * 1.9;
+    for (const side of [-1, 1] as const) {
+      street(8, northSouthLength, side * northSouthX, 0, greenSetting ? "#575850" : "#414640");
+      pavement(2.2, northSouthLength, side * (northSouthX + 5.1), 0);
+      street(eastWestLength, 8, 0, side * eastWestZ, greenSetting ? "#575850" : "#414640");
+      pavement(eastWestLength, 2.2, 0, side * (eastWestZ + 5.1));
+      const crossingCount = Math.max(3, Math.floor(siteInnerZ / 28));
+      for (let crossing = 0; crossing < crossingCount; crossing += 1) {
+        const z = -siteInnerZ * 0.82 + crossing * (siteInnerZ * 1.64 / Math.max(1, crossingCount - 1));
+        const x = -siteInnerX * 0.82 + crossing * (siteInnerX * 1.64 / Math.max(1, crossingCount - 1));
+        box(5.2, 0.035, 0.24, side * northSouthX, 0.06, z, "#dedccf", 0.86);
+        box(0.24, 0.035, 5.2, x, 0.06, side * eastWestZ, "#dedccf", 0.86);
+      }
+    }
+  }
+
   // A second set of neighbourhood streets ties the rows of homes into the
   // perimeter roads. The town grid stays beyond the stadium footprint and
   // respects parcels already acquired by the club.
