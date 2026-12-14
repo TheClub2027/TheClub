@@ -2700,18 +2700,29 @@ function Tactics({ career, setCareer, isMatchday, onPlayerProfile }: { career: C
     if (target?.slot.player) {
       const targetId = target.slot.player.id;
       const targetSlotIndex = career.lineup.indexOf(targetId);
-      const swapped = setPlayerInLineupSlot(career, targetSlotIndex, draggedId);
-      if (swapped !== career) {
-        const nextPositions = { ...(career.playerPositions ?? {}), [`${phase}|${draggedId}`]: release, [`${phase}|${targetId}`]: boundedPitchPoint(origin.x, origin.y) };
-        const targetPlayer = career.players.find((player) => player.id === targetId);
-        const draggedZone = tacticalZoneAt(release.x, release.y, draggedPlayer?.position ?? "MID");
-        const targetZone = tacticalZoneAt(origin.x, origin.y, targetPlayer?.position ?? "MID");
-        const nextZones = { ...(career.tacticalPositionAssignments ?? {}), [draggedId]: draggedZone, [targetId]: targetZone };
-        setCareer({ ...swapped, playerPositions: nextPositions, tacticalPositionAssignments: nextZones, activeTacticalSystemId: null });
-        const fit = draggedPlayer ? getPlayerDetailedPositions(draggedPlayer).find((item) => item.position === draggedZone)?.proficiency ?? 18 : 18;
-        setPitchZoneNotice(`${draggedPlayer?.name ?? "Player"} swapped into ${draggedZone} · ${fit}% fit`);
-      } else {
+      const formationSlots = getFormationSlots(career.formation);
+      const draggedSlotIndex = career.lineup.indexOf(draggedId);
+      const goalkeeperInvolved = formationSlots[draggedSlotIndex] === "GK" || formationSlots[targetSlotIndex] === "GK";
+      if (goalkeeperInvolved) {
         movePlayer(draggedId, release.x, release.y);
+        const droppedZone = tacticalZoneAt(release.x, release.y, draggedPlayer?.position ?? "MID");
+        setPitchZoneNotice(draggedSlotIndex >= 0 && formationSlots[draggedSlotIndex] === "GK"
+          ? "The goalkeeper stays in the goalkeeper role; no outfield swap was made."
+          : `${draggedPlayer?.name ?? "Player"} moved into ${droppedZone}; the goalkeeper stays in goal.`);
+      } else {
+        const swapped = setPlayerInLineupSlot(career, targetSlotIndex, draggedId);
+        if (swapped !== career) {
+          const nextPositions = { ...(career.playerPositions ?? {}), [`${phase}|${draggedId}`]: release, [`${phase}|${targetId}`]: boundedPitchPoint(origin.x, origin.y) };
+          const targetPlayer = career.players.find((player) => player.id === targetId);
+          const draggedZone = tacticalZoneAt(release.x, release.y, draggedPlayer?.position ?? "MID");
+          const targetZone = tacticalZoneAt(origin.x, origin.y, targetPlayer?.position ?? "MID");
+          const nextZones = { ...(career.tacticalPositionAssignments ?? {}), [draggedId]: draggedZone, [targetId]: targetZone };
+          setCareer({ ...swapped, playerPositions: nextPositions, tacticalPositionAssignments: nextZones, activeTacticalSystemId: null });
+          const fit = draggedPlayer ? getPlayerDetailedPositions(draggedPlayer).find((item) => item.position === draggedZone)?.proficiency ?? 18 : 18;
+          setPitchZoneNotice(`${draggedPlayer?.name ?? "Player"} swapped into ${draggedZone} · ${fit}% fit`);
+        } else {
+          movePlayer(draggedId, release.x, release.y);
+        }
       }
     } else {
       movePlayer(draggedId, release.x, release.y);
