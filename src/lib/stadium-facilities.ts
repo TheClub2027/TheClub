@@ -49,26 +49,39 @@ export function getStadiumLandParcel(siteInnerX: number, siteInnerZ: number, sid
 export type StadiumLandAccessRoad = { x: number; z: number; width: number; depth: number };
 
 /**
- * Connect a vacant development parcel to the existing local road network
- * without laying access asphalt across the plot itself.
+ * Connect a vacant development parcel to the stadium's outer road loop. Routes
+ * run beyond the existing housing rows and join the loop at its east or west
+ * side, rather than cutting a straight path through the neighborhood.
  */
 export function getStadiumLandAccessRoads(siteInnerX: number, siteInnerZ: number, side: StadiumLandSide): StadiumLandAccessRoad[] {
   const parcel = getStadiumLandParcel(siteInnerX, siteInnerZ, side);
+  const roadWidth = 7.2;
+  const eastRoadX = siteInnerX + 220;
+  const westRoadX = -(siteInnerX + 220);
+  const eastCampusRoadX = siteInnerX + 91;
+  const westCampusRoadX = -(siteInnerX + 91);
+  const northRoadZ = -(siteInnerZ + 115);
+  const southRoadZ = siteInnerZ + 88;
   if (side === "north" || side === "south") {
     const innerEdge = side === "north" ? parcel.centerZ + parcel.depth / 2 : parcel.centerZ - parcel.depth / 2;
     const approachZ = innerEdge + (side === "north" ? 4 : -4);
-    const streetX = siteInnerX + 220;
-    const streetZ = side === "north" ? -(siteInnerZ + 165) : siteInnerZ + 148;
+    const streetX = eastRoadX;
+    const streetZ = side === "north" ? northRoadZ : southRoadZ;
     return [
-      { x: streetX / 2, z: approachZ, width: streetX, depth: 7.2 },
-      { x: streetX, z: (streetZ + approachZ) / 2, width: 7.2, depth: Math.abs(approachZ - streetZ) },
+      { x: streetX, z: (streetZ + approachZ) / 2, width: roadWidth, depth: Math.abs(approachZ - streetZ) },
+      { x: (eastCampusRoadX + streetX) / 2, z: streetZ, width: streetX - eastCampusRoadX, depth: roadWidth },
     ];
   }
 
   const innerEdge = side === "east" ? parcel.centerX - parcel.width / 2 : parcel.centerX + parcel.width / 2;
   const approachX = innerEdge + (side === "east" ? -4 : 4);
-  const streetX = side === "east" ? siteInnerX + 220 : -(siteInnerX + 220);
-  return [{ x: (streetX + approachX) / 2, z: 0, width: Math.abs(approachX - streetX), depth: 7.2 }];
+  const outerRoadX = side === "east" ? eastRoadX : westRoadX;
+  const campusRoadX = side === "east" ? eastCampusRoadX : westCampusRoadX;
+  return [
+    { x: (outerRoadX + approachX) / 2, z: 0, width: Math.abs(approachX - outerRoadX), depth: roadWidth },
+    { x: outerRoadX, z: northRoadZ / 2, width: roadWidth, depth: Math.abs(northRoadZ) },
+    { x: (campusRoadX + outerRoadX) / 2, z: northRoadZ, width: Math.abs(outerRoadX - campusRoadX), depth: roadWidth },
+  ];
 }
 
 export function siteParcelAcquisitionCost(siteSetting: string | undefined, side: StadiumLandSide, capacity: number) {

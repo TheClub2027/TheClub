@@ -7,7 +7,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { Club, Position, StadiumSiteSetting } from "@/lib/game";
 import { STAND_STRUCTURES, getStandDesign } from "@/lib/stadium-designs";
 import type { StandSide } from "@/lib/stadium-designs";
-import { campusPlotIsOwned, facilitySiteHasCollision, facilitySizeFactor, getStadiumLandParcel } from "@/lib/stadium-facilities";
+import { campusPlotIsOwned, facilitySiteHasCollision, facilitySizeFactor, getStadiumLandAccessRoads, getStadiumLandParcel } from "@/lib/stadium-facilities";
 import type { FacilitySiteFootprint, StadiumFacilityKey, StadiumLandSide } from "@/lib/stadium-facilities";
 import type { Draft } from "./stadium-architect";
 import { addStadiumContext } from "./stadium-context";
@@ -273,6 +273,44 @@ function buildParkingTexture(surface: "gravel" | "asphalt") {
   context.globalAlpha = 1;
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+function buildForecourtTexture(surface: "concrete" | "asphalt") {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 512;
+  const context = canvas.getContext("2d");
+  if (!context) return new THREE.CanvasTexture(canvas);
+  context.fillStyle = surface === "concrete" ? "#8b8d87" : "#252b29";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  let seed = surface === "concrete" ? 63017 : 38197;
+  const random = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
+  const palette = surface === "concrete"
+    ? ["#a1a29a", "#737671", "#96978f", "#7c7e78"]
+    : ["#343a37", "#1d2321", "#2b312e", "#303633"];
+  for (let fleck = 0; fleck < (surface === "concrete" ? 780 : 1250); fleck += 1) {
+    context.globalAlpha = surface === "concrete" ? 0.12 + random() * 0.12 : 0.1 + random() * 0.16;
+    context.fillStyle = palette[Math.floor(random() * palette.length)];
+    const size = surface === "concrete" ? 1 + random() * 3 : 0.6 + random() * 2.2;
+    context.fillRect(random() * canvas.width, random() * canvas.height, size, size * (0.55 + random()));
+  }
+  if (surface === "concrete") {
+    context.globalAlpha = 0.36;
+    context.strokeStyle = "#555a55";
+    context.lineWidth = 2;
+    for (let position = 0; position <= canvas.width; position += 128) {
+      context.beginPath(); context.moveTo(position, 0); context.lineTo(position, canvas.height); context.stroke();
+      context.beginPath(); context.moveTo(0, position); context.lineTo(canvas.width, position); context.stroke();
+    }
+  }
+  context.globalAlpha = 1;
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(surface === "concrete" ? 0.095 : 0.12, surface === "concrete" ? 0.095 : 0.12);
   texture.anisotropy = 4;
   return texture;
 }
@@ -900,6 +938,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       materials.set(key, created);
       return created;
     };
+    const forecourtConcrete = new THREE.MeshStandardMaterial({ map: buildForecourtTexture("concrete"), roughness: 0.98, metalness: 0 });
+    const forecourtAsphalt = new THREE.MeshStandardMaterial({ map: buildForecourtTexture("asphalt"), roughness: 0.99, metalness: 0 });
     const matchKitMaterial = (primary: string, secondary: string) => {
       const key = `${primary}:${secondary}`;
       const cached = matchKitMaterials.get(key);
@@ -1016,7 +1056,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       addPlane(hardscapeWidth, hardscapeDepth, 0, -0.47, 0, "#c3a475");
       addPlane(Math.max(150, hardscapeWidth - 9), Math.max(128, hardscapeDepth - 9), 0, -0.36, 0, "#73b74e");
     }
-    const addOvalRing = (innerX: number, innerZ: number, outerX: number, outerZ: number, color: string, y: number) => {
+    const addOvalRing = (innerX: number, innerZ: number, outerX: number, outerZ: number, color: string, y: number, surface?: THREE.Material) => {
       const shape = new THREE.Shape();
       shape.absellipse(0, 0, outerX, outerZ, 0, Math.PI * 2, false, 0);
       const cutout = new THREE.Path();
@@ -1024,19 +1064,40 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       shape.holes.push(cutout);
       const geometry = new THREE.ShapeGeometry(shape, 128);
       geometry.rotateX(-Math.PI / 2);
-      const ring = new THREE.Mesh(geometry, material(color, 0.92, 0.01));
+      const ring = new THREE.Mesh(geometry, surface ?? material(color, 0.92, 0.01));
       ring.position.y = y;
       ring.receiveShadow = true;
       scene.add(ring);
     };
     const roadLevel = draft.siteRoadLevel ?? 0;
     if (mode !== "match") {
-      addOvalRing(siteInnerX, siteInnerZ, siteInnerX + 18, siteInnerZ + 17, "#c9a062", -0.18);
-      addOvalRing(siteInnerX + 18, siteInnerZ + 17, siteInnerX + 26, siteInnerZ + 24, "#88c95a", -0.16);
-      // Give every ground a distinct campus edge instead of the same grey
-      // hardscape and flat green plate: planted parkland and a warm access walk.
-      addOvalRing(siteInnerX + 26, siteInnerZ + 24, siteInnerX + 41, siteInnerZ + 38, "#4eaa5e", -0.15);
-      addOvalRing(siteInnerX + 41, siteInnerZ + 38, siteInnerX + 57, siteInnerZ + 53, "#d1a867", -0.14);
+      // A proper concrete apron, dark tarmac access loop and footpath replace
+      // the old tan-and-green rings, which made the forecourt look like grass.
+      addOvalRing(siteInnerX, siteInnerZ, siteInnerX + 18, siteInnerZ + 17, "#85877f", -0.18, forecourtConcrete);
+      addOvalRing(siteInnerX + 18, siteInnerZ + 17, siteInnerX + 29, siteInnerZ + 27, "#34393a", -0.16, forecourtAsphalt);
+      addOvalRing(siteInnerX + 29, siteInnerZ + 27, siteInnerX + 37, siteInnerZ + 35, "#aaa99e", -0.15, forecourtConcrete);
+      addOvalRing(siteInnerX + 37, siteInnerZ + 35, siteInnerX + 53, siteInnerZ + 50, "#3a3f40", -0.14, forecourtAsphalt);
+      // A dashed centre line makes the outer loop read as a real one-way
+      // matchday road. Each short marking follows the ellipse tangent.
+      const roadRadiusX = siteInnerX + 45;
+      const roadRadiusZ = siteInnerZ + 42.5;
+      for (let dash = 0; dash < 80; dash += 2) {
+        const angle = (dash + 0.5) / 80 * Math.PI * 2;
+        const roadX = Math.cos(angle) * roadRadiusX;
+        const roadZ = Math.sin(angle) * roadRadiusZ;
+        const tangentAngle = Math.atan2(-roadRadiusZ * Math.cos(angle), -roadRadiusX * Math.sin(angle));
+        const marking = addBox(3.8, 0.035, 0.2, roadX, -0.105, roadZ, "#d5d4ca", scene, 0.9);
+        marking.rotation.y = tangentAngle;
+      }
+      // Mark two safe crossings on the loop so the hardscape reads as a
+      // working matchday road and pedestrian apron rather than plain bands.
+      for (const direction of [-1, 1]) {
+        for (let stripe = 0; stripe < 6; stripe += 1) {
+          const offset = (stripe - 2.5) * 1.15;
+          addBox(0.54, 0.035, 4.8, offset, -0.075, direction * (siteInnerZ + 43), "#e1dfd5", scene, 0.9);
+          addBox(4.8, 0.035, 0.54, direction * (siteInnerX + 43), -0.075, offset, "#e1dfd5", scene, 0.9);
+        }
+      }
     }
     if (mode !== "match" && roadLevel >= 1) {
       const road = material(roadLevel >= 2 ? "#45463c" : "#b6a988", 0.96, 0.01);
@@ -1393,6 +1454,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     // the previous tint left too much of the seating structure visually open.
     const glass = new THREE.MeshPhysicalMaterial({ color: "#789397", roughness: 0.34, metalness: 0.16, transparent: true, opacity: 0.94, side: THREE.DoubleSide, clearcoat: 0.42, clearcoatRoughness: 0.3 });
     const standPickTargets: THREE.Group[] = [];
+    const standPickSurfaces: THREE.Mesh[] = [];
     const makeStand = (side: StandSide) => {
       const group = new THREE.Group();
       group.userData.standSide = side;
@@ -1443,7 +1505,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         const hue = hsl.s > 0.24 ? hsl.h : (clubHue + hueOffset) % 1;
         // Older saved grounds used almost neutral seat colours. Give them a
         // saturated club palette that remains visible under match lighting.
-        return new THREE.Color().setHSL(hue, Math.max(0.98, hsl.s), THREE.MathUtils.clamp(hsl.l, 0.55, 0.76));
+        return new THREE.Color().setHSL(hue, Math.max(0.88, hsl.s), THREE.MathUtils.clamp(hsl.l, 0.55, 0.76));
       };
       const clubFacadeRib = facadeType === "Ribbed metal" ? "#829097" : "#68756f";
       const neutralConcreteRib = "#a39d8e";
@@ -1455,13 +1517,13 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       // Older careers saved neutral grey seats. Preserve deliberately chosen
       // saturated colours; upgrade neutral defaults to the club's own palette.
       const standPrimary = savedSeatHsl.s > 0.4
-        ? vividStandColor(savedSeat, 0.06)
+        ? vividStandColor(savedSeat)
         : clubSeatPrimary.clone();
       const seatPalette = [
-        standPrimary.clone().lerp(new THREE.Color("#101a20"), 0.1),
-        standPrimary.clone().lerp(clubSeatAccent, 0.18),
-        clubSeatAccent.clone().lerp(new THREE.Color("#f1ca63"), 0.12),
-        clubSeatPrimary.clone().lerp(clubSeatAccent, 0.55),
+        standPrimary.clone().multiplyScalar(0.78),
+        standPrimary.clone(),
+        standPrimary.clone().lerp(new THREE.Color("#ffffff"), 0.1),
+        standPrimary.clone().multiplyScalar(0.9),
       ];
       const seatMatrices: THREE.Matrix4[] = [];
       const seatColorIndices: number[] = [];
@@ -1472,7 +1534,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const bankMaterial = showPhotographicCrowd ? new THREE.MeshStandardMaterial({
         color: new THREE.Color(bankBrightness, bankBrightness, bankBrightness),
         transparent: true,
-        opacity: mode === "facilities" ? 0.68 : 0.82,
+        // Let the saved seat colour show through the crowd texture. The old
+        // near-opaque overlay made every club's seats look blue-grey.
+        opacity: mode === "facilities" ? 0.48 : 0.62,
         depthWrite: false,
         alphaTest: 0.025,
         side: THREE.DoubleSide,
@@ -2035,6 +2099,23 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         if (sign > 0) screenFace.rotation.y = Math.PI;
         group.add(screenFace);
       }
+      // Give each stand a forgiving invisible pick surface around its seating
+      // bank. Small roof/facade details are difficult ray targets on laptop
+      // screens, so users can now click anywhere over the stand to edit it.
+      const pickRadialDepth = outerRadius + Math.max(4.5, structure.overhang) - startRadius + 5;
+      const pickMaterial = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0, colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
+      const standPickSurface = new THREE.Mesh(
+        new THREE.BoxGeometry(longSide ? span + 8 : pickRadialDepth, topY + 10, longSide ? pickRadialDepth : span + 8),
+        pickMaterial,
+      );
+      standPickSurface.position.set(
+        longSide ? 0 : sign * (startRadius + pickRadialDepth / 2),
+        (topY + 10) / 2,
+        longSide ? sign * (startRadius + pickRadialDepth / 2) : 0,
+      );
+      standPickSurface.userData.standPickSurface = true;
+      standPickSurfaces.push(standPickSurface);
+      group.add(standPickSurface);
       const name = side === "north" || side === "south" ? club.stadium.name : club.name;
       const fasciaY = Math.max(4.2, outerFacadeY - 0.6);
       if (longSide) addLabel(name, 0, fasciaY, sign * (outerRadius + 4.1), 30, 2.4, club.colors[0], side === "north" ? 0 : Math.PI);
@@ -2823,16 +2904,19 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           }
         }
       }
-      if (side === "north" || side === "south") {
-        const innerEdge = side === "north" ? centerZ + depth / 2 : centerZ - depth / 2;
-        const connection = side === "north" ? -(siteInnerZ + 28) : siteInnerZ + 28;
-        const pathLength = Math.abs(innerEdge - connection);
-        addBox(7.2, 0.13, pathLength, centerX, -0.045, (innerEdge + connection) / 2, (draft.siteRoadLevel ?? 0) >= 1 ? "#454b47" : "#aaa897", scene, 0.94);
-      } else {
-        const innerEdge = side === "east" ? centerX - width / 2 : centerX + width / 2;
-        const connection = side === "east" ? siteInnerX + 28 : -(siteInnerX + 28);
-        const pathLength = Math.abs(innerEdge - connection);
-        addBox(pathLength, 0.13, 7.2, (innerEdge + connection) / 2, -0.045, centerZ, (draft.siteRoadLevel ?? 0) >= 1 ? "#454b47" : "#aaa897", scene, 0.94);
+      // Route new access along the outer road network. A direct centreline
+      // from the plot to the old ground can cut straight through existing
+      // houses, shops or a station, even though the parcel itself is vacant.
+      for (const road of getStadiumLandAccessRoads(siteInnerX, siteInnerZ, side)) {
+        addBox(road.width, 0.18, road.depth, road.x, -0.055, road.z, "#484d49", scene, 0.96);
+        const horizontal = road.width >= road.depth;
+        const length = horizontal ? road.width : road.depth;
+        if (length < 24) continue;
+        const dashCount = Math.max(3, Math.floor(length / 24));
+        for (let dash = 0; dash < dashCount; dash += 1) {
+          const offset = -length / 2 + 7 + dash * (length - 14) / Math.max(1, dashCount - 1);
+          addBox(horizontal ? 4.5 : 0.18, 0.025, horizontal ? 0.18 : 4.5, road.x + (horizontal ? offset : 0), 0.05, road.z + (horizontal ? 0 : offset), "#d4cfbc", scene, 0.9);
+        }
       }
       const signX = side === "east" ? centerX - width / 2 - 0.6 : side === "west" ? centerX + width / 2 + 0.6 : centerX;
       const signZ = side === "north" ? centerZ + depth / 2 + 0.6 : side === "south" ? centerZ - depth / 2 - 0.6 : centerZ;
@@ -2995,6 +3079,17 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     let pointerStart: [number, number] | null = null;
+    const onPointerMove = (event: PointerEvent) => {
+      if (mode === "match") return;
+      if (placementFacilityRef.current) {
+        renderer.domElement.style.cursor = "crosshair";
+        return;
+      }
+      const bounds = renderer.domElement.getBoundingClientRect();
+      pointer.set(((event.clientX - bounds.left) / bounds.width) * 2 - 1, -((event.clientY - bounds.top) / bounds.height) * 2 + 1);
+      raycaster.setFromCamera(pointer, camera);
+      renderer.domElement.style.cursor = raycaster.intersectObjects(standPickSurfaces, false).length ? "pointer" : "grab";
+    };
     const onPointerDown = (event: PointerEvent) => {
       if (event.button !== 0) return;
       pointerStart = [event.clientX, event.clientY];
@@ -3053,6 +3148,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       }
     };
     renderer.domElement.style.cursor = placementFacility ? "crosshair" : "grab";
+    renderer.domElement.addEventListener("pointermove", onPointerMove);
     renderer.domElement.addEventListener("pointerdown", onPointerDown);
     renderer.domElement.addEventListener("pointerup", onPointerUp);
     const syncRendererSize = () => {
@@ -3403,6 +3499,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       controls.dispose();
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
       renderer.domElement.removeEventListener("pointerup", onPointerUp);
+      renderer.domElement.removeEventListener("pointermove", onPointerMove);
       renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
       controlsRef.current = null;
       scene.traverse((object) => {
