@@ -449,7 +449,7 @@ function buildRoofPanelTexture(roofType: string) {
 function buildPitchAdvertisementTexture(club: Club, title: string, detail: string, index: number, digital: boolean) {
   const canvas = document.createElement("canvas");
   canvas.width = 2048;
-  canvas.height = 128;
+  canvas.height = 192;
   const context = canvas.getContext("2d");
   if (!context) return new THREE.CanvasTexture(canvas);
 
@@ -468,13 +468,13 @@ function buildPitchAdvertisementTexture(club: Club, title: string, detail: strin
   context.globalAlpha = 1;
   context.textAlign = "center";
   context.textBaseline = "middle";
-  const titleSize = Math.max(42, Math.min(78, 1660 / Math.max(14, title.length * 0.68)));
+  const titleSize = Math.max(58, Math.min(104, 1660 / Math.max(14, title.length * 0.68)));
   context.font = `800 ${titleSize}px Arial, sans-serif`;
   context.fillStyle = foreground;
-  context.fillText(title.toUpperCase(), canvas.width / 2, 48, canvas.width - 80);
-  context.font = "700 21px Arial, sans-serif";
+  context.fillText(title.toUpperCase(), canvas.width / 2, 72, canvas.width - 80);
+  context.font = "700 29px Arial, sans-serif";
   context.fillStyle = lightBackground ? "#44565a" : "#e8d79c";
-  context.fillText(detail.toUpperCase(), canvas.width / 2, 99, canvas.width - 90);
+  context.fillText(detail.toUpperCase(), canvas.width / 2, 147, canvas.width - 90);
   context.strokeStyle = lightBackground ? "#283b3c" : club.colors[1];
   context.globalAlpha = 0.82;
   context.lineWidth = 4;
@@ -1762,25 +1762,35 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         namePlaque.rotation.y = side === "east" ? -Math.PI / 2 : Math.PI / 2;
         group.add(namePlaque);
       }
-      addLabel(standName.toUpperCase(), faceX, Math.max(5.8, Math.min(10, facadeHeight - 1)), faceZ, Math.min(span * 0.47, 46), 1.9, club.colors[0], faceRotation);
+      const exteriorSignWidth = Math.min(span * 0.6, 62);
+      const exteriorSignY = Math.max(6.2, Math.min(10.5, facadeHeight - 1.5));
+      if (longSide) {
+        addBox(exteriorSignWidth + 2.2, 3.6, 0.82, 0, exteriorSignY, sign * (facadeRadius + 2.5), "#0b1820", scene, 0.34);
+        addBox(exteriorSignWidth + 1.7, 0.18, 0.88, 0, exteriorSignY + 1.72, sign * (facadeRadius + 2.55), club.colors[1], scene, 0.34);
+        addLabel(standName.toUpperCase(), 0, exteriorSignY, sign * (facadeRadius + 2.94), exteriorSignWidth, 2.75, club.colors[0], faceRotation);
+      } else {
+        addBox(0.82, 3.6, exteriorSignWidth + 2.2, sign * (facadeRadius + 2.5), exteriorSignY, 0, "#0b1820", scene, 0.34);
+        addBox(0.88, 0.18, exteriorSignWidth + 1.7, sign * (facadeRadius + 2.55), exteriorSignY + 1.72, 0, club.colors[1], scene, 0.34);
+        addLabel(standName.toUpperCase(), sign * (facadeRadius + 2.94), exteriorSignY, 0, exteriorSignWidth, 2.75, club.colors[0], faceRotation);
+      }
       // Put the name on a pitch-facing fascia as well as the exterior plaque.
       // This keeps the stand identity visible in aerial and broadcast views,
       // where a label printed only on the outside wall disappears from view.
-      const fasciaNameWidth = Math.min(span * 0.46, 46);
+      const fasciaNameWidth = Math.min(span * 0.54, 58);
       const fasciaNameY = Math.max(8.2, Math.min(topY - 1.25, topY - 0.6));
       const fasciaNameRadial = startRadius - 0.9;
       const fasciaNameX = longSide ? 0 : sign * fasciaNameRadial;
       const fasciaNameZ = longSide ? sign * fasciaNameRadial : 0;
-      if (longSide) addBox(fasciaNameWidth + 1.2, 2.9, 0.72, fasciaNameX, fasciaNameY, fasciaNameZ, "#0b1820", group, 0.36);
-      else addBox(0.72, 2.9, fasciaNameWidth + 1.2, fasciaNameX, fasciaNameY, fasciaNameZ, "#0b1820", group, 0.36);
+      if (longSide) addBox(fasciaNameWidth + 1.8, 3.6, 0.82, fasciaNameX, fasciaNameY, fasciaNameZ, "#0b1820", group, 0.36);
+      else addBox(0.82, 3.6, fasciaNameWidth + 1.8, fasciaNameX, fasciaNameY, fasciaNameZ, "#0b1820", group, 0.36);
       const fasciaName = new THREE.Mesh(
-        new THREE.PlaneGeometry(fasciaNameWidth, 2.55),
+        new THREE.PlaneGeometry(fasciaNameWidth, 3.2),
         new THREE.MeshBasicMaterial({ map: standFasciaTexture(standName, plaqueNote, club.colors[0], club.colors[1]), side: THREE.DoubleSide, toneMapped: false }),
       );
       fasciaName.position.set(
         longSide ? 0 : fasciaNameX - sign * 0.4,
         fasciaNameY,
-        longSide ? fasciaNameZ - sign * 0.4 : 0,
+        longSide ? fasciaNameZ - sign * 0.46 : 0,
       );
       fasciaName.rotation.y = longSide ? (side === "north" ? 0 : Math.PI) : (side === "east" ? -Math.PI / 2 : Math.PI / 2);
       group.add(fasciaName);
@@ -2248,8 +2258,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     ];
     const clubAdSeed = [...club.id].reduce((hash, character) => Math.imul(hash ^ character.charCodeAt(0), 16777619), 2166136261) >>> 0;
     for (const [boardIndex, board] of boards.entries()) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(board.width, 1.2, 0.72), material("#18222a", 0.58, 0.14));
-      rail.position.set(board.x, 1.05, board.z);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(board.width, 1.5, 0.82), material("#18222a", 0.58, 0.14));
+      rail.position.set(board.x, 1.14, board.z);
       rail.castShadow = true;
       scene.add(rail);
       const panelCount = board.width > 90 ? 6 : 4;
@@ -2261,12 +2271,12 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         const message = advertising[messageIndex];
         const texture = buildPitchAdvertisementTexture(club, message.title, message.detail, clubAdSeed + boardIndex + panelIndex, digitalBoards);
         const display = new THREE.Mesh(
-          new THREE.PlaneGeometry(panelWidth, 1.04),
+          new THREE.PlaneGeometry(panelWidth, 1.32),
           new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide, toneMapped: false }),
         );
         display.position.set(
           board.rotation === 0 || board.rotation === Math.PI ? board.faceX + offset : board.faceX,
-          1.06,
+          1.15,
           board.rotation === 0 || board.rotation === Math.PI ? board.faceZ : board.faceZ + offset,
         );
         display.rotation.y = board.rotation;
