@@ -1,0 +1,47 @@
+/* Keep stand controls usable inside narrow laptop panes and on phones. Each
+   side starts as a short summary; the detailed settings open only on request. */
+.stadium-layout-rich,
+.stadium-layout-rich > .architect-controls,
+.stadium-layout-rich .architect-control-content,
+.stadium-layout-rich .architect-tool-section,
+.stadium-layout-rich .stand-tier-list,
+.stadium-layout-rich .stand-design-card,
+.stadium-layout-rich .stand-option-main { min-width: 0 !important; max-width: 100% !important; }
+.stadium-layout-rich .stand-design-card { gap: 9px !important; padding: 10px !important; }
+.stadium-layout-rich .stand-option-main.stand-editor-head { grid-template-columns: 84px minmax(0,1fr) minmax(176px,210px) !important; gap: 10px !important; }
+.stadium-layout-rich .stand-option-main.stand-editor-head > .stand-render-thumb { height: 64px !important; }
+.stadium-layout-rich .stand-editor-identity strong,
+.stadium-layout-rich .stand-editor-identity small { overflow-wrap: anywhere !important; white-space: normal !important; }
+.stadium-layout-rich .stand-editor-actions { display: grid !important; grid-template-columns: minmax(0,1fr) !important; gap: 5px !important; min-width: 0 !important; }
+.stadium-layout-rich .stand-editor-action-label { color: #c5d0d5 !important; font-size: 10px !important; }
+.stadium-layout-rich .stand-tier-stepper { display: grid !important; grid-template-columns: 34px minmax(0,1fr) 94px !important; gap: 5px !important; width: 100% !important; min-width: 0 !important; padding: 4px !important; }
+.stadium-layout-rich .stand-tier-stepper > button { min-width: 0 !important; min-height: 32px !important; padding: 4px 6px !important; white-space: nowrap !important; word-break: keep-all !important; }
+.stadium-layout-rich .stand-tier-stepper > .stand-add-tier { min-width: 0 !important; color: #14201e !important; background: #d6e980 !important; font-size: 11px !important; }
+.stadium-layout-rich .stand-tier-stepper > span { min-width: 0 !important; white-space: nowrap !important; font-size: 10px !important; }
+.stadium-layout-rich .stand-editor-buttons { display: grid !important; grid-template-columns: repeat(2,minmax(0,1fr)) !important; gap: 5px !important; min-width: 0 !important; }
+.stadium-layout-rich .stand-editor-buttons .button { width: 100% !important; min-width: 0 !important; min-height: 34px !important; padding: 5px 7px !important; white-space: normal !important; font-size: 10px !important; }
+.stadium-layout-rich .stand-option-adjustments.stand-editor-settings { margin: 0 !important; }
+.stadium-layout-rich .stand-design-gallery { margin: 0 !important; }
+@container stand-card (max-width: 620px) {
+  .stadium-layout-rich .stand-option-main.stand-editor-head { grid-template-columns: 72px minmax(0,1fr) !important; gap: 8px !important; }
+  .stadium-layout-rich .stand-option-main.stand-editor-head > .stand-render-thumb { height: 58px !important; }
+  .stadium-layout-rich .stand-editor-actions { grid-column: 1 / -1 !important; }
+}
+@media (max-width: 1100px) {
+  .content-area-stadium,
+  .club-facilities-screen,
+  .stadium-layout-rich { width: 100% !important; max-width: 100% !important; min-width: 0 !important; overflow-x: clip !important; }
+  .stadium-layout-rich > .stadium-preview-panel,
+  .stadium-layout-rich > .architect-controls,
+  .stadium-layout-rich .architect-control-content,
+  .stadium-layout-rich .architect-tool-section.is-active { width: 100% !important; max-width: 100% !important; min-width: 0 !important; }
+  .stadium-layout-rich .stand-option-main.stand-editor-head { grid-template-columns: 72px minmax(0,1fr) !important; gap: 8px !important; }
+  .stadium-layout-rich .stand-option-main.stand-editor-head > .stand-render-thumb { height: 58px !important; }
+  .stadium-layout-rich .stand-editor-actions { grid-column: 1 / -1 !important; }
+}
+@media (max-width: 420px) {
+  .stadium-layout-rich .stand-tier-stepper { grid-template-columns: 32px minmax(0,1fr) 84px !important; gap: 4px !important; }
+  .stadium-layout-rich .stand-tier-stepper > .stand-add-tier { font-size: 10px !important; }
+  .stadium-layout-rich .stand-editor-buttons .button { font-size: 9px !important; }
+}
+
