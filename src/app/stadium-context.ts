@@ -19,10 +19,9 @@ export function addStadiumContext(
   siteInnerX: number,
   siteInnerZ: number,
   addTree: (x: number, z: number, scale: number) => void,
-  _acquiredLand: StadiumLandSide[] = [],
+  acquiredLand: StadiumLandSide[] = [],
 ) {
-  // Land acquisition creates a new development parcel outside the existing
-  // neighborhood. Keep every generated home, station and business intact.
+  const acquired = new Set(acquiredLand);
   // Real town edges are a mix of warm brick, stone, painted shopfronts and
   // older industrial buildings. The former grey-heavy palette made every
   // club's surrounding district look like the same concrete model.
@@ -317,6 +316,8 @@ export function addStadiumContext(
     const compactTown = ["Dense terraces", "Railway quarter", "Industrial fringe", "Market streets"].includes(setting);
     const greenSetting = ["Parkland", "Hillside green"].includes(setting);
     const housesOn = (side: "north" | "south" | "east" | "west", count: number, row = 0) => {
+      const blocked = acquired.has(side);
+      if (blocked) return;
       for (let index = 0; index < count; index += 1) {
         let x = 0;
         let z = 0;
@@ -343,18 +344,19 @@ export function addStadiumContext(
         if (index % 2 === 0) addTree(x + houseWidth * 0.72, z + houseDepth * 0.55, 0.62 + (index % 3) * 0.06);
       }
     };
-    const mainCount = greenSetting ? 5 : 8;
+    const parklandVillage = setting === "Parkland" && detail(27) % 3 === 0;
+    const mainCount = greenSetting ? parklandVillage ? 9 : 6 : 8;
     housesOn("north", mainCount);
-    housesOn("south", greenSetting ? 4 : 7);
-    housesOn("east", greenSetting ? 2 : compactTown ? 5 : 4);
-    housesOn("west", greenSetting ? 2 : compactTown ? 5 : 4);
+    housesOn("south", greenSetting ? parklandVillage ? 8 : 5 : 7);
+    housesOn("east", greenSetting ? parklandVillage ? 4 : 3 : compactTown ? 5 : 4);
+    housesOn("west", greenSetting ? parklandVillage ? 4 : 3 : compactTown ? 5 : 4);
     if (greenSetting) {
-      // Parkland means a village edge rather than an empty field. Keep the
-      // housing loose, with another small row of homes beyond the local lane.
-      housesOn("north", 4, 1);
-      housesOn("south", 4, 1);
-      housesOn("east", 2, 1);
-      housesOn("west", 2, 1);
+      // Parkland still has a village edge; some sites sit beside a larger
+      // residential pocket, while hillside grounds keep a lighter footprint.
+      housesOn("north", parklandVillage ? 7 : 4, 1);
+      housesOn("south", parklandVillage ? 6 : 4, 1);
+      housesOn("east", parklandVillage ? 4 : 2, 1);
+      housesOn("west", parklandVillage ? 4 : 2, 1);
     } else {
       housesOn("north", compactTown ? 7 : 6, 1);
       housesOn("south", compactTown ? 6 : 5, 1);
@@ -367,12 +369,13 @@ export function addStadiumContext(
   // Bring a second, closer line of the local neighbourhood around the bowl.
   // The first district rows sit beyond the campus avenue and disappear in a
   // standard stadium view; this frontage makes the ground feel part of its
-  // town while leaving the access ring and newly reserved outer plots clear.
+  // town while leaving the access ring and acquired land clear.
   {
     const compactTown = ["Dense terraces", "Railway quarter", "Industrial fringe", "Market streets"].includes(setting);
     const greenSetting = ["Parkland", "Hillside green"].includes(setting);
     const frontageDistance = 68;
     const makeFrontage = (side: "north" | "south" | "east" | "west", count: number) => {
+      if (acquired.has(side)) return;
       for (let index = 0; index < count; index += 1) {
         const along = count === 1 ? 0 : -0.84 + index * 1.68 / (count - 1);
         const stagger = (detail(index + side.length + 50) % 5) * 2.1;
@@ -418,15 +421,16 @@ export function addStadiumContext(
       const crossingCount = Math.max(3, Math.floor(siteInnerZ / 28));
       for (let crossing = 0; crossing < crossingCount; crossing += 1) {
         const z = -siteInnerZ * 0.82 + crossing * (siteInnerZ * 1.64 / Math.max(1, crossingCount - 1));
+        const x = -siteInnerX * 0.82 + crossing * (siteInnerX * 1.64 / Math.max(1, crossingCount - 1));
         box(5.2, 0.035, 0.24, side * northSouthX, 0.06, z, "#dedccf", 0.86);
-        box(0.24, 0.035, 5.2, -siteInnerX * 0.82 + crossing * (siteInnerX * 1.64 / Math.max(1, crossingCount - 1)), 0.06, side * eastWestZ, "#dedccf", 0.86);
+        box(0.24, 0.035, 5.2, x, 0.06, side * eastWestZ, "#dedccf", 0.86);
       }
     }
   }
 
   // A second set of neighbourhood streets ties the rows of homes into the
   // perimeter roads. The town grid stays beyond the stadium footprint and
-  // keeps the town grid beyond the stadium footprint.
+  // respects parcels already acquired by the club.
   {
     const greenSetting = ["Parkland", "Hillside green"].includes(setting);
     const backNorthZ = north - 60;
@@ -528,17 +532,17 @@ export function addStadiumContext(
 
   if (setting === "Dense terraces") {
     const count = 11 + detail(18) % 3;
-    for (let index = 0; index < count; index += 1) {
+    if (!acquired.has("north")) for (let index = 0; index < count; index += 1) {
       const x = -siteInnerX * 0.9 + index * (siteInnerX * 1.8 / (count - 1));
       createBlock(x, north, 12 + detail(index) * 0.36, 12, 2 + (index + detail(2)) % 2, palette[(index + detail(3)) % palette.length], roofPalette[(index + detail(4)) % roofPalette.length], "terrace");
     }
-    for (let index = 0; index < 4; index += 1) createBlock(east, -siteInnerZ * 0.62 + index * 31, 18, 20, 3 + index % 2, palette[(index + 2 + detail(18)) % palette.length], roofPalette[(index + 2) % roofPalette.length], index % 2 ? "apartments" : "terrace");
-    for (let index = 0; index < 8; index += 1) {
+    if (!acquired.has("east")) for (let index = 0; index < 4; index += 1) createBlock(east, -siteInnerZ * 0.62 + index * 31, 18, 20, 3 + index % 2, palette[(index + 2 + detail(18)) % palette.length], roofPalette[(index + 2) % roofPalette.length], index % 2 ? "apartments" : "terrace");
+    if (!acquired.has("south")) for (let index = 0; index < 8; index += 1) {
       const x = -siteInnerX * 0.82 + index * (siteInnerX * 1.64 / 7);
       createBlock(x, southRoadZ + 12, 14 + detail(index + 19) * 0.3, 12, 2 + detail(index + 20) % 2, palette[(index + detail(19)) % palette.length], roofPalette[(index + detail(20)) % roofPalette.length], "terrace");
     }
-    for (let index = 0; index < 5; index += 1) createBlock(west, -siteInnerZ * 0.58 + index * 27, 14, 16, 2 + index % 2, palette[(index + detail(21)) % palette.length], roofPalette[(index + 3) % roofPalette.length], "terrace");
-    if (majorTown) createLandmark(siteInnerX * 0.48, north - 82, 29, 23, hotelFloors(9, 12, 17), `${club.city} Central Hotel`, true);
+    if (!acquired.has("west")) for (let index = 0; index < 5; index += 1) createBlock(west, -siteInnerZ * 0.58 + index * 27, 14, 16, 2 + index % 2, palette[(index + detail(21)) % palette.length], roofPalette[(index + 3) % roofPalette.length], "terrace");
+    if (majorTown && !acquired.has("north")) createLandmark(siteInnerX * 0.48, north - 82, 29, 23, hotelFloors(9, 12, 17), `${club.city} Central Hotel`, true);
     box(siteInnerX * 2.1, 0.16, 7.5, 0, -0.1, north + 14, "#434844", 0.96);
     return;
   }
@@ -585,8 +589,8 @@ export function addStadiumContext(
       box(4.3, 3.2, 11.3, trackX + 2.1, 2.05, z, carriage ? "#899c94" : club.colors[0], 0.42);
       for (const end of [-1, 1]) box(2.9, 1, 0.16, trackX + 2.1, 2.35, z + end * 5.65, "#65817e", 0.26);
     }
-    for (let index = 0; index < 6; index += 1) createBlock(west, -siteInnerZ * 0.55 + index * 23, 17, 18, 2 + index % 3, palette[(index + 1) % palette.length], roofPalette[(index + 1) % roofPalette.length], index % 3 === 0 ? "apartments" : "terrace");
-    if (majorTown) createLandmark(west - 42, north - 70, 31, 23, hotelFloors(8, 11, 16), `${club.city} Station Hotel`, true);
+    if (!acquired.has("west")) for (let index = 0; index < 6; index += 1) createBlock(west, -siteInnerZ * 0.55 + index * 23, 17, 18, 2 + index % 3, palette[(index + 1) % palette.length], roofPalette[(index + 1) % roofPalette.length], index % 3 === 0 ? "apartments" : "terrace");
+    if (majorTown && !acquired.has("west")) createLandmark(west - 42, north - 70, 31, 23, hotelFloors(8, 11, 16), `${club.city} Station Hotel`, true);
     return;
   }
 
@@ -604,13 +608,13 @@ export function addStadiumContext(
     if (verticalWater) {
       box(5, 2.1, waterDepth, waterX - Math.sign(waterX) * 27, 0.85, waterZ, "#77786c", 0.92);
       box(9, 0.25, waterDepth - 8, waterX - Math.sign(waterX) * 22, 1.95, waterZ, "#c0b89f", 0.88);
-      for (let index = 0; index < 4; index += 1) createBlock(west - 12, -siteInnerZ * 0.62 + index * 37, 28, 24, 2 + index % 2, "#805e47", "#545a54", "warehouse");
+      if (!acquired.has("west")) for (let index = 0; index < 4; index += 1) createBlock(west - 12, -siteInnerZ * 0.62 + index * 37, 28, 24, 2 + index % 2, "#805e47", "#545a54", "warehouse");
       const hotelX = waterX - Math.sign(waterX) * 38;
       createLandmark(hotelX, north - 28, 28, 20, hotelFloors(4, 7, 13), `${club.city} Quayside Hotel`, true);
     } else {
       box(waterWidth + 8, 2.2, 5.5, 0, 0.9, waterZ + waterDepth / 2 - 1, "#747468", 0.92);
       box(waterWidth - 4, 0.24, 10, 0, 1.95, waterZ + waterDepth / 2 + 4, "#b7b29f", 0.88);
-      for (let index = 0; index < 4; index += 1) createBlock(-siteInnerX * 0.8 + index * siteInnerX * 0.53, north - 30, 30, 23, 1 + index % 2, "#815f4b", "#4e5753", "warehouse");
+      if (!acquired.has("north")) for (let index = 0; index < 4; index += 1) createBlock(-siteInnerX * 0.8 + index * siteInnerX * 0.53, north - 30, 30, 23, 1 + index % 2, "#815f4b", "#4e5753", "warehouse");
       createLandmark(-siteInnerX * 0.42, waterZ + waterDepth / 2 + 38, 30, 20, hotelFloors(4, 7, 12), `${club.city} Quay Hotel`, true);
     }
     for (let crane = 0; crane < 2; crane += 1) {
@@ -624,37 +628,32 @@ export function addStadiumContext(
   }
 
   if (setting === "Industrial fringe") {
-    for (let index = 0; index < 6; index += 1) createBlock(east, -siteInnerZ * 0.65 + index * 26, 38 + detail(index) * 0.7, 26, 1, index % 2 ? "#7f7667" : "#7d786b", "#4c5651", "warehouse");
-    for (let chimney = 0; chimney < 3; chimney += 1) {
+    if (!acquired.has("east")) for (let index = 0; index < 6; index += 1) createBlock(east, -siteInnerZ * 0.65 + index * 26, 38 + detail(index) * 0.7, 26, 1, index % 2 ? "#7f7667" : "#7d786b", "#4c5651", "warehouse");
+    if (!acquired.has("east")) for (let chimney = 0; chimney < 3; chimney += 1) {
       const x = east + 28 + chimney * 14;
       const height = 23 + detail(chimney) * 1.7;
       box(3.4, height, 3.4, x, height / 2, north + 40, "#875e4c", 0.82);
       box(5, 1.3, 5, x, height + 0.6, north + 40, "#a38e75", 0.78);
     }
-    createLandmark(west - 35, north - 28, 25, 21, 4, `${club.city} Works`, false);
+    if (!acquired.has("west")) createLandmark(west - 35, north - 28, 25, 21, 4, `${club.city} Works`, false);
     box(12, 0.2, siteInnerZ * 2.1, east - 14, 0.02, 0, "#414744", 0.98);
     return;
   }
 
   if (setting === "Parkland" || setting === "Hillside green") {
-    // Parkland and hillside grounds should feel like a green belt around a
-    // real settlement, not a single row of trees in one corner. Distribute
-    // small copses along all four approaches while respecting bought land.
+    // A parkland site is a green belt around a settlement, not an empty plane.
+    // Run varied tree groups around the ground while leaving acquired parcels
+    // clear for future club projects.
     for (let tree = 0; tree < 40; tree += 1) {
       const angle = (tree / 40) * Math.PI * 2;
       const radiusX = siteInnerX + 62 + (detail(tree + 40) % 5) * 9;
       const radiusZ = siteInnerZ + 56 + (detail(tree + 45) % 5) * 8;
       const x = Math.cos(angle) * radiusX;
       const z = Math.sin(angle) * radiusZ;
-      addTree(x, z, 0.9 + (detail(tree) % 5) * 0.12);
-    }
-    // A small, locally named matchday inn gives village grounds a believable
-    // meeting place while keeping the surrounding land predominantly green.
-    if (detail(31) % 3 !== 0) {
-      const innX = siteInnerX * (detail(32) % 2 ? 0.46 : -0.46);
-      const innZ = southRoadZ + 19;
-      createBlock(innX, innZ, 24, 18, 1, palette[detail(33) % palette.length], roofPalette[detail(34) % roofPalette.length], "shops");
-      addDistrictSign(`${club.city} Matchday Inn`, innX, 3.9, innZ + 10.2, 20, 2.3, "#19352f");
+      const blockedSide: StadiumLandSide = Math.abs(x) > Math.abs(z)
+        ? x < 0 ? "west" : "east"
+        : z < 0 ? "north" : "south";
+      if (!acquired.has(blockedSide)) addTree(x, z, 0.9 + (detail(tree) % 5) * 0.12);
     }
     if (setting === "Hillside green") for (let hill = 0; hill < 5; hill += 1) {
       const mound = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), material(hill % 2 ? "#617b53" : "#526f4b", 0.98, 0));
@@ -664,20 +663,32 @@ export function addStadiumContext(
       mound.receiveShadow = true;
       scene.add(mound);
     }
-    if (majorTown || (establishedTown && detail(22) % 3 === 0)) {
+    if (!acquired.has("east") && (majorTown || (establishedTown && detail(22) % 3 === 0))) {
       createLandmark(east + 42, north - 38, 24, 19, majorTown ? 8 : 4, `${club.city} Country Hotel`, true);
+    }
+    // A village-side pub gives smaller parkland clubs a useful local landmark;
+    // its name and position vary with the club's own town and ground.
+    if (setting === "Parkland" && !acquired.has("south") && detail(31) % 3 !== 0) {
+      const innX = siteInnerX * (detail(32) % 2 ? 0.46 : -0.46);
+      const innZ = southRoadZ + 15;
+      createLandmark(innX, innZ, 25, 18, 1, `${club.city} Matchday Inn`, false);
     }
     box(siteInnerX * 1.65, 0.14, 7, 0, -0.08, north + 28, "#b6b29d", 0.96);
     return;
   }
 
   if (setting === "Market streets") {
-    for (let index = 0; index < 8; index += 1) {
+    if (!acquired.has("north")) for (let index = 0; index < 8; index += 1) {
       const x = -siteInnerX * 0.85 + index * (siteInnerX * 1.7 / 7);
       createBlock(x, north, 19 + detail(index) * 0.45, 17, 2 + index % 2, palette[(index + 3) % palette.length], "#514b45", "shops");
     }
-    createLandmark(east + 38, north - 26, 30, 24, hotelFloors(5, 9, 16), `${club.city} Grand Hotel`, true);
-    createLandmark(west - 35, north - 36, 24, 20, majorTown ? 11 : 5, `${club.city} Exchange`, false);
+    if (!acquired.has("east")) createLandmark(east + 38, north - 26, 30, 24, hotelFloors(5, 9, 16), `${club.city} Grand Hotel`, true);
+    if (!acquired.has("west")) createLandmark(west - 35, north - 36, 24, 20, majorTown ? 11 : 5, `${club.city} Exchange`, false);
+    // Larger clubs sit inside a proper skyline: give their market-street
+    // grounds a locally named tower above the two-to-four-storey shop rows.
+    if (majorTown && !acquired.has("west")) {
+      createLandmark(west - 86, north - 18, 38, 28, 20 + detail(29) % 5, `${club.city} Exchange Tower`, true);
+    }
     box(siteInnerX * 2.05, 0.16, 8, 0, -0.08, north + 19, "#444a45", 0.98);
     return;
   }
@@ -685,6 +696,8 @@ export function addStadiumContext(
   for (let home = 0; home < 8; home += 1) {
     const x = west + 18 + (home % 4) * 44;
     const z = north + 18 - Math.floor(home / 4) * 39;
+    const homeSide: StadiumLandSide = x < -siteInnerX + 35 ? "west" : "north";
+    if (acquired.has(homeSide)) continue;
     createBlock(x, z, 19 + detail(home) * 0.5, 15 + detail(home + 2) * 0.35, 1 + home % 2, palette[(home + detail(1)) % palette.length], home % 2 ? "#554e45" : "#756454");
     addTree(x + 15, z + 13, 0.76);
   }
@@ -692,10 +705,11 @@ export function addStadiumContext(
   const stadiumScale = groundCapacity;
   // Suburban grounds keep their housing and local roads, with a hotel or
   // business tower only when the club or town is large enough to support it.
-  if (districtScale >= 46 || stadiumScale >= 25_000 || seed % 4 === 0) {
+  if (!acquired.has("east") && (districtScale >= 46 || stadiumScale >= 25_000 || seed % 4 === 0)) {
     createLandmark(east + 42, north - 32, 27, 21, stadiumScale >= 40_000 ? 12 : stadiumScale >= 25_000 ? 8 : 5, `${club.city} Stadium Hotel`, true);
-  } else if (seed % 3 === 1) {
+  } else if (!acquired.has("west") && seed % 3 === 1) {
     createLandmark(west - 31, north - 28, 23, 18, 4, `${club.city} Social Club`, false);
   }
   box(siteInnerX * 1.6, 0.14, 8, 0, -0.08, north + 27, "#51554d", 0.98);
 }
+
