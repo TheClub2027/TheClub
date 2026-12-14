@@ -1745,20 +1745,20 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         : side === "east" ? "Honouring the club's greats"
           : side === "south" ? `Established ${club.foundedYear ?? "by the community"}`
             : "The home end";
-      const plaqueWidth = Math.min(span * 0.48, 46);
-      const plaqueY = topY + 1.35;
+      const plaqueWidth = Math.min(span * 0.62, longSide ? 64 : 48);
+      const plaqueY = topY + 1.7;
       const plaqueRadial = Math.max(startRadius + 8, outerRadius - 2.4);
       if (longSide) {
         const plaqueZ = sign * plaqueRadial;
-        addBox(plaqueWidth + 1.4, 2.7, 0.78, 0, plaqueY, plaqueZ, "#101d23", group, 0.38);
-        const namePlaque = new THREE.Mesh(new THREE.PlaneGeometry(plaqueWidth, 2.35), new THREE.MeshBasicMaterial({ map: standPlaqueTexture(standName, plaqueNote, club.colors[0], club.colors[1]), side: THREE.DoubleSide, toneMapped: false }));
+        addBox(plaqueWidth + 1.8, 3.2, 0.78, 0, plaqueY, plaqueZ, "#101d23", group, 0.38);
+        const namePlaque = new THREE.Mesh(new THREE.PlaneGeometry(plaqueWidth, 2.85), new THREE.MeshBasicMaterial({ map: standPlaqueTexture(standName, plaqueNote, club.colors[0], club.colors[1]), side: THREE.DoubleSide, toneMapped: false }));
         namePlaque.position.set(0, plaqueY, plaqueZ - sign * 0.43);
         namePlaque.rotation.y = side === "north" ? 0 : Math.PI;
         group.add(namePlaque);
       } else {
         const plaqueX = sign * plaqueRadial;
-        addBox(0.78, 2.7, plaqueWidth + 1.4, plaqueX, plaqueY, 0, "#101d23", group, 0.38);
-        const namePlaque = new THREE.Mesh(new THREE.PlaneGeometry(plaqueWidth, 2.35), new THREE.MeshBasicMaterial({ map: standPlaqueTexture(standName, plaqueNote, club.colors[0], club.colors[1]), side: THREE.DoubleSide, toneMapped: false }));
+        addBox(0.78, 3.2, plaqueWidth + 1.8, plaqueX, plaqueY, 0, "#101d23", group, 0.38);
+        const namePlaque = new THREE.Mesh(new THREE.PlaneGeometry(plaqueWidth, 2.85), new THREE.MeshBasicMaterial({ map: standPlaqueTexture(standName, plaqueNote, club.colors[0], club.colors[1]), side: THREE.DoubleSide, toneMapped: false }));
         namePlaque.position.set(plaqueX - sign * 0.43, plaqueY, 0);
         namePlaque.rotation.y = side === "east" ? -Math.PI / 2 : Math.PI / 2;
         group.add(namePlaque);
@@ -2259,8 +2259,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     ];
     const clubAdSeed = [...club.id].reduce((hash, character) => Math.imul(hash ^ character.charCodeAt(0), 16777619), 2166136261) >>> 0;
     for (const [boardIndex, board] of boards.entries()) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(board.width, 1.5, 0.82), material("#18222a", 0.58, 0.14));
-      rail.position.set(board.x, 1.14, board.z);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(board.width, 1.95, 0.92), material("#18222a", 0.58, 0.14));
+      rail.position.set(board.x, 1.28, board.z);
       rail.castShadow = true;
       scene.add(rail);
       const panelCount = board.width > 90 ? 6 : 4;
@@ -2272,12 +2272,12 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         const message = advertising[messageIndex];
         const texture = buildPitchAdvertisementTexture(club, message.title, message.detail, clubAdSeed + boardIndex + panelIndex, digitalBoards);
         const display = new THREE.Mesh(
-          new THREE.PlaneGeometry(panelWidth, 1.32),
+          new THREE.PlaneGeometry(panelWidth, 1.72),
           new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide, toneMapped: false }),
         );
         display.position.set(
           board.rotation === 0 || board.rotation === Math.PI ? board.faceX + offset : board.faceX,
-          1.15,
+          1.28,
           board.rotation === 0 || board.rotation === Math.PI ? board.faceZ : board.faceZ + offset,
         );
         display.rotation.y = board.rotation;
