@@ -15,7 +15,7 @@ import type { LiveMatchAction, TacticalPhasePlan } from "@/lib/game";
 import { getBroadcastCrowdReaction, getBroadcastFacingAngle, getBroadcastPlayerPose, getBroadcastRefereeTarget, getStadiumBroadcastFrame, stepBroadcastOfficial } from "@/lib/stadium-broadcast";
 import { LIVE_MATCH_ACTION_SECONDS, LIVE_MATCH_SEQUENCE_SECONDS, LIVE_SIMULATION_STEP_SECONDS, createLiveSimulationState, getLiveSimulationFrameDelta, interpolateLiveSimulation, resumeLiveSimulationPlaybackClock, stepLiveSimulation } from "@/lib/live-match-simulation";
 import type { LiveSimulationPlaybackClock, LiveSimulationPlayer, LiveSimulationState } from "@/lib/live-match-simulation";
-import { StadiumDistrictBackdrop, StadiumSignageOverlay } from "./stadium-svg-details";
+import { getStadiumStandTitle, StadiumDistrictBackdrop, StadiumSignageOverlay } from "./stadium-svg-details";
 
 export type MatchSceneMarker = { id: string; clubId: string; team: "home" | "away"; attacksRight: boolean; position: Position; role?: string; formationRole?: string; pace?: number; stamina?: number; condition?: number; style?: "Possession" | "High press" | "Counter attack"; mentality?: "Attacking" | "Balanced" | "Cautious"; pressingIntensity?: number; defensiveLine?: number; passingTempo?: number; tacticalPhasePlan?: TacticalPhasePlan; attackingWidth?: number; defensiveCompactness?: number; x: number; z: number; color: string; secondaryColor?: string; number: number; name: string };
 type Props = { club: Club; draft: Draft; selectedStand: StandSide | null; onSelectStand: (side: StandSide) => void; placementFacility: StadiumFacilityKey | null; onPlaceFacility: (key: StadiumFacilityKey, position: { x: number; z: number }) => void; mode?: "facilities" | "match"; matchMinute?: number; matchSpeed?: number; matchPlaying?: boolean; matchBreak?: "half-time" | "full-time" | null; matchPlayers?: MatchSceneMarker[]; matchActions?: LiveMatchAction[]; crowdFill?: number };
@@ -446,44 +446,40 @@ function buildRoofPanelTexture(roofType: string) {
   return texture;
 }
 
-function buildMatchdayRibbonTexture(club: Club) {
+function buildPitchAdvertisementTexture(club: Club, title: string, detail: string, index: number, digital: boolean) {
   const canvas = document.createElement("canvas");
   canvas.width = 2048;
-  canvas.height = 256;
+  canvas.height = 104;
   const context = canvas.getContext("2d");
   if (!context) return new THREE.CanvasTexture(canvas);
 
-  const primary = club.colors?.[0] ?? "#17345a";
-  const accent = club.colors?.[1] ?? "#e7c44f";
-  const sponsor = club.sponsor?.trim() || `${club.city} businesses`;
-  const messages = [
-    { title: sponsor, detail: "Official club partner", background: primary, foreground: "#fff7df" },
-    { title: `${club.shortName} · Matchday`, detail: "Tickets and hospitality", background: "#f1ead7", foreground: "#15212a" },
-    { title: `${club.city} businesses`, detail: "Proud to back the home side", background: accent, foreground: "#111c20" },
-    { title: "The Club", detail: "Football · built together", background: "#102033", foreground: "#f6f4e9" },
-  ];
-  const blockWidth = canvas.width / messages.length;
-  for (let index = 0; index < messages.length; index += 1) {
-    const x = index * blockWidth;
-    const message = messages[(index + (club.id.length % messages.length)) % messages.length];
-    context.fillStyle = message.background;
-    context.fillRect(x + 2, 8, blockWidth - 4, canvas.height - 16);
-    context.fillStyle = accent;
-    context.fillRect(x + 2, 8, 7, canvas.height - 16);
-    context.fillRect(x + blockWidth - 9, 8, 7, canvas.height - 16);
-    context.textAlign = "center";
-    context.textBaseline = "alphabetic";
-    context.fillStyle = message.foreground;
-    context.font = `700 ${message.title.length > 22 ? 43 : 54}px Arial, sans-serif`;
-    context.fillText(message.title.toUpperCase(), x + blockWidth / 2, 112, blockWidth - 38);
-    context.font = "600 22px Arial, sans-serif";
-    context.fillText(message.detail.toUpperCase(), x + blockWidth / 2, 164, blockWidth - 38);
-    context.globalAlpha = 0.32;
-    context.fillRect(x + 24, 42, blockWidth - 48, 2);
-    context.fillRect(x + 24, 190, blockWidth - 48, 2);
-    context.globalAlpha = 1;
-  }
-
+  const backgrounds = [club.colors[0], "#f3ead4", "#102532", "#2c765d", "#bd654b", "#d9b747"];
+  const background = backgrounds[index % backgrounds.length];
+  const lightBackground = index % backgrounds.length === 1 || index % backgrounds.length === 5;
+  const foreground = lightBackground ? "#17252a" : "#fff8e6";
+  context.fillStyle = background;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = club.colors[1];
+  context.fillRect(0, 0, 18, canvas.height);
+  context.fillRect(canvas.width - 18, 0, 18, canvas.height);
+  context.fillStyle = lightBackground ? "#ffffff" : "#07171d";
+  context.globalAlpha = digital ? 0.1 : 0.24;
+  context.fillRect(18, 0, canvas.width - 36, canvas.height);
+  context.globalAlpha = 1;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  const titleSize = Math.max(34, Math.min(60, 1540 / Math.max(14, title.length * 0.68)));
+  context.font = `800 ${titleSize}px Arial, sans-serif`;
+  context.fillStyle = foreground;
+  context.fillText(title.toUpperCase(), canvas.width / 2, 39, canvas.width - 80);
+  context.font = "700 17px Arial, sans-serif";
+  context.fillStyle = lightBackground ? "#44565a" : "#e8d79c";
+  context.fillText(detail.toUpperCase(), canvas.width / 2, 75, canvas.width - 90);
+  context.strokeStyle = lightBackground ? "#283b3c" : club.colors[1];
+  context.globalAlpha = 0.82;
+  context.lineWidth = 3;
+  context.strokeRect(22, 8, canvas.width - 44, canvas.height - 16);
+  context.globalAlpha = 1;
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
@@ -638,6 +634,36 @@ function standPlaqueTexture(name: string, detail: string, primary: string, accen
     context.font = "700 28px Arial, sans-serif";
     context.fillStyle = accent;
     context.fillText(detail.toUpperCase(), canvas.width / 2, 178, canvas.width - 100);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  return texture;
+}
+
+function standFasciaTexture(name: string, detail: string, primary: string, accent: string) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 2048;
+  canvas.height = 128;
+  const context = canvas.getContext("2d");
+  if (context) {
+    context.fillStyle = "#0b1820";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.fillStyle = primary;
+    context.fillRect(0, 0, 18, canvas.height);
+    context.fillRect(canvas.width - 18, 0, 18, canvas.height);
+    context.fillStyle = accent;
+    context.fillRect(18, 0, canvas.width - 36, 5);
+    context.fillRect(18, canvas.height - 5, canvas.width - 36, 5);
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    const titleSize = Math.max(36, Math.min(56, 1580 / Math.max(12, name.length * 0.64)));
+    context.font = `800 ${titleSize}px Arial, sans-serif`;
+    context.fillStyle = "#fff8e6";
+    context.fillText(name.toUpperCase(), canvas.width / 2, 48, canvas.width - 88);
+    context.font = "700 18px Arial, sans-serif";
+    context.fillStyle = accent;
+    context.fillText(detail.toUpperCase(), canvas.width / 2, 99, canvas.width - 88);
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -857,7 +883,6 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     const materials = new Map<string, THREE.MeshStandardMaterial>();
     const matchKitMaterials = new Map<string, THREE.MeshStandardMaterial>();
     const roofPanelTextures = new Map<string, THREE.CanvasTexture>();
-    const matchdayRibbonTexture = buildMatchdayRibbonTexture(club);
     const getRoofPanelTexture = (roofType: string) => {
       const existing = roofPanelTextures.get(roofType);
       if (existing) return existing;
@@ -1714,15 +1739,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const faceX = longSide ? 0 : sign * (facadeRadius + 2.55);
       const faceZ = longSide ? sign * (facadeRadius + 2.55) : 0;
       const faceRotation = longSide ? side === "north" ? Math.PI : 0 : side === "west" ? -Math.PI / 2 : Math.PI / 2;
-      const savedStandName = draft.standNames[side]?.trim() || `${side[0].toUpperCase()}${side.slice(1)} Stand`;
-      const isUncustomizedName = savedStandName.toLowerCase() === `${side} stand`;
-      const fallbackNames: Record<StandSide, string> = {
-        north: `${club.sponsor?.trim() || club.shortName} Stand`,
-        east: "Club Legends Stand",
-        south: "Founders' Stand",
-        west: "Supporters' End",
-      };
-      const standName = isUncustomizedName ? fallbackNames[side] : savedStandName;
+      const standName = getStadiumStandTitle(club, draft, side);
       const plaqueNote = side === "north" ? "Official stadium partner"
         : side === "east" ? "Honouring the club's greats"
           : side === "south" ? `Established ${club.foundedYear ?? "by the community"}`
@@ -1746,6 +1763,27 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         group.add(namePlaque);
       }
       addLabel(standName.toUpperCase(), faceX, Math.max(5.8, Math.min(10, facadeHeight - 1)), faceZ, Math.min(span * 0.47, 46), 1.9, club.colors[0], faceRotation);
+      // Put the name on a pitch-facing fascia as well as the exterior plaque.
+      // This keeps the stand identity visible in aerial and broadcast views,
+      // where a label printed only on the outside wall disappears from view.
+      const fasciaNameWidth = Math.min(span * 0.46, 46);
+      const fasciaNameY = Math.max(8.2, Math.min(topY - 1.25, topY - 0.6));
+      const fasciaNameRadial = startRadius - 0.9;
+      const fasciaNameX = longSide ? 0 : sign * fasciaNameRadial;
+      const fasciaNameZ = longSide ? sign * fasciaNameRadial : 0;
+      if (longSide) addBox(fasciaNameWidth + 1.2, 2.9, 0.72, fasciaNameX, fasciaNameY, fasciaNameZ, "#0b1820", group, 0.36);
+      else addBox(0.72, 2.9, fasciaNameWidth + 1.2, fasciaNameX, fasciaNameY, fasciaNameZ, "#0b1820", group, 0.36);
+      const fasciaName = new THREE.Mesh(
+        new THREE.PlaneGeometry(fasciaNameWidth, 2.55),
+        new THREE.MeshBasicMaterial({ map: standFasciaTexture(standName, plaqueNote, club.colors[0], club.colors[1]), side: THREE.DoubleSide, toneMapped: false }),
+      );
+      fasciaName.position.set(
+        longSide ? 0 : fasciaNameX - sign * 0.4,
+        fasciaNameY,
+        longSide ? fasciaNameZ - sign * 0.4 : 0,
+      );
+      fasciaName.rotation.y = longSide ? (side === "north" ? 0 : Math.PI) : (side === "east" ? -Math.PI / 2 : Math.PI / 2);
+      group.add(fasciaName);
       const frontage = draft.standFrontages[side];
       if (frontage !== "None") {
         if (longSide) {
@@ -2190,25 +2228,49 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     });
 
     const digitalBoards = draft.ledBoardsLevel > 0;
-    const boardMaterial = digitalBoards
-      ? new THREE.MeshBasicMaterial({ map: matchdayRibbonTexture, side: THREE.DoubleSide, toneMapped: false })
-      : new THREE.MeshStandardMaterial({ map: matchdayRibbonTexture, color: "#e8e5d9", roughness: 0.76, metalness: 0.02, side: THREE.DoubleSide });
     const boards = [
       { width: 108, x: 0, z: -36.8, rotation: 0, faceX: 0, faceZ: -36.46 },
       { width: 108, x: 0, z: 36.8, rotation: Math.PI, faceX: 0, faceZ: 36.46 },
       { width: 70, x: -53.8, z: 0, rotation: Math.PI / 2, faceX: -53.46, faceZ: 0 },
       { width: 70, x: 53.8, z: 0, rotation: -Math.PI / 2, faceX: 53.46, faceZ: 0 },
     ];
-    for (const board of boards) {
+    const advertising = [
+      { title: club.sponsor?.trim() || `${club.city} Partners`, detail: "Official club partner" },
+      { title: `${club.shortName} Tickets`, detail: "Home of the matchday" },
+      { title: "Club Shop", detail: "Colours worn with pride" },
+      { title: `${club.city} Businesses`, detail: "Proud to back the home side" },
+      { title: "Matchday Hospitality", detail: "Make it a day to remember" },
+      { title: `${club.stadium.name}`, detail: "Welcome to the ground" },
+      { title: "Community Football", detail: "Together in our town" },
+      { title: "Season Tickets", detail: "Your place in the stands" },
+    ];
+    const clubAdSeed = [...club.id].reduce((hash, character) => Math.imul(hash ^ character.charCodeAt(0), 16777619), 2166136261) >>> 0;
+    for (const [boardIndex, board] of boards.entries()) {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(board.width, 0.94, 0.72), material("#18222a", 0.58, 0.14));
       rail.position.set(board.x, 1.05, board.z);
       rail.castShadow = true;
       scene.add(rail);
-      const display = new THREE.Mesh(new THREE.PlaneGeometry(board.width - 1.2, 0.72), boardMaterial);
-      display.position.set(board.faceX, 1.06, board.faceZ);
-      display.rotation.y = board.rotation;
-      display.renderOrder = 3;
-      scene.add(display);
+      const panelCount = board.width > 90 ? 6 : 4;
+      const panelGap = 0.48;
+      const panelWidth = (board.width - 0.8 - panelGap * (panelCount - 1)) / panelCount;
+      for (let panelIndex = 0; panelIndex < panelCount; panelIndex += 1) {
+        const offset = -board.width / 2 + 0.4 + panelWidth / 2 + panelIndex * (panelWidth + panelGap);
+        const messageIndex = (clubAdSeed + boardIndex * 3 + panelIndex) % advertising.length;
+        const message = advertising[messageIndex];
+        const texture = buildPitchAdvertisementTexture(club, message.title, message.detail, clubAdSeed + boardIndex + panelIndex, digitalBoards);
+        const display = new THREE.Mesh(
+          new THREE.PlaneGeometry(panelWidth, 0.72),
+          new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide, toneMapped: false }),
+        );
+        display.position.set(
+          board.rotation === 0 || board.rotation === Math.PI ? board.faceX + offset : board.faceX,
+          1.06,
+          board.rotation === 0 || board.rotation === Math.PI ? board.faceZ : board.faceZ + offset,
+        );
+        display.rotation.y = board.rotation;
+        display.renderOrder = 3;
+        scene.add(display);
+      }
       const supportCount = Math.max(3, Math.floor(board.width / 24));
       for (let support = 0; support < supportCount; support += 1) {
         const offset = -board.width * 0.43 + support * (board.width * 0.86 / Math.max(1, supportCount - 1));
@@ -3351,7 +3413,6 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       materials.clear();
       roofPanelTextures.forEach((texture) => texture.dispose());
       roofPanelTextures.clear();
-      matchdayRibbonTexture?.dispose();
       seatGeometry.dispose();
       skyTexture?.dispose();
       crowdBankTexture?.dispose();

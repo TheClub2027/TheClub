@@ -9,14 +9,15 @@ function seedFrom(value: string) {
   return [...value].reduce((hash, character) => Math.imul(hash ^ character.charCodeAt(0), 16777619), 2166136261) >>> 0;
 }
 
-function standTitle(club: Club, draft: Draft, side: StandSide) {
+export function getStadiumStandTitle(club: Club, draft: Draft, side: StandSide) {
   const saved = draft.standNames[side]?.trim();
   if (saved && saved.toLowerCase() !== `${side} stand`) return saved;
+  const clubIdentity = club.nickname?.replace(/^the\s+/i, "").trim() || club.shortName || club.city;
   const defaults: Record<StandSide, string> = {
     north: `${club.sponsor?.trim() || club.shortName || club.city} Stand`,
-    east: "Club Legends Stand",
+    east: `${clubIdentity} Legends Stand`,
     south: "Founders' Stand",
-    west: "Supporters' End",
+    west: `${clubIdentity} End`,
   };
   return defaults[side];
 }
@@ -136,10 +137,10 @@ export function StadiumDistrictBackdrop({ club, site, accent }: DistrictProps) {
 export function StadiumSignageOverlay({ club, draft, primary, accent }: SignageProps) {
   const sponsor = club.sponsor?.trim() || `${club.city} businesses`;
   const sides: Array<{ side: StandSide; x: number; y: number; width: number; short: string }> = [
-    { side: "north", x: 500, y: 273, width: 194, short: standTitle(club, draft, "north") },
-    { side: "east", x: 714, y: 333, width: 126, short: standTitle(club, draft, "east") },
-    { side: "south", x: 500, y: 414, width: 190, short: standTitle(club, draft, "south") },
-    { side: "west", x: 286, y: 333, width: 126, short: standTitle(club, draft, "west") },
+    { side: "north", x: 500, y: 273, width: 194, short: getStadiumStandTitle(club, draft, "north") },
+    { side: "east", x: 714, y: 333, width: 126, short: getStadiumStandTitle(club, draft, "east") },
+    { side: "south", x: 500, y: 414, width: 190, short: getStadiumStandTitle(club, draft, "south") },
+    { side: "west", x: 286, y: 333, width: 126, short: getStadiumStandTitle(club, draft, "west") },
   ];
   const boards = [
     { x: 425, y: 282, angle: -24, title: sponsor },
@@ -165,7 +166,7 @@ export function StadiumSignageOverlay({ club, draft, primary, accent }: SignageP
     })}
     <g transform="translate(25 551)">
       {["north", "east", "south", "west"].map((side, index) => {
-        const name = standTitle(club, draft, side as StandSide);
+        const name = getStadiumStandTitle(club, draft, side as StandSide);
         const x = index * 239;
         return <g key={`stand-key-${side}`}>
           <rect x={x} y="0" width="229" height="24" rx="4" fill="#122129" fillOpacity=".94" stroke={index === 0 ? accent : "#d5d0bb"} strokeOpacity=".86" strokeWidth="1.2" />
