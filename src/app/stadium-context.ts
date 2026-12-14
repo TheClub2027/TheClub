@@ -153,10 +153,25 @@ export function addStadiumContext(
         for (const side of [-1, 1] as const) box(0.16, 1.3, 0.16, x + side * 0.74, 1.9, z + depth / 2 + 1.12, "#e2d1b4", 0.68);
         box(2.4, 0.24, 1.85, x, 0.16, z + depth / 2 + 1.05, "#aaa38f", 0.92);
         if (floors > 1) box(width + 0.7, 0.22, depth + 0.4, x, floorHeight, z, "#e0d1b9", 0.72);
+        // A few homes have a short front garden, boundary wall and gate. These
+        // small variations make the suburban rows feel lived in without
+        // turning every property into a pile of repeated props.
+        if (detail(Math.round(x * 0.7 + z * 0.31)) % 3 === 0) {
+          const gardenWidth = width * 0.7;
+          box(gardenWidth, 0.82, 0.56, x, 0.42, z + depth / 2 + 2.55, palette[detail(Math.round(x + z)) % palette.length], 0.96);
+          box(gardenWidth * 0.78, 0.13, 2.6, x, 0.07, z + depth / 2 + 3.9, "#aaa38f", 0.96);
+          box(1.1, 1.18, 0.2, x + gardenWidth * 0.36, 0.59, z + depth / 2 + 2.55, "#d0b884", 0.62);
+        }
       }
       if (style === "shops") {
         box(width + 1.8, 0.52, 2.4, x, floorHeight * 0.84, z + depth / 2 + 0.7, club.colors[0], 0.48);
         box(width * 0.52, 1.05, 0.18, x, floorHeight * 0.62, z + depth / 2 + 0.96, club.colors[1], 0.48);
+        const shopNames = ["THE MATCHDAY ARMS", "TOWN MARKET", "CLUB COLOURS", "RAILWAY TAVERN", "LOCAL BAKERY"];
+        const shopName = shopNames[detail(Math.round(x * 0.23 + z * 0.41)) % shopNames.length];
+        addDistrictSign(shopName, x, floorHeight * 0.84 + 0.08, z + depth / 2 + 1.94, Math.min(width * 0.82, 27), 1.8, "#182e32");
+        for (const side of [-1, 1] as const) {
+          box(0.24, 2.45, 0.22, x + side * width * 0.36, 1.22, z + depth / 2 + 0.2, "#d8c7a3", 0.68);
+        }
       }
     }
     box(width + 1.8, 0.38, 0.7, x, 0.22, z + depth / 2 + 0.48, "#77796d");
@@ -413,7 +428,7 @@ export function addStadiumContext(
   box(0.22, 1.35, 0.22, busStopX - 1.65, 0.72, busStopZ + 1.42, "#4b5149", 0.62);
   box(0.22, 1.35, 0.22, busStopX + 1.65, 0.72, busStopZ + 1.42, "#4b5149", 0.62);
   addDistrictSign(`${club.city} · Matchday Bus`, busStopX, 1.8, busStopZ - 1.18, 5.7, 0.92, "#173b39");
-  const vehiclePaints = ["#e9e3d2", "#b75b49", "#527989", "#bfaa63", "#34434a"];
+  const vehiclePaints = ["#e9e3d2", "#b75b49", "#527989", "#bfaa63", "#34434a", "#69845f", "#8b5b83"];
   const addRoadCar = (x: number, z: number, carIndex: number) => {
     const vehicle = new THREE.Group();
     vehicle.position.set(x, 0.48, z);
