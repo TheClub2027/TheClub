@@ -14996,8 +14996,7 @@ export function negotiateTransferOffer(career: Career, playerId: string, offer: 
   const levelDrop = destinationTier - sourceTier;
   const effectivePay = offer.weeklyWage + offer.signingBonus / Math.max(52, offer.years * 52);
   const payRatio = effectivePay / Math.max(1, demand.weeklyWage);
-  const exceptionalDownwardOffer = offer.squadRole === "Star" && payRatio >= 2.5 && offer.years >= demand.years;
-  if (!olderPlayer && !outOfFavor && eliteYoung && levelDrop > 0 && !exceptionalDownwardOffer) {
+  if (!olderPlayer && !outOfFavor && eliteYoung && levelDrop > 0) {
     return { career, status: "rejected", message: `${player.name} sees ${club.name} as a step below the level they expect to play at and turns down the move.` };
   }
   if (!olderPlayer && !outOfFavor && levelDrop > allowedDrop && destinationQuality < sourceQuality - 14) {

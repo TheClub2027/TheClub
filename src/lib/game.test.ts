@@ -2213,6 +2213,66 @@ test("TC-001 foundation: identical team and tactical inputs keep equal baseline 
   }
 });
 
+test("TC-001 season archive: a completed seeded league table is preserved when manager control changes", () => {
+  const baseline = createCareer("TC-001 season parity", "ASH118");
+  const leagueId = getClub(baseline, baseline.clubId).leagueId;
+  const leagueClubs = baseline.clubs.filter((club) => club.leagueId === leagueId);
+  const leagueClubIds = new Set(leagueClubs.map((club) => club.id));
+  const leaguePlayers = baseline.players.filter((player) => player.clubId && leagueClubIds.has(player.clubId));
+  const leagueFixtures = baseline.fixtures.filter((fixture) => fixture.leagueId === leagueId && fixture.competition !== "national-cup");
+  assert.ok(leagueClubs.length >= 18, "the season audit uses a complete senior league");
+  assert.ok(leaguePlayers.length >= leagueClubs.length * 18, "each league club has a complete senior squad");
+  assert.ok(leagueFixtures.length >= leagueClubs.length * (leagueClubs.length - 1), "the audit includes the league's full home-and-away schedule");
+
+  const makeSeason = () => {
+    const career = structuredClone(baseline);
+    career.clubs = structuredClone(baseline.clubs);
+    career.players = structuredClone(leaguePlayers);
+    career.fixtures = structuredClone(leagueFixtures);
+    career.domesticCupFixtures = [];
+    career.continentalFixtures = [];
+    career.internationalFixtures = [];
+    career.round = 1;
+    career.fixtures.forEach((fixture, index) => {
+      if (fixture.homeClubId === career.clubId || fixture.awayClubId === career.clubId) return;
+      fixture.played = true;
+      fixture.homeGoals = (fixture.round + index * 3) % 4;
+      fixture.awayGoals = (fixture.round * 2 + index) % 3;
+    });
+    return career;
+  };
+  let managed = makeSeason();
+
+  const fixtureSnapshot = (career: Career, round?: number) => career.fixtures
+    .filter((fixture) => fixture.leagueId === leagueId && (round === undefined || fixture.round === round))
+    .sort((first, second) => first.id.localeCompare(second.id))
+    .map((fixture) => ({ id: fixture.id, played: fixture.played, homeGoals: fixture.homeGoals, awayGoals: fixture.awayGoals }));
+
+  for (let round = 1; round <= getSeasonWeekCount(managed); round += 1) {
+    assert.equal(managed.round, round, `the managed season reaches round ${round} in order`);
+    const unplayedManagedFixtures = managed.fixtures.filter((fixture) => fixture.leagueId === leagueId && fixture.round === round && !fixture.played);
+    assert.equal(unplayedManagedFixtures.length, 1, `round ${round} has only the managed club's fixture left to play`);
+    const seed = 1_442_100 + round;
+    managed = playMatchday(managed, seed);
+    assert.ok(fixtureSnapshot(managed, round).every((fixture) => fixture.played), `round ${round} results are recorded to the fixture ledger`);
+  }
+
+  const AIManaged = structuredClone(managed);
+  AIManaged.unemployed = true;
+  assert.ok(isSeasonComplete(managed) && isSeasonComplete(AIManaged), "both controlled versions finish the same season");
+  assert.ok(leagueFixtures.every((fixture) => managed.fixtures.find((played) => played.id === fixture.id)?.played), "every league fixture has been played");
+  assert.deepEqual(fixtureSnapshot(managed), fixtureSnapshot(AIManaged), "the persisted full-season fixture ledger matches");
+  assert.deepEqual(getTable(managed, leagueId), getTable(AIManaged, leagueId), "the final full-season tables match");
+
+  const managedArchive = beginNextSeason(managed);
+  const AIArchive = beginNextSeason(AIManaged);
+  const managedSeasonRecord = managedArchive.leagueHistory?.find((record) => record.season === managed.season && record.leagueId === leagueId);
+  const AISeasonRecord = AIArchive.leagueHistory?.find((record) => record.season === AIManaged.season && record.leagueId === leagueId);
+  assert.ok(managedSeasonRecord, "the managed season is saved to the league archive");
+  assert.ok(AISeasonRecord, "the AI-controlled season is saved to the league archive");
+  assert.deepEqual(managedSeasonRecord, AISeasonRecord, "the archived results and final table do not depend on manager control");
+});
+
 test("a manager on leave uses the acting AI manager's complete match plan", () => {
   const awayCareer = createCareer("Manager leave parity", "WPR");
   const fixture = awayCareer.fixtures.find((item) => item.round === awayCareer.round && (item.homeClubId === awayCareer.clubId || item.awayClubId === awayCareer.clubId))!;
@@ -5320,7 +5380,7 @@ test("young elite players reject unrealistic moves several tiers down", () => {
   assert.equal(result.career, career, "an implausible approach does not move the player or mutate the career");
 });
 
-test("a high-reputation lower-division club cannot buy an elite young free agent with inflated wages", () => {
+test("a lower-division club cannot outbid an elite young free agent's ambition with inflated wages", () => {
   const lowerLeagueSeed = ENGLISH_CLUB_SEEDS.find((club) => leagueDefinition(club.leagueId).tier === 4)!;
   const career = createCareer("Free Agent Ambition Test", lowerLeagueSeed.short);
   const buyer = getClub(career);
@@ -5356,7 +5416,9 @@ test("a high-reputation lower-division club cannot buy an elite young free agent
     signingBonus: demand.signingBonus * 3,
     squadRole: "Star",
   });
-  assert.equal(exceptionalOffer.status, "accepted", "a top squad role and an exceptional wage can make an unusual downward move possible");
+  assert.equal(exceptionalOffer.status, "rejected", "even a top squad role and exceptional wages cannot pull an elite 20-year-old from the top tier to the fourth tier");
+  assert.match(exceptionalOffer.message, /step below the level|not willing to drop/i);
+  assert.equal(exceptionalOffer.career, report, "ambition refusal leaves the free agent available to pursue better career options");
 });
 
 test("outgoing loans move a player temporarily, credit the parent and support recall", () => {

@@ -2778,7 +2778,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       }
     }
 
-    addStadiumContext(scene, club, siteSetting, siteInnerX, siteInnerZ, addTree, acquiredLand);
+    addStadiumContext(scene, club, siteSetting, siteInnerX, siteInnerZ, addTree);
     for (const side of acquiredLand) {
       const { width, depth, centerX, centerZ } = getStadiumLandParcel(siteInnerX, siteInnerZ, side);
       const urbanParcel = ["Dense terraces", "Railway quarter", "Industrial fringe", "Market streets"].includes(siteSetting);
