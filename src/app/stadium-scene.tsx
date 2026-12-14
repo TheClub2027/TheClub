@@ -1765,18 +1765,18 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         group.add(namePlaque);
       }
       const exteriorSignWidth = Math.min(span * 0.82, 88);
-      const exteriorSignY = Math.max(7.2, Math.min(12, facadeHeight - 1.5));
+      const exteriorSignY = Math.max(8.2, Math.min(13.2, facadeHeight - 0.1));
       if (longSide) {
-        addBox(exteriorSignWidth + 2.8, 4.7, 0.96, 0, exteriorSignY, sign * (facadeRadius + 2.5), "#0b1820", scene, 0.34);
-        addBox(exteriorSignWidth + 2.1, 0.24, 1.02, 0, exteriorSignY + 2.25, sign * (facadeRadius + 2.55), club.colors[1], scene, 0.34);
-        const exteriorPlaque = new THREE.Mesh(new THREE.PlaneGeometry(exteriorSignWidth, 3.85), new THREE.MeshBasicMaterial({ map: standPlaqueTexture(standName, plaqueNote, club.colors[0], club.colors[1]), side: THREE.DoubleSide, toneMapped: false }));
+        addBox(exteriorSignWidth + 2.8, 6, 0.96, 0, exteriorSignY, sign * (facadeRadius + 2.5), "#0b1820", scene, 0.34);
+        addBox(exteriorSignWidth + 2.1, 0.28, 1.02, 0, exteriorSignY + 2.9, sign * (facadeRadius + 2.55), club.colors[1], scene, 0.34);
+        const exteriorPlaque = new THREE.Mesh(new THREE.PlaneGeometry(exteriorSignWidth, 5.2), new THREE.MeshBasicMaterial({ map: standPlaqueTexture(standName, plaqueNote, club.colors[0], club.colors[1]), side: THREE.DoubleSide, toneMapped: false }));
         exteriorPlaque.position.set(0, exteriorSignY, sign * (facadeRadius + 3.02));
         exteriorPlaque.rotation.y = faceRotation;
         scene.add(exteriorPlaque);
       } else {
-        addBox(0.96, 4.7, exteriorSignWidth + 2.8, sign * (facadeRadius + 2.5), exteriorSignY, 0, "#0b1820", scene, 0.34);
-        addBox(1.02, 0.24, exteriorSignWidth + 2.1, sign * (facadeRadius + 2.55), exteriorSignY + 2.25, 0, club.colors[1], scene, 0.34);
-        const exteriorPlaque = new THREE.Mesh(new THREE.PlaneGeometry(exteriorSignWidth, 3.85), new THREE.MeshBasicMaterial({ map: standPlaqueTexture(standName, plaqueNote, club.colors[0], club.colors[1]), side: THREE.DoubleSide, toneMapped: false }));
+        addBox(0.96, 6, exteriorSignWidth + 2.8, sign * (facadeRadius + 2.5), exteriorSignY, 0, "#0b1820", scene, 0.34);
+        addBox(1.02, 0.28, exteriorSignWidth + 2.1, sign * (facadeRadius + 2.55), exteriorSignY + 2.9, 0, club.colors[1], scene, 0.34);
+        const exteriorPlaque = new THREE.Mesh(new THREE.PlaneGeometry(exteriorSignWidth, 5.2), new THREE.MeshBasicMaterial({ map: standPlaqueTexture(standName, plaqueNote, club.colors[0], club.colors[1]), side: THREE.DoubleSide, toneMapped: false }));
         exteriorPlaque.position.set(sign * (facadeRadius + 3.02), exteriorSignY, 0);
         exteriorPlaque.rotation.y = faceRotation;
         scene.add(exteriorPlaque);
