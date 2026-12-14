@@ -2229,10 +2229,12 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
 
     const digitalBoards = draft.ledBoardsLevel > 0;
     const boards = [
-      { width: 108, x: 0, z: -36.8, rotation: 0, faceX: 0, faceZ: -36.46 },
-      { width: 108, x: 0, z: 36.8, rotation: Math.PI, faceX: 0, faceZ: 36.46 },
-      { width: 70, x: -53.8, z: 0, rotation: Math.PI / 2, faceX: -53.46, faceZ: 0 },
-      { width: 70, x: 53.8, z: 0, rotation: -Math.PI / 2, faceX: 53.46, faceZ: 0 },
+      // Place each display just inside the rail's inner face. A small positive
+      // offset prevents the solid backing from covering the sponsor artwork.
+      { width: 108, x: 0, z: -36.8, rotation: 0, faceX: 0, faceZ: -36.38 },
+      { width: 108, x: 0, z: 36.8, rotation: Math.PI, faceX: 0, faceZ: 36.38 },
+      { width: 70, x: -53.8, z: 0, rotation: Math.PI / 2, faceX: -53.38, faceZ: 0 },
+      { width: 70, x: 53.8, z: 0, rotation: -Math.PI / 2, faceX: 53.38, faceZ: 0 },
     ];
     const advertising = [
       { title: club.sponsor?.trim() || `${club.city} Partners`, detail: "Official club partner" },
