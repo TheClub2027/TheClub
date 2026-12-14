@@ -733,7 +733,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
   const viewLayoutSignature = `${club.id}:${draft.capacity}:${(draft.acquiredLand ?? []).slice().sort().join(",")}`;
   const cameraLayoutSignatureRef = useRef(viewLayoutSignature);
   cameraLayoutSignatureRef.current = viewLayoutSignature;
-  const [preset, setPreset] = useState<ViewPreset>(mode === "match" ? "Matchday" : "Aerial");
+  const [preset, setPreset] = useState<ViewPreset>(mode === "match" ? "Matchday" : "Campus");
   const [matchdayCrowd, setMatchdayCrowd] = useState(mode === "facilities");
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
