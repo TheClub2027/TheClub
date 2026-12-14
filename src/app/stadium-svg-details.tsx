@@ -12,11 +12,11 @@ function seedFrom(value: string) {
 export function getStadiumStandTitle(club: Club, draft: Draft, side: StandSide) {
   const saved = draft.standNames[side]?.trim();
   if (saved && saved.toLowerCase() !== `${side} stand`) return saved;
-  const clubIdentity = club.nickname?.replace(/^the\s+/i, "").trim() || club.shortName || club.city;
+  const clubIdentity = club.shortName?.trim() || club.city;
   const defaults: Record<StandSide, string> = {
-    north: `${club.sponsor?.trim() || club.shortName || club.city} Stand`,
+    north: `${club.sponsor?.trim() || clubIdentity} Stand`,
     east: `${clubIdentity} Legends Stand`,
-    south: "Founders' Stand",
+    south: `${club.city} Founders' Stand`,
     west: `${clubIdentity} End`,
   };
   return defaults[side];
@@ -178,7 +178,7 @@ export function StadiumSignageOverlay({ club, draft, primary, accent }: SignageP
     <g transform="translate(422 451)">
       <rect x="0" y="-12" width="156" height="24" rx="5" fill="#11232a" stroke={accent} strokeWidth="1.4" opacity=".98" />
       <rect x="5" y="-7" width="4" height="14" rx="2" fill={primary} />
-      <text x="80" y="-1" textAnchor="middle" style={{ fontFamily: "Arial, sans-serif", fontSize: "9px", fontWeight: 900, letterSpacing: ".035em", fill: "#fff7e2", stroke: "none" }}>{club.stadium.name.toUpperCase().slice(0, 22)}</text>
+      <text x="80" y="-1" textAnchor="middle" style={{ fontFamily: "Arial, sans-serif", fontSize: "8px", fontWeight: 900, letterSpacing: ".035em", fill: "#fff7e2", stroke: "none" }}>{club.stadium.name.toUpperCase().slice(0, 28)}</text>
       <text x="80" y="8" textAnchor="middle" style={{ fontFamily: "Arial, sans-serif", fontSize: "5.5px", fontWeight: 700, letterSpacing: ".08em", fill: accent, stroke: "none" }}>{sponsor.toUpperCase().slice(0, 28)}</text>
     </g>
   </g>;
