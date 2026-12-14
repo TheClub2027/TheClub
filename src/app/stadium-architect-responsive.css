@@ -15,7 +15,7 @@
 .stadium-layout-rich .stand-editor-actions { display: grid !important; grid-template-columns: minmax(0,1fr) !important; gap: 5px !important; min-width: 0 !important; }
 .stadium-layout-rich .stand-editor-action-label { color: #c5d0d5 !important; font-size: 10px !important; }
 .stadium-layout-rich .stand-tier-stepper { display: grid !important; grid-template-columns: 34px minmax(0,1fr) 94px !important; gap: 5px !important; width: 100% !important; min-width: 0 !important; padding: 4px !important; }
-.stadium-layout-rich .stand-tier-stepper > button { min-width: 0 !important; min-height: 32px !important; padding: 4px 6px !important; white-space: nowrap !important; word-break: keep-all !important; }
+.stadium-layout-rich .stand-tier-stepper > button { width: 100% !important; min-width: 0 !important; min-height: 32px !important; padding: 4px 6px !important; white-space: nowrap !important; word-break: keep-all !important; }
 .stadium-layout-rich .stand-tier-stepper > .stand-add-tier { min-width: 0 !important; color: #14201e !important; background: #d6e980 !important; font-size: 11px !important; }
 .stadium-layout-rich .stand-tier-stepper > span { min-width: 0 !important; white-space: nowrap !important; font-size: 10px !important; }
 .stadium-layout-rich .stand-editor-buttons { display: grid !important; grid-template-columns: repeat(2,minmax(0,1fr)) !important; gap: 5px !important; min-width: 0 !important; }
