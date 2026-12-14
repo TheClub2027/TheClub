@@ -28,7 +28,12 @@ export function addStadiumContext(
   const palette = ["#b96d50", "#d2b37c", "#788e69", "#c4a27c", "#805744", "#9c8a69", "#67838a", "#a66c47"];
   const roofPalette = ["#50443b", "#75624c", "#595b52", "#786050", "#3f514b", "#867252"];
   const seed = [...club.id].reduce((value, character) => Math.imul(value ^ character.charCodeAt(0), 16777619), 2166136261) >>> 0;
-  const detail = (index: number) => (seed >>> ((index % 4) * 8)) % 11;
+  const detail = (index: number) => {
+    let value = Math.imul(seed ^ Math.imul(index + 1, 0x9e3779b1), 0x85ebca6b);
+    value ^= value >>> 13;
+    value = Math.imul(value, 0xc2b2ae35);
+    return ((value ^ (value >>> 16)) >>> 0) % 11;
+  };
   const clubStanding = club.reputation ?? 0;
   const groundCapacity = club.stadium?.capacity ?? 0;
   const majorTown = clubStanding >= 66 || groundCapacity >= 40_000;
@@ -53,11 +58,11 @@ export function addStadiumContext(
     mesh.castShadow = true;
     scene.add(mesh);
   };
-  const createBlock = (x: number, z: number, width: number, depth: number, floors: number, wall: string, roof: string, style: "homes" | "shops" | "warehouse" = "homes") => {
-    const floorHeight = style === "warehouse" ? 5.2 : 3.25;
+  const createBlock = (x: number, z: number, width: number, depth: number, floors: number, wall: string, roof: string, style: "homes" | "terrace" | "apartments" | "shops" | "warehouse" = "homes") => {
+    const floorHeight = style === "warehouse" ? 5.2 : style === "apartments" ? 3.65 : 3.25;
     const height = floors * floorHeight;
     box(width, height, depth, x, height / 2, z, wall);
-    if (style === "homes") {
+    if (style === "homes" || style === "terrace") {
       // A pitched roof, eaves and solid facade give the residential blocks a
       // recognizable local-town silhouette instead of a flat stack of boxes.
       const roofShape = new THREE.Shape();
@@ -84,25 +89,37 @@ export function addStadiumContext(
     } else {
       box(width + 1.1, 0.68, depth + 1, x, height + 0.28, z, roof);
     }
-    const window = style === "warehouse" ? "#566c70" : "#6e8785";
+    const window = style === "warehouse" ? "#566c70" : style === "apartments" ? "#8ba9a6" : "#6e8785";
     if (style === "warehouse") {
       box(width * 0.3, height * 0.55, 0.2, x, height * 0.34, z + depth / 2 + 0.13, "#4c5550");
       for (let bay = -1; bay <= 1; bay += 1) box(1.3, 1.2, 0.14, x + bay * width * 0.3, height * 0.78, z + depth / 2 + 0.16, window, 0.28);
     } else {
-      const windows = Math.max(2, Math.floor(width / 5.1));
+      const windows = style === "terrace" ? Math.max(4, Math.floor(width / 3.8)) : Math.max(2, Math.floor(width / 5.1));
       for (let floor = 0; floor < floors; floor += 1) for (let pane = 0; pane < windows; pane += 1) {
         // Keep the middle of the ground floor clear for the entrance; the old
         // layout placed a window directly over the front door on most homes.
         if ((style === "homes" || style === "shops") && floor === 0 && pane === Math.floor(windows / 2)) continue;
         const wx = x - width * 0.38 + pane * (width * 0.76 / Math.max(1, windows - 1));
         const wy = floor * floorHeight + floorHeight * 0.57;
+        if (style === "terrace" && floor === 0 && pane % 3 === 1) {
+          box(1.02, 2.28, 0.2, wx, 1.15, z + depth / 2 + 0.13, "#544438", 0.72);
+          box(1.2, 0.16, 0.28, wx, 2.36, z + depth / 2 + 0.2, roof, 0.62);
+          continue;
+        }
         box(style === "shops" ? 1.65 : 1.25, style === "shops" ? 1.42 : 1.12, 0.16, wx, wy, z + depth / 2 + 0.1, window, 0.28);
         box(1.55, 0.14, 0.2, wx, wy - 0.66, z + depth / 2 + 0.18, "#c3b9a2", 0.62);
-        if (style === "homes") {
+        if (style === "homes" || style === "terrace") {
           for (const side of [-1, 1] as const) {
             box(0.18, 1.28, 0.22, wx + side * 0.76, wy + 0.02, z + depth / 2 + 0.16, "#e0d1b9", 0.66);
           }
           box(1.3, 0.12, 0.24, wx, wy + 0.61, z + depth / 2 + 0.18, "#e0d1b9", 0.66);
+        }
+        if (style === "apartments" && floor > 0) {
+          // Balconies break up the glass grid on town-centre blocks without
+          // making every neighbourhood look like a new-build tower estate.
+          box(1.9, 0.16, 0.82, wx, wy - 0.72, z + depth / 2 + 0.48, "#766b58", 0.58);
+          box(1.86, 0.13, 0.13, wx, wy + 0.06, z + depth / 2 + 0.88, "#c0b89e", 0.48);
+          for (const rail of [-1, 1] as const) box(0.12, 0.82, 0.12, wx + rail * 0.84, wy - 0.35, z + depth / 2 + 0.88, "#c0b89e", 0.48);
         }
       }
       if (style === "homes") for (let floor = 0; floor < floors; floor += 1) {
@@ -112,8 +129,25 @@ export function addStadiumContext(
           box(0.2, 0.14, 1.38, x + side * (width / 2 + 0.17), wy - 0.64, z, "#c3b9a2", 0.62);
         }
       }
-      box(2.05, 2.55, 0.34, x, 1.28, z + depth / 2 + 0.15, style === "homes" ? "#e3d5bc" : "#5a4c3e", 0.76);
-      box(1.48, 2.18, 0.26, x, 1.13, z + depth / 2 + 0.34, style === "homes" ? "#4e4034" : "#564b3e", 0.64);
+      if (style !== "terrace" && style !== "apartments") {
+        box(2.05, 2.55, 0.34, x, 1.28, z + depth / 2 + 0.15, style === "homes" ? "#e3d5bc" : "#5a4c3e", 0.76);
+        box(1.48, 2.18, 0.26, x, 1.13, z + depth / 2 + 0.34, style === "homes" ? "#4e4034" : "#564b3e", 0.64);
+      }
+      if (style === "terrace") {
+        const doors = Math.max(2, Math.floor(width / 9.5));
+        for (let door = 0; door < doors; door += 1) {
+          const doorX = x - width * 0.38 + door * (width * 0.76 / Math.max(1, doors - 1));
+          box(1.05, 2.3, 0.22, doorX, 1.15, z + depth / 2 + 0.15, "#514337", 0.72);
+          box(1.22, 0.16, 0.32, doorX, 2.36, z + depth / 2 + 0.22, roof, 0.62);
+        }
+        box(width + 2.4, 0.45, 1.1, x, 0.23, z + depth / 2 + 0.9, "#7c806c", 0.92);
+      }
+      if (style === "apartments") {
+        // A darker ground floor and canopy suggest shops below the flats.
+        box(width + 0.3, 2.9, 0.28, x, 1.48, z + depth / 2 + 0.17, "#675b4d", 0.72);
+        for (const entrance of [-1, 1]) box(1.45, 2.35, 0.18, x + entrance * width * 0.2, 1.18, z + depth / 2 + 0.38, "#36504b", 0.5);
+        box(width * 0.68, 0.34, 2.4, x, 3.15, z + depth / 2 + 0.86, roof, 0.5);
+      }
       if (style === "homes") {
         box(1.7, 0.18, 1.32, x, 2.62, z + depth / 2 + 0.72, roof, 0.72);
         for (const side of [-1, 1] as const) box(0.16, 1.3, 0.16, x + side * 0.74, 1.9, z + depth / 2 + 1.12, "#e2d1b4", 0.68);
@@ -172,6 +206,10 @@ export function addStadiumContext(
     }
     box(width + 2, 1.35, depth + 1.8, x, height + 1.65, z, glassFront ? "#405c5c" : "#54473b", 0.78);
     box(width * 0.42, 1.1, 3.8, x, 4, z + depth / 2 + 1.35, "#354f48", 0.46);
+    for (const column of [-1, 1] as const) {
+      box(0.52, 3.4, 0.52, x + column * width * 0.25, 2.1, z + depth / 2 + 2.2, trim, 0.54);
+      box(0.86, 0.22, 0.86, x + column * width * 0.25, 0.4, z + depth / 2 + 2.2, trim, 0.7);
+    }
     addDistrictSign(title, x, 4, z + depth / 2 + 3.32, Math.min(width * 0.9, 29), 2.7, "#15312e");
     // A lit roofline sign gives hotels and civic landmarks a recognizable
     // silhouette at stadium-camera distance without turning every facade into
@@ -179,9 +217,14 @@ export function addStadiumContext(
     addDistrictSign(title, x, height + 2.4, z + depth / 2 + 1.25, Math.min(width * 0.92, 34), 2.3, "#142a30");
     if (floors >= 10) {
       const crown = floors >= 14 ? 7.5 : 4.5;
-      box(width * 0.56, 0.72, depth * 0.52, x, height + 2.1, z, club.colors[0], 0.42);
-      box(0.46, crown, 0.46, x, height + 2.45 + crown / 2, z, "#b9a878", 0.38);
-      box(2.4, 0.34, 0.32, x, height + 2.45 + crown * 0.7, z + depth * 0.27, club.colors[1], 0.34);
+      // A stepped crown and narrow mast make the city hotel read as a real
+      // skyline landmark from the aerial camera, instead of a tall shoebox.
+      box(width * 0.78, floorHeight * 1.05, depth * 0.82, x, height - floorHeight * 0.18, z, shell, 0.7);
+      box(width * 0.59, floorHeight * 0.9, depth * 0.63, x, height + floorHeight * 0.78, z, glassFront ? "#627e7d" : trim, 0.52);
+      box(width * 0.66, 0.72, depth * 0.68, x, height + floorHeight * 1.24, z, club.colors[0], 0.42);
+      box(0.46, crown, 0.46, x, height + floorHeight * 1.24 + 0.36 + crown / 2, z, "#b9a878", 0.38);
+      box(2.4, 0.34, 0.32, x, height + floorHeight * 1.24 + crown * 0.7, z + depth * 0.27, club.colors[1], 0.34);
+      for (const fin of [-1, 1] as const) box(0.52, height * 0.72, 0.4, x + fin * (width * 0.44), height * 0.51, z + depth / 2 + 0.3, trim, 0.46);
     }
     const lightColor = club.colors[1];
     for (const side of [-1, 1]) {
@@ -276,7 +319,13 @@ export function addStadiumContext(
         if ((side === "east" || side === "west") && row === 1) z += index % 2 ? 8 : -8;
         const houseWidth = 15.5 + detail(index + side.length + row * 3) * 0.42;
         const houseDepth = 13 + detail(index + 4 + row) * 0.34;
-        createBlock(x, z, houseWidth, houseDepth, 1 + ((index + detail(index + 5 + row)) % 2), houseColors[(index + detail(index + 2 + row)) % houseColors.length], roofPalette[(index + detail(index + 3 + row)) % roofPalette.length]);
+        const style = compactTown
+          ? row > 0 && establishedTown && detail(index + row * 7 + side.length) % 4 === 0 ? "apartments" : "terrace"
+          : "homes";
+        const floors = style === "apartments"
+          ? majorTown ? 5 + detail(index + row + side.length) % 2 : 3 + detail(index + row + side.length) % 2
+          : 1 + ((index + detail(index + 5 + row)) % 2);
+        createBlock(x, z, houseWidth, houseDepth, floors, houseColors[(index + detail(index + 2 + row)) % houseColors.length], roofPalette[(index + detail(index + 3 + row)) % roofPalette.length], style);
         if (index % 2 === 0) addTree(x + houseWidth * 0.72, z + houseDepth * 0.55, 0.62 + (index % 3) * 0.06);
       }
     };
@@ -349,18 +398,73 @@ export function addStadiumContext(
     box(0.62, 0.18, 0.3, x + 1.3, 7.02, z, "#d6d0b4", 0.42);
   }
 
+  // A local matchday bus stop and a small, club-specific amount of traffic
+  // give the approach road a lived-in scale without filling the whole site
+  // with props. The stop is placed on the pavement, clear of the stadium.
+  const busStopX = (detail(24) % 2 ? 1 : -1) * avenueWidth * 0.31;
+  const busStopZ = avenueZ + 8.4;
+  for (const post of [-1, 1] as const) {
+    box(0.3, 2.55, 0.3, busStopX + post * 3.3, 1.28, busStopZ, "#58665f", 0.46);
+    box(0.5, 0.18, 0.48, busStopX + post * 3.3, 2.56, busStopZ, "#d2c49f", 0.5);
+  }
+  box(7.2, 0.24, 2.6, busStopX, 2.56, busStopZ, club.colors[0], 0.42);
+  box(6.6, 1.25, 0.18, busStopX, 1.45, busStopZ - 1.05, "#66817b", 0.34);
+  box(4.4, 0.24, 0.72, busStopX, 0.88, busStopZ + 1.4, "#674e39", 0.76);
+  box(0.22, 1.35, 0.22, busStopX - 1.65, 0.72, busStopZ + 1.42, "#4b5149", 0.62);
+  box(0.22, 1.35, 0.22, busStopX + 1.65, 0.72, busStopZ + 1.42, "#4b5149", 0.62);
+  addDistrictSign(`${club.city} · Matchday Bus`, busStopX, 1.8, busStopZ - 1.18, 5.7, 0.92, "#173b39");
+  const vehiclePaints = ["#e9e3d2", "#b75b49", "#527989", "#bfaa63", "#34434a"];
+  const addRoadCar = (x: number, z: number, carIndex: number) => {
+    const vehicle = new THREE.Group();
+    vehicle.position.set(x, 0.48, z);
+    vehicle.rotation.y = carIndex % 2 ? Math.PI / 2 : -Math.PI / 2;
+    const paint = vehiclePaints[(carIndex + detail(carIndex + 20)) % vehiclePaints.length];
+    const part = (width: number, height: number, depth: number, y: number, localZ: number, color: string, roughness = 0.62) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material(color, roughness, color === "#9bb9b7" ? 0.16 : 0.02));
+      mesh.position.set(0, y, localZ);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      vehicle.add(mesh);
+    };
+    part(2.1, 0.76, 4.8, 0.62, 0, paint);
+    part(1.72, 0.74, 2.25, 1.28, -0.08, paint, 0.46);
+    part(1.58, 0.48, 1.6, 1.3, -0.1, "#9bb9b7", 0.28);
+    for (const axle of [-1, 1] as const) for (const side of [-1, 1] as const) {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.28, 10), material("#202727", 0.92));
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(side * 1.08, 0.43, axle * 1.52);
+      vehicle.add(wheel);
+    }
+    for (const side of [-1, 1] as const) {
+      const headlight = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.12), material("#f5e2aa", 0.32));
+      headlight.position.set(side * 0.68, 0.82, -2.42);
+      vehicle.add(headlight);
+      const tailLight = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.12), material("#b85f4c", 0.36));
+      tailLight.position.set(side * 0.68, 0.82, 2.42);
+      vehicle.add(tailLight);
+    }
+    scene.add(vehicle);
+  };
+  const trafficCount = 2 + detail(25) % 3;
+  for (let car = 0; car < trafficCount; car += 1) {
+    const lane = car % 2 ? -2.6 : 2.6;
+    const x = -avenueWidth * 0.3 + car * (avenueWidth * 0.6 / Math.max(1, trafficCount - 1));
+    if (Math.abs(x - busStopX) > 18) addRoadCar(x, avenueZ + lane, car);
+  }
+
   if (setting === "Dense terraces") {
     const count = 11 + detail(18) % 3;
     if (!acquired.has("north")) for (let index = 0; index < count; index += 1) {
       const x = -siteInnerX * 0.9 + index * (siteInnerX * 1.8 / (count - 1));
-      createBlock(x, north, 12 + detail(index) * 0.36, 12, 2 + (index + detail(2)) % 2, palette[(index + detail(3)) % palette.length], roofPalette[(index + detail(4)) % roofPalette.length]);
+      createBlock(x, north, 12 + detail(index) * 0.36, 12, 2 + (index + detail(2)) % 2, palette[(index + detail(3)) % palette.length], roofPalette[(index + detail(4)) % roofPalette.length], "terrace");
     }
-    if (!acquired.has("east")) for (let index = 0; index < 4; index += 1) createBlock(east, -siteInnerZ * 0.62 + index * 31, 18, 20, 3 + index % 2, palette[(index + 2 + detail(18)) % palette.length], roofPalette[(index + 2) % roofPalette.length]);
+    if (!acquired.has("east")) for (let index = 0; index < 4; index += 1) createBlock(east, -siteInnerZ * 0.62 + index * 31, 18, 20, 3 + index % 2, palette[(index + 2 + detail(18)) % palette.length], roofPalette[(index + 2) % roofPalette.length], index % 2 ? "apartments" : "terrace");
     if (!acquired.has("south")) for (let index = 0; index < 8; index += 1) {
       const x = -siteInnerX * 0.82 + index * (siteInnerX * 1.64 / 7);
-      createBlock(x, southRoadZ + 12, 14 + detail(index + 19) * 0.3, 12, 2 + detail(index + 20) % 2, palette[(index + detail(19)) % palette.length], roofPalette[(index + detail(20)) % roofPalette.length]);
+      createBlock(x, southRoadZ + 12, 14 + detail(index + 19) * 0.3, 12, 2 + detail(index + 20) % 2, palette[(index + detail(19)) % palette.length], roofPalette[(index + detail(20)) % roofPalette.length], "terrace");
     }
-    if (!acquired.has("west")) for (let index = 0; index < 5; index += 1) createBlock(west, -siteInnerZ * 0.58 + index * 27, 14, 16, 2 + index % 2, palette[(index + detail(21)) % palette.length], roofPalette[(index + 3) % roofPalette.length]);
+    if (!acquired.has("west")) for (let index = 0; index < 5; index += 1) createBlock(west, -siteInnerZ * 0.58 + index * 27, 14, 16, 2 + index % 2, palette[(index + detail(21)) % palette.length], roofPalette[(index + 3) % roofPalette.length], "terrace");
+    if (majorTown && !acquired.has("north")) createLandmark(siteInnerX * 0.48, north - 82, 29, 23, hotelFloors(9, 12, 17), `${club.city} Central Hotel`, true);
     box(siteInnerX * 2.1, 0.16, 7.5, 0, -0.1, north + 14, "#434844", 0.96);
     return;
   }
@@ -407,7 +511,8 @@ export function addStadiumContext(
       box(4.3, 3.2, 11.3, trackX + 2.1, 2.05, z, carriage ? "#899c94" : club.colors[0], 0.42);
       for (const end of [-1, 1]) box(2.9, 1, 0.16, trackX + 2.1, 2.35, z + end * 5.65, "#65817e", 0.26);
     }
-    if (!acquired.has("west")) for (let index = 0; index < 6; index += 1) createBlock(west, -siteInnerZ * 0.55 + index * 23, 17, 18, 2 + index % 3, palette[(index + 1) % palette.length], roofPalette[(index + 1) % roofPalette.length]);
+    if (!acquired.has("west")) for (let index = 0; index < 6; index += 1) createBlock(west, -siteInnerZ * 0.55 + index * 23, 17, 18, 2 + index % 3, palette[(index + 1) % palette.length], roofPalette[(index + 1) % roofPalette.length], index % 3 === 0 ? "apartments" : "terrace");
+    if (majorTown && !acquired.has("west")) createLandmark(west - 42, north - 70, 31, 23, hotelFloors(8, 11, 16), `${club.city} Station Hotel`, true);
     return;
   }
 
@@ -510,3 +615,4 @@ export function addStadiumContext(
   }
   box(siteInnerX * 1.6, 0.14, 8, 0, -0.08, north + 27, "#51554d", 0.98);
 }
+
