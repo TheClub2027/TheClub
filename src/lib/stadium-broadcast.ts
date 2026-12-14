@@ -84,11 +84,11 @@ export type BroadcastActionMotion = {
   playerId: string;
   targetPlayerId?: string;
   goalkeeperId?: string;
-  shotOutcome?: "goal" | "saved" | "rebound" | "missed";
+  shotOutcome?: "goal" | "saved" | "rebound" | "deflected" | "missed";
   reboundPlayerId?: string;
   reboundX?: number;
   reboundY?: number;
-  type: "kickoff" | "pass" | "carry" | "shot" | "corner" | "throw-in" | "free-kick";
+  type: "kickoff" | "pass" | "carry" | "shot" | "corner" | "throw-in" | "free-kick" | "goal-kick";
   x: number;
   y: number;
   targetX: number;
@@ -221,7 +221,7 @@ export function getBroadcastPlayerMotion(
   const recovery = clamp(settle, 0, 1);
   const direction = player.attacksRight ? 1 : -1;
   const hasBall = player.clubId === action.clubId;
-  const isRestart = action.type === "corner" || action.type === "throw-in" || action.type === "free-kick";
+  const isRestart = action.type === "corner" || action.type === "throw-in" || action.type === "free-kick" || action.type === "goal-kick";
   const attackDirection = hasBall ? direction : -direction;
   const width = clamp(player.attackingWidth ?? 50, 0, 100);
   const compactness = clamp(player.defensiveCompactness ?? 55, 0, 100) / 100;
@@ -269,7 +269,7 @@ export function getBroadcastPlayerMotion(
   let desired = base;
 
   if (action.type === "shot" && action.goalkeeperId === player.id && player.position === "GK" && !hasBall) {
-    const shot = worldPoint(action.targetX, action.targetY);
+    const shot = worldPoint(action.targetX, action.shotOutcome === "deflected" ? 32 : action.targetY);
     const ownGoalSide = player.attacksRight ? -1 : 1;
     const keeperPoint = {
       x: clamp(shot.x - ownGoalSide * 2.1, ownGoalSide < 0 ? -49 : 38, ownGoalSide < 0 ? -38 : 49),
@@ -296,6 +296,11 @@ export function getBroadcastPlayerMotion(
       const ownGoalSide = player.attacksRight ? -1 : 1;
       const ownGoalBounds = ownGoalSide < 0 ? [-48.5, -38] as const : [38, 48.5] as const;
       desired = { x: clamp(base.x + (ball.x - base.x) * 0.06, ownGoalBounds[0], ownGoalBounds[1]), z: clamp(base.z + (ball.z - base.z) * 0.16, -5.4, 5.4) };
+    } else if (!hasBall && action.type === "goal-kick" && player.pressingRole === "primary") {
+      // The designated first presser closes the keeper; the rest of the block
+      // hold their restart shape and screen short passing lanes.
+      const closeDown = smoothstep(progress, 0.08, 0.82) * 0.58;
+      desired = { x: base.x + (source.x - base.x) * closeDown, z: base.z + (source.z - base.z) * closeDown };
     } else if (hasBall && player.id === action.playerId) {
       // The taker sets the ball on the line, then follows through after delivery.
       const followThrough = smoothstep(progress, 0.8, 1) * 1.1;
@@ -412,7 +417,7 @@ export function getBroadcastPlayerMotion(
     }
   } else {
     const distance = Math.hypot(ball.x - base.x, ball.z - base.z);
-    const isGoalKickLike = action.type === "pass" && source.x * direction > 30;
+    const isGoalKickLike = action.type === "goal-kick";
     const pressTrigger = offBall === "High press" ? 46 : offBall === "Low block" ? 27 : offBall === "Press on goal kicks" ? (isGoalKickLike ? 48 : 20) : 35;
     const pressWindow = clamp((pressTrigger - distance) / Math.max(12, pressTrigger * 0.68), 0, 1);
     const rolePress = player.position === "FWD" ? 0.72 : player.position === "MID" ? 0.9 : player.position === "DEF" ? 0.68 : 0.12;

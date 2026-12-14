@@ -1,13 +1,20 @@
 import assert from "node:assert/strict";
 import {
+  acceptSponsor,
   advanceCareerCalendarDay,
   advanceToNextCalendarEvent,
   beginNextSeason,
   createCareer,
   getCalendarDate,
+  getRequiredManagerInboxActions,
   getSeasonWeekCount,
+  hasActiveFinancialRegistrationEmbargo,
   isSeasonComplete,
   normalizeCareer,
+  resolveClubTransferBid,
+  resolveContractReview,
+  renewContract,
+  respondToPressConference,
 } from "../src/lib/game";
 import type { Career } from "../src/lib/game";
 
@@ -19,6 +26,48 @@ function nextUnemployedEventDate(career: Career) {
     ...(career.internationalFixtures ?? []).filter((fixture) => !fixture.played).map((fixture) => fixture.date),
   ];
   return dates.sort()[0];
+}
+
+const inboxDecisionCounts = { pressConferences: 0, transferBidsRejected: 0, contractsRenewed: 0, contractReviewsReleased: 0, sponsorOffersAccepted: 0 };
+
+/** Resolve required decisions with a stable, competent-manager policy so the soak follows the real calendar gate. */
+function resolveSoakInboxDecisions(career: Career) {
+  for (let batch = 0; batch < 20; batch += 1) {
+    const required = getRequiredManagerInboxActions(career);
+    if (!required.length) return career;
+    const beforeIds = new Set(required.map((message) => message.id));
+    for (const message of required) {
+      if (message.id.startsWith("press-conference:")) {
+        career = respondToPressConference(career, message.id.slice("press-conference:".length), "Keep expectations measured");
+        inboxDecisionCounts.pressConferences += 1;
+      } else if (message.id.startsWith("transfer-bid:")) {
+        career = resolveClubTransferBid(career, message.id.slice("transfer-bid:".length), "Reject");
+        inboxDecisionCounts.transferBidsRejected += 1;
+      } else if (message.id.startsWith("contract:")) {
+        const playerId = message.id.split(":").slice(2).join(":");
+        const renewal = renewContract(career, playerId);
+        const player = renewal.players.find((item) => item.id === playerId);
+        if (player?.clubId === renewal.clubId && player.contractYears > 1) {
+          career = renewal;
+          inboxDecisionCounts.contractsRenewed += 1;
+        } else {
+          career = resolveContractReview(renewal, playerId);
+          inboxDecisionCounts.contractReviewsReleased += 1;
+        }
+      } else if (message.id.startsWith("commercial-offers:")) {
+        const club = career.clubs.find((item) => item.id === career.clubId);
+        for (const offer of club?.sponsorOffers ?? []) {
+          career = acceptSponsor(career, offer.id);
+          inboxDecisionCounts.sponsorOffersAccepted += 1;
+        }
+      }
+    }
+    const remaining = getRequiredManagerInboxActions(career);
+    if (remaining.length && remaining.every((message) => beforeIds.has(message.id))) {
+      throw new Error(`Soak inbox policy made no progress: ${remaining.map((message) => message.id).join(", ")}`);
+    }
+  }
+  throw new Error(`Soak inbox policy exceeded 20 decision batches: ${getRequiredManagerInboxActions(career).map((message) => message.id).join(", ")}`);
 }
 
 function assertSeasonInvariants(career: Career, season: number, activeLeagueIds: string[]) {
@@ -38,7 +87,8 @@ function assertSeasonInvariants(career: Career, season: number, activeLeagueIds:
   assert.ok(career.players.every((player) => !player.retired || player.clubId === null), "retired players leave active squads");
   for (const club of career.clubs) {
     const seniors = career.players.filter((player) => player.clubId === club.id && player.age >= 18 && !player.retired);
-    assert.ok(seniors.length >= 18, `${club.name} has at least 18 active senior players after rollover`);
+    const minimumSeniorPlayers = hasActiveFinancialRegistrationEmbargo(career, club.id) ? 11 : 18;
+    assert.ok(seniors.length >= minimumSeniorPlayers, `${club.name} (${club.id}) has ${seniors.length} active senior players after rollover; expected at least ${minimumSeniorPlayers}${minimumSeniorPlayers === 11 ? " under its active registration embargo" : ""}`);
   }
 }
 
@@ -61,6 +111,8 @@ for (let iteration = 0; iteration < requestedSeasons; iteration += 1) {
   while (!isSeasonComplete(career)) {
     eventCount += 1;
     assert.ok(eventCount <= 160, `season ${finishedSeason} did not make progress through the calendar`);
+    career = resolveSoakInboxDecisions(career);
+    assert.equal(getRequiredManagerInboxActions(career).length, 0, `season ${finishedSeason} resolves every currently visible required inbox decision before advancing`);
     const seed = 8_440_000 + finishedSeason * 10_000 + eventCount;
     const advance = career.unemployed
       ? (() => {
@@ -74,6 +126,7 @@ for (let iteration = 0; iteration < requestedSeasons; iteration += 1) {
     assert.notEqual(advance.event, "unavailable", `season ${finishedSeason} stopped at ${advance.message}`);
     assert.notEqual(advance.career, career, `season ${finishedSeason} calendar event made no progress`);
     career = advance.career;
+    if (eventCount % 10 === 0) console.error(JSON.stringify({ event: "season-progress", season: finishedSeason, calendarEvents: eventCount, day: getCalendarDate(career), round: career.round }));
   }
 
   assert.ok(career.fixtures.filter((fixture) => fixture.round <= getSeasonWeekCount(career) && fixture.competition !== "national-cup").every((fixture) => fixture.played), `season ${finishedSeason} completes every domestic fixture`);
@@ -110,4 +163,4 @@ for (let iteration = 0; iteration < requestedSeasons; iteration += 1) {
   }));
 }
 
-console.log(JSON.stringify({ event: "finished", seconds: Math.round((Date.now() - careerStart) / 100) / 10, seasons: requestedSeasons, players: career.players.length, retiredPlayers: career.retiredPlayerIds?.length ?? 0, archivedSeasons: career.leagueHistory?.length ?? 0 }));
+console.log(JSON.stringify({ event: "finished", seconds: Math.round((Date.now() - careerStart) / 100) / 10, seasons: requestedSeasons, players: career.players.length, retiredPlayers: career.retiredPlayerIds?.length ?? 0, archivedSeasons: career.leagueHistory?.length ?? 0, requiredInboxDecisions: inboxDecisionCounts }));

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   LIVE_SIMULATION_STEP_SECONDS,
+  broadcastPitchPoint,
   createLiveSimulationState,
   getLiveSimulationFrameDelta,
   resumeLiveSimulationPlaybackClock,
@@ -483,6 +484,37 @@ test("a saved shot reaches the goalkeeper and ends in keeper control", () => {
   assert.equal(state.ball.y, 0.34, "the keeper gathers the saved shot at ground height");
   assert.ok(Math.hypot(state.ball.x - (keeperState.x - 0.34), state.ball.z - keeperState.z) < 1.3,
     "the ball finishes at the keeper's feet rather than continuing through the goal");
+});
+
+test("a goalkeeper deflection travels across the goal mouth before running out for a corner", () => {
+  const players = makePlayers();
+  const goalkeeper = players.find((player) => player.id === "player-11")!;
+  const shot: BroadcastActionMotion = {
+    id: "fixture-deflected-shot",
+    clubId: "home",
+    playerId: "player-5",
+    goalkeeperId: goalkeeper.id,
+    shotOutcome: "deflected",
+    type: "shot",
+    x: 80,
+    y: 32,
+    targetX: 99,
+    targetY: 0,
+  };
+  let state = createLiveSimulationState(players, { x: shot.x, y: shot.y });
+  for (let frame = 1; frame <= 72; frame += 1) {
+    state = stepLiveSimulation(state, players, shot, frame / 100, LIVE_SIMULATION_STEP_SECONDS);
+  }
+  const goalMouth = broadcastPitchPoint(shot.targetX, 32);
+  assert.ok(Math.hypot(state.ball.x - goalMouth.x, state.ball.z - goalMouth.z) < 8,
+    "the effort first reaches the goal mouth where the keeper can get a touch");
+
+  for (let frame = 73; frame <= 100; frame += 1) {
+    state = stepLiveSimulation(state, players, shot, frame / 100, LIVE_SIMULATION_STEP_SECONDS);
+  }
+  const cornerFlag = broadcastPitchPoint(shot.targetX, shot.targetY);
+  assert.ok(Math.hypot(state.ball.x - cornerFlag.x, state.ball.z - cornerFlag.z) < 5,
+    "the deflection redirects out across the goal line to the corner flag");
 });
 
 test("a parried shot spills into the area and the named player controls the rebound", () => {

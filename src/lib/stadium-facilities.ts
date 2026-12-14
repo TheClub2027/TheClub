@@ -30,15 +30,45 @@ const SITE_LAND_COSTS: Record<string, number> = {
 };
 
 export type StadiumLandParcel = { centerX: number; centerZ: number; width: number; depth: number };
-const LAND_PARCEL_OFFSET = 170;
-const LAND_PARCEL_LONG = 112;
-const LAND_PARCEL_SHORT = 92;
+// Keep the development sites beyond every generated house row, landmark,
+// public road and waterfront edge. The full parcel accommodates the largest
+// four-tier stand plan with a clear perimeter. Acquiring a plot therefore
+// reserves genuinely vacant land; it never requires clearing a building.
+export const STADIUM_LAND_PARCEL_OFFSET = 520;
+export const STADIUM_LAND_PARCEL_LONG = 360;
+export const STADIUM_LAND_PARCEL_SHORT = 340;
+export const STADIUM_LAND_PARCEL_REACH = STADIUM_LAND_PARCEL_OFFSET + STADIUM_LAND_PARCEL_SHORT / 2 + 36;
 
 export function getStadiumLandParcel(siteInnerX: number, siteInnerZ: number, side: StadiumLandSide): StadiumLandParcel {
-  if (side === "north") return { centerX: 0, centerZ: -(siteInnerZ + LAND_PARCEL_OFFSET), width: LAND_PARCEL_LONG, depth: LAND_PARCEL_SHORT };
-  if (side === "south") return { centerX: 0, centerZ: siteInnerZ + LAND_PARCEL_OFFSET, width: LAND_PARCEL_LONG, depth: LAND_PARCEL_SHORT };
-  if (side === "east") return { centerX: siteInnerX + LAND_PARCEL_OFFSET, centerZ: 0, width: LAND_PARCEL_SHORT, depth: LAND_PARCEL_LONG };
-  return { centerX: -(siteInnerX + LAND_PARCEL_OFFSET), centerZ: 0, width: LAND_PARCEL_SHORT, depth: LAND_PARCEL_LONG };
+  if (side === "north") return { centerX: 0, centerZ: -(siteInnerZ + STADIUM_LAND_PARCEL_OFFSET), width: STADIUM_LAND_PARCEL_LONG, depth: STADIUM_LAND_PARCEL_SHORT };
+  if (side === "south") return { centerX: 0, centerZ: siteInnerZ + STADIUM_LAND_PARCEL_OFFSET, width: STADIUM_LAND_PARCEL_LONG, depth: STADIUM_LAND_PARCEL_SHORT };
+  if (side === "east") return { centerX: siteInnerX + STADIUM_LAND_PARCEL_OFFSET, centerZ: 0, width: STADIUM_LAND_PARCEL_SHORT, depth: STADIUM_LAND_PARCEL_LONG };
+  return { centerX: -(siteInnerX + STADIUM_LAND_PARCEL_OFFSET), centerZ: 0, width: STADIUM_LAND_PARCEL_SHORT, depth: STADIUM_LAND_PARCEL_LONG };
+}
+
+export type StadiumLandAccessRoad = { x: number; z: number; width: number; depth: number };
+
+/**
+ * Connect a vacant development parcel to the existing local road network
+ * without laying access asphalt across the plot itself.
+ */
+export function getStadiumLandAccessRoads(siteInnerX: number, siteInnerZ: number, side: StadiumLandSide): StadiumLandAccessRoad[] {
+  const parcel = getStadiumLandParcel(siteInnerX, siteInnerZ, side);
+  if (side === "north" || side === "south") {
+    const innerEdge = side === "north" ? parcel.centerZ + parcel.depth / 2 : parcel.centerZ - parcel.depth / 2;
+    const approachZ = innerEdge + (side === "north" ? 4 : -4);
+    const streetX = siteInnerX + 220;
+    const streetZ = side === "north" ? -(siteInnerZ + 165) : siteInnerZ + 148;
+    return [
+      { x: streetX / 2, z: approachZ, width: streetX, depth: 7.2 },
+      { x: streetX, z: (streetZ + approachZ) / 2, width: 7.2, depth: Math.abs(approachZ - streetZ) },
+    ];
+  }
+
+  const innerEdge = side === "east" ? parcel.centerX - parcel.width / 2 : parcel.centerX + parcel.width / 2;
+  const approachX = innerEdge + (side === "east" ? -4 : 4);
+  const streetX = side === "east" ? siteInnerX + 220 : -(siteInnerX + 220);
+  return [{ x: (streetX + approachX) / 2, z: 0, width: Math.abs(approachX - streetX), depth: 7.2 }];
 }
 
 export function siteParcelAcquisitionCost(siteSetting: string | undefined, side: StadiumLandSide, capacity: number) {

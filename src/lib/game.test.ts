@@ -10,6 +10,7 @@ import {
   type TacticalPhasePlan,
   type MatchPreparationPlan,
   type LiveMatchAction,
+  type MatchEvent,
   type LeagueSeasonArchive,
   acceptSponsor,
   applyForJob,
@@ -65,6 +66,12 @@ import {
   getClubAcquisitionPrice,
   getClubMarketValue,
   getOwnershipNetWorth,
+  getOwnershipOutstandingDebt,
+  getOwnershipBorrowingLimit,
+  getOwnershipLoanTerms,
+  getOwnershipTakeoverLoanTerms,
+  getOwnershipTakeoverReadiness,
+  reviewOwnershipTakeover,
   investOwnerCapital,
   sellOwnershipClub,
   setOwnershipMandate,
@@ -126,6 +133,7 @@ import {
   getTacticalChemistry,
   getManagerBriefing,
   getManagerInbox,
+  getRequiredManagerInboxActions,
   getNewsroomArchive,
   getUnreadManagerInboxCount,
   markAllManagerInboxRead,
@@ -274,7 +282,7 @@ import { getPreCareerPlayerSeason } from "./historical-football";
 import { countWorldStaff, searchWorldStaff, WORLD_STAFF_COUNT, STAFF_ROLES } from "./world-staff-database";
 import { formatGameCurrency, formatGameDistance } from "./game-settings";
 import { summarizeCareerSave } from "./career-save-store";
-import { campusPlotIsOwned, defaultFacilityPlan, facilityBuildFactor, facilityLayoutChangeCost, facilityRevenueFactor, facilitySiteHasCollision, getStadiumLandParcel, normalizeFacilityPlan, siteParcelAcquisitionCost } from "./stadium-facilities";
+import { campusPlotIsOwned, defaultFacilityPlan, facilityBuildFactor, facilityLayoutChangeCost, facilityRevenueFactor, facilitySiteHasCollision, getStadiumLandAccessRoads, getStadiumLandParcel, normalizeFacilityPlan, siteParcelAcquisitionCost, STADIUM_LAND_PARCEL_OFFSET, STADIUM_LAND_PARCEL_SHORT, STADIUM_LAND_PARCEL_LONG } from "./stadium-facilities";
 import { STAND_DESIGN_OPTIONS, STAND_STRUCTURES, defaultStandDesigns, defaultStandFacades, getStandBuildCost, getStandTierChangeCost, standCapacityFactor } from "./stadium-designs";
 
 function assertLeagueArchiveReconciles(archive: LeagueSeasonArchive) {
@@ -2189,6 +2197,62 @@ test("TC-001 foundation: identical team and tactical inputs keep equal baseline 
       [aiFixture.homeGoals, aiFixture.awayGoals],
       `identical squad and tactical inputs must not gain a different score because a manager controls the club (seed ${seed})`,
     );
+    const fixtureSnapshot = (result: Career) => result.fixtures.map((fixture) => ({
+      id: fixture.id,
+      played: fixture.played,
+      homeGoals: fixture.homeGoals,
+      awayGoals: fixture.awayGoals,
+    }));
+    assert.deepEqual(fixtureSnapshot(managedResult), fixtureSnapshot(aiResult), `human and AI control must persist the same fixture results (seed ${seed})`);
+    const parityLeagueId = getClub(managed, managed.clubId).leagueId;
+    assert.deepEqual(
+      getTable(managedResult, parityLeagueId),
+      getTable(aiResult, parityLeagueId),
+      `human and AI control must award the same league points and standings (seed ${seed})`,
+    );
+  }
+});
+
+test("a manager on leave uses the acting AI manager's complete match plan", () => {
+  const awayCareer = createCareer("Manager leave parity", "WPR");
+  const fixture = awayCareer.fixtures.find((item) => item.round === awayCareer.round && (item.homeClubId === awayCareer.clubId || item.awayClubId === awayCareer.clubId))!;
+  const matchClubIds = new Set([fixture.homeClubId, fixture.awayClubId]);
+  awayCareer.fixtures = [structuredClone(fixture)];
+  awayCareer.players = awayCareer.players.filter((player) => player.clubId && matchClubIds.has(player.clubId));
+  awayCareer.calendarDate = "2026-07-01";
+  awayCareer.managerLeave = { startDate: "2026-07-01", endDate: "2026-07-02", days: 2, status: "active", message: "Approved leave" };
+  awayCareer.style = "Possession";
+  awayCareer.pressingIntensity = 25;
+  awayCareer.defensiveLine = 78;
+  awayCareer.passingTempo = 72;
+  awayCareer.setPiecePlan = { ...getSetPiecePlan(awayCareer), cornerDelivery: "Short routine", cornerRoutine: "Screen goalkeeper" };
+  const actingManagerClub = getClub(awayCareer);
+  actingManagerClub.aiTactics = {
+    ...actingManagerClub.aiTactics!,
+    style: "High press",
+    pressingIntensity: 86,
+    defensiveLine: 35,
+    passingTempo: 42,
+    attackingWidth: 68,
+  };
+
+  const AIManagedCareer = structuredClone(awayCareer);
+  AIManagedCareer.unemployed = true;
+  AIManagedCareer.managerLeave = null;
+
+  const awayInputs = getQuickMatchInputs(awayCareer, fixture.homeClubId, fixture.awayClubId);
+  const AIInputs = getQuickMatchInputs(AIManagedCareer, fixture.homeClubId, fixture.awayClubId);
+  assert.deepEqual(awayInputs, AIInputs, "leave coverage uses the same style, tactical inputs and automatic set pieces as an AI-run club");
+  assert.equal(getSetPiecePlan(awayCareer, awayCareer.clubId).cornerRoutine, getSetPiecePlan(AIManagedCareer, AIManagedCareer.clubId).cornerRoutine, "the absent manager's saved set-piece routine is not used by the caretaker");
+
+  for (const seed of [3_551_021, 3_551_022, 3_551_023]) {
+    const coveredMatch = playMatchday(structuredClone(awayCareer), seed).fixtures[0];
+    const AIOnlyMatch = playMatchday(structuredClone(AIManagedCareer), seed).fixtures[0];
+    assert.deepEqual(
+      [coveredMatch.homeGoals, coveredMatch.awayGoals],
+      [AIOnlyMatch.homeGoals, AIOnlyMatch.awayGoals],
+      `leave coverage must not simulate the user tactic against the AI manager's match power (seed ${seed})`,
+    );
   }
 });
 
@@ -3371,6 +3435,28 @@ test("saved XI selection order cannot break formation lines or the kickoff taker
   assert.ok(kickoff.filter((_, index) => index !== strikerSlot).slice(1).every((point) => point.x < 50), "all other home players stay in their own half at kickoff");
 });
 
+test("manager-assigned wide zones move a midfielder into the winger slot", () => {
+  const squad: Parameters<typeof assignMatchFormationSlots>[1] = [
+    { id: "keeper", position: "GK" },
+    { id: "left-back", position: "DEF" },
+    { id: "centre-back-one", position: "DEF" },
+    { id: "centre-back-two", position: "DEF" },
+    { id: "right-back", position: "DEF" },
+    { id: "holding-mid", position: "MID" },
+    { id: "central-mid", position: "MID" },
+    { id: "moved-wide", position: "MID", tacticalPosition: "RW" },
+    { id: "left-wing", position: "FWD" },
+    { id: "striker", position: "FWD" },
+    { id: "right-wing", position: "FWD" },
+  ];
+  const slots = assignMatchFormationSlots("4-3-3", squad);
+  const shape = getMatchFormationPoints("4-3-3", true);
+  const movedPlayerSlot = slots.get("moved-wide");
+  assert.notEqual(movedPlayerSlot, undefined);
+  assert.equal(shape[movedPlayerSlot!].role, "FWD", "the manager's RW assignment controls the player's formation line");
+  assert.equal(shape[movedPlayerSlot!].slotRole, "RW", "the player is placed in the requested right-wing zone");
+});
+
 test("live foul counts vary by passage and respond to press and tackling", () => {
   const passages = Array.from({ length: 12_000 }, (_, index) => sampleLiveMatchFoulCount(createMatchRandom(900_000 + index), 7.5, 55, 65));
   const teamFoulsPer90 = passages.reduce((sum, count) => sum + count, 0) / passages.length * 12;
@@ -3606,7 +3692,7 @@ test("a generated high-press match can win a carry and transition with the ball"
       && Math.abs((event.y ?? 50) * 64 / 100 - restart.y) <= 1));
     if (hasChallenge && hasContactAtRestart) live = candidate;
   }
-  assert.ok(live, "a bounded set of seeded high-press passages includes both a clean tackle and a foul-awarded restart");
+  assert.ok(live, "a bounded set of seeded high-press passages includes a clean tackle and a foul-awarded restart");
   const actions = live.activeMatch?.playSequence ?? [];
   const tackleIndex = actions.findIndex((action) => action.description.includes("drives into a challenge"));
   assert.ok(tackleIndex >= 0, "the seeded, wide-carrying attack encounters the opponent's high press");
@@ -3626,6 +3712,73 @@ test("a generated high-press match can win a carry and transition with the ball"
     && event.clubId !== restart.clubId
     && event.x === restart.x
     && Math.abs((event.y ?? 50) * 64 / 100 - restart.y) <= 1), "the free kick is placed at the recorded foul contact, not at a separate invented location");
+  const restartEvent = live.activeMatch?.events.find((event) => event.id === restart.id);
+  const awardedFoul = live.activeMatch?.events.find((event) => event.type === "foul"
+    && event.clubId !== restart.clubId
+    && event.x === restart.x
+    && Math.abs((event.y ?? 50) * 64 / 100 - restart.y) <= 1);
+  assert.equal(restartEvent?.sourceEventId, awardedFoul?.id, "the awarded free kick links to the foul that caused it");
+  const cardsInPassage = live.activeMatch?.events.filter((event) => event.type === "yellow-card" || event.type === "red-card") ?? [];
+  for (const card of cardsInPassage) {
+    const cause = live.activeMatch?.events.find((event) => event.id === card.sourceEventId);
+    assert.ok(cause?.type === "foul" && cause.playerId === card.playerId && cause.minute === card.minute, "every generated card links to its specific foul incident");
+  }
+});
+
+test("a deflected live shot creates the linked corner counted in match statistics", () => {
+  const career = createCareer("Morgan Lee", "EMT");
+  const plan = { substitutions: [], secondHalfDirective: "Balanced" as const };
+  let live = startManagedMatch(career, plan, 8);
+  live = advanceManagedMatch(live);
+
+  const actions = live.activeMatch?.playSequence ?? [];
+  const shot = actions.find((action) => action.type === "shot" && action.shotOutcome === "deflected");
+  assert.ok(shot, "the fixed opening passage contains a goalkeeper deflection");
+  const corner = actions.find((action) => action.type === "corner");
+  assert.ok(corner, "the deflection is followed by a corner delivery");
+  assert.equal(corner.sourceActionId, shot.id, "the saved corner action identifies the shot that caused it");
+  assert.ok(actions.indexOf(corner) > actions.indexOf(shot), "the corner is shown after the shot");
+  assert.equal(corner.x, shot.targetX, "the corner begins at the shot's goal-line endpoint");
+  assert.equal(corner.y, shot.targetY, "the corner begins at the same point where the deflection went out");
+
+  const cornerEvent = live.activeMatch?.events.find((event) => event.id === corner.id);
+  assert.equal(cornerEvent?.type, "corner");
+  assert.equal(cornerEvent?.sourceActionId, shot.id, "the saved match event retains the deflection link");
+  const fixture = live.activeMatch ? getCareerFixture(live, live.activeMatch.fixtureId) : undefined;
+  const statSide = corner.clubId === fixture?.homeClubId ? "home" : "away";
+  assert.equal(live.activeMatch?.stats[statSide].corners, 1, "the match statistic counts the corner shown in the live sequence");
+  assert.ok(live.activeMatch?.playHistory?.[0]?.actions.some((action) => action.id === corner.id), "the linked restart is included in the saved replay segment");
+});
+
+test("a missed live shot starts a linked goal kick and the next possession uses its receiver", () => {
+  const career = createCareer("Goal kick flow", "EMT");
+  const plan = { substitutions: [], secondHalfDirective: "Balanced" as const };
+  let live = startManagedMatch(career, plan, 8);
+  let goalKick: LiveMatchAction | undefined;
+  for (let passage = 0; passage < 8 && !goalKick; passage += 1) {
+    live = advanceManagedMatch(live);
+    goalKick = live.activeMatch?.playHistory?.flatMap((segment) => segment.actions).find((action) => action.type === "goal-kick");
+  }
+
+  assert.ok(goalKick, "a seeded missed shot awards a goal kick in the observed match passages");
+  const segment = live.activeMatch?.playHistory?.find((item) => item.actions.some((action) => action.id === goalKick.id));
+  const actions = segment?.actions ?? [];
+  const shot = actions.find((action) => action.id === goalKick.sourceActionId);
+  const fixture = live.activeMatch ? getCareerFixture(live, live.activeMatch.fixtureId) : undefined;
+  assert.equal(shot?.type, "shot");
+  assert.equal(shot?.shotOutcome, "missed", "the goalkeeper restart follows a wide miss rather than a save or deflection");
+  const shotAttacksRight = Boolean(fixture && ((shot?.clubId === fixture.homeClubId) !== ((segment?.from ?? 0) >= 45)));
+  assert.equal(shot?.targetX, shotAttacksRight ? 100 : 0, "the missed effort reaches the goal line at the end being attacked");
+  assert.notEqual(goalKick.clubId, shot?.clubId, "the defending side receives the goal kick");
+  assert.equal(live.players.find((player) => player.id === goalKick.playerId)?.position, "GK", "the restart is taken by the defending goalkeeper");
+  assert.equal(goalKick.targetPlayerId !== undefined, true, "the goal kick names a receiving teammate");
+  assert.equal(live.activeMatch?.events.find((event) => event.id === goalKick.id)?.sourceActionId, shot?.id, "the saved stoppage links to the missed shot");
+
+  const restartIndex = actions.findIndex((action) => action.id === goalKick.id);
+  const receiverAction = actions.slice(restartIndex + 1).find((action) => action.clubId === goalKick.clubId);
+  assert.equal(receiverAction?.playerId, goalKick.targetPlayerId, "the next passage starts with the nominated goal-kick receiver");
+  const restored = normalizeCareer(JSON.parse(JSON.stringify(live)) as Career);
+  assert.ok(restored.activeMatch?.playHistory?.some((item) => item.actions.some((action) => action.id === goalKick!.id)), "the restart survives save normalization");
 });
 
 test("a failed wide pass produces a defending throw-in at the crossing point", () => {
@@ -3666,6 +3819,7 @@ test("a failed wide pass produces a defending throw-in at the crossing point", (
   assert.equal(restart.targetY, 6, "the throw-in target is placed inside the pitch");
   assert.equal(event.id, restart.id, "the stoppage is written to the match event timeline");
   assert.equal(event.type, "throw-in");
+  assert.equal(event.sourceActionId, failedPass.id, "the throw-in links to the pass that crossed the touchline");
 });
 
 test("a forward run beyond the defensive line creates an offside stoppage and indirect free kick", () => {
@@ -3688,8 +3842,12 @@ test("a forward run beyond the defensive line creates an offside stoppage and in
   const offside = live.activeMatch?.events.find((event) => event.type === "offside");
   assert.ok(offside, "the match engine flags a forward who runs past the second-last opponent");
   const actions = (live.activeMatch?.playHistory ?? []).flatMap((passage) => passage.actions);
-  assert.ok(actions.some((action) => action.type === "pass" && action.id.includes("-offside-pass-")), "the broadcast shows the pass that triggered the flag");
-  assert.ok(actions.some((action) => action.type === "free-kick" && action.id.includes("-offside-free-kick-") && action.clubId !== offside.clubId), "the defending side restarts with an indirect free kick");
+  const offsidePass = actions.find((action) => action.type === "pass" && action.id.includes("-offside-pass-"));
+  assert.ok(offsidePass, "the broadcast shows the pass that triggered the flag");
+  assert.equal(offside?.sourceActionId, offsidePass.id, "the offside decision links to the pass that triggered the flag");
+  const restart = actions.find((action) => action.type === "free-kick" && action.id.includes("-offside-free-kick-") && action.clubId !== offside.clubId);
+  assert.ok(restart, "the defending side restarts with an indirect free kick");
+  assert.equal(live.activeMatch?.events.find((event) => event.id === restart.id)?.sourceEventId, offside?.id, "the indirect free kick links to the offside decision");
   assert.ok(fixture, "the offside is recorded against the active fixture");
 });
 
@@ -4123,10 +4281,16 @@ test("a live match can be saved at half-time, managed, and resolved from its exa
     assert.ok(replayActions.length > 0 && replayActions.length <= 5, `goal by ${goal.playerName} has a bounded replay sequence`);
     assert.equal(replayActions.at(-1)?.type, "shot", "the replay sequence ends with the scorer's shot");
     assert.equal(replayActions.at(-1)?.playerId, goal.playerId, "the replay shot belongs to the recorded scorer");
+    assert.equal(replayActions.at(-1)?.id, goal.shotActionId, "the goal stores the exact shot action used by its replay");
   }
   assert.equal(firstHalfEvents.filter((event) => event.type === "shot" && event.description.startsWith("Goal!")).length, 0, "the shot in a scoring sequence is described as a shot, not a second goal");
   const restored = normalizeCareer(JSON.parse(JSON.stringify(live)) as typeof live);
   assert.equal(restored.activeMatch?.minute, 45, "active match state survives a save/load round trip");
+  for (const goal of firstHalfGoals) {
+    const restoredGoal: MatchEvent | undefined = restored.activeMatch?.events.find((event) => event.id === goal.id);
+    assert.equal(restoredGoal?.shotActionId, goal.shotActionId, "the shot link survives saving and loading the live match");
+    assert.equal(getManagedGoalReplayActions(restored.activeMatch!, restoredGoal!).at(-1)?.id, goal.shotActionId, "a loaded replay still ends on the goal's linked shot");
+  }
   assert.ok((restored.activeMatch?.playSequence?.length ?? 0) >= 2 && (restored.activeMatch?.playSequence?.length ?? 0) <= 16, "the animated play route survives a match save/load round trip");
   assert.equal(restored.activeMatch?.playHistory?.length, 3, "all first-half action segments survive a match save/load round trip");
   live = setManagedMatchDirective(restored, "Keep possession");
@@ -4383,37 +4547,71 @@ test("executive suites produce matchday income and can be expanded in a stadium 
   assert.equal(getClub(project).stadium.project?.cost, cost);
 });
 
-test("club campus parcels have distinct land costs, clear boundaries and usable build footprints", () => {
+test("club campus parcels preserve existing buildings and fit the largest four-tier stadium", () => {
   const siteInnerX = 112;
   const siteInnerZ = 86;
   const north = getStadiumLandParcel(siteInnerX, siteInnerZ, "north");
   const east = getStadiumLandParcel(siteInnerX, siteInnerZ, "east");
   assert.equal(north.centerX, 0);
-  assert.equal(north.centerZ, -(siteInnerZ + 170));
-  assert.equal(east.centerX, siteInnerX + 170);
-  assert.equal(north.width, east.depth);
-  assert.equal(north.depth, east.width);
+  assert.equal(north.centerZ, -(siteInnerZ + STADIUM_LAND_PARCEL_OFFSET));
+  assert.equal(east.centerX, siteInnerX + STADIUM_LAND_PARCEL_OFFSET);
+  assert.equal(north.width, STADIUM_LAND_PARCEL_LONG);
+  assert.equal(north.depth, STADIUM_LAND_PARCEL_SHORT);
+  assert.equal(east.width, STADIUM_LAND_PARCEL_SHORT);
+  assert.equal(east.depth, STADIUM_LAND_PARCEL_LONG);
+  let largestEastWestStand = 0;
+  let largestNorthSouthStand = 0;
+  for (const capacity of [5_000, 10_000, 16_000, 30_000, 45_000, 100_000]) {
+    const compact = capacity <= 10_000;
+    const rows = capacity <= 10_000 ? 6 : capacity <= 16_000 ? 7 : capacity >= 45_000 ? 13 : capacity >= 30_000 ? 11 : 9;
+    const giantRows = compact ? 15 : 22;
+    const extentFor = (side: "north" | "east" | "south" | "west") => Math.max(...Object.entries(STAND_STRUCTURES).map(([profile, structure]) => {
+      const sideRows = profile === "giant-end" ? giantRows : Math.max(5, Math.round(rows * structure.rowFactor));
+      const sideTierRun = sideRows * structure.treadDepth + (compact ? 2.5 : capacity >= 30_000 ? 4.5 : 3.8);
+      const startRadius = side === "north" || side === "south" ? 41.5 : 59.5;
+      return startRadius + 3 * sideTierRun + sideRows * structure.treadDepth + 11;
+    }));
+    largestEastWestStand = Math.max(largestEastWestStand, extentFor("east"), extentFor("west"));
+    largestNorthSouthStand = Math.max(largestNorthSouthStand, extentFor("north"), extentFor("south"));
+  }
+  assert.ok(STADIUM_LAND_PARCEL_LONG >= largestEastWestStand * 2 + 24, "the vacant plot fits a maximum-size east/west stand plan with perimeter clearance");
+  assert.ok(STADIUM_LAND_PARCEL_SHORT >= largestNorthSouthStand * 2 + 24, "the vacant plot fits a maximum-size north/south stand plan with perimeter clearance");
+  for (const side of ["north", "east", "south", "west"] as const) {
+    const plot = getStadiumLandParcel(siteInnerX, siteInnerZ, side);
+    const closestEdgeToGround = side === "north" || side === "south" ? Math.abs(plot.centerZ) - plot.depth / 2 - siteInnerZ : Math.abs(plot.centerX) - plot.width / 2 - siteInnerX;
+    assert.ok(closestEdgeToGround >= 350, `${side} plot remains beyond the generated buildings, streets and waterfront with a clear buffer`);
+    assert.equal(campusPlotIsOwned(plot.centerX, plot.centerZ, 132, 104, siteInnerX, siteInnerZ, [side]), true, `${side} plot fits a complete small stadium footprint`);
+    for (const road of getStadiumLandAccessRoads(siteInnerX, siteInnerZ, side)) {
+      const overlapsPlot = Math.abs(road.x - plot.centerX) < (road.width + plot.width) / 2 && Math.abs(road.z - plot.centerZ) < (road.depth + plot.depth) / 2;
+      assert.equal(overlapsPlot, false, `${side} access roads stop outside the empty development plot`);
+    }
+  }
   assert.equal(campusPlotIsOwned(0, 0, 24, 18, siteInnerX, siteInnerZ), true, "the original stadium campus remains buildable");
   assert.equal(campusPlotIsOwned(north.centerX, north.centerZ, 36, 28, siteInnerX, siteInnerZ), false, "neighboring plots are not club land before purchase");
   assert.equal(campusPlotIsOwned(north.centerX, north.centerZ, 36, 28, siteInnerX, siteInnerZ, ["north"]), true, "a normal facility footprint fits after acquisition");
-  assert.equal(campusPlotIsOwned(north.centerX + 52, north.centerZ, 18, 18, siteInnerX, siteInnerZ, ["north"]), false, "the parcel boundary rejects buildings extending beyond the purchased plot");
+  assert.equal(campusPlotIsOwned(north.centerX + STADIUM_LAND_PARCEL_LONG / 2 + 1, north.centerZ, 18, 18, siteInnerX, siteInnerZ, ["north"]), false, "the parcel boundary rejects buildings extending beyond the purchased plot");
   assert.ok(siteParcelAcquisitionCost("Harbour edge", "north", 30_000) > siteParcelAcquisitionCost("Industrial fringe", "north", 30_000), "waterfront plots cost more than industrial fringe land");
   assert.ok(siteParcelAcquisitionCost("Suburban campus", "north", 40_000) > siteParcelAcquisitionCost("Suburban campus", "north", 8_000), "larger clubs pay more for land acquisition");
 });
 
-test("land acquisition remains part of a construction project until completion and saves with the club", () => {
+test("a new ground stays at the old site through construction, then moves onto acquired land and saves", () => {
   let career = createCareer("Avery Quinn", "ASH118");
   const club = getClub(career);
   club.balance = 20_000_000;
   const cost = siteParcelAcquisitionCost(club.stadium.siteSetting, "north", club.stadium.capacity);
-  const project = startStadiumProject(career, "North campus plot", cost, 1, { acquiredLand: ["north"] });
+  const project = startStadiumProject(career, "North campus plot", cost, 1, { acquiredLand: ["north"], groundSite: "north" });
   assert.notEqual(project, career);
   assert.deepEqual(getClub(project).stadium.acquiredLand, [], "the title transfers when the project finishes, not when it is approved");
+  assert.equal(getClub(project).stadium.groundSite, undefined, "the active stadium stays at its current site while the new ground is being built");
   assert.deepEqual(getClub(project).stadium.project?.upgrades.acquiredLand, ["north"]);
+  assert.equal(getClub(project).stadium.project?.upgrades.groundSite, "north");
   career = playMatchday(project, 41_882);
   assert.equal(getClub(career).stadium.project, null);
   assert.deepEqual(getClub(career).stadium.acquiredLand, ["north"]);
-  assert.deepEqual(getClub(normalizeCareer(JSON.parse(JSON.stringify(career)) as ReturnType<typeof createCareer>)).stadium.acquiredLand, ["north"], "owned land persists through save normalization");
+  assert.equal(getClub(career).stadium.groundSite, "north", "the completed ground takes its saved plot location");
+  const restoredStadium = getClub(normalizeCareer(JSON.parse(JSON.stringify(career)) as ReturnType<typeof createCareer>)).stadium;
+  assert.deepEqual(restoredStadium.acquiredLand, ["north"], "owned land persists through save normalization");
+  assert.equal(restoredStadium.groundSite, "north", "the new stadium location persists through save normalization");
 });
 
 test("club facilities can reach twenty levels and become sharply more expensive after level fifteen", () => {
@@ -4683,25 +4881,60 @@ test("ownership careers begin with a priced controlling stake and separate capit
 
 test("owners can acquire clubs, invest capital, set manager mandates and sell holdings", () => {
   let career = createOwnershipCareer("Jordan Ellis", "WPR");
-  const ownership = career.ownershipCareer!;
   const primaryClubId = career.clubId;
-  const candidate = career.clubs.filter((club) => !ownership.ownedClubIds.includes(club.id)).sort((a, b) => getClubAcquisitionPrice(career, a.id) - getClubAcquisitionPrice(career, b.id))[0];
+  const primaryLeagueId = getClub(career).leagueId;
+  const sameCompetitionCandidate = career.clubs.filter((club) => club.leagueId === primaryLeagueId && !career.ownershipCareer!.ownedClubIds.includes(club.id)).sort((a, b) => getClubAcquisitionPrice(career, a.id) - getClubAcquisitionPrice(career, b.id))[0];
+  const candidate = career.clubs.filter((club) => club.leagueId !== primaryLeagueId && !career.ownershipCareer!.ownedClubIds.includes(club.id)).sort((a, b) => getClubAcquisitionPrice(career, a.id) - getClubAcquisitionPrice(career, b.id))[0];
+  assert.ok(sameCompetitionCandidate, "the active league has another club for the ownership-conflict check");
+  assert.ok(candidate, "the active world has a different competition for the approved takeover");
   const askingPrice = getClubAcquisitionPrice(career, candidate.id);
-  assert.ok(ownership.capital >= askingPrice, "the market starts with at least one affordable second club");
+  assert.equal(getOwnershipTakeoverReadiness(career).ready, false, "a new owner must first prove their stewardship");
+  assert.strictEqual(startOwnershipDueDiligence(career, candidate.id), career, "an immediate second-club purchase is blocked before due diligence");
+  career = structuredClone(career);
+  career.season = 4;
+  career.ownershipCareer!.lastAcquisitionSeason = 1;
+  career.ownershipCareer!.lastReviewedSeason = 3;
+  career.ownershipCareer!.reputation = 70;
+  career.ownershipCareer!.capital = 1_000_000_000_000; // Represents committed consortium backing after the stewardship period.
+  const ownership = career.ownershipCareer!;
+  assert.equal(getOwnershipTakeoverReadiness(career).ready, true, "three reviewed seasons and a good owner record unlock expansion");
   assert.ok(!acquireOwnershipClub(career, candidate.id).ownershipCareer!.ownedClubIds.includes(candidate.id), "a direct takeover cannot bypass the offer process");
-  const beforeDueDiligence = ownership.capital;
+
+  career = startOwnershipDueDiligence(career, sameCompetitionCandidate.id);
+  career = submitOwnershipTakeoverOffer(career, Math.ceil(getClubAcquisitionPrice(career, sameCompetitionCandidate.id) * 1.3 / 100_000) * 100_000);
+  assert.equal(career.ownershipCareer!.takeoverProposal?.status, "accepted", "a serious offer can be accepted by the seller");
+  career = reviewOwnershipTakeover(career);
+  assert.equal(career.ownershipCareer!.takeoverProposal?.approval?.status, "rejected", "league review rejects ownership of a second club in the same competition");
+  assert.ok(!career.ownershipCareer!.ownedClubIds.includes(sameCompetitionCandidate.id), "a seller's acceptance alone cannot complete the takeover");
+
   career = startOwnershipDueDiligence(career, candidate.id);
+  const beforeDueDiligence = ownership.capital;
   assert.equal(career.ownershipCareer!.takeoverProposal?.status, "review");
   assert.ok(career.ownershipCareer!.capital < beforeDueDiligence, "due diligence is funded before any bid is submitted");
   const proposal = career.ownershipCareer!.takeoverProposal!;
   const purchasePrice = Math.ceil(askingPrice * 1.3 / 100_000) * 100_000;
-  career = submitOwnershipTakeoverOffer(career, purchasePrice);
+  const loanAmount = Math.floor(Math.min(purchasePrice * 0.2, getOwnershipBorrowingLimit(career, purchasePrice)) / 100_000) * 100_000;
+  assert.ok(loanAmount > 0, "an established, reputable owner receives a secured lending offer");
+  career = submitOwnershipTakeoverOffer(career, purchasePrice, loanAmount);
   assert.equal(career.ownershipCareer!.takeoverProposal?.status, "accepted", "the seller accepts a properly funded, serious offer");
+  assert.equal(career.ownershipCareer!.takeoverProposal?.loanAmount, loanAmount, "the accepted proposal saves its financing structure");
+  const acceptedLoanTerms = getOwnershipTakeoverLoanTerms(career, career.ownershipCareer!.takeoverProposal!);
+  career.ownershipCareer!.reputation = 66;
+  assert.notEqual(getOwnershipLoanTerms(career, candidate.id, loanAmount).annualInterestRate, acceptedLoanTerms.annualInterestRate, "changing owner reputation would change a fresh quote");
+  assert.strictEqual(acquireOwnershipClub(career, candidate.id), career, "seller acceptance alone cannot bypass league approval");
+  career = reviewOwnershipTakeover(career);
+  assert.equal(career.ownershipCareer!.takeoverProposal?.approval?.status, "approved", "the league approves a funded takeover in a separate competition");
   const beforeCompletion = career.ownershipCareer!.capital;
   const transactionFee = Math.ceil(purchasePrice * 0.025 / 100_000) * 100_000;
+  const loanTerms = getOwnershipTakeoverLoanTerms(career, career.ownershipCareer!.takeoverProposal!);
   career = acquireOwnershipClub(career, candidate.id);
   assert.ok(career.ownershipCareer!.ownedClubIds.includes(candidate.id));
-  assert.equal(career.ownershipCareer!.capital, beforeCompletion - purchasePrice - transactionFee);
+  assert.equal(career.ownershipCareer!.capital, beforeCompletion - (purchasePrice - loanAmount) - transactionFee);
+  assert.equal(getOwnershipOutstandingDebt(career), loanAmount, "secured acquisition borrowing is saved as portfolio debt");
+  assert.equal(career.ownershipCareer!.loans?.[0].annualInterestRate, loanTerms.annualInterestRate);
+  assert.equal(getOwnershipNetWorth(career), career.ownershipCareer!.capital + career.ownershipCareer!.ownedClubIds.reduce((sum, clubId) => sum + getClubMarketValue(career, clubId), 0) - loanAmount);
+  assert.equal(career.ownershipCareer!.lastAcquisitionSeason, career.season, "a new acquisition restarts the stewardship period");
+  assert.equal(getOwnershipTakeoverReadiness(career).ready, false, "a further takeover needs a fresh stewardship record");
 
   const primary = getClub(career, primaryClubId);
   const cashBefore = primary.balance;
@@ -4721,7 +4954,9 @@ test("owners can acquire clubs, invest capital, set manager mandates and sell ho
   const capitalBeforeSale = career.ownershipCareer!.capital;
   career = sellOwnershipClub(career, candidate.id);
   assert.ok(!career.ownershipCareer!.ownedClubIds.includes(candidate.id));
-  assert.equal(career.ownershipCareer!.capital, capitalBeforeSale + saleProceeds);
+  assert.equal(career.ownershipCareer!.capital, capitalBeforeSale + saleProceeds - loanAmount, "a sale settles the acquired club's secured debt before crediting the owner");
+  assert.equal(getOwnershipOutstandingDebt(career), 0, "selling the financed club clears its associated loan");
+  assert.equal(career.ownershipCareer!.loans?.[0].status, "repaid");
   const restored = normalizeCareer(JSON.parse(JSON.stringify(career)) as typeof career);
   assert.deepEqual(restored.ownershipCareer, career.ownershipCareer);
 });
@@ -4763,6 +4998,21 @@ test("ownership mandates receive a saved annual performance review", () => {
   let career = createOwnershipCareer("Jordan Ellis", "WPR");
   const club = getClub(career);
   career = setOwnershipMandate(career, club.id, getCurrentLeague(career).clubs);
+  const ownerCapitalBeforeService = career.ownershipCareer!.capital;
+  career.ownershipCareer!.loans = [{
+    id: "test-owner-loan",
+    clubId: club.id,
+    clubName: club.name,
+    originalAmount: 100_000,
+    outstandingBalance: 100_000,
+    annualInterestRate: 0.1,
+    annualPrincipalPayment: 100_000,
+    termSeasonsRemaining: 1,
+    issuedSeason: 1,
+    lastServicedSeason: 0,
+    status: "current",
+  }];
+  const expectedLoanPayment = 110_000;
   for (const fixture of career.fixtures.filter((item) => item.leagueId === club.leagueId)) {
     fixture.played = true;
     fixture.homeGoals = 0;
@@ -4771,6 +5021,10 @@ test("ownership mandates receive a saved annual performance review", () => {
   career.round = getSeasonWeekCount(career) + 1;
   const reviewed = beginNextSeason(career);
   const ownership = reviewed.ownershipCareer!;
+  assert.equal(ownership.capital, ownerCapitalBeforeService - expectedLoanPayment, "scheduled principal and interest are paid from separate owner capital");
+  assert.equal(getOwnershipOutstandingDebt(reviewed), 0, "the final scheduled payment clears portfolio debt");
+  assert.equal(ownership.loans?.[0].status, "repaid");
+  assert.ok(ownership.history.some((event) => event.kind === "Debt service" && event.amount === -expectedLoanPayment));
   assert.equal(ownership.lastReviewedSeason, 1);
   assert.ok(ownership.history.some((event) => event.kind === "Season review" && event.clubId === club.id && event.detail.includes("met the objective")));
   assert.ok(reviewed.news.some((item) => item.headline.includes("ownership review") && item.relatedClubIds?.includes(club.id)));
@@ -5044,6 +5298,67 @@ test("free-agent representatives counter low personal terms before accepting wit
   assert.equal(completed.career.transferHistory?.at(-1)?.fromClubName, "Free agent");
 });
 
+test("young elite players reject unrealistic moves several tiers down", () => {
+  const lowerLeagueSeed = ENGLISH_CLUB_SEEDS.find((club) => leagueDefinition(club.leagueId).tier >= 4)!;
+  const career = createCareer("Transfer Ambition Test", lowerLeagueSeed.short);
+  const buyer = getClub(career);
+  buyer.balance = 2_000_000_000;
+  buyer.transferBudget = 1_000_000_000;
+  const target = career.players.find((player) => player.clubId && player.age <= 22
+    && career.clubs.find((club) => club.id === player.clubId)?.leagueId === "premier")!;
+  assert.ok(target, "the world contains an elite-league player for the scenario");
+  target.age = 20;
+  target.overall = 83;
+  target.potential = 92;
+  target.personality = "Ambitious";
+  target.squadLevel = "First team";
+  target.morale = 80;
+  const demand = getTransferDemand(career, target.id)!;
+  const result = negotiateTransferOffer(career, target.id, demand);
+  assert.equal(result.status, "rejected");
+  assert.match(result.message, /step below the level|not willing to drop/i);
+  assert.equal(result.career, career, "an implausible approach does not move the player or mutate the career");
+});
+
+test("a high-reputation lower-division club cannot buy an elite young free agent with inflated wages", () => {
+  const lowerLeagueSeed = ENGLISH_CLUB_SEEDS.find((club) => leagueDefinition(club.leagueId).tier === 4)!;
+  const career = createCareer("Free Agent Ambition Test", lowerLeagueSeed.short);
+  const buyer = getClub(career);
+  buyer.reputation = 95;
+  buyer.targetPosition = 1;
+  buyer.balance = 2_000_000_000;
+  buyer.transferBudget = 1_000_000_000;
+  const target = career.players.find((player) => player.clubId && career.clubs.find((club) => club.id === player.clubId)?.leagueId === "premier")!;
+  assert.ok(target, "the career contains an elite-league player for the free-agent scenario");
+  target.age = 20;
+  target.overall = 83;
+  target.potential = 92;
+  target.personality = "Ambitious";
+  target.squadLevel = "First team";
+  target.morale = 80;
+  target.clubId = null;
+  target.clubHistory = [];
+  target.contractYears = 0;
+  const report = advanceCareerDays(scoutPlayer(career, target.id), 5);
+  const demand = getTransferDemand(report, target.id)!;
+  assert.equal(demand.fee, 0, "an unattached player can be approached without a transfer fee");
+  const ordinaryOffer = negotiateTransferOffer(report, target.id, {
+    ...demand,
+    weeklyWage: demand.weeklyWage * 2,
+    squadRole: "First team",
+  });
+  assert.equal(ordinaryOffer.status, "rejected", "club reputation and a doubled wage cannot erase a three-division step down for an elite 20-year-old");
+  assert.match(ordinaryOffer.message, /step below the level|not willing to drop/i);
+  assert.equal(ordinaryOffer.career, report, "turning down an unrealistic move leaves the career unchanged");
+  const exceptionalOffer = negotiateTransferOffer(report, target.id, {
+    ...demand,
+    weeklyWage: demand.weeklyWage * 3,
+    signingBonus: demand.signingBonus * 3,
+    squadRole: "Star",
+  });
+  assert.equal(exceptionalOffer.status, "accepted", "a top squad role and an exceptional wage can make an unusual downward move possible");
+});
+
 test("outgoing loans move a player temporarily, credit the parent and support recall", () => {
   const career = createCareer("Alex Morgan", "WPR");
   const parent = getClub(career);
@@ -5258,11 +5573,22 @@ test("AI clubs make deterministic domestic youth loans to lower-tier clubs", () 
   prospect.squadLevel = "Reserves";
   prospect.injuryWeeksRemaining = 0;
   prospect.clubHistory = [{ clubId: parent.id, clubName: parent.name, country: parent.country, fromSeason: source.season, toSeason: null, squadLevel: "Reserves", appearances: 0, goals: 0, assists: 0, cleanSheets: 0 }];
+  const depthPositions = ["GK", "DEF", "MID", "FWD"] as const;
+  const parentDepth = Array.from({ length: 17 }, (_, index) => ({
+    ...structuredClone(cover),
+    id: `loan-market-parent-depth-${index + 1}`,
+    name: `Senior depth ${index + 1}`,
+    age: 25,
+    position: depthPositions[index % depthPositions.length],
+    overall: 55,
+    potential: 61,
+  }));
+  const parentSquad = [cover, prospect, ...parentDepth];
   const baseMarket: Career = {
     ...source,
     unemployed: true,
     clubs: [parent, borrower],
-    players: [cover, prospect],
+    players: parentSquad,
     playerLoans: [],
     news: [],
     round: 1,
@@ -5282,8 +5608,14 @@ test("AI clubs make deterministic domestic youth loans to lower-tier clubs", () 
   assert.equal(loan.endSeason, first.season, "the loan is scheduled to return at season end");
   assert.equal(loan.wageContributionPercent, 35, "the borrower takes a bounded share of wages");
   assert.equal(first.players.find((player) => player.id === prospect.id)?.clubId, borrower.id);
+  assert.equal(first.players.filter((player) => player.clubId === parent.id && player.age >= 18).length, 18, "the loan market preserves the parent club's minimum senior cover");
   assert.equal(first.players.find((player) => player.id === prospect.id)?.clubHistory?.at(-1)?.clubId, borrower.id);
   assert.ok(first.news.some((item) => item.id === loan.id && item.relatedPlayerIds?.includes(prospect.id) && item.relatedClubIds?.includes(parent.id)));
+
+  const protectedMarket = structuredClone(baseMarket);
+  protectedMarket.players = parentSquad.slice(0, 18);
+  assert.equal(simulateAIDomesticYouthLoans(protectedMarket), 0, "a club with exactly 18 senior players keeps its prospects rather than dropping below safe cover");
+  assert.equal(protectedMarket.players.find((player) => player.id === prospect.id)?.clubId, parent.id);
 });
 
 test("contract requests adapt to player potential, personality and time remaining", () => {
@@ -5330,6 +5662,23 @@ test("contract requests adapt to player potential, personality and time remainin
   assert.ok(result.career.finance.some((entry) => entry.label === `Agent fee · ${prospect.name}`));
   assert.ok(result.career.news[0].headline.includes("commits"));
   assert.equal(prospect.contractYears, 1, "negotiating does not mutate the source career");
+});
+
+test("accepted one-year renewals resolve the required contract inbox decision", () => {
+  const career = createCareer("Contract inbox resolution", "WPR");
+  const player = career.players.find((item) => item.clubId === career.clubId && item.age >= 18)!;
+  player.age = 33;
+  player.contractYears = 1;
+  player.managerRapport = 90;
+  player.morale = 90;
+  const reviewId = `contract:${career.season}:${player.id}`;
+  const demand = getContractDemand(career, player.id)!;
+  assert.equal(demand.years, 1, "older players may accept a realistic one-year extension");
+  const result = negotiatePlayerContract(career, player.id, demand);
+  assert.equal(result.accepted, true, result.message);
+  assert.equal(result.career.players.find((item) => item.id === player.id)?.contractYears, 1);
+  assert.ok(result.career.contractReviewDecisions?.includes(reviewId), "the accepted renewal is recorded as this season's contract decision");
+  assert.ok(!getRequiredManagerInboxActions(result.career).some((message) => message.id === reviewId), "the same resolved contract does not block calendar advance");
 });
 
 test("matchday contract bonuses settle against the player stats actually recorded", () => {
@@ -5792,12 +6141,44 @@ test("TC-003 every saved live goal is resolved from a visible shot action", () =
       const from = career.activeMatch!.minute;
       career = advanceManagedMatch(career);
       const live = career.activeMatch!;
+      const fixture = career.fixtures.find((item) => item.id === live.fixtureId)!;
       const periodGoals = live.events.filter((event) => event.type === "goal" && event.minute > from && event.minute <= live.minute);
       const periodShots = (live.playSequence ?? []).filter((action) => action.type === "shot");
       for (const goal of periodGoals) {
         assert.ok(periodShots.some((shot) => shot.clubId === goal.clubId && shot.playerId === goal.playerId && shot.minute === goal.minute), `seed ${seed}, minute ${goal.minute}′: ${goal.playerName}'s goal is represented by that player's shot; goal ${goal.clubId}/${goal.playerId}, shots ${periodShots.map((shot) => `${shot.clubId}/${shot.playerName}/${shot.playerId}/${shot.minute}`).join(", ")}`);
+        const linkedShot = (live.playSequence ?? []).find((action) => action.id === goal.shotActionId);
+        assert.ok(linkedShot && linkedShot.type === "shot" && linkedShot.shotOutcome === "goal"
+          && linkedShot.clubId === goal.clubId && linkedShot.playerId === goal.playerId && linkedShot.minute === goal.minute,
+        `seed ${seed}, minute ${goal.minute}′: goal ${goal.id} points to its exact saved shot action`);
+        assert.equal(getManagedGoalReplayActions(live, goal).at(-1)?.id, goal.shotActionId,
+          `seed ${seed}, minute ${goal.minute}′: the saved goal replay ends on its linked shot`);
       }
+      assert.equal(live.homeGoals, live.events.filter((event) => event.type === "goal" && event.clubId === fixture.homeClubId).length, `seed ${seed}: the home score matches its visible goal events`);
+      assert.equal(live.awayGoals, live.events.filter((event) => event.type === "goal" && event.clubId === fixture.awayClubId).length, `seed ${seed}: the away score matches its visible goal events`);
     }
+  }
+});
+
+test("TC-003 live goals keep an exact shot-action link through replay and save/load", () => {
+  const plan = { substitutions: [], secondHalfDirective: "Balanced" as const };
+  let career = startManagedMatch(createCareer("Live Goal Replay Link", "EMT"), plan, 620_001);
+  for (let period = 0; period < 6; period += 1) career = advanceManagedMatch(career);
+  const match = career.activeMatch!;
+  const goals = match.events.filter((event) => event.type === "goal");
+  assert.ok(goals.length > 0, "the fixed seeded match exercises the goal replay path");
+  const replayActions = match.playHistory?.flatMap((segment) => segment.actions) ?? [];
+  for (const goal of goals) {
+    const shot = replayActions.find((action) => action.id === goal.shotActionId);
+    assert.ok(shot && shot.type === "shot" && shot.shotOutcome === "goal"
+      && shot.clubId === goal.clubId && shot.playerId === goal.playerId && shot.minute === goal.minute,
+    `goal ${goal.id} points to the exact scoring shot`);
+    assert.equal(getManagedGoalReplayActions(match, goal).at(-1)?.id, shot.id, "the replay finishes on the linked shot");
+  }
+  const restored = normalizeCareer(JSON.parse(JSON.stringify(career)) as typeof career);
+  for (const goal of goals) {
+    const restoredGoal = restored.activeMatch?.events.find((event) => event.id === goal.id);
+    assert.equal(restoredGoal?.shotActionId, goal.shotActionId, "the saved match retains the action link");
+    assert.equal(getManagedGoalReplayActions(restored.activeMatch!, restoredGoal!).at(-1)?.id, goal.shotActionId, "the loaded replay ends on the same scoring shot");
   }
 });
 

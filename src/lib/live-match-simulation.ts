@@ -153,7 +153,7 @@ function assignPressingRoles(
     const plan = exemplar.tacticalPhasePlan;
     const offBall = plan?.offBall ?? (exemplar.style === "High press" ? "High press" : exemplar.style === "Counter attack" ? "Low block" : "Mid block");
     const transition = plan?.transition ?? (exemplar.style === "Counter attack" ? "Counter-attack" : "Regroup");
-    const isGoalKick = action.type === "pass" && source.x * (exemplar.attacksRight ? 1 : -1) > 30;
+    const isGoalKick = action.type === "goal-kick";
     const losingTeamTransition = transitionActive && transitionLosingClubId === clubId;
     let pressers = 0;
     let maximumRange = 0;
@@ -252,7 +252,7 @@ export function stepLiveSimulation(
   const transitionActive = Boolean(transitionActionId && action && actionProgress <= 0.32);
   const pressingRoles = assignPressingRoles(players, state, action, transitionActive, transitionLosingClubId);
   const isKickoff = action?.type === "kickoff";
-  const isRestart = action?.type === "corner" || action?.type === "throw-in" || action?.type === "free-kick";
+  const isRestart = action?.type === "corner" || action?.type === "throw-in" || action?.type === "free-kick" || action?.type === "goal-kick";
   // The ball is dead between passages. A restart deliberately begins from the
   // marked touchline/foul location instead of continuing a previous move.
   const actionStart = newAction
@@ -429,9 +429,18 @@ export function stepLiveSimulation(
       const curve = Math.sin(Math.PI * curveProgress) * curveStrength * curveDirection;
       const normalX = pathLength > 0.01 ? -pathZ / pathLength : 0;
       const normalZ = pathLength > 0.01 ? pathX / pathLength : 0;
+      // A deflected effort first travels toward the goal mouth, then redirects
+      // across the line to the corner flag instead of flying straight at it.
+      const deflectionPoint = action.type === "shot" && action.shotOutcome === "deflected"
+        ? broadcastPitchPoint(action.targetX, 32)
+        : undefined;
+      const approachProgress = deflectionPoint ? smoothstep(travel, 0, 0.76) : travel;
+      const redirectProgress = deflectionPoint ? smoothstep(travel, 0.72, 0.98) : 0;
+      const approachX = actionStart.x + ((deflectionPoint?.x ?? endpoint.x) - actionStart.x) * approachProgress;
+      const approachZ = actionStart.z + ((deflectionPoint?.z ?? endpoint.z) - actionStart.z) * approachProgress;
       ballTarget = {
-        x: actionStart.x + (endpoint.x - actionStart.x) * travel + normalX * curve,
-        z: actionStart.z + (endpoint.z - actionStart.z) * travel + normalZ * curve,
+        x: approachX + (endpoint.x - approachX) * redirectProgress + normalX * curve,
+        z: approachZ + (endpoint.z - approachZ) * redirectProgress + normalZ * curve,
       };
       ballMaxSpeed = action.type === "shot" ? 39 : action.type === "corner" ? 26 : action.type === "throw-in" ? 18 : action.type === "free-kick" ? 30 : pathLength > 20 ? 23 : 17;
       const passer = players.find((player) => player.id === action.playerId);
@@ -441,7 +450,7 @@ export function stepLiveSimulation(
       // Keep routine circulation on the grass. Lofted passes are reserved for
       // tactics that call for direct or cross-field play, not a random arc on
       // every long enough passage.
-      const clippedPass = (action.type === "pass" || isKickoff) && pathLength > 24 && longBallIntent && ((identitySeed >>> 1) & 1) === 1;
+      const clippedPass = (action.type === "pass" || action.type === "goal-kick" || isKickoff) && pathLength > 24 && longBallIntent && ((identitySeed >>> 1) & 1) === 1;
       const lift = action.type === "shot" ? 0.48 + ((identitySeed >>> 1) % 5) * 0.11
         : action.type === "corner" ? 1.25 + ((identitySeed >>> 1) % 5) * 0.12
           : action.type === "throw-in" ? 0.9 + ((identitySeed >>> 1) % 4) * 0.12
@@ -459,7 +468,7 @@ export function stepLiveSimulation(
       // the player was still moving into position. The ball now settles at
       // the taker's feet during the run-up and leaves only at the contact beat.
       const isGroundedTouch = action.type === "pass" || action.type === "shot" || isKickoff
-        || action.type === "corner" || action.type === "throw-in" || action.type === "free-kick";
+        || action.type === "corner" || action.type === "throw-in" || action.type === "free-kick" || action.type === "goal-kick";
       if (isGroundedTouch && progress < LIVE_ACTION_RELEASE_PROGRESS) {
         const taker = nextPlayers[action.playerId];
         // The run-up and leg swing must not move the ball before contact.

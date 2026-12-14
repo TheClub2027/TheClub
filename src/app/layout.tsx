@@ -7,6 +7,7 @@ import "./tactics-navigation.css";
 import "./landing-visual.css";
 import "./interface-refinement.css";
 import "./gameplay-polish.css";
+import "./stadium-architect-responsive.css";
 
 export const metadata: Metadata = {
   title: "The Club · Football Management",

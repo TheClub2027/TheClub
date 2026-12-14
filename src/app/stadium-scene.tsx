@@ -7,7 +7,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { Club, Position, StadiumSiteSetting } from "@/lib/game";
 import { STAND_STRUCTURES, getStandDesign } from "@/lib/stadium-designs";
 import type { StandSide } from "@/lib/stadium-designs";
-import { campusPlotIsOwned, facilitySiteHasCollision, facilitySizeFactor, getStadiumLandParcel } from "@/lib/stadium-facilities";
+import { campusPlotIsOwned, facilitySiteHasCollision, facilitySizeFactor, getStadiumLandAccessRoads, getStadiumLandParcel, STADIUM_LAND_PARCEL_REACH } from "@/lib/stadium-facilities";
 import type { FacilitySiteFootprint, StadiumFacilityKey, StadiumLandSide } from "@/lib/stadium-facilities";
 import type { Draft } from "./stadium-architect";
 import { addStadiumContext } from "./stadium-context";
@@ -15,7 +15,7 @@ import type { LiveMatchAction, TacticalPhasePlan } from "@/lib/game";
 import { getBroadcastCrowdReaction, getBroadcastFacingAngle, getBroadcastPlayerPose, getBroadcastRefereeTarget, getStadiumBroadcastFrame, stepBroadcastOfficial } from "@/lib/stadium-broadcast";
 import { LIVE_MATCH_ACTION_SECONDS, LIVE_MATCH_SEQUENCE_SECONDS, LIVE_SIMULATION_STEP_SECONDS, createLiveSimulationState, getLiveSimulationFrameDelta, interpolateLiveSimulation, resumeLiveSimulationPlaybackClock, stepLiveSimulation } from "@/lib/live-match-simulation";
 import type { LiveSimulationPlaybackClock, LiveSimulationPlayer, LiveSimulationState } from "@/lib/live-match-simulation";
-import { StadiumDistrictBackdrop, StadiumSignageOverlay } from "./stadium-svg-details";
+import { getStadiumStandTitle, StadiumDistrictBackdrop, StadiumSignageOverlay } from "./stadium-svg-details";
 
 export type MatchSceneMarker = { id: string; clubId: string; team: "home" | "away"; attacksRight: boolean; position: Position; role?: string; formationRole?: string; pace?: number; stamina?: number; condition?: number; style?: "Possession" | "High press" | "Counter attack"; mentality?: "Attacking" | "Balanced" | "Cautious"; pressingIntensity?: number; defensiveLine?: number; passingTempo?: number; tacticalPhasePlan?: TacticalPhasePlan; attackingWidth?: number; defensiveCompactness?: number; x: number; z: number; color: string; secondaryColor?: string; number: number; name: string };
 type Props = { club: Club; draft: Draft; selectedStand: StandSide | null; onSelectStand: (side: StandSide) => void; placementFacility: StadiumFacilityKey | null; onPlaceFacility: (key: StadiumFacilityKey, position: { x: number; z: number }) => void; mode?: "facilities" | "match"; matchMinute?: number; matchSpeed?: number; matchPlaying?: boolean; matchBreak?: "half-time" | "full-time" | null; matchPlayers?: MatchSceneMarker[]; matchActions?: LiveMatchAction[]; crowdFill?: number };
@@ -23,7 +23,9 @@ type ViewPreset = "Aerial" | "Campus" | "Broadcast" | "Pitch" | "Matchday";
 
 const CAMERA: Record<ViewPreset, [number, number, number]> = {
   Aerial: [148, 166, 148],
-  Campus: [325, 410, 325],
+  // Keep the district visible while bringing the stadium close enough to
+  // inspect on laptop and phone screens.
+  Campus: [120, 140, 120],
   Broadcast: [190, 135, 190],
   Pitch: [140, 65, 140],
   // The broadcast frame is calculated from the saved stadium dimensions below.
@@ -446,44 +448,40 @@ function buildRoofPanelTexture(roofType: string) {
   return texture;
 }
 
-function buildMatchdayRibbonTexture(club: Club) {
+function buildPitchAdvertisementTexture(club: Club, title: string, detail: string, index: number, digital: boolean) {
   const canvas = document.createElement("canvas");
   canvas.width = 2048;
-  canvas.height = 256;
+  canvas.height = 192;
   const context = canvas.getContext("2d");
   if (!context) return new THREE.CanvasTexture(canvas);
 
-  const primary = club.colors?.[0] ?? "#17345a";
-  const accent = club.colors?.[1] ?? "#e7c44f";
-  const sponsor = club.sponsor?.trim() || `${club.city} businesses`;
-  const messages = [
-    { title: sponsor, detail: "Official club partner", background: primary, foreground: "#fff7df" },
-    { title: `${club.shortName} · Matchday`, detail: "Tickets and hospitality", background: "#f1ead7", foreground: "#15212a" },
-    { title: `${club.city} businesses`, detail: "Proud to back the home side", background: accent, foreground: "#111c20" },
-    { title: "The Club", detail: "Football · built together", background: "#102033", foreground: "#f6f4e9" },
-  ];
-  const blockWidth = canvas.width / messages.length;
-  for (let index = 0; index < messages.length; index += 1) {
-    const x = index * blockWidth;
-    const message = messages[(index + (club.id.length % messages.length)) % messages.length];
-    context.fillStyle = message.background;
-    context.fillRect(x + 2, 8, blockWidth - 4, canvas.height - 16);
-    context.fillStyle = accent;
-    context.fillRect(x + 2, 8, 7, canvas.height - 16);
-    context.fillRect(x + blockWidth - 9, 8, 7, canvas.height - 16);
-    context.textAlign = "center";
-    context.textBaseline = "alphabetic";
-    context.fillStyle = message.foreground;
-    context.font = `700 ${message.title.length > 22 ? 43 : 54}px Arial, sans-serif`;
-    context.fillText(message.title.toUpperCase(), x + blockWidth / 2, 112, blockWidth - 38);
-    context.font = "600 22px Arial, sans-serif";
-    context.fillText(message.detail.toUpperCase(), x + blockWidth / 2, 164, blockWidth - 38);
-    context.globalAlpha = 0.32;
-    context.fillRect(x + 24, 42, blockWidth - 48, 2);
-    context.fillRect(x + 24, 190, blockWidth - 48, 2);
-    context.globalAlpha = 1;
-  }
-
+  const backgrounds = [club.colors[0], "#f3ead4", "#102532", "#2c765d", "#bd654b", "#d9b747", "#087f79", "#704a91"];
+  const background = backgrounds[index % backgrounds.length];
+  const lightBackground = index % backgrounds.length === 1 || index % backgrounds.length === 5;
+  const foreground = lightBackground ? "#17252a" : "#fff8e6";
+  context.fillStyle = background;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = club.colors[1];
+  context.fillRect(0, 0, 18, canvas.height);
+  context.fillRect(canvas.width - 18, 0, 18, canvas.height);
+  context.fillStyle = lightBackground ? "#ffffff" : "#07171d";
+  context.globalAlpha = digital ? 0.06 : 0.02;
+  context.fillRect(18, 0, canvas.width - 36, canvas.height);
+  context.globalAlpha = 1;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  const titleSize = Math.max(58, Math.min(104, 1660 / Math.max(14, title.length * 0.68)));
+  context.font = `800 ${titleSize}px Arial, sans-serif`;
+  context.fillStyle = foreground;
+  context.fillText(title.toUpperCase(), canvas.width / 2, 72, canvas.width - 80);
+  context.font = "700 29px Arial, sans-serif";
+  context.fillStyle = lightBackground ? "#44565a" : "#e8d79c";
+  context.fillText(detail.toUpperCase(), canvas.width / 2, 147, canvas.width - 90);
+  context.strokeStyle = lightBackground ? "#283b3c" : club.colors[1];
+  context.globalAlpha = 0.82;
+  context.lineWidth = 4;
+  context.strokeRect(22, 8, canvas.width - 44, canvas.height - 16);
+  context.globalAlpha = 1;
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
@@ -615,29 +613,29 @@ function labelTexture(text: string, background: string, foreground = "#eef0d8") 
   return texture;
 }
 
-function standPlaqueTexture(name: string, detail: string, primary: string, accent: string) {
+function standFasciaTexture(name: string, detail: string, primary: string, accent: string) {
   const canvas = document.createElement("canvas");
-  canvas.width = 1280;
-  canvas.height = 240;
+  canvas.width = 2048;
+  canvas.height = 128;
   const context = canvas.getContext("2d");
   if (context) {
     context.fillStyle = "#0b1820";
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.fillStyle = primary;
-    context.fillRect(0, 0, 28, canvas.height);
-    context.fillRect(canvas.width - 28, 0, 28, canvas.height);
+    context.fillRect(0, 0, 18, canvas.height);
+    context.fillRect(canvas.width - 18, 0, 18, canvas.height);
     context.fillStyle = accent;
-    context.fillRect(28, 0, canvas.width - 56, 8);
-    context.fillRect(28, canvas.height - 8, canvas.width - 56, 8);
+    context.fillRect(18, 0, canvas.width - 36, 5);
+    context.fillRect(18, canvas.height - 5, canvas.width - 36, 5);
     context.textAlign = "center";
     context.textBaseline = "middle";
-    const titleSize = Math.max(44, Math.min(84, 860 / Math.max(8, name.length * 0.62)));
-    context.font = `700 ${titleSize}px Arial, sans-serif`;
-    context.fillStyle = "#f6f4e9";
-    context.fillText(name.toUpperCase(), canvas.width / 2, 89, canvas.width - 100);
-    context.font = "700 28px Arial, sans-serif";
+    const titleSize = Math.max(36, Math.min(56, 1580 / Math.max(12, name.length * 0.64)));
+    context.font = `800 ${titleSize}px Arial, sans-serif`;
+    context.fillStyle = "#fff8e6";
+    context.fillText(name.toUpperCase(), canvas.width / 2, 48, canvas.width - 88);
+    context.font = "700 18px Arial, sans-serif";
     context.fillStyle = accent;
-    context.fillText(detail.toUpperCase(), canvas.width / 2, 178, canvas.width - 100);
+    context.fillText(detail.toUpperCase(), canvas.width / 2, 99, canvas.width - 88);
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -703,10 +701,13 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
   const stageRef = useRef<HTMLDivElement>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
   const cameraPositionRef = useRef<[number, number, number] | null>(null);
-  const viewLayoutSignature = `${club.id}:${draft.capacity}:${(draft.acquiredLand ?? []).slice().sort().join(",")}`;
+  const groundOffsetRef = useRef<[number, number]>([0, 0]);
+  // Keep the current ground in place while a replacement is being built.
+  const renderedGroundSite = club.stadium.project ? club.stadium.groundSite : draft.groundSite;
+  const viewLayoutSignature = `${club.id}:${draft.capacity}:${(draft.acquiredLand ?? []).slice().sort().join(",")}:${renderedGroundSite ?? "original"}`;
   const cameraLayoutSignatureRef = useRef(viewLayoutSignature);
   cameraLayoutSignatureRef.current = viewLayoutSignature;
-  const [preset, setPreset] = useState<ViewPreset>(mode === "match" ? "Matchday" : "Aerial");
+  const [preset, setPreset] = useState<ViewPreset>(mode === "match" ? "Matchday" : "Campus");
   const [matchdayCrowd, setMatchdayCrowd] = useState(mode === "facilities");
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
@@ -783,7 +784,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     let matchCameraMaxDistance = 430;
     const acquiredLand = draft.acquiredLand ?? [];
     const initialGroundScale = Math.sqrt(THREE.MathUtils.clamp(draft.capacity / 24_600, 0.42, 1.8));
-    const campusExpansionScale = mode === "facilities" ? 1 + Math.min(0.75, acquiredLand.length * 0.22) : 1;
+    const campusExpansionScale = mode === "facilities" ? 1 + Math.min(1.1, acquiredLand.length * 0.3) : 1;
     const initialCameraScale = (mode === "match" ? 0.74 + initialGroundScale * 0.12 : 0.72 + initialGroundScale * 0.28) * campusExpansionScale;
     const viewCameraScale = initialCameraScale * (mode === "facilities" && preset === "Aerial" ? 0.48 : mode === "facilities" && preset === "Broadcast" ? 0.42 : 1);
     const initialCameraPosition = mode === "match"
@@ -857,7 +858,6 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     const materials = new Map<string, THREE.MeshStandardMaterial>();
     const matchKitMaterials = new Map<string, THREE.MeshStandardMaterial>();
     const roofPanelTextures = new Map<string, THREE.CanvasTexture>();
-    const matchdayRibbonTexture = buildMatchdayRibbonTexture(club);
     const getRoofPanelTexture = (roofType: string) => {
       const existing = roofPanelTextures.get(roofType);
       if (existing) return existing;
@@ -932,6 +932,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     const fillLight = new THREE.DirectionalLight("#c0ddd7", mode === "match" ? 0.78 : 0.62);
     fillLight.position.set(130, 85, -145);
     scene.add(fillLight);
+    const groundObjectsStart = scene.children.length;
 
     const tiers = draft.standTiers;
     const compactGround = draft.capacity <= 10_000;
@@ -954,6 +955,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     };
     const siteInnerX = Math.max(76, standExtent("east"), standExtent("west"));
     const siteInnerZ = Math.max(57, standExtent("north"), standExtent("south"));
+    const groundParcel = renderedGroundSite ? getStadiumLandParcel(siteInnerX, siteInnerZ, renderedGroundSite) : null;
+    const groundOffset = new THREE.Vector3(groundParcel?.centerX ?? 0, 0, groundParcel?.centerZ ?? 0);
+    groundOffsetRef.current = [groundOffset.x, groundOffset.z];
     const matchFrameForAspect = (viewportAspect: number) => getStadiumBroadcastFrame({
       // Frame the saved stadium from a main-stand broadcast position. The
       // match camera favors a readable pitch and close seating bowl over the
@@ -974,10 +978,14 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       camera.position.set(...frame.position);
       camera.lookAt(0, matchCameraTargetY, 0);
     }
+    if (groundOffset.lengthSq() > 0) {
+      camera.position.add(groundOffset);
+      camera.lookAt(groundOffset.x, mode === "match" ? matchCameraTargetY : 6, groundOffset.z);
+    }
     const expandedWidth = acquiredLand.some((side) => side === "east" || side === "west");
     const expandedDepth = acquiredLand.some((side) => side === "north" || side === "south");
-    const campusWidth = Math.max(440, (siteInnerX + (expandedWidth ? 245 : 190)) * 2);
-    const campusDepth = Math.max(380, (siteInnerZ + (expandedDepth ? 245 : 165)) * 2);
+    const campusWidth = Math.max(440, (siteInnerX + (expandedWidth ? STADIUM_LAND_PARCEL_REACH : 190)) * 2);
+    const campusDepth = Math.max(380, (siteInnerZ + (expandedDepth ? STADIUM_LAND_PARCEL_REACH : 165)) * 2);
     const hardscapeWidth = (siteInnerX + 31) * 2;
     const hardscapeDepth = (siteInnerZ + 31) * 2;
     if (mode === "match") {
@@ -1330,7 +1338,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     let simulationElapsed = initialPlaybackClock.elapsed;
     let simulationRemainder = initialPlaybackClock.remainder;
     const previousMatchSimulation = latestMatchSimulationRef.current ?? undefined;
-    const startsWithRestart = firstMatchAction?.type === "kickoff" || firstMatchAction?.type === "corner" || firstMatchAction?.type === "throw-in" || firstMatchAction?.type === "free-kick";
+    const startsWithRestart = firstMatchAction?.type === "kickoff" || firstMatchAction?.type === "corner" || firstMatchAction?.type === "throw-in" || firstMatchAction?.type === "free-kick" || firstMatchAction?.type === "goal-kick";
     let liveSimulation = createLiveSimulationState(simulationPlayers, firstMatchAction ? { x: firstMatchAction.x, y: firstMatchAction.y } : undefined, previousMatchSimulation, startsWithRestart);
     latestMatchSimulationRef.current = liveSimulation;
     let previousLiveSimulation: LiveSimulationState = liveSimulation;
@@ -1711,41 +1719,31 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           addBox(0.5, 2.75, 0.24, sign * (facadeRadius + 2.52), 1.82, entranceZ + 1.7, "#d0c49b", group, 0.55);
         }
       }
-      const faceX = longSide ? 0 : sign * (facadeRadius + 2.55);
-      const faceZ = longSide ? sign * (facadeRadius + 2.55) : 0;
-      const faceRotation = longSide ? side === "north" ? Math.PI : 0 : side === "west" ? -Math.PI / 2 : Math.PI / 2;
-      const savedStandName = draft.standNames[side]?.trim() || `${side[0].toUpperCase()}${side.slice(1)} Stand`;
-      const isUncustomizedName = savedStandName.toLowerCase() === `${side} stand`;
-      const fallbackNames: Record<StandSide, string> = {
-        north: `${club.sponsor?.trim() || club.shortName} Stand`,
-        east: "Club Legends Stand",
-        south: "Founders' Stand",
-        west: "Supporters' End",
-      };
-      const standName = isUncustomizedName ? fallbackNames[side] : savedStandName;
+      const standName = getStadiumStandTitle(club, draft, side);
       const plaqueNote = side === "north" ? "Official stadium partner"
         : side === "east" ? "Honouring the club's greats"
           : side === "south" ? `Established ${club.foundedYear ?? "by the community"}`
             : "The home end";
-      const plaqueWidth = Math.min(span * 0.48, 46);
-      const plaqueY = topY + 1.35;
-      const plaqueRadial = Math.max(startRadius + 8, outerRadius - 2.4);
-      if (longSide) {
-        const plaqueZ = sign * plaqueRadial;
-        addBox(plaqueWidth + 1.4, 2.7, 0.78, 0, plaqueY, plaqueZ, "#101d23", group, 0.38);
-        const namePlaque = new THREE.Mesh(new THREE.PlaneGeometry(plaqueWidth, 2.35), new THREE.MeshBasicMaterial({ map: standPlaqueTexture(standName, plaqueNote, club.colors[0], club.colors[1]), side: THREE.DoubleSide, toneMapped: false }));
-        namePlaque.position.set(0, plaqueY, plaqueZ - sign * 0.43);
-        namePlaque.rotation.y = side === "north" ? 0 : Math.PI;
-        group.add(namePlaque);
-      } else {
-        const plaqueX = sign * plaqueRadial;
-        addBox(0.78, 2.7, plaqueWidth + 1.4, plaqueX, plaqueY, 0, "#101d23", group, 0.38);
-        const namePlaque = new THREE.Mesh(new THREE.PlaneGeometry(plaqueWidth, 2.35), new THREE.MeshBasicMaterial({ map: standPlaqueTexture(standName, plaqueNote, club.colors[0], club.colors[1]), side: THREE.DoubleSide, toneMapped: false }));
-        namePlaque.position.set(plaqueX - sign * 0.43, plaqueY, 0);
-        namePlaque.rotation.y = side === "east" ? -Math.PI / 2 : Math.PI / 2;
-        group.add(namePlaque);
-      }
-      addLabel(standName.toUpperCase(), faceX, Math.max(5.8, Math.min(10, facadeHeight - 1)), faceZ, Math.min(span * 0.47, 46), 1.9, club.colors[0], faceRotation);
+      // Keep one pitch-facing sign per stand. The former exterior plaque
+      // duplicated the name in aerial views and looked like a stale stand label.
+      const fasciaNameWidth = Math.min(span * 0.54, 58);
+      const fasciaNameY = Math.max(8.2, Math.min(topY - 1.25, topY - 0.6));
+      const fasciaNameRadial = startRadius - 0.9;
+      const fasciaNameX = longSide ? 0 : sign * fasciaNameRadial;
+      const fasciaNameZ = longSide ? sign * fasciaNameRadial : 0;
+      if (longSide) addBox(fasciaNameWidth + 1.8, 3.6, 0.82, fasciaNameX, fasciaNameY, fasciaNameZ, "#0b1820", group, 0.36);
+      else addBox(0.82, 3.6, fasciaNameWidth + 1.8, fasciaNameX, fasciaNameY, fasciaNameZ, "#0b1820", group, 0.36);
+      const fasciaName = new THREE.Mesh(
+        new THREE.PlaneGeometry(fasciaNameWidth, 3.2),
+        new THREE.MeshBasicMaterial({ map: standFasciaTexture(standName, plaqueNote, club.colors[0], club.colors[1]), side: THREE.DoubleSide, toneMapped: false }),
+      );
+      fasciaName.position.set(
+        longSide ? 0 : fasciaNameX - sign * 0.4,
+        fasciaNameY,
+        longSide ? fasciaNameZ - sign * 0.46 : 0,
+      );
+      fasciaName.rotation.y = longSide ? (side === "north" ? 0 : Math.PI) : (side === "east" ? -Math.PI / 2 : Math.PI / 2);
+      group.add(fasciaName);
       const frontage = draft.standFrontages[side];
       if (frontage !== "None") {
         if (longSide) {
@@ -1994,10 +1992,6 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         if (sign > 0) screenFace.rotation.y = Math.PI;
         group.add(screenFace);
       }
-      const name = side === "north" || side === "south" ? club.stadium.name : club.name;
-      const fasciaY = Math.max(4.2, outerFacadeY - 0.6);
-      if (longSide) addLabel(name, 0, fasciaY, sign * (outerRadius + 4.1), 30, 2.4, club.colors[0], side === "north" ? 0 : Math.PI);
-      else addLabel(name, sign * (outerRadius + 4.1), fasciaY, 0, 30, 2.4, club.colors[0], side === "west" ? Math.PI / 2 : -Math.PI / 2);
       scene.add(group);
     };
     (["north", "east", "south", "west"] as const).forEach(makeStand);
@@ -2190,25 +2184,51 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     });
 
     const digitalBoards = draft.ledBoardsLevel > 0;
-    const boardMaterial = digitalBoards
-      ? new THREE.MeshBasicMaterial({ map: matchdayRibbonTexture, side: THREE.DoubleSide, toneMapped: false })
-      : new THREE.MeshStandardMaterial({ map: matchdayRibbonTexture, color: "#e8e5d9", roughness: 0.76, metalness: 0.02, side: THREE.DoubleSide });
     const boards = [
-      { width: 108, x: 0, z: -36.8, rotation: 0, faceX: 0, faceZ: -36.46 },
-      { width: 108, x: 0, z: 36.8, rotation: Math.PI, faceX: 0, faceZ: 36.46 },
-      { width: 70, x: -53.8, z: 0, rotation: Math.PI / 2, faceX: -53.46, faceZ: 0 },
-      { width: 70, x: 53.8, z: 0, rotation: -Math.PI / 2, faceX: 53.46, faceZ: 0 },
+      // Place each display just inside the rail's inner face. A small positive
+      // offset prevents the solid backing from covering the sponsor artwork.
+      { width: 108, x: 0, z: -36.8, rotation: 0, faceX: 0, faceZ: -36.38 },
+      { width: 108, x: 0, z: 36.8, rotation: Math.PI, faceX: 0, faceZ: 36.38 },
+      { width: 70, x: -53.8, z: 0, rotation: Math.PI / 2, faceX: -53.38, faceZ: 0 },
+      { width: 70, x: 53.8, z: 0, rotation: -Math.PI / 2, faceX: 53.38, faceZ: 0 },
     ];
-    for (const board of boards) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(board.width, 0.94, 0.72), material("#18222a", 0.58, 0.14));
-      rail.position.set(board.x, 1.05, board.z);
+    const advertising = [
+      { title: club.sponsor?.trim() || `${club.city} Partners`, detail: "Official club partner" },
+      { title: `${club.shortName} Tickets`, detail: "Home of the matchday" },
+      { title: "Club Shop", detail: "Colours worn with pride" },
+      { title: `${club.city} Businesses`, detail: "Proud to back the home side" },
+      { title: "Matchday Hospitality", detail: "Make it a day to remember" },
+      { title: `${club.stadium.name}`, detail: "Welcome to the ground" },
+      { title: "Community Football", detail: "Together in our town" },
+      { title: "Season Tickets", detail: "Your place in the stands" },
+    ];
+    const clubAdSeed = [...club.id].reduce((hash, character) => Math.imul(hash ^ character.charCodeAt(0), 16777619), 2166136261) >>> 0;
+    for (const [boardIndex, board] of boards.entries()) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(board.width, 1.5, 0.82), material("#18222a", 0.58, 0.14));
+      rail.position.set(board.x, 1.14, board.z);
       rail.castShadow = true;
       scene.add(rail);
-      const display = new THREE.Mesh(new THREE.PlaneGeometry(board.width - 1.2, 0.72), boardMaterial);
-      display.position.set(board.faceX, 1.06, board.faceZ);
-      display.rotation.y = board.rotation;
-      display.renderOrder = 3;
-      scene.add(display);
+      const panelCount = board.width > 90 ? 6 : 4;
+      const panelGap = 0.48;
+      const panelWidth = (board.width - 0.8 - panelGap * (panelCount - 1)) / panelCount;
+      for (let panelIndex = 0; panelIndex < panelCount; panelIndex += 1) {
+        const offset = -board.width / 2 + 0.4 + panelWidth / 2 + panelIndex * (panelWidth + panelGap);
+        const messageIndex = (clubAdSeed + boardIndex * 3 + panelIndex) % advertising.length;
+        const message = advertising[messageIndex];
+        const texture = buildPitchAdvertisementTexture(club, message.title, message.detail, clubAdSeed + boardIndex + panelIndex, digitalBoards);
+        const display = new THREE.Mesh(
+          new THREE.PlaneGeometry(panelWidth, 1.32),
+          new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide, toneMapped: false }),
+        );
+        display.position.set(
+          board.rotation === 0 || board.rotation === Math.PI ? board.faceX + offset : board.faceX,
+          1.15,
+          board.rotation === 0 || board.rotation === Math.PI ? board.faceZ : board.faceZ + offset,
+        );
+        display.rotation.y = board.rotation;
+        display.renderOrder = 3;
+        scene.add(display);
+      }
       const supportCount = Math.max(3, Math.floor(board.width / 24));
       for (let support = 0; support < supportCount; support += 1) {
         const offset = -board.width * 0.43 + support * (board.width * 0.86 / Math.max(1, supportCount - 1));
@@ -2232,6 +2252,14 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       }
     }
 
+    // Keep the playing bowl, pitch, match figures, officials and floodlights as
+    // one movable ground. Buildings and streets created after this point stay
+    // fixed around the original town and acquired plot.
+    const groundGroup = new THREE.Group();
+    groundGroup.name = "stadium-ground-at-acquired-site";
+    groundGroup.position.copy(groundOffset);
+    groundGroup.add(...scene.children.splice(groundObjectsStart));
+    scene.add(groundGroup);
     const campusChildrenStart = scene.children.length;
     const addFacilityPhoto = (parent: THREE.Object3D, x: number, y: number, z: number, size: number, cell: [number, number], rotation = 0) => {
       const backing = addBox(size + 0.8, size + 0.8, 0.3, x, y, z, "#27342a", parent, 0.48);
@@ -2752,16 +2780,12 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           }
         }
       }
-      if (side === "north" || side === "south") {
-        const innerEdge = side === "north" ? centerZ + depth / 2 : centerZ - depth / 2;
-        const connection = side === "north" ? -(siteInnerZ + 28) : siteInnerZ + 28;
-        const pathLength = Math.abs(innerEdge - connection);
-        addBox(7.2, 0.13, pathLength, centerX, -0.045, (innerEdge + connection) / 2, (draft.siteRoadLevel ?? 0) >= 1 ? "#454b47" : "#aaa897", scene, 0.94);
-      } else {
-        const innerEdge = side === "east" ? centerX - width / 2 : centerX + width / 2;
-        const connection = side === "east" ? siteInnerX + 28 : -(siteInnerX + 28);
-        const pathLength = Math.abs(innerEdge - connection);
-        addBox(pathLength, 0.13, 7.2, (innerEdge + connection) / 2, -0.045, centerZ, (draft.siteRoadLevel ?? 0) >= 1 ? "#454b47" : "#aaa897", scene, 0.94);
+      // Connect from the existing local streets to the nearest parcel edge.
+      // The helper deliberately ends each route before the surveyed plot, so
+      // the future stadium footprint stays empty and no homes are displaced.
+      const accessRoad = (draft.siteRoadLevel ?? 0) >= 1 ? "#454b47" : "#aaa897";
+      for (const road of getStadiumLandAccessRoads(siteInnerX, siteInnerZ, side)) {
+        addBox(road.width, 0.13, road.depth, road.x, -0.045, road.z, accessRoad, scene, 0.94);
       }
       const signX = side === "east" ? centerX - width / 2 - 0.6 : side === "west" ? centerX + width / 2 + 0.6 : centerX;
       const signZ = side === "north" ? centerZ + depth / 2 + 0.6 : side === "south" ? centerZ - depth / 2 - 0.6 : centerZ;
@@ -2910,7 +2934,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableRotate = mode !== "match";
-    controls.target.set(0, mode === "match" ? matchCameraTargetY : 8, 0);
+    controls.target.set(groundOffset.x, mode === "match" ? matchCameraTargetY : 8, groundOffset.z);
     controls.enableDamping = true;
     controls.dampingFactor = 0.055;
     controls.enablePan = mode !== "match";
@@ -2946,11 +2970,13 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           const zLimit = Math.max(0, campusDepth / 2 - footprint.depth / 2 - 8);
           let x = THREE.MathUtils.clamp(ground.x, -xLimit, xLimit);
           let z = THREE.MathUtils.clamp(ground.z, -zLimit, zLimit);
-          if (Math.abs(x) < siteInnerX && Math.abs(z) < siteInnerZ) {
-            const toX = siteInnerX - Math.abs(x);
-            const toZ = siteInnerZ - Math.abs(z);
-            if (toX < toZ) x = Math.sign(x || 1) * Math.min(xLimit, siteInnerX + 34);
-            else z = Math.sign(z || 1) * Math.min(zLimit, siteInnerZ + 30);
+          const relativeX = x - groundOffset.x;
+          const relativeZ = z - groundOffset.z;
+          if (Math.abs(relativeX) < siteInnerX && Math.abs(relativeZ) < siteInnerZ) {
+            const toX = siteInnerX - Math.abs(relativeX);
+            const toZ = siteInnerZ - Math.abs(relativeZ);
+            if (toX < toZ) x = groundOffset.x + Math.sign(relativeX || 1) * Math.min(xLimit, siteInnerX + 34);
+            else z = groundOffset.z + Math.sign(relativeZ || 1) * Math.min(zLimit, siteInnerZ + 30);
           }
           if (!campusPlotIsOwned(x, z, footprint.width, footprint.depth, siteInnerX, siteInnerZ, draft.acquiredLand ?? [])) {
             setPlacementNotice("That plot is outside club land. Acquire the neighboring parcel under Upgrade → Land & plots first.");
@@ -2974,7 +3000,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           const [centerX, centerZ] = target.userData.cornerCenter as [number, number];
           const start = target.userData.cornerStart as number;
           const end = target.userData.cornerEnd as number;
-          let angle = Math.atan2(centerZ - hit.point.z, hit.point.x - centerX);
+          let angle = Math.atan2(centerZ + groundOffset.z - hit.point.z, hit.point.x - (centerX + groundOffset.x));
           while (angle < start) angle += Math.PI * 2;
           const share = THREE.MathUtils.clamp((angle - start) / (end - start), 0, 1);
           selectStandRef.current(cornerSides[share <= 0.5 ? 0 : 1]);
@@ -2996,11 +3022,11 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         matchCameraTargetY = frame.targetY;
         matchCameraMinDistance = frame.minDistance;
         matchCameraMaxDistance = frame.maxDistance;
-        camera.position.set(...frame.position);
-        camera.lookAt(0, frame.targetY, 0);
+        camera.position.set(frame.position[0] + groundOffset.x, frame.position[1], frame.position[2] + groundOffset.z);
+        camera.lookAt(groundOffset.x, frame.targetY, groundOffset.z);
         const controls = controlsRef.current;
         if (controls) {
-          controls.target.set(0, frame.targetY, 0);
+          controls.target.set(groundOffset.x, frame.targetY, groundOffset.z);
           controls.minDistance = frame.minDistance;
           controls.maxDistance = frame.maxDistance;
           controls.update();
@@ -3025,9 +3051,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     let nextRefereeTrackAt = 0;
     let refereeTrackPoint = { x: -18, z: -8 };
     const projectedPoint = new THREE.Vector3();
-    const matchMarkerReferenceDistance = camera.position.distanceTo(new THREE.Vector3(0, 0.9, 0));
+    const matchMarkerReferenceDistance = camera.position.distanceTo(new THREE.Vector3(groundOffset.x, 0.9, groundOffset.z));
     const projectToStage = (x: number, y: number, z: number, width: number, height: number) => {
-      projectedPoint.set(x, y, z).project(camera);
+      projectedPoint.set(x + groundOffset.x, y, z + groundOffset.z).project(camera);
       return {
         left: (projectedPoint.x * 0.5 + 0.5) * width,
         top: (-projectedPoint.y * 0.5 + 0.5) * height,
@@ -3054,7 +3080,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           simulationActionSignature = getLiveActionSignature(actions);
           playbackClockRef.current = { actionSignature: simulationActionSignature, elapsed: 0, remainder: 0 };
           const firstAction = actions[0];
-          const startsWithRestart = firstAction?.type === "kickoff" || firstAction?.type === "corner" || firstAction?.type === "throw-in" || firstAction?.type === "free-kick";
+          const startsWithRestart = firstAction?.type === "kickoff" || firstAction?.type === "corner" || firstAction?.type === "throw-in" || firstAction?.type === "free-kick" || firstAction?.type === "goal-kick";
           liveSimulation = createLiveSimulationState(simulationPlayers, firstAction ? { x: firstAction.x, y: firstAction.y } : undefined, latestMatchSimulationRef.current ?? liveSimulation, startsWithRestart);
           latestMatchSimulationRef.current = liveSimulation;
           previousLiveSimulation = liveSimulation;
@@ -3101,7 +3127,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           // Show a contact beat so the animated body pose and ball release agree.
           const carrierId = action.type === "shot" && action.shotOutcome === "rebound"
             ? actionProgress >= 0.9 ? action.reboundPlayerId : action.playerId
-            : action.type === "pass" || action.type === "corner" || action.type === "throw-in" || action.type === "free-kick"
+            : action.type === "pass" || action.type === "corner" || action.type === "throw-in" || action.type === "free-kick" || action.type === "goal-kick"
             ? actionProgress >= 0.92 ? action.targetPlayerId : action.playerId
             : action.playerId;
           movingPlayers.forEach((player) => {
@@ -3132,7 +3158,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
               speed,
               isCarrier: player.id === carrierId,
               isTaker,
-              isReceiver: player.id === action.targetPlayerId && (action.type === "pass" || action.type === "kickoff"),
+              isReceiver: player.id === action.targetPlayerId && (action.type === "pass" || action.type === "kickoff" || action.type === "goal-kick"),
               actionType: action.type,
               actionProgress,
             });
@@ -3233,7 +3259,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           const directionZ = movementLength > 0.45 ? movementZ / movementLength : 0;
           const breakMode = matchPlayingRef.current ? null : matchBreakRef.current;
           if (official.kind === "referee" && !breakMode && action && now >= nextRefereeTrackAt) {
-            const restart = action.type === "corner" || action.type === "throw-in" || action.type === "free-kick";
+            const restart = action.type === "corner" || action.type === "throw-in" || action.type === "free-kick" || action.type === "goal-kick";
             refereeTrackPoint = getBroadcastRefereeTarget({
               ball: { x: ballTarget.x, z: ballTarget.z },
               movement: { x: movementX, z: movementZ },
@@ -3293,7 +3319,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           tag.style.left = `${markerX}px`;
           tag.style.top = `${markerY}px`;
           // Keep the DOM marker at the same perspective scale as its 3D player.
-          const playerDistance = camera.position.distanceTo(player.group.position);
+          const playerWorldPosition = player.group.getWorldPosition(new THREE.Vector3());
+          const playerDistance = camera.position.distanceTo(playerWorldPosition);
           const markerScale = THREE.MathUtils.clamp(matchMarkerReferenceDistance / Math.max(playerDistance, 1), 0.68, 1.08);
           tag.style.setProperty("--match-marker-scale", markerScale.toFixed(3));
           tag.style.visibility = onScreen && player.group.visible ? "visible" : "hidden";
@@ -3325,7 +3352,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     return () => {
       sceneDisposed = true;
       cameraPositionRef.current = cameraLayoutSignatureRef.current === sceneCameraSignature
-        ? camera.position.toArray() as [number, number, number]
+        ? [camera.position.x - groundOffset.x, camera.position.y, camera.position.z - groundOffset.z]
         : null;
       window.cancelAnimationFrame(animation);
       resize.disconnect();
@@ -3351,7 +3378,6 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       materials.clear();
       roofPanelTextures.forEach((texture) => texture.dispose());
       roofPanelTextures.clear();
-      matchdayRibbonTexture?.dispose();
       seatGeometry.dispose();
       skyTexture?.dispose();
       crowdBankTexture?.dispose();
@@ -3378,14 +3404,15 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     setPreset(next);
     const groundScale = Math.sqrt(THREE.MathUtils.clamp(draft.capacity / 24_600, 0.42, 1.8));
     const cameraScale = 0.72 + groundScale * 0.28;
-    const campusExpansionScale = mode === "facilities" ? 1 + Math.min(0.75, (draft.acquiredLand?.length ?? 0) * 0.22) : 1;
+    const campusExpansionScale = mode === "facilities" ? 1 + Math.min(1.1, (draft.acquiredLand?.length ?? 0) * 0.3) : 1;
     const presetZoom = mode === "facilities" && next === "Aerial" ? 0.48 : 1;
     const position = CAMERA[next].map((coordinate) => coordinate * cameraScale * campusExpansionScale * presetZoom) as [number, number, number];
     cameraPositionRef.current = position;
     const controls = controlsRef.current;
     if (controls) {
-      controls.object.position.set(...position);
-    controls.target.set(0, mode === "match" ? 6 : 8, 0);
+      const [offsetX, offsetZ] = groundOffsetRef.current;
+      controls.object.position.set(position[0] + offsetX, position[1], position[2] + offsetZ);
+      controls.target.set(offsetX, mode === "match" ? 6 : 8, offsetZ);
       controls.update();
     }
   };

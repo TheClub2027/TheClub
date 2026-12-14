@@ -3183,16 +3183,14 @@ a { color: inherit; }
 .site-land-card { min-width: 0; display: grid; grid-template-columns: 78px minmax(0,1fr); grid-template-rows: auto auto; align-items: center; gap: 7px 10px; padding: 9px; border: 1px solid #35483b; border-radius: 8px; background: linear-gradient(115deg,#1d2a20,#17211a); transition: border-color .16s ease,background .16s ease; }
 .site-land-card.planned { border-color: #9bac62; background: linear-gradient(115deg,#293524,#1a241c); box-shadow: inset 0 0 0 1px #cbdc8233; }
 .site-land-card.owned { border-color: #608a70; background: linear-gradient(115deg,#20362b,#17251e); }
-.site-parcel-art { position: relative; grid-column: 1; grid-row: 1 / span 2; width: 78px; height: 62px; overflow: hidden; border: 1px solid #516250; border-radius: 6px; background: linear-gradient(145deg,#6b8163,#344a38 60%,#25362a); box-shadow: inset 0 0 22px #0b120d70; }
-.site-parcel-art::before { position: absolute; inset: 7px 8px; content: ""; transform: rotate(-13deg); border: 1px solid #d8d0aa; background: linear-gradient(135deg,#8b876e,#6b795c); box-shadow: 0 3px 6px #0c120d88; }
-.site-parcel-art > span { position: absolute; z-index: 1; inset: 12px 14px; transform: skewY(-13deg); border: 1px solid #ece5c0; background: repeating-linear-gradient(90deg,#78916a 0 10px,#6d8761 10px 20px); box-shadow: 0 3px 5px #1118; }
+.site-parcel-art { position: relative; grid-column: 1; grid-row: 1 / span 2; width: 78px; height: 62px; overflow: hidden; border: 1px solid #516250; border-radius: 6px; background: linear-gradient(145deg,#557c4e,#355d3e 60%,#284a35); box-shadow: inset 0 0 22px #0b120d70; }
+.site-parcel-art::before { position: absolute; inset: 7px 8px; content: ""; transform: rotate(-13deg); border: 1px dashed #d8d0aa; background: linear-gradient(135deg,#618b55,#477446); box-shadow: 0 3px 6px #0c120d88; }
+.site-parcel-art > span { position: absolute; z-index: 1; inset: 12px 14px; transform: skewY(-13deg); border: 1px solid #ece5c0; background: repeating-linear-gradient(90deg,#78a56a 0 10px,#69975d 10px 20px); box-shadow: 0 3px 5px #1118; }
 .site-parcel-art > i { position: absolute; z-index: 2; left: -8px; right: -8px; bottom: 8px; height: 7px; transform: rotate(-13deg); border-block: 1px solid #ddd4b2; background: #858477; }
-.site-parcel-art > b { position: absolute; z-index: 3; right: 11px; top: 12px; width: 15px; height: 11px; transform: skewY(-13deg); border: 1px solid #c8b88c; background: linear-gradient(145deg,#665c47,#3c463b); box-shadow: 2px 3px 0 #1a241c; }
 .site-parcel-art.site-parcel-east > i, .site-parcel-art.site-parcel-west > i { top: -8px; bottom: -8px; left: 9px; right: auto; width: 7px; height: auto; transform: rotate(13deg); }
 .site-parcel-art.site-parcel-south > span { background: repeating-linear-gradient(0deg,#78916a 0 8px,#6d8761 8px 16px); }
-.site-parcel-art.site-parcel-west > b { right: auto; left: 11px; }
-.site-parcel-art.site-parcel-cleared > span { background: repeating-linear-gradient(135deg,#82816f 0 4px,#757562 4px 8px); }
-.site-parcel-art.site-parcel-cleared > b { display: none; }
+.site-parcel-art.site-parcel-reserved { border-color: #d8c46c; box-shadow: inset 0 0 0 2px #d8c46c44, inset 0 0 22px #0b120d70; }
+.site-parcel-art.site-parcel-reserved::before { border-style: solid; border-color: #f0d97d; }
 .site-land-copy { min-width: 0; display: grid; align-content: center; gap: 3px; }
 .site-land-district { color: #a9bc83; font: 8px var(--mono); letter-spacing: .07em; text-transform: uppercase; }
 .site-land-copy strong { color: #e3eadb; font-size: 12px; line-height: 1.3; }
@@ -3201,6 +3199,30 @@ a { color: inherit; }
 .site-land-card.owned .site-land-copy > b { color: #88c59f; }
 .site-land-card > button { grid-column: 2; justify-self: end; min-width: 106px; }
 .site-land-note { margin: 10px 1px 0; color: #92a192; font-size: 10px; line-height: 1.5; }
+.site-land-card.new-ground-selected { border-color: #d9c16f; box-shadow: inset 0 0 0 1px #e7d78944; }
+.new-stadium-plan-card { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 12px 0; padding: 14px; border: 1px solid #63754a; border-radius: 10px; background: linear-gradient(120deg,#202f24,#17212b); }
+.new-stadium-plan-card > div { display: grid; gap: 4px; min-width: 0; }
+.new-stadium-plan-card > div > span { color: #e1c76b; font: 9px var(--mono); letter-spacing: .12em; }
+.new-stadium-plan-card strong { color: #f0f2e8; font-size: 14px; }
+.new-stadium-plan-card small,.new-stadium-name-field > small { color: #a7b3aa; font-size: 11px; line-height: 1.45; }
+.new-stadium-plan-card > button { flex: 0 0 auto; min-height: 38px; }
+.new-stadium-name-field { display: grid; gap: 6px; margin: 8px 0 14px; padding: 12px; border-radius: 9px; background: #101b24; }
+.new-stadium-name-field label { color: #e4d17c; font: 9px var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+.new-stadium-name-field .field-input { width: 100%; min-height: 40px; }
+.new-stadium-site-preview { display: grid; grid-template-rows: auto minmax(180px,1fr) auto auto; gap: 10px; width: 100%; min-height: 100%; padding: clamp(12px,2vw,24px); color: #edf1e5; background: radial-gradient(ellipse at 50% 45%,#24392c,#101a20 82%); }
+.new-stadium-site-caption { display: grid; gap: 4px; }
+.new-stadium-site-caption > span { color: #e5cc75; font: 9px var(--mono); letter-spacing: .15em; }
+.new-stadium-site-caption strong { color: #f3f2e8; font-size: clamp(13px,1.5vw,17px); }
+.new-stadium-site-caption small { color: #abb8ae; font-size: 11px; line-height: 1.4; }
+.new-stadium-site-preview > svg { display: block; width: 100%; height: 100%; min-height: 190px; max-height: 420px; border: 1px solid #546852; border-radius: 9px; background: #19232a; }
+.new-stadium-site-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.new-stadium-site-actions > div { display: grid; gap: 3px; margin-right: auto; }
+.new-stadium-site-actions > div strong { color: #edf1e5; font-size: 12px; }
+.new-stadium-site-actions > div small { color: #9fac9f; font-size: 10px; }
+.new-stadium-site-actions button,.new-stadium-stand-anchors button { min-height: 35px; padding: 0 11px; border: 1px solid #506451; border-radius: 7px; color: #dbe5d1; background: #17251f; font-size: 11px; font-weight: 700; cursor: pointer; }
+.new-stadium-site-actions button.active,.new-stadium-site-actions button:hover,.new-stadium-stand-anchors button:hover { border-color: #e0c86c; color: #14201a; background: #e0ca71; }
+.new-stadium-stand-anchors { display: flex; flex-wrap: wrap; gap: 7px; }
+@media (max-width: 680px) { .new-stadium-plan-card { align-items: stretch; flex-direction: column; } .new-stadium-plan-card > button { width: 100%; } .new-stadium-site-preview { min-height: 380px; } .new-stadium-site-actions { align-items: stretch; } .new-stadium-site-actions > div { width: 100%; margin-bottom: 3px; } .new-stadium-site-actions button { flex: 1 1 calc(50% - 7px); } }
 @media (max-width: 1180px) {
   .stadium-layout-rich { grid-template-columns: minmax(0,1fr); }
   .stadium-layout-rich > .stadium-preview-panel { position: relative; top: auto; }
@@ -3631,7 +3653,7 @@ a { color: inherit; }
 .owner-acquisition-panel, .owner-history-panel, .owner-finance-panel { padding: 16px; margin-bottom: 14px; }
 .owner-forecast-select { display: grid; gap: 5px; min-width: 190px; color: #91a097; font: 7px var(--mono); letter-spacing: .08em; }
 .owner-forecast-select .compact-select { width: 100%; min-width: 0; }
-.owner-finance-metrics { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; margin: 15px 0 11px; }
+.owner-finance-metrics { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 8px; margin: 15px 0 11px; }
 .owner-finance-metrics > article { display: grid; gap: 6px; min-width: 0; padding: 10px; border: 1px solid #354439; border-radius: 7px; background: #17221c; }
 .owner-finance-metrics > article > span { color: #8e9c91; font: 7px var(--mono); letter-spacing: .07em; }
 .owner-finance-metrics > article > strong { overflow: hidden; color: #dce7d5; font: 700 13px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
@@ -3660,7 +3682,32 @@ a { color: inherit; }
 .owner-price-readout > strong { color: #e3edb0; font: 700 18px var(--display); }
 .owner-price-readout > small { color: #91a097; font-size: 9px; text-transform: capitalize; }
 .owner-acquisition-control > .button { min-height: 40px; white-space: nowrap; }
+.owner-takeover-review { display: grid; gap: 12px; margin-top: 12px; padding: 12px; border: 1px solid #35463b; border-radius: 9px; background: #111d18; }
+.owner-takeover-step { display: grid; gap: 7px; }
+.owner-takeover-step > p { margin: 0; color: #b1beb5; font-size: 10px; line-height: 1.55; }
+.owner-takeover-status { width: fit-content; padding: 5px 8px; border: 1px solid #4b6048; border-radius: 5px; color: #d9e89c; background: #243122; font: 700 8px var(--mono); letter-spacing: .06em; }
+.owner-takeover-status.accepted { border-color: #34745b; color: #9ae1bb; background: #142a20; }
+.owner-takeover-status.rejected { border-color: #784c43; color: #edb6a4; background: #2b1c19; }
+.owner-takeover-offer { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: end; gap: 10px; }
+.owner-takeover-offer > label { display: grid; gap: 6px; color: #dce6dd; font-size: 10px; font-weight: 650; }
+.owner-takeover-offer > label > small { min-height: 26px; color: #91a096; font-size: 9px; font-weight: 400; line-height: 1.45; }
+.owner-takeover-funding { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 6px; }
+.owner-takeover-funding > span { display: grid; gap: 4px; min-width: 0; padding: 8px; border: 1px solid #2d3d34; border-radius: 6px; color: #8f9d94; background: #192720; font-size: 8px; }
+.owner-takeover-funding b { overflow: hidden; color: #e4eddf; font: 700 10px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+.owner-takeover-offer > .button { min-height: 38px; }
+.owner-takeover-complete { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 10px; border-top: 1px solid #2f4036; }
+.owner-takeover-complete > span { color: #b5c0b8; font-size: 10px; line-height: 1.5; }
+.owner-debt-register { display: grid; gap: 6px; margin: 0 0 11px; }
+.owner-debt-register > article { display: flex; justify-content: space-between; gap: 12px; padding: 9px 11px; border: 1px solid #334238; border-radius: 7px; background: #17221c; }
+.owner-debt-register > article > div { display: grid; gap: 4px; min-width: 0; }
+.owner-debt-register > article > div:last-child { text-align: right; }
+.owner-debt-register strong, .owner-debt-register b { color: #dce7d5; font-size: 10px; }
+.owner-debt-register small, .owner-debt-register p { margin: 0; color: #91a096; font-size: 9px; }
+.owner-debt-register b { font-family: var(--mono); }
 .owner-market-empty { margin: 12px 0 0; color: #94a197; font-size: 10px; }
+.owner-takeover-readiness { display: grid; gap: 3px; max-width: 480px; margin-top: 9px !important; padding: 8px 10px; border: 1px solid #59633f; border-radius: 7px; background: #252d20; color: #e5cb67 !important; font-weight: 700; }
+.owner-takeover-readiness span { color: #aebba6; font-size: 9px; font-weight: 500; }
+.owner-takeover-readiness.is-ready { border-color: #39755f; background: #172b24; color: #83d6ad !important; }
 
 /* Full-height Club Facilities studio: keep the live ground in view while the
    upgrade library and its long-form controls live in their own compact pane. */
@@ -3792,6 +3839,8 @@ a { color: inherit; }
 .owner-history-list > article > b { color: #cdd8ca; font: 9px var(--mono); white-space: nowrap; }
 @media (max-width: 950px) { .owner-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); } .owner-holdings-grid { grid-template-columns: 1fr; } }
 @media (max-width: 650px) { .owner-acquisition-control { grid-template-columns: 1fr; align-items: stretch; } .owner-acquisition-control > .button { justify-content: center; } .owner-holding-top { grid-template-columns: 38px minmax(0,1fr); } .owner-holding-value { grid-column: 2; justify-self: start; } .owner-investment-actions > span { width: 100%; } .owner-history-list > article { grid-template-columns: 8px minmax(0,1fr); } .owner-history-list > article > b { grid-column: 2; } .owner-panel-heading { flex-wrap: wrap; } .owner-forecast-select { width: 100%; } .owner-finance-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 650px) { .owner-takeover-offer { grid-template-columns: minmax(0,1fr); } .owner-takeover-funding { grid-template-columns: repeat(2,minmax(0,1fr)); } .owner-takeover-complete { align-items: stretch; flex-direction: column; } .owner-debt-register > article { align-items: flex-start; flex-direction: column; } .owner-debt-register > article > div:last-child { text-align: left; } }
+@media (min-width: 651px) and (max-width: 900px) { .owner-finance-metrics { grid-template-columns: repeat(3,minmax(0,1fr)); } .owner-takeover-funding { grid-template-columns: repeat(3,minmax(0,1fr)); } }
 
 .live-match-stadium { position: relative; overflow: hidden; height: clamp(300px, 38vw, 450px); border: 1px solid #556b4e; border-radius: 9px; background: #263a2e; box-shadow: 0 14px 32px #060d0980; }
 .live-match-stadium .stadium-scene-shell { height: 100%; min-height: 0; background: linear-gradient(180deg,#99b2b1 0%,#627c78 50%,#1b2c22 100%); }
