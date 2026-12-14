@@ -2242,10 +2242,10 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     const boards = [
       // Place each display just inside the rail's inner face. A small positive
       // offset prevents the solid backing from covering the sponsor artwork.
-      { width: 108, x: 0, z: -36.8, rotation: 0, faceX: 0, faceZ: -36.38 },
-      { width: 108, x: 0, z: 36.8, rotation: Math.PI, faceX: 0, faceZ: 36.38 },
-      { width: 70, x: -53.8, z: 0, rotation: Math.PI / 2, faceX: -53.38, faceZ: 0 },
-      { width: 70, x: 53.8, z: 0, rotation: -Math.PI / 2, faceX: 53.38, faceZ: 0 },
+      { width: 108, x: 0, z: -36.8, rotation: 0, faceX: 0, faceZ: -36.28 },
+      { width: 108, x: 0, z: 36.8, rotation: Math.PI, faceX: 0, faceZ: 36.28 },
+      { width: 70, x: -53.8, z: 0, rotation: Math.PI / 2, faceX: -53.28, faceZ: 0 },
+      { width: 70, x: 53.8, z: 0, rotation: -Math.PI / 2, faceX: 53.28, faceZ: 0 },
     ];
     const advertising = [
       { title: club.sponsor?.trim() || `${club.city} Partners`, detail: "Official club partner" },
@@ -2259,7 +2259,11 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     ];
     const clubAdSeed = [...club.id].reduce((hash, character) => Math.imul(hash ^ character.charCodeAt(0), 16777619), 2166136261) >>> 0;
     for (const [boardIndex, board] of boards.entries()) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(board.width, 1.95, 0.92), material("#18222a", 0.58, 0.14));
+      const followsTouchline = board.rotation === 0 || board.rotation === Math.PI;
+      const rail = new THREE.Mesh(
+        new THREE.BoxGeometry(followsTouchline ? board.width : 0.92, 1.95, followsTouchline ? 0.92 : board.width),
+        material("#18222a", 0.58, 0.14),
+      );
       rail.position.set(board.x, 1.28, board.z);
       rail.castShadow = true;
       scene.add(rail);
