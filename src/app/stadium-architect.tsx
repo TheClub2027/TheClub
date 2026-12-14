@@ -338,7 +338,14 @@ export default function StadiumArchitect({ career, setCareer }: Props) {
   const [summaryTab, setSummaryTab] = useState<(typeof FACILITY_SUMMARY_TABS)[number]["id"]>("overview");
   const [placementBaseline, setPlacementBaseline] = useState<{ key: StadiumFacilityKey; levelKey: keyof Stadium; beforeLevel: number; before?: { x: number; z: number } } | null>(null);
   const [placementDecision, setPlacementDecision] = useState<{ key: StadiumFacilityKey; levelKey: keyof Stadium; beforeLevel: number; before?: { x: number; z: number }; placed: { x: number; z: number } } | null>(null);
-  const selectStand = useCallback((side: StandSide) => { setSelectedStand(side); setPickerSide(null); setEditingStand(side); setActiveUpgradeTool("stands"); }, []);
+  const selectStand = useCallback((side: StandSide) => {
+    setSelectedStand(side);
+    // A click on the 3D stand or its quick-select card should go straight to
+    // the upgrade choices. Details remain available as a separate action.
+    setPickerSide(side);
+    setEditingStand(null);
+    setActiveUpgradeTool("stands");
+  }, []);
   useEffect(() => { if (!newStadiumMode) setDraft(makeDraft({ ...stadium, ...(stadium.project?.upgrades ?? {}) }, club.colors[0], club.id)); }, [career.clubId, stadium.capacity, stadium.tiers, stadium.project?.weeksLeft, club.colors, club.id, newStadiumMode]);
   useEffect(() => {
     if (!newGroundProjectSubmittedRef.current || stadium.project || !stadium.groundSite) return;
@@ -652,7 +659,7 @@ export default function StadiumArchitect({ career, setCareer }: Props) {
               <label>Stand name<input className="field-input" aria-label={`${side.label} name`} maxLength={26} value={draft.standNames[side.id]} onChange={(event) => updateStandSetting("standNames", side.id, event.target.value)} /></label>
               <label>Exterior<select className="field-select" aria-label={`${side.label} exterior`} value={draft.standFacades[side.id]} onChange={(event) => updateStandSetting("standFacades", side.id, event.target.value as StandFacades[StandSide])}>{STAND_FACADES.map((facade) => <option key={facade}>{facade}</option>)}</select></label>
               <label>Built-in frontage<select className="field-select" aria-label={`${side.label} frontage`} value={draft.standFrontages[side.id]} onChange={(event) => updateStandSetting("standFrontages", side.id, event.target.value as StandFrontages[StandSide])}>{STAND_FRONTAGES.map((frontage) => <option key={frontage}>{frontage}</option>)}</select></label>
-              <label>Seat colour<select className="field-select" aria-label={`${side.label} seating colour`} value={draft.standSeatColors[side.id]} onChange={(event) => updateStandSetting("standSeatColors", side.id, event.target.value)}>{seatColorOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+              <label className="stand-seat-colour-setting"><span>Seat colour <i aria-hidden="true" style={{ backgroundColor: draft.standSeatColors[side.id] }} /></span><select className="field-select" aria-label={`${side.label} seating colour`} value={draft.standSeatColors[side.id]} onChange={(event) => updateStandSetting("standSeatColors", side.id, event.target.value)}>{seatColorOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
             </section>}
             {open && <div className="stand-design-gallery">
               <div className="stand-gallery-heading"><strong>Design the {side.label.toLowerCase()} stand</strong><span>Choose a structure to preview · every change updates the stadium before you submit it for approval</span></div>

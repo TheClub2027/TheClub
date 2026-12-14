@@ -252,7 +252,7 @@ export function stepLiveSimulation(
   const transitionActive = Boolean(transitionActionId && action && actionProgress <= 0.32);
   const pressingRoles = assignPressingRoles(players, state, action, transitionActive, transitionLosingClubId);
   const isKickoff = action?.type === "kickoff";
-  const isRestart = action?.type === "corner" || action?.type === "throw-in" || action?.type === "free-kick" || action?.type === "goal-kick";
+  const isRestart = action?.isPenalty === true || action?.type === "corner" || action?.type === "throw-in" || action?.type === "free-kick" || action?.type === "goal-kick";
   // The ball is dead between passages. A restart deliberately begins from the
   // marked touchline/foul location instead of continuing a previous move.
   const actionStart = newAction

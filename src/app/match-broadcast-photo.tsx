@@ -132,7 +132,7 @@ export default function MatchBroadcastPhoto({ club, draft, matchMinute, matchSpe
     }));
     const firstAction = actions[0];
     const priorSegmentSimulation = latestSimulationRef.current ?? undefined;
-    const startsWithRestart = firstAction?.type === "kickoff" || firstAction?.type === "corner" || firstAction?.type === "throw-in" || firstAction?.type === "free-kick";
+    const startsWithRestart = firstAction?.isPenalty === true || firstAction?.type === "kickoff" || firstAction?.type === "corner" || firstAction?.type === "throw-in" || firstAction?.type === "free-kick";
     const playbackClock = resumeLiveSimulationPlaybackClock(playbackClockRef.current, actionSignature);
     playbackClockRef.current = playbackClock;
     let simulation = createLiveSimulationState(simulationPlayers, firstAction ? { x: firstAction.x, y: firstAction.y } : undefined, priorSegmentSimulation, startsWithRestart);

@@ -1418,7 +1418,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     let simulationElapsed = initialPlaybackClock.elapsed;
     let simulationRemainder = initialPlaybackClock.remainder;
     const previousMatchSimulation = latestMatchSimulationRef.current ?? undefined;
-    const startsWithRestart = firstMatchAction?.type === "kickoff" || firstMatchAction?.type === "corner" || firstMatchAction?.type === "throw-in" || firstMatchAction?.type === "free-kick";
+    const startsWithRestart = firstMatchAction?.isPenalty === true || firstMatchAction?.type === "kickoff" || firstMatchAction?.type === "corner" || firstMatchAction?.type === "throw-in" || firstMatchAction?.type === "free-kick";
     let liveSimulation = createLiveSimulationState(simulationPlayers, firstMatchAction ? { x: firstMatchAction.x, y: firstMatchAction.y } : undefined, previousMatchSimulation, startsWithRestart);
     latestMatchSimulationRef.current = liveSimulation;
     let previousLiveSimulation: LiveSimulationState = liveSimulation;
@@ -1514,11 +1514,11 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const clubSeatAccent = vividStandColor(vividClubAccent, 0.13);
       const savedSeat = new THREE.Color(draft.standSeatColors[side]);
       const savedSeatHsl = savedSeat.getHSL({ h: 0, s: 0, l: 0 });
-      // Older careers saved neutral grey seats. Preserve deliberately chosen
-      // saturated colours; upgrade neutral defaults to the club's own palette.
-      const standPrimary = savedSeatHsl.s > 0.4
-        ? vividStandColor(savedSeat)
-        : clubSeatPrimary.clone();
+      // Only migrate the old mid-grey seat defaults. Keep every deliberate
+      // choice—including quieter reds, ivory and charcoal—faithful to the
+      // colour selected in the stand editor.
+      const legacyGreySeat = savedSeatHsl.s < 0.18 && savedSeatHsl.l > 0.28 && savedSeatHsl.l < 0.72;
+      const standPrimary = legacyGreySeat ? clubSeatPrimary.clone() : savedSeat.clone();
       const seatPalette = [
         standPrimary.clone().multiplyScalar(0.78),
         standPrimary.clone(),
@@ -1536,7 +1536,10 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         transparent: true,
         // Let the saved seat colour show through the crowd texture. The old
         // near-opaque overlay made every club's seats look blue-grey.
-        opacity: mode === "facilities" ? 0.48 : 0.62,
+        // Photographic supporters should add life without bleaching the seat
+        // colour beneath them. The old opacity made red and gold stands read
+        // as the same blue-grey bank at a normal camera distance.
+        opacity: mode === "facilities" ? 0.18 : 0.32,
         depthWrite: false,
         alphaTest: 0.025,
         side: THREE.DoubleSide,
@@ -3221,7 +3224,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           simulationActionSignature = getLiveActionSignature(actions);
           playbackClockRef.current = { actionSignature: simulationActionSignature, elapsed: 0, remainder: 0 };
           const firstAction = actions[0];
-          const startsWithRestart = firstAction?.type === "kickoff" || firstAction?.type === "corner" || firstAction?.type === "throw-in" || firstAction?.type === "free-kick";
+          const startsWithRestart = firstAction?.isPenalty === true || firstAction?.type === "kickoff" || firstAction?.type === "corner" || firstAction?.type === "throw-in" || firstAction?.type === "free-kick";
           liveSimulation = createLiveSimulationState(simulationPlayers, firstAction ? { x: firstAction.x, y: firstAction.y } : undefined, latestMatchSimulationRef.current ?? liveSimulation, startsWithRestart);
           latestMatchSimulationRef.current = liveSimulation;
           previousLiveSimulation = liveSimulation;
@@ -3400,7 +3403,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           const directionZ = movementLength > 0.45 ? movementZ / movementLength : 0;
           const breakMode = matchPlayingRef.current ? null : matchBreakRef.current;
           if (official.kind === "referee" && !breakMode && action && now >= nextRefereeTrackAt) {
-            const restart = action.type === "corner" || action.type === "throw-in" || action.type === "free-kick";
+            const restart = action.isPenalty === true || action.type === "corner" || action.type === "throw-in" || action.type === "free-kick";
             refereeTrackPoint = getBroadcastRefereeTarget({
               ball: { x: ballTarget.x, z: ballTarget.z },
               movement: { x: movementX, z: movementZ },

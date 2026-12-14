@@ -1368,7 +1368,7 @@ function recordClubStyleResult(club: Club, style: string, outcome: "win" | "draw
   club.dna.styleAdaptation[activeStyle] = Math.max(0, Math.min(100, current + progress));
 }
 
-export type MatchEventType = "goal" | "save" | "yellow-card" | "red-card" | "injury" | "substitution" | "tactical-change" | "pass" | "carry" | "shot" | "foul" | "offside" | "corner" | "throw-in" | "free-kick" | "goal-kick" | "shout" | "half-time" | "full-time";
+export type MatchEventType = "goal" | "save" | "yellow-card" | "red-card" | "injury" | "substitution" | "tactical-change" | "pass" | "carry" | "shot" | "foul" | "advantage" | "offside" | "corner" | "throw-in" | "free-kick" | "goal-kick" | "shout" | "half-time" | "full-time";
 export type MatchEvent = {
   id: string;
   minute: number;
@@ -1377,11 +1377,17 @@ export type MatchEvent = {
   playerId?: string;
   playerName?: string;
   playerOffId?: string;
+  fouledPlayerId?: string;
+  fouledPlayerName?: string;
   assistPlayerId?: string;
   assistPlayerName?: string;
   x?: number;
   y?: number;
   shotOutcome?: "goal" | "saved" | "rebound" | "deflected" | "missed";
+  /** True when this shot is a penalty awarded for an in-box foul. */
+  isPenalty?: boolean;
+  /** The referee allows play to continue after this foul. */
+  advantagePlayed?: boolean;
   /** Expected goals assigned to this visible shot in the live replay. */
   expectedGoals?: number;
   /** Action in the saved live replay that directly produced this goal. */
@@ -1396,7 +1402,7 @@ export type MatchEvent = {
 };
 export type MatchTeamStats = { shots: number; shotsOnTarget: number; possession: number; corners: number; expectedGoals: number };
 export type MatchStats = { home: MatchTeamStats; away: MatchTeamStats };
-export type LiveMatchAction = { id: string; minute: number; clubId: string; type: "kickoff" | "pass" | "carry" | "shot" | "corner" | "throw-in" | "free-kick" | "goal-kick"; playerId: string; playerName: string; targetPlayerId?: string; targetPlayerName?: string; goalkeeperId?: string; shotOutcome?: "goal" | "saved" | "rebound" | "deflected" | "missed"; expectedGoals?: number; reboundPlayerId?: string; reboundX?: number; reboundY?: number; sourceActionId?: string; x: number; y: number; targetX: number; targetY: number; description: string };
+export type LiveMatchAction = { id: string; minute: number; clubId: string; type: "kickoff" | "pass" | "carry" | "shot" | "corner" | "throw-in" | "free-kick" | "goal-kick"; playerId: string; playerName: string; targetPlayerId?: string; targetPlayerName?: string; goalkeeperId?: string; shotOutcome?: "goal" | "saved" | "rebound" | "deflected" | "missed"; isPenalty?: boolean; expectedGoals?: number; reboundPlayerId?: string; reboundX?: number; reboundY?: number; sourceActionId?: string; sourceEventId?: string; x: number; y: number; targetX: number; targetY: number; description: string };
 
 /** Resolve a close challenge and create the continuous two-touch turnover shown in the live match. */
 export function resolveCarryChallenge(settings: {
@@ -9569,8 +9575,183 @@ export function sampleLiveMatchFoulCount(random: () => number, minutes: number, 
   return samplePoisson(foulsPer90 * duration / 90, random);
 }
 
-function playersOnPitch(career: Career, clubId: string, minute: number, plan: MatchdayManagementPlan) {
-  const dismissed = new Set(career.activeMatch?.events.filter((event) => event.type === "red-card" && event.clubId === clubId && event.playerId).map((event) => event.playerId) ?? []);
+export function isMatchPenaltyAreaContact(x: number, y: number, attackDirection: 1 | -1) {
+  const progress = attackDirection > 0 ? x : 100 - x;
+  return progress >= 84 && y >= 13 && y <= 51;
+}
+
+/** Decide whether a foul leaves the attacking side with enough forward advantage to continue. */
+export function shouldPlayMatchAdvantage(x: number, y: number, attackDirection: 1 | -1, roll: number) {
+  if (isMatchPenaltyAreaContact(x, y, attackDirection)) return false;
+  const progress = attackDirection > 0 ? x : 100 - x;
+  if (progress < 52) return false;
+  const centrality = 1 - Math.min(1, Math.abs(y - 32) / 32);
+  const chance = Math.min(0.78, 0.2 + (progress - 52) * 0.0085 + centrality * 0.12);
+  return Math.max(0, Math.min(0.999999, roll)) < chance;
+}
+
+export function buildMatchAdvantageReturnFreeKick(input: {
+  fixtureId: string;
+  clubId: string;
+  clubName: string;
+  taker: Pick<Player, "id" | "name">;
+  foul: Pick<MatchEvent, "id" | "x" | "y">;
+  minute: number;
+  attackDirection: 1 | -1;
+}): LiveMatchAction {
+  const sourceX = input.foul.x ?? 50;
+  const sourceY = (input.foul.y ?? 50) * 64 / 100;
+  return {
+    id: `${input.fixtureId}-${input.clubId}-advantage-return-${input.minute}-${input.taker.id}`,
+    minute: input.minute,
+    clubId: input.clubId,
+    type: "free-kick",
+    playerId: input.taker.id,
+    playerName: input.taker.name,
+    sourceEventId: input.foul.id,
+    x: sourceX,
+    y: sourceY,
+    targetX: Math.max(3, Math.min(97, Math.round(sourceX + input.attackDirection * 9))),
+    targetY: Math.max(6, Math.min(58, Math.round(32 + (sourceY - 32) * 0.45))),
+    description: `The attack breaks down quickly; the referee brings play back for ${input.clubName}'s free kick.`,
+  };
+}
+
+export function findMatchAdvantageReturnIndex(
+  actions: Array<Pick<LiveMatchAction, "clubId" | "minute" | "type">>,
+  foul: Pick<MatchEvent, "minute">,
+  attackingClubId: string,
+) {
+  const lostBallIndex = actions.findIndex((action) => action.clubId !== attackingClubId
+    && action.minute >= foul.minute
+    && action.minute <= foul.minute + 1);
+  if (lostBallIndex < 0) return -1;
+  const attackingShotBeforeLoss = actions.slice(0, lostBallIndex).some((action) => action.clubId === attackingClubId
+    && action.type === "shot"
+    && action.minute >= foul.minute
+    && action.minute <= foul.minute + 1);
+  return attackingShotBeforeLoss ? -1 : lostBallIndex;
+}
+
+type MatchPenaltyPlayer = Pick<Player, "overall" | "attributes">;
+
+export function getMatchPenaltyExpectedGoals(taker: MatchPenaltyPlayer, goalkeeper?: MatchPenaltyPlayer) {
+  const takerAttributes = taker.attributes;
+  const keeperAttributes = goalkeeper?.attributes;
+  const takerQuality = ((takerAttributes?.finishing ?? taker.overall)
+    + (takerAttributes?.composure ?? taker.overall)) / 2;
+  const keeperQuality = goalkeeper
+    ? ((keeperAttributes?.reactions ?? goalkeeper.overall)
+      + (keeperAttributes?.positioning ?? goalkeeper.overall)
+      + (keeperAttributes?.handling ?? goalkeeper.overall)) / 3
+    : 50;
+  return Math.max(0.65, Math.min(0.86, 0.76 + (takerQuality - 50) * 0.0015 - (keeperQuality - 50) * 0.0012));
+}
+
+export function resolveMatchPenaltyOutcome(taker: MatchPenaltyPlayer, goalkeeper: MatchPenaltyPlayer | undefined, roll: number): "goal" | "saved" | "missed" {
+  const chance = Math.max(0, Math.min(0.999999, roll));
+  const expectedGoals = getMatchPenaltyExpectedGoals(taker, goalkeeper);
+  if (chance < expectedGoals) return "goal";
+  const keeperAttributes = goalkeeper?.attributes;
+  const keeperQuality = goalkeeper
+    ? ((keeperAttributes?.reactions ?? goalkeeper.overall)
+      + (keeperAttributes?.positioning ?? goalkeeper.overall)
+      + (keeperAttributes?.handling ?? goalkeeper.overall)) / 3
+    : 50;
+  const saveShare = Math.max(0.46, Math.min(0.82, 0.64 + (keeperQuality - 50) * 0.004));
+  return chance < expectedGoals + (1 - expectedGoals) * saveShare ? "saved" : "missed";
+}
+
+export function buildMatchPenaltyKick(input: {
+  seed: number;
+  fixtureId: string;
+  clubId: string;
+  defendingClubId: string;
+  taker: Player;
+  goalkeeper: Player;
+  minute: number;
+  attackDirection: 1 | -1;
+  foul: MatchEvent;
+}): { action: LiveMatchAction; shotEvent: MatchEvent; goalEvent?: MatchEvent; saveEvent?: MatchEvent } {
+  const actionId = `${input.fixtureId}-${input.clubId}-penalty-${input.minute}-${input.taker.id}`;
+  const outcomeSeed = stableSeed(`${input.seed}:${input.fixtureId}:penalty:${input.foul.id}:${input.taker.id}`);
+  const outcome = resolveMatchPenaltyOutcome(input.taker, input.goalkeeper, outcomeSeed / 0xffffffff);
+  const expectedGoals = getMatchPenaltyExpectedGoals(input.taker, input.goalkeeper);
+  const targetX = input.attackDirection > 0 ? 100 : 0;
+  const targetY = outcome === "missed"
+    ? (outcomeSeed % 2 ? 23 : 41)
+    : (outcomeSeed % 2 ? 29 : 35);
+  const outcomeText = outcome === "goal" ? "scores from the spot"
+    : outcome === "saved" ? `is denied by ${input.goalkeeper.name}` : "sends the kick wide";
+  const description = `Penalty: ${input.taker.name} ${outcomeText}.`;
+  const action: LiveMatchAction = {
+    id: actionId,
+    minute: input.minute,
+    clubId: input.clubId,
+    type: "shot",
+    playerId: input.taker.id,
+    playerName: input.taker.name,
+    goalkeeperId: input.goalkeeper.id,
+    shotOutcome: outcome,
+    isPenalty: true,
+    expectedGoals,
+    sourceEventId: input.foul.id,
+    x: input.attackDirection > 0 ? 90 : 10,
+    y: 32,
+    targetX,
+    targetY,
+    description,
+  };
+  const shotEvent: MatchEvent = {
+    id: action.id,
+    minute: input.minute,
+    type: "shot",
+    clubId: input.clubId,
+    playerId: input.taker.id,
+    playerName: input.taker.name,
+    goalkeeperId: input.goalkeeper.id,
+    shotOutcome: outcome,
+    isPenalty: true,
+    expectedGoals,
+    sourceActionId: action.id,
+    sourceEventId: input.foul.id,
+    x: targetX,
+    y: Math.round(targetY * 100 / 64),
+    description,
+  };
+  const goalEvent: MatchEvent | undefined = outcome === "goal" ? {
+    id: `${action.id}-goal`,
+    minute: input.minute,
+    type: "goal",
+    clubId: input.clubId,
+    playerId: input.taker.id,
+    playerName: input.taker.name,
+    shotActionId: action.id,
+    sourceEventId: input.foul.id,
+    x: targetX,
+    y: Math.round(targetY * 100 / 64),
+    description: `Goal! ${input.taker.name} scores from the penalty spot.`,
+  } : undefined;
+  const saveEvent: MatchEvent | undefined = outcome === "saved" ? {
+    id: `${action.id}-save`,
+    minute: input.minute,
+    type: "save",
+    clubId: input.defendingClubId,
+    playerId: input.goalkeeper.id,
+    playerName: input.goalkeeper.name,
+    goalkeeperId: input.goalkeeper.id,
+    sourceActionId: action.id,
+    sourceEventId: input.foul.id,
+    x: targetX,
+    y: Math.round(targetY * 100 / 64),
+    description: `${input.goalkeeper.name} saves ${input.taker.name}'s penalty.`,
+  } : undefined;
+  return { action, shotEvent, ...(goalEvent ? { goalEvent } : {}), ...(saveEvent ? { saveEvent } : {}) };
+}
+
+function playersOnPitch(career: Career, clubId: string, minute: number, plan: MatchdayManagementPlan, passageEvents: readonly MatchEvent[] = []) {
+  const matchEvents = [...(career.activeMatch?.events ?? []), ...passageEvents];
+  const dismissed = new Set(matchEvents.filter((event) => event.type === "red-card" && event.minute <= minute && event.clubId === clubId && event.playerId).map((event) => event.playerId));
   const players = new Map(fixtureXI(career, clubId).filter((player) => !dismissed.has(player.id)).map((player) => [player.id, player]));
   if (isAIControlledClub(career, clubId)) {
     for (const substitution of [...(career.activeMatch?.aiSubstitutions ?? [])].filter((item) => item.clubId === clubId).sort((a, b) => a.minute - b.minute)) {
@@ -9617,8 +9798,9 @@ function matchFormationSlotIndices(career: Career, clubId: string, players: Play
   return new Map(players.map((player, index) => [player.id, slotByPlayerId.get(player.id) ?? index]));
 }
 
-function playerEntryMinutes(career: Career, clubId: string, minute: number, plan: MatchdayManagementPlan) {
-  const dismissed = new Set(career.activeMatch?.events.filter((event) => event.type === "red-card" && event.clubId === clubId && event.playerId).map((event) => event.playerId) ?? []);
+function playerEntryMinutes(career: Career, clubId: string, minute: number, plan: MatchdayManagementPlan, passageEvents: readonly MatchEvent[] = []) {
+  const matchEvents = [...(career.activeMatch?.events ?? []), ...passageEvents];
+  const dismissed = new Set(matchEvents.filter((event) => event.type === "red-card" && event.minute <= minute && event.clubId === clubId && event.playerId).map((event) => event.playerId));
   const enteredAt = new Map(fixtureXI(career, clubId).filter((player) => !dismissed.has(player.id)).map((player) => [player.id, 0]));
   const substitutions: readonly MatchdaySubstitution[] = isAIControlledClub(career, clubId)
     ? (career.activeMatch?.aiSubstitutions ?? []).filter((item) => item.clubId === clubId)
@@ -9912,7 +10094,7 @@ export function getTeamTalkPerformanceAdjustment(career: Career, talk: NonNullab
 }
 
 function sortMatchEvents(events: MatchEvent[]) {
-  const priority = (type: MatchEventType) => type === "foul" ? 0 : type === "goal" || type === "yellow-card" || type === "red-card" || type === "injury" ? 1 : type === "offside" || type === "corner" || type === "throw-in" || type === "free-kick" || type === "goal-kick" || type === "shot" || type === "save" ? 2 : type === "half-time" ? 3 : type === "tactical-change" ? 4 : type === "substitution" ? 5 : 6;
+  const priority = (type: MatchEventType) => type === "foul" ? 0 : type === "advantage" ? 1 : type === "goal" || type === "yellow-card" || type === "red-card" || type === "injury" ? 2 : type === "offside" || type === "corner" || type === "throw-in" || type === "free-kick" || type === "goal-kick" || type === "shot" || type === "save" ? 3 : type === "half-time" ? 4 : type === "tactical-change" ? 5 : type === "substitution" ? 6 : 7;
   return events.sort((first, second) => first.minute - second.minute || priority(first.type) - priority(second.type));
 }
 
@@ -9953,7 +10135,7 @@ export function getLiveFixtureScore(result: LockedFixtureResult, homeClubId: str
 export function getLiveWireEntries(match: Pick<ActiveManagedMatch, "minute" | "events">, homeClubId: string, awayClubId: string, limit = 6): LiveWireEntry[] {
   const safeLimit = Math.max(0, Math.min(12, Number.isFinite(limit) ? Math.floor(limit) : 6));
   if (!safeLimit) return [];
-  const eventPriority = (type: MatchEventType) => type === "foul" ? 0 : type === "goal" || type === "yellow-card" || type === "red-card" || type === "injury" ? 1 : type === "offside" || type === "corner" || type === "throw-in" || type === "free-kick" || type === "goal-kick" || type === "shot" || type === "save" ? 2 : type === "half-time" ? 3 : type === "tactical-change" ? 4 : type === "substitution" ? 5 : 6;
+  const eventPriority = (type: MatchEventType) => type === "foul" ? 0 : type === "advantage" ? 1 : type === "goal" || type === "yellow-card" || type === "red-card" || type === "injury" ? 2 : type === "offside" || type === "corner" || type === "throw-in" || type === "free-kick" || type === "goal-kick" || type === "shot" || type === "save" ? 3 : type === "half-time" ? 4 : type === "tactical-change" ? 5 : type === "substitution" ? 6 : 7;
   const events = match.events
     .map((event, order) => ({ event, order }))
     .filter(({ event }) => event.minute <= match.minute)
@@ -9966,7 +10148,7 @@ export function getLiveWireEntries(match: Pick<ActiveManagedMatch, "minute" | "e
       if (event.clubId === homeClubId) homeGoals += 1;
       else if (event.clubId === awayClubId) awayGoals += 1;
     }
-    if (event.type === "goal" || event.type === "save" || event.type === "yellow-card" || event.type === "red-card" || event.type === "corner" || event.type === "throw-in" || event.type === "free-kick" || event.type === "goal-kick" || event.type === "half-time" || event.type === "full-time") {
+    if (event.isPenalty || event.type === "advantage" || event.type === "goal" || event.type === "save" || event.type === "yellow-card" || event.type === "red-card" || event.type === "corner" || event.type === "throw-in" || event.type === "free-kick" || event.type === "goal-kick" || event.type === "half-time" || event.type === "full-time") {
       scored.push({ event, homeGoals, awayGoals });
     }
   }
@@ -9986,7 +10168,7 @@ export function getMatchdayLiveWireEntries(
   const fixtureMap = new Map<string, Pick<Fixture, "id" | "homeClubId" | "awayClubId" | "played" | "events">>();
   fixtureMap.set(currentFixture.id, { ...currentFixture, played: false, events: undefined });
   fixtures.forEach((fixture) => fixtureMap.set(fixture.id, fixture));
-  const eventPriority = (type: MatchEventType) => type === "goal" || type === "yellow-card" || type === "red-card" || type === "save" ? 0 : type === "offside" || type === "corner" || type === "throw-in" || type === "free-kick" || type === "goal-kick" ? 1 : type === "half-time" ? 2 : type === "full-time" ? 3 : 4;
+  const eventPriority = (type: MatchEventType) => type === "goal" || type === "yellow-card" || type === "red-card" || type === "save" ? 0 : type === "advantage" || type === "offside" || type === "corner" || type === "throw-in" || type === "free-kick" || type === "goal-kick" ? 1 : type === "half-time" ? 2 : type === "full-time" ? 3 : 4;
   const rows: Array<MatchdayLiveWireEntry & { order: number }> = [];
   for (const fixture of fixtureMap.values()) {
     const isCurrent = fixture.id === currentFixture.id;
@@ -10003,7 +10185,7 @@ export function getMatchdayLiveWireEntries(
         if (event.clubId === fixture.homeClubId) homeGoals += 1;
         else if (event.clubId === fixture.awayClubId) awayGoals += 1;
       }
-      if (event.type === "goal" || event.type === "save" || event.type === "yellow-card" || event.type === "red-card" || event.type === "corner" || event.type === "throw-in" || event.type === "free-kick" || event.type === "goal-kick" || event.type === "half-time" || event.type === "full-time") {
+      if (event.isPenalty || event.type === "advantage" || event.type === "goal" || event.type === "save" || event.type === "yellow-card" || event.type === "red-card" || event.type === "corner" || event.type === "throw-in" || event.type === "free-kick" || event.type === "goal-kick" || event.type === "half-time" || event.type === "full-time") {
         rows.push({ fixtureId: fixture.id, homeClubId: fixture.homeClubId, awayClubId: fixture.awayClubId, event, homeGoals, awayGoals, order });
       }
     }
@@ -10266,18 +10448,20 @@ export function advanceManagedMatch(career: Career) {
   const userDirective = from >= 45 ? getSecondHalfDirectiveEffects(next, plans.secondHalfDirective) : { attack: 0, defence: 0 };
   const matchupPowers = getSecondHalfMatchupPowers(homeBasePower, awayBasePower, userHome, userDirective);
   const setPieceEffects = new Map([home, away].map((club) => [club.id, getSetPieceMatchEffects(next, club.id)]));
-  const simulatePassage = (club: Club, attack: number, defence: number, homeAdvantage: number, startingBall?: { x: number; y: number }, actionWindow: { from: number; to: number; kickoff?: boolean } = { from, to }, startingRestart?: LiveMatchAction, passageIndex = 0, chanceShare = 1) => {
+  const simulatePassage = (club: Club, attack: number, defence: number, homeAdvantage: number, startingBall?: { x: number; y: number }, actionWindow: { from: number; to: number; kickoff?: boolean } = { from, to }, startingRestart?: LiveMatchAction, passageIndex = 0, chanceShare = 1, precedingMatchEvents: readonly MatchEvent[] = []) => {
     const passageKey = `${actionWindow.from}-${actionWindow.to}:${passageIndex}`;
     const random = randomFrom(stableSeed(`${state.seed}:${fixture.id}:live:${club.id}:${passageKey}`));
     const attackingEffects = setPieceEffects.get(club.id)!;
     const defendingEffects = setPieceEffects.get(club.id === home.id ? away.id : home.id)!;
     const setPieceAdjustment = attackingEffects.attackingXg - defendingEffects.defendingXg;
-    const expectedChanceVolume = expectedMatchGoalsPer90(attack, defence, homeAdvantage, setPieceAdjustment) * duration / 90 * chanceShare;
     let expected = 0;
     let goals = 0;
-    const players = playersOnPitch(next, club.id, to, plans);
+    const players = playersOnPitch(next, club.id, to, plans, precedingMatchEvents);
     const defendingClub = club.id === home.id ? away : home;
-    const defendingPlayers = playersOnPitch(next, defendingClub.id, to, plans);
+    const defendingPlayers = playersOnPitch(next, defendingClub.id, to, plans, precedingMatchEvents);
+    const attackingManpower = Math.max(0.78, 1 - Math.max(0, 11 - players.length) * 0.065);
+    const defendingManpower = Math.min(1.22, 1 + Math.max(0, 11 - defendingPlayers.length) * 0.07);
+    const expectedChanceVolume = expectedMatchGoalsPer90(attack, defence, homeAdvantage, setPieceAdjustment) * duration / 90 * chanceShare * attackingManpower * defendingManpower;
     const events: MatchEvent[] = [];
     const playSequence: LiveMatchAction[] = [];
     // Teams change ends at half-time. Keep the action coordinates, player
@@ -10417,12 +10601,18 @@ export function advanceManagedMatch(career: Career) {
       const fouled = contact ? fouledCandidates.find((player) => player.id === contact.fouledPlayerId) : undefined;
       if (!offender || !fouled) continue;
       const minute = actionWindow.from + 1 + Math.floor(minuteChoice * Math.max(1, actionWindow.to - actionWindow.from));
+      const disciplineSoFar = [...state.events, ...precedingMatchEvents, ...events];
+      // A dismissal in an earlier passage takes effect immediately for the
+      // remaining passages in this live update. Do not create a second foul
+      // or card for a player who has already left the field.
+      if (disciplineSoFar.some((event) => event.type === "red-card" && event.clubId === defendingClub.id && event.playerId === offender.id && event.minute <= minute)) continue;
       const x = contact!.x;
       const y = contact!.y;
-      const incident: MatchEvent = { id: `${fixture.id}-${defendingClub.id}-foul-${minute}-${passageIndex}-${index}`, minute, type: "foul", clubId: defendingClub.id, playerId: offender.id, playerName: offender.name, x, y: Math.round(y * 100 / 64), description: `${offender.name} fouls ${fouled.name}; ${club.name} win a free kick.` };
+      const penaltyAreaFoul = isMatchPenaltyAreaContact(x, y, direction);
+      const incident: MatchEvent = { id: `${fixture.id}-${defendingClub.id}-foul-${minute}-${passageIndex}-${index}`, minute, type: "foul", clubId: defendingClub.id, playerId: offender.id, playerName: offender.name, fouledPlayerId: fouled.id, fouledPlayerName: fouled.name, x, y: Math.round(y * 100 / 64), description: `${offender.name} fouls ${fouled.name}; ${club.name} win a ${penaltyAreaFoul ? "penalty" : "free kick"}.` };
       foulIncidents.push(incident);
       events.push(incident);
-      const bookedEarlier = [...state.events, ...events].some((event) => event.type === "yellow-card" && event.playerId === offender.id);
+      const bookedEarlier = disciplineSoFar.some((event) => event.type === "yellow-card" && event.clubId === defendingClub.id && event.playerId === offender.id && event.minute <= minute);
       const cardRoll = foulRandom();
       const cardType = bookedEarlier
         ? cardRoll < 0.045 ? "red-card" : cardRoll < 0.05 ? "red-card" : null
@@ -10462,29 +10652,113 @@ export function advanceManagedMatch(career: Career) {
     // goal line. Fouls remain the only restart that can begin this sequence.
     let corners = 0;
     if (foulIncidents.length === 0 && hasShot) restartRandom(); // preserve seeded passage rolls
-    const restartType: "free-kick" | null = foulIncidents.length ? "free-kick" : null;
+    const awardedPenalty = foulIncidents.find((incident) => isMatchPenaltyAreaContact(incident.x ?? 50, (incident.y ?? 50) * 64 / 100, direction));
+    const advantageIncident = awardedPenalty ? undefined : [...foulIncidents]
+      .sort((first, second) => (direction > 0 ? second.x ?? 50 : 50 - (second.x ?? 50)) - (direction > 0 ? first.x ?? 50 : 50 - (first.x ?? 50)))
+      .find((incident) => {
+        const incidentY = (incident.y ?? 50) * 64 / 100;
+        const draw = stableSeed(`${state.seed}:${fixture.id}:advantage:${incident.id}`) / 0xffffffff;
+        return shouldPlayMatchAdvantage(incident.x ?? 50, incidentY, direction, draw);
+      });
+    if (advantageIncident) {
+      advantageIncident.advantagePlayed = true;
+      advantageIncident.description = `${advantageIncident.playerName} fouls ${advantageIncident.fouledPlayerName ?? "an opponent"}; the referee allows ${club.name} to play on.`;
+      const incidentIndex = events.findIndex((event) => event.id === advantageIncident.id);
+      if (incidentIndex >= 0) events[incidentIndex] = advantageIncident;
+      events.push({
+        id: `${advantageIncident.id}-advantage`,
+        minute: advantageIncident.minute,
+        type: "advantage",
+        clubId: club.id,
+        playerId: advantageIncident.fouledPlayerId,
+        playerName: advantageIncident.fouledPlayerName,
+        sourceEventId: advantageIncident.id,
+        x: advantageIncident.x,
+        y: advantageIncident.y,
+        description: `Advantage played after ${advantageIncident.playerName} fouls ${advantageIncident.fouledPlayerName ?? "an opponent"}; ${club.name} keep the attack.`,
+      });
+      ballX = advantageIncident.x ?? ballX;
+      ballY = (advantageIncident.y ?? 50) * 64 / 100;
+    }
+    const penaltyGoalkeeper = defendingPlayers.find((player) => player.position === "GK");
+    const restartType: "free-kick" | "penalty" | null = awardedPenalty && penaltyGoalkeeper ? "penalty" : foulIncidents.length && !advantageIncident ? "free-kick" : null;
     const setPiecePlan = getSetPiecePlan(next, club.id);
-    const restartDuty: SetPieceDuty | null = restartType === "free-kick" ? "freeKick" : null;
+    const restartDuty: SetPieceDuty | null = restartType === "penalty" ? "penalty" : restartType === "free-kick" || advantageIncident ? "freeKick" : null;
     const dutyAssignment = restartDuty ? setPiecePlan.duties[restartDuty] : undefined;
     const restartTaker = [dutyAssignment?.primaryId, ...(dutyAssignment?.fallbackIds ?? [])]
       .map((id) => players.find((player) => player.id === id))
-      .find((player): player is Player => Boolean(player))
+      .find((player): player is Player => Boolean(player && (restartType !== "penalty" || player.position !== "GK")))
       ?? players.find((player) => player.position !== "GK");
-    const awardedFoul = restartType === "free-kick" ? foulIncidents[Math.floor(restartRandom() * Math.max(1, foulIncidents.length))] : undefined;
+    const awardedFoul = restartType === "penalty" ? awardedPenalty
+      : restartType === "free-kick" ? foulIncidents[Math.floor(restartRandom() * Math.max(1, foulIncidents.length))]
+        : undefined;
     const restartMinute = awardedFoul?.minute ?? actionWindow.from + 1;
-    const restartSource = { x: awardedFoul?.x ?? 50, y: awardedFoul ? Math.round((awardedFoul.y ?? 50) * 64 / 100) : 32 };
+    const restartSource = restartType === "penalty"
+      ? { x: direction > 0 ? 90 : 10, y: 32 }
+      : { x: awardedFoul?.x ?? 50, y: awardedFoul ? Math.round((awardedFoul.y ?? 50) * 64 / 100) : 32 };
     const restartTarget = { x: Math.max(3, Math.min(97, restartSource.x + direction * (5 + restartRandom() * 12))), y: 24 + restartRandom() * 16 };
     // Historically the forced free-kick path consumed five restart draws
     // before the possession-length roll. Retain that budget so live actions
     // other than discipline keep their established seeded behavior.
     for (let draw = 0; draw < 5; draw += 1) random();
-    if (restartTaker && restartType) {
+    if (restartType === "penalty" && restartTaker && penaltyGoalkeeper && awardedFoul) {
+      const resolution = buildMatchPenaltyKick({
+        seed: state.seed,
+        fixtureId: fixture.id,
+        clubId: club.id,
+        defendingClubId: defendingClub.id,
+        taker: restartTaker,
+        goalkeeper: penaltyGoalkeeper,
+        minute: restartMinute,
+        attackDirection: direction,
+        foul: awardedFoul,
+      });
+      playSequence.push(resolution.action);
+      events.push(resolution.shotEvent);
+      if (resolution.goalEvent) events.push(resolution.goalEvent);
+      if (resolution.saveEvent) events.push(resolution.saveEvent);
+      expected += resolution.action.expectedGoals ?? 0;
+      goals = resolution.goalEvent ? 1 : 0;
+      if (resolution.action.shotOutcome === "missed") {
+        const receiver = defendingPlayers.filter((player) => player.position !== "GK")
+          .sort((first, second) => Number(second.position === "DEF") - Number(first.position === "DEF") || first.id.localeCompare(second.id))[0];
+        const goalKick: LiveMatchAction = {
+          id: `${resolution.action.id}-goal-kick`,
+          minute: Math.min(actionWindow.to, resolution.action.minute + 1),
+          clubId: defendingClub.id,
+          type: "goal-kick",
+          playerId: penaltyGoalkeeper.id,
+          playerName: penaltyGoalkeeper.name,
+          ...(receiver ? { targetPlayerId: receiver.id, targetPlayerName: receiver.name } : {}),
+          sourceActionId: resolution.action.id,
+          x: direction > 0 ? 95 : 5,
+          y: 32,
+          targetX: direction > 0 ? 82 : 18,
+          targetY: 32,
+          description: `${penaltyGoalkeeper.name} restarts with a goal kick after the penalty misses the target.`,
+        };
+        playSequence.push(goalKick);
+        events.push({ ...goalKick, type: "goal-kick", sourceEventId: awardedFoul.id, y: 50 });
+      }
+      return {
+        goals,
+        expected,
+        shots: 1,
+        shotsOnTarget: resolution.action.shotOutcome === "goal" || resolution.action.shotOutcome === "saved" ? 1 : 0,
+        corners: 0,
+        possession: 50,
+        events,
+        playSequence,
+        random,
+      };
+    }
+    if (restartTaker && restartType === "free-kick") {
       const description = `${restartTaker.name} takes the free kick after ${awardedFoul?.playerName ?? "a foul"} brings down a player.`;
       const action = {
-        id: `${fixture.id}-${club.id}-restart-${passageKey}-${restartType}`,
+        id: `${fixture.id}-${club.id}-restart-${passageKey}-free-kick`,
         minute: restartMinute,
         clubId: club.id,
-        type: restartType,
+        type: "free-kick" as const,
         playerId: restartTaker.id,
         playerName: restartTaker.name,
         x: restartSource.x,
@@ -10709,6 +10983,7 @@ export function advanceManagedMatch(career: Career) {
           playerName: passer.name,
           targetPlayerId: receiver.id,
           targetPlayerName: receiver.name,
+          ...(advantageIncident ? { sourceEventId: advantageIncident.id } : {}),
           x: sourceX,
           y: sourceY,
           targetX: incidentX,
@@ -10796,6 +11071,7 @@ export function advanceManagedMatch(career: Career) {
             playerName: passer.name,
             targetPlayerId: interceptor.id,
             targetPlayerName: interceptor.name,
+            ...(advantageIncident ? { sourceEventId: advantageIncident.id } : {}),
             x: sourceX,
             y: sourceY,
             targetX: interceptionX,
@@ -10989,7 +11265,7 @@ export function advanceManagedMatch(career: Career) {
         })
         : null;
       const actionTargetY = throwIn?.touchlineY ?? targetY;
-      const action: LiveMatchAction = { id: `${fixture.id}-${club.id}-action-${passageKey}-${step}`, minute, clubId: club.id, type, playerId: passer.id, playerName: passer.name, ...(receiver && !throwIn ? { targetPlayerId: receiver.id, targetPlayerName: receiver.name } : {}), ...(type === "shot" ? { ...(goalkeeper ? { goalkeeperId: goalkeeper.id } : {}), shotOutcome, expectedGoals: shotExpectedGoals } : {}), ...(rebound ? { reboundPlayerId: rebound.player.id, reboundX: rebound.x, reboundY: rebound.y } : {}), x: sourceX, y: sourceY, targetX, targetY: actionTargetY, description };
+      const action: LiveMatchAction = { id: `${fixture.id}-${club.id}-action-${passageKey}-${step}`, minute, clubId: club.id, type, playerId: passer.id, playerName: passer.name, ...(advantageIncident ? { sourceEventId: advantageIncident.id } : {}), ...(receiver && !throwIn ? { targetPlayerId: receiver.id, targetPlayerName: receiver.name } : {}), ...(type === "shot" ? { ...(goalkeeper ? { goalkeeperId: goalkeeper.id } : {}), shotOutcome, expectedGoals: shotExpectedGoals } : {}), ...(rebound ? { reboundPlayerId: rebound.player.id, reboundX: rebound.x, reboundY: rebound.y } : {}), x: sourceX, y: sourceY, targetX, targetY: actionTargetY, description };
       const actionWithReceiver: LiveMatchAction = {
         ...action,
         ...(receiver ? { targetPlayerId: receiver.id, targetPlayerName: receiver.name } : {}),
@@ -11039,7 +11315,7 @@ export function advanceManagedMatch(career: Career) {
         }
       }
       playSequence.push(action);
-      events.push({ id: action.id, minute, type, clubId: club.id, playerId: passer.id, playerName: passer.name, ...(type === "shot" ? { ...(goalkeeper ? { goalkeeperId: goalkeeper.id } : {}), shotOutcome, expectedGoals: shotExpectedGoals } : {}), x: targetX, y: actionTargetY, description });
+      events.push({ id: action.id, minute, type, clubId: club.id, playerId: passer.id, playerName: passer.name, ...(action.sourceEventId ? { sourceEventId: action.sourceEventId } : {}), ...(type === "shot" ? { ...(goalkeeper ? { goalkeeperId: goalkeeper.id } : {}), shotOutcome, expectedGoals: shotExpectedGoals } : {}), x: targetX, y: actionTargetY, description });
       if (type === "shot") expected += shotExpectedGoals;
       if (type === "shot" && shotOutcome === "goal") {
         const setupPlayerId = previousAction?.type === "pass" ? previousAction.playerId : undefined;
@@ -11185,6 +11461,38 @@ export function advanceManagedMatch(career: Career) {
       }
       if (goalKickRestart || (reboundRecovery && reboundRecovery.clubId !== club.id)) break;
     }
+    if (advantageIncident && goals === 0 && restartTaker) {
+      const lostBallIndex = findMatchAdvantageReturnIndex(playSequence, advantageIncident, club.id);
+      if (lostBallIndex >= 0) {
+        const lostBallAction = playSequence[lostBallIndex];
+        const removedActions = playSequence.splice(lostBallIndex);
+        const removedActionIds = new Set(removedActions.map((action) => action.id));
+        for (let index = events.length - 1; index >= 0; index -= 1) {
+          const event = events[index];
+          if (removedActionIds.has(event.id)
+            || (event.sourceActionId && removedActionIds.has(event.sourceActionId))
+            || (event.shotActionId && removedActionIds.has(event.shotActionId))) events.splice(index, 1);
+        }
+        const freeKickMinute = Math.min(actionWindow.to, Math.max(advantageIncident.minute + 1, lostBallAction.minute));
+        const freeKick: LiveMatchAction = buildMatchAdvantageReturnFreeKick({
+          fixtureId: fixture.id,
+          clubId: club.id,
+          clubName: club.name,
+          taker: restartTaker,
+          foul: advantageIncident,
+          minute: freeKickMinute,
+          attackDirection: direction,
+        });
+        playSequence.push(freeKick);
+        events.push({ ...freeKick, type: "free-kick", y: Math.round(freeKick.y * 100 / 64) });
+        previousPasser = restartTaker;
+        previousReceiver = undefined;
+        previousAction = freeKick;
+        ballX = freeKick.targetX;
+        ballY = freeKick.targetY;
+        turnoverStoppedMove = false;
+      }
+    }
     // The live timeline is the source of truth for both the score and shot
     // totals. The previous estimate added unshown attempts after each passage,
     // so the match stats could disagree with the actions on the pitch.
@@ -11193,10 +11501,10 @@ export function advanceManagedMatch(career: Career) {
     const shots = shotEvents.length;
     const shotsOnTarget = shotEvents.filter((event) => event.shotOutcome === "goal" || event.shotOutcome === "saved" || event.shotOutcome === "rebound").length;
     const stylePossession = style === "Possession" ? 4 : style === "High press" ? 2 : -3;
-    const possession = Math.max(35, Math.min(65, Math.round(50 + (attack - defence) * 0.42 + stylePossession - (turnoverStoppedMove ? 4 : 0) + (random() - 0.5) * 6)));
+    const possession = Math.max(35, Math.min(65, Math.round(50 + (attack - defence) * 0.42 + stylePossession + (players.length - defendingPlayers.length) * 2 - (turnoverStoppedMove ? 4 : 0) + (random() - 0.5) * 6)));
     return { goals, expected, shots, shotsOnTarget, corners, possession, events, playSequence, random };
   };
-  const simulateWindow = (startingClub: Club, startingBall: { x: number; y: number } | undefined, actionWindow: { from: number; to: number; kickoff?: boolean }, startingRestart?: LiveMatchAction) => {
+  const simulateWindow = (startingClub: Club, startingBall: { x: number; y: number } | undefined, actionWindow: { from: number; to: number; kickoff?: boolean }, startingRestart?: LiveMatchAction, eventsBeforeWindow: readonly MatchEvent[] = state.events) => {
     // A watched interval is a chain of short possessions. Teams keep the ball
     // through clean passages, switch after turnovers and shots, and restart
     // from the recorded ball location after a set piece or goalkeeper gather.
@@ -11234,6 +11542,7 @@ export function advanceManagedMatch(career: Career) {
         restart,
         passageIndex,
         1 / possessionsPerTeamPerUpdate,
+        [...eventsBeforeWindow, ...events],
       );
       const teamStats = teams.get(possessionClub.id)!;
       teamStats.goals += passage.goals;
@@ -11270,7 +11579,7 @@ export function advanceManagedMatch(career: Career) {
         continue;
       }
       if (lastAction.type === "shot" && lastAction.shotOutcome === "saved") {
-        const oppositionPlayers = playersOnPitch(next, opposition.id, to, plans);
+        const oppositionPlayers = playersOnPitch(next, opposition.id, to, plans, events);
         const keeper = oppositionPlayers.find((player) => player.position === "GK");
         const receiver = oppositionPlayers.filter((player) => player.position !== "GK")
           .sort((first, second) => Number(second.position === "DEF") - Number(first.position === "DEF")
@@ -11380,12 +11689,12 @@ export function advanceManagedMatch(career: Career) {
   const firstClub = kickoffClubId === home.id ? home : kickoffClubId === away.id ? away : scheduledHomeFirst ? home : away;
   const previousGoalKick = previousLiveAction?.type === "goal-kick" ? previousLiveAction : undefined;
   const firstWindowWithRestart = { ...firstWindow, kickoff: kickoffDue && kickoffClubId === firstClub.id && previousGoalKick?.clubId !== firstClub.id };
-  const firstPeriod = simulateWindow(firstClub, ballAtStart, firstWindowWithRestart, previousGoalKick);
+  const firstPeriod = simulateWindow(firstClub, ballAtStart, firstWindowWithRestart, previousGoalKick, state.events);
   const secondClub = firstPeriod.nextClubId === home.id ? home : away;
   const ballForSecond = firstPeriod.nextBall;
   const goalKickForSecondSide = firstPeriod.nextRestart?.type === "goal-kick" && firstPeriod.nextRestart.clubId === secondClub.id ? firstPeriod.nextRestart : undefined;
   const secondWindowWithRestart = { ...secondWindow, kickoff: firstPeriod.nextKickoff };
-  const secondPeriod = simulateWindow(secondClub, ballForSecond, secondWindowWithRestart, goalKickForSecondSide ?? firstPeriod.nextRestart);
+  const secondPeriod = simulateWindow(secondClub, ballForSecond, secondWindowWithRestart, goalKickForSecondSide ?? firstPeriod.nextRestart, [...state.events, ...firstPeriod.events]);
   state.possessionClubId = secondPeriod.nextClubId;
   const mergeTeamPeriods = (club: Club) => {
     const first = firstPeriod.teams.get(club.id)!;

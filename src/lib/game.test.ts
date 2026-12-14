@@ -178,6 +178,13 @@ import {
   getMatchShapeReadiness,
   getMatchShapeMetrics,
   isOffsideAtPass,
+  isMatchPenaltyAreaContact,
+  shouldPlayMatchAdvantage,
+  buildMatchAdvantageReturnFreeKick,
+  findMatchAdvantageReturnIndex,
+  getMatchPenaltyExpectedGoals,
+  resolveMatchPenaltyOutcome,
+  buildMatchPenaltyKick,
   resolveMatchFoulContact,
   sampleLiveMatchFoulCount,
   getAIManagerStartingXI,
@@ -2058,7 +2065,7 @@ test("TC-002: 10,000 seeded scorelines use generated squads, tactics and set pie
   console.info(`TC-002 scoreline calibration · seeds 710000–719999 · ${JSON.stringify(measured)}`);
 });
 
-test("TC-001 foundation: identical team and tactical inputs keep equal baseline strength and deterministic replays", () => {
+test("TC-001 foundation: matched pre-match inputs and deterministic replays have no hidden control bonus", () => {
   const managed = createCareer("TC-001 parity check", "ASH118");
   const aiManaged = structuredClone(managed);
   const parityFixture = managed.fixtures.find((fixture) => fixture.round === 1 && [fixture.homeClubId, fixture.awayClubId].includes(managed.clubId));
@@ -2108,6 +2115,12 @@ test("TC-001 foundation: identical team and tactical inputs keep equal baseline 
   };
   aiClub.dna!.tacticalIdentity = managed.style as FootballStyle;
   aiClub.tacticalFamiliarity = managed.tacticalFamiliarity;
+  const initialAITactics = {
+    style: aiClub.aiTactics!.style,
+    mentality: aiClub.aiTactics!.mentality,
+    pressingIntensity: aiClub.aiTactics!.pressingIntensity,
+    defensiveLine: aiClub.aiTactics!.defensiveLine,
+  };
   const opponentId = parityFixture.homeClubId === managed.clubId ? parityFixture.awayClubId : parityFixture.homeClubId;
   const opponentStyle = aiManaged.clubs.find((club) => club.id === opponentId)?.aiTactics?.style ?? "Possession";
   const recommendedPlan: MatchPreparationPlan = opponentStyle === "Possession" ? "Press their build-up"
@@ -2165,9 +2178,42 @@ test("TC-001 foundation: identical team and tactical inputs keep equal baseline 
   const parityStyles = { home: managed.style as FootballStyle, away: managed.style as FootballStyle };
   const managedInputs = getQuickMatchInputs(managed, parityFixture.homeClubId, parityFixture.awayClubId, { styles: parityStyles });
   const aiInputs = getQuickMatchInputs(aiManaged, parityFixture.homeClubId, parityFixture.awayClubId, { styles: parityStyles });
-  assert.deepEqual([aiInputs.homePower, aiInputs.awayPower], [managedInputs.homePower, managedInputs.awayPower], "pair chemistry and other matched inputs produce equal team strengths in both control modes");
+  assert.deepEqual(aiInputs, managedInputs, "matched manager inputs, including attacking and defending set pieces, produce equal pre-match strengths in both control modes");
+  const parityLeagueId = getClub(managed, managed.clubId).leagueId;
+  const baselineTable = getTable(managed, parityLeagueId);
+  const assertFixtureAndTableReconcile = (result: Career, fixture: Career["fixtures"][number], control: string) => {
+    assert.equal(fixture.played, true, `${control} result is marked played`);
+    assert.equal(typeof fixture.homeGoals, "number", `${control} result stores the home score`);
+    assert.equal(typeof fixture.awayGoals, "number", `${control} result stores the away score`);
+    const table = getTable(result, parityLeagueId);
+    const previous = new Map(baselineTable.map((row) => [row.clubId, row]));
+    const home = table.find((row) => row.clubId === fixture.homeClubId)!;
+    const away = table.find((row) => row.clubId === fixture.awayClubId)!;
+    const priorHome = previous.get(fixture.homeClubId)!;
+    const priorAway = previous.get(fixture.awayClubId)!;
+    assert.equal(home.played, priorHome.played + 1, `${control} home club gets one league appearance`);
+    assert.equal(away.played, priorAway.played + 1, `${control} away club gets one league appearance`);
+    assert.equal(home.goalsFor, priorHome.goalsFor + fixture.homeGoals!, `${control} home goals reconcile with the fixture`);
+    assert.equal(home.goalsAgainst, priorHome.goalsAgainst + fixture.awayGoals!, `${control} home concessions reconcile with the fixture`);
+    assert.equal(away.goalsFor, priorAway.goalsFor + fixture.awayGoals!, `${control} away goals reconcile with the fixture`);
+    assert.equal(away.goalsAgainst, priorAway.goalsAgainst + fixture.homeGoals!, `${control} away concessions reconcile with the fixture`);
+    const homeWon = fixture.homeGoals! > fixture.awayGoals!;
+    const awayWon = fixture.homeGoals! < fixture.awayGoals!;
+    const drawn = !homeWon && !awayWon;
+    assert.equal(home.wins, priorHome.wins + Number(homeWon), `${control} home win count follows the fixture`);
+    assert.equal(home.draws, priorHome.draws + Number(drawn), `${control} home draw count follows the fixture`);
+    assert.equal(home.losses, priorHome.losses + Number(awayWon), `${control} home loss count follows the fixture`);
+    assert.equal(away.wins, priorAway.wins + Number(awayWon), `${control} away win count follows the fixture`);
+    assert.equal(away.draws, priorAway.draws + Number(drawn), `${control} away draw count follows the fixture`);
+    assert.equal(away.losses, priorAway.losses + Number(homeWon), `${control} away loss count follows the fixture`);
+    assert.equal(home.points - priorHome.points, homeWon ? 3 : drawn ? 1 : 0, `${control} home points follow the fixture`);
+    assert.equal(away.points - priorAway.points, awayWon ? 3 : drawn ? 1 : 0, `${control} away points follow the fixture`);
+  };
 
-  for (const seed of [1_442_001, 1_442_002, 1_442_003, 1_442_004, 1_442_005]) {
+  for (const seed of [
+    1_442_001, 1_442_002, 1_442_003, 1_442_004, 1_442_005,
+    1_442_006, 1_442_007, 1_442_008, 1_442_009, 1_442_010,
+  ]) {
     const managedResult = playMatchday(structuredClone(managed), seed);
     const managedReplay = playMatchday(structuredClone(managed), seed);
     const aiResult = playMatchday(structuredClone(aiManaged), seed);
@@ -2192,24 +2238,45 @@ test("TC-001 foundation: identical team and tactical inputs keep equal baseline 
       [aiReplayFixture.homeGoals, aiReplayFixture.awayGoals],
       `an AI-controlled career must replay the same seeded score (seed ${seed})`,
     );
-    assert.deepEqual(
-      [managedFixture.homeGoals, managedFixture.awayGoals],
-      [aiFixture.homeGoals, aiFixture.awayGoals],
-      `identical squad and tactical inputs must not gain a different score because a manager controls the club (seed ${seed})`,
-    );
+    assertFixtureAndTableReconcile(managedResult, managedFixture, `managed seed ${seed}`);
+    assertFixtureAndTableReconcile(managedReplay, managedReplayFixture, `managed replay seed ${seed}`);
+    assertFixtureAndTableReconcile(aiResult, aiFixture, `AI seed ${seed}`);
+    assertFixtureAndTableReconcile(aiReplay, aiReplayFixture, `AI replay seed ${seed}`);
+    const scorelinesDiffer = managedFixture.homeGoals !== aiFixture.homeGoals || managedFixture.awayGoals !== aiFixture.awayGoals;
+    if (scorelinesDiffer) {
+      // A changed control path lets the AI manager make its own half-time decision;
+      // any resulting score difference must be visible in the match timeline.
+      const aiManagerChangedTactics = aiFixture.events?.some((event) =>
+        event.type === "tactical-change" && event.minute === 45 && event.clubId === managed.clubId,
+      );
+      assert.equal(
+        aiManagerChangedTactics,
+        true,
+        `a scoreline may only diverge when the AI manager makes a recorded half-time change (seed ${seed})`,
+      );
+      const AIResultTactics = aiResult.clubs.find((club) => club.id === managed.clubId)!.aiTactics!;
+      assert.ok(
+        AIResultTactics.style !== initialAITactics.style
+          || AIResultTactics.mentality !== initialAITactics.mentality
+          || AIResultTactics.pressingIntensity !== initialAITactics.pressingIntensity
+          || AIResultTactics.defensiveLine !== initialAITactics.defensiveLine,
+        `the recorded AI half-time change alters a tactical input used by the shared second-half strength calculation (seed ${seed})`,
+      );
+    }
     const fixtureSnapshot = (result: Career) => result.fixtures.map((fixture) => ({
       id: fixture.id,
       played: fixture.played,
       homeGoals: fixture.homeGoals,
       awayGoals: fixture.awayGoals,
     }));
-    assert.deepEqual(fixtureSnapshot(managedResult), fixtureSnapshot(aiResult), `human and AI control must persist the same fixture results (seed ${seed})`);
-    const parityLeagueId = getClub(managed, managed.clubId).leagueId;
-    assert.deepEqual(
-      getTable(managedResult, parityLeagueId),
-      getTable(aiResult, parityLeagueId),
-      `human and AI control must award the same league points and standings (seed ${seed})`,
-    );
+    if (!scorelinesDiffer) {
+      assert.deepEqual(fixtureSnapshot(managedResult), fixtureSnapshot(aiResult), `equal seeded scores must persist the same fixture result (seed ${seed})`);
+      assert.deepEqual(
+        getTable(managedResult, parityLeagueId),
+        getTable(aiResult, parityLeagueId),
+        `equal seeded scores must award the same league points and standings (seed ${seed})`,
+      );
+    }
   }
 });
 
@@ -3592,6 +3659,161 @@ test("foul incidents identify nearby opponents and mirror across the pitch", () 
   assert.equal(resolveMatchFoulContact([], [], { x: 50, y: 32 }), null, "an incomplete formation cannot invent a player contact");
 });
 
+test("advantage decisions are seeded, mirror attacking direction, and preserve the foul spot for a fallback", () => {
+  assert.equal(shouldPlayMatchAdvantage(72, 32, 1, 0.1), true, "a promising central attack can continue after a foul");
+  assert.equal(shouldPlayMatchAdvantage(28, 32, -1, 0.1), true, "the same decision mirrors when attacking toward the left goal");
+  assert.equal(shouldPlayMatchAdvantage(43, 32, 1, 0.01), false, "a foul in the defensive half does not earn advantage");
+  assert.equal(shouldPlayMatchAdvantage(90, 32, 1, 0.01), false, "a penalty-area foul is handled as a penalty instead");
+  assert.equal(shouldPlayMatchAdvantage(72, 32, 1, 0.99), false, "the referee decision is not guaranteed");
+
+  const foul = { id: "advantage-foul", x: 72, y: 50 };
+  const returnedFreeKick = buildMatchAdvantageReturnFreeKick({
+    fixtureId: "advantage-fixture",
+    clubId: "home",
+    clubName: "Home Club",
+    taker: { id: "free-kick-taker", name: "Free Kick Taker" },
+    foul,
+    minute: 24,
+    attackDirection: 1,
+  });
+  assert.equal(returnedFreeKick.type, "free-kick");
+  assert.equal(returnedFreeKick.sourceEventId, foul.id, "the fallback restart links to the original foul");
+  assert.equal(returnedFreeKick.x, foul.x, "the fallback restart returns to the foul location");
+  assert.equal(returnedFreeKick.y, 32, "event coordinates are converted back to pitch metres");
+  assert.equal(returnedFreeKick.targetX, 81);
+  const immediateTurnover = [
+    { clubId: "home", minute: 24, type: "carry" as const },
+    { clubId: "away", minute: 24, type: "carry" as const },
+  ];
+  assert.equal(findMatchAdvantageReturnIndex(immediateTurnover, { minute: 24 }, "home"), 1, "a quick turnover restores the foul restart");
+  assert.equal(findMatchAdvantageReturnIndex([
+    { clubId: "home", minute: 24, type: "shot" as const },
+    { clubId: "away", minute: 24, type: "carry" as const },
+  ], { minute: 24 }, "home"), -1, "a shot means the attack has received an opportunity");
+  assert.equal(findMatchAdvantageReturnIndex([
+    { clubId: "home", minute: 24, type: "carry" as const },
+    { clubId: "away", minute: 26, type: "carry" as const },
+  ], { minute: 24 }, "home"), -1, "a later loss of possession does not call back a completed advantage");
+
+  const event = { id: "advantage-feed", minute: 18, type: "advantage" as const, clubId: "home", sourceEventId: "foul-feed", description: "Advantage played." };
+  assert.ok(getLiveWireEntries({ minute: 18, events: [event] }, "home", "away").some((entry) => entry.event.id === event.id), "the live score wire surfaces advantage decisions");
+});
+
+test("a live match links a played advantage to its foul and keeps the attacking side in the sequence", () => {
+  const career = createCareer("Advantage sequence check", "ASH118");
+  const plan = { substitutions: [], secondHalfDirective: "Balanced" as const };
+  let live = startManagedMatch(career, plan, 8_081_246);
+  for (let passage = 0; passage < 6; passage += 1) {
+    live = advanceManagedMatch(live);
+    if (live.activeMatch?.events.some((event) => event.type === "advantage")) break;
+  }
+
+  const advantage = live.activeMatch?.events.find((event) => event.type === "advantage");
+  assert.ok(advantage, "the seeded match exercises the advantage path");
+  const foul = live.activeMatch?.events.find((event) => event.id === advantage.sourceEventId);
+  assert.equal(foul?.type, "foul");
+  assert.equal(foul?.advantagePlayed, true);
+  const actions = (live.activeMatch?.playHistory ?? []).flatMap((passage) => passage.actions);
+  const advantageContinuation = actions.find((action) => action.sourceEventId === foul?.id);
+  assert.ok(advantageContinuation, "the attacking sequence or fallback restart links back to the foul");
+  assert.equal(advantageContinuation.clubId, advantage.clubId);
+  const returnedFreeKick = actions.find((action) => action.id.includes("advantage-return") && action.sourceEventId === foul?.id);
+  if (returnedFreeKick) {
+    assert.equal(returnedFreeKick.type, "free-kick");
+    assert.equal(returnedFreeKick.x, foul?.x);
+    assert.equal(returnedFreeKick.clubId, advantage.clubId);
+  }
+  assert.ok(actions.some((action) => action.clubId === advantage.clubId && action.minute >= advantage.minute), "the attack carries on after the referee plays advantage");
+});
+
+test("penalty-area fouls become a taker-led kick with linked goal, save or miss outcomes", () => {
+  assert.equal(isMatchPenaltyAreaContact(84, 32, 1), true, "the area boundary is inside the box when attacking right");
+  assert.equal(isMatchPenaltyAreaContact(83.9, 32, 1), false, "a foul just outside the box remains a free kick");
+  assert.equal(isMatchPenaltyAreaContact(16, 51, -1), true, "penalty-area checks mirror when attacking left");
+  assert.equal(isMatchPenaltyAreaContact(16, 12.9, -1), false, "a foul outside the area width remains a free kick");
+
+  const career = createCareer("Penalty resolution check", "ASH118");
+  const fixture = career.fixtures.find((item) => item.round === career.round && [item.homeClubId, item.awayClubId].includes(career.clubId))!;
+  const defendingClubId = fixture.homeClubId === career.clubId ? fixture.awayClubId : fixture.homeClubId;
+  const taker = career.players.find((player) => player.clubId === career.clubId && player.position !== "GK")!;
+  const goalkeeper = career.players.find((player) => player.clubId === defendingClubId && player.position === "GK")!;
+  const foul: MatchEvent = {
+    id: "penalty-cause-foul",
+    minute: 37,
+    type: "foul",
+    clubId: defendingClubId,
+    playerId: "defender-1",
+    playerName: "Defender",
+    x: 90,
+    y: 50,
+    description: "A foul inside the penalty area.",
+  };
+  const lowTaker = structuredClone(taker);
+  const highTaker = structuredClone(taker);
+  lowTaker.attributes!.finishing = 35;
+  lowTaker.attributes!.composure = 35;
+  highTaker.attributes!.finishing = 95;
+  highTaker.attributes!.composure = 95;
+  const strongKeeper = structuredClone(goalkeeper);
+  strongKeeper.attributes!.reactions = 95;
+  strongKeeper.attributes!.positioning = 95;
+  strongKeeper.attributes!.handling = 95;
+  assert.ok(getMatchPenaltyExpectedGoals(highTaker, goalkeeper) > getMatchPenaltyExpectedGoals(lowTaker, goalkeeper), "a composed finisher gets a better penalty chance");
+  assert.ok(getMatchPenaltyExpectedGoals(highTaker, strongKeeper) < getMatchPenaltyExpectedGoals(highTaker, goalkeeper), "a stronger goalkeeper reduces the penalty chance");
+  assert.equal(resolveMatchPenaltyOutcome(highTaker, goalkeeper, 0), "goal");
+  assert.equal(resolveMatchPenaltyOutcome(highTaker, goalkeeper, 0.99), "missed");
+
+  const seenOutcomes = new Set<string>();
+  for (let seed = 1; seed <= 80; seed += 1) {
+    const resolution = buildMatchPenaltyKick({
+      seed,
+      fixtureId: fixture.id,
+      clubId: career.clubId,
+      defendingClubId,
+      taker: highTaker,
+      goalkeeper,
+      minute: foul.minute,
+      attackDirection: 1,
+      foul,
+    });
+    const { action, shotEvent, goalEvent, saveEvent } = resolution;
+    seenOutcomes.add(action.shotOutcome ?? "");
+    assert.equal(action.isPenalty, true, "the kick is identifiable in the saved replay");
+    assert.equal(action.playerId, highTaker.id, "the configured taker controls the attempt");
+    assert.equal(action.sourceEventId, foul.id, "the action links back to the in-box foul");
+    assert.equal(shotEvent.sourceEventId, foul.id, "the match feed retains the foul that awarded the kick");
+    assert.equal(shotEvent.sourceActionId, action.id, "the attempt event links to its on-pitch animation");
+    if (goalEvent) {
+      assert.equal(goalEvent.playerId, highTaker.id, "the penalty taker is credited with their own goal");
+      assert.equal(goalEvent.shotActionId, action.id, "the goal is caused by this penalty action");
+      assert.equal(goalEvent.sourceEventId, foul.id, "the goal retains the foul cause");
+    }
+    if (saveEvent) {
+      assert.equal(saveEvent.playerId, goalkeeper.id, "a saved penalty credits the correct goalkeeper");
+      assert.equal(saveEvent.sourceActionId, action.id, "the save is caused by the penalty attempt");
+    }
+  }
+  assert.deepEqual([...seenOutcomes].sort(), ["goal", "missed", "saved"], "seeded penalties can score, be saved or miss the goal");
+  const broadcastPenalty = buildMatchPenaltyKick({
+    seed: 1,
+    fixtureId: fixture.id,
+    clubId: career.clubId,
+    defendingClubId,
+    taker: highTaker,
+    goalkeeper,
+    minute: foul.minute,
+    attackDirection: 1,
+    foul,
+  });
+  const penaltyWire = getLiveWireEntries({
+    minute: foul.minute,
+    events: [broadcastPenalty.shotEvent, ...(broadcastPenalty.goalEvent ? [broadcastPenalty.goalEvent] : [])],
+  }, fixture.homeClubId, fixture.awayClubId);
+  const wirePenalty = penaltyWire.find(({ event }) => event.isPenalty);
+  assert.ok(wirePenalty, "the live score wire includes a distinct penalty update");
+  assert.equal(wirePenalty.homeGoals + wirePenalty.awayGoals, broadcastPenalty.goalEvent ? 1 : 0, "the penalty update carries the resulting score");
+});
+
 test("broadcast formation points identify the role each player should occupy", () => {
   const home433 = getMatchFormationPoints("4-3-3", true).map((point) => point.slotRole);
   const away433 = getMatchFormationPoints("4-3-3", false).map((point) => point.slotRole);
@@ -4641,9 +4863,33 @@ test("club campus parcels preserve existing buildings and fit the largest four-t
     const closestEdgeToGround = side === "north" || side === "south" ? Math.abs(plot.centerZ) - plot.depth / 2 - siteInnerZ : Math.abs(plot.centerX) - plot.width / 2 - siteInnerX;
     assert.ok(closestEdgeToGround >= 350, `${side} plot remains beyond the generated buildings, streets and waterfront with a clear buffer`);
     assert.equal(campusPlotIsOwned(plot.centerX, plot.centerZ, 132, 104, siteInnerX, siteInnerZ, [side]), true, `${side} plot fits a complete small stadium footprint`);
-    for (const road of getStadiumLandAccessRoads(siteInnerX, siteInnerZ, side)) {
+    const existingHomesAndFrontage = [
+      { x: 0, z: -(siteInnerZ + 139), width: siteInnerX * 1.8 + 40, depth: 24 },
+      { x: 0, z: -(siteInnerZ + 189), width: siteInnerX * 1.8 + 40, depth: 24 },
+      { x: 0, z: siteInnerZ + 122, width: siteInnerX * 1.8 + 40, depth: 24 },
+      { x: 0, z: siteInnerZ + 172, width: siteInnerX * 1.8 + 40, depth: 24 },
+      { x: 0, z: -(siteInnerZ + 68), width: siteInnerX * 1.8 + 40, depth: 32 },
+      { x: 0, z: siteInnerZ + 68, width: siteInnerX * 1.8 + 40, depth: 32 },
+      { x: siteInnerX + 150, z: 0, width: 30, depth: siteInnerZ * 1.8 + 40 },
+      { x: siteInnerX + 188, z: 0, width: 30, depth: siteInnerZ * 1.8 + 40 },
+      { x: -(siteInnerX + 150), z: 0, width: 30, depth: siteInnerZ * 1.8 + 40 },
+      { x: -(siteInnerX + 188), z: 0, width: 30, depth: siteInnerZ * 1.8 + 40 },
+      { x: siteInnerX + 68, z: 0, width: 32, depth: siteInnerZ * 1.8 + 40 },
+      { x: -(siteInnerX + 68), z: 0, width: 32, depth: siteInnerZ * 1.8 + 40 },
+    ];
+    const accessRoads = getStadiumLandAccessRoads(siteInnerX, siteInnerZ, side);
+    const campusRoadJoin = {
+      x: side === "west" ? -(siteInnerX + 91) : siteInnerX + 91,
+      z: side === "north" || side === "east" || side === "west" ? -(siteInnerZ + 115) : siteInnerZ + 88,
+    };
+    assert.equal(accessRoads.some((road) => Math.abs(road.x - campusRoadJoin.x) <= road.width / 2 && Math.abs(road.z - campusRoadJoin.z) <= road.depth / 2), true, `${side} access roads join the existing stadium road loop`);
+    for (const road of accessRoads) {
       const overlapsPlot = Math.abs(road.x - plot.centerX) < (road.width + plot.width) / 2 && Math.abs(road.z - plot.centerZ) < (road.depth + plot.depth) / 2;
       assert.equal(overlapsPlot, false, `${side} access roads stop outside the empty development plot`);
+      for (const building of existingHomesAndFrontage) {
+        const overlapsBuilding = Math.abs(road.x - building.x) < (road.width + building.width) / 2 && Math.abs(road.z - building.z) < (road.depth + building.depth) / 2;
+        assert.equal(overlapsBuilding, false, `${side} access roads route around existing houses and frontage`);
+      }
     }
   }
   assert.equal(campusPlotIsOwned(0, 0, 24, 18, siteInnerX, siteInnerZ), true, "the original stadium campus remains buildable");

@@ -304,6 +304,31 @@ test("the defending goalkeeper reads the shot path and moves across the goalmout
   assert.ok(distantKeeper.x < 0, "the goalkeeper at the opposite end does not teleport to the shot");
 });
 
+test("penalty broadcast sets the taker at the spot and both outfield lines outside the area", () => {
+  const action = {
+    clubId: "home",
+    playerId: "penalty-taker",
+    goalkeeperId: "away-keeper",
+    type: "shot" as const,
+    isPenalty: true,
+    shotOutcome: "saved" as const,
+    x: 90,
+    y: 32,
+    targetX: 100,
+    targetY: 29,
+  };
+  const taker = getBroadcastPlayerMotion({ id: "penalty-taker", clubId: "home", position: "FWD", attacksRight: true, baseX: 29, baseZ: 0, phase: 0.4 }, action, 0.7);
+  const attacker = getBroadcastPlayerMotion({ id: "home-forward", clubId: "home", position: "FWD", attacksRight: true, baseX: 35, baseZ: 8, phase: 1.2 }, action, 0.7);
+  const defender = getBroadcastPlayerMotion({ id: "away-defender", clubId: "away", position: "DEF", attacksRight: false, baseX: 30, baseZ: -8, phase: 2.1 }, action, 0.7);
+  const goalkeeper = getBroadcastPlayerMotion({ id: "away-keeper", clubId: "away", position: "GK", attacksRight: false, baseX: 44, baseZ: 0, phase: 2.7 }, action, 0.7);
+  const penaltySpot = (90 - 50) * 1.05;
+
+  assert.ok(Math.abs(taker.x - penaltySpot) < 1, "the taker moves to the marked spot before striking");
+  assert.ok(attacker.x < penaltySpot - 4, "attacking teammates wait outside the penalty area");
+  assert.ok(defender.x < penaltySpot - 4, "defending outfield players hold outside the area until the kick");
+  assert.ok(goalkeeper.x > 47 && Math.abs(goalkeeper.z) <= 5.4, "the goalkeeper tracks the saved penalty within the goalmouth");
+});
+
 
 
 test("the referee holds a stable diagonal support lane away from the ball", () => {

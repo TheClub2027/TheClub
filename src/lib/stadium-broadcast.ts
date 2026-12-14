@@ -85,6 +85,7 @@ export type BroadcastActionMotion = {
   targetPlayerId?: string;
   goalkeeperId?: string;
   shotOutcome?: "goal" | "saved" | "rebound" | "deflected" | "missed";
+  isPenalty?: boolean;
   reboundPlayerId?: string;
   reboundX?: number;
   reboundY?: number;
@@ -221,7 +222,7 @@ export function getBroadcastPlayerMotion(
   const recovery = clamp(settle, 0, 1);
   const direction = player.attacksRight ? 1 : -1;
   const hasBall = player.clubId === action.clubId;
-  const isRestart = action.type === "corner" || action.type === "throw-in" || action.type === "free-kick" || action.type === "goal-kick";
+  const isRestart = action.isPenalty === true || action.type === "corner" || action.type === "throw-in" || action.type === "free-kick" || action.type === "goal-kick";
   const attackDirection = hasBall ? direction : -direction;
   const width = clamp(player.attackingWidth ?? 50, 0, 100);
   const compactness = clamp(player.defensiveCompactness ?? 55, 0, 100) / 100;
@@ -284,6 +285,14 @@ export function getBroadcastPlayerMotion(
     const looseBall = worldPoint(action.reboundX, action.reboundY);
     const reaction = smoothstep(progress, 0.04, 0.84);
     return { x: base.x + (looseBall.x - base.x) * reaction, z: base.z + (looseBall.z - base.z) * reaction };
+  }
+
+  if (action.isPenalty) {
+    const setPosition = smoothstep(progress, 0.05, 0.76);
+    const target = player.id === action.playerId
+      ? source
+      : { x: source.x - attackDirection * 6.2, z: clamp(base.z * 0.78, -18, 18) };
+    return { x: base.x + (target.x - base.x) * setPosition, z: base.z + (target.z - base.z) * setPosition };
   }
 
   // Keep the opening shape legal until the ball is actually played. Applying

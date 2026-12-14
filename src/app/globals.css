@@ -2735,6 +2735,8 @@ a { color: inherit; }
 .match-event-button:focus-visible { outline: 2px solid #d3e586; outline-offset: -2px; }
 .match-event-button > time { color: #a8b681; font: 10px var(--mono); text-align: right; }
 .match-event-marker { z-index: 1; display: grid; place-items: center; width: 20px; height: 20px; border: 1px solid #4a5c47; border-radius: 50%; color: #d9e993; background: #202d23; font: 10px var(--mono); }
+.event-penalty .match-event-marker { width: 27px; border-color: #b99a35; border-radius: 5px; color: #101a14; background: #e7c452; font-size: 8px; font-weight: 800; }
+.event-advantage .match-event-marker { border-color: #4e9670; color: #eaffcf; background: #236b50; font-size: 10px; font-weight: 800; }
 .event-goal .match-event-marker { border-color: #6c7d3e; color: #eeffae; background: #3c4e2b; }
 .event-injury .match-event-marker { border-color: #85574a; color: #ffc0a8; background: #51352f; font-weight: 800; }
 .event-yellow-card .match-event-marker { width: 12px; height: 17px; margin-left: 4px; border: 0; border-radius: 2px; color: transparent; background: #e3bd52; }
@@ -2815,6 +2817,7 @@ a { color: inherit; }
 .live-event-mark.event-red-card { border-radius: 3px; background: #ec6358; }
 .live-event-mark.event-injury { color: #ffe2d7; background: #75483a; }
 .live-event-mark.event-substitution { color: #d5e3ba; background: #3d6550; }
+.live-event-mark.event-advantage { color: #eaffcf; background: #236b50; font-size: 8px; }
 .live-event-mark.event-half-time, .live-event-mark.event-full-time { width: 22px; border-radius: 4px; color: #cbd7c4; background: #344237; }
 .live-match-timeline li > div { display: grid; gap: 4px; min-width: 0; }
 .live-match-timeline li > div strong { color: #dce4d7; font-size: 10px; font-weight: 550; line-height: 1.4; }
@@ -4513,6 +4516,7 @@ a { color: inherit; }
 .live-event-mark.event-pass { color: #c8e7ce; background: #365d48; }
 .live-event-mark.event-carry { color: #e2edb6; background: #555d32; }
 .live-event-mark.event-shot { color: #fff0b5; background: #735d2c; }
+.live-event-mark.event-penalty { width: 26px; border-radius: 4px; color: #111a10; background: #e7c452; font-size: 7px; }
 .live-event-mark.event-save { color: #d3fff1; background: #246b5a; }
 .live-event-mark.event-shout { color: #d4ddaa; background: #3f4c31; }
 @media (max-width: 850px) {
@@ -15392,6 +15396,7 @@ body { background: #07111e; }
   background: linear-gradient(105deg, #142b34, #111e2a 72%);
 }
 .livewire-featured.livewire-goal { border-left-color: #7bc58a; background: linear-gradient(100deg, #1b352d, #121f29 75%); }
+.livewire-featured.livewire-advantage { border-left-color: #59ad7d; background: linear-gradient(100deg, #18372d, #121f29 75%); }
 .livewire-featured.livewire-red-card { border-left-color: #dc6d67; }
 .livewire-featured.livewire-yellow-card { border-left-color: #e0bc50; }
 .livewire-featured .livewire-status { grid-column: 1; grid-row: 1; color: #d8bd67 !important; font: 600 8px/1.2 var(--mono) !important; letter-spacing: .07em; }
@@ -18114,6 +18119,8 @@ body { background: #07111e; }
 .stadium-layout-rich .stand-editor-settings > label { display: grid !important; gap: 6px !important; min-width: 0 !important; color: #e0e8eb !important; font-size: 12px !important; font-weight: 600 !important; line-height: 1.35 !important; }
 .stadium-layout-rich .stand-editor-settings > label :is(.field-select, .field-input) { width: 100% !important; min-width: 0 !important; min-height: 40px !important; box-sizing: border-box !important; font-size: 13px !important; }
 .stadium-layout-rich .stand-editor-settings > label small { color: #aab9c2 !important; font: 10px/1.4 var(--mono) !important; }
+.stadium-layout-rich .stand-editor-settings > .stand-seat-colour-setting > span { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.stadium-layout-rich .stand-seat-colour-setting i { display: inline-block; flex: 0 0 22px; width: 22px; height: 22px; border: 2px solid #e6edf0; border-radius: 6px; box-shadow: 0 0 0 1px #0c1824, 0 2px 5px #0008; }
 .stadium-layout-rich .stand-editor-settings .stand-suites-control { display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 10px !important; min-width: 0 !important; padding: 10px !important; border: 1px solid #31485b !important; border-radius: 8px !important; color: #e0e8eb !important; background: #132333 !important; font-size: 12px !important; }
 .stadium-layout-rich .stand-editor-settings .stand-suites-control > span { min-width: 0 !important; line-height: 1.35 !important; }
 .stadium-layout-rich .stand-editor-settings .stand-suites-control small { display: block !important; margin-top: 3px !important; color: #aab9c2 !important; font-size: 10px !important; }
