@@ -23,8 +23,8 @@ type ViewPreset = "Aerial" | "Campus" | "Broadcast" | "Pitch" | "Matchday";
 
 const CAMERA: Record<ViewPreset, [number, number, number]> = {
   Aerial: [148, 166, 148],
-  // Keep the campus view close enough for streets, homes, hotels and stand names to read at normal page size.
-  Campus: [185, 200, 185],
+  // Keep the district visible while bringing the stadium close enough to inspect on laptop and phone screens.
+  Campus: [120, 140, 120],
   Broadcast: [190, 135, 190],
   Pitch: [140, 65, 140],
   // The broadcast frame is calculated from the saved stadium dimensions below.
