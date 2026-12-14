@@ -614,27 +614,27 @@ function labelTexture(text: string, background: string, foreground = "#eef0d8") 
 
 function standPlaqueTexture(name: string, detail: string, primary: string, accent: string) {
   const canvas = document.createElement("canvas");
-  canvas.width = 1280;
-  canvas.height = 240;
+  canvas.width = 3072;
+  canvas.height = 160;
   const context = canvas.getContext("2d");
   if (context) {
     context.fillStyle = "#0b1820";
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.fillStyle = primary;
-    context.fillRect(0, 0, 28, canvas.height);
-    context.fillRect(canvas.width - 28, 0, 28, canvas.height);
+    context.fillRect(0, 0, 30, canvas.height);
+    context.fillRect(canvas.width - 30, 0, 30, canvas.height);
     context.fillStyle = accent;
-    context.fillRect(28, 0, canvas.width - 56, 8);
-    context.fillRect(28, canvas.height - 8, canvas.width - 56, 8);
+    context.fillRect(30, 0, canvas.width - 60, 7);
+    context.fillRect(30, canvas.height - 7, canvas.width - 60, 7);
     context.textAlign = "center";
     context.textBaseline = "middle";
-    const titleSize = Math.max(44, Math.min(84, 860 / Math.max(8, name.length * 0.62)));
-    context.font = `700 ${titleSize}px Arial, sans-serif`;
+    const titleSize = Math.max(54, Math.min(88, 2460 / Math.max(8, name.length * 0.63)));
+    context.font = `800 ${titleSize}px Arial, sans-serif`;
     context.fillStyle = "#f6f4e9";
-    context.fillText(name.toUpperCase(), canvas.width / 2, 89, canvas.width - 100);
-    context.font = "700 28px Arial, sans-serif";
+    context.fillText(name.toUpperCase(), canvas.width / 2, 57, canvas.width - 120);
+    context.font = "700 26px Arial, sans-serif";
     context.fillStyle = accent;
-    context.fillText(detail.toUpperCase(), canvas.width / 2, 178, canvas.width - 100);
+    context.fillText(detail.toUpperCase(), canvas.width / 2, 124, canvas.width - 120);
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -645,26 +645,26 @@ function standPlaqueTexture(name: string, detail: string, primary: string, accen
 function standFasciaTexture(name: string, detail: string, primary: string, accent: string) {
   const canvas = document.createElement("canvas");
   canvas.width = 2048;
-  canvas.height = 128;
+  canvas.height = 160;
   const context = canvas.getContext("2d");
   if (context) {
     context.fillStyle = "#0b1820";
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.fillStyle = primary;
-    context.fillRect(0, 0, 18, canvas.height);
-    context.fillRect(canvas.width - 18, 0, 18, canvas.height);
+    context.fillRect(0, 0, 20, canvas.height);
+    context.fillRect(canvas.width - 20, 0, 20, canvas.height);
     context.fillStyle = accent;
-    context.fillRect(18, 0, canvas.width - 36, 5);
-    context.fillRect(18, canvas.height - 5, canvas.width - 36, 5);
+    context.fillRect(20, 0, canvas.width - 40, 6);
+    context.fillRect(20, canvas.height - 6, canvas.width - 40, 6);
     context.textAlign = "center";
     context.textBaseline = "middle";
-    const titleSize = Math.max(36, Math.min(56, 1580 / Math.max(12, name.length * 0.64)));
+    const titleSize = Math.max(48, Math.min(78, 1880 / Math.max(12, name.length * 0.64)));
     context.font = `800 ${titleSize}px Arial, sans-serif`;
     context.fillStyle = "#fff8e6";
-    context.fillText(name.toUpperCase(), canvas.width / 2, 48, canvas.width - 88);
-    context.font = "700 18px Arial, sans-serif";
+    context.fillText(name.toUpperCase(), canvas.width / 2, 59, canvas.width - 96);
+    context.font = "700 22px Arial, sans-serif";
     context.fillStyle = accent;
-    context.fillText(detail.toUpperCase(), canvas.width / 2, 99, canvas.width - 88);
+    context.fillText(detail.toUpperCase(), canvas.width / 2, 124, canvas.width - 96);
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -1763,29 +1763,35 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         namePlaque.rotation.y = side === "east" ? -Math.PI / 2 : Math.PI / 2;
         group.add(namePlaque);
       }
-      const exteriorSignWidth = Math.min(span * 0.76, 78);
+      const exteriorSignWidth = Math.min(span * 0.82, 88);
       const exteriorSignY = Math.max(7.2, Math.min(12, facadeHeight - 1.5));
       if (longSide) {
         addBox(exteriorSignWidth + 2.8, 4.7, 0.96, 0, exteriorSignY, sign * (facadeRadius + 2.5), "#0b1820", scene, 0.34);
         addBox(exteriorSignWidth + 2.1, 0.24, 1.02, 0, exteriorSignY + 2.25, sign * (facadeRadius + 2.55), club.colors[1], scene, 0.34);
-        addLabel(standName.toUpperCase(), 0, exteriorSignY, sign * (facadeRadius + 3.02), exteriorSignWidth, 3.85, club.colors[0], faceRotation);
+        const exteriorPlaque = new THREE.Mesh(new THREE.PlaneGeometry(exteriorSignWidth, 3.85), new THREE.MeshBasicMaterial({ map: standPlaqueTexture(standName, plaqueNote, club.colors[0], club.colors[1]), side: THREE.DoubleSide, toneMapped: false }));
+        exteriorPlaque.position.set(0, exteriorSignY, sign * (facadeRadius + 3.02));
+        exteriorPlaque.rotation.y = faceRotation;
+        scene.add(exteriorPlaque);
       } else {
         addBox(0.96, 4.7, exteriorSignWidth + 2.8, sign * (facadeRadius + 2.5), exteriorSignY, 0, "#0b1820", scene, 0.34);
         addBox(1.02, 0.24, exteriorSignWidth + 2.1, sign * (facadeRadius + 2.55), exteriorSignY + 2.25, 0, club.colors[1], scene, 0.34);
-        addLabel(standName.toUpperCase(), sign * (facadeRadius + 3.02), exteriorSignY, 0, exteriorSignWidth, 3.85, club.colors[0], faceRotation);
+        const exteriorPlaque = new THREE.Mesh(new THREE.PlaneGeometry(exteriorSignWidth, 3.85), new THREE.MeshBasicMaterial({ map: standPlaqueTexture(standName, plaqueNote, club.colors[0], club.colors[1]), side: THREE.DoubleSide, toneMapped: false }));
+        exteriorPlaque.position.set(sign * (facadeRadius + 3.02), exteriorSignY, 0);
+        exteriorPlaque.rotation.y = faceRotation;
+        scene.add(exteriorPlaque);
       }
       // Put the name on a pitch-facing fascia as well as the exterior plaque.
       // This keeps the stand identity visible in aerial and broadcast views,
       // where a label printed only on the outside wall disappears from view.
-      const fasciaNameWidth = Math.min(span * 0.54, 58);
+      const fasciaNameWidth = Math.min(span * 0.67, 74);
       const fasciaNameY = Math.max(8.2, Math.min(topY - 1.25, topY - 0.6));
       const fasciaNameRadial = startRadius - 0.9;
       const fasciaNameX = longSide ? 0 : sign * fasciaNameRadial;
       const fasciaNameZ = longSide ? sign * fasciaNameRadial : 0;
-      if (longSide) addBox(fasciaNameWidth + 1.8, 3.6, 0.82, fasciaNameX, fasciaNameY, fasciaNameZ, "#0b1820", group, 0.36);
-      else addBox(0.82, 3.6, fasciaNameWidth + 1.8, fasciaNameX, fasciaNameY, fasciaNameZ, "#0b1820", group, 0.36);
+      if (longSide) addBox(fasciaNameWidth + 2, 4.9, 0.92, fasciaNameX, fasciaNameY, fasciaNameZ, "#0b1820", group, 0.36);
+      else addBox(0.92, 4.9, fasciaNameWidth + 2, fasciaNameX, fasciaNameY, fasciaNameZ, "#0b1820", group, 0.36);
       const fasciaName = new THREE.Mesh(
-        new THREE.PlaneGeometry(fasciaNameWidth, 3.2),
+        new THREE.PlaneGeometry(fasciaNameWidth, 4.4),
         new THREE.MeshBasicMaterial({ map: standFasciaTexture(standName, plaqueNote, club.colors[0], club.colors[1]), side: THREE.DoubleSide, toneMapped: false }),
       );
       fasciaName.position.set(
