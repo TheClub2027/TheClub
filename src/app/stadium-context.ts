@@ -344,18 +344,19 @@ export function addStadiumContext(
         if (index % 2 === 0) addTree(x + houseWidth * 0.72, z + houseDepth * 0.55, 0.62 + (index % 3) * 0.06);
       }
     };
-    const mainCount = greenSetting ? 5 : 8;
+    const parklandVillage = setting === "Parkland" && detail(27) % 3 === 0;
+    const mainCount = greenSetting ? parklandVillage ? 9 : 6 : 8;
     housesOn("north", mainCount);
-    housesOn("south", greenSetting ? 4 : 7);
-    housesOn("east", greenSetting ? 2 : compactTown ? 5 : 4);
-    housesOn("west", greenSetting ? 2 : compactTown ? 5 : 4);
+    housesOn("south", greenSetting ? parklandVillage ? 8 : 5 : 7);
+    housesOn("east", greenSetting ? parklandVillage ? 4 : 3 : compactTown ? 5 : 4);
+    housesOn("west", greenSetting ? parklandVillage ? 4 : 3 : compactTown ? 5 : 4);
     if (greenSetting) {
-      // Parkland means a village edge rather than an empty field. Keep the
-      // housing loose, with another small row of homes beyond the local lane.
-      housesOn("north", 4, 1);
-      housesOn("south", 4, 1);
-      housesOn("east", 2, 1);
-      housesOn("west", 2, 1);
+      // Parkland still has a village edge; some sites sit beside a larger
+      // residential pocket, while hillside grounds keep a lighter footprint.
+      housesOn("north", parklandVillage ? 7 : 4, 1);
+      housesOn("south", parklandVillage ? 6 : 4, 1);
+      housesOn("east", parklandVillage ? 4 : 2, 1);
+      housesOn("west", parklandVillage ? 4 : 2, 1);
     } else {
       housesOn("north", compactTown ? 7 : 6, 1);
       housesOn("south", compactTown ? 6 : 5, 1);
@@ -578,12 +579,19 @@ export function addStadiumContext(
   }
 
   if (setting === "Parkland" || setting === "Hillside green") {
-    for (let tree = 0; tree < 28; tree += 1) {
-      const x = west + (tree % 7) * 34;
-      const z = north - 28 - Math.floor(tree / 7) * 28;
-      const clearWest = acquired.has("west") && x < -siteInnerX - 80;
-      const clearNorth = acquired.has("north") && z < -siteInnerZ - 75;
-      if (!clearWest && !clearNorth) addTree(x, z, 0.95 + (detail(tree) % 4) * 0.13);
+    // A parkland site is a green belt around a settlement, not an empty plane.
+    // Run varied tree groups around the ground while leaving acquired parcels
+    // clear for future club projects.
+    for (let tree = 0; tree < 40; tree += 1) {
+      const angle = (tree / 40) * Math.PI * 2;
+      const radiusX = siteInnerX + 62 + (detail(tree + 40) % 5) * 9;
+      const radiusZ = siteInnerZ + 56 + (detail(tree + 45) % 5) * 8;
+      const x = Math.cos(angle) * radiusX;
+      const z = Math.sin(angle) * radiusZ;
+      const blockedSide: StadiumLandSide = Math.abs(x) > Math.abs(z)
+        ? x < 0 ? "west" : "east"
+        : z < 0 ? "north" : "south";
+      if (!acquired.has(blockedSide)) addTree(x, z, 0.9 + (detail(tree) % 5) * 0.12);
     }
     if (setting === "Hillside green") for (let hill = 0; hill < 5; hill += 1) {
       const mound = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), material(hill % 2 ? "#617b53" : "#526f4b", 0.98, 0));
@@ -596,6 +604,13 @@ export function addStadiumContext(
     if (!acquired.has("east") && (majorTown || (establishedTown && detail(22) % 3 === 0))) {
       createLandmark(east + 42, north - 38, 24, 19, majorTown ? 8 : 4, `${club.city} Country Hotel`, true);
     }
+    // A village-side pub gives smaller parkland clubs a useful local landmark;
+    // its name and position vary with the club's own town and ground.
+    if (setting === "Parkland" && !acquired.has("south") && detail(31) % 3 !== 0) {
+      const innX = siteInnerX * (detail(32) % 2 ? 0.46 : -0.46);
+      const innZ = southRoadZ + 15;
+      createLandmark(innX, innZ, 25, 18, 1, `${club.city} Matchday Inn`, false);
+    }
     box(siteInnerX * 1.65, 0.14, 7, 0, -0.08, north + 28, "#b6b29d", 0.96);
     return;
   }
@@ -607,6 +622,11 @@ export function addStadiumContext(
     }
     if (!acquired.has("east")) createLandmark(east + 38, north - 26, 30, 24, hotelFloors(5, 9, 16), `${club.city} Grand Hotel`, true);
     if (!acquired.has("west")) createLandmark(west - 35, north - 36, 24, 20, majorTown ? 11 : 5, `${club.city} Exchange`, false);
+    // Larger clubs sit inside a proper skyline: give their market-street
+    // grounds a locally named tower above the two-to-four-storey shop rows.
+    if (majorTown && !acquired.has("west")) {
+      createLandmark(west - 86, north - 18, 38, 28, 20 + detail(29) % 5, `${club.city} Exchange Tower`, true);
+    }
     box(siteInnerX * 2.05, 0.16, 8, 0, -0.08, north + 19, "#444a45", 0.98);
     return;
   }
