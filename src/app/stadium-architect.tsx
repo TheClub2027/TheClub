@@ -142,10 +142,26 @@ function createNewGroundDraft(stadium: Stadium, clubColor: string, clubId: strin
   }, clubColor, clubId);
 }
 
-function NewStadiumSitePreview({ site, onSelectSite, onDesignStand }: { site: StadiumLandSide | null; onSelectSite: (side: StadiumLandSide) => void; onDesignStand: (side: StandSide) => void }) {
+function NewStadiumSitePreview({ site, draft, selectedStand, onSelectSite, onDesignStand }: { site: StadiumLandSide | null; draft: Draft; selectedStand: StandSide | null; onSelectSite: (side: StadiumLandSide) => void; onDesignStand: (side: StandSide) => void }) {
+  const proposedStands: { side: StandSide; label: string; x: number; y: number; width: number; height: number; rotate?: number }[] = [
+    { side: "north", label: draft.standNames.north, x: 460, y: 145 - (14 + draft.standTiers.north * 7.5) / 2 + 3, width: 260, height: 14 + draft.standTiers.north * 7.5 },
+    { side: "south", label: draft.standNames.south, x: 460, y: 285 + (14 + draft.standTiers.south * 7.5) / 2 + 3, width: 260, height: 14 + draft.standTiers.south * 7.5 },
+    { side: "west", label: draft.standNames.west, x: 350 - (14 + draft.standTiers.west * 7.5) / 2, y: 215, width: 14 + draft.standTiers.west * 7.5, height: 140, rotate: -90 },
+    { side: "east", label: draft.standNames.east, x: 570 + (14 + draft.standTiers.east * 7.5) / 2, y: 215, width: 14 + draft.standTiers.east * 7.5, height: 140, rotate: 90 },
+  ];
+  const standRect = (side: StandSide) => {
+    const tierDepth = 14 + draft.standTiers[side] * 7.5;
+    if (side === "north") return { x: 330, y: 145 - tierDepth, width: 260, height: tierDepth };
+    if (side === "south") return { x: 330, y: 285, width: 260, height: tierDepth };
+    if (side === "west") return { x: 350 - tierDepth, y: 145, width: tierDepth, height: 140 };
+    return { x: 570, y: 145, width: tierDepth, height: 140 };
+  };
+  const standKeys = (event: React.KeyboardEvent<SVGGElement>, side: StandSide) => {
+    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onDesignStand(side); }
+  };
   return <div className="new-stadium-site-preview">
-    <div className="new-stadium-site-caption"><span>EMPTY DEVELOPMENT SITE</span><strong>{site ? `${site.toUpperCase()} PLOT · READY FOR DESIGN` : "Choose vacant land to begin"}</strong><small>A full-size blank plot beyond the existing homes, buildings, roads and waterfront. Selecting it leaves the current neighborhood and ground in place.</small></div>
-    <svg viewBox="0 0 920 430" role="img" aria-label="Empty stadium development land, with roads kept outside the vacant plot">
+    <div className="new-stadium-site-caption"><span>{site ? "NEW GROUND · SITE PLAN" : "EMPTY DEVELOPMENT SITE"}</span><strong>{site ? `${site.toUpperCase()} PLOT · ${draft.name}` : "Choose vacant land to begin"}</strong><small>{site ? "The plot was empty before this plan. Select a stand on the drawing to change its design; existing homes, buildings and roads remain in place." : "A full-size blank plot beyond the existing homes, buildings, roads and waterfront. Selecting it leaves the current neighborhood and ground in place."}</small></div>
+    <svg viewBox="0 0 920 430" role="group" aria-label={site ? `Proposed ${draft.name} stadium plan on vacant ${site} land` : "Empty stadium development land, with roads kept outside the vacant plot"}>
       <defs>
         <pattern id="new-site-grass" width="34" height="28" patternUnits="userSpaceOnUse">
           <path d="M5 23l2-5m8 8 1-4m9 0 2-6m5 9 1-4" fill="none" stroke="#c0ce91" strokeOpacity=".13" strokeWidth="1.4" />
@@ -159,6 +175,32 @@ function NewStadiumSitePreview({ site, onSelectSite, onDesignStand }: { site: St
       <path d="M60 82H860V348H60Z" fill="url(#new-site-ground)" stroke="#d7cfaa" strokeWidth="2" strokeDasharray="10 7" />
       <path d="M60 82H860V348H60Z" fill="url(#new-site-grass)" />
       <path d="M72 94H848V336H72Z" fill="none" stroke="#d9d8b5" strokeOpacity=".2" strokeWidth="1" />
+      {site && <g className="new-site-stadium-plan" aria-label="Proposed stadium layout on vacant land">
+        <rect x="319" y="134" width="282" height="162" rx="5" fill="#26352c" stroke="#b4a879" strokeWidth="2" />
+        {proposedStands.map(({ side, label, rotate, x: labelX, y: labelY }) => {
+          const rect = standRect(side);
+          const tiers = Math.max(1, Math.min(4, draft.standTiers[side]));
+          const selected = selectedStand === side;
+          const seatColor = draft.standSeatColors[side];
+          return <g key={side} className={selected ? "new-site-stand is-selected" : "new-site-stand"} role="button" tabIndex={0} aria-label={`Design ${label}, ${tiers} tier${tiers === 1 ? "" : "s"}`} onClick={() => onDesignStand(side)} onKeyDown={(event) => standKeys(event, side)}>
+            <title>{label} · {tiers} tier{tiers === 1 ? "" : "s"} · Select to edit this stand</title>
+            <rect x={rect.x} y={rect.y} width={rect.width} height={rect.height} rx="3" fill="#46575b" stroke={selected ? "#f3d779" : "#a9b6aa"} strokeWidth={selected ? "3" : "1.6"} />
+            {Array.from({ length: tiers }, (_, tier) => {
+              const inset = 3 + tier * 3.2;
+              return <rect key={tier} x={rect.x + inset} y={rect.y + inset} width={Math.max(5, rect.width - inset * 2)} height={Math.max(4, rect.height - inset * 2)} rx="1.5" fill={seatColor} opacity={0.78 - tier * 0.08} stroke="#e6e0cc" strokeOpacity=".32" strokeWidth=".6" />;
+            })}
+            <path d={side === "north" ? `M${rect.x + 5} ${rect.y + 3}H${rect.x + rect.width - 5}` : side === "south" ? `M${rect.x + 5} ${rect.y + rect.height - 3}H${rect.x + rect.width - 5}` : side === "west" ? `M${rect.x + 3} ${rect.y + 5}V${rect.y + rect.height - 5}` : `M${rect.x + rect.width - 3} ${rect.y + 5}V${rect.y + rect.height - 5}`} fill="none" stroke="#d4d7c8" strokeWidth="2" strokeOpacity=".78" />
+            <text x={labelX} y={labelY} transform={rotate ? `rotate(${rotate} ${labelX} ${labelY})` : undefined} textAnchor="middle" fill="#fff8df" stroke="#202b28" strokeWidth="3" paintOrder="stroke" fontSize="8" fontWeight="700" letterSpacing=".45">{label.length > 22 ? `${label.slice(0, 20)}…` : label}</text>
+          </g>;
+        })}
+        <rect x="350" y="145" width="220" height="140" fill="#238149" stroke="#edf2df" strokeWidth="2" />
+        <path d="M350 215H570M460 145V285" stroke="#eaf2df" strokeOpacity=".82" strokeWidth="1.6" />
+        <circle cx="460" cy="215" r="22" fill="none" stroke="#eaf2df" strokeOpacity=".85" strokeWidth="1.5" />
+        <circle cx="460" cy="215" r="2" fill="#eef3dc" />
+        <path d="M350 179H375V251H350M570 179H545V251H570M350 192H362V238H350M570 192H558V238H570" fill="none" stroke="#eaf2df" strokeOpacity=".8" strokeWidth="1.5" />
+        <rect x="326" y="201" width="5" height="28" fill="#e3e4d6" /><rect x="589" y="201" width="5" height="28" fill="#e3e4d6" />
+        <g transform="translate(671 96)"><rect width="169" height="35" rx="5" fill="#15211dcc" stroke="#a9b58d" strokeOpacity=".75" /><text x="12" y="14" fill="#e8d27e" fontSize="8" fontWeight="700" letterSpacing="1">PROPOSED GROUND</text><text x="12" y="27" fill="#e4ebdc" fontSize="10" fontWeight="700">{draft.capacity.toLocaleString("en-GB")} seats · {Math.max(...Object.values(draft.standTiers))} tier max</text></g>
+      </g>}
       {[ [60,82], [860,82], [60,348], [860,348] ].map(([x, y], index) => <g key={`survey-${index}`} transform={`translate(${x} ${y})`}>
         <path d="M0 0h18M0 0v18" fill="none" stroke="#f1d47b" strokeWidth="3" />
         <circle cx="0" cy="0" r="4" fill="#f1d47b" stroke="#28362a" strokeWidth="1.5" />
@@ -166,7 +208,7 @@ function NewStadiumSitePreview({ site, onSelectSite, onDesignStand }: { site: St
       <g transform="translate(82 108)"><rect width="156" height="31" rx="5" fill="#15211dcc" stroke="#d6c472" strokeOpacity=".78" /><text x="13" y="13" fill="#e8d27e" fontSize="9" fontWeight="700" letterSpacing="1.6">VACANT DEVELOPMENT LAND</text><text x="13" y="24" fill="#e3eadb" fontSize="8" letterSpacing=".7">CLEAR SITE · NO EXISTING BUILDINGS</text></g>
       <text x="460" y="67" textAnchor="middle" fill="#e8d27e" fontSize="11" letterSpacing="2">PUBLIC ROAD · RETAINED</text><text x="460" y="409" textAnchor="middle" fill="#e8d27e" fontSize="11" letterSpacing="2">PUBLIC ROAD · RETAINED</text>
     </svg>
-    <div className="new-stadium-site-actions"><div><strong>Pick an empty plot</strong><small>All current buildings remain where they are.</small></div>{STADIUM_LAND_SIDES.map((item) => <button type="button" key={item.id} className={site === item.id ? "active" : ""} aria-pressed={site === item.id} onClick={() => onSelectSite(item.id)}>{item.label}</button>)}</div>
+    <div className="new-stadium-site-actions"><div><strong>{site ? "Empty plot selected" : "Pick an empty plot"}</strong><small>{site ? "Tap a stand on the site plan to edit it." : "All current buildings remain where they are."}</small></div>{STADIUM_LAND_SIDES.map((item) => <button type="button" key={item.id} className={site === item.id ? "active" : ""} aria-pressed={site === item.id} onClick={() => onSelectSite(item.id)}>{item.label}</button>)}</div>
     {site && <div className="new-stadium-stand-anchors" aria-label="Choose a stand to design">{SIDES.map((side) => <button type="button" key={side.id} onClick={() => onDesignStand(side.id)}>Design {side.label}</button>)}</div>}
   </div>;
 }
@@ -461,6 +503,11 @@ export default function StadiumArchitect({ career, setCareer }: Props) {
     setMessage("Back to the current stadium plan.");
   };
   const chooseNewStadiumSite = (side: StadiumLandSide) => {
+    if (newStadiumSiteSide !== side) {
+      setSelectedStand(null);
+      setPickerSide(null);
+      setEditingStand(null);
+    }
     setNewStadiumSiteSide(side);
     setDraft((current) => {
       const alreadyOwned = new Set(stadium.acquiredLand ?? []);
@@ -552,7 +599,7 @@ export default function StadiumArchitect({ career, setCareer }: Props) {
     <div className={`stadium-layout stadium-layout-rich ${activeUpgradeTool === null ? "stadium-controls-collapsed" : ""}`}>
       <section className="stadium-preview-panel"><div className="stadium-preview-header"><div><p className="eyebrow">{newStadiumMode ? "NEW STADIUM · EMPTY SITE" : "LIVE ARCHITECTURAL PREVIEW"}</p><h2>{newStadiumMode ? draft.name : stadium.name}</h2><span>{newStadiumMode ? newStadiumSiteSide ? `${club.city} · ${newStadiumSiteSide} vacant development plot` : `${club.city} · choose an empty plot` : `${club.city} · ${club.country} · Opened ${stadium.openedYear ?? "—"}`}</span></div><div className="capacity-chip"><small>PROJECTED CAPACITY</small><strong>{capacity.toLocaleString("en-GB")}</strong></div></div>
         <div className="stadium-canvas rich-stadium-canvas">
-          {newStadiumMode ? <NewStadiumSitePreview site={newStadiumSiteSide} onSelectSite={chooseNewStadiumSite} onDesignStand={(side) => { selectStand(side); setPickerSide(side); }} /> : <><StadiumScenePreview club={club} draft={draft} selectedStand={selectedStand} onSelectStand={selectStand} placementFacility={placementFacility} onPlaceFacility={placeFacility} /><StadiumScene club={club} draft={draft} selectedStand={selectedStand} onSelectStand={selectStand} placementFacility={placementFacility} onPlaceFacility={placeFacility} /></>}
+          {newStadiumMode ? <NewStadiumSitePreview site={newStadiumSiteSide} draft={draft} selectedStand={selectedStand} onSelectSite={chooseNewStadiumSite} onDesignStand={(side) => { selectStand(side); setPickerSide(side); setActiveUpgradeTool("stands"); }} /> : <><StadiumScenePreview club={club} draft={draft} selectedStand={selectedStand} onSelectStand={selectStand} placementFacility={placementFacility} onPlaceFacility={placeFacility} /><StadiumScene club={club} draft={draft} selectedStand={selectedStand} onSelectStand={selectStand} placementFacility={placementFacility} onPlaceFacility={placeFacility} /></>}
         </div>
         {placementDecision && <div className="facility-placement-confirmation" role="status"><div><small>LOCATION PREVIEW · {FACILITY_DESIGNS[placementDecision.key].label.toUpperCase()}</small><strong>Keep this plot?</strong><span>Campus coordinates {Math.round(placementDecision.placed.x)}, {Math.round(placementDecision.placed.z)}. The building remains a preview until board approval.</span></div><div><button type="button" className="button button-secondary button-small" onClick={undoFacilityPlacement}>Undo move</button><button type="button" className="button button-primary button-small" onClick={confirmFacilityPlacement}>Confirm location</button></div></div>}
         <div className={`stadium-selection-bar ${selectedStand ? "has-selection" : ""}`} aria-live="polite"><div><small>{selectedStand ? "STAND SELECTED" : newStadiumMode ? "NEW GROUND DESIGN" : "STAND DESIGNER"}</small><strong>{selectedStand ? SIDES.find((side) => side.id === selectedStand)?.label : newStadiumMode ? newStadiumSiteSide ? "Select a stand around this empty site" : "Choose a vacant site to begin" : "Choose a stand to redesign"}</strong>{!selectedStand && <span>{newStadiumMode ? "This open plot is separate from the current neighborhood. Pick a site and then choose stands to design around your new pitch." : "Select a side on the stadium or open its design card below. Stand, tier, roof, seating and finishes can all be previewed before approval."}</span>}</div>{selectedStand ? <button type="button" className="button button-primary button-small" aria-expanded={pickerSide === selectedStand} onClick={() => { setEditingStand(null); setPickerSide(pickerSide === selectedStand ? null : selectedStand); }}>{pickerSide === selectedStand ? "Close designs" : "Open stand designs"}</button> : <button type="button" className="button button-primary button-small" onClick={() => { const side = selectedStand ?? "north"; setSelectedStand(side); setEditingStand(null); setPickerSide(side); setActiveUpgradeTool("stands"); }}>Design a stand <Building2 size={14} /></button>}</div>
