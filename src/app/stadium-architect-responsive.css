@@ -48,6 +48,12 @@
 /* A new-ground plan needs its drawing and controls in normal flow on phones.
    Desktop edge controls otherwise sit over the proposed pitch and hide it. */
 @media (max-width: 760px) {
+  .stadium-layout-rich {
+    height: auto !important;
+    min-height: 0 !important;
+    grid-template-rows: auto auto !important;
+    overflow: visible !important;
+  }
   .stadium-layout-rich > .stadium-preview-panel.is-new-stadium {
     display: grid !important;
     height: auto !important;
@@ -107,6 +113,12 @@
     min-height: 0 !important;
     align-items: stretch !important;
     padding: 9px 10px !important;
+  }
+  .stadium-layout-rich .facility-upgrade-toolbar {
+    position: static !important;
+    inset: auto !important;
+    z-index: auto !important;
+    flex: 0 0 auto !important;
   }
 }
 
