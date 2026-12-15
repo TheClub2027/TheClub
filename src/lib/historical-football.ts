@@ -69,6 +69,24 @@ export type HistoricalPlayerAward = {
   performanceScore: number;
 };
 
+export type HistoricalManagerAward = {
+  id: string;
+  season: number;
+  award: "Manager of the Season";
+  managerId: string;
+  managerName: string;
+  clubId: string;
+  clubName: string;
+  leagueId: LeagueId;
+  leagueName: string;
+  position: number;
+  points: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  performanceScore: number;
+};
+
 export type HistoricalTeamOfSeasonPlayer = {
   playerId: string;
   playerName: string;
@@ -232,6 +250,7 @@ export type PreCareerLeagueArchive = {
   playerStats: HistoricalPlayerSeasonStat[];
   playerMatchStats: HistoricalPlayerMatchStat[];
   playerAwards: HistoricalPlayerAward[];
+  managerAward?: HistoricalManagerAward;
   teamOfSeason: HistoricalTeamOfSeasonPlayer[];
   records: LeagueSeasonRecordBook;
   promotedClubIds: string[];
@@ -825,6 +844,39 @@ function simulateLeague(league: LeagueDefinition, ids: string[], promotedIds: st
   const playoffResults = playoffWinnerClubId ? makePlayoffResults(table.map((row) => row.clubId), league.automaticPromotion, league.playoffPlaces, playoffWinnerClubId, season, league.id) : undefined;
   const records = deriveLeagueSeasonRecordBook(table, results);
   const playerRecords = createHistoricalPlayerRecords(league, season, table, results, teams);
+  const managerCandidate = table.map((row) => {
+    const club = teams.get(row.clubId)!;
+    const expectedPosition = (expectedRank.get(row.clubId) ?? table.length - 1) + 1;
+    const goalDifference = row.goalsFor - row.goalsAgainst;
+    const score = row.points + goalDifference * 0.18 + (expectedPosition - row.position) * 3.2 + (club.reputation - 50) * 0.08;
+    return { row, club, score };
+  }).sort((first, second) => second.score - first.score
+    || second.row.points - first.row.points
+    || (second.row.goalsFor - second.row.goalsAgainst) - (first.row.goalsFor - first.row.goalsAgainst)
+    || first.club.id.localeCompare(second.club.id))[0];
+  if (!managerCandidate) throw new Error(`Could not select a Manager of the Season for ${league.name}.`);
+  const managerTermLength = 3 + hash(`${managerCandidate.club.id}:historic-manager-tenure`) % 4;
+  const managerTermOffset = hash(`${managerCandidate.club.id}:historic-manager-offset`) % managerTermLength;
+  const managerTermStart = Math.floor((season + managerTermOffset) / managerTermLength) * managerTermLength - managerTermOffset;
+  const managerId = `historic-manager-${managerCandidate.club.id}-${managerTermStart}`;
+  const managerName = getWorldPlayerName(HISTORICAL_PLAYER_NAME_INDEX_BASE + 1_000_000 + hash(managerId), managerCandidate.club.country);
+  const managerAward: HistoricalManagerAward = {
+    id: `${season}:${league.id}:manager-of-the-season:${managerId}`,
+    season,
+    award: "Manager of the Season",
+    managerId,
+    managerName,
+    clubId: managerCandidate.club.id,
+    clubName: managerCandidate.club.name,
+    leagueId: league.id,
+    leagueName: league.name,
+    position: managerCandidate.row.position,
+    points: managerCandidate.row.points,
+    wins: managerCandidate.row.wins,
+    draws: managerCandidate.row.draws,
+    losses: managerCandidate.row.losses,
+    performanceScore: Math.round(managerCandidate.score),
+  };
   return {
     season,
     leagueId: league.id,
@@ -834,6 +886,7 @@ function simulateLeague(league: LeagueDefinition, ids: string[], promotedIds: st
     table,
     results,
     ...playerRecords,
+    managerAward,
     records,
     promotedClubIds: [...promotedIds],
     relegatedClubIds: [...relegatedIds],

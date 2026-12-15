@@ -7,7 +7,7 @@ import { ENGLISH_CLUB_SEEDS, ENGLISH_LEAGUES, ENGLISH_REGIONAL_FEEDERS, isKnownR
 import type { LeagueId } from "./league-pyramid";
 import { WORLD_CLUB_SEEDS, WORLD_COUNTRIES, WORLD_LEAGUES, type WorldContinent } from "./world-leagues";
 import legacyDefaultClubNames from "./legacy-club-default-names.json";
-import { HISTORICAL_REGIONAL_LEAGUES, getHistoricalLeagueDefinition, getPreCareerClubImpacts, getPreCareerContinentalHistory, getPreCareerCountryHistory, getPreCareerCupHistory, getPreCareerHistorySeed, getPreCareerLeagueHistory, getPreCareerPlayerSeason, selectTeamOfSeason, type HistoricalContinentalSeason, type HistoricalCupSeason, type HistoricalPlayerAward, type HistoricalPlayerMatchStat, type HistoricalPlayerSeasonStat, type HistoricalTeamOfSeasonPlayer, type PreCareerPlayerSeason, type TeamOfSeasonCandidate } from "./historical-football";
+import { HISTORICAL_REGIONAL_LEAGUES, getHistoricalLeagueDefinition, getPreCareerClubImpacts, getPreCareerContinentalHistory, getPreCareerCountryHistory, getPreCareerCupHistory, getPreCareerHistorySeed, getPreCareerLeagueHistory, getPreCareerPlayerSeason, selectTeamOfSeason, type HistoricalContinentalSeason, type HistoricalCupSeason, type HistoricalManagerAward, type HistoricalPlayerAward, type HistoricalPlayerMatchStat, type HistoricalPlayerSeasonStat, type HistoricalTeamOfSeasonPlayer, type PreCareerPlayerSeason, type TeamOfSeasonCandidate } from "./historical-football";
 import type { HistoricalClubSeed, HistoricalPlayoffResult, PreCareerHistorySeed } from "./historical-football";
 import { deriveLeagueSeasonRecordBook } from "./league-records";
 import type { LeagueSeasonRecordBook } from "./league-records";
@@ -2201,7 +2201,7 @@ export type ClubArchiveSeason = { season: number; club: string; clubId?: string;
 export type ClubArchiveCupHonour = { season: number; competition: string; scope?: "National" | "Continental"; result: "Winner" | "Runner-up"; opponent: string; opponentClubId?: string; score: string; penalties?: string };
 /** Match tuple: round, home club index, away club index, score, and optional home attendance. */
 export type LeagueSeasonResult = [number, number, number, number, number, number?];
-export type LeagueSeasonArchive = { season: number; leagueId: LeagueId; leagueName: string; country: string; table: ClubArchiveSeason[]; results?: LeagueSeasonResult[]; playerStats?: HistoricalPlayerSeasonStat[]; playerMatchStats?: HistoricalPlayerMatchStat[]; playerAwards?: HistoricalPlayerAward[]; teamOfSeason?: HistoricalTeamOfSeasonPlayer[]; records?: LeagueSeasonRecordBook; promotedClubIds: string[]; relegatedClubIds: string[]; relegationRoutes?: { clubId: string; leagueId: LeagueId }[]; playoffWinnerClubId?: string; playoffResults?: HistoricalPlayoffResult[]; preCareer?: boolean };
+export type LeagueSeasonArchive = { season: number; leagueId: LeagueId; leagueName: string; country: string; table: ClubArchiveSeason[]; results?: LeagueSeasonResult[]; playerStats?: HistoricalPlayerSeasonStat[]; playerMatchStats?: HistoricalPlayerMatchStat[]; playerAwards?: HistoricalPlayerAward[]; managerAward?: HistoricalManagerAward; teamOfSeason?: HistoricalTeamOfSeasonPlayer[]; records?: LeagueSeasonRecordBook; promotedClubIds: string[]; relegatedClubIds: string[]; relegationRoutes?: { clubId: string; leagueId: LeagueId }[]; playoffWinnerClubId?: string; playoffResults?: HistoricalPlayoffResult[]; preCareer?: boolean };
 export type LoanPlayingTimeExpectation = "Development minutes" | "Rotation" | "Regular starter" | "Key player";
 const LOAN_PLAYING_TIME_EXPECTATIONS: LoanPlayingTimeExpectation[] = ["Development minutes", "Rotation", "Regular starter", "Key player"];
 export type PlayerLoan = {
@@ -2312,6 +2312,7 @@ export type Career = {
   relationshipMemory?: RelationshipMemoryEvent[];
   relationshipMemorySequence?: number;
   awardHistory?: SeasonAward[];
+  managerAwardHistory?: HistoricalManagerAward[];
   managerHistory?: AIManagerChange[];
   managerCareerHistory?: ManagerCareerAppointment[];
   managerContract?: ManagerContract | null;
@@ -5143,6 +5144,7 @@ export function normalizeCareer(career: Career): Career {
   next.winterTransferSeasons ??= [];
   next.matchArchive ??= [];
   next.awardHistory ??= [];
+  next.managerAwardHistory ??= [];
   next.domesticCupHistory ??= [];
   next.continentalHistory ??= [];
   if (!next.domesticCup) {
@@ -5180,6 +5182,56 @@ export function normalizeCareer(career: Career): Career {
     ? getPreCareerHistorySeed(historyTeams)
     : defaultPreCareerHistorySeed(next.clubs, next.clubId);
   const validLeagueDefinitions = new Map([...ENGLISH_LEAGUES, ...ENGLISH_REGIONAL_FEEDERS, ...WORLD_LEAGUES, ...HISTORICAL_REGIONAL_LEAGUES].map((league) => [league.id, league]));
+  const sanitizeManagerAward = (value: unknown, validClubIds: Set<string>, expectedSeason?: number, expectedLeagueId?: string): HistoricalManagerAward | undefined => {
+    if (!value || typeof value !== "object") return undefined;
+    const candidate = value as Record<string, unknown>;
+    if (candidate.award !== "Manager of the Season"
+      || typeof candidate.id !== "string" || !candidate.id.trim()
+      || typeof candidate.managerId !== "string" || !candidate.managerId.trim()
+      || typeof candidate.managerName !== "string" || !candidate.managerName.trim()
+      || !Number.isInteger(candidate.season) || Number(candidate.season) < -30 || Number(candidate.season) > next.season
+      || typeof candidate.clubId !== "string" || !validClubIds.has(candidate.clubId)
+      || typeof candidate.clubName !== "string" || !candidate.clubName.trim()
+      || typeof candidate.leagueId !== "string" || !validLeagueDefinitions.has(candidate.leagueId)
+      || typeof candidate.leagueName !== "string" || !candidate.leagueName.trim()
+      || (expectedLeagueId !== undefined && candidate.leagueId !== expectedLeagueId)
+      || !Number.isInteger(candidate.position) || Number(candidate.position) < 1 || Number(candidate.position) > 100
+      || !Number.isInteger(candidate.points) || Number(candidate.points) < 0 || Number(candidate.points) > 500
+      || !Number.isInteger(candidate.wins) || Number(candidate.wins) < 0 || Number(candidate.wins) > 100
+      || !Number.isInteger(candidate.draws) || Number(candidate.draws) < 0 || Number(candidate.draws) > 100
+      || !Number.isInteger(candidate.losses) || Number(candidate.losses) < 0 || Number(candidate.losses) > 100
+      || !Number.isInteger(candidate.performanceScore) || Number(candidate.performanceScore) < 0 || Number(candidate.performanceScore) > 10_000) return undefined;
+    const season = Number(candidate.season);
+    if (expectedSeason !== undefined && season !== expectedSeason) return undefined;
+    return {
+      id: candidate.id.slice(0, 180),
+      season,
+      award: "Manager of the Season",
+      managerId: candidate.managerId.slice(0, 120),
+      managerName: candidate.managerName.trim().slice(0, 100),
+      clubId: candidate.clubId.slice(0, 100),
+      clubName: candidate.clubName.trim().slice(0, 100),
+      leagueId: candidate.leagueId as LeagueId,
+      leagueName: candidate.leagueName.trim().slice(0, 100),
+      position: Number(candidate.position),
+      points: Number(candidate.points),
+      wins: Number(candidate.wins),
+      draws: Number(candidate.draws),
+      losses: Number(candidate.losses),
+      performanceScore: Number(candidate.performanceScore),
+    };
+  };
+  const validCareerClubIds = new Set(next.clubs.map((club) => club.id));
+  next.managerAwardHistory = (Array.isArray(next.managerAwardHistory) ? next.managerAwardHistory : [])
+    .flatMap((award) => {
+      const sanitized = sanitizeManagerAward(award, validCareerClubIds);
+      return sanitized ? [sanitized] : [];
+    })
+    .reduce<HistoricalManagerAward[]>((awards, award) => {
+      if (!awards.some((entry) => entry.id === award.id)) awards.push(award);
+      return awards;
+    }, [])
+    .slice(-10_000);
   const sanitizeTeamOfSeason = (value: unknown, validClubIds: Set<string>): HistoricalTeamOfSeasonPlayer[] | undefined => {
     if (!Array.isArray(value) || value.length !== 11) return undefined;
     const team: HistoricalTeamOfSeasonPlayer[] = [];
@@ -5268,6 +5320,8 @@ export function normalizeCareer(career: Career): Career {
       }).sort((first, second) => first[0] - second[0] || first[1] - second[1] || first[2] - second[2])
       : undefined;
     const teamOfSeason = sanitizeTeamOfSeason(record.teamOfSeason, new Set(table.flatMap((row) => row.clubId ? [row.clubId] : [])));
+    const archiveClubIds = new Set(table.flatMap((row) => row.clubId ? [row.clubId] : []));
+    const managerAward = sanitizeManagerAward(record.managerAward, archiveClubIds, record.season, definition.id);
     const key = `${record.season}:${definition.id}`;
     leagueArchiveByKey.set(key, {
       season: record.season,
@@ -5276,6 +5330,7 @@ export function normalizeCareer(career: Career): Career {
       country: typeof record.country === "string" ? record.country.slice(0, 80) : definition.country,
       table,
       results,
+      ...(managerAward ? { managerAward } : {}),
       ...(teamOfSeason ? { teamOfSeason } : {}),
       records: deriveLeagueSeasonRecordBook(table, results ?? []),
       promotedClubIds: Array.isArray(record.promotedClubIds) ? [...new Set(record.promotedClubIds.filter((id): id is string => typeof id === "string"))] : [],
@@ -7274,6 +7329,12 @@ export function getClubArchive(career: Career, clubId = career.clubId) {
         leagueName: record.leagueName,
       }))),
     ].sort((first, second) => second.season - first.season || first.award.localeCompare(second.award)),
+    managerHonours: [...new Map([
+      ...(career.managerAwardHistory ?? []).filter((award) => award.clubId === club.id),
+      ...(career.leagueHistory ?? []).flatMap((record) => record.managerAward?.clubId === club.id ? [record.managerAward] : []),
+      ...preCareerHistory.flatMap((record) => record.managerAward?.clubId === club.id ? [record.managerAward] : []),
+    ].map((award) => [award.id, award])).values()]
+      .sort((first, second) => second.season - first.season || second.performanceScore - first.performanceScore),
     transfers,
     recordSigning: incoming.find((record) => record.fee > 0) ?? null,
     recordSale: outgoing.find((record) => record.fee > 0) ?? null,
@@ -7302,6 +7363,12 @@ export type ClubSeasonDocumentary = {
   leadingScorers: { playerId: string; playerName: string; goals: number; assists?: number; appearances?: number; cleanSheets?: number; position?: HistoricalPlayerSeasonStat["position"] }[];
 };
 
+function formatOrdinalPosition(position: number) {
+  const remainder = position % 100;
+  const suffix = remainder >= 11 && remainder <= 13 ? "th" : position % 10 === 1 ? "st" : position % 10 === 2 ? "nd" : position % 10 === 3 ? "rd" : "th";
+  return `${position}${suffix}`;
+}
+
 function preCareerSeasonDocumentary(record: LeagueSeasonArchive, clubId: string, cup?: HistoricalCupSeason, continental?: HistoricalContinentalSeason): ClubSeasonDocumentary | null {
   const entry = record.table.find((row) => row.clubId === clubId);
   if (!entry) return null;
@@ -7314,10 +7381,9 @@ function preCareerSeasonDocumentary(record: LeagueSeasonArchive, clubId: string,
     const isHome = homeIndex === clubIndex;
     return [{ round, opponent: isHome ? away : home, goalsFor: isHome ? homeGoals : awayGoals, goalsAgainst: isHome ? awayGoals : homeGoals }];
   });
-  const ordinal = (position: number) => `${position}${position % 100 >= 11 && position % 100 <= 13 ? "th" : position % 10 === 1 ? "st" : position % 10 === 2 ? "nd" : position % 10 === 3 ? "rd" : "th"}`;
   const year = 2026 + record.season - 1;
   const yearLabel = `${year}/${String(year + 1).slice(-2)}`;
-  const finish = entry.position === 1 ? "won the title" : `finished ${ordinal(entry.position)}`;
+  const finish = entry.position === 1 ? "won the title" : `finished ${formatOrdinalPosition(entry.position)}`;
   const resultHighlights: ClubSeasonDocumentary["highlights"] = [];
   const biggestWin = [...matches].filter((match) => match.goalsFor > match.goalsAgainst).sort((first, second) => (second.goalsFor - second.goalsAgainst) - (first.goalsFor - first.goalsAgainst) || second.goalsFor - first.goalsFor || first.round - second.round)[0];
   const biggestDefeat = [...matches].filter((match) => match.goalsAgainst > match.goalsFor).sort((first, second) => (second.goalsAgainst - second.goalsFor) - (first.goalsAgainst - first.goalsFor) || second.goalsAgainst - first.goalsAgainst || first.round - second.round)[0];
@@ -7338,6 +7404,10 @@ function preCareerSeasonDocumentary(record: LeagueSeasonArchive, clubId: string,
   }
   for (const award of cup?.awards.filter((item) => item.clubId === clubId) ?? []) {
     resultHighlights.push({ kind: "honour", headline: award.award, detail: `${award.playerName} recorded ${award.goals} goals, ${award.assists} assists and a ${award.performanceScore}/100 cup rating in ${cup!.competition}.`, playerId: award.playerId });
+  }
+  if (record.managerAward?.clubId === clubId) {
+    const finish = record.managerAward.position === 1 ? "the league title" : `${formatOrdinalPosition(record.managerAward.position)} place`;
+    resultHighlights.push({ kind: "honour", headline: record.managerAward.award, detail: `${record.managerAward.managerName} led ${entry.club} to ${finish} with ${record.managerAward.points} points.` });
   }
   const continentalFinal = continental?.final.homeClubId === clubId || continental?.final.awayClubId === clubId ? continental.final : null;
   const continentalOpponent = continentalFinal ? (continentalFinal.homeClubId === clubId ? continentalFinal.awayClubId : continentalFinal.homeClubId) : null;
@@ -7422,6 +7492,12 @@ export function getClubSeasonDocumentary(career: Career, season: number, clubId 
   const awardHighlights = (career.awardHistory ?? []).filter((award) => award.clubId === clubId && award.season === season)
     .sort((a, b) => a.award.localeCompare(b.award) || a.playerName.localeCompare(b.playerName));
   for (const award of awardHighlights.slice(0, 3)) highlights.push({ kind: "honour", headline: award.award, detail: `${award.playerName} · ${award.appearances} appearances, ${award.goals} goals and ${award.assists} assists in ${award.leagueName}.`, playerId: award.playerId });
+  const managerAward = (career.leagueHistory ?? []).find((record) => record.season === season && record.managerAward?.clubId === clubId)?.managerAward
+    ?? (career.managerAwardHistory ?? []).find((award) => award.season === season && award.clubId === clubId);
+  if (managerAward) {
+    const finish = managerAward.position === 1 ? "the league title" : `${formatOrdinalPosition(managerAward.position)} place`;
+    highlights.push({ kind: "honour", headline: managerAward.award, detail: `${managerAward.managerName} guided ${club.name} to ${finish} with ${managerAward.points} points.` });
+  }
   const seasonTransfers = (career.transferHistory ?? []).filter((transfer) => transfer.season === season && (transfer.fromClubId === clubId || transfer.toClubId === clubId))
     .sort((a, b) => b.fee - a.fee || a.playerName.localeCompare(b.playerName));
   for (const transfer of seasonTransfers.slice(0, 2)) highlights.push({ kind: "transfer", headline: `${transfer.playerName} ${transfer.toClubId === clubId ? "arrives" : "departs"}`, detail: `${transfer.fromClubName} → ${transfer.toClubName} · ${transfer.fee > 0 ? formatMoney(transfer.fee) : "free transfer"}.`, playerId: transfer.playerId, clubId: transfer.toClubId === clubId ? transfer.fromClubId ?? undefined : transfer.toClubId });
@@ -14359,13 +14435,67 @@ export function calculateSeasonAwards(career: Career, season = career.season): S
   return awards;
 }
 
+/** Select one league manager award from the completed table, expectation and appointed manager. */
+export function calculateManagerSeasonAwards(career: Career, season = career.season): HistoricalManagerAward[] {
+  const awards: HistoricalManagerAward[] = [];
+  const leagueIds = [...new Set(career.clubs.map((club) => club.leagueId))].sort();
+  for (const leagueId of leagueIds) {
+    const league = leagueDefinition(leagueId);
+    const clubs = career.clubs.filter((club) => club.leagueId === leagueId);
+    const table = getTable(career, leagueId);
+    const candidates = table.flatMap((row, index) => {
+      if (row.played <= 0) return [];
+      const club = clubs.find((entry) => entry.id === row.clubId);
+      if (!club) return [];
+      const appointed = club.staff?.find((person) => person.role === "First-Team Manager");
+      const userControlsClub = !career.unemployed && !career.ownershipCareer && career.clubId === club.id;
+      const managerId = userControlsClub ? `career-manager-${career.id}` : appointed?.id;
+      const managerName = userControlsClub ? career.manager : appointed?.name;
+      if (!managerId || !managerName?.trim()) return [];
+      const managerAbility = appointed?.ability ?? 50;
+      const goalDifference = row.goalsFor - row.goalsAgainst;
+      const expectedPosition = Math.max(1, club.targetPosition || Math.ceil(clubs.length * 0.55));
+      const overachievement = expectedPosition - (index + 1);
+      const performanceScore = row.points + goalDifference * 0.18 + overachievement * 3.2 + (managerAbility - 50) * 0.08;
+      return [{ row, club, managerId, managerName: managerName.trim(), performanceScore }];
+    }).sort((first, second) => second.performanceScore - first.performanceScore
+      || second.row.points - first.row.points
+      || (second.row.goalsFor - second.row.goalsAgainst) - (first.row.goalsFor - first.row.goalsAgainst)
+      || first.managerName.localeCompare(second.managerName)
+      || first.managerId.localeCompare(second.managerId));
+    const winner = candidates[0];
+    if (!winner) continue;
+    awards.push({
+      id: `${season}:${leagueId}:manager-of-the-season:${winner.managerId}`,
+      season,
+      award: "Manager of the Season",
+      managerId: winner.managerId,
+      managerName: winner.managerName,
+      clubId: winner.club.id,
+      clubName: winner.club.name,
+      leagueId,
+      leagueName: league.name,
+      position: table.findIndex((row) => row.clubId === winner.club.id) + 1,
+      points: winner.row.points,
+      wins: winner.row.wins,
+      draws: winner.row.draws,
+      losses: winner.row.losses,
+      performanceScore: Math.round(winner.performanceScore),
+    });
+  }
+  return awards;
+}
+
 export function beginNextSeason(career: Career): Career {
   if (!isSeasonComplete(career)) return career;
   const next: Career = structuredClone(career);
   const managedClubId = next.unemployed ? null : next.clubId;
   const finishedSeason = next.season;
   const seasonAwards = calculateSeasonAwards(next, finishedSeason);
+  const managerAwards = calculateManagerSeasonAwards(next, finishedSeason);
+  const managerAwardByLeague = new Map(managerAwards.map((award) => [award.leagueId, award]));
   next.awardHistory = [...(next.awardHistory ?? []), ...seasonAwards];
+  next.managerAwardHistory = [...(next.managerAwardHistory ?? []), ...managerAwards];
   const table = getTable(next, getClub(next).leagueId);
   const oldLeague = getCurrentLeague(next);
   const row = table.find((entry) => entry.clubId === next.clubId)!;
@@ -14467,7 +14597,7 @@ export function beginNextSeason(career: Career): Career {
       })
       .sort((first, second) => first[0] - second[0] || first[1] - second[1] || first[2] - second[2]);
     const teamOfSeason = createLeagueTeamOfSeason(next, league.id, new Set(archivedTable.flatMap((entry) => entry.clubId ? [entry.clubId] : [])));
-    next.leagueHistory.push({ season: finishedSeason, leagueId: league.id, leagueName: league.name, country: league.country, table: archivedTable, results, teamOfSeason: teamOfSeason.length === 11 ? teamOfSeason : undefined, records: deriveLeagueSeasonRecordBook(archivedTable, results), promotedClubIds: [...promotedClubIds], relegatedClubIds: [...relegatedClubIds] });
+    next.leagueHistory.push({ season: finishedSeason, leagueId: league.id, leagueName: league.name, country: league.country, table: archivedTable, results, teamOfSeason: teamOfSeason.length === 11 ? teamOfSeason : undefined, managerAward: managerAwardByLeague.get(league.id), records: deriveLeagueSeasonRecordBook(archivedTable, results), promotedClubIds: [...promotedClubIds], relegatedClubIds: [...relegatedClubIds] });
   }
   const retirementRandom = randomFrom(stableSeed(`${next.id}:${next.season + 1}:retirements`));
   next.internationalArchive = [...(next.internationalArchive ?? []), ...(next.internationalFixtures ?? []).filter((fixture) => fixture.played)];

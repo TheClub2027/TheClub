@@ -29,6 +29,7 @@ import {
   appointViceCaptain,
   beginNextSeason,
   calculateSeasonAwards,
+  calculateManagerSeasonAwards,
   CLUB_BADGE_EMBLEMS,
   CLUB_BADGE_FIELDS,
   CLUB_OPTIONS,
@@ -291,7 +292,7 @@ import { simulateBackgroundWorldSeason, simulateWorldCountrySeason } from "./wor
 import { createPlayerPortraitRegistry, getPlayerFace, getPlayerPhotoPortrait, getPlayerPhotoPortraitPoolSize, isPlayerPortraitUnlocked } from "./player-faces";
 import { getNewsStoryPlayerIds } from "./news-entities";
 import { getPlayerNameParts, hasLocalizedPlayerNamePool, isPlayerNameCompatible } from "./player-names";
-import { getPreCareerPlayerSeason } from "./historical-football";
+import { getPreCareerLeagueHistory, getPreCareerPlayerSeason } from "./historical-football";
 import { countWorldStaff, searchWorldStaff, WORLD_STAFF_COUNT, STAFF_ROLES } from "./world-staff-database";
 import { formatGameCurrency, formatGameDistance } from "./game-settings";
 import { summarizeCareerSave } from "./career-save-store";
@@ -398,6 +399,17 @@ function assertHistoricalPlayerArchiveReconciles(archive: LeagueSeasonArchive) {
   assert.ok((archive.playerAwards ?? []).some((award) => award.award === "Player of the Season"));
   assert.ok((archive.playerAwards ?? []).some((award) => award.award === "Young Player of the Season"));
   assert.ok((archive.playerAwards ?? []).some((award) => award.award === "Goalkeeper of the Season"));
+  const managerAward = archive.managerAward;
+  assert.ok(managerAward, `${archive.leagueName} records a Manager of the Season`);
+  assert.equal(managerAward.award, "Manager of the Season");
+  assert.equal(managerAward.season, archive.season);
+  assert.equal(managerAward.leagueId, archive.leagueId);
+  const managerClub = archive.table.find((row) => row.clubId === managerAward.clubId);
+  assert.ok(managerClub, "the manager award recipient is tied to a club in the final table");
+  assert.equal(managerAward.clubName, managerClub.club);
+  assert.equal(managerAward.position, managerClub.position);
+  assert.equal(managerAward.points, managerClub.points);
+  assert.deepEqual([managerAward.wins, managerAward.draws, managerAward.losses], [managerClub.wins, managerClub.draws, managerClub.losses]);
   const teamOfSeason = archive.teamOfSeason ?? [];
   assert.equal(teamOfSeason.length, 11, archive.leagueName + " records a complete Team of the Season");
   assert.deepEqual(
@@ -1826,6 +1838,14 @@ test("season rollover stores sourced player honours before season statistics res
   assert.ok(awards.some((award) => award.award === "World Player of the Year" && award.playerId === star.id));
   assert.ok(awards.some((award) => award.leagueId === leagueId && award.award === "Top Scorer" && award.playerId === star.id));
   assert.ok(awards.some((award) => award.leagueId === leagueId && award.award === "Young Player of the Season" && award.playerId === young.id));
+  career.fixtures = career.fixtures.map((fixture) => {
+    const managedAtHome = fixture.homeClubId === career.clubId;
+    const managedAway = fixture.awayClubId === career.clubId;
+    return { ...fixture, played: true, homeGoals: managedAtHome ? 2 : 0, awayGoals: managedAway ? 2 : 0 };
+  });
+  const currentManagerAward = calculateManagerSeasonAwards(career).find((award) => award.leagueId === leagueId);
+  assert.ok(currentManagerAward, "a completed league table can award its manager of the season");
+  assert.equal(currentManagerAward.clubId, career.clubId, "the managed club's strong completed campaign wins the managerial award");
   career.round = getSeasonWeekCount(career) + 1;
 
   const next = beginNextSeason(career);
@@ -1833,12 +1853,19 @@ test("season rollover stores sourced player honours before season statistics res
   assert.ok(next.news.some((item) => item.type === "award" && item.source === "World Football Review" && item.reliability === 98 && item.headline.includes(star.name)));
   assert.equal(next.players.find((player) => player.id === star.id)?.seasonStats?.appearances, 0, "award records keep the finished season before player figures reset");
   const archivedTeam = next.leagueHistory?.find((record) => record.season === 1 && record.leagueId === leagueId)?.teamOfSeason;
+  const archivedManagerAward = next.leagueHistory?.find((record) => record.season === 1 && record.leagueId === leagueId)?.managerAward;
+  assert.deepEqual(archivedManagerAward, currentManagerAward, "season rollover stores the manager award beside the final league ledger");
+  assert.ok(next.managerAwardHistory?.some((award) => award.id === currentManagerAward.id), "career history keeps the award beyond the current league archive");
+  assert.ok(getClubArchive(next, career.clubId).managerHonours.some((award) => award.id === currentManagerAward.id), "the club archive lists the manager honour");
+  assert.ok(getClubSeasonDocumentary(next, 1, career.clubId)?.highlights.some((highlight) => highlight.headline === "Manager of the Season"), "the finished season documentary includes the managerial award");
   assert.equal(archivedTeam?.length, 11, "season rollover archives the league's full Team of the Season");
   assert.equal(new Set(archivedTeam?.map((player) => player.playerId)).size, 11);
   assert.deepEqual(["GK", "DEF", "MID", "FWD"].map((position) => archivedTeam?.filter((player) => player.position === position).length ?? 0), [1, 4, 3, 3]);
   const restored = normalizeCareer(JSON.parse(JSON.stringify(next)) as typeof next);
   assert.ok(restored.awardHistory?.some((award) => award.id === next.awardHistory?.find((item) => item.playerId === star.id && item.award === "World Player of the Year")?.id));
   assert.deepEqual(restored.leagueHistory?.find((record) => record.season === 1 && record.leagueId === leagueId)?.teamOfSeason, archivedTeam, "the Team of the Season survives save normalization");
+  assert.deepEqual(restored.leagueHistory?.find((record) => record.season === 1 && record.leagueId === leagueId)?.managerAward, currentManagerAward, "the manager award survives save normalization");
+  assert.ok(restored.managerAwardHistory?.some((award) => award.id === currentManagerAward.id));
 });
 
 test("transfer whispers use expiring contracts, outlet confidence and no hidden player ratings", () => {
@@ -8625,6 +8652,12 @@ test("pre-career history contains 30 reconciled seasons and moves every club bet
   const historicAward = premierHistory[0].playerAwards?.[0];
   assert.ok(historicAward, "the premier archive contains player honours derived from its season squads");
   assert.ok(getClubArchive(career, historicAward.clubId).honours.some((award) => award.id === historicAward.id), "club honours include the club's archived player awards");
+  const historicManagerAward = premierHistory[0].managerAward;
+  assert.ok(historicManagerAward, "the premier archive contains a Manager of the Season award");
+  assert.equal(historicManagerAward.season, premierHistory[0].season);
+  assert.deepEqual(getPreCareerLeagueHistory(career.preCareerHistorySeed, "premier")[0].managerAward, historicManagerAward, "generated managerial honours are deterministic for a saved history seed");
+  assert.ok(getClubArchive(career, historicManagerAward.clubId).managerHonours.some((award) => award.id === historicManagerAward.id), "club archive histories include pre-career Manager of the Season honours");
+  assert.ok(getClubSeasonDocumentary(career, historicManagerAward.season, historicManagerAward.clubId)?.highlights.some((highlight) => highlight.headline === "Manager of the Season"), "pre-career club documentaries surface their managerial award");
   assert.deepEqual(premierHistory.map((record) => record.season), Array.from({ length: 30 }, (_, index) => -index));
   assert.equal(premierHistory[0].table.length, 20);
   assert.equal(premierHistory[0].table[0].played, 38);
