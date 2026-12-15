@@ -18249,3 +18249,48 @@ body { background: #07111e; }
   .stadium-layout-rich .stand-option-adjustments.stand-editor-settings { grid-template-columns: minmax(0,1fr) !important; }
   .stadium-layout-rich .stand-editor-settings > h4 { grid-column: 1 !important; }
 }
+
+/* Keep the club's ground visible while the stand designer moves independently.
+   Selecting a side scrolls this work area to its editor instead of moving the
+   entire page away from the stadium preview. */
+@media (min-width: 1101px) {
+  .stadium-layout-rich > .stadium-preview-panel,
+  .stadium-layout-rich > .architect-controls {
+    height: clamp(480px, calc(100dvh - 205px), 760px) !important;
+  }
+
+  .stadium-layout-rich > .architect-controls {
+    position: sticky !important;
+    top: 8px !important;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: auto minmax(0, 1fr) !important;
+    align-self: start !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+
+  .stadium-layout-rich .facility-upgrade-toolbar {
+    position: relative !important;
+    top: auto !important;
+    min-width: 0 !important;
+  }
+
+  .stadium-layout-rich .architect-control-content {
+    height: 100% !important;
+    min-height: 0 !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain !important;
+    scrollbar-gutter: stable;
+    scroll-behavior: smooth;
+  }
+
+  .stadium-layout-rich .architect-tool-section.is-active {
+    min-height: 100% !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stadium-layout-rich .architect-control-content { scroll-behavior: auto !important; }
+}

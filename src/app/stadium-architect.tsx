@@ -350,7 +350,21 @@ export default function StadiumArchitect({ career, setCareer }: Props) {
     setPickerSide(side);
     setEditingStand(null);
     setActiveUpgradeTool("stands");
-    requestAnimationFrame(() => document.getElementById(`stand-design-${side}`)?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" }));
+    requestAnimationFrame(() => {
+      const editor = document.querySelector<HTMLElement>(".architect-control-content");
+      const target = document.getElementById(`stand-design-${side}`);
+      if (!target) return;
+      if (window.matchMedia("(min-width: 1101px)").matches && editor) {
+        const editorBounds = editor.getBoundingClientRect();
+        const targetBounds = target.getBoundingClientRect();
+        editor.scrollTo({
+          top: editor.scrollTop + targetBounds.top - editorBounds.top - 12,
+          behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+        });
+        return;
+      }
+      target.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+    });
   }, []);
   useEffect(() => { if (!newStadiumMode) setDraft(makeDraft({ ...stadium, ...(stadium.project?.upgrades ?? {}) }, club.colors[0], club.id)); }, [career.clubId, stadium.capacity, stadium.tiers, stadium.project?.weeksLeft, club.colors, club.id, newStadiumMode]);
   useEffect(() => {
