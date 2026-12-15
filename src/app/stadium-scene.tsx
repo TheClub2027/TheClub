@@ -19,7 +19,7 @@ import type { LiveSimulationPlaybackClock, LiveSimulationPlayer, LiveSimulationS
 import { getStadiumStandTitle, StadiumDistrictBackdrop, StadiumSignageOverlay } from "./stadium-svg-details";
 
 export type MatchSceneMarker = { id: string; clubId: string; team: "home" | "away"; attacksRight: boolean; position: Position; role?: string; formationRole?: string; pace?: number; stamina?: number; condition?: number; style?: "Possession" | "High press" | "Counter attack"; mentality?: "Attacking" | "Balanced" | "Cautious"; pressingIntensity?: number; defensiveLine?: number; passingTempo?: number; tacticalPhasePlan?: TacticalPhasePlan; attackingWidth?: number; defensiveCompactness?: number; x: number; z: number; color: string; secondaryColor?: string; number: number; name: string };
-type Props = { club: Club; draft: Draft; selectedStand: StandSide | null; onSelectStand: (side: StandSide) => void; placementFacility: StadiumFacilityKey | null; onPlaceFacility: (key: StadiumFacilityKey, position: { x: number; z: number }) => void; mode?: "facilities" | "match"; matchMinute?: number; matchSpeed?: number; matchPlaying?: boolean; matchBreak?: "half-time" | "full-time" | null; matchPlayers?: MatchSceneMarker[]; matchActions?: LiveMatchAction[]; crowdFill?: number };
+type Props = { club: Club; draft: Draft; selectedStand: StandSide | null; onSelectStand: (side: StandSide) => void; placementFacility: StadiumFacilityKey | null; onPlaceFacility: (key: StadiumFacilityKey, position: { x: number; z: number }) => void; mode?: "facilities" | "match"; matchMinute?: number; matchSpeed?: number; matchPlaying?: boolean; matchBreak?: "half-time" | "full-time" | null; matchPlayers?: MatchSceneMarker[]; matchActions?: LiveMatchAction[]; crowdFill?: number; externalFacilitiesFallback?: boolean; onSceneReady?: (ready: boolean) => void };
 type ViewPreset = "Aerial" | "Campus" | "Broadcast" | "Pitch" | "Matchday";
 
 const CAMERA: Record<ViewPreset, [number, number, number]> = {
@@ -766,7 +766,7 @@ function playerNameTexture(name: string, teamColor = "#e8edf4") {
   return texture;
 }
 
-export default function StadiumScene({ club, draft, selectedStand, onSelectStand, placementFacility, onPlaceFacility, mode = "facilities", matchMinute = 0, matchSpeed = 1, matchPlaying = false, matchBreak = null, matchPlayers = [], matchActions = [], crowdFill = 0.8 }: Props) {
+export default function StadiumScene({ club, draft, selectedStand, onSelectStand, placementFacility, onPlaceFacility, mode = "facilities", matchMinute = 0, matchSpeed = 1, matchPlaying = false, matchBreak = null, matchPlayers = [], matchActions = [], crowdFill = 0.8, externalFacilitiesFallback = false, onSceneReady }: Props) {
   const stageRef = useRef<HTMLDivElement>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
   const cameraPositionRef = useRef<[number, number, number] | null>(null);
@@ -787,6 +787,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
   const matchSpeedRef = useRef(matchSpeed);
   const matchPlayingRef = useRef(matchPlaying);
   const matchBreakRef = useRef(matchBreak);
+  const onSceneReadyRef = useRef(onSceneReady);
   const breakStartedAtRef = useRef(0);
   const sequenceStartedAtRef = useRef(0);
   const latestMatchSimulationRef = useRef<LiveSimulationState | null>(null);
@@ -800,6 +801,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
   matchSpeedRef.current = matchSpeed;
   matchPlayingRef.current = matchPlaying;
   matchBreakRef.current = matchBreak;
+  onSceneReadyRef.current = onSceneReady;
 
   useEffect(() => {
     breakStartedAtRef.current = matchBreak ? performance.now() : 0;
@@ -823,6 +825,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     if (!host) return;
     setWebglUnavailable(false);
     setSceneReady(false);
+    onSceneReadyRef.current?.(false);
     renderedFrameRef.current = false;
     let renderer: THREE.WebGLRenderer;
     try {
@@ -3229,6 +3232,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       event.preventDefault();
       setWebglUnavailable(true);
       setSceneReady(false);
+      onSceneReadyRef.current?.(false);
     };
     renderer.domElement.addEventListener("webglcontextlost", onContextLost);
     let previousAnimationTime = performance.now();
@@ -3523,17 +3527,20 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         if (!renderedFrameRef.current) {
           renderedFrameRef.current = true;
           setSceneReady(true);
+          onSceneReadyRef.current?.(true);
         }
       } catch {
         window.cancelAnimationFrame(animation);
         setWebglUnavailable(true);
         setSceneReady(false);
+        onSceneReadyRef.current?.(false);
       }
     };
     renderFrame();
 
     return () => {
       sceneDisposed = true;
+      onSceneReadyRef.current?.(false);
       cameraPositionRef.current = cameraLayoutSignatureRef.current === sceneCameraSignature
         ? camera.position.toArray() as [number, number, number]
         : null;
@@ -3612,7 +3619,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         return <span key={player.id} data-match-player-id={player.id} data-team={player.team} data-player-number={player.number} title={`${player.number}. ${player.name}`}><b>{player.number}</b><small>{label}</small></span>;
       })}</div></>}
     </div>
-    {mode === "facilities" && (!sceneReady || webglUnavailable) && <StadiumSceneFallback club={club} draft={draft} selectedStand={selectedStand} onSelectStand={onSelectStand} placementFacility={placementFacility} onPlaceFacility={onPlaceFacility} unavailable={webglUnavailable} />}
+    {mode === "facilities" && (!sceneReady || webglUnavailable) && !externalFacilitiesFallback && <StadiumSceneFallback club={club} draft={draft} selectedStand={selectedStand} onSelectStand={onSelectStand} placementFacility={placementFacility} onPlaceFacility={onPlaceFacility} unavailable={webglUnavailable} />}
     {mode === "match" && webglUnavailable && <div className="stadium-webgl-fallback" role="status"><strong>3D match view unavailable</strong><span>The match is continuing. Enable browser hardware acceleration to view the live stadium.</span></div>}
     {mode === "match" ? <>
       <div className="match-stadium-live-tag"><span /> LIVE MATCH · {matchMinute >= 90 ? "90′" : `${matchMinute}′`}</div>
