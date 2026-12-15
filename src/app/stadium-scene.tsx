@@ -2268,17 +2268,16 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const dummy = new THREE.Object3D();
       const firstStructure = STAND_STRUCTURES[getStandDesign(draft.standDesigns[firstSide]).profile];
       const secondStructure = STAND_STRUCTURES[getStandDesign(draft.standDesigns[secondSide]).profile];
-      const matchedRows = Math.max(5, Math.round(defaultStandRows * (firstStructure.rowFactor + secondStructure.rowFactor) / 2));
-      const matchedRowRun = (firstStructure.treadDepth + secondStructure.treadDepth) / 2;
-      const matchedRowRise = (firstStructure.riserHeight + secondStructure.riserHeight) / 2;
-      const cornerRows = cornerIsMatched ? matchedRows : rows;
-      const cornerRowRun = cornerIsMatched ? matchedRowRun : rowRun;
-      const cornerRowRise = cornerIsMatched ? matchedRowRise : rowRise;
+      // All corner styles use the neighbouring stand structure as their seat
+      // datum. Applying this only to the dedicated matched-bowl design made
+      // the other corners climb above shorter adjacent stands and packed their
+      // seats together at the joins when the two sides had different tiers.
+      const cornerRows = Math.max(5, Math.round(defaultStandRows * (firstStructure.rowFactor + secondStructure.rowFactor) / 2));
+      const cornerRowRun = (firstStructure.treadDepth + secondStructure.treadDepth) / 2;
+      const cornerRowRise = (firstStructure.riserHeight + secondStructure.riserHeight) / 2;
       const cornerTierRun = cornerRows * cornerRowRun + (compactGround ? 2.5 : draft.capacity >= 30_000 ? 4.5 : 3.8);
       const cornerTierRise = cornerRows * cornerRowRise + (compactGround ? 3.1 : draft.capacity <= 16_000 ? 3.8 : draft.capacity >= 30_000 ? 4.8 : 4.2);
-      const cornerTierBands = cornerIsMatched
-        ? getMatchedCornerTierBands(tiers[firstSide], tiers[secondSide])
-        : [{ startProgress: 0, endProgress: 1, tierCount: Math.max(tiers[firstSide], tiers[secondSide]) }];
+      const cornerTierBands = getMatchedCornerTierBands(tiers[firstSide], tiers[secondSide]);
       const countTiers = Math.max(...cornerTierBands.map((band) => band.tierCount));
       for (const band of cornerTierBands) {
         const bandStart = start + (end - start) * band.startProgress;

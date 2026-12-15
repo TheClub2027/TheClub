@@ -2316,6 +2316,50 @@ test("TC-001 foundation: matched pre-match inputs and deterministic replays have
   }
 });
 
+test("TC-001 fixture RNG isolation: unrelated match order cannot change the managed score", () => {
+  const career = createCareer("TC-001 fixture stream audit", "ASH118");
+  const managedFixture = career.fixtures.find((fixture) => fixture.round === career.round
+    && [fixture.homeClubId, fixture.awayClubId].includes(career.clubId));
+  assert.ok(managedFixture, "the managed club has a current-round fixture");
+  const managedClubIds = new Set([managedFixture.homeClubId, managedFixture.awayClubId]);
+  const unrelatedFixture = career.fixtures.find((fixture) => fixture.round === managedFixture.round
+    && fixture.id !== managedFixture.id
+    && !managedClubIds.has(fixture.homeClubId)
+    && !managedClubIds.has(fixture.awayClubId));
+  assert.ok(unrelatedFixture, "the same round includes a fixture between two other clubs");
+
+  const relevantClubIds = new Set([
+    ...managedClubIds,
+    unrelatedFixture.homeClubId,
+    unrelatedFixture.awayClubId,
+  ]);
+  career.players = career.players.filter((player) => player.clubId && relevantClubIds.has(player.clubId));
+  const baseFixtures = [structuredClone(managedFixture), structuredClone(unrelatedFixture)];
+  career.fixtures = structuredClone(baseFixtures);
+
+  const fixtureScore = (input: Career, fixtureId: string, seed: number) => {
+    const result = playMatchday(input, seed);
+    const fixture = result.fixtures.find((item) => item.id === fixtureId);
+    assert.ok(fixture?.played, `fixture ${fixtureId} is completed`);
+    return [fixture.homeGoals, fixture.awayGoals];
+  };
+
+  for (const seed of [1_442_021, 1_442_022, 1_442_023]) {
+    const targetOnly = structuredClone(career);
+    targetOnly.fixtures = [structuredClone(managedFixture)];
+    const unrelatedFirst = structuredClone(career);
+    unrelatedFirst.fixtures = structuredClone(baseFixtures).reverse();
+    const unrelatedLast = structuredClone(career);
+    unrelatedLast.fixtures = structuredClone(baseFixtures);
+
+    const expected = fixtureScore(targetOnly, managedFixture.id, seed);
+    assert.deepEqual(fixtureScore(unrelatedFirst, managedFixture.id, seed), expected,
+      `an unrelated fixture played first does not consume the managed match's random stream (seed ${seed})`);
+    assert.deepEqual(fixtureScore(unrelatedLast, managedFixture.id, seed), expected,
+      `an unrelated fixture played after the managed match does not change its seeded score (seed ${seed})`);
+  }
+});
+
 test("TC-001 season archive: a completed seeded league table is preserved when manager control changes", () => {
   const baseline = createCareer("TC-001 season parity", "ASH118");
   const leagueId = getClub(baseline, baseline.clubId).leagueId;
@@ -7778,12 +7822,40 @@ test("each matchday team-talk phase offers fifteen distinct statements and recor
     assert.equal(new Set(statements).size, 15, `${phase} statements should be distinct`);
   }
 
-  const plan = { substitutions: [], secondHalfDirective: "Balanced" as const };
-  let career = startManagedMatch(createCareer("Team Talk Test", "WPR"), plan, 15_054);
+  const plan = { substitutions: [], secondHalfDirective: "Balanced" as const, teamTalk: "first-phase" as const };
+  const matchCareer = createCareer("Team Talk Test", "WPR");
+  matchCareer.pressure = 18;
+  for (const player of matchCareer.players.filter((item) => item.clubId === matchCareer.clubId)) player.managerRapport = 58;
+  const preMatchFocus = structuredClone(matchCareer);
+  preMatchFocus.teamTalk = "first-phase";
+  const preMatchSupport = structuredClone(matchCareer);
+  preMatchSupport.teamTalk = "back-each-other";
+  assert.ok(
+    getClubMatchStrength(preMatchSupport, preMatchSupport.clubId, true) > getClubMatchStrength(preMatchFocus, preMatchFocus.clubId, true),
+    "the pre-match message affects team strength before kickoff",
+  );
+  let career = startManagedMatch(matchCareer, plan, 15_054);
   career.activeMatch!.minute = 45;
   career = setManagedMatchTeamTalk(career, "first-phase");
   assert.equal(career.activeMatch?.halfTimeTalk, "first-phase");
   assert.ok(career.activeMatch?.events.some((event) => event.description.includes(getTeamTalkStatement("first-phase", "half-time"))));
+
+  const atHalfTime = structuredClone(career);
+  const focusTalk = structuredClone(atHalfTime);
+  const supportiveTalk = setManagedMatchTeamTalk(structuredClone(atHalfTime), "back-each-other");
+  const focusStrength = getClubMatchStrength(focusTalk, focusTalk.clubId, true);
+  const supportiveStrength = getClubMatchStrength(supportiveTalk, supportiveTalk.clubId, true);
+  assert.ok(supportiveStrength > focusStrength, "a supportive half-time message changes the live team's match strength relative to a focus message");
+  const liveFixture = atHalfTime.fixtures.find((fixture) => fixture.id === atHalfTime.activeMatch!.fixtureId)!;
+  const managedIsHome = liveFixture.homeClubId === atHalfTime.clubId;
+  const opponentId = managedIsHome ? liveFixture.awayClubId : liveFixture.homeClubId;
+  const opponentStrength = getClubMatchStrength(focusTalk, opponentId, !managedIsHome);
+  const focusedSecondHalfChanceQuality = expectedMatchGoalsPer90(focusStrength, opponentStrength, managedIsHome ? 0.18 : 0);
+  const supportiveSecondHalfChanceQuality = expectedMatchGoalsPer90(supportiveStrength, opponentStrength, managedIsHome ? 0.18 : 0);
+  assert.ok(
+    supportiveSecondHalfChanceQuality > focusedSecondHalfChanceQuality,
+    "the half-time message changes the chance quality passed into live-match simulation",
+  );
 
   career.activeMatch!.minute = 90;
   career.activeMatch!.stoppageMinutes = 0;
