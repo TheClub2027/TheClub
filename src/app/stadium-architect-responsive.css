@@ -49,17 +49,16 @@
    Desktop edge controls otherwise sit over the proposed pitch and hide it. */
 @media (max-width: 760px) {
   .stadium-layout-rich {
+    display: block !important;
     height: auto !important;
     min-height: 0 !important;
-    grid-template-rows: auto auto !important;
     overflow: visible !important;
   }
   .stadium-layout-rich > .stadium-preview-panel.is-new-stadium {
-    display: grid !important;
+    display: block !important;
     height: auto !important;
     min-height: 0 !important;
     max-height: none !important;
-    grid-template-rows: auto auto auto auto auto auto !important;
     overflow: visible !important;
   }
   .stadium-layout-rich > .stadium-preview-panel.is-new-stadium > .rich-stadium-canvas,
@@ -73,14 +72,14 @@
     overflow: visible !important;
   }
   .stadium-layout-rich .new-stadium-site-preview {
-    display: grid !important;
-    grid-template-rows: auto auto auto auto !important;
-    gap: 8px !important;
+    display: block !important;
     width: 100% !important;
     min-height: 0 !important;
     height: auto !important;
     padding: 10px !important;
   }
+  .stadium-layout-rich .new-stadium-site-preview > :is(.new-stadium-site-caption, svg, .new-stadium-site-actions, .new-stadium-stand-anchors) { margin-top: 8px !important; }
+  .stadium-layout-rich .new-stadium-site-preview > .new-stadium-site-caption { margin-top: 0 !important; }
   .stadium-layout-rich .new-stadium-site-preview > svg {
     display: block !important;
     width: 100% !important;
@@ -120,5 +119,6 @@
     z-index: auto !important;
     flex: 0 0 auto !important;
   }
+  .stadium-layout-rich > .architect-controls { display: block !important; }
 }
 
