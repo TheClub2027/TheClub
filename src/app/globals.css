@@ -15762,7 +15762,7 @@ body { background: #07111e; }
   justify-content: space-between;
   gap: 10px;
   margin: 8px 0 12px;
-  padding: 10px 12px;
+  padding: 6px 9px;
   border: 1px solid #52654d;
   border-radius: 9px;
   background: linear-gradient(110deg,#1d3028,#172435 72%);
@@ -18136,40 +18136,40 @@ body { background: #07111e; }
 .stadium-layout-rich .stand-editor-settings .stand-suites-control .stepper { flex: 0 0 auto !important; }
 .stadium-layout-rich .stand-design-gallery { margin: 0 !important; }
 
-/* Quick, readable stand selectors keep an upgrade one click away from the
-   stadium preview, even when the 3D model is difficult to target precisely. */
+/* Quick stand selectors sit below the model so they cannot cover the pitch or
+   stands. A full card opens that side's design and tier controls. */
 .stadium-layout-rich > .stadium-preview-panel {
   grid-template-rows: auto minmax(0, 1fr) auto auto auto auto !important;
 }
 .stadium-stand-quick-select {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
-  padding: 7px 9px;
+  padding: 6px 9px;
   border-top: 1px solid #354b62;
   border-bottom: 1px solid #354b62;
-  background: #0d1926;
+  background: linear-gradient(180deg, #122130, #0d1926);
 }
 .stadium-stand-quick-select button {
   display: grid;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
-  min-height: 54px;
-  padding: 7px 9px;
+  min-height: 58px;
+  padding: 6px 9px;
   border: 1px solid #344b61;
-  border-radius: 7px;
+  border-radius: 9px;
   color: #e7edf1;
-  background: linear-gradient(145deg, #17283a, #101d2a);
+  background: linear-gradient(145deg, #1b3041, #101d2a);
   text-align: left;
   cursor: pointer;
   transition: border-color .15s ease, background .15s ease, transform .15s ease;
 }
-.stadium-stand-quick-select button:hover { border-color: #d9b84f; background: #202d35; transform: translateY(-1px); }
+.stadium-stand-quick-select button:hover { border-color: #e4bf51; background: linear-gradient(145deg, #263b48, #172a35); transform: translateY(-1px); }
 .stadium-stand-quick-select button:focus-visible { outline: 2px solid #f1cc62; outline-offset: 2px; }
 .stadium-stand-quick-select button > span { color: #e7c85f; font: 700 9px/1.2 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
-.stadium-stand-quick-select button > strong { overflow: hidden; color: inherit; font-size: 12px; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
-.stadium-stand-quick-select button > small { overflow: hidden; color: #aab9c6; font: 9px/1.2 var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+.stadium-stand-quick-select button > strong { overflow: hidden; color: inherit; font-size: 13px; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+.stadium-stand-quick-select button > small { overflow: hidden; color: #b7c5ce; font: 9px/1.2 var(--mono); text-overflow: ellipsis; white-space: nowrap; }
 .stadium-stand-quick-select button.active,
 .stadium-stand-quick-select button[aria-pressed="true"] {
   border-color: #f2ce67;
@@ -18179,50 +18179,45 @@ body { background: #07111e; }
 }
 .stadium-stand-quick-select button.active > :is(span, strong, small),
 .stadium-stand-quick-select button[aria-pressed="true"] > :is(span, strong, small) { color: #11170d; }
+.stadium-layout-rich .stand-seat-palette {
+  display: grid !important;
+  grid-template-columns: auto minmax(0, 1fr) auto !important;
+  align-items: center !important;
+  gap: 9px !important;
+  min-width: 0 !important;
+  margin: 9px 0 !important;
+  padding: 8px 10px !important;
+  border: 1px solid #354b60 !important;
+  border-radius: 9px !important;
+  background: #101d2a !important;
+}
+.stadium-layout-rich .stand-seat-palette > span { color: #dbe4e7 !important; font-size: 11px !important; font-weight: 700 !important; }
+.stadium-layout-rich .stand-seat-palette > div { display: flex !important; flex-wrap: wrap !important; align-items: center !important; gap: 6px !important; min-width: 0 !important; }
+.stadium-layout-rich .stand-seat-palette button {
+  width: 23px !important;
+  height: 23px !important;
+  min-width: 23px !important;
+  min-height: 23px !important;
+  padding: 0 !important;
+  border: 2px solid #d8e1e2 !important;
+  border-radius: 50% !important;
+  background: var(--seat-swatch) !important;
+  box-shadow: 0 0 0 2px #0d1822, 0 1px 5px #0009 !important;
+  cursor: pointer !important;
+}
+.stadium-layout-rich .stand-seat-palette button:hover { transform: scale(1.12) !important; }
+.stadium-layout-rich .stand-seat-palette button:focus-visible { outline: 2px solid #ffe18a !important; outline-offset: 3px !important; }
+.stadium-layout-rich .stand-seat-palette button[aria-pressed="true"] { border-color: #fff2ba !important; box-shadow: 0 0 0 2px #12202c, 0 0 0 4px #e5c258 !important; }
+.stadium-layout-rich .stand-seat-palette > small { overflow: hidden !important; color: #aebdc5 !important; font-size: 10px !important; text-overflow: ellipsis !important; white-space: nowrap !important; }
 
-/* Keep direct stand selection on the stadium itself. A selected edge button
-   opens that stand's design and tier controls immediately. */
 .stadium-layout-rich .stadium-canvas.rich-stadium-canvas { position: relative; }
-.stadium-edge-stand-select {
-  position: absolute;
-  z-index: 20;
-  inset: auto 12px 12px;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  width: min(100% - 24px, 760px);
-  margin-inline: auto;
-  pointer-events: none;
-}
-.stadium-edge-stand-select button {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-  min-height: 48px;
-  padding: 6px 9px;
-  border: 1px solid #c3d0c75c;
-  border-radius: 8px;
-  color: #eff4ef;
-  background: linear-gradient(145deg, #0b1822ed, #14251fe8);
-  box-shadow: 0 4px 14px #07110c66;
-  text-align: left;
-  pointer-events: auto;
-  cursor: pointer;
-  transition: border-color .15s ease, color .15s ease, background .15s ease, transform .15s ease;
-}
-.stadium-edge-stand-select button:hover:not(:disabled) { border-color: #e6cf70; transform: translateY(-1px); }
-.stadium-edge-stand-select button:focus-visible { outline: 2px solid #f2d565; outline-offset: 2px; }
-.stadium-edge-stand-select button > span { color: #e9ce64; font: 700 8px/1.15 var(--mono); letter-spacing: .09em; text-transform: uppercase; }
-.stadium-edge-stand-select button > strong { overflow: hidden; font-size: 11px; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
-.stadium-edge-stand-select button > small { color: #c3d0cc; font: 8px/1.2 var(--mono); }
-.stadium-edge-stand-select button[aria-pressed="true"] { border-color: #ffe180; color: #11170e; background: linear-gradient(180deg, #ffe889, #dcb340); box-shadow: 0 0 0 1px #ffdf7a52, 0 5px 14px #07110c80; }
-.stadium-edge-stand-select button[aria-pressed="true"] > :is(span, strong, small) { color: #11170e; }
-.stadium-edge-stand-select button:disabled { opacity: .55; cursor: not-allowed; }
 
 @media (max-width: 760px) {
   .stadium-layout-rich > .stadium-preview-panel { grid-template-rows: auto minmax(340px, 1fr) auto auto auto auto !important; }
   .stadium-stand-quick-select { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stadium-stand-quick-select button { min-height: 46px; }
+  .stadium-layout-rich .stand-seat-palette { grid-template-columns: auto minmax(0, 1fr) !important; }
+  .stadium-layout-rich .stand-seat-palette > small { grid-column: 2; }
   .stadium-layout-rich .stand-option-main.stand-editor-head { grid-template-columns: 84px minmax(0, 1fr) !important; gap: 10px !important; }
   .stadium-layout-rich .stand-option-main.stand-editor-head > .stand-render-thumb { height: 68px !important; }
   .stadium-layout-rich .stand-editor-actions { grid-column: 1 / -1 !important; grid-template-columns: minmax(0, 1fr) !important; align-items: end !important; }
@@ -18230,9 +18225,6 @@ body { background: #07111e; }
   .stadium-layout-rich .stand-tier-stepper,
   .stadium-layout-rich .stand-editor-actions .stand-change-button { grid-column: 1 / -1 !important; }
   .stadium-layout-rich .stand-option-adjustments.stand-editor-settings { grid-template-columns: repeat(2, minmax(0,1fr)) !important; }
-  .stadium-edge-stand-select { inset-inline: 8px; bottom: 8px; width: calc(100% - 16px); gap: 5px; }
-  .stadium-edge-stand-select button { min-height: 44px; padding: 5px 6px; }
-  .stadium-edge-stand-select button > strong { font-size: 10px; }
 }
 @media (max-width: 520px) {
   .stadium-layout-rich .stand-design-card { padding: 11px !important; }
@@ -18244,8 +18236,6 @@ body { background: #07111e; }
   .stadium-layout-rich .stand-gallery-grid { grid-template-columns: repeat(2, minmax(0,1fr)) !important; }
 }
 @media (max-width: 420px) {
-  .stadium-edge-stand-select { grid-template-columns: repeat(2, minmax(0,1fr)); max-width: 290px; }
-  .stadium-edge-stand-select button { min-height: 40px; padding: 4px 7px; }
 }
 @container stand-card (max-width: 620px) {
   .stadium-layout-rich .stand-option-main.stand-editor-head { grid-template-columns: 84px minmax(0,1fr) !important; gap: 10px !important; }

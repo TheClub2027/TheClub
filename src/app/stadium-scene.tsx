@@ -1099,6 +1099,51 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           addBox(4.8, 0.035, 0.54, direction * (siteInnerX + 43), -0.075, offset, "#e1dfd5", scene, 0.9);
         }
       }
+      // Four properly surfaced approaches connect the tarmac loop to the
+      // neighborhood. Kerbs and lane dashes make the outer ring read as a
+      // road network rather than a set of grey decorative bands.
+      const approachLength = 48;
+      const approachStart = 57;
+      const approachCenter = approachStart + approachLength / 2;
+      for (const direction of [-1, 1] as const) {
+        for (const axis of ["northSouth", "eastWest"] as const) {
+          const northSouth = axis === "northSouth";
+          const x = northSouth ? 0 : direction * (siteInnerX + approachCenter);
+          const z = northSouth ? direction * (siteInnerZ + approachCenter) : 0;
+          const width = 13;
+          addBox(northSouth ? width : approachLength, 0.055, northSouth ? approachLength : width, x, -0.105, z, forecourtAsphalt, scene, 0.98);
+          const roadEdge = width / 2 + 1.4;
+          for (const edgeSide of [-1, 1] as const) {
+            const edgeX = northSouth ? edgeSide * roadEdge : x;
+            const edgeZ = northSouth ? z : edgeSide * roadEdge;
+            addBox(northSouth ? 0.35 : approachLength, 0.07, northSouth ? approachLength : 0.35, edgeX, -0.04, edgeZ, forecourtConcrete, scene, 0.98);
+          }
+          for (let dash = 0; dash < 5; dash += 1) {
+            const offset = direction * ((northSouth ? siteInnerZ : siteInnerX) + approachStart + 5 + dash * 9);
+            addBox(northSouth ? 0.22 : 3.2, 0.04, northSouth ? 3.2 : 0.22, northSouth ? 0 : offset, -0.065, northSouth ? offset : 0, "#e1dfd5", scene, 0.9);
+          }
+        }
+      }
+      // Matchday entrance aprons get simple, grounded street furniture and
+      // warm lights without cluttering the pitch or changing live-match view.
+      for (const direction of [-1, 1] as const) {
+        for (const axis of ["northSouth", "eastWest"] as const) {
+          const northSouth = axis === "northSouth";
+          const x = northSouth ? direction * 9.5 : direction * (siteInnerX + 67);
+          const z = northSouth ? direction * (siteInnerZ + 67) : -direction * 9.5;
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 7.5, 8), material("#414945", 0.48, 0.44));
+          pole.position.set(x, 3.7, z);
+          pole.castShadow = true;
+          scene.add(pole);
+          const lamp = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.18, 0.38), material("#e9dca8", 0.4, 0.15));
+          lamp.position.set(x, 7.45, z);
+          scene.add(lamp);
+          const bollardX = northSouth ? x : x + direction * 11;
+          const bollardZ = northSouth ? z + direction * 11 : z;
+          addBox(0.48, 1.15, 0.48, bollardX, 0.48, bollardZ, "#303835", scene, 0.5);
+          addBox(0.5, 0.16, 0.5, bollardX, 1.04, bollardZ, club.colors[1], scene, 0.45);
+        }
+      }
     }
     if (mode !== "match" && roadLevel >= 1) {
       const road = material(roadLevel >= 2 ? "#45463c" : "#b6a988", 0.96, 0.01);
@@ -1138,7 +1183,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     const pathEndZ = siteInnerZ + 12;
     if (mode !== "match") {
       for (const [x, z, horizontal] of [[0, -pathEndZ, true], [0, pathEndZ, true], [-pathEndX, 0, false], [pathEndX, 0, false]] as const) {
-        addBox(horizontal ? 6 : 18, 0.12, horizontal ? 18 : 6, x, -0.14, z, "#c1a36f");
+        addBox(horizontal ? 6 : 18, 0.12, horizontal ? 18 : 6, x, -0.14, z, forecourtConcrete, scene, 0.98);
       }
     }
 
@@ -1437,18 +1482,11 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     const clubColorSeed = club.id.split("").reduce((total, letter) => total + letter.charCodeAt(0), 0);
     const stadiumClubHue = cornerPrimaryHsl.s > 0.24 ? cornerPrimaryHsl.h : cornerAccentHsl.s > 0.24 ? cornerAccentHsl.h : (clubColorSeed % 360) / 360;
     const cornerClubPrimary = new THREE.Color().setHSL(stadiumClubHue, Math.max(0.78, cornerPrimaryHsl.s), THREE.MathUtils.clamp(cornerPrimaryHsl.l, 0.4, 0.58));
-    const cornerClubAccent = new THREE.Color().setHSL(cornerAccentHsl.s > 0.24 ? cornerAccentHsl.h : (stadiumClubHue + 0.14) % 1, Math.max(0.82, cornerAccentHsl.s), THREE.MathUtils.clamp(cornerAccentHsl.l, 0.48, 0.7));
     // Exposed terraces need a visible club palette too; smaller grounds have
     // no individual seats and previously rendered their rake as grey slabs.
     // Open-terrace rows are concrete structure; only actual seat units carry
     // the home colours, which prevents a red or blue club tinting the whole bowl.
     const terrace = material("#79766b", 0.86, 0.02);
-    const cornerSeatPalette = [
-      cornerClubPrimary.clone().multiplyScalar(0.82),
-      cornerClubPrimary,
-      cornerClubAccent,
-      cornerClubAccent.clone().lerp(new THREE.Color("#f1ca63"), 0.32),
-    ];
     // Keep concourses readable as glazed architecture, but make the glass read
     // as a real tinted surface instead of an open frame through the whole bowl.
     // Keep glazing reflective and readable, but make the bowl feel enclosed:
@@ -2178,6 +2216,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         : corner === "northEast" ? ["east", "north"]
         : corner === "southEast" ? ["south", "east"]
         : ["west", "south"];
+      const [firstSeatSide, secondSeatSide] = group.userData.cornerSides as [StandSide, StandSide];
+      const firstAdjacentSeatPalette = getStadiumSeatPalette(draft.standSeatColors[firstSeatSide], cornerClubPrimary);
+      const secondAdjacentSeatPalette = getStadiumSeatPalette(draft.standSeatColors[secondSeatSide], cornerClubPrimary);
       standPickTargets.push(group);
       const cornerDesign = getStandDesign(draft.standDesigns[firstSide]);
       const cornerBase = cornerDesign.profile === "heritage" ? new THREE.Color("#a16b42") : new THREE.Color("#78847a");
@@ -2207,7 +2248,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
               dummy.lookAt(0, y, 0);
               dummy.updateMatrix();
               cornerSeats.push(dummy.matrix.clone());
-              cornerColors.push(cornerSeatPalette[(Math.floor(seat / 8) + tier + (row % 3 === 0 ? 1 : 0)) % cornerSeatPalette.length]);
+              const adjacentPalette = seat < 16 ? firstAdjacentSeatPalette : secondAdjacentSeatPalette;
+              cornerColors.push(adjacentPalette[(Math.floor(seat / 8) + tier + (row % 3 === 0 ? 1 : 0)) % adjacentPalette.length]);
             }
           } else if (row % 2 === 0) {
             for (let rail = 0; rail < 8; rail += 1) {

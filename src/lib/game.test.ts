@@ -4865,8 +4865,9 @@ test("stadium seats retain selected red and migrate saved mid-grey to club colou
   const clubRed = new THREE.Color().setHSL(0.98, 0.95, 0.58);
   const visibleHsl = (color: THREE.Color) => color.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
   const selectedRed = visibleHsl(getStadiumSeatPalette("#cf263b", clubRed)[1]);
+  assert.equal(getStadiumSeatPalette("#cf263b", clubRed)[1].getHexString(), "cf263b", "selected seat red is preserved exactly");
   assert.ok(selectedRed.h < 0.05 || selectedRed.h > 0.95, `selected red seat hue remains red (${selectedRed.h.toFixed(3)})`);
-  assert.ok(selectedRed.s >= 0.7, `selected red seats remain saturated (${selectedRed.s.toFixed(3)})`);
+  assert.ok(selectedRed.s >= 0.65, `selected red seats remain visibly saturated (${selectedRed.s.toFixed(3)})`);
 
   const migratedGrey = visibleHsl(getStadiumSeatPalette("#777f86", clubRed)[1]);
   assert.ok(migratedGrey.h < 0.05 || migratedGrey.h > 0.95, `legacy mid-grey seats adopt the club's red palette (${migratedGrey.h.toFixed(3)})`);
