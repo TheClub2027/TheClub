@@ -3896,7 +3896,7 @@ a { color: inherit; }
 .inbox-reference-link > svg:first-child { color: #c9df83; }
 .inbox-reference-link > svg:last-child { color: #95a691; }
 .inbox-reference-link:hover { border-color: #b3d276; background: #293a2d; }
-.world-directory-tools { display: grid; grid-template-columns: minmax(230px,1.5fr) minmax(140px,.7fr) minmax(180px,.9fr) auto; align-items: end; gap: 10px; padding: 12px; margin: 0 0 13px; }
+.world-directory-tools { display: grid; grid-template-columns: minmax(220px,1.4fr) minmax(135px,.7fr) minmax(170px,.9fr) minmax(155px,.8fr) auto; align-items: end; gap: 10px; padding: 12px; margin: 0 0 13px; }
 .world-directory-search, .world-roster-search { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 40px; padding: 0 10px; color: #92a08e; border: 1px solid #3a4b3d; border-radius: 7px; background: #121d17; }
 .world-directory-search input, .world-roster-search input { width: 100%; min-width: 0; color: #e8eee1; outline: none; border: 0; background: transparent; font-size: 11px; }
 .world-directory-search input::placeholder, .world-roster-search input::placeholder { color: #829084; }
@@ -3957,6 +3957,7 @@ a { color: inherit; }
 .world-roster-pagination { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 10px; color: #889688; font: 8px var(--mono); }
 .world-roster-pagination > div { display: flex; gap: 6px; }
 @media (max-width: 900px) {
+  .world-directory-tools { grid-template-columns: minmax(0,1fr) minmax(130px,.8fr) minmax(150px,.9fr) minmax(145px,.8fr) auto; }
   .world-directory-layout { grid-template-columns: minmax(0,1fr); }
   .world-club-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-content: start; max-height: 390px; }
   .world-directory-list-head, .world-club-list-note { grid-column: 1/-1; }

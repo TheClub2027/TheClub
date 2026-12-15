@@ -3319,6 +3319,7 @@ function WorldDirectory({ career, selectedClubId, onSelectClub, onOpenArchive, o
   const deferredQuery = useDeferredValue(query.trim().toLocaleLowerCase());
   const [country, setCountry] = useState("All countries");
   const [league, setLeague] = useState("All leagues");
+  const [clubSort, setClubSort] = useState<"country-league" | "league-country" | "club">("country-league");
   const [rosterGroup, setRosterGroup] = useState<"First team" | "Academy">("First team");
   const [clubProfileTab, setClubProfileTab] = useState<"overview" | "history" | "stadium" | "players" | "academy" | "staff">("overview");
   const [page, setPage] = useState(0);
@@ -3328,11 +3329,19 @@ function WorldDirectory({ career, selectedClubId, onSelectClub, onOpenArchive, o
   const countries = useMemo(() => [...new Set(directoryProfiles.map((clubItem) => clubItem.country))].sort((a, b) => a.localeCompare(b)), [directoryProfiles]);
   const leagues = useMemo(() => [...ENGLISH_LEAGUES, ...WORLD_LEAGUES].filter((item, index, all) => all.findIndex((candidate) => candidate.id === item.id) === index), []);
   const countryLeagues = useMemo(() => country === "All countries" ? leagues : leagues.filter((item) => item.country === country), [leagues, country]);
-  const clubs = useMemo(() => directoryProfiles.filter((clubItem) =>
-    (country === "All countries" || clubItem.country === country)
-    && (league === "All leagues" || clubItem.leagueId === league)
-    && (!deferredQuery || `${clubItem.name} ${clubItem.city} ${clubItem.country} ${clubItem.leagueName} ${clubItem.region}`.toLocaleLowerCase().includes(deferredQuery)),
-  ), [directoryProfiles, country, league, deferredQuery]);
+  const clubs = useMemo(() => {
+    const filtered = directoryProfiles.filter((clubItem) =>
+      (country === "All countries" || clubItem.country === country)
+      && (league === "All leagues" || clubItem.leagueId === league)
+      && (!deferredQuery || `${clubItem.name} ${clubItem.city} ${clubItem.country} ${clubItem.leagueName} ${clubItem.region}`.toLocaleLowerCase().includes(deferredQuery)),
+    );
+    const compare = (first: string, second: string) => first.localeCompare(second, undefined, { sensitivity: "base" });
+    return filtered.sort((first, second) => {
+      if (clubSort === "country-league") return compare(first.country, second.country) || compare(first.leagueName, second.leagueName) || compare(first.name, second.name);
+      if (clubSort === "league-country") return compare(first.leagueName, second.leagueName) || compare(first.country, second.country) || compare(first.name, second.name);
+      return compare(first.name, second.name);
+    });
+  }, [directoryProfiles, country, league, deferredQuery, clubSort]);
   const hasActiveClubFilters = country !== "All countries" || league !== "All leagues" || Boolean(deferredQuery);
   const selected = clubs.find((item) => item.id === selectedClubId)
     ?? clubs[0]
@@ -3374,7 +3383,7 @@ function WorldDirectory({ career, selectedClubId, onSelectClub, onOpenArchive, o
   };
   return <>
     <SectionHeading kicker="THE FOOTBALL WORLD" title="Worldwide Clubs" detail={`${CLUB_OPTIONS.length.toLocaleString("en-GB")} fictional clubs across ${countries.length} countries. Explore each club, its ground and its first-team or academy players.`} action={<span className="clubhouse-city"><Globe size={15} /> CLUB & GROUND INDEX</span>} />
-    <section className="world-directory-tools panel"><div className="world-directory-search"><Search size={16} /><input aria-label="Search clubs worldwide" value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Search clubs, cities, countries or leagues" /></div><label>COUNTRY<select aria-label="Filter clubs by country" value={country} onChange={(event) => { setCountry(event.target.value); setLeague("All leagues"); setPage(0); }}><option>All countries</option>{countries.map((item) => <option key={item}>{item}</option>)}</select></label><label>LEAGUE<select aria-label="Filter clubs by league" value={league} onChange={(event) => { setLeague(event.target.value); setPage(0); }}><option>All leagues{country !== "All countries" ? ` in ${country}` : ""}</option>{countryLeagues.map((item) => <option value={item.id} key={`${item.id}-${item.country}`}>{item.name}</option>)}</select></label><span className="world-directory-count">{clubs.length.toLocaleString("en-GB")} CLUBS</span></section>
+    <section className="world-directory-tools panel"><div className="world-directory-search"><Search size={16} /><input aria-label="Search clubs worldwide" value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Search clubs, cities, countries or leagues" /></div><label>COUNTRY<select aria-label="Filter clubs by country" value={country} onChange={(event) => { setCountry(event.target.value); setLeague("All leagues"); setPage(0); }}><option>All countries</option>{countries.map((item) => <option key={item}>{item}</option>)}</select></label><label>LEAGUE<select aria-label="Filter clubs by league" value={league} onChange={(event) => { setLeague(event.target.value); setPage(0); }}><option>All leagues{country !== "All countries" ? ` in ${country}` : ""}</option>{countryLeagues.map((item) => <option value={item.id} key={`${item.id}-${item.country}`}>{item.name}</option>)}</select></label><label>SORT CLUBS<select aria-label="Sort clubs by country or league" value={clubSort} onChange={(event) => { setClubSort(event.target.value as typeof clubSort); setPage(0); }}><option value="country-league">Country, then league</option><option value="league-country">League, then country</option><option value="club">Club name</option></select></label><span className="world-directory-count">{clubs.length.toLocaleString("en-GB")} CLUBS</span></section>
     <div className="world-directory-layout"><section className="panel world-club-list"><div className="world-directory-list-head"><span>CLUBS & CITIES</span><small>SELECT A PROFILE</small></div>{clubRows.map((item) => <button type="button" className={`world-club-row ${selected?.id === item.id ? "selected" : ""}`} key={item.id} onClick={() => selectClub(item.id)}><ClubCrest club={{ shortName: item.shortName, name: item.name, colors: item.colors }} size="small" /><span><strong>{getReadableClubLabel(career, item.id, item.name)}</strong><small>{item.city} · {item.country}</small></span><ChevronRight size={14} /></button>)}{clubs.length > 120 && <p className="world-club-list-note">Showing the first 120 matches. Narrow your search to find more.</p>}{clubs.length === 0 && <p className="world-club-list-note">No clubs match those filters. Try a broader country, league or search.</p>}</section>
       {selected && <section className="panel world-club-profile" data-detail-tab={clubProfileTab}>
         <div className="world-club-profile-head"><ClubCrest club={{ shortName: selected.shortName, name: selected.name, colors: selected.colors }} size="large" /><div><p className="eyebrow">{selected.country.toUpperCase()} · {selected.leagueName.toUpperCase()}</p><h2>{getReadableClubLabel(career, selected.id, selected.name)}</h2><span>{selected.city} · {selected.region}</span></div><span className="world-club-reputation">REP <b>{careerClub?.reputation ?? selected.reputation}</b></span></div>

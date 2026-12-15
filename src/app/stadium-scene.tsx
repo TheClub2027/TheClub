@@ -946,6 +946,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     };
     const forecourtConcrete = new THREE.MeshStandardMaterial({ map: buildForecourtTexture("concrete"), roughness: 0.98, metalness: 0 });
     const forecourtAsphalt = new THREE.MeshStandardMaterial({ map: buildForecourtTexture("asphalt"), roughness: 0.99, metalness: 0 });
+    const forecourtRingGrey = new THREE.MeshStandardMaterial({ color: "#85877f", roughness: 0.98, metalness: 0 });
     const matchKitMaterial = (primary: string, secondary: string) => {
       const key = `${primary}:${secondary}`;
       const cached = matchKitMaterials.get(key);
@@ -1077,12 +1078,12 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     };
     const roadLevel = draft.siteRoadLevel ?? 0;
     if (mode !== "match") {
-      // A proper concrete apron, dark tarmac access loop and footpath replace
-      // the old tan-and-green rings, which made the forecourt look like grass.
-      addOvalRing(siteInnerX, siteInnerZ, siteInnerX + 15, siteInnerZ + 14, "#85877f", -0.18, forecourtConcrete);
-      addOvalRing(siteInnerX + 15, siteInnerZ + 14, siteInnerX + 34, siteInnerZ + 31, "#202523", -0.16, forecourtAsphalt);
-      addOvalRing(siteInnerX + 34, siteInnerZ + 31, siteInnerX + 43, siteInnerZ + 39, "#aaa99e", -0.15, forecourtConcrete);
-      addOvalRing(siteInnerX + 43, siteInnerZ + 39, siteInnerX + 63, siteInnerZ + 57, "#171c1a", -0.14, forecourtAsphalt);
+      // Keep the full circular stadium surround one consistent concrete grey.
+      // Access roads outside the ring retain their darker asphalt surface.
+      addOvalRing(siteInnerX, siteInnerZ, siteInnerX + 15, siteInnerZ + 14, "#85877f", -0.18, forecourtRingGrey);
+      addOvalRing(siteInnerX + 15, siteInnerZ + 14, siteInnerX + 34, siteInnerZ + 31, "#85877f", -0.16, forecourtRingGrey);
+      addOvalRing(siteInnerX + 34, siteInnerZ + 31, siteInnerX + 43, siteInnerZ + 39, "#85877f", -0.15, forecourtRingGrey);
+      addOvalRing(siteInnerX + 43, siteInnerZ + 39, siteInnerX + 63, siteInnerZ + 57, "#85877f", -0.14, forecourtRingGrey);
       // A dashed centre line makes the outer loop read as a real one-way
       // matchday road. Each short marking follows the ellipse tangent.
       const roadRadiusX = siteInnerX + 45;
@@ -1862,26 +1863,28 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         : side === "east" ? "Honouring the club's greats"
           : side === "south" ? `Established ${club.foundedYear ?? "by the community"}`
             : "The home end";
-      const exteriorSignWidth = Math.min(span * 0.82, 88);
-      const exteriorSignY = Math.max(8.2, Math.min(13.2, facadeHeight - 0.1));
-      // Keep one stand name visible per view: the campus view shows the outside
-      // sign; pitch, aerial and match views show the pitch-facing fascia.
-      const showExteriorStandName = mode === "facilities" && preset === "Campus";
-      const showPitchStandName = !showExteriorStandName;
+      const exteriorSignWidth = Math.min(span * 0.82, 76);
+      const exteriorSignHeight = 3;
+      const exteriorSignY = Math.min(facadeHeight - 1.45, Math.max(4.2, facadeHeight * 0.62));
+      // Mount one compact stand plaque directly onto the outer facade in every
+      // facilities view. Keep it within the wall height so it cannot appear to
+      // float above the roofline.
+      const showExteriorStandName = mode === "facilities";
+      const showPitchStandName = false;
       if (showExteriorStandName && longSide) {
-        addBox(exteriorSignWidth + 2.8, 6, 0.96, 0, exteriorSignY, sign * (facadeRadius + 2.5), "#0b1820", scene, 0.34);
-        addBox(exteriorSignWidth + 2.1, 0.28, 1.02, 0, exteriorSignY + 2.9, sign * (facadeRadius + 2.55), club.colors[1], scene, 0.34);
-        const exteriorPlaque = new THREE.Mesh(new THREE.PlaneGeometry(exteriorSignWidth, 5.2), new THREE.MeshBasicMaterial({ map: standPlaqueTexture(standName, plaqueNote, club.colors[0], club.colors[1]), side: THREE.DoubleSide, toneMapped: false }));
-        exteriorPlaque.position.set(0, exteriorSignY, sign * (facadeRadius + 3.02));
+        addBox(exteriorSignWidth + 1.4, exteriorSignHeight + 0.48, 0.54, 0, exteriorSignY, sign * (facadeRadius + 2.52), "#0b1820", group, 0.34);
+        addBox(exteriorSignWidth + 0.8, 0.14, 0.59, 0, exteriorSignY + exteriorSignHeight / 2, sign * (facadeRadius + 2.55), club.colors[1], group, 0.34);
+        const exteriorPlaque = new THREE.Mesh(new THREE.PlaneGeometry(exteriorSignWidth, exteriorSignHeight), new THREE.MeshBasicMaterial({ map: standPlaqueTexture(standName, plaqueNote, club.colors[0], club.colors[1]), side: THREE.DoubleSide, toneMapped: false }));
+        exteriorPlaque.position.set(0, exteriorSignY, sign * (facadeRadius + 2.82));
         exteriorPlaque.rotation.y = faceRotation;
-        scene.add(exteriorPlaque);
+        group.add(exteriorPlaque);
       } else if (showExteriorStandName) {
-        addBox(0.96, 6, exteriorSignWidth + 2.8, sign * (facadeRadius + 2.5), exteriorSignY, 0, "#0b1820", scene, 0.34);
-        addBox(1.02, 0.28, exteriorSignWidth + 2.1, sign * (facadeRadius + 2.55), exteriorSignY + 2.9, 0, club.colors[1], scene, 0.34);
-        const exteriorPlaque = new THREE.Mesh(new THREE.PlaneGeometry(exteriorSignWidth, 5.2), new THREE.MeshBasicMaterial({ map: standPlaqueTexture(standName, plaqueNote, club.colors[0], club.colors[1]), side: THREE.DoubleSide, toneMapped: false }));
-        exteriorPlaque.position.set(sign * (facadeRadius + 3.02), exteriorSignY, 0);
+        addBox(0.54, exteriorSignHeight + 0.48, exteriorSignWidth + 1.4, sign * (facadeRadius + 2.52), exteriorSignY, 0, "#0b1820", group, 0.34);
+        addBox(0.59, 0.14, exteriorSignWidth + 0.8, sign * (facadeRadius + 2.55), exteriorSignY + exteriorSignHeight / 2, 0, club.colors[1], group, 0.34);
+        const exteriorPlaque = new THREE.Mesh(new THREE.PlaneGeometry(exteriorSignWidth, exteriorSignHeight), new THREE.MeshBasicMaterial({ map: standPlaqueTexture(standName, plaqueNote, club.colors[0], club.colors[1]), side: THREE.DoubleSide, toneMapped: false }));
+        exteriorPlaque.position.set(sign * (facadeRadius + 2.82), exteriorSignY, 0);
         exteriorPlaque.rotation.y = faceRotation;
-        scene.add(exteriorPlaque);
+        group.add(exteriorPlaque);
       }
       const fasciaNameWidth = Math.min(span * 0.67, 74);
       const fasciaNameY = Math.max(8.2, Math.min(topY - 1.25, topY - 0.6));
@@ -2168,10 +2171,6 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       standPickSurface.userData.standPickSurface = true;
       standPickSurfaces.push(standPickSurface);
       group.add(standPickSurface);
-      const name = side === "north" || side === "south" ? club.stadium.name : club.name;
-      const fasciaY = Math.max(4.2, outerFacadeY - 0.6);
-      if (longSide) addLabel(name, 0, fasciaY, sign * (outerRadius + 4.1), 30, 2.4, club.colors[0], side === "north" ? 0 : Math.PI);
-      else addLabel(name, sign * (outerRadius + 4.1), fasciaY, 0, 30, 2.4, club.colors[0], side === "west" ? Math.PI / 2 : -Math.PI / 2);
       scene.add(group);
     };
     (["north", "east", "south", "west"] as const).forEach(makeStand);
