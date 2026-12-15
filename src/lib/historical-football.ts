@@ -69,6 +69,52 @@ export type HistoricalPlayerAward = {
   performanceScore: number;
 };
 
+export type HistoricalTeamOfSeasonPlayer = {
+  playerId: string;
+  playerName: string;
+  clubId: string;
+  clubName: string;
+  position: HistoricalPlayerPosition;
+  shirtNumber?: number;
+  age: number;
+  appearances: number;
+  goals: number;
+  assists: number;
+  cleanSheets: number;
+  performanceScore: number;
+  teamOrder: number;
+};
+
+export type TeamOfSeasonCandidate = Omit<HistoricalTeamOfSeasonPlayer, "teamOrder">;
+
+const TEAM_OF_SEASON_SHAPE: readonly { position: HistoricalPlayerPosition; count: number }[] = [
+  { position: "GK", count: 1 },
+  { position: "DEF", count: 4 },
+  { position: "MID", count: 3 },
+  { position: "FWD", count: 3 },
+];
+
+export function selectTeamOfSeason(players: TeamOfSeasonCandidate[], minimumAppearances: number): HistoricalTeamOfSeasonPlayer[] {
+  const compare = (first: TeamOfSeasonCandidate, second: TeamOfSeasonCandidate) =>
+    second.performanceScore - first.performanceScore
+      || second.goals - first.goals
+      || second.assists - first.assists
+      || first.playerName.localeCompare(second.playerName)
+      || first.playerId.localeCompare(second.playerId);
+  const eligible = players.filter((player) => player.appearances >= minimumAppearances);
+  const usedPlayers = new Set<string>();
+  const selected: HistoricalTeamOfSeasonPlayer[] = [];
+  for (const { position, count } of TEAM_OF_SEASON_SHAPE) {
+    const positionalCandidates = eligible.filter((player) => player.position === position && !usedPlayers.has(player.playerId)).sort(compare);
+    if (positionalCandidates.length < count) return [];
+    for (const player of positionalCandidates.slice(0, count)) {
+      usedPlayers.add(player.playerId);
+      selected.push({ ...player, teamOrder: selected.length + 1 });
+    }
+  }
+  return selected;
+}
+
 export type HistoricalCupTie = {
   round: number;
   roundName: string;
@@ -186,6 +232,7 @@ export type PreCareerLeagueArchive = {
   playerStats: HistoricalPlayerSeasonStat[];
   playerMatchStats: HistoricalPlayerMatchStat[];
   playerAwards: HistoricalPlayerAward[];
+  teamOfSeason: HistoricalTeamOfSeasonPlayer[];
   records: LeagueSeasonRecordBook;
   promotedClubIds: string[];
   relegatedClubIds: string[];
@@ -574,8 +621,8 @@ function createHistoricalPlayerRecords(
       const appearanceCount = shirtNumber <= 11
         ? Math.max(Math.ceil(league.rounds * 0.72), league.rounds - Math.floor(appearanceRandom() * Math.max(2, league.rounds * 0.16)))
         : shirtNumber <= 16
-          ? Math.floor(league.rounds * (0.13 + appearanceRandom() * 0.2))
-          : Math.floor(league.rounds * appearanceRandom() * 0.12);
+          ? Math.floor(league.rounds * (0.2 + appearanceRandom() * 0.3))
+          : Math.floor(league.rounds * (0.12 + appearanceRandom() * 0.16));
       return {
         id: `history-player-${nameIndex}`,
         name: getWorldPlayerName(nameIndex, team.country),
@@ -668,7 +715,21 @@ function createHistoricalPlayerRecords(
     cleanSheets: player.cleanSheets,
     performanceScore: player.performanceScore,
   }));
-  return { playerStats, playerMatchStats, playerAwards };
+  const teamOfSeason = selectTeamOfSeason(playerStats.map((player) => ({
+    playerId: player.id,
+    playerName: player.name,
+    clubId: player.clubId,
+    clubName: player.clubName,
+    position: player.position,
+    shirtNumber: player.shirtNumber,
+    age: player.age,
+    appearances: player.appearances,
+    goals: player.goals,
+    assists: player.assists,
+    cleanSheets: player.cleanSheets,
+    performanceScore: player.performanceScore,
+  })), league.rounds * 0.1);
+  return { playerStats, playerMatchStats, playerAwards, teamOfSeason };
 }
 
 function simulateLeague(league: LeagueDefinition, ids: string[], promotedIds: string[], relegatedIds: string[], relegationRoutes: { clubId: string; leagueId: LeagueId }[], teams: Map<string, HistoricalClubSeed>, season: number): PreCareerLeagueArchive {
@@ -1345,6 +1406,27 @@ function stitchHistoricalCupPlayerRecords(cups: HistoricalCupSeason[], archives:
   }
 }
 
+function stitchHistoricalTeamOfSeasonPlayers(archives: PreCareerLeagueArchive[]) {
+  for (const archive of archives) {
+    const playersByClubShirt = new Map(archive.playerStats.map((player) => [player.clubId + ":" + player.shirtNumber, player] as const));
+    archive.teamOfSeason = archive.teamOfSeason.flatMap((selected) => {
+      if (selected.shirtNumber === undefined) return [selected];
+      const player = playersByClubShirt.get(selected.clubId + ":" + selected.shirtNumber);
+      return player ? [{
+        ...selected,
+        playerId: player.id,
+        playerName: player.name,
+        age: player.age,
+        appearances: player.appearances,
+        goals: player.goals,
+        assists: player.assists,
+        cleanSheets: player.cleanSheets,
+        performanceScore: player.performanceScore,
+      }] : [];
+    });
+  }
+}
+
 function generate(seed: PreCareerHistorySeed): { archives: PreCareerLeagueArchive[]; cups: HistoricalCupSeason[]; continentals: HistoricalContinentalSeason[]; impacts: HistoricalClubImpact[] } {
   const teams = new Map(seed.teams.map((team) => [team.id, { ...team }]));
   const allTeams = new Map<string, HistoricalClubSeed>();
@@ -1416,6 +1498,7 @@ function generate(seed: PreCareerHistorySeed): { archives: PreCareerLeagueArchiv
     for (const [leagueId, ids] of previous) membership.set(leagueId, ids);
   }
   stitchHistoricalPlayerCareers(archives);
+  stitchHistoricalTeamOfSeasonPlayers(archives);
   stitchHistoricalCupPlayerRecords(cups, archives);
   return { archives, cups, continentals, impacts: summarize(archives, cups, continentals, seed) };
 }

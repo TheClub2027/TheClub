@@ -3273,6 +3273,16 @@ function LeagueTable({ career, onClubProfile }: { career: Career; onClubProfile:
         {selectedArchive.records.lowestAttendance && <article><small>LOWEST ATTENDANCE</small><strong>{selectedArchive.records.lowestAttendance.attendance.toLocaleString("en-GB")}</strong><span>{archiveClubLabel(selectedArchive.records.lowestAttendance.homeClubName)} v {archiveClubLabel(selectedArchive.records.lowestAttendance.awayClubName)} · Round {selectedArchive.records.lowestAttendance.round}</span></article>}
         {selectedArchive.records.biggestVictory && <article className="league-history-record-wide"><small>BIGGEST WIN</small><strong>{archiveClubLabel(selectedArchive.records.biggestVictory.homeClubName)} {selectedArchive.records.biggestVictory.homeGoals}–{selectedArchive.records.biggestVictory.awayGoals} {archiveClubLabel(selectedArchive.records.biggestVictory.awayClubName)}</strong><span>Round {selectedArchive.records.biggestVictory.round}</span></article>}
         {selectedArchive.playerAwards?.map((award) => <article key={award.id}><small>{award.award.toUpperCase()}</small><strong>{award.playerName}</strong><span>{archiveClubLabel(award.clubName)} · {award.goals}G · {award.assists}A · {award.performanceScore}/100</span></article>)}
+        {selectedArchive.teamOfSeason?.length === 11 && <div className="league-history-team-of-season">
+          <header><strong>TEAM OF THE SEASON</strong><span>4–3–3 · selected from season performances</span></header>
+          {(["GK", "DEF", "MID", "FWD"] as const).map((position) => <div className="league-history-team-line" key={position} aria-label={position === "GK" ? "Goalkeeper" : position === "DEF" ? "Defenders" : position === "MID" ? "Midfielders" : "Forwards"}>
+            {selectedArchive.teamOfSeason!.filter((player) => player.position === position).map((player) => <article key={player.playerId}>
+              <small>{player.position}{player.shirtNumber ? " · #" + player.shirtNumber : ""}</small>
+              <strong>{player.playerName}</strong>
+              <span>{archiveClubLabel(player.clubName)} · {player.goals}G · {player.assists}A</span>
+            </article>)}
+          </div>)}
+        </div>}
       </div>}
       <div className="league-legend">
         {league.automaticPromotion > 0 && <span><i className="legend-promotion" />Automatic promotion · top {league.automaticPromotion}</span>}

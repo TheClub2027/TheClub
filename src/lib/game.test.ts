@@ -394,6 +394,24 @@ function assertHistoricalPlayerArchiveReconciles(archive: LeagueSeasonArchive) {
   assert.ok((archive.playerAwards ?? []).some((award) => award.award === "Player of the Season"));
   assert.ok((archive.playerAwards ?? []).some((award) => award.award === "Young Player of the Season"));
   assert.ok((archive.playerAwards ?? []).some((award) => award.award === "Goalkeeper of the Season"));
+  const teamOfSeason = archive.teamOfSeason ?? [];
+  assert.equal(teamOfSeason.length, 11, archive.leagueName + " records a complete Team of the Season");
+  assert.deepEqual(
+    ["GK", "DEF", "MID", "FWD"].map((position) => teamOfSeason.filter((player) => player.position === position).length),
+    [1, 4, 3, 3],
+    "the historic Team of the Season uses a balanced 4-3-3",
+  );
+  assert.deepEqual(teamOfSeason.map((player) => player.teamOrder), Array.from({ length: 11 }, (_, index) => index + 1));
+  assert.equal(new Set(teamOfSeason.map((player) => player.playerId)).size, 11, "a historic player appears only once in the Team of the Season");
+  for (const selected of teamOfSeason) {
+    const player = players.find((entry) => entry.id === selected.playerId);
+    assert.ok(player, "Team of the Season entries link to the recorded league player pool");
+    assert.equal(selected.clubId, player.clubId);
+    assert.equal(selected.playerName, player.name);
+    assert.equal(selected.goals, player.goals);
+    assert.equal(selected.assists, player.assists);
+    assert.equal(selected.appearances, player.appearances);
+  }
 }
 
 function assertHistoricalCupReconciles(cup: ReturnType<typeof getPreCareerCupHistory>[number]) {
@@ -1790,6 +1808,13 @@ test("season rollover stores sourced player honours before season statistics res
   const leagueClubIds = new Set(career.clubs.filter((club) => club.leagueId === leagueId).map((club) => club.id));
   const star = career.players.find((player) => player.clubId === career.clubId && player.age >= 22)!;
   const young = career.players.find((player) => player.clubId && leagueClubIds.has(player.clubId) && player.id !== star.id && player.age <= 21)!;
+  const teamOfSeasonPlayers: typeof career.players = [];
+  for (const position of ["GK", "DEF", "DEF", "DEF", "DEF", "MID", "MID", "MID", "FWD", "FWD", "FWD"] as const) {
+    const candidate = career.players.find((player) => player.position === position && player.age >= 16 && player.clubId && leagueClubIds.has(player.clubId) && !teamOfSeasonPlayers.some((selected) => selected.id === player.id));
+    assert.ok(candidate, "the active league has enough players to form a Team of the Season");
+    teamOfSeasonPlayers.push(candidate);
+    candidate.seasonStats = { appearances: 34, goals: 2, assists: 2, cleanSheets: position === "GK" || position === "DEF" ? 8 : 0, minutes: 2_850 };
+  }
   star.seasonStats = { appearances: 34, goals: 29, assists: 13, cleanSheets: 0, minutes: 2_850 };
   young.seasonStats = { appearances: 25, goals: 8, assists: 12, cleanSheets: 0, minutes: 1_980 };
 
@@ -1803,8 +1828,13 @@ test("season rollover stores sourced player honours before season statistics res
   assert.ok(next.awardHistory?.some((award) => award.season === 1 && award.award === "World Player of the Year" && award.playerId === star.id));
   assert.ok(next.news.some((item) => item.type === "award" && item.source === "World Football Review" && item.reliability === 98 && item.headline.includes(star.name)));
   assert.equal(next.players.find((player) => player.id === star.id)?.seasonStats?.appearances, 0, "award records keep the finished season before player figures reset");
+  const archivedTeam = next.leagueHistory?.find((record) => record.season === 1 && record.leagueId === leagueId)?.teamOfSeason;
+  assert.equal(archivedTeam?.length, 11, "season rollover archives the league's full Team of the Season");
+  assert.equal(new Set(archivedTeam?.map((player) => player.playerId)).size, 11);
+  assert.deepEqual(["GK", "DEF", "MID", "FWD"].map((position) => archivedTeam?.filter((player) => player.position === position).length ?? 0), [1, 4, 3, 3]);
   const restored = normalizeCareer(JSON.parse(JSON.stringify(next)) as typeof next);
   assert.ok(restored.awardHistory?.some((award) => award.id === next.awardHistory?.find((item) => item.playerId === star.id && item.award === "World Player of the Year")?.id));
+  assert.deepEqual(restored.leagueHistory?.find((record) => record.season === 1 && record.leagueId === leagueId)?.teamOfSeason, archivedTeam, "the Team of the Season survives save normalization");
 });
 
 test("transfer whispers use expiring contracts, outlet confidence and no hidden player ratings", () => {

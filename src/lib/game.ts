@@ -7,7 +7,7 @@ import { ENGLISH_CLUB_SEEDS, ENGLISH_LEAGUES, ENGLISH_REGIONAL_FEEDERS, isKnownR
 import type { LeagueId } from "./league-pyramid";
 import { WORLD_CLUB_SEEDS, WORLD_COUNTRIES, WORLD_LEAGUES, type WorldContinent } from "./world-leagues";
 import legacyDefaultClubNames from "./legacy-club-default-names.json";
-import { HISTORICAL_REGIONAL_LEAGUES, getHistoricalLeagueDefinition, getPreCareerClubImpacts, getPreCareerContinentalHistory, getPreCareerCountryHistory, getPreCareerCupHistory, getPreCareerHistorySeed, getPreCareerLeagueHistory, getPreCareerPlayerSeason, type HistoricalContinentalSeason, type HistoricalCupSeason, type HistoricalPlayerAward, type HistoricalPlayerMatchStat, type HistoricalPlayerSeasonStat, type PreCareerPlayerSeason } from "./historical-football";
+import { HISTORICAL_REGIONAL_LEAGUES, getHistoricalLeagueDefinition, getPreCareerClubImpacts, getPreCareerContinentalHistory, getPreCareerCountryHistory, getPreCareerCupHistory, getPreCareerHistorySeed, getPreCareerLeagueHistory, getPreCareerPlayerSeason, selectTeamOfSeason, type HistoricalContinentalSeason, type HistoricalCupSeason, type HistoricalPlayerAward, type HistoricalPlayerMatchStat, type HistoricalPlayerSeasonStat, type HistoricalTeamOfSeasonPlayer, type PreCareerPlayerSeason, type TeamOfSeasonCandidate } from "./historical-football";
 import type { HistoricalClubSeed, HistoricalPlayoffResult, PreCareerHistorySeed } from "./historical-football";
 import { deriveLeagueSeasonRecordBook } from "./league-records";
 import type { LeagueSeasonRecordBook } from "./league-records";
@@ -2158,7 +2158,7 @@ export type ClubArchiveSeason = { season: number; club: string; clubId?: string;
 export type ClubArchiveCupHonour = { season: number; competition: string; scope?: "National" | "Continental"; result: "Winner" | "Runner-up"; opponent: string; opponentClubId?: string; score: string; penalties?: string };
 /** Match tuple: round, home club index, away club index, score, and optional home attendance. */
 export type LeagueSeasonResult = [number, number, number, number, number, number?];
-export type LeagueSeasonArchive = { season: number; leagueId: LeagueId; leagueName: string; country: string; table: ClubArchiveSeason[]; results?: LeagueSeasonResult[]; playerStats?: HistoricalPlayerSeasonStat[]; playerMatchStats?: HistoricalPlayerMatchStat[]; playerAwards?: HistoricalPlayerAward[]; records?: LeagueSeasonRecordBook; promotedClubIds: string[]; relegatedClubIds: string[]; relegationRoutes?: { clubId: string; leagueId: LeagueId }[]; playoffWinnerClubId?: string; playoffResults?: HistoricalPlayoffResult[]; preCareer?: boolean };
+export type LeagueSeasonArchive = { season: number; leagueId: LeagueId; leagueName: string; country: string; table: ClubArchiveSeason[]; results?: LeagueSeasonResult[]; playerStats?: HistoricalPlayerSeasonStat[]; playerMatchStats?: HistoricalPlayerMatchStat[]; playerAwards?: HistoricalPlayerAward[]; teamOfSeason?: HistoricalTeamOfSeasonPlayer[]; records?: LeagueSeasonRecordBook; promotedClubIds: string[]; relegatedClubIds: string[]; relegationRoutes?: { clubId: string; leagueId: LeagueId }[]; playoffWinnerClubId?: string; playoffResults?: HistoricalPlayoffResult[]; preCareer?: boolean };
 export type LoanPlayingTimeExpectation = "Development minutes" | "Rotation" | "Regular starter" | "Key player";
 const LOAN_PLAYING_TIME_EXPECTATIONS: LoanPlayingTimeExpectation[] = ["Development minutes", "Rotation", "Regular starter", "Key player"];
 export type PlayerLoan = {
@@ -5135,6 +5135,52 @@ export function normalizeCareer(career: Career): Career {
     ? getPreCareerHistorySeed(historyTeams)
     : defaultPreCareerHistorySeed(next.clubs, next.clubId);
   const validLeagueDefinitions = new Map([...ENGLISH_LEAGUES, ...ENGLISH_REGIONAL_FEEDERS, ...WORLD_LEAGUES, ...HISTORICAL_REGIONAL_LEAGUES].map((league) => [league.id, league]));
+  const sanitizeTeamOfSeason = (value: unknown, validClubIds: Set<string>): HistoricalTeamOfSeasonPlayer[] | undefined => {
+    if (!Array.isArray(value) || value.length !== 11) return undefined;
+    const team: HistoricalTeamOfSeasonPlayer[] = [];
+    for (const raw of value) {
+      if (!raw || typeof raw !== "object") return undefined;
+      const candidate = raw as Record<string, unknown>;
+      if (typeof candidate.playerId !== "string" || !candidate.playerId.trim()
+        || typeof candidate.playerName !== "string" || !candidate.playerName.trim()
+        || typeof candidate.clubId !== "string" || !validClubIds.has(candidate.clubId)
+        || typeof candidate.clubName !== "string" || !candidate.clubName.trim()
+        || !["GK", "DEF", "MID", "FWD"].includes(String(candidate.position))
+        || !Number.isInteger(candidate.age) || Number(candidate.age) < 15 || Number(candidate.age) > 60
+        || !Number.isInteger(candidate.appearances) || Number(candidate.appearances) < 0 || Number(candidate.appearances) > 100
+        || !Number.isInteger(candidate.goals) || Number(candidate.goals) < 0 || Number(candidate.goals) > 100
+        || !Number.isInteger(candidate.assists) || Number(candidate.assists) < 0 || Number(candidate.assists) > 100
+        || !Number.isInteger(candidate.cleanSheets) || Number(candidate.cleanSheets) < 0 || Number(candidate.cleanSheets) > 100
+        || !Number.isInteger(candidate.performanceScore) || Number(candidate.performanceScore) < 0 || Number(candidate.performanceScore) > 200
+        || !Number.isInteger(candidate.teamOrder) || Number(candidate.teamOrder) < 1 || Number(candidate.teamOrder) > 11
+        || (candidate.shirtNumber !== undefined && (!Number.isInteger(candidate.shirtNumber) || Number(candidate.shirtNumber) < 1 || Number(candidate.shirtNumber) > 99))) return undefined;
+      team.push({
+        playerId: candidate.playerId.slice(0, 100),
+        playerName: candidate.playerName.trim().slice(0, 100),
+        clubId: candidate.clubId.slice(0, 100),
+        clubName: candidate.clubName.trim().slice(0, 100),
+        position: candidate.position as HistoricalTeamOfSeasonPlayer["position"],
+        ...(candidate.shirtNumber === undefined ? {} : { shirtNumber: Number(candidate.shirtNumber) }),
+        age: Number(candidate.age),
+        appearances: Number(candidate.appearances),
+        goals: Number(candidate.goals),
+        assists: Number(candidate.assists),
+        cleanSheets: Number(candidate.cleanSheets),
+        performanceScore: Number(candidate.performanceScore),
+        teamOrder: Number(candidate.teamOrder),
+      });
+    }
+    const positions = {
+      GK: team.filter((player) => player.position === "GK").length,
+      DEF: team.filter((player) => player.position === "DEF").length,
+      MID: team.filter((player) => player.position === "MID").length,
+      FWD: team.filter((player) => player.position === "FWD").length,
+    };
+    if (new Set(team.map((player) => player.playerId)).size !== 11
+      || new Set(team.map((player) => player.teamOrder)).size !== 11
+      || positions.GK !== 1 || positions.DEF !== 4 || positions.MID !== 3 || positions.FWD !== 3) return undefined;
+    return team.sort((first, second) => first.teamOrder - second.teamOrder);
+  };
   const leagueArchiveByKey = new Map<string, LeagueSeasonArchive>();
   for (const record of Array.isArray(next.leagueHistory) ? next.leagueHistory : []) {
     const definition = validLeagueDefinitions.get(record?.leagueId) ?? getHistoricalLeagueDefinition(record?.leagueId ?? "");
@@ -5176,6 +5222,7 @@ export function normalizeCareer(career: Career): Career {
           : [round, homeClubIndex, awayClubIndex, homeGoals, awayGoals, attendance] as LeagueSeasonResult];
       }).sort((first, second) => first[0] - second[0] || first[1] - second[1] || first[2] - second[2])
       : undefined;
+    const teamOfSeason = sanitizeTeamOfSeason(record.teamOfSeason, new Set(table.flatMap((row) => row.clubId ? [row.clubId] : [])));
     const key = `${record.season}:${definition.id}`;
     leagueArchiveByKey.set(key, {
       season: record.season,
@@ -5184,6 +5231,7 @@ export function normalizeCareer(career: Career): Career {
       country: typeof record.country === "string" ? record.country.slice(0, 80) : definition.country,
       table,
       results,
+      ...(teamOfSeason ? { teamOfSeason } : {}),
       records: deriveLeagueSeasonRecordBook(table, results ?? []),
       promotedClubIds: Array.isArray(record.promotedClubIds) ? [...new Set(record.promotedClubIds.filter((id): id is string => typeof id === "string"))] : [],
       relegatedClubIds: Array.isArray(record.relegatedClubIds) ? [...new Set(record.relegatedClubIds.filter((id): id is string => typeof id === "string"))] : [],
@@ -14004,6 +14052,34 @@ function seasonPerformanceScore(player: Player) {
   return stats.goals * 5 + stats.assists * 3 + stats.cleanSheets * 2 + stats.appearances + Math.round(player.overall * 0.15);
 }
 
+function createLeagueTeamOfSeason(career: Career, leagueId: LeagueId, archivedClubIds: Set<string>): HistoricalTeamOfSeasonPlayer[] {
+  const league = leagueDefinition(leagueId);
+  const clubById = new Map(career.clubs.filter((club) => archivedClubIds.has(club.id)).map((club) => [club.id, club]));
+  const candidates: TeamOfSeasonCandidate[] = career.players.flatMap((player) => {
+    const club = player.clubId ? clubById.get(player.clubId) : undefined;
+    if (!club || player.age < 16) return [];
+    const stats = player.seasonStats ?? emptyPlayerStats();
+    const performanceScore = Math.max(35, Math.min(99, Math.round(
+      45 + stats.appearances / league.rounds * 19 + stats.goals * 0.45 + stats.assists * 0.28
+      + stats.cleanSheets * 0.07 + (player.overall - 50) * 0.1,
+    )));
+    return [{
+      playerId: player.id,
+      playerName: player.name,
+      clubId: club.id,
+      clubName: club.name,
+      position: player.position,
+      age: player.age,
+      appearances: stats.appearances,
+      goals: stats.goals,
+      assists: stats.assists,
+      cleanSheets: stats.cleanSheets,
+      performanceScore,
+    }];
+  });
+  return selectTeamOfSeason(candidates, league.rounds * 0.35);
+}
+
 function retirementChance(age: number, careerInjuryWeeks: number) {
   const ageChance = age < 33 ? 0 : age === 33 ? 0.08 : age === 34 ? 0.22 : age === 35 ? 0.42 : age === 36 ? 0.68 : age === 37 ? 0.84 : age === 38 ? 0.93 : age === 39 ? 0.98 : 1;
   const injuryChance = age >= 25 && careerInjuryWeeks >= 65
@@ -14197,7 +14273,8 @@ export function beginNextSeason(career: Career): Career {
           : [fixture.round, homeClubIndex, awayClubIndex, fixture.homeGoals!, fixture.awayGoals!, attendance]];
       })
       .sort((first, second) => first[0] - second[0] || first[1] - second[1] || first[2] - second[2]);
-    next.leagueHistory.push({ season: finishedSeason, leagueId: league.id, leagueName: league.name, country: league.country, table: archivedTable, results, records: deriveLeagueSeasonRecordBook(archivedTable, results), promotedClubIds: [...promotedClubIds], relegatedClubIds: [...relegatedClubIds] });
+    const teamOfSeason = createLeagueTeamOfSeason(next, league.id, new Set(archivedTable.flatMap((entry) => entry.clubId ? [entry.clubId] : [])));
+    next.leagueHistory.push({ season: finishedSeason, leagueId: league.id, leagueName: league.name, country: league.country, table: archivedTable, results, teamOfSeason: teamOfSeason.length === 11 ? teamOfSeason : undefined, records: deriveLeagueSeasonRecordBook(archivedTable, results), promotedClubIds: [...promotedClubIds], relegatedClubIds: [...relegatedClubIds] });
   }
   const retirementRandom = randomFrom(stableSeed(`${next.id}:${next.season + 1}:retirements`));
   next.internationalArchive = [...(next.internationalArchive ?? []), ...(next.internationalFixtures ?? []).filter((fixture) => fixture.played)];
