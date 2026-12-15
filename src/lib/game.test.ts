@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import * as THREE from "three";
 import type { StaffMember } from "./world-staff-database";
 import { chemistryPitchLineWidth, getChemistryPitchPairKeys } from "./tactical-chemistry-links";
+import { getStadiumSeatPalette } from "./stadium-seat-colors";
 import { compareDetailedPositionOrder, DETAILED_POSITION_ORDER } from "./detailed-position-order";
 import {
   type Career,
@@ -4827,6 +4829,23 @@ test("executive suites produce matchday income and can be expanded in a stadium 
   const project = startStadiumProject(career, "Executive suite wing", cost, 2, { boxes: getClub(career).stadium.boxes + 8 });
   assert.notEqual(project, career);
   assert.equal(getClub(project).stadium.project?.cost, cost);
+});
+
+test("stadium seats retain selected red and migrate saved mid-grey to club colours", () => {
+  const clubRed = new THREE.Color().setHSL(0.98, 0.95, 0.58);
+  const visibleHsl = (color: THREE.Color) => color.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
+  const selectedRed = visibleHsl(getStadiumSeatPalette("#cf263b", clubRed)[1]);
+  assert.ok(selectedRed.h < 0.05 || selectedRed.h > 0.95, `selected red seat hue remains red (${selectedRed.h.toFixed(3)})`);
+  assert.ok(selectedRed.s >= 0.7, `selected red seats remain saturated (${selectedRed.s.toFixed(3)})`);
+
+  const migratedGrey = visibleHsl(getStadiumSeatPalette("#777f86", clubRed)[1]);
+  assert.ok(migratedGrey.h < 0.05 || migratedGrey.h > 0.95, `legacy mid-grey seats adopt the club's red palette (${migratedGrey.h.toFixed(3)})`);
+  assert.ok(migratedGrey.s >= 0.7, "legacy mid-grey saves become visibly coloured rather than blue-grey");
+
+  const charcoal = visibleHsl(getStadiumSeatPalette("#252525", clubRed)[1]);
+  assert.ok(charcoal.s < 0.02 && charcoal.l < 0.28, "intentional charcoal seating stays dark and neutral");
+  const ivory = visibleHsl(getStadiumSeatPalette("#f0ede1", clubRed)[1]);
+  assert.ok(ivory.s < 0.36 && ivory.l > 0.85, `intentional light neutral seating stays ivory (${ivory.s.toFixed(3)}, ${ivory.l.toFixed(3)})`);
 });
 
 test("club campus parcels preserve existing buildings and fit the largest four-tier stadium", () => {

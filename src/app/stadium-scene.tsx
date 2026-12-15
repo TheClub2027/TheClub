@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { Club, Position, StadiumSiteSetting } from "@/lib/game";
 import { STAND_STRUCTURES, getStandDesign } from "@/lib/stadium-designs";
+import { getStadiumSeatPalette } from "@/lib/stadium-seat-colors";
 import type { StandSide } from "@/lib/stadium-designs";
 import { campusPlotIsOwned, facilitySiteHasCollision, facilitySizeFactor, getStadiumLandAccessRoads, getStadiumLandParcel } from "@/lib/stadium-facilities";
 import type { FacilitySiteFootprint, StadiumFacilityKey, StadiumLandSide } from "@/lib/stadium-facilities";
@@ -1512,27 +1513,10 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const accentFacadeBand = "#b4a375";
       const clubSeatPrimary = vividStandColor(vividClubPrimary);
       const clubSeatAccent = vividStandColor(vividClubAccent, 0.13);
-      const savedSeat = new THREE.Color(draft.standSeatColors[side]);
-      const savedSeatHsl = savedSeat.getHSL({ h: 0, s: 0, l: 0 });
-      // Only migrate the old mid-grey seat defaults. Keep every deliberate
-      // choice—including quieter reds, ivory and charcoal—faithful to the
-      // colour selected in the stand editor.
-      const legacyGreySeat = savedSeatHsl.s < 0.18 && savedSeatHsl.l > 0.28 && savedSeatHsl.l < 0.72;
-      const savedSeatHue = savedSeatHsl.s > 0.18 ? savedSeatHsl.h : clubHue;
-      const standPrimary = legacyGreySeat
-        ? clubSeatPrimary.clone()
-        : savedSeatHsl.s > 0.18
-          // Match the colour chosen in the stand editor. A little extra
-          // saturation and brightness keeps reds, blues and greens readable
-          // under the roof shadows instead of washing them toward slate grey.
-          ? new THREE.Color().setHSL(savedSeatHue, Math.max(0.72, savedSeatHsl.s), THREE.MathUtils.clamp(savedSeatHsl.l, 0.38, 0.61))
-          : savedSeat.clone();
-      const seatPalette = [
-        standPrimary.clone().multiplyScalar(0.86),
-        standPrimary.clone(),
-        standPrimary.clone().lerp(new THREE.Color("#ffffff"), 0.05),
-        standPrimary.clone().multiplyScalar(0.93),
-      ];
+      // Preserve deliberately chosen colours, while replacing older neutral
+      // grey defaults with this club's colours. The helper checks legacy
+      // lightness in sRGB so mid-grey saves are not mistaken for charcoal.
+      const seatPalette = getStadiumSeatPalette(draft.standSeatColors[side], clubSeatPrimary);
       const seatMatrices: THREE.Matrix4[] = [];
       const seatColorIndices: number[] = [];
       const dummy = new THREE.Object3D();
@@ -1664,7 +1648,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       }
       if (seatMatrices.length) {
         const standSeatMaterial = seatMaterial.clone();
-        standSeatMaterial.emissive.copy(standPrimary);
+        standSeatMaterial.emissive.copy(seatPalette[1]);
         standSeatMaterial.emissiveIntensity = 0.13;
         const seats = new THREE.InstancedMesh(seatGeometry, standSeatMaterial, seatMatrices.length);
         seatMatrices.forEach((matrix, index) => { seats.setMatrixAt(index, matrix); seats.setColorAt(index, seatPalette[seatColorIndices[index]]); });
