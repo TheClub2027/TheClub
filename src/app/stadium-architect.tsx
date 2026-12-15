@@ -7,7 +7,7 @@ import { estimateStadiumCommercialIncome, getClub, getClubFacilityUpgradeCost, n
 import { STAND_DESIGN_OPTIONS, STAND_FACADES, STAND_FRONTAGES, STAND_STRUCTURES, defaultExecutiveBoxes, defaultStandDesigns, defaultStandFacades, defaultStandFrontages, defaultStandNames, defaultStandRoofs, defaultStandSeatColors, getStandBuildCost, getStandDesign, getStandTierChangeCost, standCapacityFactor } from "@/lib/stadium-designs";
 import { FACILITY_DESIGNS, FACILITY_LOCATIONS, FACILITY_SIZES, defaultFacilityPlan, facilityBuildFactor, facilityLayoutChangeCost, facilitySizeFactor, normalizeFacilityPlan, siteParcelAcquisitionCost, STADIUM_LAND_SIDES } from "@/lib/stadium-facilities";
 import type { FacilityLayout, FacilitySize, StadiumFacilityKey, StadiumFacilityPlan, StadiumLandSide } from "@/lib/stadium-facilities";
-import type { Career, CornerSide, CornerStands, Roof, StandDesignId, StandDesigns, StandFacades, StandFrontages, StandNames, StandRoofs, StandSeatColors, ExecutiveBoxesBySide, StandSide, StandTiers, Stadium } from "@/lib/game";
+import type { Career, CornerSide, CornerStands, CornerStandDesigns, Roof, StandDesignId, StandDesigns, StandFacades, StandFrontages, StandNames, StandRoofs, StandSeatColors, ExecutiveBoxesBySide, StandSide, StandTiers, Stadium } from "@/lib/game";
 import StadiumScenePreview from "./stadium-scene-preview";
 
 const SIDES: { id: StandSide; label: string }[] = [
@@ -62,7 +62,7 @@ const LEVEL_FACILITIES: { key: keyof Stadium; name: string; detail: string; unit
 ];
 
 type Props = { career: Career; setCareer: (career: Career) => void };
-export type Draft = Stadium & { standTiers: StandTiers; standDesigns: StandDesigns; standFacades: StandFacades; standFrontages: StandFrontages; standSeatColors: StandSeatColors; standNames: StandNames; standRoofs: StandRoofs; executiveBoxesBySide: ExecutiveBoxesBySide; cornerStands: CornerStands; facilityPlan: StadiumFacilityPlan; underfloorHeating: boolean; pitchSurface: "Natural grass" | "Hybrid 5G"; pitchCondition: number; carParkLevel: number; superstoreLevel: number; restaurantLevel: number; hotelLevel: number; fanZoneLevel: number; museumLevel: number; transportHubLevel: number; siteRoadLevel: number; trainingCentreLevel: number; trainingPitchesLevel: number; academyCampusLevel: number; youthStadiumLevel: number; concourseLevel: number; scoreboardLevel: number; ledBoardsLevel: number; securityLevel: number; groundskeepingLevel: number };
+export type Draft = Stadium & { standTiers: StandTiers; standDesigns: StandDesigns; standFacades: StandFacades; standFrontages: StandFrontages; standSeatColors: StandSeatColors; standNames: StandNames; standRoofs: StandRoofs; executiveBoxesBySide: ExecutiveBoxesBySide; cornerStands: CornerStands; cornerStandDesigns: CornerStandDesigns; facilityPlan: StadiumFacilityPlan; underfloorHeating: boolean; pitchSurface: "Natural grass" | "Hybrid 5G"; pitchCondition: number; carParkLevel: number; superstoreLevel: number; restaurantLevel: number; hotelLevel: number; fanZoneLevel: number; museumLevel: number; transportHubLevel: number; siteRoadLevel: number; trainingCentreLevel: number; trainingPitchesLevel: number; academyCampusLevel: number; youthStadiumLevel: number; concourseLevel: number; scoreboardLevel: number; ledBoardsLevel: number; securityLevel: number; groundskeepingLevel: number };
 const StadiumScene = dynamic(() => import("./stadium-scene"), { ssr: false, loading: () => null });
 const MONEY = (value: number) => `£${Math.round(value).toLocaleString("en-GB")}`;
 
@@ -80,6 +80,7 @@ function makeDraft(stadium: Stadium, clubColor = "#b8ca62", clubId?: string): Dr
     executiveBoxesBySide: stadium.executiveBoxesBySide ?? defaultExecutiveBoxes(stadium.boxes),
     boxes: Object.values(stadium.executiveBoxesBySide ?? defaultExecutiveBoxes(stadium.boxes)).reduce((sum, value) => sum + value, 0),
     cornerStands: stadium.cornerStands ?? { northWest: stadium.corners, northEast: stadium.corners, southWest: stadium.corners, southEast: stadium.corners },
+    cornerStandDesigns: stadium.cornerStandDesigns ?? { northWest: "curved-corner", northEast: "curved-corner", southWest: "curved-corner", southEast: "curved-corner" },
     facilityPlan: normalizeFacilityPlan(stadium.facilityPlan ?? defaultFacilityPlan()),
     underfloorHeating: stadium.underfloorHeating ?? false,
     pitchSurface: stadium.pitchSurface ?? "Natural grass",
@@ -129,6 +130,7 @@ function createNewGroundDraft(stadium: Stadium, clubColor: string, clubId: strin
     standRoofs: defaultStandRoofs("Flat canopy"),
     executiveBoxesBySide: defaultExecutiveBoxes(0),
     cornerStands: { northWest: false, northEast: false, southWest: false, southEast: false },
+    cornerStandDesigns: { northWest: "curved-corner", northEast: "curved-corner", southWest: "curved-corner", southEast: "curved-corner" },
     facilityPlan: defaultFacilityPlan(),
     underfloorHeating: false,
     pitchSurface: "Natural grass",
@@ -385,6 +387,7 @@ export default function StadiumArchitect({ career, setCareer }: Props) {
     const currentNames = stadium.standNames ?? defaultStandNames(stadium.name);
     const currentRoofs = stadium.standRoofs ?? defaultStandRoofs(stadium.roof);
     const currentBoxes = stadium.executiveBoxesBySide ?? defaultExecutiveBoxes(stadium.boxes);
+    const currentCornerDesigns = stadium.cornerStandDesigns ?? { northWest: "curved-corner", northEast: "curved-corner", southWest: "curved-corner", southEast: "curved-corner" };
     if (newStadiumMode) {
       const ownedLand = new Set(stadium.acquiredLand ?? []);
       const siteCost = newStadiumSiteSide && !ownedLand.has(newStadiumSiteSide)
@@ -392,7 +395,7 @@ export default function StadiumArchitect({ career, setCareer }: Props) {
         : 0;
       const standCost = SIDES.reduce((sum, side) => sum + getStandBuildCost(draft.standDesigns[side.id], draft.standTiers[side.id], 12_000), 0);
       const finishCost = SIDES.length * 275_000 + SIDES.reduce((sum, side) => sum + ROOF_COST[draft.standRoofs[side.id]], 0);
-      const cornerCost = CORNERS.reduce((sum, corner) => sum + (draft.cornerStands[corner.id] ? 265_000 : 0), 0);
+      const cornerCost = CORNERS.reduce((sum, corner) => sum + (draft.cornerStands[corner.id] ? 265_000 + (draft.cornerStandDesigns[corner.id] === "curved-corner" ? 0 : 145_000) : 0), 0);
       const boxCost = Object.values(draft.executiveBoxesBySide).reduce((sum, count) => sum + count * 18_000, 0);
       const facilityCost = LEVEL_FACILITIES.reduce((sum, item) => {
         const level = Number(draft[item.key] ?? 0);
@@ -412,6 +415,7 @@ export default function StadiumArchitect({ career, setCareer }: Props) {
     const roofCost = SIDES.reduce((sum, side) => sum + (draft.standDesigns[side.id] !== currentDesigns[side.id] || draft.standRoofs[side.id] === currentRoofs[side.id] ? 0 : ROOF_COST[draft.standRoofs[side.id]]), 0);
     const boxCost = SIDES.reduce((sum, side) => sum + Math.abs(draft.executiveBoxesBySide[side.id] - currentBoxes[side.id]) * 18_000, 0);
     const cornerCost = CORNERS.reduce((sum, corner) => sum + (draft.cornerStands[corner.id] !== (stadium.cornerStands?.[corner.id] ?? stadium.corners) ? 265_000 : 0), 0);
+    const cornerDesignCost = CORNERS.reduce((sum, corner) => sum + (draft.cornerStands[corner.id] && draft.cornerStandDesigns[corner.id] !== currentCornerDesigns[corner.id] ? 145_000 : 0), 0);
     const oldFacilityPlan = normalizeFacilityPlan(stadium.facilityPlan);
     const facilityCost = LEVEL_FACILITIES.reduce((sum, item) => {
       const previousLevel = Number(stadium[item.key] ?? 0);
@@ -425,7 +429,7 @@ export default function StadiumArchitect({ career, setCareer }: Props) {
     const seatingCost = (draft.seats !== stadium.seats ? 180_000 : 0) + (draft.standing !== stadium.standing ? 190_000 : 0);
     const ownedLand = new Set(stadium.acquiredLand ?? []);
     const landCost = (draft.acquiredLand ?? []).filter((side) => !ownedLand.has(side)).reduce((sum, side) => sum + siteParcelAcquisitionCost(stadium.siteSetting, side, stadium.capacity), 0);
-    return standCost + finishCost + roofCost + boxCost + cornerCost + facilityCost + landCost + seatingCost + Math.abs(draft.floodlights - stadium.floodlights) * 145_000 + Math.abs(draft.pitchQuality - stadium.pitchQuality) * 150_000 + Math.ceil(Math.abs(draft.drainage - stadium.drainage) / 20) * 65_000 + (draft.pitchSurface !== (stadium.pitchSurface ?? "Natural grass") ? 1_050_000 : 0) + (draft.underfloorHeating !== (stadium.underfloorHeating ?? false) ? 1_300_000 : 0) + (draft.pitchCondition === 100 && (stadium.pitchCondition ?? 82) < 100 ? 420_000 : 0);
+    return standCost + finishCost + roofCost + boxCost + cornerCost + cornerDesignCost + facilityCost + landCost + seatingCost + Math.abs(draft.floodlights - stadium.floodlights) * 145_000 + Math.abs(draft.pitchQuality - stadium.pitchQuality) * 150_000 + Math.ceil(Math.abs(draft.drainage - stadium.drainage) / 20) * 65_000 + (draft.pitchSurface !== (stadium.pitchSurface ?? "Natural grass") ? 1_050_000 : 0) + (draft.underfloorHeating !== (stadium.underfloorHeating ?? false) ? 1_300_000 : 0) + (draft.pitchCondition === 100 && (stadium.pitchCondition ?? 82) < 100 ? 420_000 : 0);
   }, [club.colors, club.id, draft, newStadiumMode, newStadiumSiteSide, stadium]);
   const currentCommercialIncome = estimateStadiumCommercialIncome(stadium, club.reputation);
   const projectedCommercialIncome = estimateStadiumCommercialIncome(draft, club.reputation);
@@ -512,6 +516,7 @@ export default function StadiumArchitect({ career, setCareer }: Props) {
     return { ...current, executiveBoxesBySide, boxes: Object.values(executiveBoxesBySide).reduce((sum, value) => sum + value, 0) };
   });
   const toggleCorner = (corner: CornerSide) => change("cornerStands", { ...draft.cornerStands, [corner]: !draft.cornerStands[corner] });
+  const updateCornerDesign = (corner: CornerSide, design: StandDesignId) => change("cornerStandDesigns", { ...draft.cornerStandDesigns, [corner]: design });
   const startNewStadiumDesign = () => {
     if (stadium.project) return;
     setDraft(createNewGroundDraft(stadium, club.colors[0], club.id, club.city));
@@ -701,7 +706,7 @@ export default function StadiumArchitect({ career, setCareer }: Props) {
             </div>}
           </article>;
         })}</div>
-        <div className="corner-grid"><span className="eyebrow">CORNER STANDS · £265K EACH</span><div>{CORNERS.map((corner) => <button key={corner.id} className={`facility-check ${draft.cornerStands[corner.id] ? "checked" : ""}`} onClick={() => toggleCorner(corner.id)}><CornerBlueprint connected={draft.cornerStands[corner.id]} color={club.colors[0]} /><span><strong>{corner.label}</strong><small>{draft.cornerStands[corner.id] ? "Connected" : "Open corner"}</small></span><span className="check-box">{draft.cornerStands[corner.id] && <Check size={12} />}</span></button>)}</div></div>
+        <div className="corner-grid"><span className="eyebrow">CORNER STANDS · £265K EACH</span><div>{CORNERS.map((corner) => <article className={`corner-design-card ${draft.cornerStands[corner.id] ? "is-connected" : ""}`} key={corner.id}><button type="button" className={`facility-check ${draft.cornerStands[corner.id] ? "checked" : ""}`} onClick={() => toggleCorner(corner.id)}><CornerBlueprint connected={draft.cornerStands[corner.id]} color={club.colors[0]} /><span><strong>{corner.label}</strong><small>{draft.cornerStands[corner.id] ? "Connected to both stands" : "Add a stand between both sides"}</small></span><span className="check-box">{draft.cornerStands[corner.id] && <Check size={12} />}</span></button><label className="corner-style-field"><span>Corner design</span><select className="field-select" value={draft.cornerStandDesigns[corner.id]} disabled={!draft.cornerStands[corner.id]} onChange={(event) => updateCornerDesign(corner.id, event.target.value as StandDesignId)}>{STAND_DESIGN_OPTIONS.filter((design) => ["curved-corner", "asymmetric-galleria", "glass-gallery", "sweeping-bowl", "heritage-pavilion", "arched-brick-pavilion"].includes(design.id)).map((design) => <option key={design.id} value={design.id}>{design.id === "curved-corner" ? "Curved bowl link" : design.id === "asymmetric-galleria" ? "Glazed corner" : design.id === "sweeping-bowl" ? "Sweeping bowl link" : design.name}</option>)}</select></label></article>)}</div></div>
         <div className="control-duo"><label className="field-label">Seating format<select className="field-select" value={!draft.seats ? "terrace" : draft.standing ? "rail" : "seated"} onChange={(event) => { const choice = event.target.value; change("seats", choice !== "terrace"); change("standing", choice !== "seated"); }}><option value="seated">All-seater bowl</option><option value="rail">Safe-standing rail seats</option><option value="terrace">Open terrace</option></select></label><label className="field-label">Floodlight level<div className="stepper"><button aria-label="Lower floodlight level" disabled={draft.floodlights <= 0} onClick={() => change("floodlights", Math.max(0, draft.floodlights - 1))}>−</button><span>{draft.floodlights} / 4</span><button aria-label="Raise floodlight level" disabled={draft.floodlights >= 4} onClick={() => change("floodlights", Math.min(4, draft.floodlights + 1))}>+</button></div></label></div>
         <p className="stand-box-income-note">{draft.boxes} executive boxes · about {MONEY(nextIncomePerExecutiveSuite)} per suite at each home match. Choose the stand where they belong above.</p>
       </div>

@@ -75,6 +75,8 @@ function validKitColor(value: unknown): value is string {
 export type { StandDesignId, StandDesigns, StandRoofs, ExecutiveBoxesBySide, StandSide, StandFacade, StandFrontage, StandFacades, StandFrontages, StandNames, StandSeatColors } from "./stadium-designs";
 import type { StandSide } from "./stadium-designs";
 export type CornerSide = "northWest" | "northEast" | "southWest" | "southEast";
+export type CornerStands = Record<CornerSide, boolean>;
+export type CornerStandDesigns = Record<CornerSide, import("./stadium-designs").StandDesignId>;
 export type PitchSurface = "Natural grass" | "Hybrid 5G";
 export type StadiumSiteSetting = "Dense terraces" | "Railway quarter" | "Waterside quay" | "Industrial fringe" | "Parkland" | "Hillside green" | "Suburban campus" | "Market streets" | "Harbour edge" | "Riverside mills";
 export type SponsorSlot = "shirt" | "stadium" | "boards" | "training" | "academy";
@@ -102,7 +104,6 @@ export type ClubBoardAgenda = { id: string; clubId: string; season: number; roun
 export type ScoutingReport = { id: string; playerId: string; managerId: string; clubId: string; currentAbility: number; potential: number; marketValue: number; season: number; round: number; availableDate?: string };
 export type ScoutingAssignment = { id: string; playerId: string; managerId: string; clubId: string; commissionedDate: string; availableDate: string; season: number; round: number };
 export type StandTiers = Record<StandSide, number>;
-export type CornerStands = Record<CornerSide, boolean>;
 export type StadiumArchitecture = "Dockside steel" | "Clocktower brick" | "Foundry arches" | "Riverside glass" | "Hilltop terraces" | "Railway truss" | "Garden bowl" | "Civic colonnade" | "Lakeside canopy" | "Market hall" | "Beacon tower" | "Southbank lattice";
 export type PlayerStats = { appearances: number; goals: number; assists: number; cleanSheets: number; minutes: number };
 export type PlayerClubRecord = { clubId: string | null; clubName: string; country: string; fromSeason: number; toSeason: number | null; squadLevel: SquadLevel; appearances: number; goals: number; assists: number; cleanSheets: number };
@@ -821,6 +822,7 @@ export type Stadium = {
   standRoofs?: StandRoofs;
   executiveBoxesBySide?: ExecutiveBoxesBySide;
   cornerStands?: CornerStands;
+  cornerStandDesigns?: CornerStandDesigns;
   underfloorHeating?: boolean;
   pitchSurface?: PitchSurface;
   pitchCondition?: number;
@@ -1880,7 +1882,36 @@ export type MatchdaySubstitution = { minute: 45 | 60 | 75; playerOffId: string; 
 export type AIManagedMatchSubstitution = MatchdaySubstitution & { clubId: string; reason: "Chasing the game" | "Protecting the lead" | "Fresh legs" };
 export type SecondHalfDirective = "Balanced" | "Raise the press" | "Protect the lead" | "Overload the wings" | "Keep possession";
 export type MatchAttackingFocus = "Left" | "Middle" | "Right";
-export type MatchdayManagementPlan = { substitutions: MatchdaySubstitution[]; secondHalfDirective: SecondHalfDirective; attackingFocus?: MatchAttackingFocus; teamTalk?: "Calm" | "Encouraging" | "Demanding" };
+export type TeamTalkId = "settle" | "believe" | "fast-start" | "set-tone" | "keep-ball" | "attack-space" | "play-brave" | "stay-disciplined" | "win-duels" | "be-clinical" | "be-patient" | "prove-it";
+export type ManagerTeamTalk = TeamTalkId | "Calm" | "Encouraging" | "Demanding";
+export type TeamTalkPhase = "pre-match" | "half-time" | "post-match";
+export const MANAGER_TEAM_TALK_OPTIONS: readonly { id: TeamTalkId; label: string; preMatch: string; halfTime: string; postMatch: string; effect: "calm" | "encourage" | "demand" | "focus" | "praise" }[] = [
+  { id: "settle", label: "Settle the nerves", preMatch: "Take a breath, trust the work, and play with a clear head.", halfTime: "Reset your focus. There is time to play our game.", postMatch: "Keep your heads up; one result never defines this group.", effect: "calm" },
+  { id: "believe", label: "Back yourselves", preMatch: "I believe in you. Go out there and show what you can do.", halfTime: "I still believe in this team. Show it in the second half.", postMatch: "I believe in this group and the direction we are taking.", effect: "encourage" },
+  { id: "fast-start", label: "Start on the front foot", preMatch: "Set the tempo early and make them deal with our energy.", halfTime: "Come out quickly and make the next ten minutes count.", postMatch: "The next challenge starts now; bring that energy into training.", effect: "focus" },
+  { id: "set-tone", label: "Set the standard", preMatch: "Win your duels, support each other, and set our standard.", halfTime: "Raise the intensity and take responsibility for the next passage.", postMatch: "We know the standard this club expects. Learn from today and meet it.", effect: "demand" },
+  { id: "keep-ball", label: "Own the ball", preMatch: "Keep the ball moving and make them work without it.", halfTime: "Move it with purpose. Make them chase and open the next pass.", postMatch: "Keep building the habits that let us control matches.", effect: "focus" },
+  { id: "attack-space", label: "Attack the space", preMatch: "Be brave when the space opens and run beyond their defence.", halfTime: "There is space behind them. Recognise it and attack it together.", postMatch: "Keep looking forward; our movement can trouble any defence.", effect: "focus" },
+  { id: "play-brave", label: "Play with courage", preMatch: "Take responsibility on the ball and do not hide from the moment.", halfTime: "Be brave in possession and commit when the opening appears.", postMatch: "I want us to keep showing courage, especially after a setback.", effect: "encourage" },
+  { id: "stay-disciplined", label: "Stay disciplined", preMatch: "Keep our shape, do your role, and help the player beside you.", halfTime: "Stay compact and patient. Do not give them easy openings.", postMatch: "Our discipline gives us a platform. Keep that with us.", effect: "calm" },
+  { id: "win-duels", label: "Win the battles", preMatch: "Be first to the loose ball and make every challenge count.", halfTime: "We need more conviction in the duels and second balls.", postMatch: "We have to compete harder for the loose balls next time.", effect: "demand" },
+  { id: "be-clinical", label: "Be ruthless", preMatch: "Get into the right areas and make the important moments count.", halfTime: "Stay composed in the box. The next chance can decide this.", postMatch: "We created moments; next time we must make them count.", effect: "focus" },
+  { id: "be-patient", label: "Keep the faith", preMatch: "Stay patient, keep our shape, and the openings will come.", halfTime: "Do not force it. Keep the ball and wait for the right opening.", postMatch: "Stay patient with the process; the improvement is in our hands.", effect: "calm" },
+  { id: "prove-it", label: "Make a statement", preMatch: "Show everyone what this team is capable of today.", halfTime: "This is our chance to change the story. Go and take it.", postMatch: "Show in the next match that we have learned from this one.", effect: "demand" },
+];
+export function getTeamTalkStatement(id: ManagerTeamTalk, phase: TeamTalkPhase) {
+  const legacy: Record<"Calm" | "Encouraging" | "Demanding", TeamTalkId> = { Calm: "settle", Encouraging: "believe", Demanding: "set-tone" };
+  const optionId = id in legacy ? legacy[id as keyof typeof legacy] : id as TeamTalkId;
+  const option = MANAGER_TEAM_TALK_OPTIONS.find((item) => item.id === optionId) ?? MANAGER_TEAM_TALK_OPTIONS[1];
+  return option[phase === "pre-match" ? "preMatch" : phase === "half-time" ? "halfTime" : "postMatch"];
+}
+export function getTeamTalkOptionId(id: ManagerTeamTalk | undefined): TeamTalkId {
+  if (id === "Calm") return "settle";
+  if (id === "Demanding") return "set-tone";
+  if (!id || id === "Encouraging") return "believe";
+  return id;
+}
+export type MatchdayManagementPlan = { substitutions: MatchdaySubstitution[]; secondHalfDirective: SecondHalfDirective; attackingFocus?: MatchAttackingFocus; teamTalk?: ManagerTeamTalk };
 export type LiveMatchTacticalChanges = {
   attackingFocus?: MatchAttackingFocus;
   mentality?: "Attacking" | "Balanced" | "Cautious";
@@ -1906,6 +1937,8 @@ export type ActiveManagedMatch = {
   playHistory?: { from: number; to: number; actions: LiveMatchAction[] }[];
   stats: MatchStats;
   plan: MatchdayManagementPlan;
+  halfTimeTalk?: ManagerTeamTalk;
+  postMatchTalk?: ManagerTeamTalk;
   executedSubstitutions: MatchdaySubstitution[];
   aiSubstitutions?: AIManagedMatchSubstitution[];
   startingPlayerIdsByClub?: Record<string, string[]>;
@@ -2094,12 +2127,19 @@ export type ManagerInboxMessage = {
   route: ManagerInboxRoute;
   read: boolean;
   choices?: { id: string; label: string }[];
+  pressConferenceProgress?: { current: number; total: number; topic: string };
+  pressConferenceQuestion?: string;
   references?: { kind: "player" | "club"; id: string; label: string }[];
 };
 export type ClubTransferBid = { id: string; playerId: string; bidderClubId: string; fee: number; date: string; expiresDate: string; season: number; round: number; status: "Pending" | "Accepted" | "Rejected" | "Expired" };
 export type DeadlineDayEvent = { id: string; minute: number; status: "Completed" | "Offer" | "Rumour" | "Failed" | "Update"; headline: string; body: string; leagueId?: LeagueId; clubId?: string; playerId?: string; fee?: number };
 export type DeadlineDayState = { date: string; minute: number; closed: boolean; delegated?: boolean; events: DeadlineDayEvent[] };
 export type PressConferenceChoice = "Back the players" | "Keep expectations measured" | "Demand a response";
+export type PressConferenceAnswer = { questionId: string; answerId: string; label: string };
+export type PressConferenceSession = { questionIndex: number; answers: PressConferenceAnswer[]; completed?: boolean };
+export type PressConferenceEffect = "support" | "measured" | "demand" | "transparent" | "ambition" | "deflect";
+export type PressConferenceOption = { id: string; label: string; effect: PressConferenceEffect };
+export type PressConferenceQuestion = { id: string; topic: string; prompt: string; options: PressConferenceOption[] };
 export type ContinentalCupAward = DomesticCupPlayerStat & {
   id: string;
   award: Extract<SeasonAwardName, `Continental Cup ${string}` | `League Cup ${string}` | `Lower League Cup ${string}`>;
@@ -2313,7 +2353,7 @@ export type Career = {
   defensiveCompactness?: number;
   tacticalPhasePlan?: TacticalPhasePlan;
   matchMode?: "Instant result" | "Highlights" | "Full management";
-  teamTalk?: "Calm" | "Encouraging" | "Demanding";
+  teamTalk?: ManagerTeamTalk;
   kitDesignReady?: boolean;
   kitPatterns?: { home: KitPattern; away: KitPattern; third: KitPattern };
   playerPositions?: Record<string, { x: number; y: number }>;
@@ -2335,6 +2375,7 @@ export type Career = {
   inboxReadIds?: string[];
   delegatedInboxCategories?: ManagerInboxCategory[];
   pressConferenceResponses?: Record<string, PressConferenceChoice>;
+  pressConferenceSessions?: Record<string, PressConferenceSession>;
   incomingTransferOffers?: ClubTransferBid[];
   /** Saved, deterministic market activity for the currently processed transfer deadline. */
   deadlineDay?: DeadlineDayState | null;
@@ -4774,6 +4815,7 @@ export function createCareer(manager: string, chosenClubId: string): Career {
     inboxReadIds: [],
     contractReviewDecisions: [],
     pressConferenceResponses: {},
+    pressConferenceSessions: {},
     incomingTransferOffers: [],
     jobApplicationSequence: 0,
     staffChanges: {},
@@ -5428,6 +5470,7 @@ export function normalizeCareer(career: Career): Career {
     stadium.standRoofs ??= defaultStandRoofs(stadium.roof);
     stadium.executiveBoxesBySide ??= defaultExecutiveBoxes(stadium.boxes);
     stadium.cornerStands ??= { northWest: Boolean(stadium.corners), northEast: Boolean(stadium.corners), southWest: Boolean(stadium.corners), southEast: Boolean(stadium.corners) };
+    stadium.cornerStandDesigns ??= { northWest: "curved-corner", northEast: "curved-corner", southWest: "curved-corner", southEast: "curved-corner" };
     stadium.underfloorHeating ??= false;
     stadium.pitchSurface ??= "Natural grass";
     stadium.pitchCondition ??= 82;
@@ -5766,6 +5809,7 @@ export function normalizeCareer(career: Career): Career {
   const delegableInboxCategories = new Set<ManagerInboxCategory>(MANAGER_INBOX_DELEGATION_OPTIONS.map((option) => option.category));
   next.delegatedInboxCategories = [...new Set((next.delegatedInboxCategories ?? []).filter((category): category is ManagerInboxCategory => delegableInboxCategories.has(category)))];
   next.pressConferenceResponses ??= {};
+  next.pressConferenceSessions ??= {};
   next.incomingTransferOffers ??= [];
   const managedSeniorPlayerIds = new Set(next.players.filter((player) => player.clubId === next.clubId && player.age >= 16).map((player) => player.id));
   next.individualInstructions = Object.fromEntries(Object.entries(next.individualInstructions ?? {}).flatMap(([playerId, plan]) => {
@@ -6263,11 +6307,13 @@ export function getClubSackingPoint(club: Club) {
 
 const privateBoardTolerance = getClubSackingPoint;
 
-type ManagerTeamTalk = NonNullable<Career["teamTalk"]>;
-
 function teamTalkRapportChange(talk: ManagerTeamTalk, result: "win" | "draw" | "loss") {
-  if (talk === "Demanding") return result === "win" ? 2 : -2;
-  if (talk === "Calm") return 1;
+  const option = MANAGER_TEAM_TALK_OPTIONS.find((item) => item.id === talk);
+  const effect = option?.effect ?? (talk === "Demanding" ? "demand" : talk === "Calm" ? "calm" : "encourage");
+  if (effect === "demand") return result === "win" ? 2 : -2;
+  if (effect === "calm") return result === "loss" ? 0 : 1;
+  if (effect === "praise") return result === "win" ? 2 : result === "draw" ? 1 : -1;
+  if (effect === "focus") return result === "win" ? 1 : result === "loss" ? -1 : 0;
   return result === "loss" ? -1 : 2;
 }
 
@@ -6295,8 +6341,11 @@ function updateSquadAfterMatchResult(squad: Player[], result: "win" | "draw" | "
 }
 
 function teamTalkPerformanceAdjustment(rapport: number, pressure: number, talk: ManagerTeamTalk) {
-  if (talk === "Calm") return pressure >= 62 ? 0.34 : 0.05;
-  if (talk === "Encouraging") return Math.max(0.08, Math.min(0.42, 0.26 + (62 - rapport) * 0.009));
+  const option = MANAGER_TEAM_TALK_OPTIONS.find((item) => item.id === talk);
+  const effect = option?.effect ?? (talk === "Demanding" ? "demand" : talk === "Calm" ? "calm" : "encourage");
+  if (effect === "calm") return pressure >= 62 ? 0.34 : 0.05;
+  if (effect === "encourage" || effect === "praise") return Math.max(0.08, Math.min(0.42, 0.26 + (62 - rapport) * 0.009));
+  if (effect === "focus") return Math.max(0.08, Math.min(0.3, 0.19 + (rapport - 58) * 0.002));
   return rapport >= 68 ? 0.4 : -0.58;
 }
 
@@ -8816,6 +8865,111 @@ export function getNewsroomArchive(career: Pick<Career, "news" | "managerDailyBr
 }
 
 /** Collects saved club news and time-sensitive decisions into one manager inbox. */
+export function getPressConferenceQuestion(career: Career, fixtureId: string): PressConferenceQuestion | null {
+  const fixture = getNextFixture(career);
+  if (!fixture || fixture.id !== fixtureId || career.pressConferenceResponses?.[fixtureId]) return null;
+  const session = career.pressConferenceSessions?.[fixtureId];
+  if (session?.completed) return null;
+  const opponent = getClub(career, fixture.homeClubId === career.clubId ? fixture.awayClubId : fixture.homeClubId);
+  const star = career.players.filter((player) => player.clubId === career.clubId && player.age >= 16).sort((first, second) => second.overall - first.overall)[0];
+  const questions: PressConferenceQuestion[] = [
+    { id: "form", topic: "Recent form", prompt: (career.winlessRun ?? 0) >= 3 ? `Your side have gone ${career.winlessRun} matches without a win. What needs to change?` : "How satisfied are you with the team's recent performances?", options: [
+      { id: "back-players", label: "Back the players and their work", effect: "support" }, { id: "measured-form", label: "Keep expectations measured", effect: "measured" }, { id: "demand-more", label: "Demand a stronger response", effect: "demand" },
+    ] },
+    { id: "tactics", topic: "Tactical approach", prompt: `How will you approach ${opponent.name} in the next match?`, options: [
+      { id: "trust-plan", label: "Trust our preparation", effect: "measured" }, { id: "adapt-plan", label: "Adapt to the opponent", effect: "transparent" }, { id: "take-game", label: "Take the game to them", effect: "ambition" },
+    ] },
+    { id: "selection", topic: "Players & selection", prompt: star ? `There is attention on ${star.name} after recent performances. What is your message to them?` : "How do you keep competition for places healthy in the squad?", options: [
+      { id: "back-player", label: "Give them my full support", effect: "support" }, { id: "earn-place", label: "Places must be earned", effect: "demand" }, { id: "protect-focus", label: "Keep the focus on the team", effect: "deflect" },
+    ] },
+    { id: "transfers", topic: "Transfer speculation", prompt: "There is transfer speculation around the club. How much should supporters read into it?", options: [
+      { id: "no-comment", label: "I will not discuss individual rumours", effect: "deflect" }, { id: "honest-market", label: "We will be honest about our plans", effect: "transparent" }, { id: "ambitious-market", label: "We are always looking to improve", effect: "ambition" },
+    ] },
+    { id: "job", topic: "Manager & job rumours", prompt: "Reports can link managers with other jobs. How settled are you at this club?", options: [
+      { id: "committed", label: "My focus is entirely on this club", effect: "support" }, { id: "professional", label: "I focus on the work in front of me", effect: "measured" }, { id: "ambitious-career", label: "Every manager has ambitions", effect: "ambition" },
+    ] },
+    { id: "expectations", topic: "Club expectations", prompt: `The supporters expect progress. What is a realistic target for the season?`, options: [
+      { id: "keep-grounded", label: "Take it one match at a time", effect: "measured" }, { id: "push-forward", label: "We should aim as high as we can", effect: "ambition" }, { id: "share-pressure", label: "Everyone must contribute more", effect: "demand" },
+    ] },
+    { id: "prediction", topic: "The next match", prompt: `What do you expect to see from your team against ${opponent.name}?`, options: [
+      { id: "promise-effort", label: "Commitment and togetherness", effect: "support" }, { id: "promise-control", label: "A disciplined, controlled performance", effect: "measured" }, { id: "promise-intent", label: "An aggressive attempt to win", effect: "ambition" },
+    ] },
+  ];
+  const index = session?.questionIndex ?? 0;
+  const question = questions[index];
+  if (!question) return null;
+  const previous = session?.answers.at(-1);
+  if (index === 1 && previous) {
+    question.prompt = previous.answerId === "demand-more"
+      ? `You have called for a stronger response. What specifically must improve against ${opponent.name}?`
+      : previous.answerId === "back-players"
+        ? `You have publicly backed the squad. How will that confidence translate into your plan against ${opponent.name}?`
+        : `After keeping expectations measured, will you change your approach against ${opponent.name}?`;
+  } else if (index === 2 && previous) {
+    question.prompt = previous.answerId === "take-game"
+      ? `${star?.name ?? "Your leading players"} will be important if you attack. What do you expect from them?`
+      : previous.answerId === "adapt-plan"
+        ? `You said you would adapt to ${opponent.name}. Could that mean changes to the starting side?`
+        : question.prompt;
+  } else if (index === 6 && previous) {
+    question.prompt = previous.answerId === "ambitious-career" || previous.answerId === "push-forward"
+      ? `You have spoken about ambition. What will supporters see from the team against ${opponent.name}?`
+      : `You have emphasised staying focused on the work. What will be the key to getting a result against ${opponent.name}?`;
+  }
+  return question;
+}
+
+export function answerPressConferenceQuestion(career: Career, fixtureId: string, answerId: string) {
+  const question = getPressConferenceQuestion(career, fixtureId);
+  if (!question) return career;
+  const selected = question.options.find((option) => option.id === answerId);
+  if (!selected) return career;
+  const next = structuredClone(career);
+  const fixture = getNextFixture(next);
+  if (!fixture || fixture.id !== fixtureId) return career;
+  next.pressConferenceSessions ??= {};
+  next.inboxReadIds ??= [];
+  const session = next.pressConferenceSessions[fixtureId] ?? { questionIndex: 0, answers: [] };
+  session.answers.push({ questionId: question.id, answerId: selected.id, label: selected.label });
+  session.questionIndex += 1;
+  const club = getClub(next);
+  const selectedLineup = new Set(next.lineup);
+  if (selected.effect === "support") {
+    for (const player of next.players) if (player.clubId === next.clubId && selectedLineup.has(player.id)) { player.managerRapport = Math.min(100, (player.managerRapport ?? 58) + 1); player.morale = Math.min(100, player.morale + 1); }
+    next.pressPressure = Math.min(100, (next.pressPressure ?? 12) + 0.4);
+    changeSupporterApproval(club, "manager", 0.3);
+  } else if (selected.effect === "measured") {
+    next.pressPressure = Math.max(0, (next.pressPressure ?? 12) - 0.8);
+    club.boardTrust = Math.min(100, club.boardTrust + 0.2);
+    changeSupporterApproval(club, "manager", 0.2);
+  } else if (selected.effect === "demand") {
+    for (const player of next.players) if (player.clubId === next.clubId && selectedLineup.has(player.id)) player.morale = Math.max(20, player.morale - 0.5);
+    next.pressPressure = Math.min(100, (next.pressPressure ?? 12) + 0.8);
+    changeSupporterApproval(club, "manager", -0.15);
+  } else if (selected.effect === "transparent") {
+    next.pressPressure = Math.max(0, (next.pressPressure ?? 12) - 0.25);
+    club.boardTrust = Math.min(100, club.boardTrust + 0.15);
+  } else if (selected.effect === "ambition") {
+    next.pressPressure = Math.min(100, (next.pressPressure ?? 12) + 0.5);
+    changeSupporterApproval(club, "manager", 0.15);
+  }
+  if (session.questionIndex >= 7) {
+    session.completed = true;
+    next.pressConferenceResponses ??= {};
+    const lastAnswer = session.answers.at(-1)?.answerId;
+    next.pressConferenceResponses[fixtureId] = session.answers.some((answer) => ["demand-more", "earn-place", "share-pressure"].includes(answer.answerId))
+      ? "Demand a response"
+      : session.answers.some((answer) => answer.answerId === "back-players" || answer.answerId === "back-player") ? "Back the players" : "Keep expectations measured";
+    const opponent = getClub(next, fixture.homeClubId === next.clubId ? fixture.awayClubId : fixture.homeClubId);
+    const summary = session.answers.map((answer, index) => `${index + 1}. ${answer.label}`).join(" · ");
+    next.inboxReadIds.push(`press-conference:${fixtureId}`);
+    next.news.unshift({ id: `conference-response:${fixtureId}`, date: dateLabel(getCalendarDate(next)), headline: `${next.manager} completes the pre-match press conference`, body: `The seven-question interview covered recent form, the tactical plan, player selection, transfer speculation, the manager's future, club expectations and the match against ${opponent.name}. ${summary}`, type: "press", source: "Club press office" });
+    next.news = next.news.slice(0, 28);
+  }
+  next.pressConferenceSessions[fixtureId] = session;
+  return next;
+}
+
 export function getManagerInbox(career: Career): ManagerInboxMessage[] {
   const today = getCalendarDate(career);
   const messages: ManagerInboxMessage[] = [];
@@ -8877,23 +9031,23 @@ export function getManagerInbox(career: Career): ManagerInboxMessage[] {
   const daysUntilMatch = fixture ? Math.round((new Date(`${fixture.date}T12:00:00Z`).getTime() - new Date(`${today}T12:00:00Z`).getTime()) / 86_400_000) : Infinity;
   if (fixture && daysUntilMatch >= 0 && daysUntilMatch <= 2 && !career.pressConferenceResponses?.[fixture.id]) {
     const opponent = getClub(career, fixture.homeClubId === career.clubId ? fixture.awayClubId : fixture.homeClubId);
-    const topic = (career.winlessRun ?? 0) >= 3
-      ? `Reporters will ask how you plan to stop the ${career.winlessRun}-match winless run.`
-      : `Expect questions about the squad's preparation for ${opponent.name}.`;
-    add({
-      id: `press-conference:${fixture.id}`,
-      date: dateLabel(today),
-      category: "Press conference",
-      subject: `Pre-match media briefing · ${opponent.name}`,
-      body: `${topic} Choose a tone. Your response affects press pressure, player rapport and the next team talk.`,
-      priority: "Action needed",
-      route: "newsroom",
-      choices: [
-        { id: "Back the players", label: "Back the players" },
-        { id: "Keep expectations measured", label: "Keep expectations measured" },
-        { id: "Demand a response", label: "Demand a response" },
-      ],
-    });
+    const question = getPressConferenceQuestion(career, fixture.id);
+    if (question) {
+      const session = career.pressConferenceSessions?.[fixture.id];
+      const questionNumber = (session?.questionIndex ?? 0) + 1;
+      add({
+        id: `press-conference:${fixture.id}`,
+        date: dateLabel(today),
+        category: "Press conference",
+        subject: `Pre-match media briefing · ${opponent.name}`,
+        body: "A seven-question interview on the squad, tactics, club expectations and the upcoming match. Your answers shape the follow-up questions.",
+        priority: "Action needed",
+        route: "newsroom",
+        choices: question.options.map(({ id, label }) => ({ id, label })),
+        pressConferenceProgress: { current: questionNumber, total: 7, topic: question.topic },
+        pressConferenceQuestion: question.prompt,
+      });
+    }
   }
 
   const club = getClub(career);
@@ -9288,7 +9442,10 @@ function clubPower(career: Career, clubId: string, playersByClub?: Map<string, P
   const managerDevelopmentBonus = getManagerQualificationEffects(career, managerQualifications).matchRatingBonus;
   const positionalPenalty = getLineupPositionReport(career, selected, formation).matchPenalty;
   const managerPressure = managed ? career.pressure ?? 18 : tactics.managerPressure ?? 18;
-  const chosenTalk = managed ? teamTalkOverride ?? career.activeMatch?.plan.teamTalk ?? career.teamTalk ?? "Encouraging" : chooseAIManagerTeamTalk(selected, managerPressure);
+  const managedMatchTalk = career.activeMatch && career.activeMatch.minute >= 45
+    ? career.activeMatch.halfTimeTalk ?? career.activeMatch.plan.teamTalk
+    : career.activeMatch?.plan.teamTalk;
+  const chosenTalk = managed ? teamTalkOverride ?? managedMatchTalk ?? career.teamTalk ?? "Encouraging" : chooseAIManagerTeamTalk(selected, managerPressure);
   const talkRapport = selected.length ? selected.reduce((sum, player) => sum + (player.managerRapport ?? 58), 0) / selected.length : 58;
   const talkAdjustment = teamTalkPerformanceAdjustment(talkRapport, managerPressure, chosenTalk);
   return average + backroomBonus + professionalStandards.matchBonus + roleBonus + instructionBonus + pitchFit + pressFit + lineRisk + tempoFit + widthFit + phaseFit + compactnessFit + dnaTacticalBonus + matchPreparationBonus + managerDevelopmentBonus + leadershipBonus + talkAdjustment - positionalPenalty;
@@ -10341,16 +10498,40 @@ export function setManagedMatchDirective(career: Career, directive: SecondHalfDi
 
 export function setManagedMatchTeamTalk(career: Career, talk: NonNullable<Career["teamTalk"]>) {
   const live = career.activeMatch;
-  const allowed: NonNullable<Career["teamTalk"]>[] = ["Calm", "Encouraging", "Demanding"];
-  if (!live || live.minute < 45 || isManagedMatchComplete(live) || !allowed.includes(talk) || live.plan.teamTalk === talk) return career;
+  const allowed = MANAGER_TEAM_TALK_OPTIONS.map((option) => option.id);
+  if (!live || live.minute !== 45 || isManagedMatchComplete(live) || !allowed.includes(getTeamTalkOptionId(talk)) || live.halfTimeTalk === talk) return career;
   const next = normalizeCareer(career);
   const state = next.activeMatch!;
-  state.plan.teamTalk = talk;
-  next.teamTalk = talk;
+  state.halfTimeTalk = talk;
   const fixture = getCareerFixture(next, state.fixtureId)!;
   const eventId = `${fixture.id}-half-time-talk`;
   state.events = state.events.filter((event) => event.id !== eventId);
-  state.events.push({ id: eventId, minute: 45, type: "tactical-change", clubId: next.clubId, description: `Half-time team talk · ${talk}.` });
+  state.events.push({ id: eventId, minute: 45, type: "tactical-change", clubId: next.clubId, description: `Half-time team talk · “${getTeamTalkStatement(talk, "half-time")}”` });
+  sortMatchEvents(state.events);
+  return next;
+}
+
+export function setManagedMatchPostTalk(career: Career, talk: NonNullable<Career["teamTalk"]>) {
+  const live = career.activeMatch;
+  const allowed = MANAGER_TEAM_TALK_OPTIONS.map((option) => option.id);
+  if (!live || !isManagedMatchComplete(live) || live.postMatchTalk || !allowed.includes(getTeamTalkOptionId(talk))) return career;
+  const next = normalizeCareer(career);
+  const state = next.activeMatch!;
+  state.postMatchTalk = talk;
+  const fixture = getCareerFixture(next, state.fixtureId);
+  const userGoals = fixture?.homeClubId === next.clubId ? state.homeGoals : state.awayGoals;
+  const opponentGoals = fixture?.homeClubId === next.clubId ? state.awayGoals : state.homeGoals;
+  const result = userGoals > opponentGoals ? "win" : userGoals < opponentGoals ? "loss" : "draw";
+  const option = MANAGER_TEAM_TALK_OPTIONS.find((item) => item.id === getTeamTalkOptionId(talk));
+  const effect = option?.effect ?? "encourage";
+  const moraleDelta = effect === "demand" && result === "loss" ? -2 : effect === "calm" || effect === "focus" ? 1 : result === "win" ? 2 : result === "loss" && effect === "encourage" ? 1 : 0;
+  const rapportDelta = effect === "demand" && result === "loss" ? -1 : effect === "demand" && result === "win" ? 1 : effect === "encourage" || effect === "praise" ? 1 : 0;
+  for (const player of next.players) {
+    if (player.clubId !== next.clubId || player.age < 16) continue;
+    player.morale = Math.max(20, Math.min(100, player.morale + moraleDelta));
+    player.managerRapport = Math.max(0, Math.min(100, (player.managerRapport ?? 58) + rapportDelta));
+  }
+  state.events.push({ id: `${state.fixtureId}-post-match-talk`, minute: state.minute, type: "tactical-change", clubId: next.clubId, description: `Post-match team talk · “${getTeamTalkStatement(talk, "post-match") }”` });
   sortMatchEvents(state.events);
   return next;
 }
@@ -10404,7 +10585,8 @@ export function applyLiveMatchTactics(career: Career, changes: LiveMatchTactical
 
 export function addManagedMatchSubstitution(career: Career, minute: 45 | 60 | 75, playerOffId: string, playerOnId: string) {
   const live = career.activeMatch;
-  if (!live || minute <= live.minute || ![45, 60, 75].includes(minute) || live.plan.substitutions.length >= 5) return career;
+  const isHalfTimeChange = live?.minute === 45 && minute === 45 && !live.executedSubstitutions.some((item) => item.minute === 45);
+  if (!live || (minute <= live.minute && !isHalfTimeChange) || ![45, 60, 75].includes(minute) || live.plan.substitutions.length >= 5) return career;
   const options = getLiveMatchSubstitutionOptions(career);
   const outgoing = options.starting.find((player) => player.id === playerOffId);
   const incoming = options.bench.find((player) => player.id === playerOnId);
@@ -10412,6 +10594,14 @@ export function addManagedMatchSubstitution(career: Career, minute: 45 | 60 | 75
   if (!outgoing || !incoming || outgoing.position !== incoming.position || !validateMatchdayManagementPlan(career, nextPlan)) return career;
   const next = normalizeCareer(career);
   next.activeMatch!.plan = nextPlan;
+  if (isHalfTimeChange) {
+    const state = next.activeMatch!;
+    state.executedSubstitutions.push({ minute, playerOffId, playerOnId });
+    state.playerRatings ??= {};
+    state.playerRatings[playerOnId] = state.playerRatings[playerOnId] ?? 6.2;
+    state.events.push({ id: `${state.fixtureId}-${next.clubId}-sub-45-${playerOnId}`, minute: 45, type: "substitution", clubId: next.clubId, playerId: playerOnId, playerName: incoming.name, playerOffId, description: `${outgoing.name} replaced by ${incoming.name} at half-time.` });
+    sortMatchEvents(state.events);
+  }
   return next;
 }
 
@@ -10472,7 +10662,7 @@ export function applyLiveMatchShout(career: Career, shout: LiveMatchShout, targe
   return next;
 }
 
-export function advanceManagedMatch(career: Career) {
+export function advanceManagedMatch(career: Career, segmentMinutes = 15) {
   const live = career.activeMatch;
   if (!live || isManagedMatchComplete(live)) return career;
   const next = normalizeCareer(career);
@@ -10480,7 +10670,7 @@ export function advanceManagedMatch(career: Career) {
   const fixture = getCareerFixture(next, state.fixtureId);
   if (!fixture || fixture.played) return career;
   const from = state.minute;
-  const to = Math.min(getManagedMatchDuration(state), from + 15);
+  const to = Math.min(getManagedMatchDuration(state), from + Math.max(1, Math.min(15, Math.floor(segmentMinutes))));
   const duration = to - from;
   const home = getClub(next, fixture.homeClubId);
   const away = getClub(next, fixture.awayClubId);

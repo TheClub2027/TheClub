@@ -9,6 +9,7 @@ import {
   validateMatchdayManagementPlan,
 } from "@/lib/game";
 import type { Career, MatchdayManagementPlan, MatchdaySubstitution } from "@/lib/game";
+import TeamTalkOptions from "./team-talk-options";
 
 type Props = {
   career: Career;
@@ -71,11 +72,7 @@ export default function MatchdayManagementModal({ career, onClose, onConfirm }: 
 
       <div className="matchday-form-section team-talk-section">
         <div className="matchday-section-heading"><div><p className="eyebrow">DRESSING ROOM · BEFORE KICK-OFF</p><strong>Choose your team talk</strong></div><span>Rapport shapes the response</span></div>
-        <div className="matchday-directive-grid team-talk-grid">{([
-          ["Calm", "Settle the group and take the pressure out of the occasion."],
-          ["Encouraging", "Back the players and build confidence together."],
-          ["Demanding", "Set a high standard; strong rapport helps this land."],
-        ] as const).map(([tone, detail]) => <button type="button" key={tone} className={`matchday-directive ${teamTalk === tone ? "selected" : ""}`} aria-pressed={teamTalk === tone} onClick={() => { setTeamTalk(tone); setMessage(""); }}><strong>{tone}</strong><small>{detail}</small><small className="matchday-directive-effect">PRE-MATCH TONE · {tone === "Demanding" ? "HIGH EXPECTATION" : tone === "Calm" ? "LOWER PRESSURE" : "CONFIDENCE"}</small></button>)}</div>
+        <TeamTalkOptions phase="pre-match" selected={teamTalk} onSelect={(talk) => { setTeamTalk(talk); setMessage(""); }} />
       </div>
 
       <div className="matchday-form-section">

@@ -2232,8 +2232,10 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const firstAdjacentSeatPalette = getStadiumSeatPalette(draft.standSeatColors[firstSeatSide], cornerClubPrimary);
       const secondAdjacentSeatPalette = getStadiumSeatPalette(draft.standSeatColors[secondSeatSide], cornerClubPrimary);
       standPickTargets.push(group);
-      const cornerDesign = getStandDesign(draft.standDesigns[firstSide]);
-      const cornerBase = cornerDesign.profile === "heritage" ? new THREE.Color("#a16b42") : new THREE.Color("#78847a");
+      const cornerDesign = getStandDesign(draft.cornerStandDesigns?.[corner] ?? "curved-corner");
+      const cornerIsBrick = cornerDesign.profile === "heritage" || cornerDesign.profile === "brick-pavilion";
+      const cornerIsGlass = cornerDesign.profile === "glass" || cornerDesign.profile === "hospitality" || cornerDesign.profile === "asymmetric";
+      const cornerBase = cornerIsBrick ? new THREE.Color("#a16b42") : cornerIsGlass ? new THREE.Color("#547880") : new THREE.Color("#78847a");
       const cornerMaterial = material(cornerBase.lerp(cornerClubPrimary, 0.54).getStyle(), 0.76, 0.07);
       const centerX = corner.includes("West") ? -48 : 48;
       const centerZ = corner.includes("north") ? -30 : 30;
@@ -2252,16 +2254,17 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           tread.castShadow = true;
           group.add(tread);
           if (draft.seats) {
-            for (let seat = 0; seat < 32; seat += 1) {
-              const angle = start + (end - start) * (seat + 0.5) / 32;
-              const radius = inner + 0.48;
+            const radius = inner + 0.48;
+            const seatCount = Math.max(8, Math.floor((end - start) * radius / 0.98));
+            for (let seat = 0; seat < seatCount; seat += 1) {
+              const angle = start + (end - start) * (seat + 0.5) / seatCount;
               const y = tierBase + row * rowRise + 0.18;
               dummy.position.set(centerX + radius * Math.cos(angle), y, centerZ - radius * Math.sin(angle));
               dummy.lookAt(0, y, 0);
               dummy.updateMatrix();
               cornerSeats.push(dummy.matrix.clone());
-              const adjacentPalette = seat < 16 ? firstAdjacentSeatPalette : secondAdjacentSeatPalette;
-              cornerColors.push(adjacentPalette[(Math.floor(seat / 8) + tier + (row % 3 === 0 ? 1 : 0)) % adjacentPalette.length]);
+              const adjacentPalette = seat < seatCount / 2 ? firstAdjacentSeatPalette : secondAdjacentSeatPalette;
+              cornerColors.push(adjacentPalette[(Math.floor(seat / Math.max(1, Math.floor(seatCount / 4))) + tier + (row % 3 === 0 ? 1 : 0)) % adjacentPalette.length]);
             }
           } else if (row % 2 === 0) {
             for (let rail = 0; rail < 8; rail += 1) {
@@ -2305,7 +2308,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         geometry.computeVertexNormals();
         return geometry;
       };
-      const stoneBase = new THREE.Mesh(bandGeometry(0.7, 4.7), material(cornerDesign.profile === "heritage" ? "#98613f" : "#527657", 0.84, 0.03));
+      const stoneBase = new THREE.Mesh(bandGeometry(0.7, 4.7), material(cornerIsBrick ? "#98613f" : cornerIsGlass ? "#496d76" : "#527657", 0.84, cornerIsGlass ? 0.34 : 0.03));
       stoneBase.castShadow = true;
       stoneBase.receiveShadow = true;
       group.add(stoneBase);
@@ -2332,7 +2335,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       glazing.castShadow = true;
       group.add(glazing);
 
-      const mullionMaterial = cornerDesign.profile === "heritage" ? "#a88b6b" : "#9ba99f";
+      const mullionMaterial = cornerIsBrick ? "#a88b6b" : cornerIsGlass ? "#bfd9d7" : "#9ba99f";
       for (let step = 0; step <= wallSteps; step += 3) {
         const angle = start + (end - start) * step / wallSteps;
         beam(arcPoint(angle, 4.8, wallRadius + 0.2), arcPoint(angle, glassTop + 0.3, wallRadius + 0.2), 0.34, mullionMaterial, group);
@@ -2344,7 +2347,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           beam(arcPoint(a0, y, wallRadius + 0.22), arcPoint(a1, y, wallRadius + 0.22), 0.3, mullionMaterial, group);
         }
       }
-      const parapet = new THREE.Mesh(bandGeometry(glassTop + 0.65, topY + 0.5), material(cornerDesign.profile === "heritage" ? "#9a7858" : "#7b8a80", 0.56, 0.12));
+      const parapet = new THREE.Mesh(bandGeometry(glassTop + 0.65, topY + 0.5), material(cornerIsBrick ? "#9a7858" : cornerIsGlass ? "#769397" : "#7b8a80", 0.56, cornerIsGlass ? 0.28 : 0.12));
       parapet.castShadow = true;
       group.add(parapet);
       const roofSide = draft.standRoofs[firstSide] === "Open sky" ? secondSide : firstSide;
@@ -2352,7 +2355,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         const broadcastCornerCutaway = mode === "match" && (corner === "southEast" || corner === "southWest");
         const lowestRoofTier = Math.max(0, countTiers - 2);
         const roofInnerRadius = Math.max(8, 12 + lowestRoofTier * tierRun - 1.5);
-        const cornerBase = draft.roof === "Glazed shell" ? new THREE.Color("#86a9a4") : cornerDesign.profile === "heritage" ? new THREE.Color("#725e4d") : new THREE.Color("#52666b");
+        const cornerBase = draft.roof === "Glazed shell" || cornerIsGlass ? new THREE.Color("#86a9a4") : cornerIsBrick ? new THREE.Color("#725e4d") : new THREE.Color("#52666b");
         const cornerRoofColor = cornerBase.getStyle();
         const canopy = new THREE.Mesh(sectorGeometry(roofInnerRadius, outerRadius + 6.5, start, end, centerX, centerZ), new THREE.MeshStandardMaterial({ color: cornerRoofColor, roughness: 0.54, metalness: 0.2, side: THREE.DoubleSide, transparent: draft.roof === "Glazed shell", opacity: draft.roof === "Glazed shell" ? 0.94 : 1 }));
         canopy.position.y = topY + 4.8;

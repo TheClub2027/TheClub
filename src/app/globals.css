@@ -1293,6 +1293,11 @@ a { color: inherit; }
 .corner-grid .facility-check { min-height: 46px; padding: 6px; }
 .corner-grid .facility-check strong { font-size: 9px; }
 .corner-grid .facility-check small { font-size: 8px; }
+.corner-design-card { display: grid; align-content: start; gap: 6px; min-width: 0; padding: 7px; border: 1px solid #35495e; border-radius: 9px; background: #101d2b; }
+.corner-design-card.is-connected { border-color: #788c4a; background: linear-gradient(145deg, #1b2b26, #101d2b); }
+.corner-design-card .facility-check { width: 100%; min-width: 0; }
+.corner-style-field { display: grid; gap: 4px; min-width: 0; color: #9fb1bc; font-size: 9px; }
+.corner-style-field .field-select { min-width: 0; min-height: 32px; padding: 4px 7px; font-size: 10px; }
 .rich-controls > .field-label { gap: 6px; }
 .rich-controls .field-label > .stepper { width: 100%; justify-content: space-between; padding: 5px 7px; background: #171e22; border: 1px solid #354145; border-radius: 7px; }
 .facility-check input[type="checkbox"] { accent-color: #42c5a1; }
@@ -4062,6 +4067,11 @@ a { color: inherit; }
 .inbox-action-block > div > span { color: #91a195; font-size: 10px; line-height: 1.5; }
 .inbox-choice-actions { display: flex; flex-wrap: wrap; gap: 7px; }
 .inbox-choice-actions .button { min-height: 36px; font-size: 10px; }
+.inbox-press-conference .press-conference-progress { width: min(360px, 100%); height: 6px; overflow: hidden; margin: 3px 0 5px; border-radius: 999px; background: #0b1622; box-shadow: inset 0 0 0 1px #34495c; }
+.inbox-press-conference .press-conference-progress span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #89d8bd, #e8bd4a); transition: width .2s ease; }
+.inbox-press-conference .inbox-choice-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.inbox-press-conference .inbox-choice-actions .button { min-height: 54px; padding: 9px 12px; white-space: normal; line-height: 1.4; }
+@media (max-width: 700px) { .inbox-press-conference .inbox-choice-actions { grid-template-columns: 1fr; } }
 .inbox-bid-action { border-color: #6b4d41; background: linear-gradient(125deg,#382e27,#292823); }
 .inbox-bid-action .eyebrow { color: #e0a98e; }
 .inbox-route-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; padding: 13px 0 0; border-top: 1px solid #34433a; }
@@ -18349,4 +18359,66 @@ body { background: #07111e; }
     gap: 9px !important;
   }
   .stadium-layout-rich .stand-editor-preview > .stand-render-thumb { height: 64px !important; }
+}
+
+.team-talk { display: grid; gap: 12px; }
+.team-talk-statement-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
+.team-talk-statement { display: grid; align-content: start; gap: 6px; min-width: 0; min-height: 82px; padding: 10px 12px; border: 1px solid #35495e; border-radius: 9px; color: #dce6eb; background: linear-gradient(145deg, #142236, #0d1826); text-align: left; cursor: pointer; transition: border-color .16s, background .16s, transform .16s; }
+.team-talk-statement:hover { border-color: #9eb75f; transform: translateY(-1px); }
+.team-talk-statement strong { color: #e8eef0; font-size: 12px; line-height: 1.25; }
+.team-talk-statement span { color: #adbec8; font-size: 10px; line-height: 1.45; }
+.team-talk-statement.selected { border-color: #ebc34e; background: linear-gradient(140deg, #f1ca59, #dcae36); box-shadow: inset 0 0 0 1px #ffe79a80, 0 4px 14px #e8b93c26; }
+.team-talk-statement.selected :is(strong, span) { color: #101923; }
+.matchday-modal .team-talk-statement-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.matchday-modal .team-talk-statement { min-height: 88px; }
+
+.match-break-overlay { position: absolute; z-index: 80; inset: 0; display: grid; align-items: center; justify-items: center; overflow: auto; padding: clamp(14px, 3vw, 34px); background: radial-gradient(ellipse at 48% -12%, #1d344b, #081321 62%); }
+.match-break-card { display: grid; gap: 16px; width: min(1120px, 100%); max-height: 100%; margin: auto; padding: clamp(14px, 2.5vw, 28px); border: 1px solid #415971; border-radius: 16px; color: #dce6ed; background: linear-gradient(155deg, #111f30, #0a1522 72%); box-shadow: 0 22px 76px #000b; overflow-y: auto; }
+.match-break-heading { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding-bottom: 14px; border-bottom: 1px solid #33485c; }
+.match-break-heading > div:first-child { display: grid; gap: 5px; }
+.match-break-heading h2 { margin: 0; color: #f0f3f4; font-size: clamp(22px, 3vw, 34px); }
+.match-break-heading p:not(.eyebrow) { margin: 0; color: #aebfca; font-size: 12px; line-height: 1.5; }
+.match-break-score { display: grid; justify-items: end; flex: 0 0 auto; padding: 9px 14px; border: 1px solid #3b5268; border-radius: 9px; background: #0a1522; }
+.match-break-score span { color: #e8c45c; font: 9px var(--mono); letter-spacing: .1em; }
+.match-break-score strong { color: #f0f3f4; font-size: 26px; line-height: 1.3; }
+.match-break-score small { max-width: 220px; color: #aebfca; font-size: 9px; text-align: right; }
+.match-break-tactics-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(250px, .8fr); gap: 12px; }
+.match-break-section { display: grid; align-content: start; gap: 12px; min-width: 0; padding: 14px; border: 1px solid #33495e; border-radius: 11px; background: #0d1927; }
+.match-break-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.match-break-section-heading h3 { margin: 0; color: #eef2f2; font-size: 16px; }
+.match-break-section-heading > span, .match-break-section > p { margin: 0; color: #aebfca; font-size: 10px; line-height: 1.5; }
+.match-break-form-grid, .match-break-phase-grid, .match-break-sub-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.match-break-form-grid label, .match-break-phase-grid label, .match-break-sub-grid label { display: grid; gap: 5px; min-width: 0; color: #aebfca; font-size: 10px; }
+.match-break-form-grid select, .match-break-phase-grid select, .match-break-sub-grid select { width: 100%; min-width: 0; min-height: 36px; padding: 0 9px; border: 1px solid #43596d; border-radius: 7px; color: #e7edf0; background: #101d2b; font-size: 11px; }
+.match-break-phase-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.match-break-sliders { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; }
+.match-break-sliders label { display: grid; gap: 6px; min-width: 0; color: #bac8d0; font-size: 10px; }
+.match-break-sliders label > span { display: flex; justify-content: space-between; gap: 8px; }
+.match-break-sliders b { color: #f0c44f; font-family: var(--mono); }
+.match-break-sliders input { width: 100%; accent-color: #e8bb45; }
+.match-break-sub-grid { align-items: end; }
+.match-break-actions { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding-top: 12px; border-top: 1px solid #33485c; }
+.match-break-actions > span { color: #aebfca; font-size: 10px; line-height: 1.5; }
+.match-break-actions .button { display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.match-break-talk-card { width: min(1050px, 100%); }
+.match-break-talk-card .team-talk-statement-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+@media (max-width: 760px) {
+  .team-talk-statement-grid, .matchday-modal .team-talk-statement-grid, .match-break-talk-card .team-talk-statement-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .match-break-overlay { align-items: start; padding: 8px; }
+  .match-break-card { gap: 12px; max-height: none; min-height: 100%; padding: 13px; border-radius: 12px; }
+  .match-break-heading { align-items: flex-start; }
+  .match-break-score { padding: 7px 9px; }
+  .match-break-score strong { font-size: 20px; }
+  .match-break-tactics-grid { grid-template-columns: 1fr; }
+  .match-break-phase-grid { grid-template-columns: 1fr; }
+  .match-break-actions { align-items: stretch; flex-direction: column; }
+  .match-break-actions .button { justify-content: center; min-height: 42px; }
+}
+@media (max-width: 430px) {
+  .team-talk-statement-grid, .matchday-modal .team-talk-statement-grid, .match-break-talk-card .team-talk-statement-grid { grid-template-columns: 1fr; }
+  .match-break-heading { flex-direction: column; }
+  .match-break-score { justify-items: start; width: 100%; }
+  .match-break-score small { text-align: left; }
+  .match-break-form-grid, .match-break-sliders, .match-break-sub-grid { grid-template-columns: 1fr; }
 }
