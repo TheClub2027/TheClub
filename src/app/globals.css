@@ -18349,3 +18349,56 @@ body { background: #07111e; }
   }
   .stadium-layout-rich .stand-editor-preview > .stand-render-thumb { height: 64px !important; }
 }
+
+/* The designer lives in a narrow edge panel on laptops. Keep each stand card
+   stacked there so its name, seat finish and upgrade controls stay readable. */
+@container stand-card (max-width: 620px) {
+  .stadium-layout-rich .stand-option-main.stand-editor-head {
+    grid-template-columns: minmax(0, 1fr) !important;
+    align-items: stretch !important;
+  }
+  .stadium-layout-rich .stand-editor-preview {
+    grid-template-columns: minmax(92px, 120px) minmax(0, 1fr) !important;
+    min-height: 82px !important;
+  }
+  .stadium-layout-rich .stand-editor-actions {
+    grid-column: 1 !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    align-items: stretch !important;
+  }
+  .stadium-layout-rich .stand-editor-buttons {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 7px !important;
+    min-width: 0 !important;
+  }
+  .stadium-layout-rich .stand-editor-buttons > button {
+    width: 100% !important;
+    min-width: 0 !important;
+    white-space: normal !important;
+  }
+  .stadium-layout-rich .stand-option-adjustments.stand-editor-settings,
+  .stadium-layout-rich .stand-design-gallery {
+    margin-left: 0 !important;
+  }
+  .stadium-layout-rich .stand-gallery-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@container stand-card (max-width: 430px) {
+  .stadium-layout-rich .stand-editor-preview {
+    grid-template-columns: 78px minmax(0, 1fr) !important;
+    min-height: 74px !important;
+    gap: 9px !important;
+  }
+  .stadium-layout-rich .stand-editor-preview > .stand-render-thumb {
+    height: 64px !important;
+  }
+  .stadium-layout-rich .stand-option-adjustments.stand-editor-settings {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .stadium-layout-rich .stand-editor-settings > h4 {
+    grid-column: 1 !important;
+  }
+}

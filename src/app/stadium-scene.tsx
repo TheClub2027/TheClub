@@ -284,13 +284,13 @@ function buildForecourtTexture(surface: "concrete" | "asphalt") {
   canvas.height = 512;
   const context = canvas.getContext("2d");
   if (!context) return new THREE.CanvasTexture(canvas);
-  context.fillStyle = surface === "concrete" ? "#989a93" : "#101311";
+  context.fillStyle = surface === "concrete" ? "#989a93" : "#4b504c";
   context.fillRect(0, 0, canvas.width, canvas.height);
   let seed = surface === "concrete" ? 63017 : 38197;
   const random = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
   const palette = surface === "concrete"
     ? ["#b1b2aa", "#858780", "#a4a59d", "#777a73"]
-    : ["#202522", "#090c0a", "#171c19", "#111613"];
+    : ["#585d59", "#3d423e", "#484d49", "#414642"];
   for (let fleck = 0; fleck < (surface === "concrete" ? 780 : 1250); fleck += 1) {
     context.globalAlpha = surface === "concrete" ? 0.12 + random() * 0.12 : 0.1 + random() * 0.16;
     context.fillStyle = palette[Math.floor(random() * palette.length)];
@@ -1652,7 +1652,10 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
               const seatRadial = radial + 0.46 + curved;
               dummy.position.set(longSide ? along : sign * seatRadial, y + 0.18, longSide ? sign * seatRadial : along);
               dummy.rotation.set(0, seatYaw, 0);
-              dummy.scale.set(1.12, 1.18, 1);
+              // Keep individual seats legible from the aerial designer view.
+              // Slightly fuller chairs and club-colour emissive below prevent
+              // the seating from blending into grey concrete at laptop scale.
+              dummy.scale.set(1.18, 1.24, 1);
               dummy.updateMatrix();
               seatMatrices.push(dummy.matrix.clone());
               // Keep the selected finish dominant across a stand. Use only
@@ -1697,7 +1700,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         const standSeatMaterial = seatMaterial.clone();
         standSeatMaterial.emissive.copy(seatPalette[1]);
         // Seat colour must survive roof shade, distance and mobile rendering.
-        standSeatMaterial.emissiveIntensity = 0.38;
+        standSeatMaterial.emissiveIntensity = 0.58;
         const seats = new THREE.InstancedMesh(seatGeometry, standSeatMaterial, seatMatrices.length);
         seatMatrices.forEach((matrix, index) => { seats.setMatrixAt(index, matrix); seats.setColorAt(index, seatPalette[seatColorIndices[index]]); });
         seats.instanceMatrix.needsUpdate = true;
