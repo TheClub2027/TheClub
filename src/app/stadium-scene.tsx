@@ -5,7 +5,7 @@ import type { CSSProperties, MouseEvent } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { Club, Position, StadiumSiteSetting } from "@/lib/game";
-import { STAND_STRUCTURES, getStandDesign } from "@/lib/stadium-designs";
+import { STAND_STRUCTURES, getMatchedCornerTierBands, getStandDesign } from "@/lib/stadium-designs";
 import { getStadiumSeatPalette } from "@/lib/stadium-seat-colors";
 import type { StandSide } from "@/lib/stadium-designs";
 import { campusPlotIsOwned, facilitySiteHasCollision, facilitySizeFactor, getStadiumLandAccessRoads, getStadiumLandParcel } from "@/lib/stadium-facilities";
@@ -2276,37 +2276,47 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const cornerRowRise = cornerIsMatched ? matchedRowRise : rowRise;
       const cornerTierRun = cornerRows * cornerRowRun + (compactGround ? 2.5 : draft.capacity >= 30_000 ? 4.5 : 3.8);
       const cornerTierRise = cornerRows * cornerRowRise + (compactGround ? 3.1 : draft.capacity <= 16_000 ? 3.8 : draft.capacity >= 30_000 ? 4.8 : 4.2);
-      const countTiers = Math.max(tiers[firstSide], tiers[secondSide]);
-      for (let tier = 0; tier < countTiers; tier += 1) {
-        const tierBase = 1.5 + tier * cornerTierRise;
-        for (let row = 0; row < cornerRows; row += 1) {
-          const inner = 12 + tier * cornerTierRun + row * cornerRowRun;
-          const outer = inner + 0.94;
-          const tread = new THREE.Mesh(sectorGeometry(inner, outer, start, end, centerX, centerZ), row % 2 ? terrace : cornerMaterial);
-          tread.position.y = tierBase + row * cornerRowRise;
-          tread.receiveShadow = true;
-          tread.castShadow = true;
-          group.add(tread);
-          if (draft.seats) {
-            const radius = inner + 0.48;
-            const seatCount = Math.max(8, Math.floor((end - start) * radius / 0.98));
-            for (let seat = 0; seat < seatCount; seat += 1) {
-              const angle = start + (end - start) * (seat + 0.5) / seatCount;
-              const y = tierBase + row * cornerRowRise + 0.18;
-              dummy.position.set(centerX + radius * Math.cos(angle), y, centerZ - radius * Math.sin(angle));
-              dummy.lookAt(0, y, 0);
-              dummy.updateMatrix();
-              cornerSeats.push(dummy.matrix.clone());
-              const adjacentPalette = seat < seatCount / 2 ? firstAdjacentSeatPalette : secondAdjacentSeatPalette;
-              cornerColors.push(adjacentPalette[(Math.floor(seat / Math.max(1, Math.floor(seatCount / 4))) + tier + (row % 3 === 0 ? 1 : 0)) % adjacentPalette.length]);
-            }
-          } else if (row % 2 === 0) {
-            for (let rail = 0; rail < 8; rail += 1) {
-              const angle = start + (end - start) * (rail + 0.5) / 8;
-              const radius = inner + 0.52;
-              const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.94, 6), material("#d9b45f", 0.4, 0.38));
-              post.position.set(centerX + radius * Math.cos(angle), tierBase + row * cornerRowRise + 0.48, centerZ - radius * Math.sin(angle));
-              group.add(post);
+      const cornerTierBands = cornerIsMatched
+        ? getMatchedCornerTierBands(tiers[firstSide], tiers[secondSide])
+        : [{ startProgress: 0, endProgress: 1, tierCount: Math.max(tiers[firstSide], tiers[secondSide]) }];
+      const countTiers = Math.max(...cornerTierBands.map((band) => band.tierCount));
+      for (const band of cornerTierBands) {
+        const bandStart = start + (end - start) * band.startProgress;
+        const bandEnd = start + (end - start) * band.endProgress;
+        for (let tier = 0; tier < band.tierCount; tier += 1) {
+          const tierBase = 1.5 + tier * cornerTierRise;
+          for (let row = 0; row < cornerRows; row += 1) {
+            const inner = 12 + tier * cornerTierRun + row * cornerRowRun;
+            const outer = inner + 0.94;
+            const tread = new THREE.Mesh(sectorGeometry(inner, outer, bandStart, bandEnd, centerX, centerZ), row % 2 ? terrace : cornerMaterial);
+            tread.position.y = tierBase + row * cornerRowRise;
+            tread.receiveShadow = true;
+            tread.castShadow = true;
+            group.add(tread);
+            if (draft.seats) {
+              const radius = inner + 0.48;
+              // Keep a fixed chair pitch as a corner narrows so both side
+              // connections end on complete seats instead of colliding rows.
+              const seatCount = Math.max(1, Math.floor((bandEnd - bandStart) * radius / 1.04));
+              for (let seat = 0; seat < seatCount; seat += 1) {
+                const angle = bandStart + (bandEnd - bandStart) * (seat + 0.5) / seatCount;
+                const y = tierBase + row * cornerRowRise + 0.18;
+                dummy.position.set(centerX + radius * Math.cos(angle), y, centerZ - radius * Math.sin(angle));
+                dummy.lookAt(0, y, 0);
+                dummy.updateMatrix();
+                cornerSeats.push(dummy.matrix.clone());
+                const adjacentPalette = band.startProgress + (band.endProgress - band.startProgress) * (seat + 0.5) / seatCount < 0.5
+                  ? firstAdjacentSeatPalette : secondAdjacentSeatPalette;
+                cornerColors.push(adjacentPalette[(Math.floor(seat / Math.max(1, Math.floor(seatCount / 4))) + tier + (row % 3 === 0 ? 1 : 0)) % adjacentPalette.length]);
+              }
+            } else if (row % 2 === 0) {
+              for (let rail = 0; rail < 8; rail += 1) {
+                const angle = bandStart + (bandEnd - bandStart) * (rail + 0.5) / 8;
+                const radius = inner + 0.52;
+                const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.94, 6), material("#d9b45f", 0.4, 0.38));
+                post.position.set(centerX + radius * Math.cos(angle), tierBase + row * cornerRowRise + 0.48, centerZ - radius * Math.sin(angle));
+                group.add(post);
+              }
             }
           }
         }
@@ -2324,11 +2334,11 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const wallSteps = 36;
       const wallRadius = outerRadius + 2.6;
       const arcPoint = (angle: number, y: number, radius = wallRadius) => new THREE.Vector3(centerX + radius * Math.cos(angle), y, centerZ - radius * Math.sin(angle));
-      const bandGeometry = (bottom: number, top: number) => {
+      const bandGeometry = (bottom: number, top: number, sectorStart = start, sectorEnd = end) => {
         const positions: number[] = [];
         const indices: number[] = [];
         for (let step = 0; step <= wallSteps; step += 1) {
-          const angle = start + (end - start) * step / wallSteps;
+          const angle = sectorStart + (sectorEnd - sectorStart) * step / wallSteps;
           const point = arcPoint(angle, bottom);
           positions.push(point.x, bottom, point.z, point.x, top, point.z);
           if (step < wallSteps) {
@@ -2347,43 +2357,49 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       stoneBase.receiveShadow = true;
       group.add(stoneBase);
 
-      const glassTop = Math.max(5.8, topY - 1.1);
-      const glazingPositions: number[] = [];
-      const glazingIndices: number[] = [];
-      for (let step = 0; step < wallSteps; step += 1) {
-        const a0 = start + (end - start) * step / wallSteps;
-        const a1 = start + (end - start) * (step + 1) / wallSteps;
-        const p0 = arcPoint(a0, 5.2, wallRadius + 0.08);
-        const p1 = arcPoint(a1, 5.2, wallRadius + 0.08);
-        const p2 = arcPoint(a0, glassTop, wallRadius + 0.08);
-        const p3 = arcPoint(a1, glassTop, wallRadius + 0.08);
-        const base = glazingPositions.length / 3;
-        glazingPositions.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, p3.x, p3.y, p3.z);
-        glazingIndices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
-      }
-      const glazingGeometry = new THREE.BufferGeometry();
-      glazingGeometry.setAttribute("position", new THREE.Float32BufferAttribute(glazingPositions, 3));
-      glazingGeometry.setIndex(glazingIndices);
-      glazingGeometry.computeVertexNormals();
-      const glazing = new THREE.Mesh(glazingGeometry, glass);
-      glazing.castShadow = true;
-      group.add(glazing);
-
       const mullionMaterial = cornerIsBrick ? "#a88b6b" : cornerIsGlass ? "#bfd9d7" : cornerIsMatched ? cornerBase.clone().lerp(new THREE.Color("#d3ddd2"), 0.38).getStyle() : "#9ba99f";
-      for (let step = 0; step <= wallSteps; step += 3) {
-        const angle = start + (end - start) * step / wallSteps;
-        beam(arcPoint(angle, 4.8, wallRadius + 0.2), arcPoint(angle, glassTop + 0.3, wallRadius + 0.2), 0.34, mullionMaterial, group);
-      }
-      for (const y of [4.9, glassTop + 0.35]) {
-        for (let step = 0; step < wallSteps; step += 1) {
-          const a0 = start + (end - start) * step / wallSteps;
-          const a1 = start + (end - start) * (step + 1) / wallSteps;
-          beam(arcPoint(a0, y, wallRadius + 0.22), arcPoint(a1, y, wallRadius + 0.22), 0.3, mullionMaterial, group);
+      for (const band of cornerTierBands) {
+        const bandStart = start + (end - start) * band.startProgress;
+        const bandEnd = start + (end - start) * band.endProgress;
+        const bandTopY = 1.7 + (band.tierCount - 1) * cornerTierRise + cornerRows * cornerRowRise;
+        const glassTop = Math.max(5.8, bandTopY - 1.1);
+        const glazingPositions: number[] = [];
+        const glazingIndices: number[] = [];
+        const segmentCount = Math.max(2, Math.ceil(wallSteps * (band.endProgress - band.startProgress)));
+        for (let step = 0; step < segmentCount; step += 1) {
+          const a0 = bandStart + (bandEnd - bandStart) * step / segmentCount;
+          const a1 = bandStart + (bandEnd - bandStart) * (step + 1) / segmentCount;
+          const p0 = arcPoint(a0, 5.2, wallRadius + 0.08);
+          const p1 = arcPoint(a1, 5.2, wallRadius + 0.08);
+          const p2 = arcPoint(a0, glassTop, wallRadius + 0.08);
+          const p3 = arcPoint(a1, glassTop, wallRadius + 0.08);
+          const base = glazingPositions.length / 3;
+          glazingPositions.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, p3.x, p3.y, p3.z);
+          glazingIndices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
         }
+        const glazingGeometry = new THREE.BufferGeometry();
+        glazingGeometry.setAttribute("position", new THREE.Float32BufferAttribute(glazingPositions, 3));
+        glazingGeometry.setIndex(glazingIndices);
+        glazingGeometry.computeVertexNormals();
+        const glazing = new THREE.Mesh(glazingGeometry, glass);
+        glazing.castShadow = true;
+        group.add(glazing);
+
+        for (let step = 0; step <= segmentCount; step += 3) {
+          const angle = bandStart + (bandEnd - bandStart) * step / segmentCount;
+          beam(arcPoint(angle, 4.8, wallRadius + 0.2), arcPoint(angle, glassTop + 0.3, wallRadius + 0.2), 0.34, mullionMaterial, group);
+        }
+        for (const y of [4.9, glassTop + 0.35]) {
+          for (let step = 0; step < segmentCount; step += 1) {
+            const a0 = bandStart + (bandEnd - bandStart) * step / segmentCount;
+            const a1 = bandStart + (bandEnd - bandStart) * (step + 1) / segmentCount;
+            beam(arcPoint(a0, y, wallRadius + 0.22), arcPoint(a1, y, wallRadius + 0.22), 0.3, mullionMaterial, group);
+          }
+        }
+        const parapet = new THREE.Mesh(bandGeometry(glassTop + 0.65, bandTopY + 0.5, bandStart, bandEnd), material(cornerIsBrick ? "#9a7858" : cornerIsGlass ? "#769397" : cornerIsMatched ? cornerBase.clone().lerp(new THREE.Color("#b4beb5"), 0.3).getStyle() : "#7b8a80", 0.56, cornerIsGlass ? 0.28 : 0.12));
+        parapet.castShadow = true;
+        group.add(parapet);
       }
-      const parapet = new THREE.Mesh(bandGeometry(glassTop + 0.65, topY + 0.5), material(cornerIsBrick ? "#9a7858" : cornerIsGlass ? "#769397" : cornerIsMatched ? cornerBase.clone().lerp(new THREE.Color("#b4beb5"), 0.3).getStyle() : "#7b8a80", 0.56, cornerIsGlass ? 0.28 : 0.12));
-      parapet.castShadow = true;
-      group.add(parapet);
       const firstRoof = draft.standRoofs[firstSide];
       const secondRoof = draft.standRoofs[secondSide];
       const roofSide = firstRoof === "Open sky" ? secondSide : firstSide;
@@ -2391,18 +2407,24 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const cornerRoof = cornerIsMatched ? matchedCornerRoof : draft.standRoofs[roofSide];
       if (cornerRoof !== "Open sky") {
         const broadcastCornerCutaway = mode === "match" && (corner === "southEast" || corner === "southWest");
-        const lowestRoofTier = Math.max(0, countTiers - 2);
-        const roofInnerRadius = Math.max(8, 12 + lowestRoofTier * cornerTierRun - 1.5);
         const glazedCornerRoof = cornerRoof === "Glazed shell" || cornerIsGlass;
         const cornerRoofBase = cornerIsMatched ? cornerBase.clone().lerp(new THREE.Color("#9bb6b5"), 0.36) : glazedCornerRoof ? new THREE.Color("#86a9a4") : cornerIsBrick ? new THREE.Color("#725e4d") : new THREE.Color("#52666b");
         const cornerRoofColor = cornerRoofBase.getStyle();
-        const canopy = new THREE.Mesh(sectorGeometry(roofInnerRadius, outerRadius + 6.5, start, end, centerX, centerZ), new THREE.MeshStandardMaterial({ color: cornerRoofColor, roughness: 0.54, metalness: 0.2, side: THREE.DoubleSide, transparent: glazedCornerRoof, opacity: glazedCornerRoof ? 0.94 : 1 }));
-        canopy.position.y = topY + 4.8;
-        if (!broadcastCornerCutaway) group.add(canopy);
-        for (const angle of [start, (start + end) / 2, end]) {
-          const from = arcPoint(angle, topY + 3, outerRadius + 5);
-          const to = arcPoint(angle, topY + 5, roofInnerRadius);
-          beam(from, to, 0.34, "#71827a", group);
+        for (const band of cornerTierBands) {
+          const bandStart = start + (end - start) * band.startProgress;
+          const bandEnd = start + (end - start) * band.endProgress;
+          const bandTopY = 1.7 + (band.tierCount - 1) * cornerTierRise + cornerRows * cornerRowRise;
+          const lowestRoofTier = Math.max(0, band.tierCount - 2);
+          const roofInnerRadius = Math.max(8, 12 + lowestRoofTier * cornerTierRun - 1.5);
+          const bandOuterRadius = 12 + (band.tierCount - 1) * cornerTierRun + cornerRows * cornerRowRun;
+          const canopy = new THREE.Mesh(sectorGeometry(roofInnerRadius, bandOuterRadius + 6.5, bandStart, bandEnd, centerX, centerZ), new THREE.MeshStandardMaterial({ color: cornerRoofColor, roughness: 0.54, metalness: 0.2, side: THREE.DoubleSide, transparent: glazedCornerRoof, opacity: glazedCornerRoof ? 0.94 : 1 }));
+          canopy.position.y = bandTopY + 4.8;
+          if (!broadcastCornerCutaway) group.add(canopy);
+          for (const angle of [bandStart, (bandStart + bandEnd) / 2, bandEnd]) {
+            const from = arcPoint(angle, bandTopY + 3, bandOuterRadius + 5);
+            const to = arcPoint(angle, bandTopY + 5, roofInnerRadius);
+            beam(from, to, 0.34, "#71827a", group);
+          }
         }
       }
       scene.add(group);

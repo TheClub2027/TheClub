@@ -29,6 +29,39 @@ export const CORNER_STAND_DESIGN_OPTIONS = STAND_DESIGN_OPTIONS.filter((design) 
   ["matched-bowl-corner", "curved-corner", "asymmetric-galleria", "glass-gallery", "sweeping-bowl", "heritage-pavilion", "arched-brick-pavilion"].includes(design.id),
 );
 
+export type MatchedCornerTierBand = { startProgress: number; endProgress: number; tierCount: number };
+
+/**
+ * Split a connected corner into the deck heights needed to meet each adjoining
+ * stand. The fractional bounds preserve a clean 1→4 or 4→1 progression without
+ * extending the tallest stand over the full corner.
+ */
+export function getMatchedCornerTierBands(firstTiers: number, secondTiers: number): MatchedCornerTierBand[] {
+  const first = Math.max(1, Math.min(4, Math.round(Number.isFinite(firstTiers) ? firstTiers : 1)));
+  const second = Math.max(1, Math.min(4, Math.round(Number.isFinite(secondTiers) ? secondTiers : 1)));
+  if (first === second) return [{ startProgress: 0, endProgress: 1, tierCount: first }];
+
+  const delta = second - first;
+  const boundaries = [0, 1];
+  for (let threshold = Math.min(first, second); threshold < Math.max(first, second); threshold += 1) {
+    const progress = (threshold + 0.5 - first) / delta;
+    if (progress > 0 && progress < 1) boundaries.push(progress);
+  }
+  boundaries.sort((left, right) => left - right);
+
+  const bands: MatchedCornerTierBand[] = [];
+  for (let index = 0; index < boundaries.length - 1; index += 1) {
+    const startProgress = boundaries[index];
+    const endProgress = boundaries[index + 1];
+    const midpoint = (startProgress + endProgress) / 2;
+    const tierCount = Math.max(1, Math.min(4, Math.round(first + delta * midpoint)));
+    const previous = bands.at(-1);
+    if (previous?.tierCount === tierCount) previous.endProgress = endProgress;
+    else bands.push({ startProgress, endProgress, tierCount });
+  }
+  return bands;
+}
+
 export type StandDesignId = typeof STAND_DESIGN_OPTIONS[number]["id"];
 export type StandDesigns = Record<StandSide, StandDesignId>;
 export type StandRoofs = Record<StandSide, Roof>;

@@ -296,7 +296,7 @@ import { countWorldStaff, searchWorldStaff, WORLD_STAFF_COUNT, STAFF_ROLES } fro
 import { formatGameCurrency, formatGameDistance } from "./game-settings";
 import { summarizeCareerSave } from "./career-save-store";
 import { campusPlotIsOwned, defaultFacilityPlan, facilityBuildFactor, facilityLayoutChangeCost, facilityRevenueFactor, facilitySiteHasCollision, getStadiumLandAccessRoads, getStadiumLandParcel, normalizeFacilityPlan, siteParcelAcquisitionCost, STADIUM_LAND_PARCEL_OFFSET, STADIUM_LAND_PARCEL_SHORT, STADIUM_LAND_PARCEL_LONG } from "./stadium-facilities";
-import { CORNER_STAND_DESIGN_OPTIONS, STAND_DESIGN_OPTIONS, STAND_STRUCTURES, defaultStandDesigns, defaultStandFacades, getStandBuildCost, getStandTierChangeCost, standCapacityFactor } from "./stadium-designs";
+import { CORNER_STAND_DESIGN_OPTIONS, STAND_DESIGN_OPTIONS, STAND_STRUCTURES, defaultStandDesigns, defaultStandFacades, getMatchedCornerTierBands, getStandBuildCost, getStandTierChangeCost, standCapacityFactor } from "./stadium-designs";
 
 function assertLeagueArchiveReconciles(archive: LeagueSeasonArchive) {
   assert.ok(archive.results, `${archive.leagueName} stores its final match results`);
@@ -5450,6 +5450,27 @@ test("stadium assets have safe defaults, distinct commercial designs and priced 
   assert.ok(estimateStadiumCommercialIncome(glassHotel, 65) > estimateStadiumCommercialIncome(stadium, 65));
   const standBusinesses = { ...stadium, standFrontages: { north: "Club superstore" as const, east: "Restaurant" as const, south: "None" as const, west: "Supporters bar" as const } };
   assert.ok(estimateStadiumCommercialIncome(standBusinesses, 65) > estimateStadiumCommercialIncome(stadium, 65), "built-in stand businesses produce matchday revenue");
+});
+
+test("matched stadium corners step cleanly between adjoining stand heights", () => {
+  assert.deepEqual(getMatchedCornerTierBands(3, 3), [{ startProgress: 0, endProgress: 1, tierCount: 3 }]);
+  assert.deepEqual(getMatchedCornerTierBands(1, 4).map((band) => band.tierCount), [1, 2, 3, 4]);
+  assert.deepEqual(getMatchedCornerTierBands(4, 1).map((band) => band.tierCount), [4, 3, 2, 1]);
+
+  for (let first = 1; first <= 4; first += 1) {
+    for (let second = 1; second <= 4; second += 1) {
+      const bands = getMatchedCornerTierBands(first, second);
+      assert.equal(bands[0].startProgress, 0);
+      assert.equal(bands.at(-1)?.endProgress, 1);
+      assert.equal(bands[0].tierCount, first);
+      assert.equal(bands.at(-1)?.tierCount, second);
+      for (let index = 0; index < bands.length; index += 1) {
+        assert.ok(bands[index].endProgress > bands[index].startProgress, "every deck band has a visible span");
+        assert.ok(bands[index].tierCount >= 1 && bands[index].tierCount <= 4);
+        if (index > 0) assert.equal(bands[index - 1].endProgress, bands[index].startProgress, "adjacent deck bands meet without a gap");
+      }
+    }
+  }
 });
 
 test("generated English grounds get smaller down the pyramid while legacy lower-league giants remain", () => {
