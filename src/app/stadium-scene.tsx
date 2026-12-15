@@ -284,13 +284,13 @@ function buildForecourtTexture(surface: "concrete" | "asphalt") {
   canvas.height = 512;
   const context = canvas.getContext("2d");
   if (!context) return new THREE.CanvasTexture(canvas);
-  context.fillStyle = surface === "concrete" ? "#858780" : "#151a18";
+  context.fillStyle = surface === "concrete" ? "#989a93" : "#101311";
   context.fillRect(0, 0, canvas.width, canvas.height);
   let seed = surface === "concrete" ? 63017 : 38197;
   const random = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
   const palette = surface === "concrete"
-    ? ["#a1a29a", "#737671", "#96978f", "#7c7e78"]
-    : ["#252b29", "#101513", "#1b211e", "#202623"];
+    ? ["#b1b2aa", "#858780", "#a4a59d", "#777a73"]
+    : ["#202522", "#090c0a", "#171c19", "#111613"];
   for (let fleck = 0; fleck < (surface === "concrete" ? 780 : 1250); fleck += 1) {
     context.globalAlpha = surface === "concrete" ? 0.12 + random() * 0.12 : 0.1 + random() * 0.16;
     context.fillStyle = palette[Math.floor(random() * palette.length)];
@@ -773,7 +773,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
   const viewLayoutSignature = `${club.id}:${draft.capacity}:${(draft.acquiredLand ?? []).slice().sort().join(",")}`;
   const cameraLayoutSignatureRef = useRef(viewLayoutSignature);
   cameraLayoutSignatureRef.current = viewLayoutSignature;
-  const [preset, setPreset] = useState<ViewPreset>(mode === "match" ? "Matchday" : "Campus");
+  // Open the facilities scene over the bowl so seat finishes and the pitch
+  // are immediately visible. Campus remains available for the wider district.
+  const [preset, setPreset] = useState<ViewPreset>(mode === "match" ? "Matchday" : "Aerial");
   const [matchdayCrowd, setMatchdayCrowd] = useState(mode === "facilities");
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
@@ -1575,7 +1577,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         // The facilities preview must show the actual selectable seat colour
         // beneath the crowd photo. The previous wash made red stands look
         // blue-grey even when the saved seat setting was correct.
-        opacity: mode === "facilities" ? 0.1 : 0.32,
+        // In the designer, let the chosen seat finish stay unmistakable while
+        // leaving just enough of the crowd atlas to suggest matchday life.
+        opacity: mode === "facilities" ? 0.045 : 0.32,
         depthWrite: false,
         alphaTest: 0.025,
         side: THREE.DoubleSide,
@@ -1692,7 +1696,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       if (seatMatrices.length) {
         const standSeatMaterial = seatMaterial.clone();
         standSeatMaterial.emissive.copy(seatPalette[1]);
-        standSeatMaterial.emissiveIntensity = 0.2;
+        // Seat colour must survive roof shade, distance and mobile rendering.
+        standSeatMaterial.emissiveIntensity = 0.38;
         const seats = new THREE.InstancedMesh(seatGeometry, standSeatMaterial, seatMatrices.length);
         seatMatrices.forEach((matrix, index) => { seats.setMatrixAt(index, matrix); seats.setColorAt(index, seatPalette[seatColorIndices[index]]); });
         seats.instanceMatrix.needsUpdate = true;

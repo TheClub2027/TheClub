@@ -660,8 +660,10 @@ export default function StadiumArchitect({ career, setCareer }: Props) {
           const selected = selectedStand === side.id;
           return <article id={`stand-design-${side.id}`} className={`stand-design-card ${open ? "picker-open" : ""} ${selected ? "stand-selected" : ""}`} key={side.id}>
             <div className="stand-option-main stand-editor-head">
-              <StandBlueprint designId={designId} tiers={tiers[side.id]} seating={draft.seats} color={draft.standSeatColors[side.id]} />
-              <div className="stand-option-copy stand-editor-identity"><span className="eyebrow">{side.label.toUpperCase()}</span><strong>{design.name}</strong><small>{design.detail}</small><em>{sideRoof}</em></div>
+              <button type="button" className={`stand-editor-preview ${selected ? "active" : ""}`} aria-label={`Select ${draft.standNames[side.id]} to choose a design and upgrade`} aria-pressed={selected} onClick={() => selectStand(side.id)}>
+                <StandBlueprint designId={designId} tiers={tiers[side.id]} seating={draft.seats} color={draft.standSeatColors[side.id]} />
+                <span className="stand-option-copy stand-editor-identity"><span className="eyebrow">{side.label.toUpperCase()}</span><strong>{design.name}</strong><small>{design.detail}</small><em>{sideRoof}</em><span className="stand-editor-open-hint">{selected ? "Selected · design and upgrade below" : "Click to design and upgrade"}</span></span>
+              </button>
               <div className="stand-editor-actions">
                 <div className="stand-editor-action-label">Stand height</div>
                 <div className="stepper stand-tier-stepper"><button type="button" aria-label={`Reduce ${side.label} tier`} disabled={tiers[side.id] <= 1} onClick={() => updateSideTier(side.id, -1)}>−</button><span aria-live="polite">Tier {tiers[side.id]} of 4</span><button type="button" className="stand-add-tier" aria-label={`Add a tier to the ${side.label}`} disabled={tiers[side.id] >= 4} onClick={() => updateSideTier(side.id, 1)}>+ Add tier</button></div>

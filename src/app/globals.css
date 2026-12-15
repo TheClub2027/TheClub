@@ -18294,3 +18294,58 @@ body { background: #07111e; }
 @media (prefers-reduced-motion: reduce) {
   .stadium-layout-rich .architect-control-content { scroll-behavior: auto !important; }
 }
+
+/* Make a stand's preview itself the clear, large click target for upgrades. */
+.stadium-layout-rich .stand-option-main.stand-editor-head {
+  grid-template-columns: minmax(0, 1fr) minmax(190px, 230px) !important;
+  gap: 10px !important;
+}
+.stadium-layout-rich .stand-editor-preview {
+  display: grid !important;
+  grid-template-columns: minmax(92px, 120px) minmax(0, 1fr) !important;
+  align-items: center !important;
+  gap: 12px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 92px !important;
+  padding: 5px !important;
+  border: 1px solid transparent !important;
+  border-radius: 10px !important;
+  color: inherit !important;
+  background: transparent !important;
+  text-align: left !important;
+  cursor: pointer !important;
+  transition: border-color .16s ease, background .16s ease, box-shadow .16s ease !important;
+}
+.stadium-layout-rich .stand-editor-preview:hover,
+.stadium-layout-rich .stand-editor-preview:focus-visible {
+  border-color: #d9e993 !important;
+  background: #d9e99312 !important;
+  outline: none !important;
+  box-shadow: 0 0 0 2px #d9e99345 !important;
+}
+.stadium-layout-rich .stand-editor-preview.active {
+  border-color: #c9df77 !important;
+  background: #c9df7712 !important;
+}
+.stadium-layout-rich .stand-editor-preview > .stand-render-thumb {
+  width: 100% !important;
+  height: 82px !important;
+  min-width: 0 !important;
+}
+.stadium-layout-rich .stand-editor-open-hint {
+  color: #d7e993 !important;
+  font: 700 9px/1.35 var(--mono) !important;
+  letter-spacing: .03em !important;
+}
+@media (max-width: 760px) {
+  .stadium-layout-rich .stand-option-main.stand-editor-head {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .stadium-layout-rich .stand-editor-preview {
+    grid-template-columns: 78px minmax(0, 1fr) !important;
+    min-height: 74px !important;
+    gap: 9px !important;
+  }
+  .stadium-layout-rich .stand-editor-preview > .stand-render-thumb { height: 64px !important; }
+}
