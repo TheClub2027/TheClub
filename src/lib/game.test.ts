@@ -117,6 +117,10 @@ import {
   getSetPiecePlan,
   getSetPieceDutyTaker,
   getTeamTalkPerformanceAdjustment,
+  getTeamTalkStatement,
+  MANAGER_TEAM_TALK_OPTIONS,
+  setManagedMatchTeamTalk,
+  setManagedMatchPostTalk,
   getFormationSlots,
   getLineupPositionReport,
   getYouthCandidates,
@@ -292,7 +296,7 @@ import { countWorldStaff, searchWorldStaff, WORLD_STAFF_COUNT, STAFF_ROLES } fro
 import { formatGameCurrency, formatGameDistance } from "./game-settings";
 import { summarizeCareerSave } from "./career-save-store";
 import { campusPlotIsOwned, defaultFacilityPlan, facilityBuildFactor, facilityLayoutChangeCost, facilityRevenueFactor, facilitySiteHasCollision, getStadiumLandAccessRoads, getStadiumLandParcel, normalizeFacilityPlan, siteParcelAcquisitionCost, STADIUM_LAND_PARCEL_OFFSET, STADIUM_LAND_PARCEL_SHORT, STADIUM_LAND_PARCEL_LONG } from "./stadium-facilities";
-import { STAND_DESIGN_OPTIONS, STAND_STRUCTURES, defaultStandDesigns, defaultStandFacades, getStandBuildCost, getStandTierChangeCost, standCapacityFactor } from "./stadium-designs";
+import { CORNER_STAND_DESIGN_OPTIONS, STAND_DESIGN_OPTIONS, STAND_STRUCTURES, defaultStandDesigns, defaultStandFacades, getStandBuildCost, getStandTierChangeCost, standCapacityFactor } from "./stadium-designs";
 
 function assertLeagueArchiveReconciles(archive: LeagueSeasonArchive) {
   assert.ok(archive.results, `${archive.leagueName} stores its final match results`);
@@ -5421,6 +5425,9 @@ test("stadium assets have safe defaults, distinct commercial designs and priced 
   assert.equal(facilitySiteHasCollision({ key: "hotel", x: 0, z: 0, width: 20, depth: 14 }, [{ key: "restaurant", x: 40, z: 0, width: 18, depth: 12 }]), false);
   assert.deepEqual(normalizeFacilityPlan({ carPark: { ...plan.carPark, position: { x: 999, z: -999 } } }).carPark.position, { x: 320, z: -320 });
   assert.equal(new Set(STAND_DESIGN_OPTIONS.map((option) => option.id)).size, STAND_DESIGN_OPTIONS.length);
+  assert.ok(STAND_DESIGN_OPTIONS.some((option) => option.id === "matched-bowl-corner" && option.profile === "corner"), "the stand library provides a corner that matches the adjoining bowl");
+  assert.ok(CORNER_STAND_DESIGN_OPTIONS.some((option) => option.id === "matched-bowl-corner"), "the matching style is selectable in the corner-specific design menu");
+  assert.ok(Object.values(defaultStandDesigns("Civic colonnade", "club-corner-test")).every((design) => design !== "matched-bowl-corner"), "the dedicated corner design is not offered as a straight stand");
   assert.ok(STAND_DESIGN_OPTIONS.some((option) => option.profile === "giant-end"), "the library includes a deep single-tier terrace wall");
   assert.ok(STAND_DESIGN_OPTIONS.length >= 18, "stadium stand catalog has broad structural variety");
   assert.equal(STAND_DESIGN_OPTIONS.find((option) => option.id === "deep-bowl-four-tier")?.preferredTiers, 4);
@@ -7739,6 +7746,32 @@ test("pre-match team-talk impact responds to player rapport", () => {
   assert.ok(getTeamTalkPerformanceAdjustment(lowRapport, "Demanding") < 0);
   assert.ok(getTeamTalkPerformanceAdjustment(highRapport, "Demanding") > 0);
   assert.ok(getTeamTalkPerformanceAdjustment(lowRapport, "Encouraging") > getTeamTalkPerformanceAdjustment(highRapport, "Encouraging"));
+});
+
+test("each matchday team-talk phase offers fifteen distinct statements and records the chosen message", () => {
+  assert.equal(MANAGER_TEAM_TALK_OPTIONS.length, 15);
+  assert.equal(new Set(MANAGER_TEAM_TALK_OPTIONS.map((option) => option.id)).size, 15);
+  const phases = ["pre-match", "half-time", "post-match"] as const;
+  for (const phase of phases) {
+    const statements = MANAGER_TEAM_TALK_OPTIONS.map((option) => getTeamTalkStatement(option.id, phase));
+    assert.equal(new Set(statements).size, 15, `${phase} statements should be distinct`);
+  }
+
+  const plan = { substitutions: [], secondHalfDirective: "Balanced" as const };
+  let career = startManagedMatch(createCareer("Team Talk Test", "WPR"), plan, 15_054);
+  career.activeMatch!.minute = 45;
+  career = setManagedMatchTeamTalk(career, "first-phase");
+  assert.equal(career.activeMatch?.halfTimeTalk, "first-phase");
+  assert.ok(career.activeMatch?.events.some((event) => event.description.includes(getTeamTalkStatement("first-phase", "half-time"))));
+
+  career.activeMatch!.minute = 90;
+  career.activeMatch!.stoppageMinutes = 0;
+  const player = career.players.find((item) => item.clubId === career.clubId && item.age >= 16)!;
+  const previousRapport = player.managerRapport ?? 58;
+  const finishedTalk = setManagedMatchPostTalk(career, "back-each-other");
+  assert.equal(finishedTalk.activeMatch?.postMatchTalk, "back-each-other");
+  assert.equal(finishedTalk.players.find((item) => item.id === player.id)?.managerRapport, Math.min(100, previousRapport + 1));
+  assert.ok(finishedTalk.activeMatch?.events.some((event) => event.description.includes(getTeamTalkStatement("back-each-other", "post-match"))));
 });
 
 test("the newsroom publishes a weekly league report and fortnightly labelled transfer speculation", () => {

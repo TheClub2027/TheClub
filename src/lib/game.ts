@@ -1882,7 +1882,7 @@ export type MatchdaySubstitution = { minute: 45 | 60 | 75; playerOffId: string; 
 export type AIManagedMatchSubstitution = MatchdaySubstitution & { clubId: string; reason: "Chasing the game" | "Protecting the lead" | "Fresh legs" };
 export type SecondHalfDirective = "Balanced" | "Raise the press" | "Protect the lead" | "Overload the wings" | "Keep possession";
 export type MatchAttackingFocus = "Left" | "Middle" | "Right";
-export type TeamTalkId = "settle" | "believe" | "fast-start" | "set-tone" | "keep-ball" | "attack-space" | "play-brave" | "stay-disciplined" | "win-duels" | "be-clinical" | "be-patient" | "prove-it";
+export type TeamTalkId = "settle" | "believe" | "fast-start" | "set-tone" | "keep-ball" | "attack-space" | "play-brave" | "stay-disciplined" | "win-duels" | "be-clinical" | "be-patient" | "prove-it" | "first-phase" | "back-each-other" | "find-the-width";
 export type ManagerTeamTalk = TeamTalkId | "Calm" | "Encouraging" | "Demanding";
 export type TeamTalkPhase = "pre-match" | "half-time" | "post-match";
 export const MANAGER_TEAM_TALK_OPTIONS: readonly { id: TeamTalkId; label: string; preMatch: string; halfTime: string; postMatch: string; effect: "calm" | "encourage" | "demand" | "focus" | "praise" }[] = [
@@ -1898,6 +1898,9 @@ export const MANAGER_TEAM_TALK_OPTIONS: readonly { id: TeamTalkId; label: string
   { id: "be-clinical", label: "Be ruthless", preMatch: "Get into the right areas and make the important moments count.", halfTime: "Stay composed in the box. The next chance can decide this.", postMatch: "We created moments; next time we must make them count.", effect: "focus" },
   { id: "be-patient", label: "Keep the faith", preMatch: "Stay patient, keep our shape, and the openings will come.", halfTime: "Do not force it. Keep the ball and wait for the right opening.", postMatch: "Stay patient with the process; the improvement is in our hands.", effect: "calm" },
   { id: "prove-it", label: "Make a statement", preMatch: "Show everyone what this team is capable of today.", halfTime: "This is our chance to change the story. Go and take it.", postMatch: "Show in the next match that we have learned from this one.", effect: "demand" },
+  { id: "first-phase", label: "Win the first spell", preMatch: "Be sharp from the first whistle and make our opening spell count.", halfTime: "Own the first ten minutes after the break; start with purpose.", postMatch: "We let important spells pass us by. Set the tone earlier next time.", effect: "focus" },
+  { id: "back-each-other", label: "Back each other", preMatch: "Talk, cover, and make sure nobody has to face a tough moment alone.", halfTime: "Stay connected. Help the nearest teammate and keep the group together.", postMatch: "Whatever the result, look after one another and learn together.", effect: "encourage" },
+  { id: "find-the-width", label: "Use the wide spaces", preMatch: "Stretch the pitch, give each other options, and attack the space out wide.", halfTime: "Move them from side to side, then attack the space when it opens.", postMatch: "We can improve our use of the wide areas and the support around them.", effect: "focus" },
 ];
 export function getTeamTalkStatement(id: ManagerTeamTalk, phase: TeamTalkPhase) {
   const legacy: Record<"Calm" | "Encouraging" | "Demanding", TeamTalkId> = { Calm: "settle", Encouraging: "believe", Demanding: "set-tone" };

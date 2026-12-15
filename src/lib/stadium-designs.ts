@@ -9,6 +9,7 @@ export const STAND_DESIGN_OPTIONS = [
   { id: "glass-gallery", name: "Glass Galleria", detail: "Layered seating · glazed concourse", cost: 3_250_000, sheet: 1, tile: 2, roof: "Glazed shell", preferredTiers: 2, profile: "glass" },
   { id: "deep-bowl-four-tier", name: "Four-Tier Bowl", detail: "Tall signature stand · continuous roof", cost: 4_200_000, sheet: 1, tile: 3, roof: "Continuous bowl", preferredTiers: 4, profile: "bowl" },
   { id: "curved-corner", name: "Curved Corner", detail: "Wraps the bowl without a hard gap", cost: 2_250_000, sheet: 1, tile: 4, roof: "Wave canopy", preferredTiers: 2, profile: "corner" },
+  { id: "matched-bowl-corner", name: "Matched Bowl Link", detail: "Blends the neighbouring stands into one continuous corner", cost: 2_450_000, sheet: 1, tile: 4, roof: "Continuous bowl", preferredTiers: 2, profile: "corner" },
   { id: "rail-standing", name: "Safe-Standing Terrace", detail: "Rail seats · steep compact rake", cost: 1_750_000, sheet: 1, tile: 5, roof: "Cantilever", preferredTiers: 1, profile: "standing" },
   { id: "steel-truss", name: "Foundry Truss", detail: "Exposed steelwork · floating roof", cost: 2_500_000, sheet: 2, tile: 0, roof: "Lattice roof", preferredTiers: 2, profile: "truss" },
   { id: "executive-gallery", name: "Executive Gallery", detail: "Hospitality deck and glass suites", cost: 3_600_000, sheet: 2, tile: 1, roof: "Glazed shell", preferredTiers: 2, profile: "hospitality" },
@@ -23,6 +24,10 @@ export const STAND_DESIGN_OPTIONS = [
   { id: "open-bank-terrace", name: "Open Bank Terrace", detail: "Low-cost open stand with a broad shallow rake", cost: 1_500_000, sheet: 1, tile: 0, roof: "Open sky", preferredTiers: 1, profile: "open-bank" },
   { id: "ribbon-cantilever", name: "Ribbon Cantilever", detail: "Long floating roof with a sharp modern edge", cost: 3_400_000, sheet: 2, tile: 2, roof: "Cantilever", preferredTiers: 2, profile: "ribbon" },
 ] as const satisfies readonly { id: string; name: string; detail: string; cost: number; sheet: 1 | 2; tile: number; roof: Roof; preferredTiers: number; profile: StandProfile }[];
+
+export const CORNER_STAND_DESIGN_OPTIONS = STAND_DESIGN_OPTIONS.filter((design) =>
+  ["matched-bowl-corner", "curved-corner", "asymmetric-galleria", "glass-gallery", "sweeping-bowl", "heritage-pavilion", "arched-brick-pavilion"].includes(design.id),
+);
 
 export type StandDesignId = typeof STAND_DESIGN_OPTIONS[number]["id"];
 export type StandDesigns = Record<StandSide, StandDesignId>;
@@ -135,9 +140,10 @@ export function defaultStandDesigns(architecture?: StadiumArchitecture, clubId?:
   if (!clubId) return { north: design, east: "executive-gallery", south: design, west: "heritage-pavilion" };
   const used = new Set<StandDesignId>([design]);
   const choose = (side: StandSide) => {
-    const start = standSeed(`${clubId}:${side}`) % STAND_DESIGN_OPTIONS.length;
-    for (let offset = 0; offset < STAND_DESIGN_OPTIONS.length; offset += 1) {
-      const candidate = STAND_DESIGN_OPTIONS[(start + offset) % STAND_DESIGN_OPTIONS.length].id;
+    const sideDesigns = STAND_DESIGN_OPTIONS.filter((option) => option.id !== "matched-bowl-corner");
+    const start = standSeed(`${clubId}:${side}`) % sideDesigns.length;
+    for (let offset = 0; offset < sideDesigns.length; offset += 1) {
+      const candidate = sideDesigns[(start + offset) % sideDesigns.length].id;
       if (!used.has(candidate)) {
         used.add(candidate);
         return candidate;
