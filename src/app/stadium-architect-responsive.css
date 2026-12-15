@@ -122,3 +122,42 @@
   .stadium-layout-rich > .architect-controls { display: block !important; }
 }
 
+/* This stylesheet loads after globals.css, so keep the final laptop/phone
+   overrides here. Stack a stand preview and its controls instead of forcing a
+   fixed image column plus an oversized actions column into the edge panel. */
+@container stand-card (max-width: 620px) {
+  .stadium-layout-rich .stand-option-main.stand-editor-head {
+    grid-template-columns: minmax(0, 1fr) !important;
+    align-items: stretch !important;
+  }
+  .stadium-layout-rich .stand-editor-preview {
+    grid-template-columns: minmax(92px, 120px) minmax(0, 1fr) !important;
+    min-height: 82px !important;
+    width: 100% !important;
+  }
+  .stadium-layout-rich .stand-editor-actions {
+    grid-column: 1 !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    align-items: stretch !important;
+  }
+  .stadium-layout-rich .stand-editor-buttons {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@container stand-card (max-width: 430px) {
+  .stadium-layout-rich .stand-editor-preview {
+    grid-template-columns: 78px minmax(0, 1fr) !important;
+    gap: 9px !important;
+    min-height: 74px !important;
+  }
+  .stadium-layout-rich .stand-editor-preview > .stand-render-thumb {
+    height: 64px !important;
+  }
+  .stadium-layout-rich .stand-editor-identity strong,
+  .stadium-layout-rich .stand-editor-identity small {
+    overflow-wrap: anywhere !important;
+    white-space: normal !important;
+  }
+}
+
