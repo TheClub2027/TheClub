@@ -283,13 +283,13 @@ function buildForecourtTexture(surface: "concrete" | "asphalt") {
   canvas.height = 512;
   const context = canvas.getContext("2d");
   if (!context) return new THREE.CanvasTexture(canvas);
-  context.fillStyle = surface === "concrete" ? "#8b8d87" : "#252b29";
+  context.fillStyle = surface === "concrete" ? "#858780" : "#151a18";
   context.fillRect(0, 0, canvas.width, canvas.height);
   let seed = surface === "concrete" ? 63017 : 38197;
   const random = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
   const palette = surface === "concrete"
     ? ["#a1a29a", "#737671", "#96978f", "#7c7e78"]
-    : ["#343a37", "#1d2321", "#2b312e", "#303633"];
+    : ["#252b29", "#101513", "#1b211e", "#202623"];
   for (let fleck = 0; fleck < (surface === "concrete" ? 780 : 1250); fleck += 1) {
     context.globalAlpha = surface === "concrete" ? 0.12 + random() * 0.12 : 0.1 + random() * 0.16;
     context.fillStyle = palette[Math.floor(random() * palette.length)];
@@ -884,7 +884,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     const crowdBankTargets: { mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>; side: StandSide; tier: number; span: number; bankHeight: number }[] = [];
     const crowdBankTextures: THREE.CanvasTexture[] = [];
     const awaySupporters = matchPlayers.find((player) => player.team === "away");
-    const homeCrowdColors = mode === "match" ? { primary: club.colors[0], secondary: club.colors[1] } : undefined;
+    const homeCrowdColors = showPhotographicCrowd ? { primary: club.colors[0], secondary: club.colors[1] } : undefined;
     const awayTeamId = awaySupporters?.clubId;
     const crowdBankTexture = showPhotographicCrowd ? new THREE.TextureLoader().load("/scenes/stadium-crowd-photographic-v2.png", (loadedTexture) => {
       if (sceneDisposed) {
@@ -1073,10 +1073,10 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     if (mode !== "match") {
       // A proper concrete apron, dark tarmac access loop and footpath replace
       // the old tan-and-green rings, which made the forecourt look like grass.
-      addOvalRing(siteInnerX, siteInnerZ, siteInnerX + 18, siteInnerZ + 17, "#85877f", -0.18, forecourtConcrete);
-      addOvalRing(siteInnerX + 18, siteInnerZ + 17, siteInnerX + 29, siteInnerZ + 27, "#34393a", -0.16, forecourtAsphalt);
-      addOvalRing(siteInnerX + 29, siteInnerZ + 27, siteInnerX + 37, siteInnerZ + 35, "#aaa99e", -0.15, forecourtConcrete);
-      addOvalRing(siteInnerX + 37, siteInnerZ + 35, siteInnerX + 53, siteInnerZ + 50, "#3a3f40", -0.14, forecourtAsphalt);
+      addOvalRing(siteInnerX, siteInnerZ, siteInnerX + 15, siteInnerZ + 14, "#85877f", -0.18, forecourtConcrete);
+      addOvalRing(siteInnerX + 15, siteInnerZ + 14, siteInnerX + 34, siteInnerZ + 31, "#202523", -0.16, forecourtAsphalt);
+      addOvalRing(siteInnerX + 34, siteInnerZ + 31, siteInnerX + 43, siteInnerZ + 39, "#aaa99e", -0.15, forecourtConcrete);
+      addOvalRing(siteInnerX + 43, siteInnerZ + 39, siteInnerX + 63, siteInnerZ + 57, "#171c1a", -0.14, forecourtAsphalt);
       // A dashed centre line makes the outer loop read as a real one-way
       // matchday road. Each short marking follows the ellipse tangent.
       const roadRadiusX = siteInnerX + 45;
@@ -1518,12 +1518,20 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       // choice—including quieter reds, ivory and charcoal—faithful to the
       // colour selected in the stand editor.
       const legacyGreySeat = savedSeatHsl.s < 0.18 && savedSeatHsl.l > 0.28 && savedSeatHsl.l < 0.72;
-      const standPrimary = legacyGreySeat ? clubSeatPrimary.clone() : savedSeat.clone();
+      const savedSeatHue = savedSeatHsl.s > 0.18 ? savedSeatHsl.h : clubHue;
+      const standPrimary = legacyGreySeat
+        ? clubSeatPrimary.clone()
+        : savedSeatHsl.s > 0.18
+          // Match the colour chosen in the stand editor. A little extra
+          // saturation and brightness keeps reds, blues and greens readable
+          // under the roof shadows instead of washing them toward slate grey.
+          ? new THREE.Color().setHSL(savedSeatHue, Math.max(0.72, savedSeatHsl.s), THREE.MathUtils.clamp(savedSeatHsl.l, 0.38, 0.61))
+          : savedSeat.clone();
       const seatPalette = [
-        standPrimary.clone().multiplyScalar(0.78),
+        standPrimary.clone().multiplyScalar(0.86),
         standPrimary.clone(),
-        standPrimary.clone().lerp(new THREE.Color("#ffffff"), 0.1),
-        standPrimary.clone().multiplyScalar(0.9),
+        standPrimary.clone().lerp(new THREE.Color("#ffffff"), 0.05),
+        standPrimary.clone().multiplyScalar(0.93),
       ];
       const seatMatrices: THREE.Matrix4[] = [];
       const seatColorIndices: number[] = [];
@@ -1539,7 +1547,10 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         // Photographic supporters should add life without bleaching the seat
         // colour beneath them. The old opacity made red and gold stands read
         // as the same blue-grey bank at a normal camera distance.
-        opacity: mode === "facilities" ? 0.18 : 0.32,
+        // The facilities preview must show the actual selectable seat colour
+        // beneath the crowd photo. The previous wash made red stands look
+        // blue-grey even when the saved seat setting was correct.
+        opacity: mode === "facilities" ? 0.1 : 0.32,
         depthWrite: false,
         alphaTest: 0.025,
         side: THREE.DoubleSide,
@@ -1652,7 +1663,10 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         }
       }
       if (seatMatrices.length) {
-        const seats = new THREE.InstancedMesh(seatGeometry, seatMaterial, seatMatrices.length);
+        const standSeatMaterial = seatMaterial.clone();
+        standSeatMaterial.emissive.copy(standPrimary);
+        standSeatMaterial.emissiveIntensity = 0.13;
+        const seats = new THREE.InstancedMesh(seatGeometry, standSeatMaterial, seatMatrices.length);
         seatMatrices.forEach((matrix, index) => { seats.setMatrixAt(index, matrix); seats.setColorAt(index, seatPalette[seatColorIndices[index]]); });
         seats.instanceMatrix.needsUpdate = true;
         if (seats.instanceColor) seats.instanceColor.needsUpdate = true;

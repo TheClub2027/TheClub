@@ -345,6 +345,9 @@ export default function StadiumArchitect({ career, setCareer }: Props) {
     setPickerSide(side);
     setEditingStand(null);
     setActiveUpgradeTool("stands");
+    if (window.matchMedia("(max-width: 760px)").matches) {
+      requestAnimationFrame(() => document.getElementById(`stand-design-${side}`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
+    }
   }, []);
   useEffect(() => { if (!newStadiumMode) setDraft(makeDraft({ ...stadium, ...(stadium.project?.upgrades ?? {}) }, club.colors[0], club.id)); }, [career.clubId, stadium.capacity, stadium.tiers, stadium.project?.weeksLeft, club.colors, club.id, newStadiumMode]);
   useEffect(() => {
@@ -607,6 +610,11 @@ export default function StadiumArchitect({ career, setCareer }: Props) {
       <section className="stadium-preview-panel"><div className="stadium-preview-header"><div><p className="eyebrow">{newStadiumMode ? "NEW STADIUM · EMPTY SITE" : "LIVE ARCHITECTURAL PREVIEW"}</p><h2>{newStadiumMode ? draft.name : stadium.name}</h2><span>{newStadiumMode ? newStadiumSiteSide ? `${club.city} · ${newStadiumSiteSide} vacant development plot` : `${club.city} · choose an empty plot` : `${club.city} · ${club.country} · Opened ${stadium.openedYear ?? "—"}`}</span></div><div className="capacity-chip"><small>PROJECTED CAPACITY</small><strong>{capacity.toLocaleString("en-GB")}</strong></div></div>
         <div className="stadium-canvas rich-stadium-canvas">
           {newStadiumMode ? <NewStadiumSitePreview site={newStadiumSiteSide} draft={draft} selectedStand={selectedStand} onSelectSite={chooseNewStadiumSite} onDesignStand={(side) => { selectStand(side); setPickerSide(side); setActiveUpgradeTool("stands"); }} /> : <><StadiumScenePreview club={club} draft={draft} selectedStand={selectedStand} onSelectStand={selectStand} placementFacility={placementFacility} onPlaceFacility={placeFacility} /><StadiumScene club={club} draft={draft} selectedStand={selectedStand} onSelectStand={selectStand} placementFacility={placementFacility} onPlaceFacility={placeFacility} /></>}
+          <nav className="stadium-edge-stand-select" aria-label="Choose a stand to upgrade">
+            {SIDES.map((side) => <button type="button" key={side.id} aria-pressed={selectedStand === side.id} aria-label={`Select ${draft.standNames[side.id]} to upgrade, ${tiers[side.id]} tiers`} disabled={newStadiumMode && !newStadiumSiteSide} onClick={() => selectStand(side.id)}>
+              <span>{side.label.replace(" stand", "")}</span><strong>{draft.standNames[side.id]}</strong><small>{tiers[side.id]} tier{tiers[side.id] === 1 ? "" : "s"} · Upgrade</small>
+            </button>)}
+          </nav>
         </div>
         {placementDecision && <div className="facility-placement-confirmation" role="status"><div><small>LOCATION PREVIEW · {FACILITY_DESIGNS[placementDecision.key].label.toUpperCase()}</small><strong>Keep this plot?</strong><span>Campus coordinates {Math.round(placementDecision.placed.x)}, {Math.round(placementDecision.placed.z)}. The building remains a preview until board approval.</span></div><div><button type="button" className="button button-secondary button-small" onClick={undoFacilityPlacement}>Undo move</button><button type="button" className="button button-primary button-small" onClick={confirmFacilityPlacement}>Confirm location</button></div></div>}
         <div className={`stadium-selection-bar ${selectedStand ? "has-selection" : ""}`} aria-live="polite"><div><small>{selectedStand ? "STAND SELECTED" : newStadiumMode ? "NEW GROUND DESIGN" : "STAND DESIGNER"}</small><strong>{selectedStand ? SIDES.find((side) => side.id === selectedStand)?.label : newStadiumMode ? newStadiumSiteSide ? "Select a stand around this empty site" : "Choose a vacant site to begin" : "Choose a stand to redesign"}</strong>{!selectedStand && <span>{newStadiumMode ? "This open plot is separate from the current neighborhood. Pick a site and then choose stands to design around your new pitch." : "Select a side on the stadium or use a stand below. Its upgrade controls will open automatically."}</span>}</div>{selectedStand ? <button type="button" className="button button-primary button-small" aria-expanded={pickerSide === selectedStand} onClick={() => { setEditingStand(null); setPickerSide(pickerSide === selectedStand ? null : selectedStand); }}>{pickerSide === selectedStand ? "Close designs" : "Open stand designs"}</button> : <button type="button" className="button button-primary button-small" onClick={() => { const side = "north"; setSelectedStand(side); setEditingStand(null); setPickerSide(side); setActiveUpgradeTool("stands"); }}>Design a stand <Building2 size={14} /></button>}</div>
@@ -639,7 +647,7 @@ export default function StadiumArchitect({ career, setCareer }: Props) {
           const open = pickerSide === side.id;
           const detailsOpen = editingStand === side.id;
           const selected = selectedStand === side.id;
-          return <article className={`stand-design-card ${open ? "picker-open" : ""} ${selected ? "stand-selected" : ""}`} key={side.id}>
+          return <article id={`stand-design-${side.id}`} className={`stand-design-card ${open ? "picker-open" : ""} ${selected ? "stand-selected" : ""}`} key={side.id}>
             <div className="stand-option-main stand-editor-head">
               <StandBlueprint designId={designId} tiers={tiers[side.id]} seating={draft.seats} color={draft.standSeatColors[side.id]} />
               <div className="stand-option-copy stand-editor-identity"><span className="eyebrow">{side.label.toUpperCase()}</span><strong>{design.name}</strong><small>{design.detail}</small><em>{sideRoof}</em></div>
