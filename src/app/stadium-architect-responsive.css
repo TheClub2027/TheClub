@@ -45,3 +45,68 @@
   .stadium-layout-rich .stand-editor-buttons .button { font-size: 9px !important; }
 }
 
+/* A new-ground plan needs its drawing and controls in normal flow on phones.
+   Desktop edge controls otherwise sit over the proposed pitch and hide it. */
+@media (max-width: 760px) {
+  .stadium-layout-rich > .stadium-preview-panel.is-new-stadium {
+    display: grid !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    grid-template-rows: auto auto auto auto auto auto !important;
+    overflow: visible !important;
+  }
+  .stadium-layout-rich > .stadium-preview-panel.is-new-stadium > .rich-stadium-canvas,
+  .stadium-layout-rich > .stadium-preview-panel.is-new-stadium .rich-stadium-canvas {
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  .stadium-layout-rich .new-stadium-site-preview {
+    display: grid !important;
+    grid-template-rows: auto auto auto auto !important;
+    gap: 8px !important;
+    width: 100% !important;
+    min-height: 0 !important;
+    height: auto !important;
+    padding: 10px !important;
+  }
+  .stadium-layout-rich .new-stadium-site-preview > svg {
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    aspect-ratio: 920 / 430;
+  }
+  .stadium-layout-rich .stadium-edge-stand-select { display: none !important; }
+  .stadium-layout-rich .new-stadium-site-actions {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+  .stadium-layout-rich .new-stadium-site-actions > div { grid-column: 1 / -1; width: auto !important; margin: 0 !important; }
+  .stadium-layout-rich .new-stadium-site-actions button { min-width: 0 !important; min-height: 38px !important; }
+  .stadium-layout-rich .new-stadium-stand-anchors {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    width: 100% !important;
+    margin-top: 1px !important;
+  }
+  .stadium-layout-rich .new-stadium-stand-anchors button {
+    min-width: 0 !important;
+    min-height: 38px !important;
+    white-space: normal !important;
+  }
+  .stadium-layout-rich .stadium-preview-panel.is-new-stadium .stadium-selection-bar {
+    min-height: 0 !important;
+    align-items: stretch !important;
+    padding: 9px 10px !important;
+  }
+}
+
