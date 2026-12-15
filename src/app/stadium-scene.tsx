@@ -1651,9 +1651,11 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
               dummy.scale.set(1.12, 1.18, 1);
               dummy.updateMatrix();
               seatMatrices.push(dummy.matrix.clone());
-              // Seat sections read as intentional blocks of home and accent
-              // colours at match distance, with aisles separating each block.
-              seatColorIndices.push((Math.floor(column / 24) + tier) % seatPalette.length);
+              // Keep the selected finish dominant across a stand. Use only
+              // occasional lighter blocks as a seating pattern, so a red
+              // stand still reads as red from the normal stadium camera.
+              const seatSection = Math.floor(column / 24) + tier;
+              seatColorIndices.push(seatSection % 8 === 7 ? 2 : 1);
             }
           } else {
             for (const aisle of [-0.4, 0, 0.4]) {
@@ -1690,7 +1692,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       if (seatMatrices.length) {
         const standSeatMaterial = seatMaterial.clone();
         standSeatMaterial.emissive.copy(seatPalette[1]);
-        standSeatMaterial.emissiveIntensity = 0.13;
+        standSeatMaterial.emissiveIntensity = 0.2;
         const seats = new THREE.InstancedMesh(seatGeometry, standSeatMaterial, seatMatrices.length);
         seatMatrices.forEach((matrix, index) => { seats.setMatrixAt(index, matrix); seats.setColorAt(index, seatPalette[seatColorIndices[index]]); });
         seats.instanceMatrix.needsUpdate = true;

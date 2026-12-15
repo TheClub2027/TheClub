@@ -16,11 +16,16 @@ export function getStadiumSeatPalette(savedColor: string, clubPrimary: THREE.Col
     : (srgbMaximum - srgbMinimum) / (1 - Math.abs(2 * srgbLightness - 1));
   const legacyGreySeat = srgbSaturation < 0.24 && srgbLightness > 0.28 && srgbLightness < 0.72;
   const standPrimary = legacyGreySeat ? clubPrimary.clone() : savedSeat.clone();
+  // Keep intentional seat colours easy to identify from the normal stadium
+  // camera. The previous palette used a very dark shade for every third
+  // section, which made red and gold seating read as blue-grey in the bowl.
+  const darkerSection = standPrimary.clone().lerp(new THREE.Color("#000000"), 0.08);
+  const lighterSection = standPrimary.clone().lerp(new THREE.Color("#ffffff"), 0.05);
 
   return [
-    standPrimary.clone().multiplyScalar(0.72),
+    darkerSection,
     standPrimary.clone(),
-    standPrimary.clone().lerp(new THREE.Color("#ffffff"), 0.12),
-    standPrimary.clone().multiplyScalar(0.88),
+    lighterSection,
+    standPrimary.clone().lerp(new THREE.Color("#000000"), 0.03),
   ];
 }

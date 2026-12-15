@@ -686,7 +686,7 @@ export default function StadiumArchitect({ career, setCareer }: Props) {
               <label className="stand-seat-colour-setting"><span>Seat colour <i aria-hidden="true" style={{ backgroundColor: draft.standSeatColors[side.id] }} /></span><select className="field-select" aria-label={`${side.label} seating colour`} value={draft.standSeatColors[side.id]} onChange={(event) => updateStandSetting("standSeatColors", side.id, event.target.value)}>{seatColorOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
             </section>}
             {open && <div className="stand-design-gallery">
-              <div className="stand-gallery-heading"><strong>Design the {side.label.toLowerCase()} stand</strong><span>Choose a structure to preview · every change updates the stadium before you submit it for approval</span></div>
+              <div className="stand-gallery-heading"><strong>Design the {side.label}</strong><span>Choose a structure to preview · every change updates the stadium before you submit it for approval</span></div>
               <div className="stand-gallery-grid">{STAND_DESIGN_OPTIONS.map((option) => {
                 const active = designId === option.id;
                 return <button type="button" className={`stand-gallery-option ${active ? "selected" : ""}`} key={option.id} aria-pressed={active} onClick={() => chooseStandDesign(side.id, option.id)}>
