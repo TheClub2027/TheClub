@@ -818,3 +818,9 @@ The isolated production build passes after correcting the client component impor
 - Season rollover now reviews expiring AI manager contracts using board confidence, league position, results and reputation.
 - Successful managers receive extensions and wage adjustments. Clubs declining renewal appoint an available suitable successor when one exists, retaining the incumbent temporarily if the market has no suitable candidate.
 - Manager histories and staff responsibilities update with appointments. Focused contract tests and TypeScript checks passed.
+
+### Ownership Suitability Review
+
+- League takeover approval now records separate ownership record, arrears, proof-of-funds, secured borrowing and competition integrity checks.
+- Completion rechecks suitability against current finances. The takeover panel displays each check and its reason.
+- Focused suitability tests, the ownership lifecycle regression, TypeScript and the production build passed. Full regulatory and minority-stake ownership simulation remains open.

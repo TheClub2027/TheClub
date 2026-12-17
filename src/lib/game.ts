@@ -1,3 +1,4 @@
+import { assessOwnershipSuitability, type OwnershipSuitabilityCheck } from "./ownership-suitability";
 import { assessRecruitmentInterest } from "./recruitment-interest";
 import { normalizeConditionalTactics, selectConditionalTactic, nextConditionalTacticBoundary, type ConditionalTacticRule } from "./conditional-tactics";
 import { appendSupporterSnapshot, type SupporterSnapshot } from "./supporter-history";
@@ -1036,7 +1037,7 @@ export function getLocalFootballPathwayEffects(club: Club, season?: number): Loc
 
 export type OwnershipEventKind = "Acquisition" | "Investment" | "Mandate" | "Sale" | "Season review" | "Appointment" | "Dismissal" | "Due diligence" | "Takeover offer" | "League approval" | "Debt drawdown" | "Debt service" | "Loan arrears";
 export type OwnershipEvent = { id: string; season: number; clubId: string; clubName: string; kind: OwnershipEventKind; title: string; detail: string; amount: number };
-export type OwnershipTakeoverApproval = { status: "approved" | "rejected"; reviewedSeason: number; decision: string };
+export type OwnershipTakeoverApproval = { status: "approved" | "rejected"; reviewedSeason: number; decision: string; checks?: OwnershipSuitabilityCheck[] };
 export type OwnershipTakeoverProposal = { clubId: string; askingPrice: number; dueDiligenceCost: number; offerAmount: number; loanAmount?: number; loanAnnualInterestRate?: number; loanAnnualPrincipalPayment?: number; loanTermSeasons?: number; status: "review" | "accepted" | "rejected"; decision?: string; approval?: OwnershipTakeoverApproval | null };
 export type OwnershipLoan = { id: string; clubId: string; clubName: string; originalAmount: number; outstandingBalance: number; annualInterestRate: number; annualPrincipalPayment: number; termSeasonsRemaining: number; issuedSeason: number; lastServicedSeason: number; status: "current" | "arrears" | "repaid" };
 export type OwnershipManagerInterview = { clubId: string; managerId: string; questionIndex: number; status: "in-progress" | "eligible" | "declined"; interested: boolean; compensation: number; answers?: string[]; assessment?: number };
@@ -7525,15 +7526,17 @@ export function reviewOwnershipTakeover(career: Career) {
   const competingHolding = ownership.ownedClubIds
     .map((clubId) => next.clubs.find((item) => item.id === clubId))
     .find((holding) => holding?.leagueId === club.leagueId);
-  const approved = ownership.capital >= fundingRequired && loanAmount <= loanLimit && !competingHolding;
-  const decision = competingHolding
-    ? `League approval was refused: your group already controls ${competingHolding.name} in ${leagueDefinition(club.leagueId).name}. You may pursue a club in another competition or sell the existing holding first.`
-    : loanAmount > loanLimit
-      ? `League approval was refused because the requested ${formatGameCurrency(loanAmount)} loan exceeds the secured lending limit of ${formatGameCurrency(loanLimit)}.`
-      : ownership.capital < fundingRequired
-        ? `League approval was refused because the group cannot evidence ${formatGameCurrency(fundingRequired)} in cash for its equity contribution, transaction costs and first-year debt service.`
-        : `League approval was granted after verifying the ${formatGameCurrency(equityContribution)} equity contribution, ${formatGameCurrency(loanAmount)} secured loan, ${formatGameCurrency(transactionFee)} transaction costs and committed repayment reserve.`;
-  proposal.approval = { status: approved ? "approved" : "rejected", reviewedSeason: next.season, decision };
+  const checks = assessOwnershipSuitability({
+    reputation: ownership.reputation,
+    arrears: (ownership.loans ?? []).filter(loan => loan.status === "arrears" && loan.outstandingBalance > 0).length,
+    fundingAvailable: ownership.capital, fundingRequired,
+    competingHolding: competingHolding?.name ?? null, loanWithinLimit: loanAmount <= loanLimit,
+  });
+  const approved = checks.every(check => check.passed);
+  const decision = approved
+    ? "League approval was granted after verifying the " + formatGameCurrency(equityContribution) + " equity contribution, " + formatGameCurrency(loanAmount) + " secured loan, transaction costs and ownership record."
+    : "League approval was refused. " + checks.filter(check => !check.passed).map(check => check.detail).join(" ");
+  proposal.approval = { status: approved ? "approved" : "rejected", reviewedSeason: next.season, decision, checks };
   if (!approved) proposal.status = "rejected";
   recordOwnershipEvent(next, {
     id: `${next.id}-ownership-approval-${club.id}-s${next.season}-r${next.round}`,
@@ -7560,7 +7563,13 @@ export function acquireOwnershipClub(career: Career, clubId: string) {
   const loanAmount = Math.max(0, proposal.loanAmount ?? 0);
   const loanTerms = getOwnershipTakeoverLoanTerms(next, proposal);
   const equityContribution = price - loanAmount;
-  if (ownership.capital < equityContribution + transactionFee + (loanAmount > 0 ? loanTerms.firstSeasonPayment : 0)) return career;
+  const conflict = ownership.ownedClubIds.some(id => next.clubs.find(item => item.id === id)?.leagueId === club.leagueId);
+  const checks = assessOwnershipSuitability({ reputation: ownership.reputation,
+    arrears: (ownership.loans ?? []).filter(loan => loan.status === "arrears" && loan.outstandingBalance > 0).length,
+    fundingAvailable: ownership.capital,
+    fundingRequired: equityContribution + transactionFee + (loanAmount > 0 ? loanTerms.firstSeasonPayment : 0),
+    competingHolding: conflict ? "another club" : null, loanWithinLimit: loanAmount <= getOwnershipBorrowingLimit(next, price) });
+  if (!checks.every(check => check.passed)) return career;
   ownership.capital -= equityContribution + transactionFee;
   if (loanAmount > 0) {
     ownership.loans ??= [];
