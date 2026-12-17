@@ -7,12 +7,17 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "tsx --test src/lib/game.test.ts src/lib/social-feed.test.ts src/lib/stadium-broadcast.test.ts src/lib/live-match-simulation.test.ts src/lib/player-faces.test.ts src/lib/squad-quality.test.ts src/lib/career-save-queue.test.ts",
+    "test": "tsx --test src/lib/game.test.ts src/lib/social-feed.test.ts src/lib/stadium-broadcast.test.ts src/lib/live-match-simulation.test.ts src/lib/live-playback.test.ts src/lib/live-match-playback.test.ts src/lib/player-faces.test.ts src/lib/squad-quality.test.ts src/lib/career-save-queue.test.ts src/lib/world-training-calendar.test.ts src/lib/training-calendar.test.ts src/lib/training-availability.test.ts src/lib/pitch-chemistry-overlap.test.ts src/lib/possession-handover.test.ts src/lib/world-league-archive.test.ts src/lib/league-records.test.ts src/lib/background-player-records.test.ts src/lib/background-match-strength.test.ts src/lib/background-roster-market.test.ts src/lib/registration-calendar.test.ts src/lib/scouting-budget.test.ts src/lib/scouting-crew.test.ts src/lib/opposition-evidence.test.ts src/lib/tactics-planning-release.test.ts src/lib/ai-half-time-phases.test.ts src/lib/match-commentary.test.ts src/lib/player-agents.test.ts src/lib/player-welfare.test.ts src/lib/scouting-estimates.test.ts src/lib/scouting-sampling.test.ts src/lib/youth-development.test.ts src/lib/match-analysis.test.ts src/lib/scouting-delivery.test.ts src/lib/match-clock.test.ts src/lib/finance-report.test.ts src/lib/world-squad-depth.test.ts src/lib/match-scoring.test.ts src/lib/calendar-welfare.test.ts src/lib/broadcast-projection.test.ts src/lib/stadium-district-art.test.ts src/lib/stadium-artwork.test.tsx src/lib/match-input-purity.test.ts src/lib/media-personalities.test.ts src/lib/opposition-instructions.test.ts src/lib/conditional-tactics.test.ts src/lib/individual-movement.test.ts src/lib/tactical-learning.test.ts src/lib/pressing-analysis.test.ts src/lib/match-shape-evidence.test.ts src/lib/live-result-accounting.test.ts src/lib/player-economy.test.ts",
     "build:player-faces": "tsx scripts/build-player-face-atlases.ts",
     "calibrate:match-engine": "tsx scripts/match-engine-tier-calibration.ts",
     "calibrate:careers": "tsx scripts/manager-career-calibration.ts",
     "calibrate:passive-career": "tsx scripts/passive-career-calibration.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:dressing-room": "tsx --test src/lib/dressing-room-corners.test.ts",
+    "test:interval": "tsx --test src/lib/interval-directives.test.ts src/lib/ai-half-time-phases.test.ts src/lib/live-result-accounting.test.ts src/lib/match-input-purity.test.ts",
+    "test:conditional": "tsx --test src/lib/conditional-tactics.test.ts src/lib/opposition-instructions.test.ts",
+    "test:commentary": "tsx --test src/lib/match-commentary.test.ts",
+    "test:stadium-squad": "tsx --test src/lib/detailed-position-conversion.test.ts src/lib/squad-number-planning.test.ts src/lib/scouting-budget.test.ts src/lib/world-squad-depth.test.ts src/lib/stadium-artwork.test.tsx src/lib/broadcast-projection.test.ts src/lib/match-heat-pitch.test.tsx src/lib/match-analysis.test.ts src/lib/registration-calendar.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.90.0",

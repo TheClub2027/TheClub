@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { advanceCareerDays, createCareer, getYouthCandidates, getYouthGuardianConsent, getYouthRegistrationEligibility, getYouthScoutingHistory, normalizeCareer, requestYouthGuardianConsent, scoutPlayer, signYouthPlayer, toggleScoutingShortlist } from "./game";
+
+test("young prospects require a dated guardian decision and preserve scouting history", () => {
+  const career = createCareer("Youth Scout", "WPR");
+  const player = getYouthCandidates(career).find(item => item.age === 5 && (!item.country || item.country === career.clubs.find(club => club.id === career.clubId)?.country))!;
+  assert.ok(player);
+  let state = toggleScoutingShortlist(career, player.id);
+  state = advanceCareerDays(scoutPlayer(state, player.id), 14);
+  assert.equal(getYouthScoutingHistory(state, player.id).length, 1);
+  assert.equal(getYouthRegistrationEligibility(state, player.id).eligible, false);
+  assert.equal(signYouthPlayer(state, player.id), state);
+  const requested = requestYouthGuardianConsent(state, player.id);
+  assert.notEqual(requested, state);
+  assert.equal(getYouthGuardianConsent(requested, player.id)?.status, "Pending");
+  assert.equal(requestYouthGuardianConsent(requested, player.id), requested);
+  const decided = advanceCareerDays(requested, 7);
+  const decision = getYouthGuardianConsent(decided, player.id)!;
+  assert.ok(["Granted", "Declined"].includes(decision.status));
+  assert.equal(getYouthGuardianConsent(requested, player.id)?.status, "Pending");
+  assert.equal(getYouthRegistrationEligibility(decided, player.id).eligible, decision.status === "Granted");
+  const saved = normalizeCareer(JSON.parse(JSON.stringify(decided)));
+  assert.deepEqual(getYouthGuardianConsent(saved, player.id), decision);
+  assert.deepEqual(getYouthScoutingHistory(saved, player.id), getYouthScoutingHistory(decided, player.id));
+  state = advanceCareerDays(scoutPlayer(saved, player.id, true), 14);
+  const history = getYouthScoutingHistory(state, player.id);
+  assert.equal(history.length, 2);
+  assert.ok(history[0].confidence > history[1].confidence);
+  assert.equal(getYouthScoutingHistory(advanceCareerDays(state, 1), player.id).length, 2);
+});

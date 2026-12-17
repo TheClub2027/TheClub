@@ -23,5 +23,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
+      - run: pnpm test:interval
+      - run: pnpm test:stadium-squad
+      - run: pnpm exec tsx --test src/lib/registration-verified-dates.test.ts
+      - run: pnpm exec tsx --test src/lib/unscouted-loan.test.ts
+      - run: pnpm exec tsx --test src/lib/leadership-selection.test.ts src/lib/leadership-memory.test.ts src/lib/pitch-chemistry-overlap.test.ts src/lib/dressing-room-results.test.ts
       - run: pnpm typecheck
       - run: pnpm build

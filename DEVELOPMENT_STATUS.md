@@ -487,3 +487,301 @@ Verification: `pnpm typecheck` passes. Focused takeover tests pass for seller ac
 14 December stadium surface and selection follow-up: the selected seat colours are now visible as the actual seat hue beneath lighter crowd texture. Concrete and dark asphalt forecourt rings use tiled materials; a dashed loop marking and perpendicular pedestrian crossings add road detail. Four labelled controls below the ground preview select and open each stand's upgrade fields, including on narrow screens. `pnpm typecheck` and `pnpm build` pass. Browser review remains open because local socket access was denied; this does not establish visual acceptance or deployment readiness.
 
 15 December stadium seating follow-up: seat palette sections now keep the exact chosen finish dominant with only subtle accents, and the selected colour receives a stronger emissive contribution so it remains readable beneath the roof. Corrected the duplicate “stand” wording in the stand design heading. The hosted preview review confirmed that each stand selector opens the corresponding upgrade controls and that selecting Signal red updates the draft. `pnpm typecheck` and `pnpm build` pass; visual acceptance of the stronger seat finish awaits the fresh preview deployment. Existing-stadium, district and stand-upgrade criteria remain open.
+
+15 December: Reviewed the hosted stadium at a phone-sized viewport. The club's own ground remains visible and the corner stand controls expose the matched-bowl option; adding a corner updates the draft before submission. Mixed-design seat clearance at wider views still needs visual acceptance. The existing pre-match, half-time and post-match talk flow is present in the deployed build, with 15 selectable lines per phase and half-time tactics before the talk.
+16 December: Corner seat decks now follow the physical order of neighbouring stands around each arc. Reduced chair width and aligned corner chair lighting with the adjoining stands. The 15 distinct statements for each of pre-match, half-time and post-match talks passed the focused interaction check, including post-match morale and rapport changes. Production build and type checking passed. Local browser access timed out; visual seam acceptance remains open.
+
+16 December registration calendar: Transfers, loans and incoming bids check the buying club registration period. Deadline dates and the transfer desk share the calendar. AI winter recruitment follows January calendar arrival and summer transfers respect open periods. Published dates cover England, Germany, Spain, Italy, France, Japan and Brazil where available, including Italy’s 28 December 2026 opening. Other associations and unannounced seasons use provisional dates. Free-agent eligibility and deadline times remain simplified. Focused calendar and deadline tests and TypeScript checking pass. Worldwide coverage and future transfer scheduling remain open. Sources include EFL, Ligue 1, FIGC, J.League and CBF.
+
+16 December follow-up: Closed-window deals can be agreed and reserved for the next registration opening, with completion or cancellation recorded in Transfers & Loans. Each club now has a separate scouting allocation. AI clubs commission budgeted assessments based on squad needs and use report estimates when prioritising recruitment. Focused registration and scouting budget tests and production build pass. Continuous AI scouting between windows and worldwide date coverage remain open.
+
+16 December follow-up: Stand editor headers now stack their controls and preserve readable identity text at narrow widths. Worldwide club profiles retain a stadium illustration while the club-specific 3D scene loads or WebGL is unavailable. Tactics supports dropping squad names onto pitch slots. Player agents now retain relationship history and charge negotiated fees; private welfare decisions affect morale, rapport and temporary availability. Focused agent and welfare tests, TypeScript and production build pass. Local browser preview timed out, so visual acceptance remains open.
+
+15 December TC-003 possession continuity: live possession changes now record a nearby defender collecting the ball at the previous touch's endpoint. The next interval retains the actual ball position unless a kick-off is due. Added recovery-link regressions and updated the saved-match test to allow variable passage lengths and scoreless halves. Focused continuity, advantage, offside, kick-off, saved-match and goal-replay checks pass, as does TypeScript. Broader match-engine calibration and visual acceptance remain open.
+
+The production build also passes using an isolated build directory. Generated configuration changes from that build were reverted.
+
+16 December world archive continuation: background domestic seasons now retain their actual scorelines alongside compact tables. League history exposes these tables and record books, and club season recaps and trophy cabinets include background results and cup finals. Save normalization validates the scoreline ledger against every table row and preserves legacy summary-only saves without fabricating results. The focused world archive and integration tests, TypeScript and an isolated production build pass. Historical player records and wider multi-season acceptance remain open.
+
+16 December player archive continuation: background league scorelines now generate deterministic player goals, assists, appearances, clean sheets, awards and teams of the season. Club record leaders and historical player dossiers use these records, and league award and team selections open the dossiers. Roster identities persist across consecutive seasons within a fixed age cycle. Focused world archive, player record and save integration tests passed, as did TypeScript. Background player transfers and full international career continuity remain open.
+
+The isolated production build passes after correcting the client component import order.
+
+16 December background transfer continuation: versioned country-wide roster markets now exchange like-position players between clubs, with deterministic recruitment fit, age progression and market-based fees. Club transfer ledgers and historical player dossiers follow the resulting moves across clubs. Legacy archives without a market version retain their original identities. Focused market, player-record and world-archive tests and the world-season integration test pass; TypeScript passes. Cross-country recruitment and wider financial settlement remain open.
+
+16 December scouting uncertainty follow-up: Individual reports now use deterministic estimates for ability, potential, valuation and attributes. The head scout's judging and scouting skills affect confidence and turnaround. Repeat commissions retain the previous report until delivery and increase confidence. The profile shows strengths, weaknesses, personality observations, tactical fit, injury outlook, financial demand and development advice. Legacy reports remain readable. Full regional expertise, scout disagreement and longer-term youth prediction calibration remain open under TC-017.
+
+16 December stadium and squad selection follow-up: Stand previews now keep their image and identity text in a responsive layout, stacking at narrow panel widths. Substitute rows support replacement menus and drag-and-drop, including touch targets. Worldwide club illustrations use each stand's seat colour and facade. Area scouting samples the matching world population and ranks uncertain observations using scout quality and regional expertise. Nine focused tests, TypeScript and the isolated production build pass. Browser-based visual acceptance across screen sizes and long-term youth prediction calibration remain open.
+
+16 December youth development follow-up: Intake ceilings now vary by individual, including low ceilings and rare breakthroughs. Weekly and annual growth respond to playing opportunities, injury, professionalism and personal circumstances, with mentoring affecting weekly training. Age progression retains reserve players until a senior selection decision; AI clubs promote eligible prospects and release some out-of-contract development players. Three model tests and five focused career tests pass, along with TypeScript and the isolated production build. Long-term calibration and full roadmap acceptance remain open.
+
+16 December dressing-room and corner follow-up: Connected stadium decks now follow adjoining stand dimensions, with corner seats, roofs and exterior walls fitted to the connecting structures. Team talks offer tone filters, a selected-message preview and score-aware suggestions at half-time and full-time. Press interviews use recent results, active bids and previous answers for follow-ups, and retain an answer history in the inbox. Focused tests, existing team-talk and corner tests, TypeScript and an isolated production build passed. Visual browser review remains unverified because the local browser could not reach the preview server.
+
+16 December follow-up: Custom live advances now stop at half-time, and one-minute advances no longer simulate an empty second passage. Live event pitch coordinates are normalised for kickoffs, interceptions, challenges and recoveries. Monthly operating reports separate debt principal from operating costs and show the resulting statement cash movement. TypeScript and focused match-clock, possession, analysis, scouting and finance tests passed. Full career, visual and release acceptance remain open.
+
+16 December verification: One full WPR season soak passed in 345.5 seconds across 109 calendar events, with seven archived leagues, 194 transfer records and all required inbox decisions resolved. Opposition reports now use recorded pre-match tactical snapshots where available, including managed matches. The focused tactics and clock tests and TypeScript passed. Multi-season and full release acceptance remain unverified.
+
+16 December permanent records follow-up: Retired players now retain their final age and ability. Managed and scouted player development, club milestones, financial reviews, board decisions and ownership decisions retain their older entries. Club archives expose earlier milestones. Retirement and coaching notices survive the season-start news queue. Relationship validation uses indexed player IDs. Focused retirement, development, club archive and financial compliance tests and TypeScript pass. The isolated production build passed before the final financial and ownership retention changes. A five-season WPR soak is in progress on the earlier baseline, with two seasons completed. Full release acceptance remains open.
+
+16 December five-season WPR soak: Passed after resuming from season two using the new checkpoint runner. Seasons three to five completed with 43 archived league seasons, 1,485 transfers and all required inbox decisions resolved. The run found a six-point sanction missing from the soak reconciliation and a human-controlled squad incorrectly subject to the AI minimum. Archived deductions and negative points now survive save loading. Contract-expiry rollover also runs AI recruitment after the manager leaves. Focused regression tests and TypeScript passed. The first two seasons used the earlier implementation, and the full 30–100 season and multi-seed release gates remain open.
+
+16 December shared scoring and historical archive follow-up
+
+- Extracted the expected-goals baseline and seeded Poisson sampler into `match-scoring.ts`. Live, quick, world and pre-career scoring now use the shared functions. Historical form ratings are scaled to the playable rating range before scoring.
+- Removed the historical score outcome override. Historical results still feed promotion/relegation reconciliation, which can repair selected results to maintain the backward-built membership ledger. That constraint remains a limitation of the historical model.
+- Fixed continental final highlights being hidden behind the first eight documentary highlights.
+- TypeScript passed. 26 focused match, commentary, archive and AI tests passed. The 30-season historical reconciliation regression passed after the changes. Full-career and release acceptance remain open.
+
+16 December historical season sampling follow-up
+
+- Replaced individual score rewrites with deterministic whole-season sampling conditioned on the following season's membership. Historical form is adjusted between attempts. This preserves the backward-built league movement ledger, which still introduces selection bias into historical results.
+- Removed the score reversal and goal-nudging helpers. The generator reports failure if it cannot sample a compatible season within 512 attempts.
+- The 30-season English and worldwide pyramid regressions passed with the new sampling. TypeScript checking passed. Broader country and seed coverage remains outstanding.
+
+16 December calendar and career durability follow-up
+
+- A full one-season calendar soak completed in 567.6 seconds with 109 calendar events, seven archived leagues, 196 transfer records and successful save/load invariants.
+- Calendar jumps now process welfare on intervening monthly dates. Next-event advancement processes the same arrival steps as daily advancement and stops for newly required inbox decisions before playing.
+- Added a daily-versus-jump welfare regression. TypeScript and focused welfare and match-clock tests passed. The soak result predates the calendar follow-up; longer careers remain unverified.
+
+16 December match desk and planning follow-up
+
+- Broadcast is the default live camera, with the club ground and 3D views still available. The broadcast uses two existing illustrated photographic backdrops, selected by ground size and tier. They are representative images, not unique photographs of each ground.
+- Added an analyst comparison for recorded passes, carries, shots on target and final-third activity, including the change of ends at half-time. Heat maps and expected-goals charts remain available.
+- Stand editor cards now keep names and controls in separate full-width rows at compact sizes. Substitute slots support replacement menus, dragging and removal.
+- Calendar advancement now checks newly required decisions before match processing, including international fixtures. An international-only calendar can advance.
+- TypeScript and focused calendar, analyst and registration tests passed. Browser visual review could not connect to the local preview server. Full release acceptance remains open.
+
+## Club Broadcast and Ground Controls
+
+- Added seated-stand broadcast backdrops for smaller terraces and larger roofed grounds. These are shared illustrative camera backgrounds, with club-specific ground signage. The Club Ground Plan and 3D Ground views use the club's saved stadium configuration.
+- Added responsive pitch projection checks for phone, laptop and desktop sizes, and refined the stand editor's layout using the available panel width.
+- Added first-half and second-half filters to the analyst territory map. Events are oriented toward the attacking goal.
+- Verified TypeScript and the focused broadcast, match analysis, squad depth, scouting budget, tactical planning and registration calendar tests. Full visual browser verification and unique photorealistic imagery for every ground remain open.
+
+## Live Playback Timing
+
+- Live playback now gives each five-minute passage 15 seconds at normal speed. Pause and speed changes retain the playhead. Longer passes and restarts receive more screen time in both match cameras.
+- Half-time and full-time screens wait for the passage to finish. Skipping remains available while paused.
+- TypeScript and 22 focused playback and movement tests passed. Interactive visual verification remains open.
+
+## Live Passage Disclosure and Performance
+
+- The match desk reveals goals, incidents, statistics and ratings during the recorded passage. Red cards and injuries pause playback on disclosure.
+- Removed repeated whole-world save normalisation from the live passage path. A local timing run reduced passage advancement from roughly 6.5 seconds to 0.4 seconds. A seeded comparison matched the normalized baseline.
+- TypeScript and 29 focused tests passed. Browser verification remains open.
+
+## Club District Illustrations
+
+- Broadcast and ground illustrations now use deterministic site-specific streets, houses, stations, industrial buildings, hotels and trees. The broadcast also reads saved corner selections and stand tiers.
+- Stand bounds follow connected corners, and exterior ground signs use the saved stand names. TypeScript and three focused projection and district tests passed. Interactive visual acceptance remains open because the local preview connection timed out.
+
+## Club-Specific Match View and Selection Refinement
+
+- The live match now defaults to the club's configured broadcast illustration. Goal replays use the same club view.
+- Ground plans and broadcast corners follow adjoining stand dimensions and saved seating colours. Worldwide club cameras use club-specific artwork or the configured 3D ground.
+- Selection undo retains up to 20 changes. Swapping starters avoids cloning the entire career.
+- The match analyst includes event-based territory maps, momentum, shot locations and expected-goals trends.
+- TypeScript and 10 focused stadium, squad, scouting, tactical and registration tests passed. Rendered SVGs were inspected locally. Interactive browser acceptance and photorealistic ground imagery remain open.
+
+## Broadcast Readability
+
+- Added individually coloured seats and spectators to the club broadcast, with batched drawing paths.
+- Moved camera controls outside the pitch and preserved the camera aspect ratio on smaller screens. Player markers now include a kit illustration and use compact sizing.
+- Inspected rendered camera artwork at 390 and 1024 pixels. TypeScript and 35 focused broadcast, commentary, analysis and playback tests passed. Full interactive device testing remains outstanding.
+- Checked England's 2026/27 registration dates against the EFL and Premier League published calendars. Other countries and future seasons still include provisional dates.
+
+## Historical League Records
+
+- Season records now derive losing runs and points deductions from archived scorelines and table totals. Archived league views display both.
+- World league expansion preserves promotion and relegation flags for the relevant division, including player-record derivation.
+- Six focused archive tests and TypeScript checks passed. Historical coverage across all competitions and 100-season acceptance remain open.
+
+## Match Chemistry: Shared Pitch Time
+
+- Pair experience now uses the intersection of each player's actual pitch interval, including substitutions and dismissals. A player and their replacement receive no shared minutes.
+- TypeScript and the focused interval test passed. Full match and career calibration remain open.
+
+## Training Availability
+
+- Normal training, position development and tactical partnership sessions now exclude injured players and players on approved compassionate leave.
+- Managed and AI training availability regression and TypeScript checks passed. Full weekly scheduling and recovery calibration remain open.
+
+## Calendar Training
+
+- Managed squads receive one development cycle per calendar week during calendar advancement, including fixture-free weeks. Matchday processing checks the saved week before awarding another cycle.
+- AI matchday training and position development are capped at one cycle per club per week.
+- Three focused calendar/availability tests, two existing training and chemistry regressions, and TypeScript passed. AI development during extended fixture-free periods and full-season calibration remain open.
+
+## Worldwide Calendar Training
+
+- Active AI clubs now train during fixture-free calendar weeks, including positional development and tactical partnerships. Managed and AI cycles use the same persisted weekly key.
+- Calendar advancement copies player records before modifying them. Matchdays cannot award a second cycle in the same week.
+- Five calendar and availability tests and two existing training and chemistry regressions passed. TypeScript passed. Background archive-only clubs still use their separate season simulation.
+
+## Background Squad Strength
+
+- Background league and national cup fixtures now use age-adjusted starting-squad strength from persistent roster identities.
+- New season archives use roster-market version 2, including ability-weighted scoring and performance records. Earlier archives retain their recorded results and version 1 behavior.
+- TypeScript and six focused tests passed. A full background season simulated 79,969 matches across 199 countries in approximately 2.2 seconds on this machine. Match calibration and deeper background squad selection remain open.
+
+## Background Lineup Selection
+
+- Background clubs select their strongest players by position for a balanced eleven. Shirt numbers remain attached to squad slots and no longer determine selection.
+- Version 3 archives reflect selection in appearance counts and goal attribution. Earlier archives retain their prior selection rules.
+- Seven focused tests and TypeScript passed. A second worldwide season simulated 79,969 matches in approximately 4.4 seconds. Match-by-match rotation and availability remain open.
+
+## Background Match Rotation
+
+- Background league and cup teams now choose balanced elevens for each fixture using ability and deterministic readiness variation.
+- Version 4 league archives derive appearances, clean sheets and goal attribution from the same selected players used for match strength.
+- Eight focused tests and TypeScript passed. A worldwide season covered 79,969 matches in roughly 8 seconds before the cup rotation update. Injuries, substitutions and persistent fatigue remain open for background clubs.
+
+## Background Availability and Recovery
+
+- Background league and cup selections now account for recent workload, temporary injuries and recovery dates. Injured players are excluded until available again.
+- Version 5 records reconstruct the same lineups for league results, appearances and clean sheets. Selection remains deterministic after cache eviction.
+- Temporary lineup data is released after each country simulation. Nine focused tests and TypeScript passed. A worldwide run covered 79,969 matches across 199 countries in 16.8 seconds, with approximately 150 MB of heap used at completion.
+- Background substitutions and persistent medical histories remain open.
+
+## Minutes-Based Background Workload
+
+- Subsequent background selections now use actual scheduled minutes for starters and substitutes, with recovery between rounds.
+- Version 8 archives preserve the same rotation and substitution decisions when reconstructing player records. Versions 1 through 7 retain their previous rules.
+- Eleven focused tests and TypeScript passed. Full calendar spacing and cross-competition fatigue remain open.
+
+## Background Calendar Spacing
+
+- Background league schedules include midweeks and a winter break. Recovery uses elapsed days and injuries use calendar dates, so a long break can clear an injury before the next fixture.
+- Version 9 reconstructs calendar-based selections and substitutions consistently in player archives. Fourteen focused tests and TypeScript passed.
+- A worldwide run covered 79,969 matches across 199 countries in 13.3 seconds. Shared medical and workload histories across competitions remain open.
+
+## Recruitment Scout Assignments
+
+- Area scouting now lets managers select a club scout. The selected scout's regional fit affects travel cost and delivery time, and their ability affects lead volume and ranking.
+- Area and individual reports share a queue per scout. Opposition commissions also respect existing bookings and must finish before the fixture.
+- Scout selection, queued dates, budget and report regressions passed alongside TypeScript. Scout recruitment still uses the existing Head Scout staff role.
+
+## Match analyst and stadium controls — 16 December 2026
+
+- Added team and individual heat-map selection using recorded match events, with existing half filters, momentum and xG charts.
+- Opposition reports now show venue splits, xG/xGA, tactical consistency and sample limitations.
+- Stand controls expand for the selected side and use a compact responsive layout.
+- Worldwide club profiles use generated club-specific grounds, with a stands-view model and aerial view. The optional photographic backdrop is illustrative.
+- Squad selection supports drag, replacement menus, substitutes and undo. Squad numbers, scouting budgets, registration windows and squad depth were checked in focused tests.
+- TypeScript and 13 focused tests passed. Browser visual review remains outstanding because the local preview connection timed out. Published transfer dates are available for selected countries and seasons, with estimated dates for unannounced windows.
+
+## Passing Analysis and Broadcast Stadium Detail
+
+- Match events record pass outcomes and origins for new simulations. The analyst shows passing accuracy, progressive passes and a passing network derived from recorded exchanges.
+- Broadcast artwork now distinguishes roof structures, adds deck fascias and shows stand names along the side stands, including uncovered stands.
+- TypeScript and eight focused tests passed before the final wave-canopy rendering adjustment. The artwork remains a generated illustration and visual review on physical mobile and laptop screens is outstanding. Older saves without pass metadata have limited passing analysis.
+
+## Player Contributions and Commentary Scores
+
+- The analyst now breaks down recorded shot outcomes and player contributions for the selected team and half. Goal commentary includes the score immediately after the recorded goal.
+- Seven analyst tests passed with TypeScript. Commentary score regression and final type checking are recorded in the accompanying verification run.
+
+## Pass Execution and Loose Ball Recovery
+
+- Live passes can now be misplaced according to distance, pressure, passing ability, technique, composure, fatigue and risk instructions. The nearest eligible player collects the loose ball and possession follows the recovery.
+- The analyst distinguishes misplaced passes from interceptions. The execution roll uses an independent seeded stream.
+- TypeScript and focused tactical tests passed. A seeded live match produced a misplaced pass and a recorded recovery. Broader scoreline and career calibration remains open.
+
+## Recorded Possession and Player Ratings
+
+- Live possession is estimated from the recorded action chain, with unrounded control minutes retained across segments and a legacy-save fallback.
+- Player ratings now respond to recorded passing, shooting, saves, goals, assists and discipline. Live playback reveals rating changes as incidents appear.
+- TypeScript and five focused tests passed before the cumulative possession precision adjustment. Full-match calibration and visual acceptance remain open.
+
+## Ground Editor and Analyst Preview
+
+- Stand cards use their available width to place the thumbnail above the name when space is tight. Selection and upgrade controls remain available.
+- Worldwide club overview now shows the club-specific stands view immediately. The match desk includes a live territory heat map linking to full analysis.
+- Live pass execution uses individual minutes, stamina and pressing workload through the same condition calculation used at full time. Selection text uses a consistent dark background and light lettering.
+- TypeScript and 18 focused tests passed, covering stadium artwork, squad depth, registration, scouting budgets and match analysis. Browser access to the local preview timed out, so visual acceptance on actual devices remains open.
+
+## Shot Conversion and Financial Appeals
+
+- Open-play shot conversion now responds to the chosen shooter’s finishing, composure and live condition, and the keeper’s handling, reactions and positioning. Recorded xG remains the chance value before player execution.
+- Managers can appeal a season’s financial sanction by 15 July. The panel uses the current forecast to uphold, reduce or dismiss the appeal. Decisions persist and update points and registration restrictions.
+- TypeScript, nine focused match-analysis and condition tests, two goal/replay regressions and three appeal/shot tests passed. Multi-seed scoring calibration and interactive appeal review remain open.
+
+16 December follow-up: Quick-match input inspection now evaluates AI tactical selections without mutating the saved clubs. Focused input purity, unrelated-fixture isolation, TC-001 and AI phase tests passed. Added a deterministic fictional directory of 5,000 journalists and 1,000 pundits, named press interviews and persistent club-journalist statements. Media directory and interview regressions passed. Full media simulation, pundit integration and long-career acceptance remain open.
+
+## Opposition Instructions
+
+- Added next-opponent marking, target pressing and foot-direction controls to Tactics. Instructions are saved with tactical presets and applied to simulated passing, challenges and live player movement.
+- TypeScript and focused live simulation and opposition tests passed. Full visual and multi-seed calibration remain open.
+
+## Conditional Match Instructions · 16 December
+
+- Added up to five optional score-and-minute instructions under Tactics → More tools. Rules set on-ball, transition and off-ball plans in priority order. Live manual phase changes override automation for the remainder of the match.
+- Rules persist with career saves and tactical presets. Match passages stop at configured time boundaries and restore the original plan when no rule applies or the match ends.
+- TypeScript and five focused conditional and opposition tests passed. Score changes are evaluated at passage boundaries. Full interactive and long-career verification remains open.
+
+## Tactical Learning and Individual Movement · 16 December
+
+- Conditional plans can now combine time, score and red-card conditions. Scheduled half-time and substitution checkpoints remain intact when rules split playback.
+- Individual instructions influence live support runs, width, central positioning and defensive pressure. Named carriers and restart duties retain their destinations.
+- Weekly tactical learning now reflects attendance, coaching, recovery culture and diminishing returns. Individual instruction familiarity improves for tactical attendees. AI club familiarity uses the same learning calculation.
+- TypeScript and nine focused tests passed before the final AI learning adjustment. Full match calibration and visual acceptance remain open.
+
+## Match Analyst Evidence · 16 December
+
+- The live engine records nearby defensive contests on the attacking incident, including unsuccessful pressure. The analyst shows defender wins, attempts and pitch-third breakdowns.
+- Formation samples measure the simulation’s in-possession and out-of-possession coordinates, with width, length and defensive-line height. These are formation targets, not tracking-camera measurements. Older saves without evidence show no samples.
+- TypeScript and eleven focused analyst tests passed. Interactive review and broader match calibration remain open.
+
+## Stadium and Planning Review · 17 December
+
+- Refined stand selection cards for narrow panels, with dedicated text and artwork layout.
+- Added individual seat and aisle detail to broadcast corners and subtle pitch and crowd textures to the club-specific illustration.
+- Added a five-minute momentum graph to the live analyst preview. The full desk retains event-based heat maps, passing networks, xG and shape analysis.
+- Verified squad number locking, scouting allocation conservation, 24–25 first-team and 10–20 reserve depth, and published Italian winter registration dates in focused tests.
+- Verified local-market valuation discounts and live match bonus and ticker settlement consistency.
+- TypeScript, production webpack build and focused tests passed. Browser preview could not connect to the local server, so visual acceptance remains open. Registration dates outside published seasons remain provisional.
+
+### Tactical Selection Follow-up
+
+- Pitch swaps exchange occupied coordinates in the active phase and retain other phase slots. Goalkeeper drops leave selection unchanged.
+- Starting and substitute replacement lists support name and position search and rank by positional fit. Selection controls use consistent dark backgrounds.
+- Focused tests, TypeScript and production build passed. Interactive device review remains open.
+
+### Inbox Delegation and Bulletin Cadence
+
+- Routine delegation now requires a currently assigned staff lead. Removing that responsibility returns updates to the manager and clears the delegation preference.
+- Daily briefings retain their calendar coverage while medical updates have a seven-day cooldown per player and repeated role concerns have a fourteen-day cooldown.
+- Two focused regressions and TypeScript passed. Full career and interactive acceptance remain open.
+
+### Personal Relationship Continuity
+
+- Private welfare responses and captaincy changes now create persistent player relationship records. Repeated captaincy changes within a round cannot repeatedly award trust.
+- Earlier manager meetings remain in the dossier. Current contract negotiations use the active manager recorded trust.
+- Welfare and leadership regression tests and TypeScript passed. Broader relationship simulation remains in progress.
+
+### Stand Camera Presentation
+
+- Match Live opens with a stand-side photographic illustration. Four camera plates cover local terraces, civic grounds, larger terraces and roofed grounds. Selection follows saved ground architecture, capacity and tier count.
+- Live player and ball coordinates use the same contained image projection. Club signage and advertising are overlaid, with a separate club-specific rendered ground view available.
+- The photographic plates are shared illustrations. They do not reproduce every club's individual architecture or subsequent building work. Unique photographic rendering and interactive device acceptance remain open.
+- TypeScript, focused projection and match analysis tests, production build and production asset responses passed. Local browser automation did not complete.
+
+### Stadium Controls, Analyst Pitch and Position Conversion
+
+- Stand selectors now use a responsive layout targeting the current selection controls. Narrow cards stack their artwork and text.
+- The analyst preview and full analysis share a pitch heat map with recorded actions, team or player selection and half filters.
+- Completed manual and AI position conversions update the detailed preferred position while preserving the former role where appropriate.
+- Focused tests, TypeScript and the production build passed. Interactive mobile and desktop visual acceptance remains open. Broadcast photographs remain shared illustrative backgrounds; the club-specific stands and 3D views reflect saved stadium designs.
+
+### Match Interval and Dressing-Room Parity
+
+- AI managers now choose from the same half-time directives as the user. Each side's instruction affects its own second-half powers in live and quick simulation.
+- Leadership impact uses the actual selected eleven for both sides. Dressing-room tension after results follows the same bounded calculation for both.
+- Interval, leadership, squad and stadium regression suites and TypeScript passed. Full-season parity and wider relationship calibration remain open.
+
+### Stadium Library and Registration Dates
+
+- The stadium editor now uses the available page width and arranges stand cards in responsive columns. Narrow cards place the illustration above the text.
+- Corrected Portugal's general registration windows to the published Liga Portugal dates. The restricted September loan extension is not yet modelled separately. French closing-time and Portuguese date regressions passed.
+- The production build passed. Local browser access timed out, leaving visual acceptance open. Other countries and future seasons still require independent date verification.

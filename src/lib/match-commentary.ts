@@ -1,0 +1,40 @@
+import type { MatchEvent } from "./game";
+
+/** Expand the saved event narration using only the recorded passage of play. */
+export function buildMatchCommentary(events: readonly MatchEvent[], clubName: (id: string | null) => string) {
+  const result = new Map<string, string>();
+  const byId = new Map(events.map(event => [event.id, event]));
+  let previous: MatchEvent | undefined;
+  for (const event of events) {
+    let description = event.description;
+    if (event.type === "goal") {
+      const source = event.shotActionId ? byId.get(event.shotActionId) : undefined;
+      const setup = event.assistPlayerName;
+      description = `GOAL for ${clubName(event.clubId)}! ${event.playerName ?? "The scorer"} finds the net.`
+        + (setup ? ` The final pass came from ${setup}.` : "")
+        + (event.isPenalty || source?.isPenalty ? " The penalty is converted." : "");
+    } else if (event.type === "shot" && event.playerName && !description) {
+      description = `${event.playerName} takes a shot for ${clubName(event.clubId)}.`;
+    } else if (event.type === "pass" && previous?.type === "carry" && previous.clubId === event.clubId
+      && previous.playerId === event.playerId && event.playerName && !description) {
+      description = `${event.playerName} carries the ball before releasing the pass.`;
+    }
+    result.set(event.id, description || `${clubName(event.clubId)} · ${event.type.replaceAll("-", " ")}.`);
+    previous = event;
+  }
+  return result;
+}
+
+/** Score after each incident, using goals in the order recorded by the engine. */
+export function getCommentaryScores(events: readonly MatchEvent[], homeId: string, awayId: string) {
+  const scores = new Map<string, { home: number; away: number }>();
+  let home = 0, away = 0;
+  for (const event of events) {
+    if (event.type === "goal") {
+      if (event.clubId === homeId) home++;
+      else if (event.clubId === awayId) away++;
+    }
+    scores.set(event.id, { home, away });
+  }
+  return scores;
+}

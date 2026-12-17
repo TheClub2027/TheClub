@@ -1,0 +1,10 @@
+.opposition-instruction-list { display: grid; gap: 6px; }
+.opposition-instruction-row { display: grid; grid-template-columns: minmax(130px, 1.4fr) minmax(120px, 1fr) minmax(90px, .7fr) minmax(100px, .7fr); align-items: center; gap: 12px; padding: 10px; border: 1px solid #344b60; border-radius: 8px; background: #142536; color: #e5edf5; }
+.opposition-instruction-row > div, .opposition-instruction-row > label { display: grid; gap: 4px; min-width: 0; }
+.opposition-instruction-row small, .opposition-instruction-row label { color: #bdccd9; font-size: 12px; }
+.opposition-instruction-row select { width: 100%; min-width: 0; }
+.opposition-instruction-row .opposition-press-toggle { display: flex; align-items: center; gap: 6px; }
+@media (max-width: 700px) {
+  .opposition-instruction-row { grid-template-columns: 1fr 1fr; }
+  .opposition-instruction-row > div { grid-column: 1 / -1; }
+}

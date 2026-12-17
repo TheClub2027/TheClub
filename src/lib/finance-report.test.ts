@@ -2,6 +2,19 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { buildMonthlyProfitAndLoss } from "./finance-report";
 
+test("debt principal reduces statement cash without reducing operating profit", () => {
+  const [period] = buildMonthlyProfitAndLoss([{ date: "2026-08-08", breakdown: [
+    { category: "Income", label: "Gate receipts", amount: 1000 },
+    { category: "Expenditure", label: "Player wages", amount: 600 },
+    { category: "Expenditure", label: "Debt repayment", amount: 150 },
+  ] }], "2026-08-09");
+  assert.equal(period.net, 400);
+  assert.equal(period.expenditure, 600);
+  assert.equal(period.financingOutflow, 150);
+  assert.equal(period.cashMovement, 250);
+  assert.deepEqual(period.financingLines, [{ label: "Debt repayment", amount: 150 }]);
+});
+
 test("groups itemised operating statements by month and reconciles income less expenditure", () => {
   const report = buildMonthlyProfitAndLoss([
     { date: "08 Aug", breakdown: [

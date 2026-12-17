@@ -1,0 +1,9 @@
+.conditional-tactics fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 12px; }
+.conditional-tactics fieldset > button { justify-self: start; }
+.conditional-rule { padding: 14px; border: 1px solid #395065; border-radius: 10px; background: #122331; color: #e8eff5; }
+.conditional-rule-heading, .conditional-rule-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.conditional-rule-heading label { display: flex; align-items: center; gap: 6px; }
+.conditional-rule-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr)); gap: 10px; margin: 12px 0; }
+.conditional-rule-grid label { display: grid; gap: 5px; font-size: 13px; color: #c6d5e1; }
+.conditional-rule-grid select, .conditional-rule-grid input { width: 100%; min-width: 0; border: 1px solid #466078; border-radius: 6px; background: #0d1b27; color: #f0f5f8; padding: 8px; }
+.conditional-rule-actions { justify-content: flex-end; flex-wrap: wrap; }

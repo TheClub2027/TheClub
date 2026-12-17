@@ -2,8 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
+import ClubBroadcastArtwork from "./club-broadcast-artwork";
+import { broadcastPhotoViewportPoint, getBroadcastPhotoProfile, type BroadcastPhotoProfile } from "@/lib/broadcast-photo-projection";
+import { broadcastViewportPoint } from "@/lib/broadcast-projection";
 import type { Club, LiveMatchAction } from "@/lib/game";
-import { LIVE_MATCH_ACTION_SECONDS, LIVE_MATCH_SEQUENCE_SECONDS, LIVE_SIMULATION_STEP_SECONDS, createLiveSimulationState, interpolateLiveSimulation, resumeLiveSimulationPlaybackClock, stepLiveSimulation } from "@/lib/live-match-simulation";
+import { LIVE_MATCH_ACTION_SECONDS, LIVE_MATCH_SEQUENCE_SECONDS, getLivePlaybackAction, LIVE_SIMULATION_STEP_SECONDS, createLiveSimulationState, interpolateLiveSimulation, resumeLiveSimulationPlaybackClock, stepLiveSimulation } from "@/lib/live-match-simulation";
 import type { LiveSimulationPlaybackClock, LiveSimulationPlayer, LiveSimulationState } from "@/lib/live-match-simulation";
 import type { Draft } from "./stadium-architect";
 import type { MatchSceneMarker } from "./stadium-scene";
@@ -17,44 +20,23 @@ type Props = {
   matchPlayers: MatchSceneMarker[];
   matchActions: LiveMatchAction[];
   crowdFill: number;
+  clubArtwork?: boolean;
 };
 
-type PhotoProfile = "terrace" | "roofed";
+type PhotoProfile = BroadcastPhotoProfile;
 type PhotoSize = { width: number; height: number };
 
 function getPhotoProfile(draft: Draft): PhotoProfile {
-  const maximumTier = Math.max(...Object.values(draft.standTiers));
-  return draft.capacity >= 15_000 || maximumTier >= 2 ? "roofed" : "terrace";
+  return getBroadcastPhotoProfile(draft);
 }
 
-function projectPitchPoint(x: number, z: number, profile: PhotoProfile, size: PhotoSize) {
-  const sourceWidth = profile === "roofed" ? 1600 : 1664;
-  const sourceHeight = profile === "roofed" ? 900 : 1110;
-  const coverScale = Math.max(size.width / sourceWidth, size.height / sourceHeight);
-  const renderedWidth = sourceWidth * coverScale;
-  const renderedHeight = sourceHeight * coverScale;
-  const cropX = (renderedWidth - size.width) / 2;
-  const cropY = (renderedHeight - size.height) / 2;
-  const length = Math.max(0, Math.min(1, (x + 52.5) / 105));
-  const width = Math.max(0, Math.min(1, (z + 34) / 68));
-
-  // These four touchline corners are measured against the supplied broadcast
-  // photos. The image is only the broadcast camera; coordinates still come
-  // from the live simulation on the club's saved pitch.
-  // Touchline bounds measured on the source photographs. The terrace photo
-  // has a noticeably lower far touchline than the roofed bowl; sharing one
-  // trapezoid makes every player appear too low on small grounds.
-  const farLeft = profile === "roofed" ? 0.405 : 0.315;
-  const farRight = profile === "roofed" ? 0.405 : 0.315;
-  const nearLeft = profile === "roofed" ? 0.778 : 0.744;
-  const nearRight = profile === "roofed" ? 0.778 : 0.744;
-  const sourceX = 0.018 + length * 0.964;
-  const farY = farLeft + (farRight - farLeft) * length;
-  const nearY = nearLeft + (nearRight - nearLeft) * length;
-  const sourceY = farY + (nearY - farY) * width;
-  const left = (sourceX * renderedWidth - cropX) / size.width;
-  const top = (sourceY * renderedHeight - cropY) / size.height;
-  return { left: `${left * 100}%`, top: `${top * 100}%` };
+function projectPitchPoint(x: number, z: number, profile: PhotoProfile, size: PhotoSize, clubArtwork: boolean) {
+  if (clubArtwork) {
+    const point = broadcastViewportPoint(x, z, size.width, size.height);
+    return { left: String(point.left / size.width * 100) + "%", top: String(point.top / size.height * 100) + "%" };
+  }
+  const point = broadcastPhotoViewportPoint(x, z, size.width, size.height, profile);
+  return { left: String(point.left / size.width * 100) + "%", top: String(point.top / size.height * 100) + "%" };
 }
 
 function getMarkerInk(color: string) {
@@ -70,7 +52,7 @@ function smoothstep(value: number, min: number, max: number) {
   return amount * amount * (3 - 2 * amount);
 }
 
-export default function MatchBroadcastPhoto({ club, draft, matchMinute, matchSpeed, matchPlaying, matchPlayers, matchActions, crowdFill }: Props) {
+export default function MatchBroadcastPhoto({ club, draft, matchMinute, matchSpeed, matchPlaying, matchPlayers, matchActions, crowdFill, clubArtwork = true }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const playerRefs = useRef(new Map<string, HTMLDivElement>());
   const ballRef = useRef<HTMLSpanElement>(null);
@@ -86,9 +68,9 @@ export default function MatchBroadcastPhoto({ club, draft, matchMinute, matchSpe
   speedRef.current = matchSpeed;
   playingRef.current = matchPlaying;
   const profile = getPhotoProfile(draft);
-  const playerSignature = matchPlayers.map((player) => `${player.id}:${player.x}:${player.z}:${player.team}:${player.style}:${player.mentality}:${player.pressingIntensity}:${player.defensiveLine}:${player.passingTempo}:${player.attackingWidth}:${player.defensiveCompactness}:${JSON.stringify(player.tacticalPhasePlan)}`).join("|");
+  const playerSignature = matchPlayers.map((player) => `${player.id}:${player.instruction}:${player.markPlayerId}:${player.forceFoot}:${JSON.stringify(player.pressTargetIds)}:${player.x}:${player.z}:${player.team}:${player.style}:${player.mentality}:${player.pressingIntensity}:${player.defensiveLine}:${player.passingTempo}:${player.attackingWidth}:${player.defensiveCompactness}:${JSON.stringify(player.tacticalPhasePlan)}`).join("|");
   const actionSignature = matchActions.map((action) => `${action.id}:${action.type}:${action.playerId}:${action.targetPlayerId}:${action.goalkeeperId}:${action.shotOutcome}:${action.x}:${action.y}:${action.targetX}:${action.targetY}`).join("|");
-  const imageSource = profile === "roofed" ? "/scenes/match-broadcast-v1.webp" : "/scenes/match-broadcast-lower-tier-v1.png";
+  const imageSource = profile === "roofed" ? "/scenes/match-stand-camera-grand-v1.webp" : profile === "local" ? "/scenes/match-stand-camera-local-v1.webp" : profile === "civic" ? "/scenes/match-stand-camera-civic-v1.webp" : "/scenes/match-stand-camera-v1.webp";
   const stadiumLabelStyle = {
     "--stadium-home-color": club.colors[0],
     "--stadium-accent-color": club.colors[1],
@@ -118,6 +100,10 @@ export default function MatchBroadcastPhoto({ club, draft, matchMinute, matchSpe
       baseZ: player.z,
       phase: index * 1.73,
       role: player.role,
+      instruction: player.instruction,
+      markPlayerId: player.markPlayerId,
+      forceFoot: player.forceFoot,
+      pressTargetIds: player.pressTargetIds,
       pace: player.pace,
       stamina: player.stamina,
       condition: player.condition,
@@ -157,9 +143,7 @@ export default function MatchBroadcastPhoto({ club, draft, matchMinute, matchSpe
         remainder -= LIVE_SIMULATION_STEP_SECONDS;
         elapsed += LIVE_SIMULATION_STEP_SECONDS;
         const progress = Math.min(1, elapsed / LIVE_MATCH_ACTION_SECONDS);
-        const actionIndex = actions.length ? Math.min(actions.length - 1, Math.floor(progress * actions.length)) : -1;
-        const action = actionIndex >= 0 ? actions[actionIndex] : undefined;
-        const actionProgress = action ? (progress >= 1 ? 1 : progress * actions.length - actionIndex) : 0;
+        const { action, progress: actionProgress } = getLivePlaybackAction(actions, progress);
         previousSimulation = simulation;
         simulation = stepLiveSimulation(simulation, simulationPlayers, action, actionProgress, LIVE_SIMULATION_STEP_SECONDS, smoothstep(elapsed, LIVE_MATCH_ACTION_SECONDS, LIVE_MATCH_SEQUENCE_SECONDS));
         latestSimulationRef.current = simulation;
@@ -173,12 +157,12 @@ export default function MatchBroadcastPhoto({ club, draft, matchMinute, matchSpe
         const element = playerRefs.current.get(player.id);
         const position = view.players[player.id];
         if (!element || !position) continue;
-        const point = projectPitchPoint(position.x, position.z, profile, size);
+        const point = projectPitchPoint(position.x, position.z, profile, size, clubArtwork);
         element.style.left = point.left;
         element.style.top = point.top;
       }
       if (ballRef.current) {
-        const ball = projectPitchPoint(view.ball.x, view.ball.z, profile, size);
+        const ball = projectPitchPoint(view.ball.x, view.ball.z, profile, size, clubArtwork);
         ballRef.current.style.left = ball.left;
         ballRef.current.style.top = ball.top;
       }
@@ -186,22 +170,38 @@ export default function MatchBroadcastPhoto({ club, draft, matchMinute, matchSpe
 
     animationFrame = window.requestAnimationFrame(render);
     return () => window.cancelAnimationFrame(animationFrame);
-  }, [actionSignature, playerSignature, profile, size]);
+  }, [actionSignature, playerSignature, profile, size, clubArtwork]);
 
   return <div ref={hostRef} className={`match-broadcast-photo match-broadcast-photo-${profile}`} style={stadiumLabelStyle}>
-    <img className="match-broadcast-photo-image" src={imageSource} alt="Photographic matchday stadium backdrop" draggable={false} />
-    <div className="match-broadcast-photo-vignette" aria-hidden="true" />
+    {clubArtwork ? <ClubBroadcastArtwork club={club} draft={draft} /> : <img className="match-broadcast-photo-image" src={imageSource} alt="Photographic matchday stadium backdrop" draggable={false} />}
+    <div className={clubArtwork ? "club-broadcast-vignette" : "match-broadcast-photo-vignette"} aria-hidden="true" />
     <div className="stadium-match-ground-label"><strong>{club.stadium.name}</strong><span>{club.name} · {club.stadium.capacity.toLocaleString("en-GB")} seats</span></div>
-    <div className="match-broadcast-club-banner" aria-label={`${club.name} stand at ${club.stadium.name}`}>
-      <span>{club.stadium.name}</span><strong>{club.name}</strong>
-    </div>
-    <div className="match-photo-identity-rail" aria-hidden="true"><span />{club.name}<b>HOME GROUND</b></div>
+    {!clubArtwork && <svg className="broadcast-ground-signage" viewBox="0 0 1672 941" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      {Array.from({ length: 12 }, (_, index) => {
+        const x = 320 + index * 86;
+        const y = profile === "roofed" ? 463 : profile === "local" ? 471 : profile === "civic" ? 415 : 432;
+        return <g key={index}>
+          <rect x={x} y={y} width="80" height="8" fill={index % 2 ? "#203743" : club.colors[0]} opacity=".88" />
+          <text x={x + 40} y={y + 5.8} textAnchor="middle" fontFamily="Arial, sans-serif" fontSize="5.4" fontWeight="600" fill={index % 2 ? "#f1f4f4" : getMarkerInk(club.colors[0])}>{index % 2 ? "THE CLUB" : club.name.toUpperCase().slice(0, 23)}</text>
+        </g>;
+      })}
+      {draft.scoreboardLevel > 0 && <g transform={`translate(${profile === "roofed" ? 1240 : 1245} ${profile === "roofed" ? 310 : profile === "local" ? 402 : profile === "civic" ? 345 : 337})`}>
+        <rect x="-3" y="-3" width="70" height="38" rx="2" fill="#34434b" />
+        <rect width="64" height="30" fill="#14242e" />
+        <text x="32" y="11" textAnchor="middle" fontFamily="Arial, sans-serif" fontSize="7" fill="#dae7eb">{club.name.toUpperCase().slice(0, 15)}</text>
+        <text x="32" y="23" textAnchor="middle" fontFamily="Arial, sans-serif" fontSize="10" fill="#f6d477">{matchMinute}′</text>
+      </g>}
+      <g transform={`translate(836 ${profile === "roofed" ? 450 : profile === "local" ? 463 : profile === "civic" ? 407 : 420})`}>
+        <rect x="-122" y="-13" width="244" height="25" rx="2" fill={club.colors[0]} stroke={club.colors[1]} strokeWidth="2" />
+        <text textAnchor="middle" dominantBaseline="central" fill={getMarkerInk(club.colors[0])} fontFamily="Arial, sans-serif" fontWeight="600" fontSize="15" letterSpacing="1">{(draft.standNames.north ?? club.stadium.name).toUpperCase().slice(0, 30)}</text>
+      </g>
+    </svg>}
     <span className="stadium-match-photo-ball" ref={ballRef} aria-hidden="true" />
     <div className="stadium-match-photo-players" role="img" aria-label="Live player numbers and positions for both teams">
       {matchPlayers.map((player) => {
         const surname = player.name.trim().split(/\s+/).at(-1) ?? player.name;
         const label = surname.length > 9 ? `${surname.slice(0, 8)}…` : surname;
-        const position = projectPitchPoint(player.x, player.z, profile, size);
+        const position = projectPitchPoint(player.x, player.z, profile, size, clubArtwork);
         const style = {
           left: position.left,
           top: position.top,
@@ -209,7 +209,19 @@ export default function MatchBroadcastPhoto({ club, draft, matchMinute, matchSpe
           "--match-number-ink": getMarkerInk(player.color),
         } as CSSProperties;
         return <div key={player.id} ref={(element) => { if (element) playerRefs.current.set(player.id, element); else playerRefs.current.delete(player.id); }} className={`stadium-match-photo-player stadium-match-photo-player-${player.team}`} style={style} title={`${player.number}. ${player.name}`}>
-          <b>{player.number}</b><small>{label}</small>
+          <span className="broadcast-footballer" aria-hidden="true">
+            <svg viewBox="0 0 24 42" preserveAspectRatio="xMidYMax meet">
+              <ellipse cx="12" cy="39" rx="9" ry="2" fill="#15251b" opacity=".45"/>
+              <path d="M9 26l-1 9-3 3m10-12 2 8 3 4" fill="none" stroke="#27343b" strokeWidth="4" strokeLinecap="round"/>
+              <path d="M8 31l-1 4m10-4 1 4" stroke="var(--match-team-color)" strokeWidth="3.5" strokeLinecap="round"/>
+              <path d="M8 23l-1 6h5l1-5 1 5h5l-2-6Z" fill="#27343b" stroke="#17232a" strokeWidth=".8"/>
+              <path d="M7 11l-3 8 2 2 4-7m7-3 3 8-2 2-4-7" fill="#b88b6b" stroke="#8f654e" strokeWidth="1.2" strokeLinecap="round"/>
+              <path d="M8 10l4-2 4 2 3 5-3 2 1 8H7l1-8-3-2Z" fill="var(--match-team-color)" stroke="#26343b" strokeWidth=".8"/>
+              <path d="M9 11l3 2 3-2" stroke="#e5e4d6" strokeWidth="1.2" fill="none"/>
+              <ellipse cx="12" cy="5.7" rx="3.5" ry="4.3" fill="#c59a7a"/>
+              <path d="M8.5 5Q8 0 12 1q4 0 3.5 4l-2-2-4 1Z" fill="#44352b"/>
+            </svg>
+          </span><b>{player.number}</b><small>{label}</small>
         </div>;
       })}
     </div>

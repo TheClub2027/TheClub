@@ -31,6 +31,15 @@ export const CORNER_STAND_DESIGN_OPTIONS = STAND_DESIGN_OPTIONS.filter((design) 
 
 export type MatchedCornerTierBand = { startProgress: number; endProgress: number; tierCount: number };
 
+/** Straight decks end at the centre lines of their connected corner arcs. */
+export function getConnectedStandBounds(side: StandSide, halfSpan: number, corners: Record<"northWest" | "northEast" | "southWest" | "southEast", boolean>) {
+  const [negative, positive, join] = side === "north" ? [corners.northWest, corners.northEast, 48] as const
+    : side === "south" ? [corners.southWest, corners.southEast, 48] as const
+      : side === "east" ? [corners.northEast, corners.southEast, 30] as const
+        : [corners.northWest, corners.southWest, 30] as const;
+  return { min: negative ? -join : -halfSpan, max: positive ? join : halfSpan };
+}
+
 /**
  * Split a connected corner into the deck heights needed to meet each adjoining
  * stand. The fractional bounds preserve a clean 1→4 or 4→1 progression without

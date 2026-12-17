@@ -4,6 +4,7 @@ export type StadiumBroadcastFrameInput = {
   maxStandHeight: number;
   viewportAspect: number;
   verticalFovDegrees?: number;
+  viewpoint?: "broadcast" | "stand";
 };
 
 export type StadiumBroadcastFrame = {
@@ -32,8 +33,12 @@ export type BroadcastPlayerMotion = {
   passingTempo?: number;
   tacticalPhasePlan?: TacticalPhasePlan;
   pressingRole?: "primary" | "cover" | "hold";
+  markPlayerId?: string;
+  forceFoot?: "Either" | "Left" | "Right";
+  pressTargetIds?: string[];
   role?: string;
   formationRole?: string;
+  instruction?: import("./game").PlayerTacticalInstruction;
 };
 
 export type BroadcastGroundPoint = { x: number; z: number };
@@ -456,7 +461,7 @@ export function getBroadcastPlayerMotion(
       : 1;
     const press = pressWindow * pressIntensity * rolePress * stylePressScale * instructionPressScale * transitionPressBoost * pressingRoleScale;
     const styleLineBias = player.style === "Counter attack" ? -4 : player.style === "High press" ? 1.5 : 0;
-    const instructionLineBias = offBall === "High press" ? 5 : offBall === "Low block" ? -8.5 : offBall === "Press on goal kicks" && isGoalKickLike ? 3.5 : 0;
+    const instructionLineBias = offBall === "High press" ? 5 : offBall === "Low block" ? -8.5 : offBall === "Press on goal kicks" ? (isGoalKickLike ? 3.5 : -1.5) : 0;
     const transitionLineBias = transition === "defending"
       ? transitionPlan === "Counter-press" ? 2
         : transitionPlan === "Counter-attack" ? -3.5
@@ -517,6 +522,30 @@ export function getBroadcastPlayerMotion(
     }
   }
 
+  // Individual instructions adjust off-ball movement around the collective shape.
+  // Restart duties and the named ball carrier retain their explicit destinations.
+  if (!isRestart && player.id !== action.playerId && player.id !== action.targetPlayerId) {
+    const instruction = player.instruction;
+    const flank = base.z < -1 ? -1 : base.z > 1 ? 1 : (player.phase % 2 < 1 ? -1 : 1);
+    if (hasBall && player.position !== "GK") {
+      if (instruction === "Get forward" || instruction === "Run in behind") desired.x += direction * (instruction === "Run in behind" ? 6 : 4);
+      if (instruction === "Come short") { desired.x -= direction * 4; desired.z += (ball.z - desired.z) * 0.22; }
+      if (instruction === "Stay wider" || instruction === "Roam wide") desired.z += flank * (instruction === "Stay wider" ? 4 : 2.5);
+      if (instruction === "Overlap") { desired.x += direction * 4; desired.z += flank * 3; }
+      if (instruction === "Stay central" || instruction === "Step into midfield") desired.z *= 0.78;
+    }
+    if (!hasBall && player.position !== "GK") {
+      if (instruction === "Hold position") desired = { x: base.x + (desired.x - base.x) * 0.35, z: base.z + (desired.z - base.z) * 0.35 };
+      if (instruction === "Press aggressively" || instruction === "Press from front") {
+        const pressure = clamp(1 - Math.hypot(ball.x - base.x, ball.z - base.z) / 32, 0, 1) * 0.38;
+        desired.x += (ball.x - desired.x) * pressure;
+        desired.z += (ball.z - desired.z) * pressure;
+      }
+      if (instruction === "Tight marking" && player.markPlayerId) {
+        desired.x += (ball.x - desired.x) * 0.12;
+      }
+    }
+  }
   // Let the team recover its shape between passages without teleporting back
   // to the starting formation every time a 15-minute segment advances.
   return {
@@ -532,10 +561,11 @@ export function getStadiumBroadcastFrame({
   maxStandHeight,
   viewportAspect,
   verticalFovDegrees = 54,
+  viewpoint = "broadcast",
 }: StadiumBroadcastFrameInput): StadiumBroadcastFrame {
   // Raise the main-stand camera so the full playing surface reads clearly in
   // the compact laptop broadcast window, while keeping the saved bowl visible.
-  const viewAngleDegrees = 36;
+  const viewAngleDegrees = viewpoint === "stand" ? 25 : 36;
   const viewAngle = (viewAngleDegrees * Math.PI) / 180;
   const targetY = Math.max(4, Math.min(9, maxStandHeight * 0.14));
   const verticalFov = (verticalFovDegrees * Math.PI) / 180;

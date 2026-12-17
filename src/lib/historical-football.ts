@@ -1,3 +1,5 @@
+import { expectedGoalsPer90, HOME_MATCH_ADVANTAGE, sampleMatchPoisson } from "./match-scoring";
+import { getBackgroundRosterMarket, selectBackgroundLineup, backgroundFixtureKey, getBackgroundLeagueLineup, getBackgroundSubstitutions, backgroundPlayersAtMinute, backgroundGoalMinutes } from "./background-roster-market";
 import type { LeagueDefinition, LeagueId } from "./league-pyramid";
 import { ENGLISH_CLUB_SEEDS, ENGLISH_LEAGUES } from "./league-pyramid";
 import { WORLD_CLUB_SEEDS, WORLD_COUNTRIES, WORLD_LEAGUES, type WorldContinent } from "./world-leagues";
@@ -39,6 +41,7 @@ export type HistoricalPlayerSeasonStat = {
   position: HistoricalPlayerPosition;
   shirtNumber: number;
   age: number;
+  ability?: number;
   appearances: number;
   goals: number;
   assists: number;
@@ -481,66 +484,16 @@ function makeRoundFixtures(ids: string[], league: LeagueDefinition, season: numb
   })).flat();
 }
 
-function sampleGoals(expectedGoals: number, seeded: () => number) {
-  const threshold = Math.exp(-Math.max(0.2, Math.min(3.5, expectedGoals)));
-  let product = 1;
-  let goals = 0;
-  do {
-    goals += 1;
-    product *= seeded();
-  } while (product > threshold && goals < 12);
-  return goals - 1;
+function matchGoals(homePower: number, awayPower: number, fixture: HistoryFixture, leagueId: string, attempt = 0) {
+  const seeded = random(hash([leagueId, fixture.season, fixture.round, fixture.homeId, fixture.awayId, "score", attempt].join(":")));
+  // Historical form ratings use a narrower scale than playable squad ratings.
+  const homeRating = homePower * 0.24;
+  const awayRating = awayPower * 0.24;
+  return {
+    homeGoals: sampleMatchPoisson(expectedGoalsPer90(homeRating, awayRating, HOME_MATCH_ADVANTAGE), seeded),
+    awayGoals: sampleMatchPoisson(expectedGoalsPer90(awayRating, homeRating, 0), seeded),
+  };
 }
-
-function matchGoals(homePower: number, awayPower: number, fixture: HistoryFixture, leagueId: string) {
-  const fixtureSeed = `${leagueId}:${fixture.season}:${fixture.round}:${fixture.homeId}:${fixture.awayId}`;
-  const seeded = random(hash(`${fixtureSeed}:score`));
-  const outcomeSeeded = random(hash(`${fixtureSeed}:outcome`));
-  const strengthDifference = homePower - awayPower;
-  const goalDifference = Math.max(-40, Math.min(40, strengthDifference));
-  const homeExpected = Math.max(0.6, Math.min(2.2, 1.37 + goalDifference * 0.012 + 0.1));
-  const awayExpected = Math.max(0.6, Math.min(2.2, 1.37 - goalDifference * 0.012));
-  const balance = Math.max(-4, Math.min(4, (strengthDifference + 2.5) / 70));
-  const homeWeight = 0.42 * Math.exp(balance);
-  const awayWeight = 0.3 * Math.exp(-balance);
-  const drawWeight = 0.28;
-  const resultRoll = outcomeSeeded() * (homeWeight + awayWeight + drawWeight);
-  const expectedResult = resultRoll < homeWeight ? "home" : resultRoll < homeWeight + drawWeight ? "draw" : "away";
-  let homeGoals = sampleGoals(homeExpected, seeded);
-  let awayGoals = sampleGoals(awayExpected, seeded);
-  if (expectedResult === "draw") {
-    const levelScore = Math.round((homeGoals + awayGoals) / 2);
-    homeGoals = levelScore;
-    awayGoals = levelScore;
-  } else if (expectedResult === "home") {
-    if (homeGoals < awayGoals) [homeGoals, awayGoals] = [awayGoals, homeGoals];
-    if (homeGoals === awayGoals) homeGoals += 1;
-  } else {
-    if (awayGoals < homeGoals) [homeGoals, awayGoals] = [awayGoals, homeGoals];
-    if (homeGoals === awayGoals) awayGoals += 1;
-  }
-  return { homeGoals, awayGoals };
-}
-
-function outcomeForTeam(match: HistoryMatch, clubId: string): "win" | "draw" | "loss" {
-  const teamGoals = match.homeId === clubId ? match.homeGoals : match.awayGoals;
-  const opponentGoals = match.homeId === clubId ? match.awayGoals : match.homeGoals;
-  return teamGoals > opponentGoals ? "win" : teamGoals < opponentGoals ? "loss" : "draw";
-}
-
-function changeFixtureOutcome(match: HistoryMatch, clubId: string, desired: "win" | "loss") {
-  const current = outcomeForTeam(match, clubId);
-  if (current === desired) return false;
-  const teamIsHome = match.homeId === clubId;
-  if (current === "draw") {
-    if (desired === "win") teamIsHome ? match.homeGoals += 1 : match.awayGoals += 1;
-    else teamIsHome ? match.awayGoals += 1 : match.homeGoals += 1;
-    return true;
-  }
-  [match.homeGoals, match.awayGoals] = [match.awayGoals, match.homeGoals];
-  return true;
-}
-
 function buildTableRows(ids: string[], matches: HistoryMatch[], teams: Map<string, HistoricalClubSeed>) {
   const rows = new Map<string, HistoryRow>(ids.map((clubId) => [clubId, { clubId, played: 0, wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0, points: 0 }]));
   for (const match of matches) {
@@ -570,52 +523,18 @@ function buildTableRows(ids: string[], matches: HistoryMatch[], teams: Map<strin
   return [...rows.values()].sort((first, second) => second.points - first.points || (second.goalsFor - second.goalsAgainst) - (first.goalsFor - first.goalsAgainst) || second.goalsFor - first.goalsFor || teams.get(first.clubId)!.name.localeCompare(teams.get(second.clubId)!.name));
 }
 
-function nudgeTeamOutcome(matches: HistoryMatch[], clubId: string, desired: "win" | "loss", opponentToAvoid?: string) {
-  const closestReversibleFixture = matches
-    .filter((match) => match.homeId === clubId || match.awayId === clubId)
-    .filter((match) => !opponentToAvoid || (match.homeId !== opponentToAvoid && match.awayId !== opponentToAvoid))
-    .filter((match) => outcomeForTeam(match, clubId) !== desired)
-    .sort((first, second) => {
-      const firstResult = outcomeForTeam(first, clubId);
-      const secondResult = outcomeForTeam(second, clubId);
-      const pointSwing = (result: "win" | "draw" | "loss") => desired === "win" ? (result === "loss" ? 3 : 2) : (result === "win" ? 3 : 1);
-      return pointSwing(secondResult) - pointSwing(firstResult) || Math.abs(first.homeGoals - first.awayGoals) - Math.abs(second.homeGoals - second.awayGoals) || first.round - second.round;
-    })
-    .find((match) => changeFixtureOutcome(match, clubId, desired));
-  return Boolean(closestReversibleFixture);
-}
-
-function nudgePairOutcome(matches: HistoryMatch[], rows: HistoryRow[], winnerId: string, loserId: string) {
-  const meetings = matches
-    .filter((match) => (match.homeId === winnerId && match.awayId === loserId) || (match.homeId === loserId && match.awayId === winnerId))
-    .sort((first, second) => Math.abs(first.homeGoals - first.awayGoals) - Math.abs(second.homeGoals - second.awayGoals) || first.round - second.round);
-  const winnerPoints = rows.find((row) => row.clubId === winnerId)?.points ?? 0;
-  const loserPoints = rows.find((row) => row.clubId === loserId)?.points ?? 0;
-  if (winnerPoints === loserPoints && meetings.length && meetings.every((match) => outcomeForTeam(match, winnerId) === "win")) {
-    const marginMatch = meetings.find((match) => match.homeId === winnerId ? match.homeGoals > match.awayGoals : match.awayGoals > match.homeGoals);
-    if (marginMatch) {
-      marginMatch.homeId === winnerId ? marginMatch.homeGoals += 1 : marginMatch.awayGoals += 1;
-      return true;
-    }
-  }
-  const headToHead = meetings.find((match) => outcomeForTeam(match, winnerId) !== "win");
-  if (headToHead) return changeFixtureOutcome(headToHead, winnerId, "win");
-  const winnerChanged = nudgeTeamOutcome(matches, winnerId, "win", loserId);
-  const loserChanged = nudgeTeamOutcome(matches, loserId, "loss", winnerId);
-  return winnerChanged || loserChanged;
-}
-
 type MutableHistoricalPlayer = HistoricalPlayerSeasonStat;
 
-function chooseHistoricalPlayer(players: MutableHistoricalPlayer[], roll: () => number, kind: "scorer" | "assister", excludeShirt?: number) {
+function chooseHistoricalPlayer(players: MutableHistoricalPlayer[], roll: () => number, kind: "scorer" | "assister", excludeShirt?: number, weightByAppearances = false) {
   const weightFor = (position: HistoricalPlayerPosition) => kind === "scorer"
     ? position === "GK" ? 0.005 : position === "DEF" ? 0.035 : position === "MID" ? 0.12 : 0.19
     : position === "GK" ? 0.002 : position === "DEF" ? 0.04 : position === "MID" ? 0.13 : 0.12;
   const available = players.filter((player) => player.shirtNumber !== excludeShirt);
-  const totalWeight = available.reduce((sum, player) => sum + weightFor(player.position), 0);
+  const weight = (player: MutableHistoricalPlayer) => weightFor(player.position) * (player.ability === undefined ? 1 : Math.max(.65, Math.min(1.4, 1 + (player.ability - 60) / 80))) * (weightByAppearances ? player.appearances : 1);
+  const totalWeight = available.reduce((sum, player) => sum + weight(player), 0);
   let threshold = roll() * totalWeight;
   for (const player of available) {
-    threshold -= weightFor(player.position);
+    threshold -= weight(player);
     if (threshold < 0) return player;
   }
   return available.at(-1)!;
@@ -627,6 +546,15 @@ function createHistoricalPlayerRecords(
   table: PreCareerLeagueArchive["table"],
   results: PreCareerLeagueArchive["results"],
   teams: Map<string, HistoricalClubSeed>,
+  background = false,
+  backgroundIdentities?: ReturnType<typeof getBackgroundRosterMarket>["slots"],
+  useSquadAbility = false,
+  starters?: ReadonlySet<string>,
+  matchMarket?: ReturnType<typeof getBackgroundRosterMarket>,
+  useRecovery = false,
+  useSubstitutions = false,
+  minuteLoad = false,
+  calendarDays = false,
 ) {
   const playersByClub = new Map<string, MutableHistoricalPlayer[]>();
   const playerStats: MutableHistoricalPlayer[] = [];
@@ -637,21 +565,27 @@ function createHistoricalPlayerRecords(
       const nameIndex = historicalPlayerNameIndex(season, entry.clubId, shirtNumber);
       const identityRandom = random(hash(`${season}:${league.id}:${entry.clubId}:${shirtNumber}:history-player`));
       const appearanceRandom = random(hash(`${season}:${league.id}:${entry.clubId}:${shirtNumber}:appearances`));
-      const appearanceCount = shirtNumber <= 11
+      const isStarter = starters ? starters.has(`${entry.clubId}:${shirtNumber}`) : shirtNumber <= 11;
+      const appearanceCount = isStarter
         ? Math.max(Math.ceil(league.rounds * 0.72), league.rounds - Math.floor(appearanceRandom() * Math.max(2, league.rounds * 0.16)))
-        : shirtNumber <= 16
+        : (starters || shirtNumber <= 16)
           ? Math.floor(league.rounds * (0.2 + appearanceRandom() * 0.3))
           : Math.floor(league.rounds * (0.12 + appearanceRandom() * 0.16));
+      const offset = hash(`${entry.clubId}:${shirtNumber}:career-offset`) % 15;
+      const cycle = Math.floor((season + offset) / 15);
+      const backgroundId = `world-history-player-${entry.clubId}-${shirtNumber}-${cycle}`;
+      const identity = backgroundIdentities?.get(`${entry.clubId}:${shirtNumber}`);
       return {
-        id: `history-player-${nameIndex}`,
-        name: getWorldPlayerName(nameIndex, team.country),
+        id: background ? identity?.id ?? backgroundId : `history-player-${nameIndex}`,
+        name: identity?.name ?? getWorldPlayerName(background ? 1_000_000 + hash(backgroundId) : nameIndex, team.country),
         clubId: entry.clubId,
         clubName: entry.club,
         country: team.country,
         position,
         shirtNumber,
-        age: shirtNumber === 8 ? 18 + Math.floor(identityRandom() * 4) : 18 + Math.floor(identityRandom() * 18),
-        appearances: Math.min(league.rounds, Math.max(0, appearanceCount)),
+        age: identity?.age ?? (background ? 18 + ((season + hash(`${entry.clubId}:${shirtNumber}:career-offset`) % 15 + 15) % 15) : shirtNumber === 8 ? 18 + Math.floor(identityRandom() * 4) : 18 + Math.floor(identityRandom() * 18)),
+        ...(useSquadAbility && identity ? { ability: identity.ability } : {}),
+        appearances: matchMarket ? 0 : Math.min(league.rounds, Math.max(0, appearanceCount)),
         goals: 0,
         assists: 0,
         cleanSheets: 0,
@@ -677,14 +611,41 @@ function createHistoricalPlayerRecords(
     const [round, homeIndex, awayIndex, homeGoals, awayGoals] = result;
     const homeRoster = playersByClub.get(table[homeIndex].clubId)!;
     const awayRoster = playersByClub.get(table[awayIndex].clubId)!;
+    const homeClubId = table[homeIndex].clubId, awayClubId = table[awayIndex].clubId;
+    const homeMinutes = useSubstitutions ? backgroundGoalMinutes(season, league.id, round, homeClubId, homeGoals) : [];
+    const awayMinutes = useSubstitutions ? backgroundGoalMinutes(season, league.id, round, awayClubId, awayGoals) : [];
     const scoreSide = (roster: MutableHistoricalPlayer[], side: 0 | 1, goalCount: number, clubId: string) => {
-      const matchRandom = random(hash(`${league.id}:${season}:${round}:${clubId}:${side}:player-events`));
+      let participants = roster;
+      let lineup: ReadonlySet<string> | undefined;
+      let changes: ReturnType<typeof getBackgroundSubstitutions> = [];
+      if (matchMarket) {
+        lineup = (useRecovery ? getBackgroundLeagueLineup(matchMarket, clubId, league.id, round, minuteLoad, calendarDays) : selectBackgroundLineup(matchMarket, clubId, backgroundFixtureKey(league.id, round))).selected;
+        if (useSubstitutions) changes = getBackgroundSubstitutions(matchMarket, clubId, league.id, round, minuteLoad, calendarDays);
+        const involved = new Set([...lineup, ...changes.map(change => change.in)]);
+        participants = roster.filter(player => involved.has(clubId + ":" + player.shirtNumber));
+        for (const player of participants) {
+          player.appearances++;
+          if (player.position !== "GK" && player.position !== "DEF") continue;
+          const key = clubId + ":" + player.shirtNumber;
+          const start = lineup.has(key) ? 0 : changes.find(change => change.in === key)?.minute ?? 0;
+          const end = changes.find(change => change.out === key)?.minute ?? 91;
+          const conceded = side === 0 ? awayGoals : homeGoals;
+          const concededWhilePlaying = useSubstitutions ? (side === 0 ? awayMinutes : homeMinutes).some(minute => minute >= start && minute < end) : conceded > 0;
+          if (!concededWhilePlaying) player.cleanSheets++;
+        }
+      }
+      const matchRandom = random(hash([league.id, season, round, clubId, side, "player-events"].join(":")));
       for (let goal = 0; goal < goalCount; goal += 1) {
-        const scorer = chooseHistoricalPlayer(roster, matchRandom, "scorer");
+        let onPitch = participants;
+        if (useSubstitutions && lineup) {
+          const active = backgroundPlayersAtMinute(lineup, changes, (side === 0 ? homeMinutes : awayMinutes)[goal]);
+          onPitch = participants.filter(player => active.has(clubId + ":" + player.shirtNumber));
+        }
+        const scorer = chooseHistoricalPlayer(onPitch, matchRandom, "scorer", undefined, !!starters && !matchMarket);
         scorer.goals += 1;
         let assistingShirt = 0;
         if (matchRandom() < 0.84) {
-          const assister = chooseHistoricalPlayer(roster, matchRandom, "assister", scorer.shirtNumber);
+          const assister = chooseHistoricalPlayer(onPitch, matchRandom, "assister", scorer.shirtNumber, !!starters && !matchMarket);
           assister.assists += 1;
           assistingShirt = assister.shirtNumber;
         }
@@ -696,12 +657,12 @@ function createHistoricalPlayerRecords(
   }
 
   for (const player of playerStats) {
-    if (player.position === "GK" || player.position === "DEF") player.cleanSheets = Math.round((teamCleanSheets.get(player.clubId) ?? 0) * player.appearances / league.rounds);
+    if (!matchMarket && (player.position === "GK" || player.position === "DEF")) player.cleanSheets = Math.round((teamCleanSheets.get(player.clubId) ?? 0) * player.appearances / league.rounds);
     const ratingRandom = random(hash(`${player.id}:${league.id}:season-rating`));
     const clubReputation = teams.get(player.clubId)?.reputation ?? 40;
     player.performanceScore = Math.max(35, Math.min(99, Math.round(
       45 + player.appearances / league.rounds * 19 + player.goals * 0.45 + player.assists * 0.28
-      + player.cleanSheets * 0.07 + (clubReputation - 50) * 0.1 + ratingRandom() * 11,
+      + player.cleanSheets * 0.07 + (clubReputation - 50) * 0.1 + (player.ability === undefined ? 0 : (player.ability - 60) * 0.12) + ratingRandom() * 11,
     )));
   }
 
@@ -751,6 +712,19 @@ function createHistoricalPlayerRecords(
   return { playerStats, playerMatchStats, playerAwards, teamOfSeason };
 }
 
+/** Derive player totals and awards from a recorded background scoreline ledger.
+ * Stable roster identities span consecutive seasons and rotate at retirement. */
+export function deriveBackgroundPlayerRecords(league: LeagueDefinition, season: number,
+  table: PreCareerLeagueArchive["table"], results: PreCareerLeagueArchive["results"], useMarket = true, useSquadAbility = false, useSelectedStarters = false, useMatchRotation = false, useRecovery = false, useSubstitutions = false, minuteLoad = false, calendarDays = false) {
+  const reputationById = new Map(WORLD_CLUB_SEEDS.map((club) => [club.short, club.reputation]));
+  const teams = new Map(table.map((row) => [row.clubId, {
+    id: row.clubId, name: row.club, leagueId: league.id, country: league.country,
+    region: league.region, reputation: reputationById.get(row.clubId) ?? 50,
+  } satisfies HistoricalClubSeed]));
+  const market = useMarket ? getBackgroundRosterMarket(league.country, season) : undefined;
+  return createHistoricalPlayerRecords(league, season, table, results, teams, true, market?.slots, useSquadAbility, useSelectedStarters ? market?.starters : undefined, useMatchRotation ? market : undefined, useRecovery, useSubstitutions, minuteLoad, calendarDays);
+}
+
 function simulateLeague(league: LeagueDefinition, ids: string[], promotedIds: string[], relegatedIds: string[], relegationRoutes: { clubId: string; leagueId: LeagueId }[], teams: Map<string, HistoricalClubSeed>, season: number): PreCareerLeagueArchive {
   const expectedOrder = arrangeTableIds(league, ids, promotedIds, relegatedIds, teams, season);
   const expectedRank = new Map(expectedOrder.map((clubId, index) => [clubId, index]));
@@ -766,55 +740,22 @@ function simulateLeague(league: LeagueDefinition, ids: string[], promotedIds: st
       && promotedIds.every((id) => (places.get(id) ?? Number.MAX_SAFE_INTEGER) <= autoCount + league.playoffPlaces)
       && relegatedIds.every((id) => (places.get(id) ?? 0) > table.length - league.relegationPlaces);
   };
-  const movementProfiles = [
-    { promotionBonus: 6, relegationPenalty: 12, rankScale: 0.45 },
-    { promotionBonus: 10, relegationPenalty: 24, rankScale: 0.55 },
-    { promotionBonus: 14, relegationPenalty: 38, rankScale: 0.65 },
-    { promotionBonus: 18, relegationPenalty: 55, rankScale: 0.75 },
-    { promotionBonus: 22, relegationPenalty: 78, rankScale: 0.85 },
-    { promotionBonus: 24, relegationPenalty: 100, rankScale: 0.95 },
-  ];
-  for (const { promotionBonus, relegationPenalty, rankScale } of movementProfiles) {
+  const basePower = new Map(expectedOrder.map(id => [id, formScore(teams.get(id)!, league, season)]));
+  // Sample whole seasons conditional on the membership of the following year.
+  // Every accepted score is a genuine draw from the scoring model.
+  for (let attempt = 0; attempt < 512; attempt++) {
+    const strength = Math.min(4, Math.floor(attempt / 8) / 2);
     const power = new Map(expectedOrder.map((id) => {
-      const team = teams.get(id)!;
       const rank = expectedRank.get(id)!;
-      const rankShape = ((expectedOrder.length - 1) / 2 - rank) * rankScale;
-      return [id, formScore(team, league, season) + rankShape + (promotedSet.has(id) ? promotionBonus : relegatedSet.has(id) ? -relegationPenalty : 0)] as const;
+      const rankShape = ((expectedOrder.length - 1) / 2 - rank) * (0.45 + strength * 0.20);
+      return [id, basePower.get(id)! + rankShape
+        + (promotedSet.has(id) ? 10 + strength * 15 : relegatedSet.has(id) ? -15 - strength * 20 : 0)] as const;
     }));
-    const simulatedMatches = fixtures.map((fixture) => ({ ...fixture, ...matchGoals(power.get(fixture.homeId)!, power.get(fixture.awayId)!, fixture, league.id) }));
-    tableRows = buildTableRows(expectedOrder, simulatedMatches, teams);
-    matches = simulatedMatches;
+    matches = fixtures.map((fixture) => ({ ...fixture, ...matchGoals(power.get(fixture.homeId)!, power.get(fixture.awayId)!, fixture, league.id, attempt) }));
+    tableRows = buildTableRows(expectedOrder, matches, teams);
     if (movementFits(tableRows)) break;
   }
-  const maxMovementRepairs = Math.max(12, Math.min(24, league.clubs));
-  for (let adjustment = 0; adjustment < maxMovementRepairs && !movementFits(tableRows); adjustment += 1) {
-    let changed = false;
-    const promotionBlocker = tableRows.slice(0, autoCount).find((row) => !promotedSet.has(row.clubId));
-    const misplacedPromotion = promotedIds.map((id) => tableRows.find((row) => row.clubId === id)!).filter((row) => tableRows.indexOf(row) + 1 > autoCount && promotionBlocker).sort((first, second) => tableRows.indexOf(first) - tableRows.indexOf(second))[0];
-    if (promotionBlocker && misplacedPromotion) {
-      changed = nudgePairOutcome(matches, tableRows, misplacedPromotion.clubId, promotionBlocker.clubId) || changed;
-      tableRows = buildTableRows(expectedOrder, matches, teams);
-    }
-    const playoffCutoff = autoCount + league.playoffPlaces;
-    const playoffBlocker = tableRows.slice(0, playoffCutoff).find((row) => !promotedSet.has(row.clubId));
-    const outsidePlayoffs = promotedIds.map((id) => tableRows.find((row) => row.clubId === id)!).filter((row) => tableRows.indexOf(row) + 1 > playoffCutoff).sort((first, second) => tableRows.indexOf(first) - tableRows.indexOf(second))[0];
-    if (playoffBlocker && outsidePlayoffs) {
-      changed = nudgePairOutcome(matches, tableRows, outsidePlayoffs.clubId, playoffBlocker.clubId) || changed;
-      tableRows = buildTableRows(expectedOrder, matches, teams);
-    }
-    const relegationCutoff = tableRows.length - league.relegationPlaces;
-    const relegationBlocker = tableRows.slice(relegationCutoff).find((row) => !relegatedSet.has(row.clubId));
-    const misplacedRelegation = relegatedIds.map((id) => tableRows.find((row) => row.clubId === id)!).filter((row) => tableRows.indexOf(row) + 1 <= relegationCutoff && relegationBlocker).sort((first, second) => tableRows.indexOf(second) - tableRows.indexOf(first))[0];
-    if (relegationBlocker && misplacedRelegation) {
-      changed = nudgePairOutcome(matches, tableRows, relegationBlocker.clubId, misplacedRelegation.clubId) || changed;
-      tableRows = buildTableRows(expectedOrder, matches, teams);
-    }
-    if (!changed && !movementFits(tableRows)) break;
-  }
-  if (!movementFits(tableRows)) {
-    const places = new Map(tableRows.map((row, index) => [row.clubId, index + 1]));
-    throw new Error(`Historical match simulation could not place promotion and relegation clubs in ${league.name}: ${promotedIds.map((id) => `${teams.get(id)?.name} finished ${places.get(id)}`).join(", ")}; ${relegatedIds.map((id) => `${teams.get(id)?.name} finished ${places.get(id)}`).join(", ")}.`);
-  }
+  if (!movementFits(tableRows)) throw new Error("Unable to sample a coherent historical season for " + league.name + " in " + season);
   const table = tableRows.map((row, index) => ({
     season,
     club: teams.get(row.clubId)!.name,
