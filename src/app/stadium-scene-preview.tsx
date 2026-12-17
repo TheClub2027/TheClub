@@ -1,6 +1,6 @@
 "use client";
 
-import type { MouseEvent } from "react";
+import { useState, type MouseEvent } from "react";
 import type { Club } from "@/lib/game";
 import type { StandSide } from "@/lib/stadium-designs";
 import type { StadiumFacilityKey } from "@/lib/stadium-facilities";
@@ -31,6 +31,7 @@ function colour(hex: string, hueShift = 0, minSaturation = 0.68, minLightness = 
 }
 
 export default function StadiumScenePreview({ club, draft, selectedStand, onSelectStand, placementFacility, onPlaceFacility }: Props) {
+  const [zoom, setZoom] = useState(1);
   const primary = colour(club.colors?.[0] ?? "#315c49");
   const accent = colour(club.colors?.[1] ?? "#d9e993", 0, 0.7, 0.54, 0.78);
   const site = draft.siteSetting ?? club.stadium.siteSetting ?? "Suburban campus";
@@ -53,13 +54,13 @@ export default function StadiumScenePreview({ club, draft, selectedStand, onSele
     if (!placementFacility) return;
     const bounds = event.currentTarget.getBoundingClientRect();
     onPlaceFacility(placementFacility, {
-      x: Math.round(((event.clientX - bounds.left) / bounds.width - 0.5) * 360),
-      z: Math.round(((event.clientY - bounds.top) / bounds.height - 0.5) * 280),
+      x: Math.round(((event.clientX - bounds.left) / bounds.width - 0.5) * 360 / zoom),
+      z: Math.round(((event.clientY - bounds.top) / bounds.height - 0.5) * 280 / zoom),
     });
   };
 
   return <div className="stadium-scene-fallback stadium-scene-preview-poster" aria-label="Club stadium preview">
-    <svg viewBox="0 0 1000 600" role="group" aria-label={`${club.stadium.name} and the surrounding ${site.toLowerCase()}`} onClick={place}>
+    <svg viewBox={`${500 - 500 / zoom} ${300 - 300 / zoom} ${1000 / zoom} ${600 / zoom}`} role="group" aria-label={`${club.stadium.name} and the surrounding ${site.toLowerCase()}`} onClick={place}>
       <defs>
         <linearGradient id="scene-poster-sky" x2="0" y2="1"><stop stopColor="#79a5b7" /><stop offset=".48" stopColor="#c5d6c6" /><stop offset="1" stopColor="#e5d9ae" /></linearGradient>
         <linearGradient id="scene-poster-ground" x2="0" y2="1"><stop stopColor="#79a858" /><stop offset=".55" stopColor="#4f8a46" /><stop offset="1" stopColor="#28603d" /></linearGradient>
@@ -102,5 +103,6 @@ export default function StadiumScenePreview({ club, draft, selectedStand, onSele
       <text x="500" y="579" textAnchor="middle" className="stadium-fallback-caption">{club.stadium.name} · {site} · {draft.capacity.toLocaleString("en-GB")} CAPACITY</text>
     </svg>
     <span className="stadium-fallback-status">Select a stand to see its name, seating and build options</span>
+    <div className="stadium-preview-zoom" role="group" aria-label="Stadium zoom"><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => setZoom(value => Math.max(1, value - .25))}>−</button><span>{Math.round(zoom * 100)}%</span><button type="button" aria-label="Zoom in" disabled={zoom >= 2} onClick={() => setZoom(value => Math.min(2, value + .25))}>+</button></div>
   </div>;
 }

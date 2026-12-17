@@ -2396,11 +2396,11 @@ export type DomesticCupSeason = {
 export type ContinentalCompetitionSeason = {
   season: number;
   continent: WorldContinent;
-  scope?: "continental" | "league-cup" | "lower-league-cup";
+  scope?: "continental" | "league-cup" | "lower-league-cup" | "champions-shield";
   country?: string;
   name: string;
   round: number;
-  totalRounds: 5;
+  totalRounds: 1 | 5;
   entrants: { clubId: string; clubName: string; country: string; leagueId: string; leaguePosition: number | null; qualificationRoute: "League champion" | "League position" | "Club coefficient"; qualificationSlot: number; seed: number }[];
   complete: boolean;
   winnerClubId?: string;
@@ -3716,9 +3716,13 @@ function normalizeLegacyCompetitionNames(career: Career) {
 }
 
 export const CONTINENTAL_STAGE_NAMES = ["Round of 32", "Round of 16", "Quarter-final", "Semi-final", "Final"] as const;
+export function getContinentalStageName(name: string | undefined, round = 1) {
+  return name === "The Club Champions Shield" ? "Final" : CONTINENTAL_STAGE_NAMES[Math.max(0, round - 1)] ?? "Final";
+}
 
 function continentalRoundDate(season: number, round: number, competition: ContinentalCompetitionSeason) {
   const startYear = 2026 + season - 1;
+  if (competition.scope === "champions-shield") return new Date(Date.UTC(startYear, 7, 2)).toISOString().slice(0, 10);
   const participantClubs = CLUB_OPTIONS.filter((club) => WORLD_COUNTRIES.some((entry) => entry.country === club.country) && leagueDefinition(club.leagueId).tier === 1);
   const longestLeague = Math.max(18, ...participantClubs.map((club) => leagueDefinition(club.leagueId).rounds));
   const firstLeagueDate = new Date(Date.UTC(startYear, 7, 8));
@@ -3766,7 +3770,7 @@ function createContinentalCupFixtures(season: number, competition: ContinentalCo
   return fixtures;
 }
 
-function createContinentalCompetitions(season: number, clubs: Club[], leagueHistory: LeagueSeasonArchive[] = []) {
+export function createContinentalCompetitions(season: number, clubs: Club[], leagueHistory: LeagueSeasonArchive[] = [], cupHistory: DomesticCupSeason[] = []) {
   const continents = [...new Set(WORLD_COUNTRIES.map((country) => country.continent))];
   const competitions: ContinentalCompetitionSeason[] = [];
   const fixtures: Fixture[] = [];
@@ -3881,6 +3885,26 @@ function createContinentalCompetitions(season: number, clubs: Club[], leagueHist
     lowerCupSlot += 1;
   }
   addEnglishKnockoutCup(ENGLISH_LOWER_LEAGUE_CUP_NAME, "lower-league-cup", lowerLeagueClubs);
+  // The season opener is earned from the previous season's results.
+  const premierArchive = previousLeagueArchives.find(archive => archive.country === "England" && leagueDefinition(archive.leagueId).tier === 1);
+  const champion = premierArchive?.table[0]?.clubId;
+  const cupWinner = cupHistory.find(cup => cup.season === season - 1 && cup.country === "England" && cup.complete && !cup.cancelled)?.winnerClubId;
+  const challenger = cupWinner && cupWinner !== champion ? cupWinner : premierArchive?.table[1]?.clubId;
+  if (champion && challenger && champion !== challenger) {
+    const ids = [champion, challenger];
+    const entrants = ids.flatMap((id, index) => {
+      const club = CLUB_OPTIONS.find(item => item.id === id);
+      return club ? [{ clubId: id, clubName: club.name, country: club.country, leagueId: club.leagueId,
+        leaguePosition: positionByClub.get(id) ?? null, qualificationRoute: index === 0 ? "League champion" as const : "League position" as const,
+        qualificationSlot: index + 1, seed: index + 1 }] : [];
+    });
+    if (entrants.length === 2) {
+      const shield: ContinentalCompetitionSeason = { season, continent: "Europe", country: "England", scope: "champions-shield",
+        name: "The Club Champions Shield", round: 1, totalRounds: 1, entrants, complete: false };
+      competitions.push(shield);
+      fixtures.push(...createContinentalCupFixtures(season, shield, 1, ids));
+    }
+  }
   return { competitions, fixtures };
 }
 
@@ -4053,9 +4077,9 @@ function ensureContinentalCompetitionRecords(career: Career, competition: Contin
     .filter((fixture) => fixture.competitionName === competition.name && fixture.season === competition.season && fixture.played)
     .map((fixture) => structuredClone(fixture));
   competition.playerStats ??= calculateCupPlayerStats(career, competition.season, competition.name, competition.continent, competition.matches);
-  competition.awards ??= selectContinentalCupAwards(competition);
+  competition.awards ??= competition.scope === "champions-shield" ? [] : selectContinentalCupAwards(competition);
   const knownAwardIds = new Set((career.awardHistory ?? []).map((award) => award.id));
-  const leagueId = competition.scope === "league-cup" ? "england-league-cup" : competition.scope === "lower-league-cup" ? "england-lower-league-cup" : `continental-${competition.continent.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+  const leagueId = competition.scope === "champions-shield" ? "england-champions-shield" : competition.scope === "league-cup" ? "england-league-cup" : competition.scope === "lower-league-cup" ? "england-lower-league-cup" : `continental-${competition.continent.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   const newAwards: SeasonAward[] = competition.awards.filter((award) => !knownAwardIds.has(award.id)).map((award) => ({
     id: award.id,
     season: award.season,
@@ -9438,7 +9462,7 @@ export function getRegistrationDecision(career: Career, player?: Pick<Player, "c
   const deadlineSession = club.country === managedCountry && career.deadlineDay?.date === date ? career.deadlineDay : null;
   const closedToday = Boolean(deadlineSession?.closed);
   if (!closedToday && isRegistrationOpen(club.country, date, deadlineSession?.minute)) return { allowed: true, reason: "Registration window open." };
-  if (player?.clubId === null) return { allowed: true, reason: "Unattached player may be registered under the free-agent exception." };
+  if (player?.clubId === null || (player && player.contractYears <= 0)) return { allowed: true, reason: "An unattached or expired-contract player may be registered under the free-agent exception." };
   return { allowed: false, reason: "The registration window is closed. Wait for the next window or negotiate an eligible pre-contract." };
 }
 
@@ -9864,7 +9888,7 @@ export function advanceCareerCalendarDay(career: Career): DailyAdvanceResult {
     return { career: settleFriendlyRound(friendlyDate), event: "day", advancedDays: 0, message: "Pre-season results are in." };
   }
   if (continentalDate && currentDate >= continentalDate && continentalDate === nextFootballDate) {
-    if (userContinentalFixture) return { career: prepareCalendarArrival(career, currentDate), event: "matchday", advancedDays: 0, message: `${nextContinentalFixture.competitionName} · ${CONTINENTAL_STAGE_NAMES[Math.max(0, (continentalRound ?? 1) - 1)]}. Select your team and match plan.` };
+    if (userContinentalFixture) return { career: prepareCalendarArrival(career, currentDate), event: "matchday", advancedDays: 0, message: `${nextContinentalFixture.competitionName} · ${getContinentalStageName(nextContinentalFixture.competitionName, continentalRound ?? 1)}. Select your team and match plan.` };
     return { career: settleContinentalRound(continentalDate), event: "day", advancedDays: 0, message: `Continental round ${continentalRound} results are in across the confederations.` };
   }
   if (cupDate && currentDate >= cupDate && cupDate === nextFootballDate) {
@@ -12346,7 +12370,7 @@ export function getMatchdayLiveWireEntries(
     .map(({ order: _order, ...entry }) => entry);
 }
 
-export function startManagedMatch(career: Career, plan: MatchdayManagementPlan, seed?: number) {
+export function startManagedMatch(career: Career, plan: MatchdayManagementPlan, seed?: number, skipRoundPreview = false) {
   if (career.activeMatch) return career;
   const next = normalizeCareer(career);
   if (next.round > getSeasonWeekCount(next)) return career;
@@ -12401,6 +12425,10 @@ export function startManagedMatch(career: Career, plan: MatchdayManagementPlan, 
     })),
     playerRatings: Object.fromEntries(Object.values(startingXIs).flat().map((player) => [player.id, 6.2])),
   };
+  if (skipRoundPreview) {
+    next.activeMatch = liveMatch;
+    return next;
+  }
   // Lock the rest of the round at kick-off so the in-game score ticker and live
   // table show the same results that will be committed at full-time.
   const cupRound = fixture.competition === "national-cup" || fixture.competition === "continental-cup" ? fixture.competitionRound : undefined;
@@ -12408,7 +12436,7 @@ export function startManagedMatch(career: Career, plan: MatchdayManagementPlan, 
   const competitionOverride = fixture.competition === "friendly"
     ? { competition: "friendly" as const, date: fixture.date }
     : cupRound !== undefined && cupCompetition ? { competition: cupCompetition, competitionRound: cupRound, competitionName: fixture.competitionName } : undefined;
-  const roundPreview = playMatchday(structuredClone(next), liveMatch.seed, liveMatch.plan, undefined, competitionOverride);
+  const roundPreview = playMatchday(structuredClone(next), liveMatch.seed, liveMatch.plan, undefined, competitionOverride, true);
   const previewFixtures = cupCompetition === "national-cup" ? roundPreview.domesticCupFixtures ?? [] : cupCompetition === "continental-cup" ? roundPreview.continentalFixtures ?? [] : roundPreview.fixtures;
   liveMatch.otherFixtureResults = previewFixtures
     .filter((item) => item.id !== fixture.id && (fixture.competition === "friendly"
@@ -12658,12 +12686,29 @@ export function applyLiveMatchShout(career: Career, shout: LiveMatchShout, targe
   return next;
 }
 
-export function advanceManagedMatch(career: Career, segmentMinutes = 15) {
+/** Playback speed changes presentation only. Resolve ordinary playback in
+ * canonical five-minute passages, including the half-time boundary. */
+export function advanceManagedMatch(career: Career, segmentMinutes = 15, ownedCareer = false) {
+  if (!career.activeMatch || isManagedMatchComplete(career.activeMatch)) return career;
+  const requested = Math.max(1, Math.min(15, Math.floor(segmentMinutes)));
+  const target = Math.min(getManagedMatchDuration(career.activeMatch), career.activeMatch.minute + requested);
+  let next = career;
+  while (next.activeMatch && next.activeMatch.minute < target) {
+    const minute = next.activeMatch.minute;
+    const step = Math.min(target - minute, 5 - minute % 5);
+    const advanced = advanceManagedMatchPassage(next, step, ownedCareer || next !== career);
+    if (advanced === next && next.activeMatch.minute === minute) break;
+    next = advanced;
+  }
+  return next;
+}
+
+function advanceManagedMatchPassage(career: Career, segmentMinutes: number, ownedCareer: boolean) {
   const live = career.activeMatch;
   if (!live || isManagedMatchComplete(live)) return career;
   // Match creation and save loading already normalize the career. Repeating the
   // world migration for every five-minute passage blocks live playback.
-  const next = structuredClone(career);
+  const next = ownedCareer ? career : structuredClone(career);
   const state = next.activeMatch!;
   const fixture = getCareerFixture(next, state.fixtureId);
   if (!fixture || fixture.played) return career;
@@ -15277,10 +15322,31 @@ function trainCalendarWeeks(next: Career, from: string, through: string) {
   }
 }
 
-export function playMatchday(career: Career, seed?: number, managementPlan?: MatchdayManagementPlan, liveResult?: ActiveManagedMatch, competitionOverride?: { competition: "national-cup" | "continental-cup"; competitionRound: number; competitionName?: string } | { competition: "friendly"; date: string }): Career {
+export function playMatchday(career: Career, seed?: number, managementPlan?: MatchdayManagementPlan, liveResult?: ActiveManagedMatch, competitionOverride?: { competition: "national-cup" | "continental-cup"; competitionRound: number; competitionName?: string } | { competition: "friendly"; date: string }, previewOnly = false): Career {
   if (career.ownershipCareer && !(getClub(career).staff ?? []).some(person => person.role === "First-Team Manager")) return career;
   if (career.activeMatch && !isManagedMatchComplete(career.activeMatch)) return career;
   if (career.round > getSeasonWeekCount(career)) return career;
+  // Quick resolution of the managed fixture uses the same passages, restarts,
+  // cards, fatigue and interval decisions as the watched match. The preview
+  // path remains separate so opening a match can lock other fixture scores.
+  if (!liveResult && !previewOnly && !career.activeMatch && !career.unemployed && !career.ownershipCareer && !isManagerAway(career, career.clubId)) {
+    const fixture = getNextFixture(career);
+    const matchesOverride = fixture && (competitionOverride
+      ? competitionOverride.competition === "friendly"
+        ? fixture.competition === "friendly" && fixture.date === competitionOverride.date
+        : fixture.competition === competitionOverride.competition && fixture.competitionRound === competitionOverride.competitionRound
+          && (competitionOverride.competitionName === undefined || fixture.competitionName === competitionOverride.competitionName)
+      : (!fixture.competition || fixture.competition === "league") && fixture.round === career.round);
+    const plan = managementPlan ?? { substitutions: [], secondHalfDirective: "Balanced" as const };
+    if (matchesOverride && validateMatchdayManagementPlan(career, plan)) {
+      let simulated = startManagedMatch(career, plan, seed, true);
+      if (simulated.activeMatch) {
+        // This is a private copy created by startManagedMatch.
+        while (!isManagedMatchComplete(simulated.activeMatch!)) simulated = advanceManagedMatch(simulated, 15, true);
+        return playMatchday(simulated, simulated.activeMatch!.seed, plan, simulated.activeMatch!, competitionOverride, true);
+      }
+    }
+  }
   const next: Career = cloneCareerForMatchSimulation(career);
   beginMatchdayPairIndex(next);
   const activeFixture = (liveResult?.fixtureId ?? career.activeMatch?.fixtureId) ? getCareerFixture(career, liveResult?.fixtureId ?? career.activeMatch!.fixtureId) : null;
@@ -15882,7 +15948,7 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
       next.news.unshift({
         id: `continental-round-${next.season}-${competitionName}-${cupRound}`,
         date: dateLabel(fixtures[0]?.date ?? next.calendarDate ?? getCalendarDate(next)),
-        headline: `${competitionName} · ${CONTINENTAL_STAGE_NAMES[Math.max(0, cupRound - 1)]} results`,
+        headline: `${competitionName} · ${getContinentalStageName(competitionName, cupRound)} results`,
         body: `${playedContinentalFixtures.length} ties in the ${competitionName} were completed${shootouts ? `, with ${shootouts} decided by penalties` : ""}. Winners advance to the next stage.`,
         type: "match",
         source: competitionName,
@@ -17511,7 +17577,7 @@ export function beginNextSeason(career: Career): Career {
   const domesticCup = createDomesticCupSeason(next.season, next.clubs, getClub(next).country);
   next.domesticCup = domesticCup.cup;
   next.domesticCupFixtures = domesticCup.fixtures;
-  const continental = createContinentalCompetitions(next.season, next.clubs, next.leagueHistory);
+  const continental = createContinentalCompetitions(next.season, next.clubs, next.leagueHistory, next.domesticCupHistory);
   next.continentalCompetitions = continental.competitions;
   next.continentalFixtures = continental.fixtures;
   next.internationalFixtures = generateInternationalFixtures(next.season);
@@ -17790,11 +17856,11 @@ export function buyPlayer(career: Career, playerId: string, offer: number, terms
     || (terms && (terms.fee !== offer || !Number.isFinite(terms.weeklyWage) || terms.weeklyWage < 100 || !Number.isInteger(terms.years) || terms.years < 1 || terms.years > 5 || !["Prospect", "Rotation", "First team", "Important", "Star"].includes(terms.squadRole)))) return career;
   if (!player) {
     const worldPlayer = getWorldPlayerDetails(playerId);
-    if (!worldPlayer || worldPlayer.age < 18) return career;
+    if (!worldPlayer || worldPlayer.age < 16) return career;
     player = worldPlayerToPlayer(worldPlayer);
     next.players.push(player);
   }
-  if (player.age < 18 || player.clubId === next.clubId || (next.playerLoans ?? []).some((loan) => loan.playerId === playerId && loan.status === "Active")) return career;
+  if (player.age < 16 || player.clubId === next.clubId || (next.playerLoans ?? []).some((loan) => loan.playerId === playerId && loan.status === "Active")) return career;
   if (!getRegistrationDecision(career, player).allowed) return career;
   if (eliteYoungPlayerRejectsDrop(career, player, club)) return career;
   if (player.clubId !== null && !terms && offer < player.value * 0.72) return career;
@@ -18267,7 +18333,7 @@ export function getTransferDemand(career: Career, playerId: string, mode: "trans
   if (!player || player.age < 16 || player.clubId === career.clubId) return null;
   const seller = player.clubId ? career.clubs.find((club) => club.id === player.clubId) : null;
   if (player.clubId && !seller) return null;
-  if (mode === "pre-contract" && (!seller || player.contractYears > 1)) return null;
+  if (mode === "pre-contract" && player.contractYears > 1 && seller) return null;
   const estimate = seller ? estimateTransferValue(player, getSellerContext(career, player, seller)) : 0;
   // A public opening suggestion leaves room for negotiation. The seller's private
   // reservation price is calculated separately when an offer is submitted.
@@ -18328,7 +18394,7 @@ export function negotiateTransferOffer(career: Career, playerId: string, offer: 
 
   const seller = player.clubId ? career.clubs.find((item) => item.id === player.clubId) : null;
   if (!seller && offer.fee > 0) return { career, status: "rejected", message: "A free agent has no selling club, so the transfer fee must be zero." };
-  if (mode === "pre-contract" && (offer.fee !== 0 || !seller || player.contractYears > 1)) return { career, status: "rejected", message: "Contract terms are available in the final season or after expiry. No transfer fee is payable." };
+  if (mode === "pre-contract" && (offer.fee !== 0 || (seller && player.contractYears > 1))) return { career, status: "rejected", message: "Contract terms are available in the final season or after expiry. No transfer fee is payable." };
   const reservation = seller ? sellerReservationPrice(player, getSellerContext(career, player, seller)) : 0;
   const evaluatedOffer = guaranteedOfferValue(offer.fee, offer.upfrontPercent, offer.installments)
     + milestone * Math.max(.15, .55 - appearances / 400) + (seller ? estimateTransferValue(player) * sellOn / 100 * .22 : 0);
@@ -18405,7 +18471,7 @@ export function negotiateTransferOffer(career: Career, playerId: string, offer: 
     return { career: response, status: "countered", counterOffer, message: `${agent.name} counters with improved pay, contract length or squad status.` };
   }
 
-  if (mode === "pre-contract" && player.contractYears <= 0 && registration.allowed) {
+  if (mode === "pre-contract" && (!seller || player.contractYears <= 0) && registration.allowed) {
     const next = buyPlayer(career, playerId, 0, { ...offer, fee: 0, upfrontPercent: 100, installments: 0 });
     return next === career ? { career, status: "rejected", message: "The expired-contract move could not be registered." }
       : { career: next, status: "accepted", message: `${player.name} agrees to join ${club.name} on a free transfer.` };

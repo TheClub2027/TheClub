@@ -122,7 +122,7 @@ export default function TransferNegotiation({ career, playerId, initialMode = "t
         <button type="button" className="contract-modal-close" onClick={onClose} aria-label="Close transfer negotiation"><X size={18} /></button>
       </header>
       {demand ? <div className="transfer-demand-card">
-        <div><small>{preContract ? "TRANSFER FEE" : player.clubId ? "SUGGESTED OPENING BID" : "TRANSFER FEE"}</small><strong>{preContract ? player.contractYears <= 0 ? "No fee · subject to registration" : "No fee · joins next season" : demand.fee ? scouted ? formatMoney(demand.fee, true) : "Seller valuation unknown" : "Free"}</strong></div>
+        <div><small>{preContract ? "TRANSFER FEE" : player.clubId ? "SUGGESTED OPENING BID" : "TRANSFER FEE"}</small><strong>{preContract ? player.contractYears <= 0 || !player.clubId ? "No fee · available now" : "No fee · joins next season" : demand.fee ? scouted ? formatMoney(demand.fee, true) : "Seller valuation unknown" : "Free"}</strong></div>
         <div><small>WEEKLY WAGE</small><strong>{scouted ? formatMoney(demand.weeklyWage, true) : "To be negotiated"}</strong></div>
         <div><small>CONTRACT</small><strong>{scouted ? `${demand.years} years` : "To be negotiated"}</strong></div>
         <div><small>SQUAD ROLE</small><strong>{scouted ? demand.squadRole : "To be agreed"}</strong></div>
@@ -151,7 +151,7 @@ export default function TransferNegotiation({ career, playerId, initialMode = "t
         {(feeValue > club.transferBudget || upfrontValue + bonusValue > club.balance) && <p className="contract-budget-warning">This offer exceeds the club’s available transfer funds. Lower the fee or signing bonus to continue.</p>}
         {proposedWages > club.wageBudget && <p className="contract-budget-warning">The squad would move above its current wage budget. The board will expect that overspend to be managed.</p>}
         {feedback && <div className={"contract-feedback " + (rejected ? "feedback-rejected" : "feedback-countered")}><span className="transfer-feedback-icon">{rejected ? <X size={15} /> : <TrendingUp size={15} />}</span><span>{feedback}</span></div>}
-        <footer className="contract-modal-actions"><button type="button" className="button button-secondary" onClick={onClose}>Close talks</button><button type="submit" className="button button-primary" disabled={!canSubmit || !demand}>{preContract ? "Offer pre-contract" : player.clubId ? "Submit transfer offer" : "Offer contract"} <ArrowRightLeft size={15} /></button></footer>
+        <footer className="contract-modal-actions"><button type="button" className="button button-secondary" onClick={onClose}>Close talks</button><button type="submit" className="button button-primary" disabled={!canSubmit || !demand}>{preContract ? player.contractYears <= 0 || !player.clubId ? "Offer contract" : "Offer pre-contract" : player.clubId ? "Submit transfer offer" : "Offer contract"} <ArrowRightLeft size={15} /></button></footer>
       </form>
     </section>
   </div>;

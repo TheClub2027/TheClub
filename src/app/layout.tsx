@@ -24,6 +24,7 @@ import "./stadium-controls-final.css";
 import "./ground-layout-accessible.css";
 import "./facilities-review.css";
 import "./latest-interface.css";
+import "./career-desk-polish.css";
 
 export const metadata: Metadata = {
   title: "The Club · Football Management",

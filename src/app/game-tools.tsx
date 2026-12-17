@@ -3,14 +3,14 @@
 import { useMemo, useState } from "react";
 import { ArrowLeft, Database, Download, Save, Settings2, Users, Wallet } from "lucide-react";
 import type { Career, Club, Player, PlayerAttributeKey, Position } from "@/lib/game";
-import { editPlayerAttribute, formatMoney, getClubFinancialForecast, getClubSackingPoint, getReadableClubLabel, getTransferPlayer } from "@/lib/game";
+import { CLUB_OPTIONS, editPlayerAttribute, formatMoney, getClubArchiveProfile, getClubFinancialForecast, getClubSackingPoint, getReadableClubLabel, getTransferPlayer } from "@/lib/game";
 import type { GameSettings } from "@/lib/game-settings";
 import { CURRENCIES } from "@/lib/game-settings";
 import { applyDatabasePack, createDatabasePack, parseDatabasePack } from "@/lib/database-packs";
 import "./database-packs.css";
 import { CompetitionEditor } from "./competition-editor";
 import { ClubIdentityEditor, StaffEditor, PlayerPositionEditor } from "./world-editor";
-import { searchWorldDatabase } from "@/lib/world-database";
+import { listWorldPlayersForClub, searchWorldDatabase } from "@/lib/world-database";
 
 type EditorTab = "Clubs" | "Players" | "Finances" | "Competitions" | "Identity" | "Staff";
 const EDITOR_PLAYER_ATTRIBUTES: { key: PlayerAttributeKey; label: string }[] = [
@@ -62,6 +62,11 @@ export function DatabaseEditor({ career, setCareer, onBack }: {
   const [worldPlayerId, setWorldPlayerId] = useState("");
   const [worldLookup, setWorldLookup] = useState("");
   const [worldResults, setWorldResults] = useState<{ id: string; name: string; clubName: string }[]>([]);
+  const [rosterClubId, setRosterClubId] = useState(career.clubId);
+  const [rosterGroup, setRosterGroup] = useState<"First team" | "Reserve team" | "Academy">("First team");
+  const localRoster = career.players.filter(item => item.clubId === rosterClubId && item.squadLevel === rosterGroup && !item.retired);
+  const hasLocalClubRoster = career.players.some(item => item.clubId === rosterClubId && !item.id.startsWith("world-"));
+  const worldRoster = useMemo(() => hasLocalClubRoster ? { players: [] } : listWorldPlayersForClub(rosterClubId, rosterGroup), [rosterClubId, rosterGroup, hasLocalClubRoster]);
   const loadWorldPlayer = (id: string) => {
     const found = getTransferPlayer(career, id);
     if (!found) return;
@@ -73,7 +78,11 @@ export function DatabaseEditor({ career, setCareer, onBack }: {
   const [packDescription, setPackDescription] = useState("");
   const [packNotice, setPackNotice] = useState("");
   const [pendingPack, setPendingPack] = useState<ReturnType<typeof parseDatabasePack> | null>(null);
-  const club = career.clubs.find((item) => item.id === clubId) ?? career.clubs[0];
+  const club = useMemo(() => getClubArchiveProfile(career, clubId), [career, clubId]);
+  const selectClub = (id: string) => {
+    if (!career.clubs.some(item => item.id === id)) setCareer({ ...career, clubs: [...career.clubs, getClubArchiveProfile(career, id)] });
+    setClubId(id);
+  };
   const filteredPlayers = useMemo(() => career.players.filter((player) => !playerQuery.trim() || `${player.name} ${player.nationality ?? ""} ${player.clubId ?? ""}`.toLowerCase().includes(playerQuery.trim().toLowerCase())).slice(0, 200), [career.players, playerQuery]);
   const player = career.players.find((item) => item.id === selectedPlayerId) ?? filteredPlayers[0];
   const financialForecast = useMemo(() => getClubFinancialForecast(career, club.id, 10), [career, club.id]);
@@ -149,7 +158,7 @@ export function DatabaseEditor({ career, setCareer, onBack }: {
     {tab === "Identity" && <ClubIdentityEditor key={club.id} career={career} club={club} setCareer={setCareer} />}
     {tab === "Staff" && <StaffEditor key={club.id} career={career} club={club} setCareer={setCareer} />}
     {tab === "Competitions" && <CompetitionEditor career={career} setCareer={setCareer} />}
-    {tab !== "Players" && tab !== "Competitions" && <div className="editor-club-select"><label>Selected club<select value={club.id} onChange={(event) => setClubId(event.target.value)}>{career.clubs.map((item) => <option value={item.id} key={item.id}>{getReadableClubLabel(career, item.id, item.name)} · {item.country}</option>)}</select></label><strong>{club.leagueId}</strong></div>}
+    {tab !== "Players" && tab !== "Competitions" && <div className="editor-club-select"><label>Selected club<select value={club.id} onChange={(event) => selectClub(event.target.value)}>{[...CLUB_OPTIONS].sort((a,b) => a.country.localeCompare(b.country) || a.name.localeCompare(b.name)).map((item) => <option value={item.id} key={item.id}>{getReadableClubLabel(career, item.id, item.name)} · {item.country}</option>)}</select></label><strong>{club.leagueId}</strong></div>}
     {tab === "Clubs" && <div className="editor-form-grid">
       <label>Club name<input value={club.name} maxLength={60} onChange={(event) => updateClub({ name: event.target.value, shortName: event.target.value.slice(0, 3).toUpperCase() })} /></label>
       <label>Town / city<input value={club.city} maxLength={48} onChange={(event) => updateClub({ city: event.target.value })} /></label>
@@ -164,7 +173,7 @@ export function DatabaseEditor({ career, setCareer, onBack }: {
       <label>Second colour<input type="color" value={club.colors[1]} onChange={(event) => updateClub({ colors: [club.colors[0], event.target.value] })} /></label>
       <label className="editor-wide">Club history<textarea rows={3} value={club.bio ?? ""} onChange={(event) => updateClub({ bio: event.target.value })} /></label>
     </div>}
-    {tab === "Players" && <div className="editor-player-layout"><div className="editor-player-list"><label className="editor-search"><Users size={15} /><input placeholder="Search players in this career" value={playerQuery} onChange={(event) => { setPlayerQuery(event.target.value); setSelectedPlayerId(""); }} /></label><form onSubmit={event => { event.preventDefault(); if (worldLookup.trim()) setWorldResults(searchWorldDatabase(worldLookup.trim(), "All players", 0, 30).players); }}><label>Worldwide player search<input value={worldLookup} onChange={event => setWorldLookup(event.target.value)} placeholder="Player name or club" /></label><button type="submit">Search world</button></form>{worldResults.map(item => <button type="button" key={item.id} className={worldPlayerId === item.id ? "selected" : ""} onClick={() => loadWorldPlayer(item.id)}><span><strong>{item.name}</strong><small>{item.clubName}</small></span></button>)}{filteredPlayers.map((item) => <button key={item.id} className={item.id === player?.id ? "selected" : ""} onClick={() => setSelectedPlayerId(item.id)}><span><strong>{item.name}</strong><small>{item.position} · {item.age} · {item.clubId ? getReadableClubLabel(career, item.clubId) : "Free agent"}</small></span><b>{item.overall}</b></button>)}</div>{player && <div className="editor-form-grid editor-player-form">
+    {tab === "Players" && <div className="editor-player-layout"><div className="editor-player-list"><label>Browse club roster<select value={rosterClubId} onChange={event => setRosterClubId(event.target.value)}>{[...CLUB_OPTIONS].sort((a,b) => a.country.localeCompare(b.country) || a.name.localeCompare(b.name)).map(item => <option key={item.id} value={item.id}>{item.name} · {item.country}</option>)}</select></label><label>Squad<select value={rosterGroup} onChange={event => setRosterGroup(event.target.value as typeof rosterGroup)}>{["First team", "Reserve team", "Academy"].map(group => <option key={group}>{group}</option>)}</select></label>{localRoster.map(item => <button type="button" key={item.id} className={selectedPlayerId === item.id ? "selected" : ""} onClick={() => setSelectedPlayerId(item.id)}><span><strong>{item.name}</strong><small>{item.position} · {item.age}</small></span></button>)}{worldRoster.players.filter(item => !localRoster.some(local => local.id === item.id)).map(item => <button type="button" key={item.id} className={selectedPlayerId === item.id ? "selected" : ""} onClick={() => loadWorldPlayer(item.id)}><span><strong>{item.name}</strong><small>{item.position} · {item.age} · {item.clubName}</small></span></button>)}<label className="editor-search"><Users size={15} /><input placeholder="Search players in this career" value={playerQuery} onChange={(event) => { setPlayerQuery(event.target.value); setSelectedPlayerId(""); }} /></label><form onSubmit={event => { event.preventDefault(); if (worldLookup.trim()) setWorldResults(searchWorldDatabase(worldLookup.trim(), "All players", 0, 30).players); }}><label>Worldwide player search<input value={worldLookup} onChange={event => setWorldLookup(event.target.value)} placeholder="Player name or club" /></label><button type="submit">Search world</button></form>{worldResults.map(item => <button type="button" key={item.id} className={worldPlayerId === item.id ? "selected" : ""} onClick={() => loadWorldPlayer(item.id)}><span><strong>{item.name}</strong><small>{item.clubName}</small></span></button>)}{filteredPlayers.map((item) => <button key={item.id} className={item.id === player?.id ? "selected" : ""} onClick={() => setSelectedPlayerId(item.id)}><span><strong>{item.name}</strong><small>{item.position} · {item.age} · {item.clubId ? getReadableClubLabel(career, item.clubId) : "Free agent"}</small></span><b>{item.overall}</b></button>)}</div>{player && <div className="editor-form-grid editor-player-form">
       <label>Player name<input value={player.name} maxLength={48} onChange={(event) => updatePlayer({ name: event.target.value, nameLocaleVersion: 1 })} /></label>
       <label>Age<input type="number" min="5" max="50" value={player.age} onChange={(event) => updatePlayer({ age: Math.max(5, Math.min(50, Number(event.target.value))) })} /></label>
       <label>Nationality<input value={player.nationality ?? "English"} maxLength={48} onChange={(event) => updatePlayer({ nationality: event.target.value, nameLocaleVersion: 1 })} /></label>

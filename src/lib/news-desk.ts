@@ -1,4 +1,5 @@
 import type { Career, NewsItem } from "./game";
+import { listWorldPlayersForClub } from "./world-database";
 
 /** Editorial previews are derived from the current career and clearly labelled. */
 export function getRegionalNewsDesk(career: Pick<Career, "clubs" | "fixtures" | "clubId" | "season" | "round">): (NewsItem & { scope: "local" | "national" | "world" })[] {
@@ -27,11 +28,22 @@ export function getRegionalNewsDesk(career: Pick<Career, "clubs" | "fixtures" | 
   });
 }
 
-export function getMarketNewsDesk(career: Pick<Career, "clubs" | "players" | "season" | "round" | "clubId">): NewsItem[] {
-  const clubs = new Map(career.clubs.map(club => [club.id, club]));
+export function getMarketNewsDesk(career: Pick<Career, "clubs" | "players" | "season" | "round" | "clubId">, directory: readonly { id: string; name: string; country: string; reputation: number }[] = []): NewsItem[] {
+  const clubs = new Map([...directory, ...career.clubs].map(club => [club.id, club]));
   const candidates = career.players.filter(player => player.age >= 18 && !player.retired && player.clubId && clubs.has(player.clubId));
   const seed = career.season * 101 + career.round * 37;
-  const ranked = candidates.map(player => {
+  const activeIds = new Set(career.players.map(player => player.id));
+  // Sample the wider database by club so the desk can cover countries outside
+  // the managed career's loaded leagues. Existing career records take priority.
+  const worldClubs = directory.filter(club => !career.clubs.some(active => active.id === club.id))
+    .map(club => ({ club, rank: [...club.id].reduce((n, char) => (Math.imul(n, 31) + char.charCodeAt(0)) >>> 0, seed) }))
+    .sort((a, b) => a.rank - b.rank).slice(0, 100);
+  const worldCandidates = worldClubs.flatMap(({ club, rank }) => {
+    const roster = listWorldPlayersForClub(club.id, "First team", "", 0, 25).players.filter(player => player.age >= 18 && !activeIds.has(player.id));
+    const player = roster[rank % Math.max(1, roster.length)];
+    return player ? [{ id: player.id, name: player.name, age: player.age, position: player.position, clubId: player.clubId, overall: club.reputation }] : [];
+  });
+  const ranked = [...candidates, ...worldCandidates].map(player => {
     let hash = seed;
     for (const char of player.id) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
     return { player, hash };
@@ -41,7 +53,7 @@ export function getMarketNewsDesk(career: Pick<Career, "clubs" | "players" | "se
   for (const { player, hash } of ranked) {
     const source = clubs.get(player.clubId!)!;
     if (used.has(source.id) || source.id === career.clubId) continue;
-    const destinations = career.clubs.filter(club => club.id !== source.id && club.country === source.country && Math.abs(club.reputation - player.overall) < 22);
+    const destinations = [...clubs.values()].filter(club => club.id !== source.id && club.country === source.country && Math.abs(club.reputation - player.overall) < 22);
     if (!destinations.length) continue;
     const destination = destinations[(hash >>> 8) % destinations.length];
     if (used.has(destination.id)) continue;
