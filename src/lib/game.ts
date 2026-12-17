@@ -2461,7 +2461,9 @@ export type ManagerInboxMessage = {
   pressConferenceQuestion?: string;
   references?: { kind: "player" | "club"; id: string; label: string }[];
 };
-export type ClubTransferBid = { id: string; playerId: string; bidderClubId: string; fee: number; date: string; expiresDate: string; season: number; round: number; status: "Pending" | "Accepted" | "Rejected" | "Expired" };
+export type IncomingTransferTerms = { fee: number; sellOnPercent: number; milestoneAppearances: number; milestoneFee: number };
+export type TransferContingency = { id: string; playerId: string; buyerClubId: string; sellerClubId: string; agreedDate: string; agreedSeason: number; historyStartIndex?: number; startingAppearances?: number; sellOnPercent: number; milestoneAppearances: number; milestoneFee: number; milestonePaid: boolean };
+export type ClubTransferBid = { id: string; playerId: string; bidderClubId: string; fee: number; date: string; expiresDate: string; season: number; round: number; status: "Pending" | "Accepted" | "Rejected" | "Expired"; terms?: IncomingTransferTerms };
 export type DeadlineDayEvent = { id: string; minute: number; status: "Completed" | "Offer" | "Rumour" | "Failed" | "Update"; headline: string; body: string; leagueId?: LeagueId; clubId?: string; playerId?: string; fee?: number };
 export type DeadlineDayState = { date: string; minute: number; closed: boolean; delegated?: boolean; events: DeadlineDayEvent[] };
 export type PressConferenceChoice = "Back the players" | "Keep expectations measured" | "Demand a response";
@@ -2668,6 +2670,7 @@ export type Career = {
   worldLeagueOverrides?: Record<string, string>;
   worldLeagueHistory?: BackgroundWorldLeagueSeasonSummary[];
   transferInstallments?: TransferInstallmentPlan[];
+  transferContingencies?: TransferContingency[];
   winterTransferSeasons?: number[];
   playerLoans?: PlayerLoan[];
   formation: string;
@@ -9568,7 +9571,33 @@ export function advanceTransferDeadline(career: Career, requestedMinutes = 60, d
   return next;
 }
 
+function settleTransferContingencies(career: Career, throughDate: string) {
+  const remaining: TransferContingency[] = [];
+  for (const clause of career.transferContingencies ?? []) {
+    const buyer = career.clubs.find(club => club.id === clause.buyerClubId);
+    const seller = career.clubs.find(club => club.id === clause.sellerClubId);
+    const player = career.players.find(item => item.id === clause.playerId);
+    if (!buyer || !seller || !player) continue;
+    const appearances = (player.clubHistory ?? []).filter(spell => spell.clubId === buyer.id).reduce((sum, spell) => sum + spell.appearances, 0);
+    if (!clause.milestonePaid && clause.milestoneFee > 0 && appearances - (clause.startingAppearances ?? 0) >= clause.milestoneAppearances) {
+      buyer.balance -= clause.milestoneFee; seller.balance += clause.milestoneFee;
+      if (seller.id === career.clubId) career.finance.unshift({ date: dateLabel(throughDate), label: "Appearance bonus · " + player.name, amount: clause.milestoneFee });
+      if (buyer.id === career.clubId) career.finance.unshift({ date: dateLabel(throughDate), label: "Appearance bonus · " + player.name, amount: -clause.milestoneFee });
+      clause.milestonePaid = true;
+    }
+    const resale = (career.transferHistory ?? []).slice(clause.historyStartIndex ?? 0).find(move => move.playerId === player.id && move.fromClubId === buyer.id && move.toClubId !== buyer.id && move.id !== clause.id && move.season >= (clause.agreedSeason ?? career.season));
+    if (resale && clause.sellOnPercent > 0) {
+      const payment = Math.round(resale.fee * clause.sellOnPercent / 100);
+      buyer.balance -= payment; seller.balance += payment;
+      if (seller.id === career.clubId) career.finance.unshift({ date: dateLabel(throughDate), label: "Sell-on fee · " + player.name, amount: payment });
+      if (buyer.id === career.clubId) career.finance.unshift({ date: dateLabel(throughDate), label: "Sell-on fee · " + player.name, amount: -payment });
+    } else if (player.clubId === buyer.id && (!clause.milestonePaid && clause.milestoneFee > 0 || clause.sellOnPercent > 0)) remaining.push(clause);
+  }
+  career.transferContingencies = remaining;
+}
+
 function settleTransferInstallments(career: Career, throughDate: string) {
+  settleTransferContingencies(career, throughDate);
   const pending = career.transferInstallments ?? [];
   if (!pending.length) return;
   const stillOwed: TransferInstallmentPlan[] = [];
@@ -10577,17 +10606,18 @@ export function getPressConferenceQuestion(career: Career, fixtureId: string): P
     question.prompt = "What measurable progress should supporters expect, and when should the board judge you?";
   }
   const statements: Record<string, Record<MediaReplyTone, string>> = {
-    form: { angry: "I am angry with our standards", frustrated: "The results have been frustrating", happy: "I am pleased with the group", calm: "We will stay calm and keep working", humorous: "I would love a crystal ball for the next result", honest: "We need to assess what is working and what is not", confident: "I believe we can improve", "no-comment": "I have nothing further to add" },
-    tactics: { angry: "We must stop repeating our mistakes", frustrated: "Our execution has been frustrating", happy: "I am pleased with our preparation", calm: "We will assess the game as it unfolds", humorous: "I will keep the team sheet out of their hands", honest: "We have identified strengths and risks", confident: "I trust our tactical preparation", "no-comment": "I will keep our plan private" },
-    selection: { angry: "Everyone must meet our standards", frustrated: "Selection has been difficult", happy: "I am delighted with the competition", calm: "We will make a considered selection", humorous: "I wish I could pick twelve", honest: "Selection depends on form and fitness", confident: "I trust the players we select", "no-comment": "I will discuss selection with the squad first" },
-    transfers: { angry: "Speculation is distracting the group", frustrated: "The rumours are unhelpful", happy: "I am pleased with our squad", calm: "We will handle matters professionally", humorous: "The rumour mill is certainly busy", honest: "We consider offers on their merits", confident: "We know what the squad needs", "no-comment": "I will not discuss transfer speculation" },
-    job: { angry: "Those suggestions are distracting", frustrated: "The speculation is frustrating", happy: "I am happy in this role", calm: "My focus remains on my work", humorous: "I am keeping my calendar full here", honest: "My priority is this club today", confident: "I believe in the project here", "no-comment": "I will not discuss other roles" },
-    expectations: { angry: "We must demand better standards", frustrated: "We have work to do", happy: "The progress is encouraging", calm: "We will set measured expectations", humorous: "I cannot promise a trophy by Tuesday", honest: "Our targets depend on our progress", confident: "We can compete for our objectives", "no-comment": "I have no further comment on targets" },
-    prediction: { angry: "We must show more urgency", frustrated: "We need to address our weaknesses", happy: "I am excited for the match", calm: "We will prepare carefully", humorous: "I will leave the predictions to you", honest: "We will need to manage their threats", confident: "I believe we can get a result", "no-comment": "I will let the match speak" },
+    form: { angry: "Our standards have slipped and I expect a response on the pitch.", frustrated: "The results are frustrating, but the work this week has been good.", happy: "I am pleased with the effort. We want to build on it.", calm: "We will review the performances and take the next match as it comes.", humorous: "I would love a crystal ball, but we have to earn the result.", honest: "There are things to improve, particularly how we manage difficult spells.", confident: "I believe this group can improve with consistent work.", "no-comment": "I will leave that assessment until we have reviewed the match." },
+    tactics: { angry: "We cannot keep giving the ball away in those areas.", frustrated: "Our execution has let us down more than the plan itself.", happy: "The players have prepared well for the challenges ahead.", calm: "We will adapt our approach as the match develops.", humorous: "I suspect the opposition would enjoy hearing the whole team talk.", honest: "We have identified their strengths and a few risks in our own shape.", confident: "We have a clear plan and I trust the players to carry it out.", "no-comment": "I would prefer to keep the tactical details private." },
+    selection: { angry: "Everyone has to meet the standards we have set.", frustrated: "It has been a difficult selection because several players are competing well.", happy: "I am delighted with the competition for places.", calm: "We will choose the side after the final training session.", humorous: "I wish I could pick twelve, but the rules are quite clear.", honest: "Selection will depend on form, fitness and the role required.", confident: "I trust whoever comes into the side to do their job.", "no-comment": "The players will hear my selection decisions from me first." },
+    transfers: { angry: "I will not let speculation distract the squad.", frustrated: "The rumours are unhelpful while we prepare for the match.", happy: "I am happy with the group we have at the moment.", calm: "We will handle any approaches through the proper channels.", humorous: "There seems to be another rumour every time I open the paper.", honest: "We consider genuine offers on their merits and keep talks private.", confident: "We know where the squad needs strengthening and will be patient.", "no-comment": "I cannot discuss individual transfer conversations." },
+    job: { angry: "It is unfair to distract the players with speculation about my future.", frustrated: "I understand the questions, but my focus is the work here.", happy: "I am settled here and enjoy working with this group.", calm: "My attention is on the responsibilities I have today.", humorous: "My calendar is already full of work at this club.", honest: "My priority is this club and the commitments I have made.", confident: "I believe in the project we are building here.", "no-comment": "I will not discuss other positions." },
+    expectations: { angry: "We must demand better standards before talking about targets.", frustrated: "We have work to do before setting a firm target.", happy: "The progress is encouraging and we want to keep improving.", calm: "We will judge our progress over the season.", humorous: "I cannot promise a trophy by Tuesday.", honest: "Our targets depend on how consistently we perform.", confident: "We can compete for our objectives if we maintain these standards.", "no-comment": "I have nothing further to add on targets today." },
+    prediction: { angry: "We need more urgency when we lose possession.", frustrated: "We must address the weaknesses that have cost us points.", happy: "I am excited to see the players take the pitch.", calm: "We will focus on our preparation and manage the game in front of us.", humorous: "A clean sheet and a few goals would be welcome.", honest: "Their transition threat is something we need to manage.", confident: "I believe we can get a result if we execute our plan.", "no-comment": "I will let the match speak for itself." },
   };
   const lines = statements[question.id];
-  if (lines) for (const tone of Object.keys(lines) as MediaReplyTone[]) {
-    question.options.push({ id: "tone-" + tone, label: lines[tone], effect: "measured" });
+  if (lines) {
+    const effects: Record<MediaReplyTone, PressConferenceEffect> = { angry: "demand", frustrated: "demand", happy: "support", calm: "measured", humorous: "deflect", honest: "transparent", confident: "ambition", "no-comment": "deflect" };
+    for (const tone of Object.keys(lines) as MediaReplyTone[]) question.options.push({ id: "tone-" + tone, label: lines[tone], effect: effects[tone] });
   }
   return question;
 }
@@ -10922,6 +10952,22 @@ export function respondToPressConference(career: Career, fixtureId: string, choi
   return next;
 }
 
+export function negotiateIncomingTransferBid(career: Career, offerId: string, terms: IncomingTransferTerms): { career: Career; message: string; accepted: boolean } {
+  const offer = (career.incomingTransferOffers ?? []).find(item => item.id === offerId && item.status === "Pending");
+  const buyer = career.clubs.find(club => club.id === offer?.bidderClubId);
+  if (!offer || !buyer || offer.expiresDate < getCalendarDate(career)) return { career, message: "This bid is no longer active.", accepted: false };
+  if (![terms.fee, terms.sellOnPercent, terms.milestoneAppearances, terms.milestoneFee].every(Number.isSafeInteger)
+    || terms.fee < 1 || terms.sellOnPercent < 0 || terms.sellOnPercent > 50 || terms.milestoneAppearances < 0 || terms.milestoneAppearances > 200 || terms.milestoneFee < 0
+    || (terms.milestoneFee > 0 && terms.milestoneAppearances < 1)) return { career, message: "Enter a valid fee, sell-on percentage and appearance milestone.", accepted: false };
+  const equivalent = terms.fee + terms.milestoneFee * .35 + terms.sellOnPercent / 100 * offer.fee * .3;
+  if (terms.fee > buyer.balance || equivalent > offer.fee * 1.45) return { career, message: "The buying club cannot meet those terms. Try a lower fee or add-ons.", accepted: false };
+  const next = structuredClone(career);
+  const updated = next.incomingTransferOffers!.find(item => item.id === offerId)!;
+  updated.fee = terms.fee;
+  updated.terms = terms;
+  return { career: next, message: "The buying club accepts the revised terms. You can now confirm or reject the sale.", accepted: true };
+}
+
 export function resolveClubTransferBid(career: Career, offerId: string, decision: "Accept" | "Reject") {
   const offer = (career.incomingTransferOffers ?? []).find((item) => item.id === offerId && item.status === "Pending");
   if (!offer) return career;
@@ -10979,6 +11025,10 @@ export function resolveClubTransferBid(career: Career, offerId: string, decision
     next.lineup[next.lineup.indexOf(nextPlayer.id)] = replacement.id;
   }
   nextPlayer.managerRapport = Math.max(35, (nextPlayer.managerRapport ?? 58) - 4);
+  if (offer.terms && (offer.terms.sellOnPercent || offer.terms.milestoneFee)) {
+    next.transferContingencies ??= [];
+    next.transferContingencies.push({ id: offer.id, playerId: player.id, buyerClubId: buyer.id, sellerClubId: sellingClub.id, agreedDate: today, agreedSeason: next.season, historyStartIndex: (next.transferHistory ?? []).length, startingAppearances: (player.clubHistory ?? []).filter(spell => spell.clubId === buyer.id).reduce((sum, spell) => sum + spell.appearances, 0), sellOnPercent: offer.terms.sellOnPercent, milestoneAppearances: offer.terms.milestoneAppearances, milestoneFee: offer.terms.milestoneFee, milestonePaid: false });
+  }
   nextOffer.status = "Accepted";
   resolveDeadlineOfferEvent(next, offerId, "Completed", `${nextPlayer.name} completes a move to ${buyingClub.name}`, `${sellingClub.name} accept ${acceptedByClause ? "the release clause" : "the bid"} of ${formatMoney(offer.fee)}. The transfer is recorded in both clubs' finances and the career archive.`);
   next.transferHistory ??= [];
@@ -16343,7 +16393,6 @@ function runSummerTransferWindow(career: Career) {
   const allocations = fundPremierLeagueOwners(career);
   const eliteIds = new Set(allocations.keys());
   const signedPlayers = new Set(career.players.map((player) => player.id));
-  let totalSpend = 0;
   let topSixSignings = 0;
   for (const club of premierLeagueTopSix(career)) {
     if (isManagedClub(career, club.id) || !getRegistrationDecision(career, undefined, club.id).allowed || hasActiveFinancialRegistrationEmbargo(career, club.id)) continue;
@@ -16357,14 +16406,14 @@ function runSummerTransferWindow(career: Career) {
       const record = completeAITransfer(career, club, target.player, target.fee, "01 Jul");
       signedPlayers.add(target.player.id);
       remaining -= record.fee;
-      totalSpend += record.fee;
       topSixSignings += 1;
     }
   }
   simulateAITransferWindow(career, eliteIds);
   if (!simulateAIDomesticYouthLoans(career)) refreshPlayerRelationships(career);
   if (topSixSignings) {
-    career.news.unshift({ id: `elite-window-s${career.season}`, date: "01 Jul", headline: "Crown Division leaders reshape the summer market", body: `The leading six clubs have owner-backed funds totalling ${formatMoney(PREMIER_LEAGUE_ELITE_SPEND)}. Their AI recruitment has committed ${formatMoney(totalSpend)} across ${topSixSignings} summer signings; any remaining allocation stays available to the clubs.`, type: "transfer" });
+    const recent = (career.transferHistory ?? []).filter(record => record.season === career.season && eliteIds.has(record.toClubId)).slice(-5).reverse();
+    for (const move of recent) career.news.unshift({ id: "market-roundup:" + move.id, date: "01 Jul", headline: move.toClubName + " sign " + move.playerName, body: move.toClubName + " have reached an agreement with " + move.fromClubName + " for " + move.playerName + ". The reported fee is " + formatMoney(move.fee) + ".", type: "transfer", relatedClubIds: [move.toClubId, ...(move.fromClubId ? [move.fromClubId] : [])], relatedPlayerIds: [move.playerId] });
   }
 }
 
@@ -19634,11 +19683,12 @@ export function getPlayerTrialDaysRemaining(career: Career, trial: PlayerTrial) 
 }
 
 export function startPlayerTrial(career: Career, playerId: string) {
-  if (career.unemployed || career.ownershipCareer || getScoutingReport(career, playerId) || getPlayerTrial(career, playerId)?.status === "In progress") return career;
+  if (career.unemployed || career.ownershipCareer || getPlayerTrial(career, playerId)?.status === "In progress") return career;
   const source = career.players.find((player) => player.id === playerId) ?? getWorldPlayerDetails(playerId);
-  if (!source || source.retired || source.age < 5 || source.age > 20 || source.clubId !== null || career.retiredPlayerIds?.includes(playerId)) return career;
+  if (!source || source.retired || source.age < 5 || source.age > 36 ||  career.retiredPlayerIds?.includes(playerId)) return career;
   const next = normalizeCareer(career);
   const club = getClub(next);
+  if (source.clubId === club.id || source.clubId && source.age >= 18 && getRecruitmentInterest(career, playerId)?.transfer === "Not interested") return career;
   if (source.age < 18 && source.country !== club.country) return career;
   const trialDays = source.age < 18 ? 7 : 10;
   const trialCost = source.age < 18 ? 750 : 2_000;
@@ -20441,9 +20491,10 @@ export function getJobInterviewQuestions(career: Career): JobInterviewQuestion[]
   const previous = career.managerCareerHistory?.at(-1)?.clubName
     ?? career.clubs.find((club) => club.id === career.clubId)?.name
     ?? "your previous club";
-  return [
+  const target = career.clubs.find(club => club.id === career.pendingJobInterview?.clubId);
+  const questions: JobInterviewQuestion[] = [
     { prompt: `What did your time at ${previous} teach you?`, options: [{ label: "I can show how my work improved the club, even when resources were tight.", score: 10 }, { label: "I learned from the experience and will focus on the next challenge.", score: 7 }, { label: "The club made the wrong decisions; the results were not my responsibility.", score: 2 }] },
-    { prompt: "Why are you applying for this role at this point in your career?", options: [{ label: "The club's level and objectives fit my record and next step.", score: 10 }, { label: "I want to get back into work and prove myself over time.", score: 7 }, { label: "I expect a bigger club to hire me immediately.", score: 1 }] },
+    { prompt: `Why is ${target?.name ?? "this club"} the right next step for you?`, options: [{ label: "The club's level and objectives fit my record and next step.", score: 10 }, { label: "I want to get back into work and prove myself over time.", score: 7 }, { label: "I expect a bigger club to hire me immediately.", score: 1 }] },
     { prompt: "How would you approach your first month with the squad?", options: [{ label: "Assess the squad, listen to leaders, set clear standards and build one coherent plan.", score: 10 }, { label: "Start with a simple system and make measured changes after seeing the team play.", score: 8 }, { label: "Replace the existing approach immediately, regardless of the players.", score: 3 }] },
     { prompt: "What would you offer this club beyond matchday results?", options: [{ label: "A clear identity, player growth and honest alignment with the board.", score: 10 }, { label: "Hard work, organisation and a willingness to learn the club.", score: 8 }, { label: "A promise of promotion or a title in my first season.", score: 2 }] },
     { prompt: "How do you build trust with senior players and young prospects?", options: [{ label: "Set individual roles, communicate consistently and reward progress.", score: 10 }, { label: "Treat everyone fairly and let training performances guide selection.", score: 8 }, { label: "Use the same message and role for every player.", score: 3 }] },
@@ -20453,6 +20504,11 @@ export function getJobInterviewQuestions(career: Career): JobInterviewQuestion[]
     { prompt: "How will you work with journalists after a difficult result?", options: [{ label: "Be direct, protect the players and explain the next steps without excuses.", score: 10 }, { label: "Keep comments measured and focus on the next fixture.", score: 8 }, { label: "Refuse all accountability and attack the press.", score: 2 }] },
     { prompt: "What should supporters expect from your first season?", options: [{ label: "Commitment and a recognisable plan; targets depend on squad and resources.", score: 10 }, { label: "Compete in every match and keep the club moving forward.", score: 8 }, { label: "Guaranteed promotion, regardless of the squad or finances.", score: 2 }] },
   ];
+  const answers = career.pendingJobInterview?.answers ?? [];
+  if (answers.length >= 3 && answers[2] === 2) questions[3].prompt = "You would make immediate changes. How would you bring the board and senior players with you?";
+  if (answers.length >= 5 && answers[4] === 0) questions[5].prompt = "You said you would set individual roles. What changes when the opposition exposes your shape?";
+  if (answers.length >= 7 && answers[6] === 2) questions[7].prompt = "You have questioned others after poor results. How would you explain that publicly?";
+  return questions;
 }
 
 export function applyForManagerJob(career: Career, clubId: string) {

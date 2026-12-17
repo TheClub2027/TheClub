@@ -873,8 +873,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     renderer.toneMappingExposure = mode === "match" ? 1.12 : 1.02;
     renderer.domElement.className = "stadium-webgl-canvas";
     renderer.domElement.setAttribute("aria-label", mode === "match"
-      ? `${club.stadium.name} live broadcast view with players, match officials and team technical areas. Use the wheel to zoom.`
-      : `${club.stadium.name} interactive 3D preview. Drag to orbit and use the wheel to zoom.`);
+      ? `${club.stadium.name} live broadcast view with players, match officials and team technical areas. Use the zoom controls to zoom.`
+      : `${club.stadium.name} interactive 3D preview. Drag to orbit and use the zoom controls to zoom.`);
     host.prepend(renderer.domElement);
     let matchTagElements = new Map<string, HTMLElement>();
     const matchColors = new Map(matchPlayers.map((marker) => [marker.id, marker.color]));
@@ -3232,6 +3232,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableRotate = mode !== "match";
+    controls.enableZoom = false;
     controls.target.set(0, mode === "match" ? matchCameraTargetY : 8, 0);
     controls.enableDamping = true;
     controls.dampingFactor = 0.055;
@@ -3743,7 +3744,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     </> : <>
       {placementFacility && <div className="stadium-placement-prompt" role="status"><strong>PLACING {placementFacility.replace(/([A-Z])/g, " $1").toUpperCase()}</strong><span>{placementNotice || "Click an open area around the stadium to set its position"}</span></div>}
       <div className="stadium-scene-toolbar" role="group" aria-label="Stadium camera views">{(["Aerial", "Campus", "Broadcast", "Pitch"] as const).map((view) => <button type="button" key={view} aria-pressed={preset === view} className={preset === view ? "active" : ""} onClick={() => resetView(view)}>{view}</button>)}<button type="button" className={`stadium-crowd-preview-toggle ${matchdayCrowd ? "active" : ""}`} aria-pressed={matchdayCrowd} onClick={() => setMatchdayCrowd((value) => !value)}>{matchdayCrowd ? "Fans on" : "Fans off"}</button></div>
-      <div className="stadium-scene-tip"><span>DRAG TO SPIN 360°</span><i /> SCROLL TO ZOOM</div>
+      <div className="stadium-scene-tip"><span>DRAG TO SPIN 360°</span><i /><button type="button" aria-label="Zoom out" onClick={() => { const c = controlsRef.current; if (c) { c.object.position.sub(c.target).multiplyScalar(1.2).clampLength(c.minDistance, c.maxDistance).add(c.target); c.update(); } }}>−</button><button type="button" aria-label="Zoom in" onClick={() => { const c = controlsRef.current; if (c) { c.object.position.sub(c.target).multiplyScalar(1 / 1.2).clampLength(c.minDistance, c.maxDistance).add(c.target); c.update(); } }}>+</button></div>
     </>}
   </div>;
 }

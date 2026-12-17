@@ -1,0 +1,29 @@
+/* Squad columns keep their own widths and remain readable on small screens. */
+.app-shell .resizable-squad-table { min-width: 0 !important; table-layout: fixed !important; }
+.app-shell .resizable-squad-table th, .app-shell .resizable-squad-table td {
+  box-sizing: border-box; overflow-wrap: normal; word-break: normal;
+}
+.app-shell .resizable-squad-table thead th { position: relative; padding-right: 12px !important; }
+.app-shell .resizable-squad-table .squad-sort-heading { white-space: normal; line-height: 1.25; text-align: left; }
+.app-shell .resizable-squad-table td:nth-child(4) { white-space: normal; }
+.app-shell .resizable-squad-table td:nth-child(5) { white-space: nowrap !important; min-width: 58px; }
+.squad-column-resizer { position: absolute; right: 0; top: 0; bottom: 0; width: 9px; cursor: col-resize; touch-action: none; z-index: 5; }
+.squad-column-resizer::after { content: ""; position: absolute; top: 20%; bottom: 20%; right: 3px; border-right: 1px solid #668198; }
+.squad-column-resizer:hover::after, .squad-column-resizer:focus-visible::after { border-color: #f1c451; }
+.app-shell .squad-roster-table-wrap { overflow-x: auto !important; overscroll-behavior-x: contain; }
+.app-shell .ground-stand-card .ground-stand-select { display: flex !important; align-items: center !important; width: 100% !important; min-width: 0 !important; padding: 10px 12px !important; gap: 8px !important; }
+.app-shell .ground-stand-card .ground-stand-select-art { display: none !important; }
+.app-shell .ground-stand-card .ground-stand-select-copy { display: grid !important; flex: 1 1 auto !important; min-width: 0 !important; gap: 3px !important; overflow-wrap: anywhere !important; }
+.app-shell .ground-stand-card .stand-editor-head { display: block !important; }
+.app-shell .ground-stand-card { padding: 8px !important; }
+.app-shell .ground-stand-card .stand-editor-actions { padding: 8px 10px !important; }
+/* Let the document scroll normally with a mouse wheel on every page. */
+html, body { overscroll-behavior-y: auto !important; }
+.app-shell-stadium, .app-shell-stadium > .main-shell-stadium, .content-area-stadium {
+  height: auto !important; min-height: 100dvh; overflow: visible !important;
+}
+.content-area-stadium { min-height: 0 !important; }
+@media (max-width: 700px) {
+  .app-shell .resizable-squad-table thead th { padding-right: 12px !important; }
+  .app-shell .ground-stand-card .stand-editor-actions { width: 100% !important; }
+}
