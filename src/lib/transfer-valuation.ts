@@ -19,8 +19,8 @@ export function estimateTransferValue(player: ValuationPlayer, context?: SellerC
   const stats = player.seasonStats;
   const minutes = stats?.minutes ?? 0;
   const sample = clamp(minutes / 1800, 0, 1);
-  const attacking = player.position === "Forward" ? 1 : player.position === "Midfielder" ? .75 : .25;
-  const contribution = stats ? (stats.goals * attacking + stats.assists * .65 + stats.cleanSheets * (player.position === "Goalkeeper" ? .45 : .1)) / Math.max(1, minutes / 90) : 0;
+  const attacking = ["FWD", "Forward"].includes(player.position) ? 1 : ["MID", "Midfielder"].includes(player.position) ? .75 : .25;
+  const contribution = stats ? (stats.goals * attacking + stats.assists * .65 + stats.cleanSheets * (["GK", "Goalkeeper"].includes(player.position) ? .45 : .1)) / Math.max(1, minutes / 90) : 0;
   const form = clamp((contribution - .16) * .22, -.1, .14) * sample;
   const inactivity = stats && minutes < 360 ? .04 * clamp((360 - minutes) / 360, 0, 1) : 0;
   const injury = clamp((player.injuryWeeksRemaining ?? 0) * .009, 0, .16);

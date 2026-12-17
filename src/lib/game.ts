@@ -8921,6 +8921,9 @@ function recordClubPairChemistry(career: Career, clubId: string, appearances: { 
       const key = `${playerAId}\u0000${playerBId}`;
       const existing = byKey.get(key);
       const baseline = first.player.initialChemistryClubId === clubId && second.player.initialChemistryClubId === clubId ? 3000 : 0;
+      // Established AI partnerships already have a durable baseline. Record
+      // detailed minutes for the managed club and newly formed partnerships.
+      if (clubId !== career.clubId && baseline && !existing) continue;
       byKey.set(key, {
         playerAId,
         playerBId,
