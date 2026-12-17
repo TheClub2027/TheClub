@@ -878,3 +878,8 @@ Career reports now retain full English league home/draw/away totals, goals, tact
 - Imports validate records, preview the pack and require explicit application. Matching identities retain career history and financial state. Namespaced custom player IDs can be added to existing clubs.
 - Focused round-trip, invalid-data and custom-player tests passed. A generated-world export validated 164 clubs and 12,818 players.
 - Pack hosting, download counts, reporting and custom competition creation remain outstanding.
+
+### Calendar Reliability
+
+- International windows sharing a club fixture date are now processed before advancing to the next event. Older saves with overdue international fixtures are also handled.
+- The focused calendar regression and TypeScript check passed. The resumed long-career soak remains in progress.

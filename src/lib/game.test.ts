@@ -7900,6 +7900,22 @@ test("international windows save worldwide results, player call-ups, caps and go
   assert.ok(nextSeason.internationalFixtures?.some((fixture) => fixture.competition === "Confederation Nations League"));
 });
 
+test("calendar advancement settles an international window sharing a club match date", () => {
+  const career = createCareer("Calendar regression", "WPR");
+  const fixture = career.internationalFixtures!.find((item) => !item.played)!;
+  const ready = {
+    ...career, calendarDate: fixture.date, news: [], managerDailyBriefings: [],
+    contractReviewDecisions: career.players.filter((player) => player.clubId === career.clubId)
+      .map((player) => `contract:${career.season}:${player.id}`),
+    clubs: career.clubs.map((club) => club.id === career.clubId ? { ...club, sponsorOffers: [] } : club),
+  };
+  const result = advanceToNextCalendarEvent(ready);
+  assert.equal(result.event, "international");
+  assert.ok(result.career.internationalFixtures!.filter((item) => item.date === fixture.date).every((item) => item.played));
+  assert.equal(result.career.round, ready.round);
+  assert.equal(career.internationalFixtures!.find((item) => item.id === fixture.id)!.played, false);
+});
+
 test("Nations League group leaders qualify for confederation semi-finals and finals", () => {
   const career = createCareer("Jamie Taylor", "WPR");
   const progressionDate = career.internationalFixtures!.map((fixture) => fixture.date).sort()[0];

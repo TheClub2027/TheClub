@@ -9820,6 +9820,16 @@ export function advanceToNextCalendarEvent(career: Career, seed?: number): Calen
   }
   const requiredInboxActions = getRequiredManagerInboxActions(career);
   if (requiredInboxActions.length) return { career, advancedDays: 0, event: "unavailable", urgentNews: [], message: `Resolve ${requiredInboxActions.length} required inbox decision${requiredInboxActions.length === 1 ? "" : "s"} before advancing the calendar.` };
+  // A club fixture can share a date with an international window. Settle any
+  // outstanding window before moving past that date, including in older saves.
+  const currentDate = getCalendarDate(career);
+  const dueInternational = (career.internationalFixtures ?? [])
+    .filter((fixture) => !fixture.played && fixture.date <= currentDate)
+    .map((fixture) => fixture.date).sort()[0];
+  if (dueInternational) {
+    const next = simulateInternationalCalendarEvent(career, dueInternational, currentDate);
+    return { career: next, advancedDays: 0, event: "international", urgentNews: [], message: "International results are recorded in the international centre." };
+  }
   const scheduledWeek = career.fixtures.filter((fixture) => fixture.round === career.round && !fixture.played && fixture.competition !== "national-cup");
   const leagueDate = scheduledWeek[0]?.date;
   const nextCupFixture = (career.domesticCupFixtures ?? []).filter((fixture) => !fixture.played).sort((first, second) => first.date.localeCompare(second.date))[0];
@@ -9834,7 +9844,6 @@ export function advanceToNextCalendarEvent(career: Career, seed?: number): Calen
   const cupIsNext = Boolean(cupDate && cupDate === eventDate);
   const continentalIsNext = Boolean(continentalDate && continentalDate === eventDate);
   const friendlyIsNext = Boolean(friendlyDate && friendlyDate === eventDate);
-  const currentDate = getCalendarDate(career);
   const internationalDate = nextInternationalFixtureDate(career, currentDate);
   if (!eventDate && !internationalDate) return { career, advancedDays: 0, event: "unavailable", urgentNews: [], message: "There are no further fixtures in this calendar week." };
   const nextMajorDate = [eventDate, internationalDate].filter((date): date is string => Boolean(date)).sort()[0];
