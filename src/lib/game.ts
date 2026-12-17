@@ -1,11 +1,17 @@
 import { normalizeConditionalTactics, selectConditionalTactic, nextConditionalTacticBoundary, type ConditionalTacticRule } from "./conditional-tactics";
+import { appendSupporterSnapshot, type SupporterSnapshot } from "./supporter-history";
+import { calculateSupporterAtmosphere } from "./supporter-atmosphere";
+import { canOpenSupporterEvent, getSupporterConcern, SUPPORTER_EVENT_DETAILS, type SupporterEvent, type SupporterResponse } from "./supporter-events";
+import { affordableTicketDemand, localTicketAffordability } from "./supporter-affordability";
+import { supporterExpectation, type SupporterAchievement } from "./supporter-expectations";
+import { generatePersonalityTraits, personalityTransferAdjustment, type PersonalityTraits } from "./player-personality";
 import { tacticalLearningGain } from "./tactical-learning";
 import { measureMatchShape, type ShapeEvidence } from "./match-shape-evidence";
 import { earnsLiveCleanSheet } from "./clean-sheet";
 import { normalizeOppositionInstructions, getManMarkingPoint, getOppositionInstructionPressure, type OppositionInstructionsByClub } from "./opposition-instructions";
 import { summarizeOppositionEvidence, type OppositionEvidence } from "./opposition-evidence";
 import { selectPressJournalist, updateMediaRelationship, type MediaRelationship } from "./media-personalities";
-import { expectedGoalsPer90, sampleMatchPoisson, HOME_MATCH_ADVANTAGE } from "./match-scoring";
+import { expectedGoalsPer90, sampleMatchPoisson } from "./match-scoring";
 import { getRecordedPossession } from "./match-possession";
 import { getMatchRatingChanges } from "./match-ratings";
 import { getMatchConditionLoad } from "./match-condition";
@@ -471,6 +477,7 @@ export type Player = {
   /** Annual snapshots are stored only for the managed club and players in its scouting file. */
   seasonAttributeHistory?: PlayerAttributeSeasonSnapshot[];
   personality?: PlayerPersonality;
+  personalityTraits?: PersonalityTraits;
   /** Hidden-from-scouting career trait; visible on the managed club's squad screen. */
   professionalism?: number;
   leadership?: number;
@@ -921,6 +928,10 @@ export type Club = {
   boardTrust: number;
   supporterConfidence: number;
   supporterGroups?: SupporterGroup[];
+  supporterHistory?: SupporterSnapshot[];
+  supporterEvents?: SupporterEvent[];
+  supporterExpectationPosition?: number;
+  supporterAchievements?: SupporterAchievement[];
   ticketPrice?: number;
   matchdayPrices?: Partial<Record<MatchdayProductId, number>>;
   supporterInitiativeSeasons?: Partial<Record<SupporterInitiativeId, number>>;
@@ -1054,7 +1065,7 @@ export type YouthScoutingObservation = {
 };
 
 export type SupporterGroup = {
-  id: "regulars" | "families" | "under-25s" | "heritage" | "global";
+  id: "regulars" | "families" | "under-25s" | "heritage" | "global" | "season-tickets" | "organised" | "casuals" | "corporate" | "trust";
   name: string;
   followers: number;
   averageAge: number;
@@ -1063,6 +1074,7 @@ export type SupporterGroup = {
   matchdayTurnout: number;
   managerApproval?: number;
   ownershipApproval?: number;
+  priorities?: string[];
 };
 
 export type SupporterLeadershipAudience = "manager" | "ownership";
@@ -1145,6 +1157,7 @@ export function fundSupporterInitiative(career: Career, id: SupporterInitiativeI
   club.supporterConfidence = Math.min(100, club.supporterConfidence + initiative.confidence);
   club.supporterInitiativeSeasons[id] = next.season;
   const date = getCalendarDate(next);
+  recordSupporterSnapshot(club, date, next.season);
   next.finance.unshift({ date, label: `Supporter programme · ${initiative.name}`, amount: -cost });
   next.news.unshift({
     id: `supporter-initiative-${id}-${club.id}-s${next.season}`,
@@ -1202,16 +1215,26 @@ export function getStandardTicketPrice(reputation: number) {
   return Math.max(5, Math.round((13 + reputation * 0.11) * 2) / 2);
 }
 
+export function getLocalStandardTicketPrice(club: Pick<Club, "country" | "reputation">) {
+  return Math.max(4, Math.round(getStandardTicketPrice(club.reputation) * localTicketAffordability(club.country)));
+}
+
 function createSupporterGroups(clubId: string, capacity: number, reputation: number, confidence = 60): SupporterGroup[] {
   const variation = (offset: string) => 0.92 + (stableSeed(`${clubId}:supporters:${offset}`) % 17) / 100;
   const groups: SupporterGroup[] = [
-    { id: "regulars", name: "Match-going regulars", followers: Math.round(capacity * 0.42 * variation("regulars")), averageAge: 41, loyalty: 82, priceSensitivity: 33, matchdayTurnout: 0.88 },
+    { id: "regulars", name: "Match-going regulars", followers: Math.round(capacity * 0.24 * variation("regulars")), averageAge: 41, loyalty: 82, priceSensitivity: 33, matchdayTurnout: 0.88 },
+    { id: "season-tickets", name: "Season ticket holders", followers: Math.round(capacity * 0.15 * variation("season-tickets")), averageAge: 46, loyalty: 89, priceSensitivity: 72, matchdayTurnout: 0.96 },
+    { id: "organised", name: "Organised supporters", followers: Math.round(capacity * 0.07 * variation("organised")), averageAge: 29, loyalty: 88, priceSensitivity: 76, matchdayTurnout: 0.9 },
+    { id: "casuals", name: "Casual matchgoers", followers: Math.round(capacity * 0.10 * variation("casuals")), averageAge: 34, loyalty: 43, priceSensitivity: 68, matchdayTurnout: 0.4 },
+    { id: "corporate", name: "Corporate & hospitality", followers: Math.round(capacity * 0.035 * variation("corporate")), averageAge: 47, loyalty: 51, priceSensitivity: 30, matchdayTurnout: 0.65 },
+    { id: "trust", name: "Supporter trust members", followers: Math.round(capacity * 0.045 * variation("trust")), averageAge: 50, loyalty: 94, priceSensitivity: 62, matchdayTurnout: 0.68 },
     { id: "families", name: "Local families", followers: Math.round(capacity * 0.24 * variation("families")), averageAge: 36, loyalty: 67, priceSensitivity: 78, matchdayTurnout: 0.48 },
     { id: "under-25s", name: "Under-25 supporters", followers: Math.round(capacity * 0.22 * variation("under-25s")), averageAge: 19, loyalty: 61, priceSensitivity: 84, matchdayTurnout: 0.45 },
     { id: "heritage", name: "Heritage members", followers: Math.round(capacity * 0.28 * variation("heritage")), averageAge: 64, loyalty: 91, priceSensitivity: 25, matchdayTurnout: 0.55 },
     { id: "global", name: "Wider-world followers", followers: Math.round(reputation * reputation * 3.2 * variation("global")), averageAge: 31, loyalty: 47, priceSensitivity: 55, matchdayTurnout: 0.015 },
   ];
   for (const group of groups) {
+    group.priorities ??= supporterGroupPriorities(group.id);
     const variationFor = (audience: SupporterLeadershipAudience) => stableSeed(`${clubId}:supporters:${group.id}:${audience}`) % 11 - 5;
     group.managerApproval = Math.max(0, Math.min(100, confidence + variationFor("manager")));
     group.ownershipApproval = Math.max(0, Math.min(100, confidence + variationFor("ownership")));
@@ -1219,12 +1242,42 @@ function createSupporterGroups(clubId: string, capacity: number, reputation: num
   return groups;
 }
 
+function supporterGroupPriorities(id: SupporterGroup["id"]): string[] {
+  const priorities: Record<SupporterGroup["id"], string[]> = {
+    regulars: ["Results", "Playing style", "Ticket prices"], families: ["Affordable tickets", "Safe facilities", "Community events"],
+    "under-25s": ["Affordable tickets", "Youth development", "Playing style"], heritage: ["Club traditions", "Long-serving players", "Ground identity"],
+    global: ["Results", "Star players", "Communication"], "season-tickets": ["Ticket prices", "Results", "Value for money"],
+    organised: ["Playing style", "Club identity", "Atmosphere"], casuals: ["Results", "Ticket prices", "Entertainment"],
+    corporate: ["Hospitality", "Financial stability", "Facilities"], trust: ["Ownership transparency", "Club traditions", "Ticket prices"],
+  };
+  return priorities[id];
+}
+
 function ensureSupporterGroups(club: Club) {
   const seededGroups = createSupporterGroups(club.id, club.stadium.capacity, club.reputation, club.supporterConfidence);
   club.supporterGroups ??= seededGroups;
+  // Older saves had one combined regulars cohort. Split its population once
+  // when introducing the more specific groups, preserving total followers.
+  const existingIds = new Set(club.supporterGroups.map(group => group.id));
+  const regulars = club.supporterGroups.find(group => group.id === "regulars");
+  const newCohorts = seededGroups.filter(group => !existingIds.has(group.id) && ["season-tickets", "organised", "casuals", "corporate", "trust"].includes(group.id));
+  if (regulars && newCohorts.length) {
+    const regularSeed = seededGroups.find(group => group.id === "regulars")!.followers;
+    const totalSeed = regularSeed + newCohorts.reduce((sum, group) => sum + group.followers, 0);
+    const population = regulars.followers;
+    for (const group of newCohorts) {
+      group.followers = Math.floor(population * group.followers / Math.max(1, totalSeed));
+      group.managerApproval = regulars.managerApproval ?? club.supporterConfidence;
+      group.ownershipApproval = regulars.ownershipApproval ?? club.supporterConfidence;
+      group.loyalty = regulars.loyalty;
+      regulars.followers -= group.followers;
+      club.supporterGroups.push(group);
+    }
+  }
   const seededById = new Map(seededGroups.map((group) => [group.id, group]));
   for (const group of club.supporterGroups) {
     const seeded = seededById.get(group.id);
+    group.priorities ??= supporterGroupPriorities(group.id);
     group.managerApproval ??= seeded?.managerApproval ?? club.supporterConfidence;
     group.ownershipApproval ??= seeded?.ownershipApproval ?? club.supporterConfidence;
   }
@@ -1236,6 +1289,9 @@ function supporterApprovalKey(audience: SupporterLeadershipAudience) {
 }
 
 function supporterAudienceSensitivity(group: SupporterGroup, audience: SupporterLeadershipAudience) {
+  if (group.id === "trust" || group.id === "season-tickets" || group.id === "corporate") return audience === "ownership" ? 1.25 : 0.85;
+  if (group.id === "organised") return audience === "manager" ? 1.25 : 1.05;
+  if (group.id === "casuals") return audience === "manager" ? 1.12 : 0.95;
   if (audience === "manager") return group.id === "under-25s" ? 1.16 : group.id === "regulars" ? 1.08 : group.id === "global" ? 1.03 : 0.86;
   return group.id === "families" ? 1.2 : group.id === "heritage" ? 1.08 : group.id === "under-25s" ? 1.12 : group.id === "regulars" ? 0.94 : 0.76;
 }
@@ -1255,6 +1311,56 @@ export function getSupporterApproval(club: Club, audience: SupporterLeadershipAu
   return Math.round(groups.reduce((sum, group) => sum + Math.max(0, group.followers) * (group[key] ?? club.supporterConfidence), 0) / total);
 }
 
+/** Capture the current crowd without changing its underlying groups. */
+export function recordSupporterSnapshot(club: Club, date: string, season: number, seasonEnd = false) {
+  const gate = estimateMatchdayGate(club);
+  const groups = club.supporterGroups ?? createSupporterGroups(club.id, club.stadium.capacity, club.reputation, club.supporterConfidence);
+  const followers = groups.reduce((sum, group) => sum + Math.max(0, group.followers), 0);
+  const snapshot: SupporterSnapshot = { date, season, manager: getSupporterApproval(club, "manager"), ownership: getSupporterApproval(club, "ownership"),
+    confidence: club.supporterConfidence, followers, loyalty: gate.loyalty, attendance: gate.attendance, ...(seasonEnd ? { seasonEnd: true } : {}) };
+  club.supporterHistory = appendSupporterSnapshot(club.supporterHistory ?? [], snapshot);
+}
+
+function recordManagedSupporterHistory(career: Career, date: string) {
+  const ids = new Set(career.ownershipCareer?.ownedClubIds ?? (career.unemployed ? [] : [career.clubId]));
+  for (const club of career.clubs) if (ids.has(club.id)) {
+    recordSupporterSnapshot(club, date, career.season);
+    refreshSupporterConcerns(career, club, date);
+  }
+}
+
+export function refreshSupporterConcerns(career: Career, club: Club, date: string) {
+  const kind = getSupporterConcern({ ticketRatio: (club.ticketPrice ?? getLocalStandardTicketPrice(club)) / getLocalStandardTicketPrice(club),
+    manager: getSupporterApproval(club, "manager"), ownership: getSupporterApproval(club, "ownership"), confidence: club.supporterConfidence });
+  const events = club.supporterEvents ??= [];
+  if (!kind || !canOpenSupporterEvent(events, kind, date)) return;
+  const event: SupporterEvent = { id: `${club.id}-${kind}-${date}`, date, kind, status: "Open" };
+  club.supporterEvents = [...events.slice(-99), event];
+  const detail = SUPPORTER_EVENT_DETAILS[kind];
+  career.news.unshift({ id: event.id, date, headline: detail.title, body: `${club.name}: ${detail.brief}`, type: "club" });
+}
+
+export function respondToSupporterEvent(career: Career, clubId: string, eventId: string, response: SupporterResponse) {
+  if (!["listen", "commit", "decline"].includes(response)) return career;
+  const club = getClub(career, clubId);
+  const event = club?.supporterEvents?.find(item => item.id === eventId && item.status === "Open");
+  if (!event || (career.ownershipCareer ? !career.ownershipCareer.ownedClubIds.includes(clubId) : clubId !== career.clubId || career.unemployed)) return career;
+  const next = structuredClone(career);
+  const target = getClub(next, clubId);
+  const resolved = target.supporterEvents!.find(item => item.id === eventId)!;
+  resolved.status = "Resolved";
+  resolved.response = response;
+  const audience = event.kind === "results" ? "manager" : "ownership";
+  const groupIds: SupporterGroup["id"][] = event.kind === "ticket-prices" ? ["season-tickets", "families", "under-25s", "trust"]
+    : event.kind === "ownership" ? ["trust", "corporate"] : event.kind === "results" ? ["organised", "regulars", "casuals"] : ["regulars", "heritage", "global"];
+  changeSupporterApproval(target, audience, response === "commit" ? 3 : response === "listen" ? 1.2 : -2, groupIds);
+  target.supporterConfidence = Math.max(0, Math.min(100, target.supporterConfidence + (response === "commit" ? 2 : response === "listen" ? 0.5 : -1.5)));
+  if (response === "commit" && event.kind === "ticket-prices") target.ticketPrice = Math.min(target.ticketPrice ?? 80, Math.max(4, Math.round(getLocalStandardTicketPrice(target) * 1.1)));
+  recordSupporterSnapshot(target, getCalendarDate(next), next.season);
+  next.news.unshift({ id: `${eventId}-response`, date: getCalendarDate(next), headline: "Club responds to supporters", body: `${target.name} chose to ${response === "listen" ? "hold a listening meeting" : response === "commit" ? "commit to action" : "decline the request"}.`, type: "club" });
+  return next;
+}
+
 function changeSupporterApproval(club: Club, audience: SupporterLeadershipAudience, delta: number, groupIds?: readonly SupporterGroup["id"][]) {
   if (!Number.isFinite(delta) || delta === 0) return;
   const groups = ensureSupporterGroups(club);
@@ -1262,7 +1368,8 @@ function changeSupporterApproval(club: Club, audience: SupporterLeadershipAudien
   for (const group of groups) {
     if (groupIds && !groupIds.includes(group.id)) continue;
     const current = group[key] ?? club.supporterConfidence;
-    const adjusted = delta * supporterAudienceSensitivity(group, audience);
+    const priceSensitivity = audience === "ownership" && groupIds?.includes(group.id) ? 0.85 + group.priceSensitivity / 350 : 1;
+    const adjusted = delta * supporterAudienceSensitivity(group, audience) * priceSensitivity;
     group[key] = Math.round(Math.max(0, Math.min(100, current + adjusted)) * 10) / 10;
   }
 }
@@ -1275,17 +1382,37 @@ export function estimateMatchdayGate(club: Club, opponent?: Pick<Club, "id" | "r
     : 60;
   const loyalty = weighted("loyalty");
   const priceSensitivity = weighted("priceSensitivity");
-  const baselinePrice = getStandardTicketPrice(club.reputation);
+  const baselinePrice = getLocalStandardTicketPrice(club);
   const ticketPrice = Math.max(4, Math.min(80, club.ticketPrice ?? baselinePrice));
   const confidenceDemand = club.stadium.capacity * (0.42 + Math.max(0, Math.min(100, club.supporterConfidence)) / 190);
   const groupDemand = groups.reduce((sum, group) => sum + Math.max(0, group.followers) * group.matchdayTurnout * Math.max(0.35, group.loyalty / 75), 0);
   const opponentReputationEffect = opponent ? Math.max(-0.04, Math.min(0.065, (opponent.reputation - club.reputation) * 0.0012)) : 0;
   const rivalryEffect = opponent && club.rivals?.includes(opponent.id) ? 0.045 : 0;
   const expectedAttendance = Math.min(club.stadium.capacity, Math.max(0, confidenceDemand * 0.7 + groupDemand * 0.3) * (1 + opponentReputationEffect + rivalryEffect));
-  const priceRatio = ticketPrice / baselinePrice;
-  const priceDemandFactor = Math.max(0.55, Math.min(1.18, 1 - (priceRatio - 1) * (priceSensitivity / 100) * 0.85));
+  const priceDemandFactor = affordableTicketDemand(ticketPrice, getStandardTicketPrice(club.reputation), localTicketAffordability(club.country), priceSensitivity);
   const attendance = Math.max(0, Math.min(club.stadium.capacity, Math.round(expectedAttendance * priceDemandFactor)));
   return { attendance, ticketPrice, baselinePrice, priceSensitivity: Math.round(priceSensitivity), loyalty: Math.round(loyalty), gate: Math.round(attendance * ticketPrice) };
+}
+
+export function getMatchdayAtmosphere(home: Club, away: Club, context: { stakes?: number; recentForm?: number; awayShare?: number } = {}) {
+  const gate = estimateMatchdayGate(home, away);
+  const stadium = home.stadium;
+  const rivalry = Boolean(home.rivals?.includes(away.id) || away.rivals?.includes(home.id));
+  return calculateSupporterAtmosphere({ occupancy: gate.attendance / Math.max(1, stadium.capacity), loyalty: gate.loyalty,
+    confidence: home.supporterConfidence, standing: stadium.standing, covered: stadium.roof !== "Open sky",
+    awayShare: context.awayShare ?? (rivalry ? 0.10 : 0.055), rivalry, stakes: context.stakes ?? 0.3, recentForm: context.recentForm ?? 0 });
+}
+
+export function getFixtureAtmosphere(career: Career, home: Club, away: Club, competition?: Fixture["competition"]) {
+  const recent = career.fixtures.filter(f => f.played && f.date <= getCalendarDate(career) && f.competition !== "friendly" && (f.homeClubId === home.id || f.awayClubId === home.id))
+    .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+  const form = recent.length ? recent.reduce((sum, f) => {
+    const difference = (f.homeGoals ?? 0) - (f.awayGoals ?? 0);
+    return sum + Math.sign(f.homeClubId === home.id ? difference : -difference);
+  }, 0) / recent.length : 0;
+  const stakes = competition === "friendly" ? 0.05 : competition === "national-cup" || competition === "continental-cup" ? 0.85
+    : Math.min(0.85, 0.25 + Math.max(0, career.round / Math.max(1, leagueDefinition(home.leagueId).rounds) - 0.65) * 1.5);
+  return getMatchdayAtmosphere(home, away, { stakes, recentForm: form });
 }
 
 function advanceSupporterGenerations(club: Club, metSeasonTarget: boolean) {
@@ -1296,6 +1423,13 @@ function advanceSupporterGenerations(club: Club, metSeasonTarget: boolean) {
   const heritage = groups.find((group) => group.id === "heritage");
   const global = groups.find((group) => group.id === "global");
   const confidence = Math.max(0, Math.min(100, club.supporterConfidence));
+  for (const group of groups) {
+    if (!["season-tickets", "organised", "casuals", "corporate", "trust"].includes(group.id)) continue;
+    const approval = ((group.managerApproval ?? confidence) + (group.ownershipApproval ?? confidence)) / 2;
+    const growth = (approval - 60) / 1200 + (metSeasonTarget ? 0.012 : -0.009) + (group.id === "casuals" ? 0.003 : 0);
+    group.followers = Math.max(0, Math.round(group.followers * (1 + growth)));
+    group.averageAge = Math.min(85, group.averageAge + (group.id === "trust" ? 0.5 : 0.15));
+  }
   if (regulars && young) {
     const graduates = Math.round(young.followers * 0.07);
     young.followers = Math.max(0, young.followers - graduates);
@@ -1323,14 +1457,30 @@ function advanceSupporterGenerations(club: Club, metSeasonTarget: boolean) {
   }
 }
 
+export function getSupporterExpectation(career: Career, club: Club) {
+  const league = leagueDefinition(club.leagueId);
+  const archived = club.supporterAchievements?.length ? [] : (career.leagueHistory ?? []).filter(archive => archive.season < career.season)
+    .flatMap(archive => {
+      const row = archive.table.find(entry => entry.clubId === club.id);
+      if (!row) return [];
+      const tier = leagueDefinition(archive.leagueId).tier;
+      return [{ season: archive.season, position: row.position, clubs: archive.table.length, tier, promoted: Boolean(row.promoted), relegated: Boolean(row.relegated) }];
+    }).sort((a, b) => a.season - b.season);
+  const history = club.supporterAchievements?.length ? club.supporterAchievements : archived;
+  return { position: supporterExpectation(history, league.clubs, club.reputation, league.tier), seasons: history.length };
+}
+
 export function setHomeTicketPrice(career: Career, price: number) {
   if (!Number.isFinite(price)) return career;
   const next = normalizeCareer(career);
   const club = getClub(next);
   const previousPrice = club.ticketPrice ?? getStandardTicketPrice(club.reputation);
   club.ticketPrice = Math.max(4, Math.min(80, Math.round(price)));
-  const reference = getStandardTicketPrice(club.reputation);
-  changeSupporterApproval(club, "ownership", Math.max(-6, Math.min(4, (previousPrice - club.ticketPrice) / Math.max(1, reference) * 7)));
+  const reference = getLocalStandardTicketPrice(club);
+  changeSupporterApproval(club, "ownership", Math.max(-6, Math.min(4, (previousPrice - club.ticketPrice) / Math.max(1, reference) * 7)),
+    ["regulars", "season-tickets", "organised", "casuals", "trust", "families", "under-25s", "heritage", "global"]);
+  recordSupporterSnapshot(club, getCalendarDate(next), next.season);
+  refreshSupporterConcerns(next, club, getCalendarDate(next));
   return next;
 }
 
@@ -1345,8 +1495,9 @@ export function setMatchdayProductPrice(career: Career, id: MatchdayProductId, p
   const priceChange = (current.price - updated) / Math.max(1, current.referencePrice);
   const groupIds: SupporterGroup["id"][] = id === "programme"
     ? ["regulars", "heritage"]
-    : id === "food" ? ["families", "regulars", "under-25s"] : ["regulars", "global", "under-25s"];
+    : id === "food" ? ["families", "regulars", "under-25s", "casuals", "corporate"] : ["regulars", "global", "under-25s", "casuals"];
   changeSupporterApproval(club, "ownership", Math.max(-1.4, Math.min(1, priceChange * 3.5)), groupIds);
+  recordSupporterSnapshot(club, getCalendarDate(next), next.season);
   return next;
 }
 
@@ -2834,6 +2985,12 @@ function professionalismForPlayer(id: string, personality = personalityForPlayer
           : personality === "Reserved" ? 63
             : 54;
   return Math.max(38, Math.min(96, traitBase + stableSeed(`${id}:professionalism`) % 25 - 12));
+}
+
+export function getPlayerPersonalityTraits(player: Pick<Player, "id" | "personality" | "personalityTraits" | "professionalism" | "leadership" | "age">) {
+  const personality = player.personality ?? personalityForPlayer(player.id);
+  return player.personalityTraits ?? generatePersonalityTraits(player.id, personality,
+    player.professionalism ?? professionalismForPlayer(player.id, personality), player.leadership ?? leadershipForPlayer(player.id, player.age, personality));
 }
 
 function defaultTrainingCulture(clubId: string, reputation: number): ClubTrainingCulture {
@@ -4738,7 +4895,7 @@ export function createCareer(manager: string, chosenClubId: string): Career {
       supporterConfidence: 58 + Math.round((club.reputation - 52) / 5),
       supporterGroups: createSupporterGroups(club.short, initialCapacity, club.reputation, 58 + Math.round((club.reputation - 52) / 5)),
       supporterInitiativeSeasons: {},
-      ticketPrice: getStandardTicketPrice(club.reputation),
+      ticketPrice: getLocalStandardTicketPrice({ country: club.country ?? "England", reputation: club.reputation }),
       dna: createClubDNA(club.short, clubName, club.reputation),
       sponsor: story.sponsor,
       sponsorAnnual: Math.round(club.reputation * 14000),
@@ -4882,6 +5039,7 @@ export function createCareer(manager: string, chosenClubId: string): Career {
   for (const player of players) {
     player.personality ??= personalityForPlayer(player.id);
     player.professionalism ??= professionalismForPlayer(player.id, player.personality);
+    player.leadership ??= leadershipForPlayer(player.id, player.age, player.personality);
   }
   const selection = createStartingXI(players, club.id, "4-3-3");
   for (const team of clubs) {
@@ -5719,7 +5877,7 @@ export function normalizeCareer(career: Career): Career {
     club.region ??= seed?.region ?? "England";
     club.tacticalFamiliarity ??= 55;
     ensureSupporterGroups(club);
-    club.ticketPrice = Math.max(4, Math.min(80, club.ticketPrice ?? getStandardTicketPrice(club.reputation)));
+    club.ticketPrice = Math.max(4, Math.min(80, club.ticketPrice ?? getLocalStandardTicketPrice(club)));
     club.supporterInitiativeSeasons ??= {};
     club.aiTactics ??= createAIClubTactics(club.id, club.reputation);
     if (!AI_FORMATIONS.includes(club.aiTactics.formation)) club.aiTactics.formation = createAIClubTactics(club.id, club.reputation).formation;
@@ -6518,6 +6676,7 @@ function prepareCalendarArrival(career: Career, targetDate: string, fromDate = g
   settleTransferInstallments(next, landingDate);
   addScoutingCompletionNews(next, previousDate, landingDate);
   addRegularNewsroomUpdates(next, previousDate, landingDate);
+  recordManagedSupporterHistory(next, landingDate);
   return next;
 }
 
@@ -6529,10 +6688,12 @@ export function getBoardPressureSignals(career: Career) {
   const senior = career.players.filter((player) => player.clubId === career.clubId && player.age >= 16);
   const averageRapport = senior.reduce((sum, player) => sum + (player.managerRapport ?? 58), 0) / Math.max(1, senior.length);
   const supporterApproval = Math.min(getSupporterApproval(club, "manager"), club.supporterConfidence);
+  const fanTarget = club.supporterExpectationPosition ?? club.targetPosition;
+  const fanExpectationPressure = row.played >= 5 ? Math.min(3, Math.max(0, position - fanTarget) * 0.25) : 0;
   return {
     form: Math.min(5, (career.winlessRun ?? 0) * 0.45),
     press: Math.min(5, Math.max(0, ((career.pressPressure ?? 12) - 24) / 14)),
-    supporters: Math.min(6, Math.max(0, (55 - supporterApproval) / 7)),
+    supporters: Math.min(6, Math.max(0, (55 - supporterApproval) / 7) + fanExpectationPressure),
     players: Math.min(6, Math.max(0, (45 - averageRapport) / 6)),
     dressingRoom: Math.min(6, Math.max(0, ((club.dressingRoomTension ?? 12) - 30) / 10)),
     board: Math.min(5, Math.max(0, (50 - club.boardTrust) / 8)),
@@ -8859,6 +9020,7 @@ export function advanceCareerDays(career: Career, days = 1) {
   settleTransferInstallments(next, next.calendarDate);
   addScoutingCompletionNews(next, previousDate, next.calendarDate);
   addRegularNewsroomUpdates(next, previousDate, next.calendarDate);
+  recordManagedSupporterHistory(next, next.calendarDate);
   return next;
 }
 
@@ -9002,6 +9164,7 @@ export function advanceCareerCalendarDay(career: Career): DailyAdvanceResult {
   settleTransferInstallments(next, nextDate);
   addScoutingCompletionNews(next, currentDate, nextDate);
   addRegularNewsroomUpdates(next, currentDate, nextDate);
+  recordManagedSupporterHistory(next, nextDate);
   if (getRequiredManagerInboxActions(next).length) return { career: next, event: "inbox", advancedDays: 1, message: "Resolve new required inbox decisions before continuing." };
   const oppositionReportFiled = (next.oppositionScoutingReports ?? []).some((report) => report.completedDate === nextDate && (report.managerId === career.id || report.clubId === career.clubId));
   const event = leagueFixture && nextDate === leagueFixture.date || userCupFixture && nextDate === cupDate || userFriendlyFixture && nextDate === friendlyDate ? "matchday" : oppositionReportFiled || (next.scoutingReports ?? []).some((report) => report.availableDate === nextDate && (report.managerId === career.id || report.clubId === career.clubId)) || (next.areaScoutingAssignments ?? []).some((assignment) => assignment.status === "Complete" && assignment.availableDate === nextDate && assignment.managerId === career.id) ? "scouting" : "day";
@@ -10340,6 +10503,7 @@ export type QuickMatchInputs = {
   awayStyle: FootballStyle;
   homeSetPieceXg: number;
   awaySetPieceXg: number;
+  homeAdvantage: number;
 };
 
 /**
@@ -10356,6 +10520,7 @@ export function getQuickMatchInputs(sourceCareer: Career, homeClubId: string, aw
   const { playersByClub, playersById } = options;
   const home = getClub(career, homeClubId);
   const away = getClub(career, awayClubId);
+  const atmosphere = getFixtureAtmosphere(career, home, away, options.competition);
   const homeXI = options.startingXIsByClub?.get(home.id) ?? fixtureXI(career, home.id, playersByClub, playersById, options.competition);
   const awayXI = options.startingXIsByClub?.get(away.id) ?? fixtureXI(career, away.id, playersByClub, playersById, options.competition);
   const homeManaged = !isAIControlledClub(career, home.id);
@@ -10377,6 +10542,7 @@ export function getQuickMatchInputs(sourceCareer: Career, homeClubId: string, aw
     awayPower,
     homeStyle,
     awayStyle,
+    homeAdvantage: atmosphere.homeAdvantage,
     homeSetPieceXg: homeSetPiece.attackingXg - awaySetPiece.defendingXg,
     awaySetPieceXg: awaySetPiece.attackingXg - homeSetPiece.defendingXg,
   };
@@ -11578,7 +11744,11 @@ export function applyLiveMatchShout(career: Career, shout: LiveMatchShout, targe
     const rapport = player.managerRapport ?? 58;
     const rapportAdjustment = rapport >= 76 && (shout === "Praise" || shout === "Encourage") ? 1
       : rapport < 38 && (shout === "Show frustration" || shout === "Anger") ? -1 : 0;
-    const mood = baseMood + (personalityMood[personality][shout] ?? 0) + rapportAdjustment;
+    const traits = getPlayerPersonalityTraits(player);
+    const pressureResponse = shout === "Anger" || shout === "Show frustration" || shout === "Demand more"
+      ? Math.round((traits.pressureHandling + traits.resilience - 120) / 35) : 0;
+    const teamResponse = !targetedPlayer && shout === "Encourage" ? Math.round((traits.teamwork - 60) / 35) : 0;
+    const mood = baseMood + (personalityMood[personality][shout] ?? 0) + rapportAdjustment + pressureResponse + teamResponse;
     const relationshipChange = baseRapport + (personalityRapport[personality][shout] ?? 0);
     player.morale = Math.max(10, Math.min(100, player.morale + mood));
     player.managerRapport = Math.max(0, Math.min(100, rapport + relationshipChange));
@@ -11618,6 +11788,7 @@ export function advanceManagedMatch(career: Career, segmentMinutes = 15) {
   const duration = to - from;
   const home = getClub(next, fixture.homeClubId);
   const away = getClub(next, fixture.awayClubId);
+  const homeAdvantage = getFixtureAtmosphere(next, home, away, fixture.competition).homeAdvantage;
   const userHome = fixture.homeClubId === next.clubId;
   const plans = state.plan;
   const difference = userHome ? state.homeGoals - state.awayGoals : state.awayGoals - state.homeGoals;
@@ -12826,7 +12997,7 @@ export function advanceManagedMatch(career: Career, segmentMinutes = 15) {
         possessionClub,
         isHome ? matchupPowers.homeAttack : matchupPowers.awayAttack,
         isHome ? matchupPowers.awayDefence : matchupPowers.homeDefence,
-        isHome ? 0.18 : 0,
+        isHome ? homeAdvantage : 0,
         ball,
         { from: passageFrom, to: passageTo, kickoff },
         restart,
@@ -14310,7 +14481,7 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
       fixture.homeGoals = liveResult.homeGoals;
       fixture.awayGoals = liveResult.awayGoals;
     } else {
-      const firstHalfHomeGoals = goalsFor(homePower, awayPower, HOME_MATCH_ADVANTAGE, fixtureRandom, 45, homeSetPieceXg);
+      const firstHalfHomeGoals = goalsFor(homePower, awayPower, matchInputs.homeAdvantage, fixtureRandom, 45, homeSetPieceXg);
       const firstHalfAwayGoals = goalsFor(awayPower, homePower, 0, fixtureRandom, 45, awaySetPieceXg);
       for (const [team, opponent, opponentStyle, goalDifference] of [
         [home, away, awayStyle, firstHalfHomeGoals - firstHalfAwayGoals],
@@ -14341,7 +14512,7 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
         : getAIDirectiveEffects(away);
       const secondHalfPowers = getTwoTeamIntervalPowers(homeSecondPower, awaySecondPower, homeDirective, awayDirective);
       fixture.homeGoals = firstHalfHomeGoals
-        + goalsFor(secondHalfPowers.homeAttack, secondHalfPowers.awayDefence, HOME_MATCH_ADVANTAGE, fixtureRandom, 45, homeSetPieceXg);
+        + goalsFor(secondHalfPowers.homeAttack, secondHalfPowers.awayDefence, matchInputs.homeAdvantage, fixtureRandom, 45, homeSetPieceXg);
       fixture.awayGoals = firstHalfAwayGoals
         + goalsFor(secondHalfPowers.awayAttack, secondHalfPowers.homeDefence, 0, fixtureRandom, 45, awaySetPieceXg);
     }
@@ -14553,6 +14724,10 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
     if (userClub.dressingRoomTension >= 48) notes.push("Frustration is spreading through the dressing room; a strong response is needed to restore unity.");
     else if (leaders.matchImpact >= 0.65) notes.push("The captain's leadership and strong player connections helped the starting XI play as a unit.");
     updateManagerPromisesAfterMatch(next, outcome, userStartingXI);
+  }
+  if (userFixture) {
+    recordSupporterSnapshot(userClub, userFixture.date, next.season);
+    if (!next.ownershipCareer) refreshSupporterConcerns(next, userClub, userFixture.date);
   }
 
   const userHome = Boolean(userFixture && userFixture.homeClubId === next.clubId);
@@ -15767,6 +15942,7 @@ export function beginNextSeason(career: Career): Career {
     const leagueTable = finalTables.get(supporterClub.leagueId) ?? [];
     const position = leagueTable.findIndex((entry) => entry.clubId === supporterClub.id) + 1;
     advanceSupporterGenerations(supporterClub, position > 0 && position <= supporterClub.targetPosition);
+    recordSupporterSnapshot(supporterClub, getCalendarDate(next), finishedSeason, true);
   }
   reviewOwnershipSeason(next, finishedSeason, finalTables);
   if (managedClubId) next.matchArchive = [...(next.matchArchive ?? []), ...next.fixtures.filter((fixture) => fixture.played && (fixture.homeClubId === managedClubId || fixture.awayClubId === managedClubId)), ...(next.domesticCupFixtures ?? []).filter((fixture) => fixture.played && (fixture.homeClubId === managedClubId || fixture.awayClubId === managedClubId)), ...(next.continentalFixtures ?? []).filter((fixture) => fixture.played && (fixture.homeClubId === managedClubId || fixture.awayClubId === managedClubId))];
@@ -15856,6 +16032,20 @@ export function beginNextSeason(career: Career): Career {
       .sort((first, second) => first[0] - second[0] || first[1] - second[1] || first[2] - second[2]);
     const teamOfSeason = createLeagueTeamOfSeason(next, league.id, new Set(archivedTable.flatMap((entry) => entry.clubId ? [entry.clubId] : [])));
     next.leagueHistory.push({ season: finishedSeason, leagueId: league.id, leagueName: league.name, country: league.country, table: archivedTable, results, teamOfSeason: teamOfSeason.length === 11 ? teamOfSeason : undefined, managerAward: managerAwardByLeague.get(league.id), records: deriveLeagueSeasonRecordBook(archivedTable, results), promotedClubIds: [...promotedClubIds], relegatedClubIds: [...relegatedClubIds] });
+  }
+  const achievementsByClub = new Map<string, SupporterAchievement[]>();
+  for (const archive of next.leagueHistory) for (const row of archive.table) {
+    if (!row.clubId) continue;
+    const history = achievementsByClub.get(row.clubId) ?? [];
+    history.push({ season: archive.season, position: row.position, clubs: archive.table.length,
+      tier: leagueDefinition(archive.leagueId).tier, promoted: Boolean(row.promoted), relegated: Boolean(row.relegated) });
+    achievementsByClub.set(row.clubId, history);
+  }
+  for (const supporterClub of next.clubs) {
+    const history = achievementsByClub.get(supporterClub.id);
+    if (!history?.some(item => item.season === finishedSeason)) continue;
+    supporterClub.supporterAchievements = history.sort((a, b) => a.season - b.season);
+    supporterClub.supporterExpectationPosition = getSupporterExpectation({ ...next, season: finishedSeason + 1 }, supporterClub).position;
   }
   const retirementRandom = randomFrom(stableSeed(`${next.id}:${next.season + 1}:retirements`));
   next.internationalArchive = [...(next.internationalArchive ?? []), ...(next.internationalFixtures ?? []).filter((fixture) => fixture.played)];
@@ -16306,7 +16496,7 @@ export function beginNextSeason(career: Career): Career {
     }
   }
   if (managedClubId) club.boardTrust = Math.min(100, Math.max(0, club.boardTrust + (finalPosition <= club.targetPosition ? 9 : -5)));
-  const ticketPriceRatio = (club.ticketPrice ?? getStandardTicketPrice(club.reputation)) / getStandardTicketPrice(club.reputation);
+  const ticketPriceRatio = (club.ticketPrice ?? getLocalStandardTicketPrice(club)) / getLocalStandardTicketPrice(club);
   const affordabilityEffect = ticketPriceRatio > 1.3 ? -2 : ticketPriceRatio < 0.82 ? 1 : 0;
   if (managedClubId) {
     club.supporterConfidence = Math.min(100, Math.max(15, club.supporterConfidence + (finalPosition <= club.targetPosition ? 6 : -7) + affordabilityEffect));
@@ -17141,7 +17331,9 @@ export function negotiateTransferOffer(career: Career, playerId: string, offer: 
     + (agent.personality === "Ambitious" ? sportingFitScore * 0.12
       : agent.personality === "Commercial" ? Math.max(-4, Math.min(4, (payRatio - 1) * 8))
       : agent.personality === "Loyal" ? 2 : 0);
-  const willingness = Math.max(0, Math.min(100, Math.round(68 + payScore + roleScore + termScore + personalityScore + sportingFitScore + agentFit)));
+  const traits = getPlayerPersonalityTraits(player);
+  const traitAdjustment = personalityTransferAdjustment(traits, { sportingDifference: destinationQuality - sourceQuality, payRatio, sameClub: seller?.id === club.id });
+  const willingness = Math.max(0, Math.min(100, Math.round(68 + payScore + roleScore + termScore + personalityScore + sportingFitScore + agentFit + traitAdjustment)));
   if (payRatio < 0.8 || willingness < 60) {
     const response = structuredClone(career);
     recordAgentInteraction(response, player, mode === "pre-contract" ? "Pre-contract" : "Transfer", "Rejected");

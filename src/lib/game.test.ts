@@ -5336,7 +5336,7 @@ test("legacy saves receive a seeded supporter base and sustainable ticket price"
   }
   const restored = normalizeCareer(legacy);
   const club = getClub(restored);
-  assert.equal(club.supporterGroups?.length, 5);
+  assert.equal(club.supporterGroups?.length, 10);
   assert.equal(club.ticketPrice, getStandardTicketPrice(club.reputation));
   assert.deepEqual(club.supporterInitiativeSeasons, {});
 });

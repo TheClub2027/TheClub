@@ -42,9 +42,9 @@ export function MatchDeskCommentary({ events, minute, homeId, awayId, teamName, 
   </section>;
 }
 
-export function MatchDeskStats({ stats, stadium, attendance, capacity, competition, events, homeName, awayName }: {
+export function MatchDeskStats({ stats, stadium, attendance, capacity, competition, events, homeName, awayName, atmosphere }: {
   stats: MatchStats; stadium: string; attendance: number; capacity: number; competition: string;
-  events: MatchEvent[]; homeName: string; awayName: string;
+  events: MatchEvent[]; homeName: string; awayName: string; atmosphere?: number;
 }) {
   const metrics = [
     ["Possession", stats.home.possession, stats.away.possession, "%"],
@@ -57,7 +57,8 @@ export function MatchDeskStats({ stats, stadium, attendance, capacity, competiti
     <section className="desk-card"><span className="desk-kicker"><Flag size={14} /> Ground & Crowd</span><h3>{stadium}</h3>
       <dl className="desk-ground"><div><dt>Competition</dt><dd>{competition}</dd></div>
         <div><dt>Attendance</dt><dd>{attendance.toLocaleString("en-GB")}</dd></div>
-        <div><dt>Capacity</dt><dd>{capacity.toLocaleString("en-GB")}</dd></div></dl>
+        <div><dt>Capacity</dt><dd>{capacity.toLocaleString("en-GB")}</dd></div>
+        {atmosphere !== undefined && <div><dt>Atmosphere</dt><dd>{atmosphere}/100</dd></div>}</dl>
     </section>
     <section className="desk-card"><span className="desk-kicker"><BarChart3 size={14} /> Match data</span><h3>Live Statistics</h3>
       <div className="desk-stat-teams"><span title={homeName}>Home</span><span title={awayName}>Away</span></div>

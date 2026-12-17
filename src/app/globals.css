@@ -764,6 +764,19 @@ a { color: inherit; }
 .loan-terms small { color: #778784; font: 8px var(--mono); }
 .loan-terms strong { color: #dce7e2; font: 11px var(--mono); }
 .supporter-finance-panel { padding: 16px; margin-top: 14px; }
+.supporter-trend { margin: 12px 0; padding: 12px; border: 1px solid #34495b; border-radius: 10px; background: #101e2b; }
+.supporter-trend header, .supporter-trend-tabs, .supporter-trend-legend { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.supporter-trend header { justify-content: space-between; }
+.supporter-trend h3, .supporter-trend p { margin: 0; }
+.supporter-trend p { color: #b2c2cf; font-size: 12px; }
+.supporter-trend-tabs button { background: #1b3042; border: 1px solid #425b70; color: #e2edf5; border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+.supporter-trend-tabs button[aria-pressed="true"] { background: #f2c65d; color: #17212b; border-color: #f2c65d; }
+.supporter-trend svg { width: 100%; max-height: 210px; display: block; margin-top: 8px; }
+.supporter-trend-legend span { display: inline-flex; align-items: center; gap: 5px; color: #c5d3df; font-size: 12px; }
+.supporter-trend-legend i { width: 9px; height: 9px; border-radius: 50%; }
+.compact-theme .supporter-finance-panel { display: block; height: auto; overflow: visible; }
+.compact-theme .supporter-finance-panel > * + * { margin-top: 10px; }
+.compact-theme .supporter-finance-panel .supporter-programmes { overflow: visible; }
 .supporter-finance-heading { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
 .supporter-finance-heading > div { display: grid; gap: 5px; }
 .supporter-finance-heading .eyebrow { margin: 0; color: #adc976; font: 8px var(--mono); letter-spacing: .1em; }
@@ -18457,3 +18470,9 @@ body { background: #07111e; }
 .broadcast-ground-signage { position:absolute; inset:0; width:100%; height:100%; z-index:2; pointer-events:none; }
 .desk-layout .match-broadcast-photo-image { object-fit:contain !important; }
 .world-ground-fallback > .club-broadcast-artwork { width:100%; height:100%; }
+
+.personality-traits { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:10px 16px; margin-top:14px; }
+.personality-traits > div { display:grid; grid-template-columns:1fr auto; gap:5px; color:#d8e5ed; font-size:13px; }
+.personality-traits b { color:#f2d477; font-weight:600; }
+.personality-traits i { grid-column:1 / -1; height:5px; background:#304352; border-radius:6px; overflow:hidden; }
+.personality-traits em { display:block; height:100%; background:#77b9aa; border-radius:inherit; }
