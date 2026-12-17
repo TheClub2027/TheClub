@@ -9,8 +9,9 @@ import { CURRENCIES } from "@/lib/game-settings";
 import { applyDatabasePack, createDatabasePack, parseDatabasePack } from "@/lib/database-packs";
 import "./database-packs.css";
 import { CompetitionEditor } from "./competition-editor";
+import { ClubIdentityEditor, StaffEditor } from "./world-editor";
 
-type EditorTab = "Clubs" | "Players" | "Finances" | "Competitions";
+type EditorTab = "Clubs" | "Players" | "Finances" | "Competitions" | "Identity" | "Staff";
 const EDITOR_PLAYER_ATTRIBUTES: { key: PlayerAttributeKey; label: string }[] = [
   { key: "pace", label: "Pace" }, { key: "shooting", label: "Shooting" }, { key: "passing", label: "Passing" }, { key: "dribbling", label: "Dribbling" },
   { key: "defending", label: "Defending" }, { key: "physical", label: "Physical" }, { key: "vision", label: "Vision" }, { key: "crossing", label: "Crossing" },
@@ -104,7 +105,7 @@ export function DatabaseEditor({ career, setCareer, onBack }: {
 
   return <section className="game-tools-page">
     <header className="game-tools-heading"><span className="game-tools-icon"><Database size={20} /></span><div><p className="eyebrow">CAREER DATABASE</p><h1>Editor</h1><p>Edit club identities, player records and starting finances. Changes save with this career.</p></div><div className="game-tools-actions"><button className="button button-secondary" onClick={exportCareer}><Download size={15} /> Export database</button><button className="button button-secondary" onClick={onBack}><ArrowLeft size={15} /> Back</button></div></header>
-    <div className="editor-toolbar"><div className="filter-tabs">{(["Clubs", "Players", "Finances", "Competitions"] as EditorTab[]).map((entry) => <button key={entry} className={tab === entry ? "selected" : ""} onClick={() => setTab(entry)}>{entry}</button>)}</div><span>{career.clubs.length} clubs · {career.players.length.toLocaleString("en-GB")} player records</span></div>
+    <div className="editor-toolbar"><div className="filter-tabs">{(["Clubs", "Players", "Finances", "Competitions", "Identity", "Staff"] as EditorTab[]).map((entry) => <button key={entry} className={tab === entry ? "selected" : ""} onClick={() => setTab(entry)}>{entry}</button>)}</div><span>{career.clubs.length} clubs · {career.players.length.toLocaleString("en-GB")} player records</span></div>
     <section className="panel database-pack-panel">
       <h2>Community Database Packs</h2>
       <p>Export club and player edits or import a compatible pack into this career. Imports update matching records and can add namespaced custom players.</p>
@@ -130,10 +131,12 @@ export function DatabaseEditor({ career, setCareer, onBack }: {
         <button className="button button-primary" onClick={() => {
           const result = applyDatabasePack(career, pendingPack);
           setCareer(result.career); setPendingPack(null);
-          setPackNotice("Imported " + result.appliedClubs + " clubs and " + result.appliedPlayers + " players. " + result.skipped + " unmatched records skipped.");
+          setPackNotice("Imported " + result.appliedClubs + " clubs and " + result.appliedPlayers + " players and " + result.appliedCompetitions + " competition changes. " + result.skipped + " unmatched records skipped.");
         }}>Apply to career</button><button className="button button-secondary" onClick={() => setPendingPack(null)}>Cancel</button></div>}
       {packNotice && <p role="status">{packNotice}</p>}
     </section>
+    {tab === "Identity" && <ClubIdentityEditor key={club.id} career={career} club={club} setCareer={setCareer} />}
+    {tab === "Staff" && <StaffEditor key={club.id} career={career} club={club} setCareer={setCareer} />}
     {tab === "Competitions" && <CompetitionEditor career={career} setCareer={setCareer} />}
     {tab !== "Players" && tab !== "Competitions" && <div className="editor-club-select"><label>Selected club<select value={club.id} onChange={(event) => setClubId(event.target.value)}>{career.clubs.map((item) => <option value={item.id} key={item.id}>{getReadableClubLabel(career, item.id, item.name)} · {item.country}</option>)}</select></label><strong>{club.leagueId}</strong></div>}
     {tab === "Clubs" && <div className="editor-form-grid">

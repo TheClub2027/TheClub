@@ -39,3 +39,27 @@ test("namespaced custom players can be added to an existing club", () => {
   assert.equal(result.career.players.find(p => p.id === "pack-local-2")?.clubId, "A");
   assert.equal(career.players.length, 1);
 });
+
+test("competition changes in packs are staged and invalid leagues are skipped", () => {
+  const world = { ...career, clubs: Array.from({ length: 4 }, (_, i) => ({ ...career.clubs[0], id: `C${i}`, leagueId: "premier" })) };
+  const pack = createDatabasePack(world, world.clubs.map(c => c.id), { name: "League", creator: "Editor", description: "" });
+  pack.competitions = { premier: { name: "Northern Crown", legs: 1 }, missing: { name: "Unknown", legs: 2 } };
+  const result = applyDatabasePack(world, pack);
+  assert.equal(result.appliedCompetitions, 1);
+  assert.equal(result.skipped, 1);
+  assert.equal(result.career.pendingCompetitionRules?.premier.name, "Northern Crown");
+  assert.equal(result.career.competitionRules, undefined);
+  assert.throws(() => parseDatabasePack({ ...pack, competitions: { premier: { name: "Bad", legs: 9 } } }));
+});
+
+test("club identity fields round-trip and malformed badges are rejected", () => {
+  const pack = createDatabasePack(career, ["A"], { name: "Identity", creator: "Editor", description: "" });
+  pack.clubs[0].nickname = "The Stars";
+  pack.clubs[0].badge = { shape: "shield", emblem: "star", colors: ["#123456", "#abcdef"], foundingYear: 1901 };
+  pack.clubs[0].history = [{ year: 1901, title: "Founded", detail: "First season" }];
+  const next = applyDatabasePack(career, pack).career;
+  assert.equal(next.clubs[0].nickname, "The Stars");
+  assert.equal(next.clubs[0].foundedYear, 1901);
+  assert.equal(next.clubs[0].history?.[0].title, "Founded");
+  assert.throws(() => parseDatabasePack({ ...pack, clubs: [{ ...pack.clubs[0], badge: { ...pack.clubs[0].badge, shape: "invalid" } }] }));
+});
