@@ -68,3 +68,26 @@ export function aiManagerHiringScore(ability: number, experience: number, reputa
   return ability * .52 + reputation * .28 + Math.min(30, experience) * .4 + (styleFit ? 7 : 0)
     - Math.max(0, clubReputation - reputation - 12) * .45 - Math.min(6, previousDismissals) * 1.5;
 }
+export function reviewAIManagerContract(record: AIManagerCareer, input: {
+  season: number; boardTrust: number; position: number; target: number; clubReputation: number; roll: number;
+}): { decision: "Continue" | "Renew" | "Expire"; reason: string } {
+  const spell = record.spells.findLast(item => item.endSeason === null);
+  if (record.status !== "Employed" || !spell || spell.contractEndSeason === undefined || spell.contractEndSeason > input.season)
+    return { decision: "Continue", reason: "Contract remains active" };
+  const winRate = spell.matches ? spell.wins / spell.matches : .4;
+  const positionEffect = Math.max(-18, Math.min(18, (input.target - input.position) * 3));
+  const confidence = input.boardTrust * .55 + winRate * 25 + positionEffect + 15
+    - Math.max(0, input.clubReputation - record.reputation - 10) * .35;
+  return confidence + input.roll * 8 >= 57
+    ? { decision: "Renew", reason: "Board satisfied with results and progress" }
+    : { decision: "Expire", reason: "Board declines renewal after reviewing results and expectations" };
+}
+
+export function renewAIManagerContract(record: AIManagerCareer, season: number, wage: number): AIManagerCareer {
+  const next = structuredClone(record);
+  const spell = next.spells.findLast(item => item.endSeason === null);
+  if (next.status !== "Employed" || !spell) return record;
+  spell.contractEndSeason = season + 3;
+  spell.weeklyWage = wage;
+  return next;
+}

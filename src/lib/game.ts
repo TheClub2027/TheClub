@@ -39,7 +39,7 @@ import { deriveBackgroundPlayerRecords, HISTORICAL_REGIONAL_LEAGUES, getHistoric
 import type { HistoricalClubSeed, HistoricalPlayoffResult, PreCareerHistorySeed } from "./historical-football";
 import { deriveLeagueSeasonRecordBook } from "./league-records";
 import { mergeHallEvidence, updateClubHallOfFame, qualifiesForTribute, tributeCost, type ClubTribute, type HallCandidate, type HallOfFameEntry } from "./club-hall-of-fame";
-import { appointAIManager, endAIManagerSpell, recordAIManagerResult, recordAIManagerSeason, retireAvailableAIManager, aiManagerHiringScore, assessAIManagerApproach, type AIManagerCareer } from "./ai-manager-careers";
+import { appointAIManager, endAIManagerSpell, recordAIManagerResult, recordAIManagerSeason, retireAvailableAIManager, aiManagerHiringScore, assessAIManagerApproach, reviewAIManagerContract, renewAIManagerContract, type AIManagerCareer } from "./ai-manager-careers";
 import type { LeagueSeasonRecordBook } from "./league-records";
 import { defaultExecutiveBoxes, defaultStandDesigns, defaultStandFacades, defaultStandFrontages, defaultStandNames, defaultStandRoofs, defaultStandSeatColors } from "./stadium-designs";
 import { formatGameCurrency, readGameSettings } from "./game-settings";
@@ -8202,6 +8202,57 @@ function recordSeasonHallEvidence(career: Career, tables: Map<LeagueId, ReturnTy
     }
   }
   recordHallEvidence(career, candidates, season);
+}
+
+function reviewAIManagerContracts(career: Career, tables: Map<LeagueId, ReturnType<typeof getTable>>, finishedSeason: number) {
+  if (!career.aiManagerCareers) return;
+  const available = searchWorldStaff("", "First-Team Manager", "Available", 0, 512, career.staffChanges ?? {}).people;
+  for (const club of career.clubs) {
+    if (isManagedClub(career, club.id)) continue;
+    const outgoing = club.staff?.find(person => person.role === "First-Team Manager");
+    const record = outgoing && career.aiManagerCareers[outgoing.id];
+    if (!outgoing || !record) continue;
+    const position = [...tables.values()].map(rows => rows.findIndex(row => row.clubId === club.id) + 1).find(rank => rank > 0) ?? 0;
+    if (!position) continue;
+    const review = reviewAIManagerContract(record, { season: finishedSeason, boardTrust: club.boardTrust,
+      position, target: club.targetPosition, clubReputation: club.reputation,
+      roll: (stableSeed(club.id + ":" + finishedSeason + ":manager-contract") % 100) / 100 });
+    if (review.decision === "Continue") continue;
+    if (review.decision === "Renew") {
+      const wage = Math.round(outgoing.wage * (position <= club.targetPosition ? 1.08 : 1.02));
+      outgoing.wage = wage;
+      career.aiManagerCareers[outgoing.id] = renewAIManagerContract(record, finishedSeason, wage);
+      continue;
+    }
+    const candidates = available.filter(person => person.id !== outgoing.id && career.staffChanges?.[person.id] == null
+      && (career.aiManagerCareers?.[person.id]?.status ?? "Available") === "Available"
+      && person.ability + 18 >= club.reputation);
+    const replacement = candidates.sort((a, b) =>
+      aiManagerHiringScore(b.ability, b.experience, career.aiManagerCareers?.[b.id]?.reputation ?? b.ability, club.reputation, false, 0)
+      - aiManagerHiringScore(a.ability, a.experience, career.aiManagerCareers?.[a.id]?.reputation ?? a.ability, club.reputation, false, 0)
+      || a.id.localeCompare(b.id))[0];
+    if (!replacement) continue;
+    club.staff = (club.staff ?? []).filter(person => person.id !== outgoing.id);
+    club.staff.push({ ...replacement, clubId: club.id, clubName: club.name });
+    career.staffChanges ??= {};
+    career.staffChanges[outgoing.id] = null;
+    career.staffChanges[replacement.id] = club.id;
+    career.aiManagerCareers[outgoing.id] = endAIManagerSpell(record, finishedSeason, 0, "Contract Expired");
+    career.aiManagerCareers[replacement.id] = appointAIManager(career.aiManagerCareers[replacement.id], {
+      id: replacement.id, name: replacement.name, ability: replacement.ability, style: club.aiTactics?.style ?? "Possession",
+      clubId: club.id, clubName: club.name, season: finishedSeason + 1, round: 1, wage: replacement.wage });
+    club.aiTactics ??= createAIClubTactics(club.id, club.reputation);
+    club.aiTactics.managerPressure = 22;
+    club.aiTactics.winlessRun = 0;
+    ensureClubResponsibilities(club);
+    career.managerHistory ??= [];
+    const id = "manager-contract-change-" + finishedSeason + "-" + club.id;
+    career.managerHistory.unshift({ id, clubId: club.id, clubName: club.name, outgoingManagerId: outgoing.id,
+      outgoingManagerName: outgoing.name, incomingManagerId: replacement.id, incomingManagerName: replacement.name,
+      season: finishedSeason + 1, round: 1, reason: review.reason });
+    career.news.unshift({ id, date: "01 Jul", headline: replacement.name + " appointed at " + club.name,
+      body: outgoing.name + "'s contract expired. The board appoints " + replacement.name + " after reviewing the season.", type: "club" });
+  }
 }
 
 function recordAIManagerSeasonEvidence(career: Career, tables: Map<LeagueId, ReturnType<typeof getTable>>, season: number) {
@@ -16556,6 +16607,7 @@ export function beginNextSeason(career: Career): Career {
   const retirementRandom = randomFrom(stableSeed(`${next.id}:${next.season + 1}:retirements`));
   next.internationalArchive = [...(next.internationalArchive ?? []), ...(next.internationalFixtures ?? []).filter((fixture) => fixture.played)];
   next.season += 1;
+  reviewAIManagerContracts(next, finalTables, finishedSeason);
   next.round = 1;
   next.calendarDate = `${2026 + next.season - 1}-07-01`;
   processScheduledTransfers(next);

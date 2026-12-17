@@ -812,3 +812,9 @@ The isolated production build passes after correcting the client component impor
 - Academy searches restrict results to development-age players. Individual assessments and guardian consent remain separate steps.
 - Regional development programme assignments now sample a distinct participating group of academy players within the selected region.
 - Focused scouting and academy tests and the production build passed. Wider long-career calibration remains open.
+
+### AI Manager Contract Reviews
+
+- Season rollover now reviews expiring AI manager contracts using board confidence, league position, results and reputation.
+- Successful managers receive extensions and wage adjustments. Clubs declining renewal appoint an available suitable successor when one exists, retaining the incumbent temporarily if the market has no suitable candidate.
+- Manager histories and staff responsibilities update with appointments. Focused contract tests and TypeScript checks passed.

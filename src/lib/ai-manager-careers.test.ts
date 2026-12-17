@@ -28,3 +28,19 @@ test("approaches account for ambition, results and compensation", () => {
   assert.equal(retireAvailableAIManager(employed, 75, 5, 0).status, "Employed");
   assert.equal(retireAvailableAIManager(endAIManagerSpell(employed, 3, 1, "Dismissed"), 75, 5, 0).status, "Retired");
 });
+
+import { reviewAIManagerContract, renewAIManagerContract } from "./ai-manager-careers";
+
+test("contract reviews renew successful managers and expire poor results only when due", () => {
+  let record = appointAIManager(undefined, appointment);
+  for (let i = 0; i < 20; i++) record = recordAIManagerResult(record, "win");
+  const review = { season: 4, boardTrust: 85, position: 2, target: 4, clubReputation: 70, roll: .5 };
+  assert.equal(reviewAIManagerContract(record, { ...review, season: 3 }).decision, "Continue");
+  assert.equal(reviewAIManagerContract(record, review).decision, "Renew");
+  const renewed = renewAIManagerContract(record, 4, 1700);
+  assert.equal(renewed.spells[0].contractEndSeason, 7);
+  assert.equal(renewed.spells[0].weeklyWage, 1700);
+  assert.equal(record.spells[0].contractEndSeason, 4);
+  assert.equal(reviewAIManagerContract(record, { ...review, boardTrust: 5, position: 20 }).decision, "Expire");
+  assert.equal(reviewAIManagerContract(endAIManagerSpell(record, 4, 1, "Dismissed"), review).decision, "Continue");
+});
