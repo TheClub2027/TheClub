@@ -18476,3 +18476,14 @@ body { background: #07111e; }
 .personality-traits b { color:#f2d477; font-weight:600; }
 .personality-traits i { grid-column:1 / -1; height:5px; background:#304352; border-radius:6px; overflow:hidden; }
 .personality-traits em { display:block; height:100%; background:#77b9aa; border-radius:inherit; }
+.dressing-room-network { display:grid; gap:12px; padding:18px; border:1px solid #34495b; border-radius:12px; background:#142331; color:#e0e9ef; margin-bottom:12px; }
+.dressing-room-network h3, .dressing-room-network p { margin:0 0 5px; }
+.dressing-room-network p { color:#b5c6d2; font-size:13px; }
+.dressing-room-network details { border-top:1px solid #34495b; padding-top:9px; }
+.dressing-room-network summary { cursor:pointer; font-weight:600; color:#f0d179; }
+.dressing-room-network summary span { margin-left:8px; color:#b5c6d2; }
+.network-row { display:grid; grid-template-columns:1fr auto; gap:5px; padding:8px 0; font-size:13px; }
+.network-row i { grid-column:1 / -1; height:4px; border-radius:5px; background:#314554; overflow:hidden; }
+.network-row em { display:block; height:100%; background:#79bca9; }
+.academy-development-row { display:grid; gap:5px; padding:12px; border:1px solid #34495b; border-radius:8px; color:#d6e3ed; background:#172635; }
+.academy-development-row small { color:#b5c6d2; line-height:1.5; }

@@ -45,3 +45,32 @@ export function shouldPromoteDevelopmentPlayer(id: string, age: number, ability:
   const chance = Math.max(.08, Math.min(.95, .35 + (ability - seniorThreshold) * .08 + (potential - ability) * .008));
   return developmentSeed(id, "promotion-" + season) < chance;
 }
+
+export function academyAgeGroup(age: number, senior = false) {
+  if (senior) return "First team";
+  if (age >= 21) return "Reserves";
+  if (age >= 18) return "Under 21s";
+  if (age < 6) return "Under 6s";
+  if (age < 15) return `Under ${Math.floor(age) + 1}s`;
+  if (age === 15) return "Under 16s";
+  return "Under 18s";
+}
+
+/** Younger players are assessed on development, with no professional valuation. */
+export function academyDevelopmentAssessment(id: string, age: number, ability: number) {
+  const score = (salt: string) => Math.max(1, Math.min(100, Math.round(ability + (developmentSeed(id, salt) - .5) * 24)));
+  return { phase: age < 12 ? "Foundation" : age < 16 ? "Youth development" : "Scholarship",
+    ballSkills: score("ball-skills"), movement: score("movement"), decisions: score("decisions"), teamwork: score("teamwork") };
+}
+
+export function academyLegacyRecord(
+  clubId: string,
+  pathway: readonly { clubId?: string; age: number }[],
+  spells: readonly { clubId: string | null; squadLevel: string; appearances: number; goals: number }[],
+) {
+  if (!pathway.some(record => record.clubId === clubId && record.age < 18)) return null;
+  const senior = spells.filter(record => record.clubId === clubId && record.squadLevel === "First team");
+  const appearances = senior.reduce((sum, record) => sum + record.appearances, 0);
+  const goals = senior.reduce((sum, record) => sum + record.goals, 0);
+  return appearances ? { appearances, goals, legend: appearances >= 150 || goals >= 75 } : null;
+}

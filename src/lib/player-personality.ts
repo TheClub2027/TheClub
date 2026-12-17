@@ -28,3 +28,21 @@ export function personalityTransferAdjustment(traits: PersonalityTraits, context
   const financial = Math.max(-7, Math.min(7, (context.payRatio - 1) * (traits.financialMotivation - 45) / 3));
   return Math.round(sporting + financial + (context.sameClub ? Math.max(0, traits.loyalty - 50) * 0.12 : 0));
 }
+
+/** Training habits influence how consistently a player converts sessions into progress. */
+export function personalityTrainingFactor(id: string, personality: string, traits?: PersonalityTraits) {
+  const determination = traits?.determination ?? clamp((personality === "Fiery" ? 76 : 65) + hash(`${id}:determination`) % 35 - 17);
+  const discipline = traits?.discipline ?? clamp((personality === "Fiery" ? 48 : 67) + hash(`${id}:discipline`) % 35 - 17);
+  return 1 + (determination + discipline - 130) / 650;
+}
+
+export function relationshipAffinity(first: PersonalityTraits, second: PersonalityTraits, sharedCountry: boolean) {
+  return Math.max(-30, Math.min(30, Math.round((first.teamwork + second.teamwork + first.temperament + second.temperament
+    - first.competitiveness * 0.35 - second.competitiveness * 0.35 - 165) / 3 + (sharedCountry ? 5 : 0))));
+}
+
+export function peerMoraleInfluence(peerMorale: number, peerLeadership: number, relationshipStrength: number, type: "Friend" | "Mentor" | "Rival") {
+  const influence = Math.max(-1, Math.min(1, (peerMorale - 60) / 35))
+    * Math.max(0, Math.min(1, peerLeadership / 100)) * Math.max(0, Math.min(1, relationshipStrength / 100));
+  return type === "Rival" ? -Math.abs(influence) * 0.45 : influence * (type === "Mentor" ? 1 : 0.75);
+}

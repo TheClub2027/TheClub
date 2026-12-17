@@ -4,6 +4,10 @@ export type AgentInteraction = {
   agentId: string; playerId: string; managerId: string; clubId: string; season: number; date: string;
   kind: "Contract" | "Transfer" | "Pre-contract"; outcome: "Accepted" | "Rejected"; impact: number;
 };
+export type AgentProposal = {
+  id: string; agentId: string; playerId: string; clubId: string; date: string;
+  kind: "Transfer suggestion" | "Contract review"; status: "Pending" | "Discussed" | "Declined";
+};
 
 function hash(value: string) {
   let result = 2166136261;
@@ -28,4 +32,20 @@ export function getAgentRelationship(events: AgentInteraction[], agentId: string
   const trust = Math.max(0, Math.min(100, Math.round(50 + relevant.reduce((sum, event) =>
     sum + event.impact * Math.pow(0.8, Math.max(0, season - event.season)), 0))));
   return { trust, interactions: relevant.length, recent: relevant.slice(0, 6) };
+}
+
+/** A representative may raise an issue occasionally, based on the client's circumstances. */
+export function suggestAgentProposal(input: {
+  playerId: string; nationality: string; clubId: string; date: string; age: number;
+  ability: number; potential: number; morale: number; contractYears: number; transferListed: boolean;
+}): AgentProposal | null {
+  const agent = getPlayerAgent(input.playerId, input.nationality);
+  const roll = hash(`${input.playerId}:${input.date}:proposal`) % 1000;
+  const contractNeed = input.contractYears <= 1 && input.age >= 18;
+  const moveInterest = input.transferListed || input.morale < 48
+    || (agent.personality === "Ambitious" && input.potential - input.ability >= 8 && input.age >= 18);
+  const kind = contractNeed && roll < 55 ? "Contract review" : moveInterest && roll < 28 ? "Transfer suggestion" : null;
+  if (!kind) return null;
+  return { id: `agent-${input.clubId}-${input.playerId}-${input.date.slice(0, 7)}`, agentId: agent.id,
+    playerId: input.playerId, clubId: input.clubId, date: input.date, kind, status: "Pending" };
 }

@@ -790,3 +790,17 @@ The isolated production build passes after correcting the client component impor
 - Owner interviews now save the answers and assess alignment with the candidate's strengths. Owners can propose weekly pay and contract duration. Agreed terms determine payroll and dismissal settlements.
 - Portuguese domestic loans can use the published 5–8 September 2026 extension when three completed eligible parent-club seasons are recorded. Permanent transfers remain closed. Eligibility uses season records; exact registration months are not yet modelled.
 - Focused owner-contract and registration tests and TypeScript passed. Full career and browser acceptance remain open.
+
+### Individual Personality and Dressing-Room Development
+
+- Stable individual traits influence training progress, transfer willingness, selection frustration and live team talks.
+- Weekly managed training evolves friendships, mentoring and rivalries. Influential peers can affect morale. The dressing-room screen lists connections and their strength.
+- Important players who miss selection can leave a persistent relationship memory, with a cooldown to prevent repeated entries.
+- Representatives can raise contract reviews and transfer suggestions in the inbox. Managers can discuss or decline, with outcomes recorded in agent relationships.
+- Focused personality and agent tests and TypeScript passed. The wider simulation still needs friendship-group, coaching-relationship and long-career calibration work.
+
+### Academy Age Groups and Legacy
+
+- Registered players can be browsed by individual age groups from under six through reserves and first team.
+- Under-16 profiles use development assessments and hide professional valuations and attributes. Academy history now retains the originating club.
+- Club honours can surface homegrown legends based on recorded first-team appearances and goals. Older saves without a recorded originating club cannot reliably establish academy origin.

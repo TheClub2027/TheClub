@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { academyPotential, shouldPromoteDevelopmentPlayer, shouldReleaseDevelopmentPlayer, youthGrowthResponse, youthMentoringResponse } from "./youth-development";
+import { academyAgeGroup, academyDevelopmentAssessment, academyPotential, shouldPromoteDevelopmentPlayer, shouldReleaseDevelopmentPlayer, youthGrowthResponse, youthMentoringResponse } from "./youth-development";
 
 test("academy intake has reproducible low ceilings and rare breakthroughs", () => {
   const ceilings = Array.from({ length: 2000 }, (_, index) => academyPotential("academy-" + index, 40, 28));
@@ -9,6 +9,18 @@ test("academy intake has reproducible low ceilings and rare breakthroughs", () =
   assert.ok(ceilings.filter(value => value >= 90).length > 30);
   assert.equal(academyPotential("academy-42", 40, 28), ceilings[42]);
   assert.ok(academyPotential("academy-42", 40, 28, 4) >= ceilings[42]);
+});
+
+test("academy groups cover the full pathway and younger players receive stable development assessments", () => {
+  assert.equal(academyAgeGroup(5), "Under 6s");
+  assert.equal(academyAgeGroup(12), "Under 13s");
+  assert.equal(academyAgeGroup(15), "Under 16s");
+  assert.equal(academyAgeGroup(17), "Under 18s");
+  assert.equal(academyAgeGroup(19), "Under 21s");
+  assert.equal(academyAgeGroup(22), "Reserves");
+  assert.equal(academyAgeGroup(18, true), "First team");
+  assert.deepEqual(academyDevelopmentAssessment("young", 8, 35), academyDevelopmentAssessment("young", 8, 35));
+  assert.equal(academyDevelopmentAssessment("young", 8, 35).phase, "Foundation");
 });
 
 test("senior opportunities and release reviews depend on readiness and squad context", () => {
