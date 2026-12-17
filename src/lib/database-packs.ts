@@ -1,13 +1,18 @@
 import type { Career, Club, Player } from "./game";
 import { stageCompetitionRule, type CompetitionRules } from "./competition-rules";
-import { CLUB_BADGE_EMBLEMS, CLUB_BADGE_FIELDS, CLUB_BADGE_SHAPES } from "./game";
+import { CLUB_BADGE_EMBLEMS, CLUB_BADGE_FIELDS, CLUB_BADGE_SHAPES, setEditedPlayerAttributes, type DetailedPosition } from "./game";
+import { DETAILED_POSITION_ORDER } from "./detailed-position-order";
+import { applyPlayerPositions } from "./editor-world-records";
+import { applyClubStaffEdit } from "./editor-world-records";
+import { STAFF_ROLES, type StaffMember } from "./world-staff-database";
 
 export const DATABASE_PACK_VERSION = 1;
 type ClubEdit = Pick<Club, "id" | "name" | "shortName" | "city" | "country" | "region" | "colors" | "reputation" | "targetPosition"> & Pick<Club, "bio" | "nickname" | "badge" | "rivals" | "history">;
-type PlayerEdit = Pick<Player, "id" | "name" | "age" | "position" | "overall" | "potential" | "wage" | "contractYears"> & { clubId?: string | null; nationality?: string; attributes?: Player["attributes"] };
+type PlayerEdit = Pick<Player, "id" | "name" | "age" | "position" | "overall" | "potential" | "wage" | "contractYears"> & { clubId?: string | null; nationality?: string; attributes?: Player["attributes"]; positions?: DetailedPosition[] };
 export type DatabasePack = {
   format: "the-club-database-pack"; version: 1; name: string; creator: string; description: string;
   clubs: ClubEdit[]; players: PlayerEdit[]; competitions?: CompetitionRules;
+  staff?: { clubId: string; member: Pick<StaffMember, "id" | "name" | "age" | "ability" | "wage" | "role" | "attributes"> }[];
 };
 
 export function createDatabasePack(career: Career, clubIds: string[], metadata: { name: string; creator: string; description: string }): DatabasePack {
@@ -16,10 +21,11 @@ export function createDatabasePack(career: Career, clubIds: string[], metadata: 
     .filter(([leagueId]) => career.clubs.some(c => c.leagueId === leagueId) && career.clubs.filter(c => c.leagueId === leagueId).every(c => ids.has(c.id))));
   return {
     format: "the-club-database-pack", version: 1, ...metadata, ...(Object.keys(competitions).length ? { competitions } : {}),
+    staff: career.clubs.filter(c => ids.has(c.id)).flatMap(c => [...(c.staff ?? []), ...(c.board ?? [])].map(({ id, name, age, ability, wage, role, attributes }) => ({ clubId: c.id, member: { id, name, age, ability, wage, role, attributes } }))),
     clubs: career.clubs.filter(c => ids.has(c.id)).map(({ id, name, shortName, city, country, region, colors, reputation, targetPosition, bio, nickname, badge, rivals, history }) =>
       ({ id, name, shortName, city, country, region, colors: [...colors] as [string, string], reputation, targetPosition, bio, nickname, badge, rivals, history })),
-    players: career.players.filter(p => p.clubId && ids.has(p.clubId)).map(({ id, name, age, position, overall, potential, wage, contractYears, clubId, nationality, attributes }) =>
-      ({ id, name, age, position, overall, potential, wage, contractYears, clubId, nationality, attributes })),
+    players: career.players.filter(p => p.clubId && ids.has(p.clubId)).map(({ id, name, age, position, overall, potential, wage, contractYears, clubId, nationality, attributes, editorPositionOrder }) =>
+      ({ id, name, age, position, overall, potential, wage, contractYears, clubId, nationality, attributes, positions: editorPositionOrder })),
   };
 }
 
@@ -36,6 +42,20 @@ export function parseDatabasePack(input: unknown): DatabasePack {
       if (!/^[a-zA-Z0-9_-]{1,100}$/.test(id) || !rule || typeof rule !== "object" || Array.isArray(rule)) throw new Error("Invalid competition record.");
       const value = rule as Record<string, unknown>;
       if (!string(value.name, 60) || (value.name as string).trim().length < 3 || (value.legs !== 1 && value.legs !== 2)) throw new Error("Invalid competition record.");
+    }
+  }
+  if (p.staff !== undefined) {
+    if (!Array.isArray(p.staff) || p.staff.length > 50000) throw new Error("Invalid staff records.");
+    const seen = new Set<string>();
+    const keys = ["coaching", "tacticalKnowledge", "manManagement", "judgingAbility", "judgingPotential", "fitness", "physiotherapy", "scouting", "negotiation", "youthDevelopment"];
+    for (const row of p.staff) {
+      const m = row?.member;
+      if (!row || !string(row.clubId, 100) || !m || !string(m.id, 100) || seen.has(m.id) || !string(m.name, 60) || !m.name.trim()
+        || !number(m.age, 18, 85) || !Number.isInteger(m.age) || !number(m.ability, 1, 99) || !Number.isInteger(m.ability)
+        || !number(m.wage, 0, 1000000) || !STAFF_ROLES.includes(m.role)
+        || (m.attributes !== undefined && (!m.attributes || typeof m.attributes !== "object" || Array.isArray(m.attributes)
+          || Object.keys(m.attributes).length !== keys.length || Object.entries(m.attributes).some(([k, v]) => !keys.includes(k) || !number(v, 1, 99) || !Number.isInteger(v))))) throw new Error("Invalid staff record.");
+      seen.add(m.id);
     }
   }
   for (const c of p.clubs) {
@@ -59,6 +79,8 @@ export function parseDatabasePack(input: unknown): DatabasePack {
       || !number(player.overall, 1, 99) || !number(player.potential, player.overall, 99) || !number(player.wage, 0, 10000000) || !number(player.contractYears, 0, 8)
       || (player.clubId !== undefined && player.clubId !== null && !string(player.clubId, 100))
       || (player.nationality !== undefined && !string(player.nationality, 48))
+      || (player.positions !== undefined && (!Array.isArray(player.positions) || !player.positions.length || player.positions.length > 4 || new Set(player.positions).size !== player.positions.length
+        || !player.positions.every((v: DetailedPosition) => DETAILED_POSITION_ORDER.includes(v)) || player.positions.some((v: DetailedPosition) => ["GK", "SGK"].includes(v) !== ["GK", "SGK"].includes(player.positions[0]))))
       || (player.attributes !== undefined && (!player.attributes || typeof player.attributes !== "object" || Array.isArray(player.attributes)
         || Object.entries(player.attributes).some(([k,v]) => !attributeKeys.includes(k) || !number(v, 0, 100))))) throw new Error("Invalid player record.");
   }
@@ -72,7 +94,7 @@ export function applyDatabasePack(career: Career, input: unknown) {
   let next = structuredClone(career);
   const clubs = new Map(next.clubs.map(c => [c.id, c]));
   const players = new Map(next.players.map(p => [p.id, p]));
-  let appliedClubs = 0, appliedPlayers = 0, appliedCompetitions = 0, skipped = 0;
+  let appliedClubs = 0, appliedPlayers = 0, appliedStaff = 0, appliedCompetitions = 0, skipped = 0;
   for (const [id, rule] of Object.entries(pack.competitions ?? {})) {
     try {
       next = stageCompetitionRule(next, id, rule);
@@ -87,7 +109,8 @@ export function applyDatabasePack(career: Career, input: unknown) {
       ...(rivals !== undefined ? { rivals: rivals.filter(r => r !== id && clubs.has(r)) } : {}), ...(history !== undefined ? { history } : {}) });
     appliedClubs++;
   }
-  for (const { id, name, age, position, overall, potential, wage, contractYears, clubId, nationality, attributes } of pack.players) {
+  const playerIndexes = new Map(next.players.map((p, index) => [p.id, index]));
+  for (const { id, name, age, position, overall, potential, wage, contractYears, clubId, nationality, attributes, positions } of pack.players) {
     let player = players.get(id);
     if (!player) {
       // New identities must be namespaced to the pack and reference an existing club.
@@ -97,10 +120,17 @@ export function applyDatabasePack(career: Career, input: unknown) {
         ...(nationality !== undefined ? { nationality } : {}), ...(attributes !== undefined ? { attributes } : {}) };
       next.players.push(player);
       players.set(id, player);
+      playerIndexes.set(id, next.players.length - 1);
     }
     Object.assign(player, { name, age, position, overall, potential, wage, contractYears, nameLocaleVersion: 1,
-      ...(nationality !== undefined ? { nationality } : {}), ...(attributes !== undefined ? { attributes } : {}) });
+      ...(nationality !== undefined ? { nationality } : {}) });
+    if (attributes) setEditedPlayerAttributes(player, attributes);
+    if (positions?.length) applyPlayerPositions(next, id, positions[0], positions.slice(1), playerIndexes.get(id));
     appliedPlayers++;
   }
-  return { career: next, appliedClubs, appliedPlayers, appliedCompetitions, skipped };
+  for (const { clubId, member } of pack.staff ?? []) {
+    const { id, ...edit } = member;
+    try { applyClubStaffEdit(next, clubId, id, edit); appliedStaff++; } catch { skipped++; }
+  }
+  return { career: next, appliedClubs, appliedPlayers, appliedStaff, appliedCompetitions, skipped };
 }

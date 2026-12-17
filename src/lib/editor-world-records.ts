@@ -1,7 +1,28 @@
-import type { Career, Club, ClubBadge } from "./game";
+import type { Career, Club, ClubBadge, DetailedPosition, Player, Position } from "./game";
+import { DETAILED_POSITION_ORDER } from "./detailed-position-order";
 import { CLUB_BADGE_EMBLEMS, CLUB_BADGE_FIELDS, CLUB_BADGE_SHAPES } from "./game";
 import type { StaffMember } from "./world-staff-database";
 import { STAFF_ROLES } from "./world-staff-database";
+
+export function editPlayerPositions(career: Career, playerId: string, primary: DetailedPosition, secondary: DetailedPosition[]): Career {
+  const next = { ...career, players: career.players.slice() };
+  applyPlayerPositions(next, playerId, primary, secondary);
+  return next;
+}
+
+export function applyPlayerPositions(career: Career, playerId: string, primary: DetailedPosition, secondary: DetailedPosition[], knownIndex?: number): void {
+  const index = knownIndex ?? career.players.findIndex(p => p.id === playerId);
+  if (index < 0 || !DETAILED_POSITION_ORDER.includes(primary) || secondary.some(p => !DETAILED_POSITION_ORDER.includes(p))) throw new Error("Invalid player positions.");
+  const positions = [...new Set([primary, ...secondary])];
+  if (positions.length > 4 || positions.some(p => (p === "GK" || p === "SGK") !== (primary === "GK" || primary === "SGK"))) throw new Error("Choose up to four compatible positions.");
+  const group = (p: DetailedPosition): Position => ["GK", "SGK"].includes(p) ? "GK" : ["DL", "DC", "DR", "WCB"].includes(p) ? "DEF" : ["CDM", "CM", "CAM", "CAP"].includes(p) ? "MID" : "FWD";
+  const fit: NonNullable<Player["detailedPositionProficiency"]> = {};
+  positions.forEach((p, i) => { fit[p] = [100, 85, 75, 65][i]; });
+  const broad = [...new Set(positions.map(group))];
+  const player = career.players[index];
+  career.players[index] = { ...player, position: group(primary), preferredPositions: broad, detailedPositionProficiency: fit, editorPositionOrder: positions,
+    positionProficiency: Object.fromEntries(broad.map((p, i) => [p, i === 0 ? 100 : 75])) };
+}
 
 export type ClubIdentityEdit = { nickname: string; badge: ClubBadge; rivals: string[]; history: NonNullable<Club["history"]> };
 
@@ -25,12 +46,19 @@ export function editClubIdentity(career: Career, clubId: string, edit: ClubIdent
 }
 
 export function editClubStaff(career: Career, clubId: string, staffId: string, edit: Pick<StaffMember, "name" | "age" | "ability" | "wage" | "role" | "attributes">): Career {
+  const next = structuredClone(career);
+  applyClubStaffEdit(next, clubId, staffId, edit);
+  return next;
+}
+
+/** Update a record in an already cloned career. */
+export function applyClubStaffEdit(next: Career, clubId: string, staffId: string, edit: Pick<StaffMember, "name" | "age" | "ability" | "wage" | "role" | "attributes">): void {
+  const career = next;
   const original = career.clubs.find(c => c.id === clubId);
   if (!original || ![...(original.staff ?? []), ...(original.board ?? [])].some(s => s.id === staffId)) throw new Error("Staff member not found.");
   if (!edit.name.trim() || edit.name.length > 60 || !Number.isInteger(edit.age) || edit.age < 18 || edit.age > 85
     || !Number.isInteger(edit.ability) || edit.ability < 1 || edit.ability > 99 || !Number.isFinite(edit.wage) || edit.wage < 0 || edit.wage > 1000000
     || !STAFF_ROLES.includes(edit.role) || (edit.attributes && Object.values(edit.attributes).some(v => !Number.isInteger(v) || v < 1 || v > 99))) throw new Error("Check the staff details and ratings.");
-  const next = structuredClone(career);
   const club = next.clubs.find(c => c.id === clubId)!;
   const member = [...(club.staff ?? []), ...(club.board ?? [])].find(s => s.id === staffId)!;
   if (edit.role === "First-Team Manager" && [...(club.staff ?? []), ...(club.board ?? [])].some(s => s.id !== staffId && s.role === edit.role)) throw new Error("This club already has a first-team manager.");
@@ -41,5 +69,4 @@ export function editClubStaff(career: Career, clubId: string, staffId: string, e
   (boardRole ? club.board : club.staff).push(member);
   const manager = next.aiManagerCareers?.[staffId];
   if (manager) { manager.name = member.name; manager.reputation = member.ability; }
-  return next;
 }

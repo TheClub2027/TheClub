@@ -9,13 +9,14 @@ import { CURRENCIES } from "@/lib/game-settings";
 import { applyDatabasePack, createDatabasePack, parseDatabasePack } from "@/lib/database-packs";
 import "./database-packs.css";
 import { CompetitionEditor } from "./competition-editor";
-import { ClubIdentityEditor, StaffEditor } from "./world-editor";
+import { ClubIdentityEditor, StaffEditor, PlayerPositionEditor } from "./world-editor";
 
 type EditorTab = "Clubs" | "Players" | "Finances" | "Competitions" | "Identity" | "Staff";
 const EDITOR_PLAYER_ATTRIBUTES: { key: PlayerAttributeKey; label: string }[] = [
   { key: "pace", label: "Pace" }, { key: "shooting", label: "Shooting" }, { key: "passing", label: "Passing" }, { key: "dribbling", label: "Dribbling" },
   { key: "defending", label: "Defending" }, { key: "physical", label: "Physical" }, { key: "vision", label: "Vision" }, { key: "crossing", label: "Crossing" },
   { key: "finishing", label: "Finishing" }, { key: "tackling", label: "Tackling" }, { key: "strength", label: "Strength" }, { key: "stamina", label: "Stamina" },
+  { key: "kicking", label: "Kicking" }, { key: "jumping", label: "Jumping" }, { key: "commandOfArea", label: "Command of area" }, { key: "shotStopping", label: "Shot stopping" }, { key: "reflexes", label: "Reflexes" }, { key: "communication", label: "Communication" },
   { key: "reactions", label: "Reactions" }, { key: "handling", label: "Handling" }, { key: "positioning", label: "Positioning" }, { key: "composure", label: "Composure" },
 ];
 
@@ -108,7 +109,7 @@ export function DatabaseEditor({ career, setCareer, onBack }: {
     <div className="editor-toolbar"><div className="filter-tabs">{(["Clubs", "Players", "Finances", "Competitions", "Identity", "Staff"] as EditorTab[]).map((entry) => <button key={entry} className={tab === entry ? "selected" : ""} onClick={() => setTab(entry)}>{entry}</button>)}</div><span>{career.clubs.length} clubs · {career.players.length.toLocaleString("en-GB")} player records</span></div>
     <section className="panel database-pack-panel">
       <h2>Community Database Packs</h2>
-      <p>Export club and player edits or import a compatible pack into this career. Imports update matching records and can add namespaced custom players.</p>
+      <p>Export club, player, staff and league edits or import a compatible pack into this career. Imports update matching records and can add namespaced custom players.</p>
       <div className="editor-form-grid">
         <label>Pack name<input maxLength={100} value={packName} onChange={e => setPackName(e.target.value)} /></label>
         <label>Creator<input maxLength={100} value={packCreator} onChange={e => setPackCreator(e.target.value)} /></label>
@@ -131,7 +132,7 @@ export function DatabaseEditor({ career, setCareer, onBack }: {
         <button className="button button-primary" onClick={() => {
           const result = applyDatabasePack(career, pendingPack);
           setCareer(result.career); setPendingPack(null);
-          setPackNotice("Imported " + result.appliedClubs + " clubs and " + result.appliedPlayers + " players and " + result.appliedCompetitions + " competition changes. " + result.skipped + " unmatched records skipped.");
+          setPackNotice("Imported " + result.appliedClubs + " clubs and " + result.appliedPlayers + " players, " + result.appliedStaff + " staff and " + result.appliedCompetitions + " competition changes. " + result.skipped + " unmatched records skipped.");
         }}>Apply to career</button><button className="button button-secondary" onClick={() => setPendingPack(null)}>Cancel</button></div>}
       {packNotice && <p role="status">{packNotice}</p>}
     </section>
@@ -157,14 +158,15 @@ export function DatabaseEditor({ career, setCareer, onBack }: {
       <label>Player name<input value={player.name} maxLength={48} onChange={(event) => updatePlayer({ name: event.target.value, nameLocaleVersion: 1 })} /></label>
       <label>Age<input type="number" min="5" max="50" value={player.age} onChange={(event) => updatePlayer({ age: Math.max(5, Math.min(50, Number(event.target.value))) })} /></label>
       <label>Nationality<input value={player.nationality ?? "English"} maxLength={48} onChange={(event) => updatePlayer({ nationality: event.target.value, nameLocaleVersion: 1 })} /></label>
-      <label>Position<select value={player.position} onChange={(event) => updatePlayer({ position: event.target.value as Position })}>{["GK", "DEF", "MID", "FWD"].map((position) => <option key={position}>{position}</option>)}</select></label>
+      <label>Position<select value={player.position} onChange={(event) => updatePlayer({ position: event.target.value as Position, editorPositionOrder: undefined, detailedPositionProficiency: undefined, preferredPositions: undefined, positionProficiency: undefined })}>{["GK", "DEF", "MID", "FWD"].map((position) => <option key={position}>{position}</option>)}</select></label>
       <label>Ability<input type="number" min="1" max="99" value={player.overall} onChange={(event) => updatePlayer({ overall: Math.max(1, Math.min(99, Number(event.target.value))) })} /></label>
       <label>Potential<input type="number" min={player.overall} max="99" value={Math.max(player.overall, player.potential)} onChange={(event) => updatePlayer({ potential: Math.max(player.overall, Math.min(99, Number(event.target.value))) })} /></label>
       <label>Wage / week<input type="number" min="0" value={player.wage} onChange={(event) => updatePlayer({ wage: Math.max(0, Number(event.target.value)) })} /></label>
       <label>Contract years<input type="number" min="0" max="8" value={player.contractYears} onChange={(event) => updatePlayer({ contractYears: Math.max(0, Math.min(8, Number(event.target.value))) })} /></label>
+      <PlayerPositionEditor key={player.id} career={career} player={player} setCareer={setCareer} />
       <details className="editor-attribute-details">
-        <summary><strong>Player attributes</strong><span>16 ratings · 0–100</span></summary>
-        <div className="editor-attribute-grid">{EDITOR_PLAYER_ATTRIBUTES.map(({ key, label }) => <label key={key}><span><strong>{label}</strong><b>{player.attributes?.[key] ?? 50}</b></span><input type="range" min="0" max="100" step="1" aria-label={`${label} attribute`} value={player.attributes?.[key] ?? 50} onChange={(event) => setCareer(editPlayerAttribute(career, player.id, key, Number(event.target.value)))} /></label>)}</div>
+        <summary><strong>Player attributes</strong><span>22 ratings · 0–99</span></summary>
+        <div className="editor-attribute-grid">{EDITOR_PLAYER_ATTRIBUTES.map(({ key, label }) => <label key={key}><span><strong>{label}</strong><b>{player.attributes?.[key] ?? 50}</b></span><input type="range" min="0" max="99" step="1" aria-label={`${label} attribute`} value={player.attributes?.[key] ?? 50} onChange={(event) => setCareer(editPlayerAttribute(career, player.id, key, Number(event.target.value)))} /></label>)}</div>
       </details>
       <div className="editor-player-note">ID {player.id} · face identity stays tied to this player record.</div>
     </div>}</div>}

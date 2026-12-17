@@ -63,3 +63,15 @@ test("club identity fields round-trip and malformed badges are rejected", () => 
   assert.equal(next.clubs[0].history?.[0].title, "Founded");
   assert.throws(() => parseDatabasePack({ ...pack, clubs: [{ ...pack.clubs[0], badge: { ...pack.clubs[0].badge, shape: "invalid" } }] }));
 });
+
+test("staff edits in a pack preserve employment and reject invalid ratings", () => {
+  const world = structuredClone(career);
+  world.clubs[0].staff = [{ id: "staff-1", name: "Alex", role: "Assistant Manager", age: 40, ability: 65, wage: 500, nationality: "English", region: "North", experience: 10, focus: "Coaching", clubId: "A", clubName: "Amber Town" }];
+  const pack = createDatabasePack(world, ["A"], { name: "Staff", creator: "Editor", description: "" });
+  pack.staff![0].member.name = "Morgan";
+  const result = applyDatabasePack(world, pack);
+  assert.equal(result.appliedStaff, 1);
+  assert.equal(result.career.clubs[0].staff?.[0].name, "Morgan");
+  assert.equal(result.career.clubs[0].staff?.[0].clubId, "A");
+  assert.throws(() => parseDatabasePack({ ...pack, staff: [{ ...pack.staff![0], member: { ...pack.staff![0].member, ability: 100 } }] }));
+});

@@ -1,9 +1,23 @@
 "use client";
 
 import { useState } from "react";
-import { CLUB_BADGE_EMBLEMS, CLUB_BADGE_FIELDS, CLUB_BADGE_SHAPES, getClubBadgeDesign, type Career, type Club, type ClubBadge } from "@/lib/game";
+import { CLUB_BADGE_EMBLEMS, CLUB_BADGE_FIELDS, CLUB_BADGE_SHAPES, getClubBadgeDesign, getPlayerDetailedPositions, type Career, type Club, type ClubBadge, type DetailedPosition, type Player } from "@/lib/game";
+import { DETAILED_POSITION_ORDER } from "@/lib/detailed-position-order";
 import { STAFF_ROLES, type StaffMember } from "@/lib/world-staff-database";
-import { editClubIdentity, editClubStaff, type ClubIdentityEdit } from "@/lib/editor-world-records";
+import { editClubIdentity, editClubStaff, editPlayerPositions, type ClubIdentityEdit } from "@/lib/editor-world-records";
+
+export function PlayerPositionEditor({ career, player, setCareer }: { career: Career; player: Player; setCareer: (career: Career) => void }) {
+  const current = getPlayerDetailedPositions(player);
+  const [primary, setPrimary] = useState<DetailedPosition>(current[0]?.position ?? "CM");
+  const [secondary, setSecondary] = useState<DetailedPosition[]>(current.slice(1).map(p => p.position));
+  const [notice, setNotice] = useState("");
+  return <details className="editor-attribute-details"><summary><strong>Detailed Positions</strong><span>Preferred and competent roles</span></summary>
+    <div className="editor-form-grid"><label>Preferred position<select value={primary} onChange={e => setPrimary(e.target.value as DetailedPosition)}>{DETAILED_POSITION_ORDER.map(p => <option key={p}>{p}</option>)}</select></label>
+      {[0, 1, 2].map(index => <label key={index}>Competent position {index + 1}<select value={secondary[index] ?? ""} onChange={e => { const next = [...secondary]; next[index] = e.target.value as DetailedPosition; setSecondary(next); }}><option value="">None</option>{DETAILED_POSITION_ORDER.filter(p => p !== primary).map(p => <option key={p}>{p}</option>)}</select></label>)}
+    </div><button className="button button-primary" onClick={() => { try { setCareer(editPlayerPositions(career, player.id, primary, secondary.filter(Boolean))); setNotice("Positions saved."); } catch (e) { setNotice(String(e)); } }}>Save positions</button>
+    {notice && <p role="status">{notice}</p>}
+  </details>;
+}
 
 export function ClubIdentityEditor({ career, club, setCareer }: { career: Career; club: Club; setCareer: (career: Career) => void }) {
   const [draft, setDraft] = useState<ClubIdentityEdit>(() => ({ nickname: club.nickname ?? "", badge: club.badge ?? getClubBadgeDesign(club.id, club.colors, club.foundedYear), rivals: club.rivals ?? [], history: club.history ?? [] }));
