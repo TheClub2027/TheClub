@@ -9653,7 +9653,7 @@ function cloneCareerForCalendarUpdate(career: Career): Career {
     })),
     finance: [...career.finance],
     news: [...career.news],
-    scoutingAssignments: career.scoutingAssignments ? [...career.scoutingAssignments] : undefined,
+    scoutingAssignments: career.scoutingAssignments?.map(assignment => ({ ...assignment })),
     scoutingReports: career.scoutingReports ? [...career.scoutingReports] : undefined,
     oppositionScoutingAssignments: career.oppositionScoutingAssignments?.map((assignment) => ({ ...assignment })),
     oppositionScoutingReports: career.oppositionScoutingReports?.map((report) => ({
@@ -18170,6 +18170,8 @@ function getSellerContext(career: Career, player: Pick<Player, "id" | "position"
   const peers = squad.filter(item => item.clubId === seller.id && item.id !== player.id && item.position === player.position && !item.retired);
   return { reputation: seller.reputation, balance: seller.balance, debt: seller.debt, targetPosition: seller.targetPosition,
     leagueTier: leagueDefinition(seller.leagueId).tier, squadDepth: peers.length,
+    marketInterest: (career.scheduledTransfers ?? []).filter(deal => deal.playerId === player.id && deal.status === "Agreed").length
+      + (career.incomingTransferOffers ?? []).filter(offer => offer.playerId === player.id && offer.status === "Pending").length,
     betterReplacements: peers.filter(item => item.overall >= player.overall - 2).length };
 }
 
@@ -19787,12 +19789,14 @@ function completeDueScoutingAssignments(career: Career, throughDate: string) {
     pending.splice(index, 1);
     if (!player || (career.scoutingReports ?? []).some((report) => report.id === assignment.id)) continue;
     career.scoutingReports ??= [];
+    const seller = player.clubId ? career.clubs.find(club => club.id === player.clubId) : undefined;
+    const valuation = seller ? estimateTransferValue(player, getSellerContext(career, player, seller)) : player.value;
     career.scoutingReports.push({
       id: assignment.id,
       playerId: player.id,
       managerId: assignment.managerId,
       clubId: assignment.clubId,
-      ...estimateScoutingReport({ playerId: player.id, clubId: assignment.clubId, scoutId: assignment.scoutId, assignment: assignment.reportNumber ?? 1, ability: player.overall, potential: player.potential, value: player.value, scoutQuality: assignment.scoutQuality ?? 60, detail: assignment.detail, age: player.age, position: player.position, attributes: player.attributes, personality: "personality" in player ? player.personality : undefined, injuryWeeks: "injuryWeeksRemaining" in player ? player.injuryWeeksRemaining : undefined }),
+      ...estimateScoutingReport({ playerId: player.id, clubId: assignment.clubId, scoutId: assignment.scoutId, assignment: assignment.reportNumber ?? 1, ability: player.overall, potential: player.potential, value: valuation, scoutQuality: assignment.scoutQuality ?? 60, detail: assignment.detail, age: player.age, position: player.position, attributes: player.attributes, personality: "personality" in player ? player.personality : undefined, injuryWeeks: "injuryWeeksRemaining" in player ? player.injuryWeeksRemaining : undefined }),
       season: assignment.season,
       round: assignment.round,
       availableDate: assignment.availableDate,

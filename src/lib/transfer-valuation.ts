@@ -7,6 +7,7 @@ type ValuationPlayer = {
 export type SellerContext = {
   reputation: number; balance: number; debt: number; targetPosition: number;
   squadDepth: number; betterReplacements: number; leagueTier: number;
+  marketInterest?: number;
 };
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
@@ -24,7 +25,8 @@ export function estimateTransferValue(player: ValuationPlayer, context?: SellerC
   const inactivity = stats && minutes < 360 ? .04 * clamp((360 - minutes) / 360, 0, 1) : 0;
   const injury = clamp((player.injuryWeeksRemaining ?? 0) * .009, 0, .16);
   const contract = player.contractYears <= 0 ? -.16 : player.contractYears === 1 ? -.12 : player.contractYears === 2 ? -.035 : .025;
-  const market = context ? clamp((context.reputation - 60) * .002 + (3 - context.leagueTier) * .012, -.09, .12) : 0;
+  const market = context ? clamp((context.reputation - 60) * .002 + (3 - context.leagueTier) * .012
+    + Math.min(.06, Math.max(0, context.marketInterest ?? 0) * .015), -.09, .16) : 0;
   return rounded(player.value * (1 + form - inactivity - injury + contract + market));
 }
 
