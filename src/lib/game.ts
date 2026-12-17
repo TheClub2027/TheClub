@@ -1,3 +1,4 @@
+import { competitionDefinition, activateCompetitionRules, type CompetitionRules } from "./competition-rules";
 import { evaluateMediaReply, replyToneForAnswer, type MediaReplyTone } from "./media-replies";
 import { minorityStakePrice, validMinorityPercent, minorityDividend } from "./minority-stakes";
 import { assessOwnershipSuitability, type OwnershipSuitabilityCheck } from "./ownership-suitability";
@@ -2595,6 +2596,8 @@ export type StaffCareerRequest = {
 };
 
 export type Career = {
+  competitionRules?: CompetitionRules;
+  pendingCompetitionRules?: CompetitionRules;
   matchBench?: string[];
   squadNumbers?: Record<string, number>;
   confirmedSquadNumbersSeason?: number;
@@ -3286,7 +3289,7 @@ function createPlayer(id: string, clubId: string, position: Position, base: numb
   return addPlayerProfile(player);
 }
 
-export function generateFixtures(season: number, clubIds = CLUB_SEEDS.map((club) => club.short), leagueId?: LeagueId): Fixture[] {
+export function generateFixtures(season: number, clubIds = CLUB_SEEDS.map((club) => club.short), leagueId?: LeagueId, scheduledRoundOverride?: number): Fixture[] {
   if (clubIds.length < 2 || clubIds.length % 2 !== 0) throw new Error("A league needs an even number of at least two clubs.");
   const rotation = [...clubIds];
   const rounds: { home: string; away: string }[][] = [];
@@ -3302,9 +3305,9 @@ export function generateFixtures(season: number, clubIds = CLUB_SEEDS.map((club)
     rotation.splice(1, 0, rotation.pop()!);
   }
   const fixtureList: Fixture[] = [];
-  const scheduledRounds = leagueId ? leagueDefinition(leagueId).rounds : rounds.length * 2;
+  const scheduledRounds = scheduledRoundOverride ?? (leagueId ? leagueDefinition(leagueId).rounds : rounds.length * 2);
   for (let round = 0; round < scheduledRounds; round += 1) {
-    const returnLeg = Math.floor(round / rounds.length) % 2 === 1;
+    const returnLeg = scheduledRoundOverride === rounds.length ? season % 2 === 0 : Math.floor(round / rounds.length) % 2 === 1;
     const games = rounds[round % rounds.length];
     for (const [index, game] of games.entries()) {
       const date = new Date(Date.UTC(2026 + season - 1, 7, 8 + round * 7));
@@ -3325,20 +3328,20 @@ export function generateFixtures(season: number, clubIds = CLUB_SEEDS.map((club)
   return fixtureList;
 }
 
-export function generateEnglishFixtures(season: number, clubs: Pick<Club, "id" | "leagueId">[]): Fixture[] {
+export function generateEnglishFixtures(season: number, clubs: Pick<Club, "id" | "leagueId">[], rules?: CompetitionRules): Fixture[] {
   return [...ENGLISH_LEAGUES, ...ENGLISH_REGIONAL_FEEDERS].flatMap((league) => {
     const clubIds = clubs.filter((club) => club.leagueId === league.id).map((club) => club.id);
     if (clubIds.length < 2 || clubIds.length % 2 !== 0) return [];
-    return generateFixtures(season, clubIds, league.id);
+    return generateFixtures(season, clubIds, league.id, rules?.[league.id] ? competitionDefinition({ clubs, competitionRules: rules }, league.id).rounds : undefined);
   });
 }
 
-export function generateCareerFixtures(season: number, clubs: Pick<Club, "id" | "leagueId">[]): Fixture[] {
-  const fixtures = generateEnglishFixtures(season, clubs);
+export function generateCareerFixtures(season: number, clubs: Pick<Club, "id" | "leagueId">[], rules?: CompetitionRules): Fixture[] {
+  const fixtures = generateEnglishFixtures(season, clubs, rules);
   const activeWorldLeagues = [...new Set(clubs.map((club) => club.leagueId).filter((id) => WORLD_LEAGUES.some((league) => league.id === id)))];
   for (const leagueId of activeWorldLeagues) {
     const clubIds = clubs.filter((club) => club.leagueId === leagueId).map((club) => club.id);
-    fixtures.push(...generateFixtures(season, clubIds, leagueId));
+    fixtures.push(...generateFixtures(season, clubIds, leagueId, rules?.[leagueId] ? competitionDefinition({ clubs, competitionRules: rules }, leagueId).rounds : undefined));
   }
   return fixtures;
 }
@@ -6493,17 +6496,16 @@ export function branchCareerTimeline(career: Career, requestedName: string): Car
 }
 
 export function getCurrentLeague(career: Career) {
-  return leagueDefinition(getClub(career).leagueId);
+  return competitionDefinition(career, getClub(career).leagueId);
 }
 
-export function getSeasonWeekCount(career?: Pick<Career, "clubs">) {
-  const activeWorldLeagues = career
-    ? WORLD_LEAGUES.filter((league) => career.clubs.some((club) => club.leagueId === league.id)).map((league) => league.rounds)
-    : [];
-  return Math.max(...ENGLISH_LEAGUES.map((league) => league.rounds), ...activeWorldLeagues);
+export function getSeasonWeekCount(career?: { clubs: { leagueId: string }[]; competitionRules?: CompetitionRules }) {
+  if (!career) return Math.max(...ENGLISH_LEAGUES.map((league) => league.rounds));
+  const activeIds = new Set(career.clubs.map((club) => club.leagueId));
+  return Math.max(0, ...[...activeIds].map((id) => competitionDefinition(career, id).rounds));
 }
 
-export function isSeasonComplete(career: Pick<Career, "round" | "clubs">) {
+export function isSeasonComplete(career: Pick<Career, "round" | "clubs" | "competitionRules">) {
   return career.round > getSeasonWeekCount(career);
 }
 
@@ -17332,7 +17334,8 @@ export function beginNextSeason(career: Career): Career {
   const retirementAndCoachingNotices = next.news.filter((item) => item.id === "retirements-s" + next.season + "-" + next.clubId || item.headline.includes("begins a coaching career"));
   if (managedClubId) settleSeasonPromises(next, finishedSeason, finalPosition);
   reviewClubProject(next, finalPosition, finishedSeason);
-  next.fixtures = generateCareerFixtures(next.season, next.clubs);
+  Object.assign(next, activateCompetitionRules(next));
+  next.fixtures = generateCareerFixtures(next.season, next.clubs, next.competitionRules);
   const domesticCup = createDomesticCupSeason(next.season, next.clubs, getClub(next).country);
   next.domesticCup = domesticCup.cup;
   next.domesticCupFixtures = domesticCup.fixtures;
@@ -20513,7 +20516,7 @@ function prepareCareerForInternationalAppointment(career: Career, clubId: string
 
   const countryClubs = next.clubs.filter((club) => club.country === country);
   const today = getCalendarDate(next);
-  const fixtures = generateCareerFixtures(next.season, countryClubs)
+  const fixtures = generateCareerFixtures(next.season, countryClubs, next.competitionRules)
     .filter((fixture) => fixture.round >= next.round && fixture.date >= today);
   if (fixtures.length) {
     const firstFixtureDate = fixtures.reduce((earliest, fixture) => fixture.date < earliest ? fixture.date : earliest, fixtures[0].date);
