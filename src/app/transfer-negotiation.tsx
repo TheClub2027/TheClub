@@ -28,6 +28,9 @@ export default function TransferNegotiation({ career, playerId, initialMode = "t
   const [agentFee, setAgentFee] = useState(() => String(demand?.agentFee ?? 0));
   const [upfrontPercent, setUpfrontPercent] = useState("100");
   const [installments, setInstallments] = useState("0");
+  const [sellOnPercent, setSellOnPercent] = useState("0");
+  const [milestoneFee, setMilestoneFee] = useState("0");
+  const [milestoneAppearances, setMilestoneAppearances] = useState("20");
   const [feedback, setFeedback] = useState("");
   const [rejected, setRejected] = useState(false);
   const feeValue = Number(fee);
@@ -81,6 +84,9 @@ export default function TransferNegotiation({ career, playerId, initialMode = "t
       agentFee: Number(agentFee),
       upfrontPercent: Number(upfrontPercent),
       installments: Number(installments),
+      sellOnPercent: preContract || !player?.clubId ? 0 : Number(sellOnPercent),
+      milestoneFee: preContract || !player?.clubId ? 0 : Number(milestoneFee),
+      milestoneAppearances: preContract || !player?.clubId ? 0 : Number(milestoneAppearances),
     };
     const result = negotiateTransferOffer(career, playerId, offer, preContract ? "pre-contract" : "transfer");
     if (result.career !== career) setCareer(result.career);
@@ -99,6 +105,11 @@ export default function TransferNegotiation({ career, playerId, initialMode = "t
       setSquadRole(result.counterOffer.squadRole);
       setSigningBonus(String(result.counterOffer.signingBonus));
       setAgentFee(String(result.counterOffer.agentFee ?? demand.agentFee ?? 0));
+      setUpfrontPercent(String(result.counterOffer.upfrontPercent ?? 100));
+      setInstallments(String(result.counterOffer.installments ?? 0));
+      setSellOnPercent(String(result.counterOffer.sellOnPercent ?? 0));
+      setMilestoneFee(String(result.counterOffer.milestoneFee ?? 0));
+      setMilestoneAppearances(String(result.counterOffer.milestoneAppearances || 20));
     }
   };
 
@@ -144,6 +155,10 @@ export default function TransferNegotiation({ career, playerId, initialMode = "t
           <label>Pay upfront<select value={upfrontPercent} onChange={(event) => { setUpfrontPercent(event.target.value); if (event.target.value === "100") setInstallments("0"); }} aria-label="Upfront transfer fee percentage"><option value="100">100% upfront</option><option value="75">75% upfront</option><option value="50">50% upfront</option><option value="25">25% upfront</option><option value="0">No upfront payment</option></select></label>
           <label>Monthly instalments<select value={installments} disabled={deferredValue === 0} onChange={(event) => setInstallments(event.target.value)} aria-label="Monthly transfer instalments"><option value="0">No instalments</option><option value="3">3 months</option><option value="6">6 months</option><option value="9">9 months</option><option value="12">12 months</option></select></label>
           <p>{deferredValue > 0 ? `${formatMoney(upfrontValue, true)} due now · ${formatMoney(deferredValue, true)} deferred across ${installments} monthly instalments of about ${formatMoney(Math.floor(deferredValue / Number(installments)), true)} each. The full fee uses the transfer budget.` : `${formatMoney(feeValue, true)} due on completion.`}</p>
+          <label>Next Sale Percentage<input type="number" min="0" max="50" step="1" value={sellOnPercent} onChange={event => setSellOnPercent(event.target.value)} /></label>
+          <label>Appearance Milestone<input type="number" min="1" max="200" step="1" value={milestoneAppearances} onChange={event => setMilestoneAppearances(event.target.value)} /></label>
+          <label>Milestone Fee<input type="number" min="0" max="100000000" step="1" value={milestoneFee} onChange={event => setMilestoneFee(event.target.value)} /></label>
+          <p>Conditional fees are paid when the player reaches the appearance milestone or is sold on. The selling club weighs their likelihood.</p>
         </div>}
         {deferredValue > 0 && (Number(installments) < 1 || Math.floor(deferredValue / Number(installments)) < 1) && <p className="contract-budget-warning">Choose at least one monthly instalment for the deferred fee before submitting.</p>}
         {(feeValue > club.transferBudget || upfrontValue + bonusValue > club.balance) && <p className="contract-budget-warning">This offer exceeds the club’s available transfer funds. Lower the fee or signing bonus to continue.</p>}

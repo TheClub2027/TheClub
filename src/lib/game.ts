@@ -210,7 +210,7 @@ export type PlayerContractTerms = Required<Omit<PlayerContractOffer, "weeklyWage
   signedSeason: number;
   loyaltyPaidThroughSeason: number;
 };
-export type PlayerTransferOffer = { fee: number; weeklyWage: number; years: number; squadRole: ContractSquadRole; signingBonus: number; agentFee?: number; upfrontPercent?: number; installments?: number };
+export type PlayerTransferOffer = { fee: number; weeklyWage: number; years: number; squadRole: ContractSquadRole; signingBonus: number; agentFee?: number; upfrontPercent?: number; installments?: number; sellOnPercent?: number; milestoneAppearances?: number; milestoneFee?: number };
 export type PlayerTransferDemand = PlayerTransferOffer & { sellerClubName: string; reason: string };
 export type PlayerTransferNegotiation = { career: Career; status: "accepted" | "countered" | "rejected"; message: string; counterOffer?: PlayerTransferOffer };
 export type PlayerPreContractAgreement = { id: string; playerId: string; playerName: string; fromClubId: string; toClubId: string; agreedSeason: number; dueSeason: number; terms: PlayerTransferOffer; status: "Agreed" | "Completed" | "Cancelled" };
@@ -9644,6 +9644,7 @@ function settleTransferInstallments(career: Career, throughDate: string) {
 function cloneCareerForCalendarUpdate(career: Career): Career {
   return {
     ...career,
+    transferContingencies: career.transferContingencies?.map(clause => ({ ...clause })),
     scheduledTransfers: career.scheduledTransfers?.map(deal => ({ ...deal, terms: { ...deal.terms } })),
     clubs: career.clubs.map((club) => ({
       ...club,
@@ -17759,6 +17760,16 @@ export function buyPlayer(career: Career, playerId: string, offer: number, terms
   };
   next.transferHistory ??= [];
   next.transferHistory.push(transfer);
+  if (previousClub && terms && ((terms.sellOnPercent ?? 0) > 0 || (terms.milestoneFee ?? 0) > 0)) {
+    next.transferContingencies ??= [];
+    next.transferContingencies.push({
+      id: transfer.id, playerId: player.id, buyerClubId: club.id, sellerClubId: previousClub.id,
+      agreedDate: getCalendarDate(next), agreedSeason: next.season, historyStartIndex: next.transferHistory.length,
+      startingAppearances: (player.clubHistory ?? []).filter(spell => spell.clubId === club.id).reduce((sum, spell) => sum + spell.appearances, 0),
+      sellOnPercent: terms.sellOnPercent ?? 0, milestoneAppearances: terms.milestoneAppearances ?? 0,
+      milestoneFee: terms.milestoneFee ?? 0, milestonePaid: false,
+    });
+  }
   if (terms && !(career.scheduledTransfers ?? []).some(deal => deal.playerId === playerId && deal.status === "Completed")) recordAgentInteraction(next, player, "Transfer", "Accepted");
   const completedTrial = getPlayerTrial(next, player.id);
   if (completedTrial?.status === "Complete") completedTrial.status = "Signed";
@@ -18203,6 +18214,14 @@ export function negotiateTransferOffer(career: Career, playerId: string, offer: 
     || (offer.installments !== undefined && (!Number.isInteger(offer.installments) || offer.installments < 0 || offer.installments > 12))) {
     return { career, status: "rejected", message: "This bid needs a valid transfer fee, wage, one-to-five-year contract, squad role and signing bonus." };
   }
+  const sellOn = offer.sellOnPercent ?? 0;
+  const milestone = offer.milestoneFee ?? 0;
+  const appearances = offer.milestoneAppearances ?? 0;
+  if (![sellOn, milestone, appearances].every(Number.isSafeInteger) || sellOn < 0 || sellOn > 50 || milestone < 0
+    || milestone > 100_000_000 || appearances < 0 || appearances > 200 || (milestone > 0 && appearances < 1)
+    || ((!player.clubId || mode === "pre-contract") && (sellOn > 0 || milestone > 0))) {
+    return { career, status: "rejected", message: "Enter valid transfer clauses for a club-to-club move." };
+  }
   const club = getClub(career);
   const registration = getRegistrationDecision(career, player);
   if (hasActiveFinancialRegistrationEmbargo(career, club.id)) {
@@ -18221,9 +18240,11 @@ export function negotiateTransferOffer(career: Career, playerId: string, offer: 
   if (!seller && offer.fee > 0) return { career, status: "rejected", message: "A free agent has no selling club, so the transfer fee must be zero." };
   if (mode === "pre-contract" && (offer.fee !== 0 || !seller || player.contractYears !== 1)) return { career, status: "rejected", message: "Pre-contract terms are available only while a player has one season remaining. No transfer fee is payable before the player joins." };
   const reservation = seller ? sellerReservationPrice(player, getSellerContext(career, player, seller)) : 0;
-  if (seller && mode === "transfer" && guaranteedOfferValue(offer.fee, offer.upfrontPercent, offer.installments) < reservation) {
+  const evaluatedOffer = guaranteedOfferValue(offer.fee, offer.upfrontPercent, offer.installments)
+    + milestone * Math.max(.15, .55 - appearances / 400) + (seller ? estimateTransferValue(player) * sellOn / 100 * .22 : 0);
+  if (seller && mode === "transfer" && evaluatedOffer < reservation) {
     if (offer.fee >= reservation * 0.62) {
-      const counterOffer = { ...offer, fee: Math.ceil(reservation / 1_000) * 1_000, upfrontPercent: 100, installments: 0 };
+      const counterOffer = { ...offer, fee: Math.ceil(reservation / 1_000) * 1_000, upfrontPercent: 100, installments: 0, sellOnPercent: 0, milestoneFee: 0, milestoneAppearances: 0 };
       return { career, status: "countered", counterOffer, message: seller.name + " counter at " + formatMoney(counterOffer.fee) + " guaranteed upfront." };
     }
     return { career, status: "rejected", message: seller.name + " turn down the bid as too low." };
