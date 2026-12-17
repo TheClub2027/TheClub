@@ -1,6 +1,30 @@
 import type { Career, NewsItem } from "./game";
 import { listWorldPlayersForClub } from "./world-database";
 
+/** Keep the opening edition varied while retaining every story in the archive. */
+export function balanceNewsEdition<T extends { id: string; relatedClubIds?: string[]; type: string }>(stories: readonly T[]): T[] {
+  const remaining = [...new Map(stories.map(story => [story.id, story])).values()];
+  const selected: T[] = [];
+  const clubCounts = new Map<string, number>();
+  const typeCounts = new Map<string, number>();
+  while (remaining.length) {
+    let best = 0, bestScore = Infinity;
+    for (let index = 0; index < remaining.length; index++) {
+      const story = remaining[index];
+      const score = index + (story.relatedClubIds ?? []).reduce((sum, id) => sum + (clubCounts.get(id) ?? 0) * 12, 0)
+        + (typeCounts.get(story.type) ?? 0) * 3;
+      if (score < bestScore) { best = index; bestScore = score; }
+    }
+    const [story] = remaining.splice(best, 1);
+    selected.push(story);
+    for (const id of story.relatedClubIds ?? []) clubCounts.set(id, (clubCounts.get(id) ?? 0) + 1);
+    typeCounts.set(story.type, (typeCounts.get(story.type) ?? 0) + 1);
+    // Beyond the front page, keep the original archive order.
+    if (selected.length === 24) return [...selected, ...remaining];
+  }
+  return selected;
+}
+
 /** Editorial previews are derived from the current career and clearly labelled. */
 export function getRegionalNewsDesk(career: Pick<Career, "clubs" | "fixtures" | "clubId" | "season" | "round">): (NewsItem & { scope: "local" | "national" | "world" })[] {
   const home = career.clubs.find(club => club.id === career.clubId);

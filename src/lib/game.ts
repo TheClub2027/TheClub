@@ -2412,7 +2412,7 @@ export type ContinentalCompetitionSeason = {
 };
 
 export type InternationalWindowName = "September" | "October" | "November" | "March";
-export type InternationalCompetition = "Confederation Nations League" | "Confederation Nations League Finals" | "The Club World Nations Cup" | "The Club Continental Nations Cup" | "International friendly";
+export type InternationalCompetition = "The Club Nations League" | "The Club Nations League Finals" | "The Club World Nations Cup" | "The Club Continental Nations Cup" | "International friendly";
 export type InternationalCompetitionStage = "Group" | "Round of 16" | "Quarter-final" | "Semi-final" | "Final" | "Third-place";
 export type InternationalFixture = {
   id: string;
@@ -3577,7 +3577,7 @@ function createDomesticCupFixtures(season: number, country: string, clubs: Club[
       season,
       round: weekOffset + 2,
       competition: "national-cup",
-      competitionName: country === "England" ? "National Challenge Cup" : `${country} National Cup`,
+      competitionName: country === "England" ? "The Club Challenge Cup" : `The Club ${country} Challenge Cup`,
       competitionRound: round,
       homeClubId: flip ? secondId : firstId,
       awayClubId: flip ? firstId : secondId,
@@ -3600,7 +3600,7 @@ export function createDomesticCupSeason(season: number, clubs: Club[], country: 
   const cup: DomesticCupSeason = {
     season,
     country,
-    name: country === "England" ? "National Challenge Cup" : `${country} National Cup`,
+    name: country === "England" ? "The Club Challenge Cup" : `The Club ${country} Challenge Cup`,
     ...(scheduleStartDate ? { scheduleStartDate } : {}),
     round: 1,
     totalRounds,
@@ -3627,20 +3627,34 @@ export function createDomesticCupSeason(season: number, clubs: Club[], country: 
 }
 
 const CONTINENTAL_COMPETITION_NAMES: Record<WorldContinent, string> = {
-  Europe: "Continental Crown Championship",
-  Asia: "Eastern Crown Championship",
-  Africa: "Continental Unity Championship",
-  "North America": "Northern Crown Championship",
-  "South America": "Southern Crown Championship",
-  Oceania: "Pacific Crown Championship",
+  Europe: "The Club Champions Cup",
+  Asia: "The Club Asian Champions Cup",
+  Africa: "The Club African Champions Cup",
+  "North America": "The Club Northern Champions Cup",
+  "South America": "The Club Southern Champions Cup",
+  Oceania: "The Club Pacific Champions Cup",
 };
 
-const ENGLISH_LEAGUE_CUP_NAME = "English Knockout Cup";
-const ENGLISH_LOWER_LEAGUE_CUP_NAME = "Regional Counties Shield";
-const EUROPEAN_LEAGUE_TROPHY_NAME = "European League Shield";
-const EUROPEAN_CONFERENCE_TROPHY_NAME = "European Frontier Cup";
+const ENGLISH_LEAGUE_CUP_NAME = "The Club League Cup";
+const ENGLISH_LOWER_LEAGUE_CUP_NAME = "The Club Counties Shield";
+const EUROPEAN_LEAGUE_TROPHY_NAME = "The Club Continental Shield";
+const EUROPEAN_CONFERENCE_TROPHY_NAME = "The Club Conference Cup";
 
 const LEGACY_COMPETITION_NAMES: Record<string, string> = {
+  "Confederation Nations League Finals": "The Club Nations League Finals",
+  "Confederation Nations League": "The Club Nations League",
+  "National Challenge Cup": "The Club Challenge Cup",
+  ...Object.fromEntries(WORLD_COUNTRIES.filter(entry => entry.country !== "England").map(entry => [`${entry.country} National Cup`, `The Club ${entry.country} Challenge Cup`])),
+  "Continental Crown Championship": CONTINENTAL_COMPETITION_NAMES.Europe,
+  "Eastern Crown Championship": CONTINENTAL_COMPETITION_NAMES.Asia,
+  "Continental Unity Championship": CONTINENTAL_COMPETITION_NAMES.Africa,
+  "Northern Crown Championship": CONTINENTAL_COMPETITION_NAMES["North America"],
+  "Southern Crown Championship": CONTINENTAL_COMPETITION_NAMES["South America"],
+  "Pacific Crown Championship": CONTINENTAL_COMPETITION_NAMES.Oceania,
+  "English Knockout Cup": ENGLISH_LEAGUE_CUP_NAME,
+  "Regional Counties Shield": ENGLISH_LOWER_LEAGUE_CUP_NAME,
+  "European League Shield": EUROPEAN_LEAGUE_TROPHY_NAME,
+  "European Frontier Cup": EUROPEAN_CONFERENCE_TROPHY_NAME,
   "European Champions Cup": CONTINENTAL_COMPETITION_NAMES.Europe,
   "Asian Crown Cup": CONTINENTAL_COMPETITION_NAMES.Asia,
   "African Crown Cup": CONTINENTAL_COMPETITION_NAMES.Africa,
@@ -3682,7 +3696,6 @@ const LEGACY_COMPETITION_NAMES: Record<string, string> = {
   "J2 League": "Second Division",
   "Liga Portugal 2": "Second Division",
   "USL Championship": "Second Division",
-  "The Club Champions Cup": CONTINENTAL_COMPETITION_NAMES.Europe,
   "Asian Champions Cup": CONTINENTAL_COMPETITION_NAMES.Asia,
   "African Champions Cup": CONTINENTAL_COMPETITION_NAMES.Africa,
   "North American Champions Cup": CONTINENTAL_COMPETITION_NAMES["North America"],
@@ -3690,7 +3703,6 @@ const LEGACY_COMPETITION_NAMES: Record<string, string> = {
   "Oceania Champions Cup": CONTINENTAL_COMPETITION_NAMES.Oceania,
   "The Club Europa Trophy": EUROPEAN_LEAGUE_TROPHY_NAME,
   "The Club Conference Trophy": EUROPEAN_CONFERENCE_TROPHY_NAME,
-  "The Club League Cup": ENGLISH_LEAGUE_CUP_NAME,
   "The Club Trophy": ENGLISH_LOWER_LEAGUE_CUP_NAME,
 };
 
@@ -3727,7 +3739,7 @@ function continentalRoundDate(season: number, round: number, competition: Contin
   const longestLeague = Math.max(18, ...participantClubs.map((club) => leagueDefinition(club.leagueId).rounds));
   const firstLeagueDate = new Date(Date.UTC(startYear, 7, 8));
   const firstTarget = new Date(firstLeagueDate.getTime() + 28 * 86_400_000);
-  const targetWeekday = competition.scope === "league-cup" ? 0 : competition.scope === "lower-league-cup" ? 1 : competition.name.includes("League Trophy") ? 4 : competition.name.includes("Conference Trophy") ? 5 : 2;
+  const targetWeekday = competition.scope === "league-cup" ? 0 : competition.scope === "lower-league-cup" ? 1 : competition.name === EUROPEAN_LEAGUE_TROPHY_NAME ? 4 : competition.name === EUROPEAN_CONFERENCE_TROPHY_NAME ? 5 : 2;
   const daysToTarget = (targetWeekday - firstTarget.getUTCDay() + 7) % 7;
   const firstCupDate = new Date(firstTarget.getTime() + daysToTarget * 86_400_000);
   const finalLeagueDate = new Date(Date.UTC(startYear, 7, 8 + (longestLeague - 1) * 7));
@@ -4291,7 +4303,7 @@ export function generateInternationalFixtures(season: number): InternationalFixt
             window: window.name,
             date,
             confederation,
-            competition: "Confederation Nations League",
+            competition: "The Club Nations League",
             competitionStage: "Group",
             competitionGroup: group,
             competitionRound: round + 1,
@@ -4338,7 +4350,7 @@ export function generateInternationalFixtures(season: number): InternationalFixt
 export function getInternationalTables(career: Career): InternationalGroupTable[] {
   const groups = new Map<string, { confederation: string; standings: Map<string, InternationalStanding> }>();
   for (const fixture of career.internationalFixtures ?? []) {
-    if (fixture.competition !== "Confederation Nations League" || !fixture.competitionGroup) continue;
+    if (fixture.competition !== "The Club Nations League" || !fixture.competitionGroup) continue;
     let group = groups.get(fixture.competitionGroup);
     if (!group) {
       group = { confederation: fixture.confederation, standings: new Map() };
@@ -4420,11 +4432,11 @@ function scheduleInternationalFinals(career: Career, fixtures: InternationalFixt
     const slug = confederation.replaceAll(" ", "-").toLowerCase();
     fixtures.push(createInternationalFixture({
       id: `s${season}-nations-finals-${slug}-semi-1`, season, date: semifinalDate, confederation,
-      homeCountry: qualifiers[0], awayCountry: qualifiers[3], competition: "Confederation Nations League Finals", competitionStage: "Semi-final",
+      homeCountry: qualifiers[0], awayCountry: qualifiers[3], competition: "The Club Nations League Finals", competitionStage: "Semi-final",
     }));
     fixtures.push(createInternationalFixture({
       id: `s${season}-nations-finals-${slug}-semi-2`, season, date: semifinalDate, confederation,
-      homeCountry: qualifiers[1], awayCountry: qualifiers[2], competition: "Confederation Nations League Finals", competitionStage: "Semi-final",
+      homeCountry: qualifiers[1], awayCountry: qualifiers[2], competition: "The Club Nations League Finals", competitionStage: "Semi-final",
     }));
   }
 
@@ -4530,7 +4542,7 @@ function advanceContinentalNationsCups(career: Career) {
 
 function scheduleInternationalFinalsMatches(career: Career) {
   const fixtures = career.internationalFixtures ?? [];
-  const semifinals = fixtures.filter((fixture) => fixture.competition === "Confederation Nations League Finals" && fixture.competitionStage === "Semi-final" && fixture.played && fixture.winnerCountry);
+  const semifinals = fixtures.filter((fixture) => fixture.competition === "The Club Nations League Finals" && fixture.competitionStage === "Semi-final" && fixture.played && fixture.winnerCountry);
   const confederations = [...new Set(semifinals.map((fixture) => fixture.confederation))];
   const existingStages = new Set(fixtures.filter((fixture) => fixture.competitionStage === "Final" || fixture.competitionStage === "Third-place").map((fixture) => `${fixture.confederation}:${fixture.competitionStage}`));
   const firstYear = 2026 + career.season - 1;
@@ -4543,7 +4555,7 @@ function scheduleInternationalFinalsMatches(career: Career) {
     if (!existingStages.has(`${confederation}:Final`)) {
       fixtures.push(createInternationalFixture({
         id: `s${career.season}-nations-finals-${confederation.replaceAll(" ", "-").toLowerCase()}-final`, season: career.season, date: finalDate, confederation,
-        homeCountry: first.winnerCountry!, awayCountry: second.winnerCountry!, competition: "Confederation Nations League Finals", competitionStage: "Final",
+        homeCountry: first.winnerCountry!, awayCountry: second.winnerCountry!, competition: "The Club Nations League Finals", competitionStage: "Final",
       }));
     }
     if (!existingStages.has(`${confederation}:Third-place`)) {
@@ -4551,7 +4563,7 @@ function scheduleInternationalFinalsMatches(career: Career) {
       const secondLoser = second.winnerCountry === second.homeCountry ? second.awayCountry : second.homeCountry;
       fixtures.push(createInternationalFixture({
         id: `s${career.season}-nations-finals-${confederation.replaceAll(" ", "-").toLowerCase()}-third-place`, season: career.season, date: finalDate, confederation,
-        homeCountry: firstLoser, awayCountry: secondLoser, competition: "Confederation Nations League Finals", competitionStage: "Third-place",
+        homeCountry: firstLoser, awayCountry: secondLoser, competition: "The Club Nations League Finals", competitionStage: "Third-place",
       }));
     }
   }
@@ -4681,7 +4693,7 @@ export function simulateInternationalWindow(career: Career, date: string): Caree
   }
 
   // `competitionGroup` also recognizes group fixtures in saves created before stage metadata existed.
-  const groupFixtures = fixtures.filter((fixture) => fixture.competition === "Confederation Nations League" && (fixture.competitionStage === "Group" || Boolean(fixture.competitionGroup)));
+  const groupFixtures = fixtures.filter((fixture) => fixture.competition === "The Club Nations League" && (fixture.competitionStage === "Group" || Boolean(fixture.competitionGroup)));
   const finalsAlreadyScheduled = fixtures.some((fixture) => fixture.competition === "The Club World Nations Cup" || fixture.competition === "The Club Continental Nations Cup" || fixture.competitionStage === "Semi-final");
   if (!finalsAlreadyScheduled && groupFixtures.length > 0 && groupFixtures.every((fixture) => fixture.played)) {
     const keepFixtures = fixtures.filter((fixture) => !(fixture.window === "March" && fixture.competition === "International friendly" && !fixture.played));
@@ -4690,8 +4702,8 @@ export function simulateInternationalWindow(career: Career, date: string): Caree
       : next.season % 4 === 2 ? scheduleContinentalNationsCups(next, keepFixtures) : false;
     if (!scheduledCup) scheduleInternationalFinals(next, keepFixtures);
   }
-  if (scheduled.some((fixture) => fixture.competition === "Confederation Nations League Finals" && fixture.competitionStage === "Semi-final")) {
-    const allSemifinals = fixtures.filter((fixture) => fixture.competition === "Confederation Nations League Finals" && fixture.competitionStage === "Semi-final");
+  if (scheduled.some((fixture) => fixture.competition === "The Club Nations League Finals" && fixture.competitionStage === "Semi-final")) {
+    const allSemifinals = fixtures.filter((fixture) => fixture.competition === "The Club Nations League Finals" && fixture.competitionStage === "Semi-final");
     if (allSemifinals.length > 0 && allSemifinals.every((fixture) => fixture.played && fixture.winnerCountry)) scheduleInternationalFinalsMatches(next);
   }
   if (scheduled.some(fixture => fixture.competition === "The Club World Nations Cup")) advanceWorldNationsCup(next);
@@ -4701,7 +4713,7 @@ export function simulateInternationalWindow(career: Career, date: string): Caree
   const calledUpNames = calledUpIds.map((id) => next.players.find((player) => player.id === id)?.name).filter((name): name is string => Boolean(name));
   const windowName = scheduled[0].window;
   const qualifierCount = scheduled.filter((fixture) => fixture.competitionStage === "Group").length;
-  const finalsCount = scheduled.filter((fixture) => fixture.competition === "Confederation Nations League Finals").length;
+  const finalsCount = scheduled.filter((fixture) => fixture.competition === "The Club Nations League Finals").length;
   const friendlyCount = scheduled.filter((fixture) => fixture.competition === "International friendly").length;
   const homeClub = getClub(next);
   const resultSummary = scheduled.slice(0, 4).map((fixture) => `${fixture.homeCountry} ${fixture.homeGoals}–${fixture.awayGoals} ${fixture.awayCountry}`).join(" · ");
@@ -6019,7 +6031,7 @@ export function normalizeCareer(career: Career): Career {
         && Number.isInteger(cup.homePenalties) && Number.isInteger(cup.awayPenalties) && cup.homePenalties !== cup.awayPenalties
         && cup.championClubId === (cup.homePenalties > cup.awayPenalties ? cup.homeClubId : cup.awayClubId)
         && cup.runnerUpClubId === (cup.homePenalties > cup.awayPenalties ? cup.awayClubId : cup.homeClubId));
-    const nationalCup = cup && cup.competition === `${country} National Cup`
+    const nationalCup = cup && (cup.competition === `${country} National Cup` || cup.competition === `The Club ${country} Challenge Cup`)
       && countryClubIds.has(cup.championClubId) && countryClubIds.has(cup.runnerUpClubId) && cup.championClubId !== cup.runnerUpClubId
       && countryClubIds.has(cup.homeClubId) && countryClubIds.has(cup.awayClubId) && cup.homeClubId !== cup.awayClubId
       && [cup.homeGoals, cup.awayGoals].every((score) => Number.isInteger(score) && score >= 0 && score <= 20)
@@ -16194,7 +16206,7 @@ function applyWorldPromotionsAndRelegations(career: Career) {
   return { country, promotedIds, relegatedIds };
 }
 
-const PREMIER_LEAGUE_ELITE_SPEND = 2_000_000_000;
+const PREMIER_LEAGUE_ELITE_SPEND = 240_000_000;
 const PREMIER_LEAGUE_ELITE_WEIGHTS = [1.16, 1.1, 1.05, 1, 0.94, 0.88];
 
 function premierLeagueTopSix(career: Career) {
@@ -18329,7 +18341,8 @@ export function getRecruitmentInterest(career: Career, playerId: string) {
   const player = getTransferPlayer(career, playerId);
   const destination = getClub(career);
   if (!player || !destination || player.clubId === destination.id || player.retired) return null;
-  const source = player.clubId ? getClubArchiveProfile(career, player.clubId) : undefined;
+  const sourceId = player.contractYears > 0 ? player.clubId : player.clubHistory?.at(-1)?.clubId;
+  const source = sourceId ? getClubArchiveProfile(career, sourceId) : undefined;
   return assessRecruitmentInterest({ ability: player.overall, age: player.age,
     sourceReputation: source?.reputation ?? Math.max(45, player.overall), destinationReputation: destination.reputation,
     sourceTier: source ? leagueDefinition(source.leagueId).tier : player.overall >= 80 ? 1 : 4,

@@ -1,0 +1,50 @@
+.live-match-dialog .desk-latest-call {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+  margin: 12px 0;
+  padding: clamp(14px, 2vw, 22px);
+  border: 1px solid #537186;
+  border-left: 4px solid #e6bd57;
+  border-radius: 10px;
+  background: linear-gradient(115deg, #20384a, #142532 75%);
+  color: #f3f5f6;
+}
+.desk-latest-clock {
+  display: grid;
+  place-items: center;
+  min-width: 43px;
+  min-height: 38px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #e6bd57;
+  color: #17212c;
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.desk-latest-call > div { display: grid; gap: 5px; min-width: 0; }
+.desk-latest-call small { color: #efd27b; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+.desk-latest-call strong { color: #f5f7f8; font-size: clamp(17px, 1.45vw, 23px); line-height: 1.4; font-weight: 600; overflow-wrap: anywhere; }
+.desk-latest-call span:not(.desk-latest-clock) { color: #b9ceda; font-size: 13px; }
+.live-match-dialog .desk-feed { max-height: min(48vh, 520px); }
+.live-match-dialog .desk-event { padding: 13px 8px; border-bottom-color: #344a5b; }
+.live-match-dialog .desk-event p { font-weight: 400; line-height: 1.6; }
+.live-match-dialog .desk-view-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+.live-match-dialog .live-match-control-row { gap: 12px; }
+.live-match-dialog .live-match-footer-actions .button-primary { min-height: 42px; color: #17212c; }
+.profile-contract-shortcut { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 10px 0; }
+.profile-contract-shortcut span { color: #bdd0dc; font-size: 13px; }
+.start-screen-landing .cross-device-promise {
+  border: 1px solid #577489;
+  background: linear-gradient(110deg, #17394a, #102534 70%, #1e3545);
+  color: #f1f5f7;
+}
+.news-lead .news-lead-art .player-portrait { width: 100%; height: auto; max-height: 220px; object-fit: cover; }
+@media (max-width: 600px) {
+  .live-match-dialog .desk-latest-call { gap: 9px; padding: 12px; }
+  .desk-latest-clock { min-width: 36px; min-height: 32px; font-size: 14px; }
+  .live-match-dialog .desk-feed { max-height: 42vh; }
+  .live-match-dialog .live-match-footer-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+}

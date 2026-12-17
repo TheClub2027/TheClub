@@ -7867,7 +7867,7 @@ test("international windows save worldwide results, player call-ups, caps and go
   const scheduled = generateInternationalFixtures(career.season);
   assert.equal(scheduled.length, career.internationalFixtures?.length);
   assert.equal(new Set(scheduled.map((fixture) => fixture.window)).size, 4);
-  const qualifierFixtures = scheduled.filter((fixture) => fixture.competition === "Confederation Nations League");
+  const qualifierFixtures = scheduled.filter((fixture) => fixture.competition === "The Club Nations League");
   const friendlyFixtures = scheduled.filter((fixture) => fixture.competition === "International friendly");
   assert.ok(scheduled.length > 200, "the season should include competitions across the six world confederations");
   assert.ok(qualifierFixtures.length > 100, "national teams should have continental group fixtures");
@@ -7932,7 +7932,7 @@ test("international windows save worldwide results, player call-ups, caps and go
   assert.equal(nextSeason.season, 2);
   assert.equal(nextSeason.internationalArchive?.filter((fixture) => fixture.date === firstDate).length, before.length);
   assert.ok(nextSeason.internationalFixtures?.every((fixture) => fixture.season === 2), "season rollover should generate a fresh international calendar");
-  assert.ok(nextSeason.internationalFixtures?.some((fixture) => fixture.competition === "Confederation Nations League"));
+  assert.ok(nextSeason.internationalFixtures?.some((fixture) => fixture.competition === "The Club Nations League"));
 });
 
 test("calendar advancement settles an international window sharing a club match date", () => {
@@ -9130,13 +9130,13 @@ test("continental competitions generate, progress to champions and roll into the
   const competitionNames = new Set(competitions.map((competition) => competition.name));
   const managedClubQualified = competitions.some((competition) => competition.entrants.some((entrant) => entrant.clubId === career.clubId));
   assert.equal(competitions.length, new Set(WORLD_COUNTRIES.map((country) => country.continent)).size + 2, "Europe runs the Champions, Europa and Conference equivalents alongside one cup for each other confederation");
-  assert.deepEqual(new Set(competitions.filter((competition) => competition.continent === "Europe").map((competition) => competition.name)), new Set(["Continental Crown Championship", "European League Shield", "European Frontier Cup"]), "European competitions have distinct original names for all three tiers");
-  assert.ok([...competitionNames].every((name) => !name.startsWith("The Club ")), "competition names read as football competitions rather than product placeholders");
+  assert.deepEqual(new Set(competitions.filter((competition) => competition.continent === "Europe").map((competition) => competition.name)), new Set(["The Club Champions Cup", "The Club Continental Shield", "The Club Conference Cup"]), "European competitions have distinct original names for all three tiers");
+  assert.ok([...competitionNames].every((name) => name.startsWith("The Club ")), "competition names use the game's branding");
   assert.equal(allCupCompetitions.length, competitions.length + 2, "England also receives its senior League Cup and lower-league Trophy");
   const englishLeagueCup = allCupCompetitions.find((competition) => competition.scope === "league-cup");
   const lowerLeagueCup = allCupCompetitions.find((competition) => competition.scope === "lower-league-cup");
-  assert.equal(englishLeagueCup?.name, "English Knockout Cup");
-  assert.equal(lowerLeagueCup?.name, "Regional Counties Shield");
+  assert.equal(englishLeagueCup?.name, "The Club League Cup");
+  assert.equal(lowerLeagueCup?.name, "The Club Counties Shield");
   assert.ok(englishLeagueCup?.entrants.every((entrant) => leagueDefinition(entrant.leagueId).tier <= 2), "the senior League Cup draws from the top two divisions");
   assert.deepEqual(new Set(lowerLeagueCup?.entrants.map((entrant) => leagueDefinition(entrant.leagueId).tier)), new Set([3, 4, 5, 6]), "the lower-league Trophy gives League One through National League North and South a route");
   const progressedLeagueCup = playMatchday(career, 922_001, undefined, undefined, { competition: "continental-cup", competitionRound: 1, competitionName: englishLeagueCup!.name });

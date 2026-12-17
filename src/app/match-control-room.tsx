@@ -25,12 +25,20 @@ export function MatchDeskCommentary({ events, minute, homeId, awayId, teamName, 
   const scores = getCommentaryScores(events, homeId, awayId);
   const visible = [...events].reverse().filter((event) => filter === "All"
     || (filter === "Goals" ? event.type === "goal" : !["pass", "carry"].includes(event.type)));
+  const featured = [...events].reverse().find(event => !["pass", "carry"].includes(event.type)) ?? visible[0];
   return <section className="desk-commentary" aria-label="Live match commentary">
     <header className="desk-section-head"><div><span className="desk-kicker"><Radio size={13} /> Match transcript</span><h3>Live Commentary</h3></div>
       <div className="desk-filter" aria-label="Commentary filter">{(["All", "Key events", "Goals"] as const).map((item) =>
         <button type="button" key={item} aria-pressed={filter === item} onClick={() => setFilter(item)}>{item}</button>)}</div>
     </header>
     <div className="desk-transcript-status"><span><i /> Match centre wire</span><strong>{formatMinute(minute)} · {events.length} updates</strong></div>
+    <div className="desk-latest-call" aria-label="Latest match update">
+      <span className="desk-latest-clock">{featured ? formatMinute(featured.minute) : "0′"}</span>
+      <div><small>{featured ? (featured.isPenalty ? "Penalty" : labels[featured.type]) : "Before kick-off"}</small>
+        <strong>{featured ? narration.get(featured.id) : "The teams are ready. Kick off to start the first half."}</strong>
+        {featured && <span>{teamName(featured.clubId)}{featured.type === "goal" ? ` · ${scores.get(featured.id)?.home}–${scores.get(featured.id)?.away}` : ""}</span>}
+      </div>
+    </div>
     <div className="desk-feed" aria-live="polite" aria-relevant="additions">
       {visible.length ? <ol>{visible.map((event) => <li key={event.id} className={`desk-event desk-event-${event.type}`}>
         <time>{formatMinute(event.minute)}</time><span className="desk-event-label">{event.isPenalty ? "Penalty" : labels[event.type]}</span>
