@@ -45,6 +45,7 @@ import legacyDefaultClubNames from "./legacy-club-default-names.json";
 import { deriveBackgroundPlayerRecords, HISTORICAL_REGIONAL_LEAGUES, getHistoricalLeagueDefinition, getPreCareerClubImpacts, getPreCareerChampionsShields, getPreCareerContinentalHistory, getPreCareerCountryHistory, getPreCareerCupHistory, getPreCareerHistorySeed, getPreCareerLeagueHistory, getPreCareerPlayerSeason, selectTeamOfSeason, type HistoricalContinentalSeason, type HistoricalCupSeason, type HistoricalManagerAward, type HistoricalPlayerAward, type HistoricalPlayerMatchStat, type HistoricalPlayerSeasonStat, type HistoricalTeamOfSeasonPlayer, type PreCareerPlayerSeason, type TeamOfSeasonCandidate } from "./historical-football";
 import { buildPromotionPlayoff } from "./promotion-playoffs";
 import { assessTakeoverRisks, type TakeoverDueDiligence } from "./takeover-diligence";
+import { determineFinancialDiscipline } from "./financial-discipline";
 import type { HistoricalClubSeed, HistoricalPlayoffResult, PreCareerHistorySeed } from "./historical-football";
 import { deriveLeagueSeasonRecordBook } from "./league-records";
 import { mergeHallEvidence, updateClubHallOfFame, qualifiesForTribute, tributeCost, type ClubTribute, type HallCandidate, type HallOfFameEntry } from "./club-hall-of-fame";
@@ -14942,12 +14943,13 @@ function recordSeasonFinancialReview(career: Career, club: Club) {
     const reason = rollingLossBreach
       ? `The club's three-season adjusted operating loss exceeded the ${formatMoney(report.lossAllowance)} sustainability allowance.`
       : `Squad costs exceeded the ${Math.round(report.squadCostLimit * 100)}% turnover limit in consecutive seasons.`;
+    const discipline = determineFinancialDiscipline({ repeatedCostBreach, rollingLossBreach, squadCostRatio: review.squadCostRatio, squadCostLimit: review.squadCostLimit, rollingLoss: review.rollingLoss, lossAllowance: review.lossAllowance, previousSanctions: club.financialSanction && club.financialSanction.issuedAfterSeason >= career.season - 2 ? 1 : 0 })!;
     club.financialSanction = {
       season: career.season + 1,
       issuedAfterSeason: career.season,
-      pointsDeducted: 6,
-      registrationEmbargo: true,
-      reason,
+      pointsDeducted: discipline.pointsDeducted,
+      registrationEmbargo: discipline.registrationEmbargo,
+      reason: reason + (discipline.severity === "Severe" ? " The panel classified the breach as severe." : "") + (discipline.repeatOffender ? " Previous sanctions aggravate the penalty." : ""),
     };
     return { review, sanction: club.financialSanction };
   }

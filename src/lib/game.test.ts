@@ -2607,10 +2607,10 @@ test("financial rules record repeat breaches and enforce the next-season points 
   assert.equal(seasonReview?.outcome, "Breach", "the season close stores the result for later reviews");
   assert.equal(reviewedClub.financialSeasonReviews?.length, 11, "older financial reviews remain available in the archive");
   assert.equal(reviewedClub.financialSanction?.season, nextSeason.season);
-  assert.equal(reviewedClub.financialSanction?.pointsDeducted, 6);
+  assert.equal(reviewedClub.financialSanction?.pointsDeducted, 9, "a severe repeat breach receives an increased deduction");
   assert.match(reviewedClub.financialSanction?.reason ?? "", /consecutive seasons|three-season adjusted operating loss/);
   assert.equal(hasActiveFinancialRegistrationEmbargo(nextSeason, club.id), true);
-  assert.equal(getTable(nextSeason, club.leagueId).find((row) => row.clubId === club.id)?.points, -6);
+  assert.equal(getTable(nextSeason, club.leagueId).find((row) => row.clubId === club.id)?.points, -9);
   const archived = nextSeason.leagueHistory?.find((record) => record.season === career.season && record.leagueId === club.leagueId)?.table.find((row) => row.clubId === club.id);
   assert.equal(archived?.pointsDeducted, 0, "the deduction applies to the following season");
   const saved = structuredClone(nextSeason);
