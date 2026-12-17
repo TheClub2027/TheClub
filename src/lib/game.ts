@@ -2,7 +2,7 @@ import { competitionDefinition, activateCompetitionRules, type CompetitionRules 
 import { evaluateMediaReply, replyToneForAnswer, type MediaReplyTone } from "./media-replies";
 import { minorityStakePrice, validMinorityPercent, minorityDividend } from "./minority-stakes";
 import { assessOwnershipSuitability, type OwnershipSuitabilityCheck } from "./ownership-suitability";
-import { assessRecruitmentInterest } from "./recruitment-interest";
+import { assessOfferedInterest, assessRecruitmentInterest } from "./recruitment-interest";
 import { normalizeConditionalTactics, selectConditionalTactic, nextConditionalTacticBoundary, type ConditionalTacticRule } from "./conditional-tactics";
 import { appendSupporterSnapshot, type SupporterSnapshot } from "./supporter-history";
 import { calculateSupporterAtmosphere } from "./supporter-atmosphere";
@@ -17872,6 +17872,12 @@ export function buyPlayer(career: Career, playerId: string, offer: number, terms
     player = worldPlayerToPlayer(worldPlayer);
     next.players.push(player);
   }
+  // World-directory clubs are lazily materialised in a career. Expired deals
+  // are unattached for registration and must never charge the former club.
+  if (player.contractYears <= 0) player.clubId = null;
+  if (player.clubId && !next.clubs.some(item => item.id === player!.clubId)) {
+    next.clubs.push(getClubArchiveProfile(next, player.clubId));
+  }
   if (player.age < 16 || player.clubId === next.clubId || (next.playerLoans ?? []).some((loan) => loan.playerId === playerId && loan.status === "Active")) return career;
   if (!getRegistrationDecision(career, player).allowed) return career;
   if (eliteYoungPlayerRejectsDrop(career, player, club)) return career;
@@ -18323,7 +18329,7 @@ export function getRecruitmentInterest(career: Career, playerId: string) {
   const player = getTransferPlayer(career, playerId);
   const destination = getClub(career);
   if (!player || !destination || player.clubId === destination.id || player.retired) return null;
-  const source = career.clubs.find(club => club.id === player.clubId);
+  const source = player.clubId ? getClubArchiveProfile(career, player.clubId) : undefined;
   return assessRecruitmentInterest({ ability: player.overall, age: player.age,
     sourceReputation: source?.reputation ?? Math.max(45, player.overall), destinationReputation: destination.reputation,
     sourceTier: source ? leagueDefinition(source.leagueId).tier : player.overall >= 80 ? 1 : 4,
@@ -18343,8 +18349,8 @@ export function getTransferDemand(career: Career, playerId: string, mode: "trans
   if ((career.playerLoans ?? []).some((loan) => loan.playerId === playerId && loan.status === "Active")) return null;
   const player = getTransferPlayer(career, playerId);
   if (!player || player.age < 16 || player.clubId === career.clubId) return null;
-  const seller = player.clubId ? career.clubs.find((club) => club.id === player.clubId) : null;
-  if (player.clubId && !seller) return null;
+  const seller = player.clubId && player.contractYears > 0 ? getClubArchiveProfile(career, player.clubId) : null;
+  if (player.clubId && player.contractYears > 0 && !seller) return null;
   if (mode === "pre-contract" && player.contractYears > 1 && seller) return null;
   const estimate = seller ? estimateTransferValue(player, getSellerContext(career, player, seller)) : 0;
   // A public opening suggestion leaves room for negotiation. The seller's private
@@ -18404,7 +18410,7 @@ export function negotiateTransferOffer(career: Career, playerId: string, offer: 
   if (offer.fee > club.transferBudget) return { career, status: "rejected", message: "The transfer fee is above the club's remaining transfer budget." };
   if (upfrontFee + offer.signingBonus + (offer.agentFee ?? 0) > club.balance) return { career, status: "rejected", message: "The club cannot cover the upfront fee, signing bonus and agent fee from its current balance." };
 
-  const seller = player.clubId ? career.clubs.find((item) => item.id === player.clubId) : null;
+  const seller = player.clubId && player.contractYears > 0 ? getClubArchiveProfile(career, player.clubId) : null;
   if (!seller && offer.fee > 0) return { career, status: "rejected", message: "A free agent has no selling club, so the transfer fee must be zero." };
   if (mode === "pre-contract" && (offer.fee !== 0 || (seller && player.contractYears > 1))) return { career, status: "rejected", message: "Contract terms are available in the final season or after expiry. No transfer fee is payable." };
   const reservation = seller ? sellerReservationPrice(player, getSellerContext(career, player, seller)) : 0;
@@ -18440,7 +18446,11 @@ export function negotiateTransferOffer(career: Career, playerId: string, offer: 
   const effectivePay = offer.weeklyWage + offer.signingBonus / Math.max(52, offer.years * 52);
   const payRatio = effectivePay / Math.max(1, demand.weeklyWage);
   const initialInterest = getRecruitmentInterest(career, playerId)?.transfer;
-  if (initialInterest === "No interest") {
+  const interestPremium = initialInterest === "Possible" ? 1.15 : initialInterest === "Doubtful" ? 1.4 : initialInterest === "No interest" ? 1.6 : 1;
+  if (initialInterest && !assessOfferedInterest(initialInterest, { playerId, clubId: club.id, season: career.season, weeklyWage: effectivePay, expectedWage: demand.weeklyWage / interestPremium })) {
+    if (initialInterest === "Possible" || initialInterest === "Doubtful") {
+      return { career, status: "countered", counterOffer: { ...offer, weeklyWage: demand.weeklyWage }, message: `${player.name}'s representative wants at least ${formatMoney(demand.weeklyWage, true)} per week to consider this move.` };
+    }
     return { career, status: "rejected", message: `${player.name} and their representative decline talks with ${club.name}.` };
   }
   if (!olderPlayer && !outOfFavor && eliteYoung && levelDrop > 0) {

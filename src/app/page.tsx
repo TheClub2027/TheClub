@@ -1198,7 +1198,7 @@ export default function TheClub() {
     return (
       <div className={`start-screen compact-theme ${landingPage ? "start-screen-landing" : ""}`}>
         <div className="start-top"><div className="wordmark"><ClubMark size={56} /><ClubWordmark /></div><button className="button button-quiet" onClick={() => setAuthOpen(true)}><Cloud size={16} /> {session ? session.user.email : "Cloud saves"}</button></div>
-        {landingPage && <aside className="cross-device-promise"><Cloud size={20} /><div><strong>One career, on every screen</strong><span>Start on your PC or laptop and take your club anywhere. Sign in on mobile to continue the same cloud-saved game.</span></div><button type="button" className="button button-secondary button-small" onClick={() => setAuthOpen(true)}>Set up cloud saves</button></aside>}
+        {landingPage && <aside className="cross-device-promise"><Cloud size={26} /><div><p className="eyebrow">PLAY ANYWHERE</p><strong>Start on PC or laptop. Continue on mobile.</strong><span>Your club travels with you. Sign in and enable cloud saves on both devices to pick up the same career.</span></div><button type="button" className="button button-secondary button-small" onClick={() => setAuthOpen(true)}>{session ? "Manage cloud saves" : "Set up cloud saves"}</button></aside>}
         <div id="home" className={`start-layout ${mode === "new" ? "start-layout-setup" : ""}`}>
           <div className="start-copy"><div className="live-pill"><span /> A CLUB IS BUILT EVERY DAY</div><h1>Football is a game.<br /><em>Building a club</em> is everything.</h1><p>Pick your ground. Build a squad. Put your name on a season that belongs to you.</p><div className="start-proof"><div><strong>{CLUB_OPTIONS.length.toLocaleString("en-GB")}</strong><span>clubs across the world</span></div><div><strong>{WORLD_PLAYER_COUNTRIES.length}</strong><span>countries · six continents</span></div><div><strong>∞</strong><span>seasons to build</span></div></div><div className="start-stadium-glow" /></div>
           {mode === "welcome" && career ? (
@@ -1803,9 +1803,11 @@ function Newsroom({ career, setView, onPlayerProfile, onClubProfile }: { career:
 
 function NewsStoryPortrait({ story, career }: { story: NewsroomStory; career: Career }) {
   const id = story.relatedPlayerIds?.[0];
-  if (!id) return null;
-  const name = career.players.find(player => player.id === id)?.name ?? getWorldPlayerDetails(id)?.name;
-  return name ? <span className="news-story-portrait" aria-hidden="true"><PlayerPortrait id={id} name={name} size="small" /></span> : null;
+  const name = id ? career.players.find(player => player.id === id)?.name ?? getWorldPlayerDetails(id)?.name : undefined;
+  if (id && name) return <span className="news-story-portrait" aria-hidden="true"><PlayerPortrait id={id} name={name} size="small" /></span>;
+  const clubId = story.relatedClubIds?.[0];
+  const club = clubId ? getClub(career, clubId) : null;
+  return club ? <span className="news-story-portrait" aria-hidden="true"><ClubCrest club={club} size="small" /></span> : null;
 }
 
 function NewsStoryEntities({ story, career, onPlayerProfile, onClubProfile }: { story: NewsroomStory; career: Career; onPlayerProfile: (playerId: string, restricted?: boolean) => void; onClubProfile: (clubId: string) => void }) {
@@ -1832,7 +1834,7 @@ function matchFormationPoints(formation: string, attacksRight: boolean, settings
 
 function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setCareer: (career: Career) => void; onFinish: () => void }) {
   const live = career.activeMatch!;
-  const [breakStage, setBreakStage] = useState<"half-time-tactics" | "half-time-talk" | "post-match" | null>(() => live.minute === 45 ? "half-time-tactics" : isManagedMatchComplete(live) && !live.postMatchTalk ? "post-match" : null);
+  const [breakStage, setBreakStage] = useState<"half-time-tactics" | "half-time-talk" | "post-match" | null>(() => live.minute === 45 && !live.halfTimeTalk ? "half-time-tactics" : isManagedMatchComplete(live) && !live.postMatchTalk ? "post-match" : null);
   const [halfTimeTalkDraft, setHalfTimeTalkDraft] = useState<NonNullable<Career["teamTalk"]>>(live.halfTimeTalk ?? career.teamTalk ?? "believe");
   const [postMatchTalkDraft, setPostMatchTalkDraft] = useState<NonNullable<Career["teamTalk"]>>("believe");
   const [playing, setPlaying] = useState(false);
@@ -1845,7 +1847,7 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
   const passageStart = useRef<PlaybackStart | null>(null);
   const displayed = useMemo(() => projectLiveMatchPassage(live, segmentPending ? passageStart.current : null, playbackProgress, getCareerFixture(career, live.fixtureId)?.homeClubId ?? ""), [live, segmentPending, playbackProgress, career]);
   const segmentPlayback = useRef({ minute: live.minute, elapsed: LIVE_MATCH_SEQUENCE_SECONDS });
-  const completedBreaks = useRef(new Set<number>());
+  const completedBreaks = useRef(new Set<number>(live.halfTimeTalk ? [45] : []));
   const matchFinished = isManagedMatchComplete(live) && !segmentPending;
   const atHalfTime = live.minute === 45 && !segmentPending && !completedBreaks.current.has(45);
   const [deskTab, setDeskTab] = useState<"commentary" | "analysis">("commentary");
@@ -3899,7 +3901,7 @@ function Transfers({ career, setCareer, onPlayerProfile, onClubProfile, initialW
   const destination = getClub(career);
   const interestMatches = useMemo(() => {
     if (interestFilter === "Any interest") return undefined;
-    const clubs = new Map(career.clubs.map(c => [c.id, c]));
+    const clubs = new Map([...CLUB_OPTIONS, ...career.clubs].map(c => [c.id, c]));
     const tiers = new Map([...ENGLISH_LEAGUES, ...WORLD_LEAGUES].map(l => [l.id, l.tier]));
     return (player: Pick<Player, "overall" | "age" | "morale" | "clubId" | "loanListed" | "transferListed">) => {
       const source = player.clubId ? clubs.get(player.clubId) : undefined;
@@ -4180,7 +4182,7 @@ function Transfers({ career, setCareer, onPlayerProfile, onClubProfile, initialW
         const inClub = career.players.some((player) => player.id === listing.id && player.clubId === club.id);
         const scoutingCost = getScoutingCost(career, listing.id);
         const registrationFee = 8_000 + listing.age * 3_500 + club.academyLevel * 4_000;
-        const isFree = listing.group === "Free agent";
+        const isFree = listing.group === "Free agent" || listing.marketStatus === "Expired contract";
         const canTrial = listing.age >= 16 && listing.age <= 36 || isFree && listing.age >= 5 && listing.age <= 20;
         const availablePlayer = career.players.find((player) => player.id === listing.id);
         const knowledgePlayer = availablePlayer ?? getWorldPlayerDetails(listing.id) ?? listing;
@@ -4198,7 +4200,7 @@ function Transfers({ career, setCareer, onPlayerProfile, onClubProfile, initialW
         return <tr className="transfer-table-row" key={listing.id}>
           <td className="transfer-table-cell transfer-table-name" data-label="Name"><button className="player-profile-link" onClick={() => onPlayerProfile(listing.id, !known)}>{listing.name}</button><small>{listing.nationality} · {listing.group}</small><span className={`database-market-status status-${listing.marketStatus.toLowerCase().replaceAll(" ", "-")}`}>{listing.marketStatus}</span></td>
           <td className="transfer-table-cell" data-label="Age"><strong>{listing.age}</strong><small>years</small></td>
-          <td className="transfer-table-cell transfer-table-club" data-label="Club">{listing.clubId ? <button type="button" className="text-button" onClick={() => onClubProfile(listing.clubId!)}>{getReadableClubLabel(career, listing.clubId, listing.clubName)}</button> : <strong>Free agent</strong>}<small>{listing.country}</small></td>
+          <td className="transfer-table-cell transfer-table-club" data-label="Club">{!isFree && listing.clubId ? <button type="button" className="text-button" onClick={() => onClubProfile(listing.clubId!)}>{getReadableClubLabel(career, listing.clubId, listing.clubName)}</button> : <strong>Free agent</strong>}<small>{listing.country}</small></td>
           <td className="transfer-table-cell" data-label="Club reputation"><strong>{clubReputation}</strong><small>club standing</small></td>
           <td className="transfer-table-cell transfer-table-position" data-label="Pos"><strong>{detailedPositions[0]?.position || listing.position}</strong>{includeSecondaryPositions && positionFilter !== "Any" && detailedPositions[0]?.position !== positionFilter && <small>{positionFilter} · {selectedPositionFit}% fit</small>}</td>
           <td className="transfer-table-cell" data-label="Ability">{knownOverall !== undefined ? <><strong>{knownOverall}</strong><small>{report ? "Scouted rating" : "Initial knowledge"}</small></> : <span className="transfer-unscouted">{assignment ? `Scouting · ${scoutingDays}d` : "Unknown"}</span>}</td>

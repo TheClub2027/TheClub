@@ -30,6 +30,7 @@ export function MatchDeskCommentary({ events, minute, homeId, awayId, teamName, 
       <div className="desk-filter" aria-label="Commentary filter">{(["All", "Key events", "Goals"] as const).map((item) =>
         <button type="button" key={item} aria-pressed={filter === item} onClick={() => setFilter(item)}>{item}</button>)}</div>
     </header>
+    <div className="desk-transcript-status"><span><i /> Match centre wire</span><strong>{formatMinute(minute)} · {events.length} updates</strong></div>
     <div className="desk-feed" aria-live="polite" aria-relevant="additions">
       {visible.length ? <ol>{visible.map((event) => <li key={event.id} className={`desk-event desk-event-${event.type}`}>
         <time>{formatMinute(event.minute)}</time><span className="desk-event-label">{event.isPenalty ? "Penalty" : labels[event.type]}</span>

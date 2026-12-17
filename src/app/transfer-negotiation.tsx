@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowRightLeft, Check, Handshake, TrendingUp, X } from "lucide-react";
-import { formatMoney, getCalendarDate, getClub, getPlayerRepresentative, getRegistrationDecision, getTransferDemand, getTransferPlayer, negotiateTransferOffer } from "@/lib/game";
+import { formatMoney, getCalendarDate, getClub, getPlayerRepresentative, getRecruitmentInterest, getRegistrationDecision, getTransferDemand, getTransferPlayer, negotiateTransferOffer } from "@/lib/game";
 import type { Career, ContractSquadRole, PlayerTransferOffer } from "@/lib/game";
 import { nextRegistrationOpening } from "@/lib/registration-calendar";
 import { PlayerPortrait } from "./player-portrait";
@@ -16,6 +16,8 @@ export default function TransferNegotiation({ career, playerId, initialMode = "t
   const player = getTransferPlayer(career, playerId);
   const mode = initialMode;
   const preContract = mode === "pre-contract";
+  const attached = Boolean(player?.clubId && player.contractYears > 0);
+  const interest = getRecruitmentInterest(career, playerId)?.transfer;
   const demand = getTransferDemand(career, playerId, preContract ? "pre-contract" : "transfer");
   const club = getClub(career);
   const registration = player ? getRegistrationDecision(career, player) : null;
@@ -128,17 +130,18 @@ export default function TransferNegotiation({ career, playerId, initialMode = "t
         <div><small>SQUAD ROLE</small><strong>{scouted ? demand.squadRole : "To be agreed"}</strong></div>
         <p id="transfer-demand-copy">{scouted ? demand.reason : preContract ? "The player is in the final year of their deal. Agree personal terms now and the move takes effect after the contract expires." : "No scouting report is required to make an approach. The seller or representative may counter or reject your offer."}</p>
       </div> : <p className="transfer-demand-missing">The player is not currently available for formal talks.</p>}
+      {interest && <p className="contract-budget-note">Initial interest · {interest} · {interest === "Interested" ? "The player is open to talks." : interest === "Possible" ? "Improved terms may help." : interest === "Doubtful" ? "The player will require a substantial wage increase to consider the move." : "The player is very unlikely to accept."}</p>}
       {representative && <p className="contract-budget-note">Representative · {representative.name} · {representative.personality} · relationship {representative.relationship.trust}/100</p>}
-      {!preContract && player?.clubId && registration && !registration.allowed && <p className="contract-budget-warning" role="status">The window is closed. An agreed transfer will take effect when registration reopens on {nextRegistrationOpening(club.country, getCalendarDate(career))}. Funds are reserved now.</p>}
+      {!preContract && attached && registration && !registration.allowed && <p className="contract-budget-warning" role="status">The window is closed. An agreed transfer will take effect when registration reopens on {nextRegistrationOpening(club.country, getCalendarDate(career))}. Funds are reserved now.</p>}
       <form className="contract-offer-form" onSubmit={submit}>
-        {player.clubId && !preContract && <label>Transfer fee<span className="contract-input-wrap"><b>{formatMoney(0).replace(/[\d.,\s]/g, "")}</b><input type="number" min="0" max={club.transferBudget} step="1" required value={fee} onChange={(event) => setFee(event.target.value)} aria-label="Transfer fee offer" /></span></label>}
+        {attached && !preContract && <label>Transfer fee<span className="contract-input-wrap"><b>{formatMoney(0).replace(/[\d.,\s]/g, "")}</b><input type="number" min="0" max={club.transferBudget} step="1" required value={fee} onChange={(event) => setFee(event.target.value)} aria-label="Transfer fee offer" /></span></label>}
         <label>Weekly wage <span className="contract-input-wrap"><b>{formatMoney(0).replace(/[\d.,\s]/g, "")}</b><input type="number" min="100" step="100" required value={weeklyWage} onChange={(event) => setWeeklyWage(event.target.value)} aria-label="Weekly wage offer" /></span></label>
         <label>Contract length<select value={years} onChange={(event) => setYears(event.target.value)} aria-label="Contract length"><option value="1">1 year</option><option value="2">2 years</option><option value="3">3 years</option><option value="4">4 years</option><option value="5">5 years</option></select></label>
         <label>Promised squad role<select value={squadRole} onChange={(event) => setSquadRole(event.target.value as ContractSquadRole)} aria-label="Promised squad role">{SQUAD_ROLES.map((role) => <option key={role}>{role}</option>)}</select></label>
         <label>Signing bonus <span className="contract-input-wrap"><b>{formatMoney(0).replace(/[\d.,\s]/g, "")}</b><input type="number" min="0" max={fundsAvailableForBonus} step="100" required value={signingBonus} onChange={(event) => setSigningBonus(event.target.value)} aria-label="Signing bonus" /></span></label>
         <label>Agent fee <span className="contract-input-wrap"><b>{formatMoney(0).replace(/[\d.,\s]/g, "")}</b><input type="number" min="0" step="100" required value={agentFee} onChange={event => setAgentFee(event.target.value)} aria-label="Agent fee" /></span></label>
         <div className={"contract-budget-note " + (proposedWages > club.wageBudget ? "over-budget" : "within-budget")}><span>Weekly squad wages after signing</span><strong>{formatMoney(proposedWages, true)} <i>/ {formatMoney(club.wageBudget, true)} budget</i></strong></div>
-        {player.clubId && !preContract && <div className="transfer-payment-terms">
+        {attached && !preContract && <div className="transfer-payment-terms">
           <label>Pay upfront<select value={upfrontPercent} onChange={(event) => { setUpfrontPercent(event.target.value); if (event.target.value === "100") setInstallments("0"); }} aria-label="Upfront transfer fee percentage"><option value="100">100% upfront</option><option value="75">75% upfront</option><option value="50">50% upfront</option><option value="25">25% upfront</option><option value="0">No upfront payment</option></select></label>
           <label>Monthly instalments<select value={installments} disabled={deferredValue === 0} onChange={(event) => setInstallments(event.target.value)} aria-label="Monthly transfer instalments"><option value="0">No instalments</option><option value="3">3 months</option><option value="6">6 months</option><option value="9">9 months</option><option value="12">12 months</option></select></label>
           <p>{deferredValue > 0 ? `${formatMoney(upfrontValue, true)} due now · ${formatMoney(deferredValue, true)} deferred across ${installments} monthly instalments of about ${formatMoney(Math.floor(deferredValue / Number(installments)), true)} each. The full fee uses the transfer budget.` : `${formatMoney(feeValue, true)} due on completion.`}</p>

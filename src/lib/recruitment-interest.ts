@@ -1,5 +1,18 @@
 export type RecruitmentInterest = "Interested" | "Possible" | "Doubtful" | "No interest";
 
+/** Stable per player and club so reopening talks cannot reroll a decision. */
+export function assessOfferedInterest(interest: RecruitmentInterest, input: {
+  playerId: string; clubId: string; season: number; weeklyWage: number; expectedWage: number;
+}) {
+  const ratio = input.weeklyWage / Math.max(1, input.expectedWage);
+  let hash = input.season;
+  for (const char of `${input.playerId}:${input.clubId}`) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
+  if (interest === "No interest") return ratio >= 1.5 && hash % 100 === 0;
+  if (interest === "Doubtful") return ratio >= 1.35;
+  if (interest === "Possible") return ratio >= 1.1;
+  return ratio >= .8;
+}
+
 /** An initial enquiry is indicative. A formal offer still determines the decision. */
 export function assessRecruitmentInterest(input: {
   ability: number; age: number; sourceReputation: number; destinationReputation: number;

@@ -11,6 +11,7 @@ import "./database-packs.css";
 import { CompetitionEditor } from "./competition-editor";
 import { ClubIdentityEditor, StaffEditor, PlayerPositionEditor } from "./world-editor";
 import { listWorldPlayersForClub, searchWorldDatabase } from "@/lib/world-database";
+import { EditorClubDirectory } from "./editor-club-directory";
 
 type EditorTab = "Clubs" | "Players" | "Finances" | "Competitions" | "Identity" | "Staff";
 const EDITOR_PLAYER_ATTRIBUTES: { key: PlayerAttributeKey; label: string }[] = [
@@ -158,7 +159,7 @@ export function DatabaseEditor({ career, setCareer, onBack }: {
     {tab === "Identity" && <ClubIdentityEditor key={club.id} career={career} club={club} setCareer={setCareer} />}
     {tab === "Staff" && <StaffEditor key={club.id} career={career} club={club} setCareer={setCareer} />}
     {tab === "Competitions" && <CompetitionEditor career={career} setCareer={setCareer} />}
-    {tab !== "Players" && tab !== "Competitions" && <div className="editor-club-select"><label>Selected club<select value={club.id} onChange={(event) => selectClub(event.target.value)}>{[...CLUB_OPTIONS].sort((a,b) => a.country.localeCompare(b.country) || a.name.localeCompare(b.name)).map((item) => <option value={item.id} key={item.id}>{getReadableClubLabel(career, item.id, item.name)} · {item.country}</option>)}</select></label><strong>{club.leagueId}</strong></div>}
+    {tab !== "Players" && tab !== "Competitions" && <><EditorClubDirectory clubs={CLUB_OPTIONS} selectedId={club.id} onSelect={selectClub} /><div className="editor-club-select"><strong>{getReadableClubLabel(career, club.id, club.name)} · {club.leagueId}</strong></div></>}
     {tab === "Clubs" && <div className="editor-form-grid">
       <label>Club name<input value={club.name} maxLength={60} onChange={(event) => updateClub({ name: event.target.value, shortName: event.target.value.slice(0, 3).toUpperCase() })} /></label>
       <label>Town / city<input value={club.city} maxLength={48} onChange={(event) => updateClub({ city: event.target.value })} /></label>

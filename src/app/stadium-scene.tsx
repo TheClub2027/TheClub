@@ -777,6 +777,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
   // Open the facilities scene over the bowl so seat finishes and the pitch
   // are immediately visible. Campus remains available for the wider district.
   const [preset, setPreset] = useState<ViewPreset>(mode === "match" ? "Matchday" : "Aerial");
+  const [zoomPercent, setZoomPercent] = useState(100);
   const [matchdayCrowd, setMatchdayCrowd] = useState(mode === "facilities");
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
@@ -3243,6 +3244,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     controls.minPolarAngle = Math.PI * 0.12;
     controls.screenSpacePanning = true;
     controls.update();
+    const referenceDistance = camera.position.distanceTo(controls.target);
+    const updateZoom = () => setZoomPercent(Math.round(referenceDistance / Math.max(1, camera.position.distanceTo(controls.target)) * 100));
+    controls.addEventListener("end", updateZoom);
     controlsRef.current = controls;
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
@@ -3711,6 +3715,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
 
   const resetView = (next: ViewPreset) => {
     setPreset(next);
+    setZoomPercent(100);
     const groundScale = Math.sqrt(THREE.MathUtils.clamp(draft.capacity / 24_600, 0.42, 1.8));
     const cameraScale = 0.72 + groundScale * 0.28;
     const campusExpansionScale = mode === "facilities" ? 1 + Math.min(0.75, (draft.acquiredLand?.length ?? 0) * 0.22) : 1;
@@ -3723,6 +3728,16 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     controls.target.set(0, mode === "match" ? 6 : 8, 0);
       controls.update();
     }
+  };
+
+  const changeZoom = (factor: number) => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+    const before = controls.object.position.distanceTo(controls.target);
+    controls.object.position.sub(controls.target).multiplyScalar(factor).clampLength(controls.minDistance, controls.maxDistance).add(controls.target);
+    const after = controls.object.position.distanceTo(controls.target);
+    controls.update();
+    setZoomPercent(value => Math.max(10, Math.min(1000, Math.round(value * before / Math.max(1, after)))));
   };
 
   return <div className={`stadium-scene-shell ${placementFacility ? "facility-placement-mode" : ""} ${mode === "match" ? "stadium-scene-match-mode" : ""}`}>
@@ -3744,7 +3759,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     </> : <>
       {placementFacility && <div className="stadium-placement-prompt" role="status"><strong>PLACING {placementFacility.replace(/([A-Z])/g, " $1").toUpperCase()}</strong><span>{placementNotice || "Click an open area around the stadium to set its position"}</span></div>}
       <div className="stadium-scene-toolbar" role="group" aria-label="Stadium camera views">{(["Aerial", "Campus", "Broadcast", "Pitch"] as const).map((view) => <button type="button" key={view} aria-pressed={preset === view} className={preset === view ? "active" : ""} onClick={() => resetView(view)}>{view}</button>)}<button type="button" className={`stadium-crowd-preview-toggle ${matchdayCrowd ? "active" : ""}`} aria-pressed={matchdayCrowd} onClick={() => setMatchdayCrowd((value) => !value)}>{matchdayCrowd ? "Fans on" : "Fans off"}</button></div>
-      <div className="stadium-scene-tip"><span>DRAG TO SPIN 360°</span><i /><button type="button" aria-label="Zoom out" onClick={() => { const c = controlsRef.current; if (c) { c.object.position.sub(c.target).multiplyScalar(1.2).clampLength(c.minDistance, c.maxDistance).add(c.target); c.update(); } }}>−</button><button type="button" aria-label="Zoom in" onClick={() => { const c = controlsRef.current; if (c) { c.object.position.sub(c.target).multiplyScalar(1 / 1.2).clampLength(c.minDistance, c.maxDistance).add(c.target); c.update(); } }}>+</button></div>
+      <div className="stadium-scene-tip"><span>DRAG TO SPIN 360°</span><i /><button type="button" aria-label="Zoom out" onClick={() => changeZoom(1.2)}>−</button><span aria-live="polite">{zoomPercent}%</span><button type="button" aria-label="Zoom in" onClick={() => changeZoom(1 / 1.2)}>+</button><button type="button" aria-label="Reset stadium view" onClick={() => resetView(preset)}>Reset</button></div>
     </>}
   </div>;
 }

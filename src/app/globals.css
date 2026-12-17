@@ -18496,3 +18496,22 @@ body { background: #07111e; }
 .press-tone-options { width: 100%; margin-top: .5rem; }
 .press-tone-options summary { cursor: pointer; color: #d6bd69; padding: .5rem 0; }
 .press-tone-options > div { display: flex; flex-wrap: wrap; gap: .5rem; }
+/* Compact, searchable world editor directory. */
+.editor-world-directory { display:grid; gap:12px; padding:18px; border:1px solid #34495a; border-radius:14px; background:#13212d; margin:0 0 16px; }
+.editor-world-directory header,.editor-directory-filters { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.editor-world-directory h2,.editor-world-directory p { margin:0; }
+.editor-world-directory header > span,.editor-directory-list span,.editor-directory-list small { color:#b5c5d0; }
+.editor-directory-filters label { display:flex; align-items:center; gap:8px; flex:1; }
+.editor-directory-filters input,.editor-directory-filters select { min-width:0; padding:10px 12px; border:1px solid #405568; border-radius:8px; background:#0e1a25; color:#edf3f6; }
+.editor-directory-filters input { width:100%; }
+.editor-directory-list { max-height:260px; overflow:auto; border:1px solid #34495a; border-radius:8px; }
+.editor-directory-list button { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr); gap:10px; width:100%; text-align:left; padding:9px 12px; border:0; border-bottom:1px solid #304252; color:#edf3f6; background:#162634; overflow-wrap:anywhere; }
+.editor-directory-list button[aria-pressed=true] { background:#efd16c; color:#18212a; }
+.editor-directory-list button[aria-pressed=true] span,.editor-directory-list button[aria-pressed=true] small { color:#28313b; }
+.editor-world-directory > button { justify-self:start; }
+.desk-transcript-status { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 12px; margin:8px 0; background:#162a36; border:1px solid #375263; border-radius:8px; color:#dce9ee; font-size:12px; }
+.desk-transcript-status span { display:flex; align-items:center; gap:8px; }
+.desk-transcript-status i { width:8px; height:8px; border-radius:50%; background:#ef806e; }
+.cross-device-promise { border:1px solid #587078; border-radius:14px; background:linear-gradient(110deg,#173931,#142333 70%); color:#edf4f3; }
+.cross-device-promise .eyebrow { margin:0; color:#f3cf70; }
+@media(max-width:600px) { .editor-directory-list button { grid-template-columns:minmax(0,2fr) minmax(0,1fr); } .editor-directory-list button small { grid-column:1 / -1; } }

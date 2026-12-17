@@ -11,6 +11,22 @@ const competitionNames: Record<string, string> = {
   "Southern Crown Championship": "The Club Southern Champions Cup",
   "Pacific Crown Championship": "The Club Pacific Champions Cup",
   "Crown Division": "The Club Premier Division",
+  "Premier League": "The Club Premier Division",
+  "National Championship": "The Club National Championship",
+  "Regional Division One": "The Club Regional Division One",
+  "Regional Division Two": "The Club Regional Division Two",
+  "Community National Division": "The Club Community Division",
+  "Northern Counties Division": "The Club Northern Counties Division",
+  "Southern Counties Division": "The Club Southern Counties Division",
+  "European Champions Cup": "The Club Champions Cup",
+  "European League Trophy": "The Club Continental Shield",
+  "European Conference Trophy": "The Club Conference Cup",
+  "The Club Europa Trophy": "The Club Continental Shield",
+  "The Club Conference Trophy": "The Club Conference Cup",
+  "National League Trophy": "The Club Counties Shield",
+  "The Club Trophy": "The Club Counties Shield",
+  "The Club Continental Nations Cup": "The Club Continental Nations Cup",
+  "The Club World Nations Cup": "The Club World Nations Cup",
   "Community Shield": "The Club Champions Shield",
   "FA Cup": "The Club Challenge Cup",
   "League Cup": "The Club League Cup",
@@ -28,6 +44,8 @@ const competitionNames: Record<string, string> = {
 export function competitionDisplayName(name: string) {
   const mapped = competitionNames[name];
   if (mapped) return mapped;
+  if (name.startsWith("The Club ")) return name;
+  if (/^(.+) (Play-offs|Playoffs)$/i.test(name)) return `The Club ${name.replace(/ (Play-offs|Playoffs)$/i, "")} Play-offs`;
   const national = name.match(/^(.+) National Cup$/);
   return national ? `The Club ${national[1]} Challenge Cup` : name;
 }

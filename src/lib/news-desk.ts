@@ -49,14 +49,20 @@ export function getMarketNewsDesk(career: Pick<Career, "clubs" | "players" | "se
     return { player, hash };
   }).sort((a, b) => a.hash - b.hash);
   const used = new Set<string>();
+  const clubList = [...clubs.values()];
+  const byCountry = new Map<string, typeof clubList>();
+  for (const club of clubList) {
+    const group = byCountry.get(club.country) ?? [];
+    group.push(club);
+    byCountry.set(club.country, group);
+  }
   const stories: NewsItem[] = [];
   for (const { player, hash } of ranked) {
     const source = clubs.get(player.clubId!)!;
     if (used.has(source.id) || source.id === career.clubId) continue;
-    const destinations = [...clubs.values()].filter(club => club.id !== source.id && club.country === source.country && Math.abs(club.reputation - player.overall) < 22);
+    const destinations = (byCountry.get(source.country) ?? []).filter(club => club.id !== source.id && !used.has(club.id) && Math.abs(club.reputation - player.overall) < 22);
     if (!destinations.length) continue;
     const destination = destinations[(hash >>> 8) % destinations.length];
-    if (used.has(destination.id)) continue;
     used.add(source.id); used.add(destination.id);
     stories.push({ id: `market-desk-${career.season}-${career.round}-${player.id}`, date: "Current edition", type: "transfer", editorial: "rumour",
       source: ["Touchline Wire", "The Window Desk", "Matchday Ledger"][hash % 3], reliability: 35 + hash % 40,
