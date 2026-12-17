@@ -1,3 +1,4 @@
+import { minorityStakePrice, validMinorityPercent, minorityDividend } from "./minority-stakes";
 import { assessOwnershipSuitability, type OwnershipSuitabilityCheck } from "./ownership-suitability";
 import { assessRecruitmentInterest } from "./recruitment-interest";
 import { normalizeConditionalTactics, selectConditionalTactic, nextConditionalTacticBoundary, type ConditionalTacticRule } from "./conditional-tactics";
@@ -1038,11 +1039,12 @@ export function getLocalFootballPathwayEffects(club: Club, season?: number): Loc
 export type OwnershipEventKind = "Acquisition" | "Investment" | "Mandate" | "Sale" | "Season review" | "Appointment" | "Dismissal" | "Due diligence" | "Takeover offer" | "League approval" | "Debt drawdown" | "Debt service" | "Loan arrears";
 export type OwnershipEvent = { id: string; season: number; clubId: string; clubName: string; kind: OwnershipEventKind; title: string; detail: string; amount: number };
 export type OwnershipTakeoverApproval = { status: "approved" | "rejected"; reviewedSeason: number; decision: string; checks?: OwnershipSuitabilityCheck[] };
-export type OwnershipTakeoverProposal = { clubId: string; askingPrice: number; dueDiligenceCost: number; offerAmount: number; loanAmount?: number; loanAnnualInterestRate?: number; loanAnnualPrincipalPayment?: number; loanTermSeasons?: number; status: "review" | "accepted" | "rejected"; decision?: string; approval?: OwnershipTakeoverApproval | null };
+export type OwnershipTakeoverProposal = { stakePercent?: number; clubId: string; askingPrice: number; dueDiligenceCost: number; offerAmount: number; loanAmount?: number; loanAnnualInterestRate?: number; loanAnnualPrincipalPayment?: number; loanTermSeasons?: number; status: "review" | "accepted" | "rejected"; decision?: string; approval?: OwnershipTakeoverApproval | null };
 export type OwnershipLoan = { id: string; clubId: string; clubName: string; originalAmount: number; outstandingBalance: number; annualInterestRate: number; annualPrincipalPayment: number; termSeasonsRemaining: number; issuedSeason: number; lastServicedSeason: number; status: "current" | "arrears" | "repaid" };
 export type OwnershipManagerInterview = { clubId: string; managerId: string; questionIndex: number; status: "in-progress" | "eligible" | "declined"; interested: boolean; compensation: number; answers?: string[]; assessment?: number };
 export type OwnerManagerTerms = { managerId: string; weeklyWage: number; endSeason: number; targetPosition: number };
-export type OwnershipCareer = { ownerName: string; capital: number; reputation: number; ownedClubIds: string[]; mandates: Record<string, number>; history: OwnershipEvent[]; loans?: OwnershipLoan[]; managerTerms?: Record<string, OwnerManagerTerms>; lastReviewedSeason: number; lastAcquisitionSeason?: number; takeoverProposal?: OwnershipTakeoverProposal | null; managerInterview?: OwnershipManagerInterview | null };
+export type MinorityHolding = { clubId: string; percent: number; purchaseCost: number; acquiredSeason: number; lastDividendSeason?: number };
+export type OwnershipCareer = { minorityHoldings?: MinorityHolding[]; ownerName: string; capital: number; reputation: number; ownedClubIds: string[]; mandates: Record<string, number>; history: OwnershipEvent[]; loans?: OwnershipLoan[]; managerTerms?: Record<string, OwnerManagerTerms>; lastReviewedSeason: number; lastAcquisitionSeason?: number; takeoverProposal?: OwnershipTakeoverProposal | null; managerInterview?: OwnershipManagerInterview | null };
 
 export type ManagerJobInterview = { clubId: string; questionIndex: number; answers: number[]; status: "shortlisted" | "not-shortlisted" | "in-progress" | "offered" | "unsuccessful" | "declined"; score?: number; applicationScore?: number };
 export type JobInterviewQuestion = { prompt: string; options: { label: string; score: number }[] };
@@ -6202,6 +6204,7 @@ export function normalizeCareer(career: Career): Career {
     next.ownershipCareer.ownedClubIds ??= [];
     next.ownershipCareer.mandates ??= {};
     next.ownershipCareer.loans ??= [];
+    next.ownershipCareer.minorityHoldings = (next.ownershipCareer.minorityHoldings ?? []).filter(h => validMinorityPercent(h.percent) && !next.ownershipCareer!.ownedClubIds.includes(h.clubId));
     for (const loan of next.ownershipCareer.loans) {
       loan.outstandingBalance ??= loan.originalAmount;
       loan.annualPrincipalPayment ??= Math.ceil(loan.originalAmount / 5 / 100_000) * 100_000;
@@ -7152,7 +7155,8 @@ export function getClubAcquisitionPrice(career: Career, clubId: string) {
 export function getOwnershipNetWorth(career: Career) {
   const ownership = career.ownershipCareer;
   if (!ownership) return 0;
-  return ownership.capital + ownership.ownedClubIds.reduce((sum, clubId) => sum + getClubMarketValue(career, clubId), 0) - getOwnershipOutstandingDebt(career);
+  return ownership.capital + ownership.ownedClubIds.reduce((sum, clubId) => sum + getClubMarketValue(career, clubId), 0)
+    + (ownership.minorityHoldings ?? []).reduce((sum, h) => sum + Math.round(getClubMarketValue(career, h.clubId) * h.percent / 100), 0) - getOwnershipOutstandingDebt(career);
 }
 
 export function getOwnershipOutstandingDebt(career: Career) {
@@ -7449,25 +7453,27 @@ export function dismissOwnerManager(career: Career, clubId: string) {
   return next;
 }
 
-export function startOwnershipDueDiligence(career: Career, clubId: string) {
+export function startOwnershipDueDiligence(career: Career, clubId: string, stakePercent = 100) {
   const next = normalizeCareer(career);
   const ownership = next.ownershipCareer;
   const club = next.clubs.find((item) => item.id === clubId);
   if (!ownership || !club || ownership.ownedClubIds.includes(clubId) || !getOwnershipTakeoverReadiness(next).ready) return career;
   if (ownership.takeoverProposal && ownership.takeoverProposal.status !== "rejected") return career;
-  const askingPrice = getClubAcquisitionPrice(next, clubId);
+  if (stakePercent !== 100 && !validMinorityPercent(stakePercent)) return career;
+  if (ownership.minorityHoldings?.some(h => h.clubId === clubId)) return career;
+  const askingPrice = stakePercent === 100 ? getClubAcquisitionPrice(next, clubId) : minorityStakePrice(getClubMarketValue(next, clubId), stakePercent);
   const dueDiligenceCost = Math.max(250_000, Math.ceil(askingPrice * 0.004 / 100_000) * 100_000);
   if (ownership.capital < dueDiligenceCost) return career;
   ownership.capital -= dueDiligenceCost;
   ownership.takeoverProposal = {
-    clubId,
+    stakePercent, clubId,
     askingPrice,
     dueDiligenceCost,
     offerAmount: Math.ceil(askingPrice * 1.16 / 100_000) * 100_000,
     loanAmount: 0,
     status: "review",
   };
-  club.ownerWealth = ownership.capital;
+  if (stakePercent === 100) club.ownerWealth = ownership.capital;
   recordOwnershipEvent(next, { id: `${next.id}-ownership-dd-${clubId}-s${next.season}-r${next.round}`, season: next.season, clubId, clubName: club.name, kind: "Due diligence", title: `Opened due diligence on ${club.name}`, detail: `The ownership group committed ${formatGameCurrency(dueDiligenceCost)} to review the club's finances, facilities, football operations and liabilities before making an offer.`, amount: -dueDiligenceCost });
   next.news.unshift({ id: `owner-dd-${clubId}-s${next.season}-r${next.round}`, date: getCalendarDate(next), headline: `${ownership.ownerName} begins a due-diligence review at ${club.name}`, body: `An independent review is examining the club's accounts, debt, ground, squad commitments and operating risks. No purchase has been agreed.`, type: "club", source: "Ownership wire", reliability: 100, relatedClubIds: [clubId] });
   return next;
@@ -7482,7 +7488,7 @@ export function submitOwnershipTakeoverOffer(career: Career, offerAmount: number
   const offer = Math.ceil(Math.max(0, offerAmount) / 100_000) * 100_000;
   const transactionFee = Math.ceil(offer * 0.025 / 100_000) * 100_000;
   const loanAmount = Math.floor(Math.max(0, requestedLoanAmount) / 100_000) * 100_000;
-  const loanLimit = getOwnershipBorrowingLimit(next, offer);
+  const loanLimit = (proposal.stakePercent ?? 100) < 100 ? 0 : getOwnershipBorrowingLimit(next, offer);
   const loanTerms = getOwnershipLoanTerms(next, club.id, loanAmount);
   const equityContribution = offer - loanAmount;
   const debtServiceReserve = loanAmount > 0 ? loanTerms.firstSeasonPayment : 0;
@@ -7518,12 +7524,12 @@ export function reviewOwnershipTakeover(career: Career) {
   if (!ownership || !proposal || proposal.status !== "accepted" || proposal.approval || !club || ownership.ownedClubIds.includes(club.id) || !getOwnershipTakeoverReadiness(next).ready) return career;
   const transactionFee = Math.ceil(proposal.offerAmount * 0.025 / 100_000) * 100_000;
   const loanAmount = Math.max(0, proposal.loanAmount ?? 0);
-  const loanLimit = getOwnershipBorrowingLimit(next, proposal.offerAmount);
+  const loanLimit = (proposal.stakePercent ?? 100) < 100 ? 0 : getOwnershipBorrowingLimit(next, proposal.offerAmount);
   const loanTerms = getOwnershipTakeoverLoanTerms(next, proposal);
   const equityContribution = proposal.offerAmount - loanAmount;
   const debtServiceReserve = loanAmount > 0 ? loanTerms.firstSeasonPayment : 0;
   const fundingRequired = equityContribution + transactionFee + debtServiceReserve;
-  const competingHolding = ownership.ownedClubIds
+  const competingHolding = [...ownership.ownedClubIds, ...(ownership.minorityHoldings ?? []).filter(h => h.percent >= 25 || (proposal.stakePercent ?? 100) >= 25).map(h => h.clubId)]
     .map((clubId) => next.clubs.find((item) => item.id === clubId))
     .find((holding) => holding?.leagueId === club.leagueId);
   const checks = assessOwnershipSuitability({
@@ -7563,12 +7569,12 @@ export function acquireOwnershipClub(career: Career, clubId: string) {
   const loanAmount = Math.max(0, proposal.loanAmount ?? 0);
   const loanTerms = getOwnershipTakeoverLoanTerms(next, proposal);
   const equityContribution = price - loanAmount;
-  const conflict = ownership.ownedClubIds.some(id => next.clubs.find(item => item.id === id)?.leagueId === club.leagueId);
+  const conflict = [...ownership.ownedClubIds, ...(ownership.minorityHoldings ?? []).filter(h => h.percent >= 25 || (proposal.stakePercent ?? 100) >= 25).map(h => h.clubId)].some(id => next.clubs.find(item => item.id === id)?.leagueId === club.leagueId);
   const checks = assessOwnershipSuitability({ reputation: ownership.reputation,
     arrears: (ownership.loans ?? []).filter(loan => loan.status === "arrears" && loan.outstandingBalance > 0).length,
     fundingAvailable: ownership.capital,
     fundingRequired: equityContribution + transactionFee + (loanAmount > 0 ? loanTerms.firstSeasonPayment : 0),
-    competingHolding: conflict ? "another club" : null, loanWithinLimit: loanAmount <= getOwnershipBorrowingLimit(next, price) });
+    competingHolding: conflict ? "another club" : null, loanWithinLimit: loanAmount <= ((proposal.stakePercent ?? 100) < 100 ? 0 : getOwnershipBorrowingLimit(next, price)) });
   if (!checks.every(check => check.passed)) return career;
   ownership.capital -= equityContribution + transactionFee;
   if (loanAmount > 0) {
@@ -7587,14 +7593,20 @@ export function acquireOwnershipClub(career: Career, clubId: string) {
       status: "current",
     });
   }
-  ownership.ownedClubIds = [...ownership.ownedClubIds, clubId];
-  ownership.mandates[clubId] = club.targetPosition;
+  const percent = proposal.stakePercent ?? 100;
+  if (validMinorityPercent(percent)) {
+    ownership.minorityHoldings ??= [];
+    ownership.minorityHoldings.push({ clubId, percent, purchaseCost: equityContribution + transactionFee, acquiredSeason: next.season });
+  } else {
+    ownership.ownedClubIds = [...ownership.ownedClubIds, clubId];
+    ownership.mandates[clubId] = club.targetPosition;
+  }
   ownership.lastAcquisitionSeason = next.season;
   ownership.takeoverProposal = null;
-  club.ownerWealth = ownership.capital;
-  recordOwnershipEvent(next, { id: `${next.id}-ownership-buy-${clubId}-s${next.season}`, season: next.season, clubId, clubName: club.name, kind: "Acquisition", title: `Acquired ${club.name}`, detail: `Completed the agreed controlling-interest purchase for ${formatGameCurrency(price)}: ${formatGameCurrency(equityContribution)} owner equity, ${formatGameCurrency(loanAmount)} secured financing and ${formatGameCurrency(transactionFee)} transaction costs.`, amount: -(equityContribution + transactionFee) });
+  if (percent === 100) club.ownerWealth = ownership.capital;
+  recordOwnershipEvent(next, { id: `${next.id}-ownership-buy-${clubId}-s${next.season}`, season: next.season, clubId, clubName: club.name, kind: "Acquisition", title: `Acquired ${percent}% of ${club.name}`, detail: `Completed the agreed ${percent}% interest purchase for ${formatGameCurrency(price)}: ${formatGameCurrency(equityContribution)} owner equity, ${formatGameCurrency(loanAmount)} secured financing and ${formatGameCurrency(transactionFee)} transaction costs.`, amount: -(equityContribution + transactionFee) });
   if (loanAmount > 0) recordOwnershipEvent(next, { id: `ownership-loan-${next.id}-${clubId}-s${next.season}`, season: next.season, clubId, clubName: club.name, kind: "Debt drawdown", title: `Secured acquisition financing for ${club.name}`, detail: `${formatGameCurrency(loanAmount)} borrowed at ${(loanTerms.annualInterestRate * 100).toFixed(1)}% over five seasons. First-year debt service is ${formatGameCurrency(loanTerms.firstSeasonPayment)}.`, amount: loanAmount });
-  next.news.unshift({ id: `ownership-buy-${clubId}-s${next.season}`, date: getCalendarDate(next), headline: `${ownership.ownerName} completes takeover of ${club.name}`, body: `Following due diligence, seller negotiations and league approval, the ownership group paid ${formatGameCurrency(equityContribution)} in equity${loanAmount > 0 ? ` and arranged ${formatGameCurrency(loanAmount)} in secured financing` : ""}, plus transaction costs, for a controlling interest. The club joins a ${ownership.ownedClubIds.length}-club portfolio.`, type: "club", source: "Ownership wire", reliability: 100, relatedClubIds: [clubId] });
+  next.news.unshift({ id: `ownership-buy-${clubId}-s${next.season}`, date: getCalendarDate(next), headline: `${ownership.ownerName} acquires ${percent}% of ${club.name}`, body: `Following due diligence, seller negotiations and league approval, the ownership group paid ${formatGameCurrency(equityContribution)} in equity${loanAmount > 0 ? ` and arranged ${formatGameCurrency(loanAmount)} in secured financing` : ""}, plus transaction costs, for a ${percent}% interest.`, type: "club", source: "Ownership wire", reliability: 100, relatedClubIds: [clubId] });
   return next;
 }
 
@@ -7632,6 +7644,21 @@ export function setOwnershipMandate(career: Career, clubId: string, targetPositi
   club.targetPosition = target;
   recordOwnershipEvent(next, { id: `${next.id}-owner-mandate-${clubId}-s${next.season}-r${next.round}`, season: next.season, clubId, clubName: club.name, kind: "Mandate", title: `Set a ${target === 1 ? "title" : `top-${target}`} mandate at ${club.name}`, detail: `The ownership group expects the club to finish ${target === 1 ? "first" : `in position ${target} or higher`}. This becomes part of the board's assessment of the manager.`, amount: 0 });
   next.news.unshift({ id: `owner-mandate-${clubId}-s${next.season}-r${next.round}`, date: getCalendarDate(next), headline: `${club.name} ownership sets a new season target`, body: `${ownership.ownerName} expects a finish ${target === 1 ? "at the top of the table" : `in the top ${target}`}. Managerial pressure and board reviews will reflect the higher or lower ambition.`, type: "club", source: "Board statement", reliability: 100, relatedClubIds: [clubId] });
+  return next;
+}
+
+export function sellMinorityHolding(career: Career, clubId: string) {
+  const next = normalizeCareer(career);
+  const ownership = next.ownershipCareer;
+  const holding = ownership?.minorityHoldings?.find(item => item.clubId === clubId);
+  const club = next.clubs.find(item => item.id === clubId);
+  if (!ownership || !holding || !club) return career;
+  const proceeds = Math.floor(getClubMarketValue(next, clubId) * holding.percent / 100 * .97);
+  ownership.capital += proceeds;
+  ownership.minorityHoldings = ownership.minorityHoldings!.filter(item => item.clubId !== clubId);
+  recordOwnershipEvent(next, { id: "minority-sale-" + clubId + "-" + next.season + "-" + next.round,
+    season: next.season, clubId, clubName: club.name, kind: "Sale", title: "Sold minority stake in " + club.name,
+    detail: "Sold the " + holding.percent + "% holding after transaction costs.", amount: proceeds });
   return next;
 }
 
@@ -7722,6 +7749,18 @@ function reviewOwnershipSeason(career: Career, finishedSeason: number, tables: M
   const ownership = career.ownershipCareer;
   if (!ownership || ownership.lastReviewedSeason >= finishedSeason) return;
   serviceOwnershipLoans(career, finishedSeason);
+  for (const holding of ownership.minorityHoldings ?? []) {
+    if (holding.lastDividendSeason === finishedSeason || holding.acquiredSeason > finishedSeason) continue;
+    const club = career.clubs.find(item => item.id === holding.clubId);
+    if (!club) continue;
+    const review = club.financialSeasonReviews?.find(item => item.season === finishedSeason);
+    const dividend = minorityDividend(review?.operatingResult ?? 0, holding.percent, club.balance);
+    holding.lastDividendSeason = finishedSeason;
+    if (dividend <= 0) continue;
+    club.balance -= dividend;
+    ownership.capital += dividend;
+    recordOwnershipEvent(career, { id: "minority-dividend-" + club.id + "-" + finishedSeason, season: finishedSeason, clubId: club.id, clubName: club.name, kind: "Investment", title: "Dividend from " + club.name, detail: "Pro-rata distribution on the minority holding.", amount: dividend });
+  }
   for (const clubId of ownership.ownedClubIds) {
     const club = career.clubs.find((item) => item.id === clubId);
     if (!club) continue;

@@ -1,0 +1,30 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createOwnershipCareer, startOwnershipDueDiligence, submitOwnershipTakeoverOffer, reviewOwnershipTakeover, acquireOwnershipClub, sellMinorityHolding, getOwnershipNetWorth, getClubMarketValue } from "./game";
+
+test("minority purchase retains financial interest without control and can be sold", () => {
+  let career = createOwnershipCareer("Minority Test", "WPR");
+  career.season = 4;
+  const owner = career.ownershipCareer!;
+  owner.lastAcquisitionSeason = 1;
+  owner.lastReviewedSeason = 3;
+  owner.reputation = 75;
+  owner.capital = 1_000_000_000_000;
+  const league = career.clubs.find(club => club.id === career.clubId)!.leagueId;
+  const club = career.clubs.find(club => club.leagueId !== league)!;
+  career = startOwnershipDueDiligence(career, club.id, 20);
+  const asking = career.ownershipCareer!.takeoverProposal!.askingPrice;
+  career = submitOwnershipTakeoverOffer(career, Math.ceil(asking * 1.3 / 100_000) * 100_000);
+  career = reviewOwnershipTakeover(career);
+  assert.equal(career.ownershipCareer!.takeoverProposal!.approval!.status, "approved");
+  const capital = career.ownershipCareer!.capital;
+  const price = career.ownershipCareer!.takeoverProposal!.offerAmount;
+  career = acquireOwnershipClub(career, club.id);
+  const result = career.ownershipCareer!;
+  assert.equal(result.minorityHoldings![0].percent, 20);
+  assert.equal(result.ownedClubIds.includes(club.id), false);
+  assert.equal(result.capital, capital - price - Math.ceil(price * .025 / 100_000) * 100_000);
+  assert.equal(getOwnershipNetWorth(career), result.capital + result.ownedClubIds.reduce((n, id) => n + getClubMarketValue(career, id), 0) + Math.round(getClubMarketValue(career, club.id) * .2));
+  career = sellMinorityHolding(career, club.id);
+  assert.equal(career.ownershipCareer!.minorityHoldings!.length, 0);
+});
