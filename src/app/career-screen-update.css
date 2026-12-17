@@ -1,0 +1,28 @@
+.desk-kickoff-ready {
+  display:flex; align-items:center; justify-content:space-between; gap:16px;
+  padding:18px; border:1px solid #526779; border-radius:10px;
+  background:linear-gradient(115deg,#203746,#14232f); color:#eef4f8;
+}
+.desk-kickoff-ready > div { display:grid; gap:4px; }
+.desk-kickoff-ready small { color:#f0cb70; font-size:11px; letter-spacing:.1em; }
+.desk-kickoff-ready strong { font-size:20px; font-weight:600; }
+.desk-kickoff-ready span { color:#bdceda; font-size:14px; }
+.desk-kickoff-ready button { flex-shrink:0; min-height:42px; color:#17212c !important; }
+.live-match-dialog:has(.desk-kickoff-ready) .live-match-footer-actions > .button:first-child { display:none; }
+.editor-world-directory { border:1px solid #354b5c; background:#14232f; border-radius:10px; padding:16px; margin:12px 0; color:#eaf1f5; }
+.editor-world-directory header, .editor-world-pagination { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.editor-world-directory label { display:grid; gap:5px; margin:12px 0; color:#c6d5df; }
+.editor-world-player-list { max-height:260px; overflow:auto; display:grid; gap:3px; }
+.editor-world-player-list button { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto; text-align:left; gap:10px; padding:8px; background:#1b2e3c; color:#e6eef4; border:1px solid #354b5c; border-radius:5px; }
+.editor-world-player-list button[aria-pressed=true] { border-color:#e7bf61; background:#283b48; }
+.editor-world-pagination { margin-top:10px; }
+.editor-world-pagination button { padding:7px 12px; border:1px solid #526779; border-radius:5px; color:#eef4f8; background:#203746; }
+.editor-world-pagination button:disabled { opacity:.5; }
+.start-screen-landing .cross-device-promise { align-items:center; gap:14px; padding:16px; border-radius:12px; }
+.start-screen-landing .cross-device-promise > div { display:grid; gap:5px; }
+.start-screen-landing .cross-device-promise span { line-height:1.45; }
+@media(max-width:600px) {
+  .desk-kickoff-ready { align-items:stretch; flex-direction:column; padding:12px; }
+  .editor-world-player-list button { grid-template-columns:minmax(0,1fr) auto; }
+  .editor-world-player-list button span { display:none; }
+}

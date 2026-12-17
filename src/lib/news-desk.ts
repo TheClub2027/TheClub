@@ -88,12 +88,19 @@ export function getMarketNewsDesk(career: Pick<Career, "clubs" | "players" | "se
     if (!destinations.length) continue;
     const destination = destinations[(hash >>> 8) % destinations.length];
     used.add(source.id); used.add(destination.id);
+    const emphasis = hash % 3;
+    const headlines = [`${destination.name} linked with ${player.name}`, `${player.name} on ${destination.name}'s radar`, `Scouting watch · ${destination.name} track ${source.name} talent`];
+    const bodies = [
+      `The transfer desk reports that ${destination.name} are monitoring ${source.name}'s ${player.position} ${player.name}. The player is ${player.age}; no formal bid has been confirmed.`,
+      `${destination.name} are being linked with ${player.name}, a ${player.age}-year-old ${player.position} at ${source.name}. The report remains unconfirmed and the clubs have not announced a deal.`,
+      `Recruitment staff at ${destination.name} are reported to be following ${source.name}'s ${player.position} ${player.name}. Any move would depend on talks with the club and the player's representative.`,
+    ];
     stories.push({ id: `market-desk-${career.season}-${career.round}-${player.id}`, date: "Current edition", type: "transfer", editorial: "rumour",
       source: ["Touchline Wire", "The Window Desk", "Matchday Ledger"][hash % 3], reliability: 35 + hash % 40,
-      headline: `${destination.name} linked with ${player.name}`,
-      body: `The transfer desk reports that ${destination.name} are monitoring ${source.name}'s ${player.position} ${player.name}. The player is ${player.age}; no formal bid has been confirmed.`,
+      headline: headlines[emphasis],
+      body: bodies[emphasis],
       relatedPlayerIds: [player.id], relatedClubIds: [source.id, destination.id] });
-    if (stories.length >= 20) break;
+    if (stories.length >= 40) break;
   }
   return stories;
 }

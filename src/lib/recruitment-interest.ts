@@ -1,5 +1,16 @@
 export type RecruitmentInterest = "Interested" | "Possible" | "Doubtful" | "No interest";
 
+export const RECRUITMENT_INTERESTS: readonly RecruitmentInterest[] = ["Interested", "Possible", "Doubtful", "No interest"];
+
+export function interestDescription(interest: RecruitmentInterest) {
+  return {
+    Interested: "Open to talks with the club.",
+    Possible: "Improved personal terms may persuade the player.",
+    Doubtful: "The player would expect a substantial premium.",
+    "No interest": "The player is very unlikely to accept even a strong offer.",
+  }[interest];
+}
+
 /** Stable per player and club so reopening talks cannot reroll a decision. */
 export function assessOfferedInterest(interest: RecruitmentInterest, input: {
   playerId: string; clubId: string; season: number; weeklyWage: number; expectedWage: number;

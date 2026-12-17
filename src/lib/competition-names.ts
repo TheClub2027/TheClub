@@ -39,6 +39,17 @@ const competitionNames: Record<string, string> = {
   "Confederation Nations League": "The Club Nations League",
   "Confederation Nations League Finals": "The Club Nations League Finals",
   "National Challenge Cup": "The Club Challenge Cup",
+  "FA Community Shield": "The Club Champions Shield",
+  "UEFA Champions League": "The Club Champions Cup",
+  "UEFA Europa League": "The Club Continental Shield",
+  "UEFA Conference League": "The Club Conference Cup",
+  "UEFA European Championship": "The Club European Nations Cup",
+  "FIFA World Cup": "The Club World Nations Cup",
+  "African Cup of Nations": "The Club African Nations Cup",
+  "AFC Asian Cup": "The Club Asian Nations Cup",
+  "Copa América": "The Club Southern Nations Cup",
+  "CONCACAF Gold Cup": "The Club Northern Nations Cup",
+  "OFC Nations Cup": "The Club Pacific Nations Cup",
 };
 
 export function competitionDisplayName(name: string) {
@@ -47,7 +58,8 @@ export function competitionDisplayName(name: string) {
   if (name.startsWith("The Club ")) return name;
   if (/^(.+) (Play-offs|Playoffs)$/i.test(name)) return `The Club ${name.replace(/ (Play-offs|Playoffs)$/i, "")} Play-offs`;
   const national = name.match(/^(.+) National Cup$/);
-  return national ? `The Club ${national[1]} Challenge Cup` : name;
+  if (national) return `The Club ${national[1]} Challenge Cup`;
+  return name;
 }
 
 export function nationalTournamentName(confederation: string) {

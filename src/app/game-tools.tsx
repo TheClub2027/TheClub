@@ -10,7 +10,7 @@ import { applyDatabasePack, createDatabasePack, parseDatabasePack } from "@/lib/
 import "./database-packs.css";
 import { CompetitionEditor } from "./competition-editor";
 import { ClubIdentityEditor, StaffEditor, PlayerPositionEditor } from "./world-editor";
-import { listWorldPlayersForClub, searchWorldDatabase } from "@/lib/world-database";
+import { browseWorldPlayers, listWorldPlayersForClub, searchWorldDatabase } from "@/lib/world-database";
 import { EditorClubDirectory } from "./editor-club-directory";
 
 type EditorTab = "Clubs" | "Players" | "Finances" | "Competitions" | "Identity" | "Staff";
@@ -63,11 +63,16 @@ export function DatabaseEditor({ career, setCareer, onBack }: {
   const [worldPlayerId, setWorldPlayerId] = useState("");
   const [worldLookup, setWorldLookup] = useState("");
   const [worldResults, setWorldResults] = useState<{ id: string; name: string; clubName: string }[]>([]);
+  const [worldPage, setWorldPage] = useState(0);
+  const [worldBrowseQuery, setWorldBrowseQuery] = useState("");
+  const worldBrowse = useMemo(() => tab === "Players"
+    ? worldBrowseQuery.trim() ? searchWorldDatabase(worldBrowseQuery, "All players", worldPage, 40) : browseWorldPlayers(worldPage, 40)
+    : null, [tab, worldBrowseQuery, worldPage]);
   const [rosterClubId, setRosterClubId] = useState(career.clubId);
   const [rosterGroup, setRosterGroup] = useState<"First team" | "Reserve team" | "Academy">("First team");
   const localRoster = career.players.filter(item => item.clubId === rosterClubId && item.squadLevel === rosterGroup && !item.retired);
 
-  const worldRoster = useMemo(() => listWorldPlayersForClub(rosterClubId, rosterGroup, "", 0, 50), [rosterClubId, rosterGroup]);
+  const worldRoster = useMemo(() => tab === "Players" ? listWorldPlayersForClub(rosterClubId, rosterGroup, "", 0, 100) : { players: [], hasMore: false, total: 0 }, [tab, rosterClubId, rosterGroup]);
   const loadWorldPlayer = (id: string) => {
     const found = getTransferPlayer(career, id);
     if (!found) return;
@@ -159,6 +164,14 @@ export function DatabaseEditor({ career, setCareer, onBack }: {
     {tab === "Identity" && <ClubIdentityEditor key={club.id} career={career} club={club} setCareer={setCareer} />}
     {tab === "Staff" && <StaffEditor key={club.id} career={career} club={club} setCareer={setCareer} />}
     {tab === "Competitions" && <CompetitionEditor career={career} setCareer={setCareer} />}
+    {tab === "Players" && <section className="editor-world-directory" aria-label="Worldwide player database">
+      <header><div><p className="eyebrow">WORLD DATABASE</p><h2>All players</h2></div><span>{worldBrowse?.total.toLocaleString("en-GB")} records</span></header>
+      <label>Search worldwide players<input type="search" value={worldBrowseQuery} placeholder="Player or club name" onChange={event => { setWorldBrowseQuery(event.target.value); setWorldPage(0); }} /></label>
+      <div className="editor-world-player-list">{worldBrowse?.players.map(item => <button type="button" key={item.id} aria-pressed={selectedPlayerId === item.id} onClick={() => loadWorldPlayer(item.id)}>
+        <strong>{item.name}</strong><span>{item.clubName}</span><small>{item.position} · {item.age}</small>
+      </button>)}</div>
+      <div className="editor-world-pagination"><button type="button" disabled={!worldPage} onClick={() => setWorldPage(page => page - 1)}>Previous</button><span>Page {worldPage + 1}</span><button type="button" disabled={!worldBrowse?.hasMore} onClick={() => setWorldPage(page => page + 1)}>Next</button></div>
+    </section>}
     {tab !== "Players" && tab !== "Competitions" && <><EditorClubDirectory clubs={[...CLUB_OPTIONS.map(item => career.clubs.find(c => c.id === item.id) ?? item), ...career.clubs.filter(item => !CLUB_OPTIONS.some(c => c.id === item.id))]} selectedId={club.id} onSelect={selectClub} /><div className="editor-club-select"><strong>{getReadableClubLabel(career, club.id, club.name)} · {club.leagueId}</strong></div></>}
     {tab === "Clubs" && <div className="editor-form-grid">
       <label>Club name<input value={club.name} maxLength={60} onChange={(event) => updateClub({ name: event.target.value, shortName: event.target.value.slice(0, 3).toUpperCase() })} /></label>

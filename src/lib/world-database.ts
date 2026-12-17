@@ -56,6 +56,15 @@ export function isRegionalProgrammePlayer(id: string) {
 }
 export type WorldSearchPage = { players: WorldPlayerListing[]; hasMore: boolean; total: number };
 
+/** Browse the complete database without generating every record on each page. */
+export function browseWorldPlayers(page = 0, pageSize = 40): WorldSearchPage {
+  const start = Math.max(0, Math.floor(page)) * Math.max(1, Math.floor(pageSize));
+  const end = Math.min(WORLD_PLAYER_COUNT, start + Math.max(1, Math.floor(pageSize)));
+  const players: WorldPlayerListing[] = [];
+  for (let index = start; index < end; index++) players.push(toListing(worldPlayer(index)));
+  return { players, hasMore: end < WORLD_PLAYER_COUNT, total: WORLD_PLAYER_COUNT };
+}
+
 const COUNTRIES = WORLD_COUNTRIES.map((entry) => ({ ...entry, league: "", cities: [] as string[] }));
 export const WORLD_PLAYER_COUNTRIES = COUNTRIES.map((entry) => entry.country);
 const NATIONALITIES = COUNTRIES.map((entry) => entry.country);
