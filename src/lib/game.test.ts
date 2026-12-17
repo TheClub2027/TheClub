@@ -1965,6 +1965,7 @@ test("AI boards replace a manager when accumulated pressure passes the private l
   const pressuredClub = career.clubs.find((club) => club.id !== career.clubId && club.leagueId === "premier")!;
   const outgoing = pressuredClub.staff?.find((person) => person.role === "First-Team Manager");
   assert.ok(outgoing);
+  pressuredClub.managerSackingPoint = 70;
   pressuredClub.aiTactics!.managerPressure = 99;
 
   const next = playMatchday(career, 97_721);
@@ -7511,6 +7512,21 @@ test("bad match results raise manager pressure", () => {
   assert.ok(losingMatch);
   assert.ok(losingMatch.pressure! > career.pressure!);
   assert.equal(losingMatch.winlessRun, 1);
+});
+
+test("winning form reduces accumulated board pressure even below expectations", () => {
+  const career = createCareer("Morgan Lee", "NPA");
+  career.pressure = 75;
+  career.winlessRun = 5;
+  let winning: ReturnType<typeof playMatchday> | undefined;
+  for (let seed = 1; seed <= 100 && !winning; seed++) {
+    const result = playMatchday(career, seed);
+    const [scored, conceded] = result.lastReport!.result.split("–").map(Number);
+    if (scored > conceded) winning = result;
+  }
+  assert.ok(winning);
+  assert.ok(winning.pressure! < career.pressure!, "a win provides meaningful board-pressure relief");
+  assert.equal(winning.unemployed, false);
 });
 
 test("the editor override lowers a club's hidden sacking point and the board uses it", () => {

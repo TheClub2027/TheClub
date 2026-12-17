@@ -6999,7 +6999,9 @@ function updateAIManagerAfterResult(career: Career, club: Club, result: "win" | 
   const supporterPressure = Math.max(0, 52 - club.supporterConfidence) * 0.025;
   const playerPressure = Math.max(0, 45 - averageRapport) * 0.02;
   const dressingRoomPressure = Math.max(0, (club.dressingRoomTension ?? 0) - 35) * 0.018;
-  tactics.managerPressure = Math.max(0, Math.min(100, tactics.managerPressure + formPressure + losingRunPressure + expectationPressure + boardPressure + supporterPressure + playerPressure + dressingRoomPressure));
+  const contextPressure = losingRunPressure + expectationPressure + boardPressure + supporterPressure + playerPressure + dressingRoomPressure;
+  const recovery = Math.max(0, tactics.managerPressure - 18) * (result === "win" ? 0.18 : 0.08);
+  tactics.managerPressure = Math.max(0, Math.min(100, tactics.managerPressure + formPressure + contextPressure * 0.35 - recovery));
 
   if (tactics.managerPressure < privateBoardTolerance(club)) return;
   const outgoing = club.staff?.find((person) => person.role === "First-Team Manager");
@@ -15542,8 +15544,12 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
   next.pressPressure = Math.max(0, Math.min(100, (next.pressPressure ?? 12) + pressChange * expectationMultiplier));
   const signals = getBoardPressureSignals(next);
   const resultPressure = (outcome === "win" ? -7.5 : outcome === "draw" ? 2 : 8.5) * expectationMultiplier;
+  // Context influences each result gradually. Without decay, a temporary
+  // league position compounds every week and overwhelms even winning form.
   const supportingPressure = signals.form + signals.press * 0.62 + signals.supporters * 0.65 + signals.players * 0.7 + signals.dressingRoom * 0.55 + signals.board * 0.55 + signals.expectations * 0.8;
-  next.pressure = Math.max(0, Math.min(100, (next.pressure ?? 18) + resultPressure + supportingPressure));
+  const previousPressure = next.pressure ?? 18;
+  const recovery = Math.max(0, previousPressure - 18) * (outcome === "win" ? 0.18 : 0.08);
+  next.pressure = Math.max(0, Math.min(100, previousPressure + resultPressure + supportingPressure * 0.35 - recovery));
   if (signals.players >= 3) notes.push("Senior players' rapport with the manager is low, reducing the team's belief and increasing board concern.");
   if (outcome !== "win" && (next.pressPressure ?? 0) >= 54) {
       next.news.unshift({ id: `press-${Date.now()}`, date: dateLabel(userFixture.date), headline: `Results bring sharper scrutiny at ${userClub.name}`, body: "Supporters and local reporters are asking whether the current plan can deliver the club's season target.", type: "press", urgent: (next.pressPressure ?? 0) >= 70 });

@@ -17,6 +17,7 @@ import {
   resolvePlayerWelfare,
   renewContract,
   respondToPressConference,
+  resolveAgentProposal,
 } from "../src/lib/game";
 import type { Career } from "../src/lib/game";
 
@@ -42,6 +43,8 @@ function resolveSoakInboxDecisions(career: Career) {
       if (message.id.startsWith("press-conference:")) {
         career = respondToPressConference(career, message.id.slice("press-conference:".length), "Keep expectations measured");
         inboxDecisionCounts.pressConferences += 1;
+      } else if (message.id.startsWith("agent-proposal:")) {
+        career = resolveAgentProposal(career, message.id.slice("agent-proposal:".length), "Declined");
       } else if (message.id.startsWith("transfer-bid:")) {
         career = resolveClubTransferBid(career, message.id.slice("transfer-bid:".length), "Reject");
         inboxDecisionCounts.transferBidsRejected += 1;
