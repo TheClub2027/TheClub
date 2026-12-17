@@ -70,7 +70,8 @@ export function competitionDisplayName(name: string) {
 export function competitionTrophyVariant(name: string) {
   let hash = 2166136261;
   for (const character of competitionDisplayName(name)) hash = Math.imul(hash ^ character.charCodeAt(0), 16777619) >>> 0;
-  return { hash, silhouette: /shield/i.test(name) ? 4 : /world|nations/i.test(name) ? 5 : /champions/i.test(name) ? 1 : /league|division/i.test(name) ? 2 : /conference/i.test(name) ? 3 : 0 };
+  const publicName = competitionDisplayName(name);
+  return { hash, silhouette: /shield/i.test(publicName) ? 4 : /world|nations/i.test(publicName) ? 5 : /play.?off/i.test(publicName) ? 6 : /conference/i.test(publicName) ? 3 : /champions/i.test(publicName) ? 1 : /league|division/i.test(publicName) ? 2 : 0 };
 }
 
 export function nationalTournamentName(confederation: string) {

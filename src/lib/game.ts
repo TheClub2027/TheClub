@@ -12717,7 +12717,11 @@ export function applyLiveMatchShout(career: Career, shout: LiveMatchShout, targe
 export function advanceManagedMatch(career: Career, segmentMinutes = 15, ownedCareer = false) {
   if (!career.activeMatch || isManagedMatchComplete(career.activeMatch)) return career;
   const requested = Math.max(1, Math.min(15, Math.floor(segmentMinutes)));
-  const target = Math.min(getManagedMatchDuration(career.activeMatch), career.activeMatch.minute + requested);
+  const target = nextConditionalTacticBoundary(
+    career.activeMatch.conditionalTacticState?.manualOverride ? [] : normalizeConditionalTactics(career.conditionalTactics),
+    career.activeMatch.minute,
+    Math.min(getManagedMatchDuration(career.activeMatch), career.activeMatch.minute + requested),
+  );
   let next = career;
   while (next.activeMatch && next.activeMatch.minute < target) {
     const minute = next.activeMatch.minute;
