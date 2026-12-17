@@ -622,7 +622,21 @@ export function getPlayerDetailedPositions(player: Pick<Player, "id" | "position
       .filter((entry): entry is [DetailedPosition, number] => typeof entry[1] === "number")
       .map(([position, proficiency]) => ({ position, proficiency }))
       .sort((first, second) => second.proficiency - first.proficiency);
-    return generatedFit.filter((item, index) => index === 0 || (item.proficiency >= 58 && index < 4));
+    // Detailed jobs share a position, but their suitability depends on the
+    // attributes that distinguish the job. Keep saved profiles as the baseline.
+    const a = player.attributes;
+    const adjustments: Partial<Record<DetailedPosition, number>> = a ? {
+      WCB: (a.pace + a.passing - a.strength - a.defending) * .16,
+      CAP: (a.vision + a.passing - a.pace - a.dribbling) * .20,
+      LF: (a.finishing - a.crossing) * .25, RF: (a.finishing - a.crossing) * .25,
+      DST: (a.passing + a.vision - a.finishing - a.pace) * .18,
+      Po: (a.finishing + a.positioning - a.passing - a.physical) * .18,
+      F9: (a.passing + a.vision + a.composure - 2 * a.finishing - a.pace) * .15,
+    } : {};
+    return generatedFit.map(item => ({ ...item, proficiency: Math.max(1, Math.min(100, Math.round(item.proficiency + (adjustments[item.position] ?? 0)))) }))
+      .sort((first, second) => second.proficiency - first.proficiency)
+      .filter((item, index) => index === 0 || (item.proficiency >= 58 && index < 4));
+
   }
   const overall = player.overall ?? 50;
   const attributes = player.attributes ?? profileAttributes(player.id, overall, player.position, player.attributeGrowth);
@@ -2165,7 +2179,7 @@ export type OppositionScoutingReport = {
   opponentAverageShotsOnTarget?: number;
 };
 export type MatchdaySubstitution = { minute: number; playerOffId: string; playerOnId: string };
-export type AIManagedMatchSubstitution = MatchdaySubstitution & { clubId: string; reason: "Chasing the game" | "Protecting the lead" | "Fresh legs" };
+export type AIManagedMatchSubstitution = MatchdaySubstitution & { clubId: string; reason: "Chasing the game" | "Protecting the lead" | "Fresh legs" | "Injury" };
 export type SecondHalfDirective = "Balanced" | "Raise the press" | "Protect the lead" | "Overload the wings" | "Keep possession";
 export type MatchAttackingFocus = "Left" | "Middle" | "Right";
 export type TeamTalkId = "settle" | "believe" | "fast-start" | "set-tone" | "keep-ball" | "attack-space" | "play-brave" | "stay-disciplined" | "win-duels" | "be-clinical" | "be-patient" | "prove-it" | "first-phase" | "back-each-other" | "find-the-width";
@@ -2202,6 +2216,7 @@ export function getTeamTalkOptionId(id: ManagerTeamTalk | undefined): TeamTalkId
 }
 export type MatchdayManagementPlan = { substitutions: MatchdaySubstitution[]; secondHalfDirective: SecondHalfDirective; attackingFocus?: MatchAttackingFocus; teamTalk?: ManagerTeamTalk };
 export type LiveMatchTacticalChanges = {
+  formation?: string;
   attackingFocus?: MatchAttackingFocus;
   mentality?: "Attacking" | "Balanced" | "Cautious";
   style?: FootballStyle;
@@ -8626,8 +8641,7 @@ export function getTacticalChemistry(career: Career, playerIds = career.lineup, 
       // teammates look well connected before they have played together.
       const experience = Math.min(58, sharedMinutes / 64);
       const trainingExperience = Math.min(5, sharedTrainingSessions * 0.17);
-      const sharedPrior = priorSeasons > 0 || (first.internationalCaps ?? 0) > 0 && (second.internationalCaps ?? 0) > 0 && first.nationality === second.nationality
-        || (first.academyHistory ?? []).some(a => (second.academyHistory ?? []).some(b => a.clubId && a.clubId === b.clubId && a.season === b.season));
+      const sharedPrior = priorSeasons > 0 || (first.academyHistory ?? []).some(a => (second.academyHistory ?? []).some(b => a.clubId && a.clubId === b.clubId && a.season === b.season));
       const effectiveMinutes = Math.max(sharedMinutes, sharedPrior ? 3600 : 0);
       const rating = effectiveMinutes >= 2700 ? Math.max(75, Math.min(90, Math.round(30 + Math.min(58, effectiveMinutes / 64) + trainingExperience)))
         : effectiveMinutes >= 900 ? Math.min(74, Math.round(55 + effectiveMinutes / 120))
@@ -8636,7 +8650,7 @@ export function getTacticalChemistry(career: Career, playerIds = career.lineup, 
       const established = sharedMinutes >= 90 || sharedTrainingSessions >= 3 || priorSeasons > 0 || Math.abs(relationship) >= 1;
       if (established) experiencedScores.push(rating);
       const explanation = sharedMinutes >= 90
-        ? `${first.name} and ${second.name} have shared ${Math.round(sharedMinutes / 90)} match-equivalent minutes for this team.`
+        ? `${first.name} and ${second.name} have shared ${Math.round(sharedMinutes / 90)} minutes together for this team.`
         : priorSeasons > 0
           ? `Their senior careers overlapped for ${priorSeasons} season${priorSeasons === 1 ? "" : "s"} at a previous club.`
           : sharedTrainingSessions > 0
@@ -11146,7 +11160,8 @@ export function getMatchdaySubstitutionOptions(career: Career) {
 export function getLiveMatchSubstitutionOptions(career: Career) {
   const live = career.activeMatch;
   const competition = nextFixtureCompetition(career, career.clubId);
-  const starting = fixtureXI(career, career.clubId, undefined, undefined, competition);
+  const savedIds = live?.startingPlayerIdsByClub?.[career.clubId];
+  const starting = savedIds ? savedIds.flatMap(id => { const player = career.players.find(item => item.id === id); return player ? [player] : []; }) : fixtureXI(career, career.clubId, undefined, undefined, competition);
   const onField = new Map(starting.map((player) => [player.id, player]));
   const withdrawn = new Set<string>();
   for (const substitution of [...(live?.executedSubstitutions ?? [])].sort((a, b) => a.minute - b.minute)) {
@@ -11160,7 +11175,7 @@ export function getLiveMatchSubstitutionOptions(career: Career) {
   const currentIds = new Set(onField.keys());
   const project = ({ id, name, position, overall, morale }: Player) => ({ id, name, position, overall, morale });
   return {
-    starting: [...onField.values()].filter(eligible).map(project),
+    starting: [...onField.values()].filter(player => eligible(player) || (live?.events ?? []).some(event => event.type === "injury" && event.playerId === player.id && event.clubId === career.clubId)).map(project),
     bench: career.players.filter((player) => eligible(player) && !currentIds.has(player.id) && !withdrawn.has(player.id) && (!career.matchBench || career.matchBench.includes(player.id) || (live?.executedSubstitutions ?? []).some(s => s.playerOffId === player.id)))
       .sort((a, b) => b.overall + b.morale * 0.04 - a.overall - a.morale * 0.04)
       .slice(0, 18)
@@ -11173,8 +11188,8 @@ export function validateMatchdayManagementPlan(career: Career, plan: MatchdayMan
   const allowedMinutes = new Set([45, 60, 75]);
   if (!allowedDirectives.includes(plan.secondHalfDirective) || (plan.attackingFocus !== undefined && !["Left", "Middle", "Right"].includes(plan.attackingFocus)) || !Array.isArray(plan.substitutions) || plan.substitutions.length > 5) return false;
   const competition = nextFixtureCompetition(career, career.clubId);
-  const starting = fixtureXI(career, career.clubId, undefined, undefined, competition);
-  const onField = new Set(starting.map((player) => player.id));
+  const starting = career.activeMatch?.startingPlayerIdsByClub?.[career.clubId] ?? fixtureXI(career, career.clubId, undefined, undefined, competition).map(player => player.id);
+  const onField = new Set(starting);
   const eligible = new Set(career.players.filter((player) => player.clubId === career.clubId && player.age >= 16 && (player.injuryWeeksRemaining ?? 0) === 0 && !isPlayerSuspendedForCompetition(player, competition)).map((player) => player.id));
   const onBench = new Set([...eligible].filter((id) => !onField.has(id)));
   const players = new Map(career.players.map((player) => [player.id, player]));
@@ -11183,8 +11198,9 @@ export function validateMatchdayManagementPlan(career: Career, plan: MatchdayMan
   for (const substitution of substitutions) {
     const outgoing = players.get(substitution.playerOffId);
     const incoming = players.get(substitution.playerOnId);
-    if (!allowedMinutes.has(substitution.minute) || !outgoing || !incoming || outgoing.id === incoming.id
-      || !onField.has(outgoing.id) || !onBench.has(incoming.id) || outgoing.position !== incoming.position) return false;
+    const executedEmergency = career.activeMatch?.executedSubstitutions.some(item => item.minute === substitution.minute && item.playerOffId === substitution.playerOffId && item.playerOnId === substitution.playerOnId);
+    if ((!allowedMinutes.has(substitution.minute) && !executedEmergency) || !outgoing || !incoming || outgoing.id === incoming.id
+      || !onField.has(outgoing.id) || !onBench.has(incoming.id) || (outgoing.position === "GK") !== (incoming.position === "GK")) return false;
     onField.delete(outgoing.id);
     onBench.delete(incoming.id);
     onField.add(incoming.id);
@@ -11447,8 +11463,10 @@ export function buildMatchPenaltyKick(input: {
 
 function playersOnPitch(career: Career, clubId: string, minute: number, plan: MatchdayManagementPlan, passageEvents: readonly MatchEvent[] = []) {
   const matchEvents = [...(career.activeMatch?.events ?? []), ...passageEvents];
-  const dismissed = new Set(matchEvents.filter((event) => event.type === "red-card" && event.minute <= minute && event.clubId === clubId && event.playerId).map((event) => event.playerId));
-  const players = new Map(fixtureXI(career, clubId).filter((player) => !dismissed.has(player.id)).map((player) => [player.id, player]));
+  const dismissed = new Set(matchEvents.filter((event) => (event.type === "red-card" || event.type === "injury") && event.minute <= minute && event.clubId === clubId && event.playerId).map((event) => event.playerId));
+  const savedStarters = career.activeMatch?.startingPlayerIdsByClub?.[clubId];
+  const starters = savedStarters ? savedStarters.flatMap(id => { const player = career.players.find(item => item.id === id); return player ? [player] : []; }) : fixtureXI(career, clubId);
+  const players = new Map(starters.filter(player => !dismissed.has(player.id)).map(player => [player.id, player]));
   if (isAIControlledClub(career, clubId)) {
     for (const substitution of [...(career.activeMatch?.aiSubstitutions ?? [])].filter((item) => item.clubId === clubId).sort((a, b) => a.minute - b.minute)) {
       if (minute < substitution.minute || dismissed.has(substitution.playerOffId)) continue;
@@ -11460,7 +11478,7 @@ function playersOnPitch(career: Career, clubId: string, minute: number, plan: Ma
   }
   for (const substitution of [...plan.substitutions].sort((a, b) => a.minute - b.minute)) {
     if (minute < substitution.minute) continue;
-    if (dismissed.has(substitution.playerOffId)) continue;
+    if (matchEvents.some(event => event.type === "red-card" && event.playerId === substitution.playerOffId && event.minute <= substitution.minute)) continue;
     players.delete(substitution.playerOffId);
     const incoming = career.players.find((player) => player.id === substitution.playerOnId);
     if (incoming && !dismissed.has(incoming.id)) players.set(incoming.id, incoming);
@@ -12078,6 +12096,7 @@ export function applyLiveMatchTactics(career: Career, changes: LiveMatchTactical
   if (changes.attackingFocus && ["Left", "Middle", "Right"].includes(changes.attackingFocus)) accepted.attackingFocus = changes.attackingFocus;
   if (changes.mentality && ["Attacking", "Balanced", "Cautious"].includes(changes.mentality)) accepted.mentality = changes.mentality;
   if (changes.style && FOOTBALL_STYLES.includes(changes.style)) accepted.style = changes.style;
+  if (changes.formation && Object.hasOwn(FORMATIONS, changes.formation)) accepted.formation = changes.formation;
   if (changes.tacticalPhasePlan) accepted.tacticalPhasePlan = normalizeTacticalPhasePlan(changes.tacticalPhasePlan);
   const currentFocus = state.plan.attackingFocus ?? "Middle";
   const currentPhasePlan = normalizeTacticalPhasePlan(career.tacticalPhasePlan);
@@ -12086,6 +12105,7 @@ export function applyLiveMatchTactics(career: Career, changes: LiveMatchTactical
   const changed = numericFields.some((field) => accepted[field] !== undefined && accepted[field] !== (career[field] ?? (field === "pressingIntensity" || field === "defensiveCompactness" ? 55 : 50)))
     || (accepted.attackingFocus !== undefined && accepted.attackingFocus !== currentFocus)
     || (accepted.mentality !== undefined && accepted.mentality !== career.mentality)
+    || (accepted.formation !== undefined && accepted.formation !== career.formation)
     || (accepted.style !== undefined && accepted.style !== career.style)
     || phasePlanChanged;
   if (!changed && !accepted.tacticalPhasePlan) return career;
@@ -12097,10 +12117,12 @@ export function applyLiveMatchTactics(career: Career, changes: LiveMatchTactical
   for (const field of numericFields) if (accepted[field] !== undefined) next[field] = accepted[field];
   if (accepted.mentality) next.mentality = accepted.mentality;
   if (accepted.style) next.style = accepted.style;
+  if (accepted.formation) next.formation = accepted.formation;
   if (phasePlanChanged && accepted.tacticalPhasePlan) next.tacticalPhasePlan = accepted.tacticalPhasePlan;
   if (accepted.attackingFocus) state.plan.attackingFocus = accepted.attackingFocus;
   const focus = accepted.attackingFocus ?? currentFocus;
   const details = [
+    accepted.formation ? `Formation ${accepted.formation}` : "",
     accepted.style ? `${accepted.style} style` : "",
     ...(phasePlanChanged && accepted.tacticalPhasePlan ? [
       `on-ball ${accepted.tacticalPhasePlan.onBall.toLowerCase()}`,
@@ -12124,7 +12146,7 @@ export function addManagedMatchSubstitution(career: Career, minute: 45 | 60 | 75
   const outgoing = options.starting.find((player) => player.id === playerOffId);
   const incoming = options.bench.find((player) => player.id === playerOnId);
   const nextPlan = { ...live.plan, substitutions: [...live.plan.substitutions, { minute, playerOffId, playerOnId }].sort((a, b) => a.minute - b.minute) };
-  if (!outgoing || !incoming || outgoing.position !== incoming.position || !validateMatchdayManagementPlan(career, nextPlan)) return career;
+  if (!outgoing || !incoming || (outgoing.position === "GK") !== (incoming.position === "GK") || !validateMatchdayManagementPlan(career, nextPlan)) return career;
   const next = normalizeCareer(career);
   next.activeMatch!.plan = nextPlan;
   if (isHalfTimeChange) {
@@ -13715,6 +13737,35 @@ export function advanceManagedMatch(career: Career, segmentMinutes = 15) {
     state.executedSubstitutions.push(substitution);
     state.playerRatings[incoming.id] ??= 6.2;
     state.events.push({ id: `${fixture.id}-${next.clubId}-sub-${substitution.minute}-${incoming.id}`, minute: substitution.minute, type: "substitution", clubId: next.clubId, playerId: incoming.id, playerName: incoming.name, playerOffId: outgoing.id, description: `${outgoing.name} replaced by ${incoming.name}.` });
+  }
+  // Injuries are recorded at a passage boundary so the manager can respond
+  // before the next passage is simulated.
+  for (const team of [home, away]) {
+    const injuryRandom = randomFrom(stableSeed(`${state.seed}:${fixture.id}:live-injury:${team.id}:${from}-${to}`));
+    if (to >= getManagedMatchDuration(state) || injuryRandom() >= 0.012 * duration / 5) continue;
+    const candidates = playersOnPitch(next, team.id, to, plans, state.events).filter(player => !(player.injuryWeeksRemaining ?? 0));
+    if (!candidates.length) continue;
+    const player = candidates[Math.floor(injuryRandom() * candidates.length)];
+    const weeks = 1 + Math.floor(injuryRandom() * 4);
+    player.injury = "muscle strain";
+    player.injuryWeeksRemaining = weeks;
+    player.careerInjuryWeeks = (player.careerInjuryWeeks ?? 0) + weeks;
+    state.events.push({ id: `${fixture.id}-live-injury-${player.id}-${to}`, minute: to, type: "injury", clubId: team.id, playerId: player.id, playerName: player.name, description: `${player.name} goes down with a muscle strain and cannot continue.` });
+    if (isAIControlledClub(next, team.id)) {
+      const used = (state.aiSubstitutions ?? []).filter(item => item.clubId === team.id);
+      const onField = new Set(candidates.map(item => item.id));
+      const withdrawn = new Set(used.map(item => item.playerOffId));
+      const replacement = next.players.filter(item => item.clubId === team.id && item.age >= 16 && !item.retired
+        && !(item.injuryWeeksRemaining ?? 0) && !onField.has(item.id) && !withdrawn.has(item.id)
+        && (item.position === "GK") === (player.position === "GK") && !isPlayerSuspendedForCompetition(item, fixture.competition))
+        .sort((a,b) => Number(b.position === player.position) - Number(a.position === player.position) || playerFootballQuality(b) - playerFootballQuality(a))[0];
+      if (replacement && used.length < 5) {
+        state.aiSubstitutions ??= [];
+        state.aiSubstitutions.push({ minute: to, clubId: team.id, playerOffId: player.id, playerOnId: replacement.id, reason: "Injury" });
+        state.playerRatings[replacement.id] ??= 6.2;
+        state.events.push({ id: `${fixture.id}-injury-sub-${replacement.id}-${to}`, minute: to, type: "substitution", clubId: team.id, playerId: replacement.id, playerName: replacement.name, playerOffId: player.id, description: `${replacement.name} replaces ${player.name} through injury.` });
+      }
+    }
   }
   state.minute = to;
   if (to === 45) state.events.push({ id: `${fixture.id}-half-time`, minute: 45, type: "half-time", clubId: null, description: "Half-time" });
@@ -19259,6 +19310,8 @@ function worldPlayerToPlayer(player: NonNullable<ReturnType<typeof getWorldPlaye
     careerStats: player.careerStats,
     seasonStats: player.seasonStats,
     attributes: player.attributes,
+    positionProficiency: player.positionProficiency,
+    detailedPositionProficiency: player.detailedPositionProficiency,
     personality,
     professionalism: professionalismForPlayer(player.id, personality),
     leadership: leadershipForPlayer(player.id, player.age, personality),

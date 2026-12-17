@@ -16,3 +16,34 @@
   .stadium-layout.stadium-layout-rich > .stadium-preview-panel { position: static; }
   .stadium-layout.stadium-layout-rich .rich-stadium-canvas { min-height: 260px; height: clamp(260px, 60vw, 480px); }
 }
+
+/* The home ground stays visible above the transcript at every viewport size. */
+.live-match-dialog .desk-layout .live-match-stadium.is-photo-broadcast {
+  height: auto !important;
+  min-height: 0 !important;
+  aspect-ratio: 1000 / 560 !important;
+  overflow: hidden !important;
+  background: #12202c;
+}
+.desk-layout .live-match-stadium > .club-broadcast-artwork {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+}
+.desk-layout .desk-broadcast-identity {
+  display: grid !important; position: absolute; top: 10px; left: 10px; bottom: auto;
+  max-width: 70%; padding: 6px 10px; gap: 2px; border: 1px solid #526a7e;
+  border-radius: 6px; background: #102333ed; color: #f2f6fa; z-index: 3;
+}
+.desk-layout .desk-broadcast-identity span { color: #c5d4df; }
+.squad-sort-heading { white-space: nowrap !important; }
+.stadium-layout.stadium-layout-rich .architect-control-content,
+.stadium-layout.stadium-layout-rich .architect-tool-section {
+  width: 100%; min-width: 0 !important;
+}
+.stadium-layout.stadium-layout-rich .ground-stand-card .stand-editor-identity {
+  overflow-wrap: normal !important; word-break: normal !important;
+}
+@media (max-width: 600px) {
+  .desk-layout .desk-broadcast-identity { top: 5px; left: 5px; padding: 3px 6px; }
+  .desk-layout .desk-broadcast-identity strong { font-size: 11px; }
+  .desk-layout .desk-broadcast-identity span { font-size: 9px; }
+}

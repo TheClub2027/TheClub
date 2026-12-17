@@ -150,7 +150,7 @@ function positionProfile(index: number, natural: Position, overall: number): Par
 }
 
 function detailedPositionProfile(index: number, natural: Position, overall: number): Partial<Record<DetailedPosition, number>> {
-  if (natural === "GK") return { GK: 100 };
+  if (natural === "GK") return hash(index, 223) % 3 === 0 ? { GK: 100, SGK: 78 } : { GK: 100 };
   const roleBase: Record<Exclude<Position, "GK">, Partial<Record<Exclude<DetailedPosition, "GK">, number>>> = {
     DEF: { DC: 78, DL: 66, DR: 66, CDM: 50 },
     MID: { CDM: 67, CM: 78, CAM: 66, LW: 56, RW: 56 },
@@ -160,6 +160,14 @@ function detailedPositionProfile(index: number, natural: Position, overall: numb
   for (const [position, base] of Object.entries(roleBase[natural] ?? {}) as [Exclude<DetailedPosition, "GK">, number][]) {
     const variation = hash(index, 211 + ["DL", "DC", "DR", "CDM", "CM", "CAM", "LW", "RW", "ST"].indexOf(position)) % 17 - 8;
     profile[position] = Math.max(36, Math.min(96, Math.round(base + (overall - 55) * 0.18 + variation)));
+  }
+  const variants: Partial<Record<DetailedPosition, DetailedPosition[]>> = { DC: ["WCB"], CAM: ["CAP"], LW: ["LF"], RW: ["RF"], ST: ["DST", "Po", "F9"] };
+  for (const [base, alternatives] of Object.entries(variants) as [DetailedPosition, DetailedPosition[]][]) {
+    if (profile[base] === undefined) continue;
+    alternatives.forEach((variant, offset) => {
+      const variation = hash(index, 227 + ["DC","CAM","LW","RW","ST"].indexOf(base) * 13 + offset) % 13 - 6;
+      profile[variant] = Math.max(35, Math.min(96, (profile[base] ?? overall) - 3 + variation - offset));
+    });
   }
   return profile;
 }
