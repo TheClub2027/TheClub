@@ -44,6 +44,7 @@ import { WORLD_CLUB_SEEDS, WORLD_COUNTRIES, WORLD_LEAGUES, type WorldContinent }
 import legacyDefaultClubNames from "./legacy-club-default-names.json";
 import { deriveBackgroundPlayerRecords, HISTORICAL_REGIONAL_LEAGUES, getHistoricalLeagueDefinition, getPreCareerClubImpacts, getPreCareerChampionsShields, getPreCareerContinentalHistory, getPreCareerCountryHistory, getPreCareerCupHistory, getPreCareerHistorySeed, getPreCareerLeagueHistory, getPreCareerPlayerSeason, selectTeamOfSeason, type HistoricalContinentalSeason, type HistoricalCupSeason, type HistoricalManagerAward, type HistoricalPlayerAward, type HistoricalPlayerMatchStat, type HistoricalPlayerSeasonStat, type HistoricalTeamOfSeasonPlayer, type PreCareerPlayerSeason, type TeamOfSeasonCandidate } from "./historical-football";
 import { buildPromotionPlayoff } from "./promotion-playoffs";
+import { assessTakeoverRisks, type TakeoverDueDiligence } from "./takeover-diligence";
 import type { HistoricalClubSeed, HistoricalPlayoffResult, PreCareerHistorySeed } from "./historical-football";
 import { deriveLeagueSeasonRecordBook } from "./league-records";
 import { mergeHallEvidence, updateClubHallOfFame, qualifiesForTribute, tributeCost, type ClubTribute, type HallCandidate, type HallOfFameEntry } from "./club-hall-of-fame";
@@ -1061,7 +1062,7 @@ export function getLocalFootballPathwayEffects(club: Club, season?: number): Loc
 export type OwnershipEventKind = "Acquisition" | "Investment" | "Mandate" | "Sale" | "Season review" | "Appointment" | "Dismissal" | "Due diligence" | "Takeover offer" | "League approval" | "Debt drawdown" | "Debt service" | "Loan arrears";
 export type OwnershipEvent = { id: string; season: number; clubId: string; clubName: string; kind: OwnershipEventKind; title: string; detail: string; amount: number };
 export type OwnershipTakeoverApproval = { status: "approved" | "rejected"; reviewedSeason: number; decision: string; checks?: OwnershipSuitabilityCheck[] };
-export type OwnershipTakeoverProposal = { stakePercent?: number; clubId: string; askingPrice: number; dueDiligenceCost: number; offerAmount: number; loanAmount?: number; loanAnnualInterestRate?: number; loanAnnualPrincipalPayment?: number; loanTermSeasons?: number; status: "review" | "accepted" | "rejected"; decision?: string; approval?: OwnershipTakeoverApproval | null };
+export type OwnershipTakeoverProposal = { diligence?: TakeoverDueDiligence; stakePercent?: number; clubId: string; askingPrice: number; dueDiligenceCost: number; offerAmount: number; loanAmount?: number; loanAnnualInterestRate?: number; loanAnnualPrincipalPayment?: number; loanTermSeasons?: number; status: "review" | "accepted" | "rejected"; decision?: string; approval?: OwnershipTakeoverApproval | null };
 export type OwnershipLoan = { id: string; clubId: string; clubName: string; originalAmount: number; outstandingBalance: number; annualInterestRate: number; annualPrincipalPayment: number; termSeasonsRemaining: number; issuedSeason: number; lastServicedSeason: number; status: "current" | "arrears" | "repaid" };
 export type OwnershipManagerInterview = { clubId: string; managerId: string; questionIndex: number; status: "in-progress" | "eligible" | "declined"; interested: boolean; compensation: number; answers?: string[]; assessment?: number };
 export type OwnerManagerTerms = { managerId: string; weeklyWage: number; endSeason: number; targetPosition: number };
@@ -7633,8 +7634,11 @@ export function startOwnershipDueDiligence(career: Career, clubId: string, stake
   const dueDiligenceCost = Math.max(250_000, Math.ceil(askingPrice * 0.004 / 100_000) * 100_000);
   if (ownership.capital < dueDiligenceCost) return career;
   ownership.capital -= dueDiligenceCost;
+  const payments = (next.transferInstallments ?? []).filter(plan => plan.buyerClubId === clubId || plan.sellerClubId === clubId);
+  const outstanding = (plan: TransferInstallmentPlan) => Math.max(0, plan.installmentsRemaining - 1) * plan.installmentAmount + (plan.installmentsRemaining > 0 ? plan.finalInstallmentAmount : 0);
+  const diligence = assessTakeoverRisks({ reviewedSeason: next.season, cash: club.balance, debt: club.debt, weeklyPayroll: getClubWeeklyPayroll(next, clubId).total, wageBudget: club.wageBudget, transferBudget: club.transferBudget, transferPayables: payments.filter(p => p.buyerClubId === clubId).reduce((sum, p) => sum + outstanding(p), 0), transferReceivables: payments.filter(p => p.sellerClubId === clubId).reduce((sum, p) => sum + outstanding(p), 0), stadiumCapacity: club.stadium.capacity, groundCondition: club.stadium.pitchCondition ?? club.stadium.pitchQuality, squadSize: next.players.filter(p => p.clubId === clubId && !p.retired).length, operatingNet: getClubFinancialForecast(next, clubId, 1)[0]?.net ?? 0 });
   ownership.takeoverProposal = {
-    stakePercent, clubId,
+    diligence, stakePercent, clubId,
     askingPrice,
     dueDiligenceCost,
     offerAmount: Math.ceil(askingPrice * 1.16 / 100_000) * 100_000,

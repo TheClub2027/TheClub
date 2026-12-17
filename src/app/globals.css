@@ -18515,3 +18515,9 @@ body { background: #07111e; }
 .cross-device-promise { border:1px solid #587078; border-radius:14px; background:linear-gradient(110deg,#173931,#142333 70%); color:#edf4f3; }
 .cross-device-promise .eyebrow { margin:0; color:#f3cf70; }
 @media(max-width:600px) { .editor-directory-list button { grid-template-columns:minmax(0,2fr) minmax(0,1fr); } .editor-directory-list button small { grid-column:1 / -1; } }
+.owner-diligence { margin: 12px 0; padding: 14px; border: 1px solid #405467; border-radius: 12px; }
+.owner-diligence summary { cursor: pointer; color: #e7edf4; font-weight: 600; }
+.owner-diligence-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(125px,1fr)); gap: 8px; margin: 12px 0; }
+.owner-diligence-grid > div { display: grid; gap: 4px; padding: 10px; background: #172636; border-radius: 8px; }
+.owner-diligence-grid small { color: #b4c6d6; }
+.owner-diligence-grid strong { color: #f1f5f9; }
