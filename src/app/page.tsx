@@ -2013,6 +2013,7 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
       && (event.type === "injury" || event.type === "red-card"));
     if (incident) {
       acknowledgedStoppages.current.add(incident.id);
+      if (incident.clubId === career.clubId) setStoppage(incident);
       setPlaying(false);
     }
   }, [displayed.events, playing, segmentPending]);
@@ -4108,7 +4109,7 @@ function Transfers({ career, setCareer, onPlayerProfile, onClubProfile, initialW
         const estimateHigh = Math.ceil(estimateBase * 1.35 / 10_000) * 10_000;
         const estimatedFee = `Est. ${formatPlayerValue(estimateLow)}–${formatPlayerValue(estimateHigh)}`;
         const alreadyLoaned = (career.playerLoans ?? []).some((loan) => loan.playerId === listing.id && loan.status === "Active");
-        const canLoan = Boolean(availablePlayer?.clubId && report && listing.age >= 16 && !alreadyLoaned);
+        const canLoan = Boolean(listing.clubId && listing.age >= 16 && !alreadyLoaned);
         const clubReputation = listing.clubReputation ?? career.clubs.find((item) => item.id === listing.clubId)?.reputation ?? 36;
         const playerReputation = Math.round((availablePlayer?.overall ?? getWorldPlayerDetails(listing.id)?.overall ?? 45) * 0.72 + clubReputation * 0.28);
         return <tr className="transfer-table-row" key={listing.id}>
@@ -4133,11 +4134,7 @@ function Transfers({ career, setCareer, onPlayerProfile, onClubProfile, initialW
             {inClub && <span className="signed-player-label">YOUR SQUAD</span>}
             {!inClub && alreadyLoaned && <span className="signed-player-label">ON LOAN</span>}
             {!inClub && !alreadyLoaned && trial?.status === "In progress" && <button className="button button-small button-secondary" disabled>Trial · {trialDays}d</button>}
-            {!inClub && !alreadyLoaned && !report && !assignment && <button className="button button-small button-secondary" onClick={() => commissionReport(listing.id)} disabled={club.balance < scoutingCost}>Scout · {MONEY(scoutingCost)}</button>}
-            {!inClub && !alreadyLoaned && canTrial && trial?.status !== "In progress" && <button className="button button-small button-secondary" onClick={() => invitePlayerToTrial(listing.id)}>Offer trial</button>}
             {!inClub && !alreadyLoaned && listing.age < 16 && report && <YouthGuardianAction career={career} playerId={listing.id} setCareer={setCareer} />}{!inClub && !alreadyLoaned && listing.age < 16 && report && <button className="button button-small button-secondary" onClick={() => signAcademyPlayer(listing.id)} disabled={!getYouthRegistrationEligibility(career, listing.id).eligible}>Invite to academy · {MONEY(registrationFee)}</button>}
-            {!inClub && !alreadyLoaned && listing.age >= 16 && <button className="button button-small button-primary" onClick={() => makeOffer(listing.id)}>{listing.marketStatus === "Expiring contract" ? "Offer pre-contract" : isFree ? "Offer contract" : "Make bid"}</button>}
-            {!inClub && !alreadyLoaned && canLoan && <button className="button button-small button-secondary" onClick={() => setLoanPlayerId(listing.id)}>Loan approach</button>}
           </div>
           </td>
         </tr>;

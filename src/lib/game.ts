@@ -5282,6 +5282,21 @@ export function createCareer(manager: string, chosenClubId: string): Career {
   }
   career.setPiecePlan = getSetPiecePlan(career);
   career.squadNumbers = getSquadNumbers(career);
+  // Seed established partnerships once, before the first match.
+  const squads = new Map<string, Player[]>();
+  for (const player of career.players) {
+    if (!player.clubId || player.age < 16 || player.retired) continue;
+    const squad = squads.get(player.clubId) ?? [];
+    squad.push(player);
+    squads.set(player.clubId, squad);
+  }
+  const pairs: PlayerPairChemistry[] = [];
+  for (const [clubId, squad] of [...squads].sort(([a], [b]) => Number(b === career.clubId) - Number(a === career.clubId))) {
+    for (let i = 0; i < squad.length && pairs.length < MAX_PLAYER_PAIR_CHEMISTRY_RECORDS; i++)
+      for (let j = i + 1; j < squad.length && pairs.length < MAX_PLAYER_PAIR_CHEMISTRY_RECORDS; j++)
+        pairs.push({ clubId, playerAId: squad[i].id, playerBId: squad[j].id, sharedMinutes: 3000, lastPlayedSeason: career.season, lastPlayedRound: 0 });
+  }
+  career.playerPairChemistry = pairs;
   return career;
 }
 
