@@ -1,4 +1,5 @@
 import { competitionDefinition, activateCompetitionRules, type CompetitionRules } from "./competition-rules";
+import { showRoutineBriefing, type InboxCadence } from "./inbox-cadence";
 import { evaluateMediaReply, replyToneForAnswer, type MediaReplyTone } from "./media-replies";
 import { minorityStakePrice, validMinorityPercent, minorityDividend } from "./minority-stakes";
 import { assessOwnershipSuitability, type OwnershipSuitabilityCheck } from "./ownership-suitability";
@@ -2735,6 +2736,7 @@ export type Career = {
   managerQualifications?: StaffProfessionalQualification[];
   inboxReadIds?: string[];
   delegatedInboxCategories?: ManagerInboxCategory[];
+  inboxCadence?: InboxCadence;
   pressConferenceResponses?: Record<string, PressConferenceChoice>;
   pressConferenceSessions?: Record<string, PressConferenceSession>;
   mediaRelationships?: Record<string, MediaRelationship>;
@@ -6534,6 +6536,7 @@ export function normalizeCareer(career: Career): Career {
   next.jobApplicationSequence ??= 0;
   next.contractReviewDecisions ??= [];
   next.inboxReadIds ??= [];
+  next.inboxCadence = ["Daily", "Weekly", "Decisions only"].includes(next.inboxCadence ?? "") ? next.inboxCadence : "Daily";
   const delegableInboxCategories = new Set<ManagerInboxCategory>(MANAGER_INBOX_DELEGATION_OPTIONS.map((option) => option.category));
   next.delegatedInboxCategories = [...new Set((next.delegatedInboxCategories ?? []).filter((category): category is ManagerInboxCategory => delegableInboxCategories.has(category)))];
   next.pressConferenceResponses ??= {};
@@ -10637,6 +10640,11 @@ export function setManagerInboxDelegation(career: Career, category: ManagerInbox
   return { ...career, delegatedInboxCategories: [...categories] };
 }
 
+export function setManagerInboxCadence(career: Career, cadence: InboxCadence) {
+  if (!["Daily", "Weekly", "Decisions only"].includes(cadence)) return career;
+  return { ...career, inboxCadence: cadence };
+}
+
 /** Delegation only applies while the responsible staff member is still assigned. */
 export function getEffectiveInboxDelegations(career: Career): ManagerInboxCategory[] {
   const club = getClub(career);
@@ -10879,6 +10887,7 @@ export function getManagerInbox(career: Career): ManagerInboxMessage[] {
     // urgent notices and higher-priority daily items are never aged out here.
     if (news.id.startsWith(dailyOfficePrefix) && !news.urgent && (news.inboxPriority ?? "Update") === "Update") {
       const briefingDate = news.id.slice(dailyOfficePrefix.length);
+      if (!showRoutineBriefing(briefingDate, career.inboxCadence ?? "Daily", news.inboxPriority ?? "Update", news.urgent)) continue;
       const briefingTime = new Date(`${briefingDate}T12:00:00.000Z`).getTime();
       const ageInDays = (todayTime - briefingTime) / 86_400_000;
       if (Number.isFinite(ageInDays) && ageInDays >= 7) continue;
