@@ -8795,7 +8795,13 @@ test("pre-career history contains 30 reconciled seasons and moves every club bet
   const continentalHistory = getPreCareerContinentalHistory(career.preCareerHistorySeed);
   assert.equal(englandCups.length, 30, "England receives a national knockout cup in every archived season");
   for (const cup of englandCups) assertHistoricalCupReconciles(cup);
-  assert.equal(continentalHistory.length, WORLD_COUNTRIES.reduce((sum, country, index, source) => index === source.findIndex((entry) => entry.continent === country.continent) ? sum + 30 : sum, 0), "each confederation receives 30 previous continental competitions");
+  assert.equal(continentalHistory.length, WORLD_COUNTRIES.reduce((sum, country, index, source) => index === source.findIndex((entry) => entry.continent === country.continent) ? sum + (country.continent === "Europe" ? 90 : 30) : sum, 0), "each confederation receives 30 seasons of its continental competitions");
+  for (let season = 0; season >= -29; season--) {
+    const europeanCups = continentalHistory.filter(competition => competition.continent === "Europe" && competition.season === season);
+    assert.deepEqual(europeanCups.map(cup => cup.competition).sort(), ["The Club Champions Cup", "The Club Conference Cup", "The Club Continental Shield"].sort());
+    const entrants = europeanCups.flatMap(cup => cup.entrants.map(entrant => entrant.clubId));
+    assert.equal(new Set(entrants).size, entrants.length, "a club cannot qualify for two European tiers in one season");
+  }
   for (const competition of continentalHistory) assertHistoricalContinentalReconciles(competition);
   const cupWinner = englandCups[0];
   const cupWinnerArchive = getClubArchive(career, cupWinner.winnerClubId);

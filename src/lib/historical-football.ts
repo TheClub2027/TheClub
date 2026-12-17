@@ -1089,14 +1089,16 @@ function selectHistoricalCupAwards(cup: HistoricalCupSeason): HistoricalCupAward
   return awards;
 }
 
-function continentalCompetitionName(continent: WorldContinent) {
+function continentalCompetitionName(continent: WorldContinent, europeanTier = 0) {
+  if (continent === "Europe" && europeanTier === 1) return "The Club Continental Shield";
+  if (continent === "Europe" && europeanTier === 2) return "The Club Conference Cup";
   const names: Record<WorldContinent, string> = {
-    Europe: "European Continental Crown",
-    Asia: "Asian Continental Crown",
-    Africa: "African Continental Crown",
-    "North America": "North American Continental Crown",
-    "South America": "South American Continental Crown",
-    Oceania: "Oceania Continental Crown",
+    Europe: "The Club Champions Cup",
+    Asia: "The Club Asian Champions Cup",
+    Africa: "The Club African Champions Cup",
+    "North America": "The Club Northern Champions Cup",
+    "South America": "The Club Southern Champions Cup",
+    Oceania: "The Club Pacific Champions Cup",
   };
   return names[continent];
 }
@@ -1107,6 +1109,8 @@ function simulateHistoricalContinentalCup(
   leagueArchives: PreCareerLeagueArchive[],
   leagues: LeagueDefinition[],
   allTeams: Map<string, HistoricalClubSeed>,
+  europeanTier = 0,
+  excludedClubIds: ReadonlySet<string> = new Set(),
 ): HistoricalContinentalSeason {
   const allLeagueDefinitions = new Map([...ENGLISH_LEAGUES, ...WORLD_LEAGUES].map((league) => [league.id, league]));
   const topLeagueByCountry = new Map<string, LeagueDefinition>();
@@ -1132,7 +1136,7 @@ function simulateHistoricalContinentalCup(
         return source ? [{ ...source, leagueId: topLeague.id }] : [];
       })
       : [...allTeams.values()].filter((team) => team.country === country && team.leagueId === topLeague.id);
-    const candidates = candidateTeams.map((team) => ({ team, power: formScore(team, topLeague, season) }))
+    const candidates = candidateTeams.filter(team => !excludedClubIds.has(team.id)).map((team) => ({ team, power: formScore(team, topLeague, season) }))
       .sort((first, second) => second.power - first.power || first.team.id.localeCompare(second.team.id));
     if (candidates.length) countryPools.set(country, candidates);
   }
@@ -1161,7 +1165,7 @@ function simulateHistoricalContinentalCup(
   while (remaining.length > 1) {
     round += 1;
     const shuffled = [...remaining];
-    const draw = random(hash(`${continent}:${season}:continental-crown:draw:${round}`));
+    const draw = random(hash(`${continent}:${season}:continental-crown:${europeanTier}:draw:${round}`));
     for (let index = shuffled.length - 1; index > 0; index -= 1) {
       const swap = Math.floor(draw() * (index + 1));
       [shuffled[index], shuffled[swap]] = [shuffled[swap], shuffled[index]];
@@ -1178,7 +1182,7 @@ function simulateHistoricalContinentalCup(
       let homePenalties: number | undefined;
       let awayPenalties: number | undefined;
       if (!winnerClubId) {
-        const penaltyRoll = random(hash(`${continent}:${season}:continental-crown:${round}:${homeClubId}:${awayClubId}:pens`));
+        const penaltyRoll = random(hash(`${continent}:${season}:continental-crown:${europeanTier}:${round}:${homeClubId}:${awayClubId}:pens`));
         const homeWins = penaltyRoll() < 1 / (1 + Math.exp(-((powerByClub.get(homeClubId) ?? 30) - (powerByClub.get(awayClubId) ?? 30)) / 18));
         const losingScore = 2 + Math.floor(penaltyRoll() * 3);
         const winningScore = losingScore + 1 + Math.floor(penaltyRoll() * 2);
@@ -1198,7 +1202,7 @@ function simulateHistoricalContinentalCup(
   return {
     season,
     continent,
-    competition: continentalCompetitionName(continent),
+    competition: continentalCompetitionName(continent, europeanTier),
     format: "32-club knockout",
     entrants,
     matches,
@@ -1486,7 +1490,12 @@ function generate(seed: PreCareerHistorySeed): { archives: PreCareerLeagueArchiv
       if (cup) cups.push(cup);
     }
     for (const continent of [...new Set(WORLD_COUNTRIES.map((country) => country.continent))]) {
-      continentals.push(simulateHistoricalContinentalCup(continent, season, seasonArchives, leagues, allTeams));
+      const qualified = new Set<string>();
+      for (let tier = 0; tier < (continent === "Europe" ? 3 : 1); tier++) {
+        const competition = simulateHistoricalContinentalCup(continent, season, seasonArchives, leagues, allTeams, tier, qualified);
+        continentals.push(competition);
+        competition.entrants.forEach(entrant => qualified.add(entrant.clubId));
+      }
     }
     membership.clear();
     for (const [leagueId, ids] of previous) membership.set(leagueId, ids);
