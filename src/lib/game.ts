@@ -8691,13 +8691,74 @@ export type TacticalChemistryLink = {
   label: "Unfamiliar" | "Early link" | "Building" | "Connected";
 };
 
+// Matchday updates touch many clubs. Keep their pair records indexed until
+// the simulation finishes, then write the bounded save representation once.
+const matchdayPairIndexes = new WeakMap<Career, Map<string, Map<string, PlayerPairChemistry>>>();
+const matchdayPairOrder = new WeakMap<Career, PlayerPairChemistry[]>();
+const matchdayRosterIndexes = new WeakMap<Career, Map<string, Player[]>>();
+const comparePairRecency = (a: PlayerPairChemistry, b: PlayerPairChemistry) =>
+  b.lastPlayedSeason - a.lastPlayedSeason || b.lastPlayedRound - a.lastPlayedRound || b.sharedMinutes - a.sharedMinutes;
+function beginMatchdayPairIndex(career: Career) {
+  const clubs = new Map<string, Map<string, PlayerPairChemistry>>();
+  const order = (career.playerPairChemistry ?? []).map(pair => ({ ...pair, clubId: pair.clubId ?? career.clubId }));
+  for (const pair of order) {
+    const pairs = clubs.get(pair.clubId!) ?? new Map<string, PlayerPairChemistry>();
+    pairs.set([pair.playerAId, pair.playerBId].sort().join("\u0000"), pair);
+    clubs.set(pair.clubId!, pairs);
+  }
+  matchdayPairIndexes.set(career, clubs);
+  matchdayPairOrder.set(career, order.sort(comparePairRecency));
+  const rosters = new Map<string, Player[]>();
+  for (const player of career.players) if (player.clubId && player.age >= 16) {
+    const roster = rosters.get(player.clubId) ?? [];
+    roster.push(player);
+    rosters.set(player.clubId, roster);
+  }
+  matchdayRosterIndexes.set(career, rosters);
+}
+function commitIndexedClubPairs(career: Career, clubId: string) {
+  const clubs = matchdayPairIndexes.get(career)!;
+  const remaining = matchdayPairOrder.get(career)!.filter(pair => pair.clubId !== clubId);
+  const changed = [...(clubs.get(clubId)?.values() ?? [])]
+    .filter(pair => pair.sharedMinutes > 0 || (pair.sharedTrainingSessions ?? 0) > 0).sort(comparePairRecency);
+  const merged: PlayerPairChemistry[] = [];
+  let a = 0, b = 0;
+  while (merged.length < MAX_PLAYER_PAIR_CHEMISTRY_RECORDS && (a < remaining.length || b < changed.length)) {
+    if (b >= changed.length || a < remaining.length && comparePairRecency(remaining[a], changed[b]) <= 0) merged.push(remaining[a++]);
+    else merged.push(changed[b++]);
+  }
+  for (let i = a; i < remaining.length; i++) {
+    const pair = remaining[i];
+    clubs.get(pair.clubId!)?.delete([pair.playerAId, pair.playerBId].sort().join("\u0000"));
+  }
+  const retained = new Map<string, PlayerPairChemistry>();
+  for (const pair of merged) if (pair.clubId === clubId) retained.set([pair.playerAId, pair.playerBId].sort().join("\u0000"), pair);
+  clubs.set(clubId, retained);
+  matchdayPairOrder.set(career, merged);
+}
+function finishMatchdayPairIndex(career: Career) {
+  const order = matchdayPairOrder.get(career);
+  if (!order) return;
+  career.playerPairChemistry = order;
+  matchdayPairIndexes.delete(career);
+  matchdayPairOrder.delete(career);
+  matchdayRosterIndexes.delete(career);
+}
+function indexedClubPairs(career: Career, clubId: string) {
+  const clubs = matchdayPairIndexes.get(career);
+  if (!clubs) return undefined;
+  const pairs = clubs.get(clubId) ?? new Map<string, PlayerPairChemistry>();
+  clubs.set(clubId, pairs);
+  return pairs;
+}
+
 export function getTacticalChemistry(career: Career, playerIds = career.lineup, clubId = career.clubId) {
   const club = career.clubs.find((candidate) => candidate.id === clubId);
   const isManagedTeam = !career.unemployed && !career.ownershipCareer && clubId === career.clubId;
   const teamStyle = isManagedTeam ? safeFootballStyle(career.style) : club?.aiTactics?.style ?? club?.dna?.tacticalIdentity ?? "Possession";
-  const roster = new Map(career.players.filter((player) => player.clubId === clubId && player.age >= 16).map((player) => [player.id, player]));
+  const roster = new Map((matchdayRosterIndexes.get(career)?.get(clubId) ?? career.players.filter((player) => player.clubId === clubId && player.age >= 16)).map((player) => [player.id, player]));
   const players = [...new Set(playerIds)].flatMap((id) => { const player = roster.get(id); return player ? [player] : []; });
-  const pairRecords = new Map((career.playerPairChemistry ?? [])
+  const pairRecords = indexedClubPairs(career, clubId) ?? new Map((career.playerPairChemistry ?? [])
     .filter((pair) => (pair.clubId ?? career.clubId) === clubId)
     .map((pair) => [[pair.playerAId, pair.playerBId].sort().join("\u0000"), pair] as const));
   const relationshipByPair = new Map<string, PlayerRelationship[]>();
@@ -8796,8 +8857,9 @@ export function getSharedPitchMinutes(first: { enteredAt: number; leftAt: number
 function recordClubPairChemistry(career: Career, clubId: string, appearances: { player: Player; minutes: number; enteredAt: number; leftAt: number }[]) {
   const onPitch = appearances.filter(({ player, minutes }) => player.age >= 16 && player.clubId === clubId && minutes >= 15);
   const existingRecords = career.playerPairChemistry ?? [];
-  const otherClubs = existingRecords.filter((pair) => (pair.clubId ?? career.clubId) !== clubId);
-  const byKey = new Map<string, PlayerPairChemistry>(existingRecords
+  const indexed = indexedClubPairs(career, clubId);
+  const otherClubs = indexed ? [] : existingRecords.filter((pair) => (pair.clubId ?? career.clubId) !== clubId);
+  const byKey = indexed ?? new Map<string, PlayerPairChemistry>(existingRecords
     .filter((pair) => (pair.clubId ?? career.clubId) === clubId)
     .map((pair) => [[pair.playerAId, pair.playerBId].sort().join("\u0000"), { ...pair, clubId }]));
   for (const [key, pair] of byKey) {
@@ -8825,6 +8887,7 @@ function recordClubPairChemistry(career: Career, clubId: string, appearances: { 
       });
     }
   }
+  if (indexed) { commitIndexedClubPairs(career, clubId); return; }
   career.playerPairChemistry = [...otherClubs, ...byKey.values()]
     .filter((pair) => pair.sharedMinutes > 0 || (pair.sharedTrainingSessions ?? 0) > 0)
     .sort((first, second) => second.lastPlayedSeason - first.lastPlayedSeason || second.lastPlayedRound - first.lastPlayedRound || second.sharedMinutes - first.sharedMinutes)
@@ -8836,8 +8899,9 @@ function recordClubPairTraining(career: Career, clubId: string, roster = career.
     && player.trainingFocus === "Tactical" && canParticipateInTraining(player, trainingDate));
   if (tacticalPlayers.length < 2) return;
   const existingRecords = career.playerPairChemistry ?? [];
-  const otherClubs = existingRecords.filter((pair) => (pair.clubId ?? career.clubId) !== clubId);
-  const byKey = new Map<string, PlayerPairChemistry>(existingRecords
+  const indexed = indexedClubPairs(career, clubId);
+  const otherClubs = indexed ? [] : existingRecords.filter((pair) => (pair.clubId ?? career.clubId) !== clubId);
+  const byKey = indexed ?? new Map<string, PlayerPairChemistry>(existingRecords
     .filter((pair) => (pair.clubId ?? career.clubId) === clubId)
     .map((pair) => [[pair.playerAId, pair.playerBId].sort().join("\u0000"), { ...pair, clubId }]));
   for (let firstIndex = 0; firstIndex < tacticalPlayers.length; firstIndex += 1) {
@@ -8856,6 +8920,7 @@ function recordClubPairTraining(career: Career, clubId: string, roster = career.
       });
     }
   }
+  if (indexed) { commitIndexedClubPairs(career, clubId); return; }
   career.playerPairChemistry = [...otherClubs, ...byKey.values()]
     .filter((pair) => pair.sharedMinutes > 0 || (pair.sharedTrainingSessions ?? 0) > 0)
     .sort((first, second) => second.lastPlayedSeason - first.lastPlayedSeason || second.lastPlayedRound - first.lastPlayedRound || second.sharedMinutes - first.sharedMinutes)
@@ -15013,6 +15078,7 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
   if (career.activeMatch && !isManagedMatchComplete(career.activeMatch)) return career;
   if (career.round > getSeasonWeekCount(career)) return career;
   const next: Career = cloneCareerForMatchSimulation(career);
+  beginMatchdayPairIndex(next);
   const activeFixture = (liveResult?.fixtureId ?? career.activeMatch?.fixtureId) ? getCareerFixture(career, liveResult?.fixtureId ?? career.activeMatch!.fixtureId) : null;
   const cupCompetition = competitionOverride?.competition === "national-cup" || competitionOverride?.competition === "continental-cup"
     ? competitionOverride.competition
@@ -15622,6 +15688,7 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
   if (conditionalState && !conditionalState.manualOverride) next.tacticalPhasePlan = { ...conditionalState.original };
   next.activeMatch = null;
   addManagedParentLoanReports(next);
+  finishMatchdayPairIndex(next);
   return next;
 }
 

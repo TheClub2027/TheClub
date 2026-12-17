@@ -836,3 +836,9 @@ The isolated production build passes after correcting the client component impor
 - Press interviews offer eight response tones for each question alongside the existing quick answers.
 - Tone affects pressure, board confidence, selected-player morale and journalist trust. Poor form and sensitive subjects influence reactions.
 - Selected responses can prompt contextual follow-up questions. Focused tone tests and TypeScript checks passed.
+
+### Matchday Chemistry Performance
+
+- Matchday simulations index player partnerships and club rosters to reduce repeated world-wide scans while retaining the 40,000-record limit.
+- A two-round comparison against the previous release produced identical retained chemistry records. The focused partnership regression, TypeScript and production build passed.
+- Full multi-season and 100-career calibration remain outstanding.
