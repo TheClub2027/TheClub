@@ -80,6 +80,13 @@ export function isRegistrationOpen(country: string, date: string, minute?: numbe
     && (date !== period.closes || minute === undefined || minute < registrationClosingMinute(country)));
 }
 
+/** The Liga Portugal extension applies only to loans of players trained by
+ * their lending club. It does not reopen permanent transfers. */
+export function isClubTrainedLoanWindowOpen(country: string, date: string, clubTrained: boolean, minute?: number) {
+  return country.toLowerCase() === "portugal" && clubTrained && date >= "2026-09-05" && date <= "2026-09-08"
+    && (date !== "2026-09-08" || minute === undefined || minute < registrationClosingMinute(country));
+}
+
 
 export function nextRegistrationOpening(country: string, date: string): string {
   if (isRegistrationOpen(country, date)) return date;

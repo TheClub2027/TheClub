@@ -100,7 +100,11 @@ import {
   createOwnershipCareer,
   advanceOwnerManagerInterview,
   getOwnerManagerCompensation,
+  getOwnerManagerContractDemand,
+  getOwnerManagerSettlement,
+  renewOwnerManagerContract,
   OWNER_MANAGER_INTERVIEW_TOPICS,
+  OWNER_MANAGER_INTERVIEW_QUESTIONS,
   startOwnerManagerInterview,
   startOwnershipDueDiligence,
   submitOwnershipTakeoverOffer,
@@ -1303,6 +1307,11 @@ function CareerLayout({ career, setCareer, view, setView, session, syncLabel, se
     if (blockForRequiredInboxActions()) return;
     if (seasonEnd) { setCareer(beginNextSeason(career)); return; }
     if (career.ownershipCareer && isMatchday && nextFixture) {
+      if (!(getClub(career).staff ?? []).some(person => person.role === "First-Team Manager")) {
+        setCalendarNotice("Appoint a first-team manager before resolving this fixture.");
+        setView("ownership");
+        return;
+      }
       const result = playMatchday({ ...career, calendarDate: nextFixture.date }, undefined, undefined, undefined, nextFixture.competition === "friendly" ? { competition: "friendly", date: nextFixture.date } : nextFixture.competition === "national-cup" || nextFixture.competition === "continental-cup" ? { competition: nextFixture.competition, competitionRound: nextFixture.competitionRound ?? 1, competitionName: nextFixture.competitionName } : undefined);
       setCareer(result);
       setCalendarNotice(`${getClub(career).name} played under the first-team manager. The result and board report are recorded.`);
@@ -1317,7 +1326,7 @@ function CareerLayout({ career, setCareer, view, setView, session, syncLabel, se
       const progression = advanceCareerCalendarDay(career);
       setCareer(progression.career);
       setCalendarNotice(progression.message);
-      if (progression.event === "matchday") setView("tactics");
+      if (progression.event === "matchday") setView(career.ownershipCareer ? "ownership" : "tactics");
       if (progression.event === "international") setView("international");
       if (progression.event === "inbox") setView("inbox");
       if (progression.event === "preseason") setView("fixtures");
@@ -4279,6 +4288,8 @@ function OwnershipOffice({ career, setCareer }: { career: Career; setCareer: (ca
   const [takeoverOffers, setTakeoverOffers] = useState<Record<string, number>>({});
   const [takeoverLoans, setTakeoverLoans] = useState<Record<string, number>>({});
   const [managerSelections, setManagerSelections] = useState<Record<string, string>>({});
+  const [managerOffers, setManagerOffers] = useState<Record<string, { weeklyWage: number; years: number }>>({});
+  const [renewalOffers, setRenewalOffers] = useState<Record<string, { weeklyWage: number; years: number }>>({});
   const [forecastClubId, setForecastClubId] = useState("portfolio");
   if (!ownership) return null;
   const holdings = ownership.ownedClubIds.map((id) => career.clubs.find((club) => club.id === id)).filter((club): club is NonNullable<typeof club> => Boolean(club)).map((club) => ({ ...club, name: getReadableClubLabel(career, club.id, club.name) }));
@@ -4329,14 +4340,27 @@ function OwnershipOffice({ career, setCareer }: { career: Career; setCareer: (ca
       const interview = ownership.managerInterview?.clubId === club.id ? ownership.managerInterview : null;
       const interviewManager = candidates.find((person) => person.id === interview?.managerId);
       const compensation = interview?.compensation ?? (interviewManager ? getOwnerManagerCompensation(career, club.id, interviewManager.id) : 0);
-      const severance = manager ? Math.ceil(manager.wage * 26 / 100_000) * 100_000 : 0;
+      const severance = getOwnerManagerSettlement(career, club.id);
       const totalAppointmentCost = compensation + severance;
+      const contractDemand = interviewManager ? getOwnerManagerContractDemand(career, club.id, interviewManager.id) : null;
+      const managerOffer = managerOffers[`${club.id}:${interviewManager?.id}`] ?? contractDemand;
       return <article className="owner-manager-card" key={club.id}>
         <div><small>{club.city} · {club.leagueId.replaceAll("-", " ")}</small><strong>{club.name}</strong><span>{manager ? `${manager.name} · ${manager.experience} years · ${manager.focus}` : "Manager position vacant"}</span></div>
         <label>Manager candidate<select className="compact-select" aria-label={`Choose a manager candidate for ${club.name}`} value={selectedManager} onChange={(event) => setManagerSelections({ ...managerSelections, [club.id]: event.target.value })}><option value="">Select a candidate</option>{candidates.map((person) => <option key={person.id} value={person.id}>{person.name} · {person.clubName ?? "Available"} · {person.ability} ability</option>)}</select></label>
         <div className="owner-manager-actions"><button type="button" className="button button-secondary button-small" disabled={!selectedManager || Boolean(interview && interview.status !== "declined")} onClick={() => setCareer(startOwnerManagerInterview(career, club.id, selectedManager))}>Arrange interview</button><button type="button" className="button button-quiet button-small" disabled={!manager} onClick={() => setCareer(dismissOwnerManager(career, club.id))}>Dismiss manager</button></div>
+        {manager && <details className="owner-manager-interview"><summary>Renew current manager’s contract</summary>
+          <label>Weekly wage<input className="text-input" type="number" min={0} step={250} value={renewalOffers[club.id]?.weeklyWage ?? Math.ceil(manager.wage * 1.05 / 250) * 250} onChange={event => setRenewalOffers({ ...renewalOffers, [club.id]: { years: renewalOffers[club.id]?.years ?? 2, weeklyWage: Number(event.target.value) } })} /></label>
+          <label>Years<select className="compact-select" value={renewalOffers[club.id]?.years ?? 2} onChange={event => setRenewalOffers({ ...renewalOffers, [club.id]: { weeklyWage: renewalOffers[club.id]?.weeklyWage ?? Math.ceil(manager.wage * 1.05 / 250) * 250, years: Number(event.target.value) } })}>{[1, 2, 3, 4, 5].map(years => <option key={years} value={years}>{years} years</option>)}</select></label>
+          <button type="button" className="button button-secondary button-small" onClick={() => setCareer(renewOwnerManagerContract(career, club.id, renewalOffers[club.id]?.weeklyWage ?? Math.ceil(manager.wage * 1.05 / 250) * 250, renewalOffers[club.id]?.years ?? 2))}>Offer renewal</button>
+        </details>}
+        {interview?.status === "eligible" && interviewManager && contractDemand && managerOffer && <div className="owner-manager-interview">
+          <strong>Manager contract offer</strong>
+          <label>Weekly wage<input className="text-input" type="number" min={0} step={250} value={managerOffer.weeklyWage} onChange={event => setManagerOffers({ ...managerOffers, [`${club.id}:${interviewManager.id}`]: { ...managerOffer, weeklyWage: Number(event.target.value) } })} /></label>
+          <label>Contract years<select className="compact-select" value={managerOffer.years} onChange={event => setManagerOffers({ ...managerOffers, [`${club.id}:${interviewManager.id}`]: { ...managerOffer, years: Number(event.target.value) } })}>{[1, 2, 3, 4, 5].map(years => <option key={years} value={years}>{years} years</option>)}</select></label>
+          <small>{managerOffer.weeklyWage < contractDemand.weeklyWage || managerOffer.years < contractDemand.years ? "The candidate requires higher terms before accepting." : "The candidate is willing to accept these terms."} Requested {MONEY(contractDemand.weeklyWage)} per week for {contractDemand.years} years.</small>
+        </div>}
         {interview && interviewManager && <div className="owner-manager-interview">
-          {interview.status === "declined" ? <><strong>{interviewManager.name} is not interested</strong><span>The approach was declined. No fee was paid.</span></> : interview.status === "in-progress" ? <><p className="eyebrow">INTERVIEW · {Math.min(interview.questionIndex + 1, OWNER_MANAGER_INTERVIEW_TOPICS.length)} / {OWNER_MANAGER_INTERVIEW_TOPICS.length}</p><strong>{interviewManager.name}</strong><span>{OWNER_MANAGER_INTERVIEW_TOPICS[interview.questionIndex] ?? OWNER_MANAGER_INTERVIEW_TOPICS.at(-1)}</span><button type="button" className="button button-secondary button-small" onClick={() => setCareer(advanceOwnerManagerInterview(career))}>{interview.questionIndex + 1 >= OWNER_MANAGER_INTERVIEW_TOPICS.length ? "Conclude interview" : "Next interview topic"}</button></> : <><p className="eyebrow">INTERVIEW COMPLETE · CANDIDATE INTERESTED</p><strong>{interviewManager.name} · {interviewManager.ability} ability</strong><span>{compensation ? `Compensation ${MONEY(compensation)}` : "No compensation required"}{severance ? ` · contract settlement ${MONEY(severance)}` : ""}</span><button type="button" className="button button-primary button-small" disabled={club.balance < totalAppointmentCost} onClick={() => setCareer(appointOwnerManager(career, club.id, interview.managerId))}>{club.balance < totalAppointmentCost ? `Club funds below ${MONEY(totalAppointmentCost)}` : "Offer manager contract"}</button></>}
+          {interview.status === "declined" ? <><strong>{interviewManager.name} is not interested</strong><span>The approach was declined. No fee was paid.</span></> : interview.status === "in-progress" ? <><p className="eyebrow">INTERVIEW · {interview.questionIndex + 1} / {OWNER_MANAGER_INTERVIEW_TOPICS.length}</p><strong>{interviewManager.name}</strong><span>{OWNER_MANAGER_INTERVIEW_QUESTIONS[interview.questionIndex]?.question}</span>{OWNER_MANAGER_INTERVIEW_QUESTIONS[interview.questionIndex]?.options.map(answer => <button key={answer} type="button" className="button button-secondary button-small" onClick={() => setCareer(advanceOwnerManagerInterview(career, answer))}>{answer}</button>)}</> : <><p className="eyebrow">INTERVIEW COMPLETE · CANDIDATE INTERESTED</p><strong>{interviewManager.name} · {interviewManager.ability} ability</strong><span>Interview alignment {interview.assessment ?? "—"}/100</span><span>{compensation ? `Compensation ${MONEY(compensation)}` : "No compensation required"}{severance ? ` · contract settlement ${MONEY(severance)}` : ""}</span><button type="button" className="button button-primary button-small" disabled={club.balance < totalAppointmentCost || !managerOffer || !contractDemand || managerOffer.weeklyWage < contractDemand.weeklyWage || managerOffer.years < contractDemand.years} onClick={() => setCareer(appointOwnerManager(career, club.id, interview.managerId, managerOffer ?? undefined))}>{club.balance < totalAppointmentCost ? `Club funds below ${MONEY(totalAppointmentCost)}` : "Offer manager contract"}</button></>}
         </div>}
       </article>;
     })}</div></section>

@@ -14,7 +14,7 @@ import { evaluateFinancialAppeal, financialAppealDeadline, type FinancialAppeal 
 import { estimateScoutingReport, getScoutingSchedule, rankScoutingLeads, type ScoutingDetail, type ScoutingEstimate } from "./scouting-estimates";
 import { getBackgroundRosterMarket } from "./background-roster-market";
 import { expandWorldLeagueArchive, validateWorldLeagueResults } from "./world-league-archive";
-import { registrationClosingMinute, isRegistrationOpen, nextRegistrationOpening, registrationPeriods } from "./registration-calendar";
+import { registrationClosingMinute, isRegistrationOpen, isClubTrainedLoanWindowOpen, nextRegistrationOpening, registrationPeriods } from "./registration-calendar";
 import { getAgentRelationship, getPlayerAgent, type AgentInteraction } from "./player-agents";
 import { WELFARE_DETAILS, WELFARE_RESPONSES, welfareResponseEffect, type PlayerWelfareEvent, type WelfareKind, type WelfareResponse } from "./player-welfare";
 import { getWorldPlayerDetails, getWorldFirstTeamPlayerId, searchWorldDatabase, WORLD_TOTAL_FIRST_TEAM_COUNT, WORLD_PLAYER_COUNTRIES } from "./world-database";
@@ -996,8 +996,9 @@ export type OwnershipEvent = { id: string; season: number; clubId: string; clubN
 export type OwnershipTakeoverApproval = { status: "approved" | "rejected"; reviewedSeason: number; decision: string };
 export type OwnershipTakeoverProposal = { clubId: string; askingPrice: number; dueDiligenceCost: number; offerAmount: number; loanAmount?: number; loanAnnualInterestRate?: number; loanAnnualPrincipalPayment?: number; loanTermSeasons?: number; status: "review" | "accepted" | "rejected"; decision?: string; approval?: OwnershipTakeoverApproval | null };
 export type OwnershipLoan = { id: string; clubId: string; clubName: string; originalAmount: number; outstandingBalance: number; annualInterestRate: number; annualPrincipalPayment: number; termSeasonsRemaining: number; issuedSeason: number; lastServicedSeason: number; status: "current" | "arrears" | "repaid" };
-export type OwnershipManagerInterview = { clubId: string; managerId: string; questionIndex: number; status: "in-progress" | "eligible" | "declined"; interested: boolean; compensation: number };
-export type OwnershipCareer = { ownerName: string; capital: number; reputation: number; ownedClubIds: string[]; mandates: Record<string, number>; history: OwnershipEvent[]; loans?: OwnershipLoan[]; lastReviewedSeason: number; lastAcquisitionSeason?: number; takeoverProposal?: OwnershipTakeoverProposal | null; managerInterview?: OwnershipManagerInterview | null };
+export type OwnershipManagerInterview = { clubId: string; managerId: string; questionIndex: number; status: "in-progress" | "eligible" | "declined"; interested: boolean; compensation: number; answers?: string[]; assessment?: number };
+export type OwnerManagerTerms = { managerId: string; weeklyWage: number; endSeason: number; targetPosition: number };
+export type OwnershipCareer = { ownerName: string; capital: number; reputation: number; ownedClubIds: string[]; mandates: Record<string, number>; history: OwnershipEvent[]; loans?: OwnershipLoan[]; managerTerms?: Record<string, OwnerManagerTerms>; lastReviewedSeason: number; lastAcquisitionSeason?: number; takeoverProposal?: OwnershipTakeoverProposal | null; managerInterview?: OwnershipManagerInterview | null };
 
 export type ManagerJobInterview = { clubId: string; questionIndex: number; answers: number[]; status: "shortlisted" | "not-shortlisted" | "in-progress" | "offered" | "unsuccessful" | "declined"; score?: number; applicationScore?: number };
 export type JobInterviewQuestion = { prompt: string; options: { label: string; score: number }[] };
@@ -1065,7 +1066,6 @@ export type SupporterGroup = {
 };
 
 export type SupporterLeadershipAudience = "manager" | "ownership";
-
 export type MatchdayGateEstimate = {
   attendance: number;
   ticketPrice: number;
@@ -6858,6 +6858,21 @@ export const OWNER_MANAGER_INTERVIEW_TOPICS = [
   "Season targets, budget and accountability",
 ] as const;
 
+export const OWNER_MANAGER_INTERVIEW_QUESTIONS = [
+  { question: "Which football approach should guide the first team?", options: ["Build a possession-led side", "Prioritise a compact counter attack", "Press aggressively and play directly"] },
+  { question: "What is your recruitment and staff priority?", options: ["Develop academy players and recruit selectively", "Recruit proven players within the wage budget", "Build an experienced squad quickly"] },
+  { question: "How should we judge your first season?", options: ["Balance league targets with financial stability", "Prioritise immediate league results", "Allow time for a long-term rebuild"] },
+] as const;
+
+export function getOwnerInterviewAssessment(manager: Pick<StaffMember, "focus" | "ability">, answers: string[]) {
+  const focus = manager.focus.toLowerCase();
+  const alignment = answers[0] === "Build a possession-led side" ? /technical|possession|passing/ : answers[0] === "Prioritise a compact counter attack" ? /defen|counter|organis/ : /attack|press|direct/;
+  return Math.max(0, Math.min(100, Math.round(manager.ability * .65 + 20 + (alignment.test(focus) ? 12 : 0)
+    + (answers[1] === "Develop academy players and recruit selectively" && /youth|develop/.test(focus) ? 8 : 0)
+    + (answers[2] === "Balance league targets with financial stability" && /financ|organis|budget/.test(focus) ? 5 : 0)
+    + (answers[2] === "Allow time for a long-term rebuild" && /youth|develop/.test(focus) ? 5 : 0))));
+}
+
 export function getOwnerManagerCompensation(career: Career, clubId: string, managerId: string) {
   const manager = getWorldStaffById(managerId);
   const currentClubId = manager && Object.prototype.hasOwnProperty.call(career.staffChanges ?? {}, manager.id) ? career.staffChanges![manager.id] : manager?.clubId;
@@ -6894,16 +6909,59 @@ export function startOwnerManagerInterview(career: Career, clubId: string, manag
   return next;
 }
 
-export function advanceOwnerManagerInterview(career: Career) {
+export function advanceOwnerManagerInterview(career: Career, answer?: string) {
   const next = normalizeCareer(career);
   const interview = next.ownershipCareer?.managerInterview;
   if (!interview || interview.status !== "in-progress") return career;
+  const question = OWNER_MANAGER_INTERVIEW_QUESTIONS[interview.questionIndex];
+  if (!question || (answer !== undefined && !(question.options as readonly string[]).includes(answer))) return career;
+  interview.answers ??= [];
+  interview.answers.push(answer ?? question.options[0]);
   interview.questionIndex = Math.min(OWNER_MANAGER_INTERVIEW_TOPICS.length, interview.questionIndex + 1);
-  if (interview.questionIndex >= OWNER_MANAGER_INTERVIEW_TOPICS.length) interview.status = interview.interested ? "eligible" : "declined";
+  if (interview.questionIndex >= OWNER_MANAGER_INTERVIEW_TOPICS.length) {
+    const manager = getWorldStaffById(interview.managerId);
+    interview.assessment = manager ? getOwnerInterviewAssessment(manager, interview.answers) : 0;
+    interview.status = interview.interested ? "eligible" : "declined";
+  }
   return next;
 }
 
-export function appointOwnerManager(career: Career, clubId: string, managerId: string) {
+export function getOwnerManagerContractDemand(career: Career, clubId: string, managerId: string) {
+  const manager = getWorldStaffById(managerId);
+  const club = career.clubs.find(item => item.id === clubId);
+  if (!manager || !club) return null;
+  const assessment = career.ownershipCareer?.managerInterview?.managerId === managerId ? career.ownershipCareer.managerInterview.assessment ?? 65 : 65;
+  return { weeklyWage: Math.max(250, Math.ceil(manager.wage * (1.1 + Math.max(0, 70 - assessment) / 200) / 250) * 250),
+    years: assessment >= 75 ? 3 : 2, targetPosition: career.ownershipCareer?.mandates[clubId] ?? club.targetPosition };
+}
+
+export function getOwnerManagerSettlement(career: Career, clubId: string) {
+  const outgoing = career.clubs.find(club => club.id === clubId)?.staff?.find(person => person.role === "First-Team Manager");
+  if (!outgoing) return 0;
+  const terms = career.ownershipCareer?.managerTerms?.[clubId];
+  const weeks = terms ? Math.max(0, Math.min(260, (terms.endSeason - career.season + 1) * 52 - Math.floor((career.round - 1) * 52 / 46))) : 26;
+  return Math.ceil((terms?.weeklyWage ?? outgoing.wage) * weeks / 100_000) * 100_000;
+}
+
+export function renewOwnerManagerContract(career: Career, clubId: string, weeklyWage: number, years: number) {
+  const ownership = career.ownershipCareer;
+  const club = career.clubs.find(item => item.id === clubId);
+  const manager = club?.staff?.find(person => person.role === "First-Team Manager");
+  if (!ownership?.ownedClubIds.includes(clubId) || !club || !manager || !Number.isSafeInteger(weeklyWage)
+    || weeklyWage < Math.ceil(manager.wage * 1.05 / 250) * 250 || !Number.isInteger(years) || years < 1 || years > 5) return career;
+  const next = structuredClone(career);
+  const nextClub = next.clubs.find(item => item.id === clubId)!;
+  const nextManager = nextClub.staff!.find(person => person.id === manager.id)!;
+  nextManager.wage = weeklyWage;
+  next.ownershipCareer!.managerTerms ??= {};
+  next.ownershipCareer!.managerTerms[clubId] = { managerId: manager.id, weeklyWage, endSeason: career.season + years - 1,
+    targetPosition: ownership.mandates[clubId] ?? club.targetPosition };
+  recordOwnershipEvent(next, { id: `owner-renew-${clubId}-${career.season}-${career.round}`, season: career.season, clubId, clubName: club.name,
+    kind: "Appointment", title: `Renewed ${manager.name}'s contract`, detail: `${manager.name} agreed ${years} years at ${formatGameCurrency(weeklyWage)} per week.`, amount: 0 });
+  return next;
+}
+
+export function appointOwnerManager(career: Career, clubId: string, managerId: string, offer?: { weeklyWage: number; years: number }) {
   const next = normalizeCareer(career);
   const ownership = next.ownershipCareer;
   const club = next.clubs.find((item) => item.id === clubId);
@@ -6915,8 +6973,12 @@ export function appointOwnerManager(career: Career, clubId: string, managerId: s
   const outgoing = (club.staff ?? []).find((person) => person.role === "First-Team Manager");
   if (outgoing?.id === manager.id) return career;
   const previousClub = currentClubId ? next.clubs.find((item) => item.id === currentClubId) : null;
+  const demand = getOwnerManagerContractDemand(next, clubId, managerId);
+  const terms = offer ?? demand;
+  if (!demand || !terms || !Number.isSafeInteger(terms.weeklyWage) || terms.weeklyWage < demand.weeklyWage
+    || !Number.isInteger(terms.years) || terms.years < demand.years || terms.years > 5) return career;
   const compensation = interview.compensation;
-  const severance = outgoing ? Math.ceil(outgoing.wage * 26 / 100_000) * 100_000 : 0;
+  const severance = getOwnerManagerSettlement(next, clubId);
   const totalCost = compensation + severance;
   if (club.balance < totalCost) return career;
   club.balance -= totalCost;
@@ -6928,7 +6990,9 @@ export function appointOwnerManager(career: Career, clubId: string, managerId: s
   if (severance) next.finance.unshift({ date: getCalendarDate(next), label: `Manager contract settlement · ${outgoing?.name ?? "departing manager"}`, amount: -severance });
   next.clubs.forEach((item) => { item.staff = (item.staff ?? []).filter((person) => person.id !== manager.id); });
   club.staff = (club.staff ?? []).filter((person) => person.role !== "First-Team Manager");
-  club.staff.push({ ...manager, clubId: club.id, clubName: club.name });
+  club.staff.push({ ...manager, wage: terms.weeklyWage, clubId: club.id, clubName: club.name });
+  ownership.managerTerms ??= {};
+  ownership.managerTerms[clubId] = { managerId, weeklyWage: terms.weeklyWage, endSeason: next.season + terms.years - 1, targetPosition: demand.targetPosition };
   next.staffChanges ??= {};
   if (outgoing) next.staffChanges[outgoing.id] = null;
   next.staffChanges[manager.id] = club.id;
@@ -6936,7 +7000,8 @@ export function appointOwnerManager(career: Career, clubId: string, managerId: s
   next.managerHistory ??= [];
   next.managerHistory.unshift({ id: `owner-appoint-${club.id}-s${next.season}-r${next.round}-${manager.id}`, clubId: club.id, clubName: club.name, outgoingManagerId: outgoing?.id ?? "vacant", outgoingManagerName: outgoing?.name ?? "Vacant post", incomingManagerId: manager.id, incomingManagerName: manager.name, season: next.season, round: next.round, reason: `appointed by owner ${ownership.ownerName}` });
   next.managerReputation = Math.min(100, next.managerReputation + 1);
-  club.boardTrust = Math.min(100, club.boardTrust + 2);
+  const interviewAlignment = interview.assessment ?? 65;
+  club.boardTrust = Math.max(0, Math.min(100, club.boardTrust + (interviewAlignment >= 75 ? 3 : interviewAlignment < 55 ? 0 : 2)));
   changeSupporterApproval(club, "ownership", 1 + (manager.ability - 60) * 0.025);
   recordOwnershipEvent(next, { id: `owner-hire-${club.id}-s${next.season}-r${next.round}`, season: next.season, clubId: club.id, clubName: club.name, kind: "Appointment", title: `Appointed ${manager.name}`, detail: `${manager.name} joins as first-team manager with ${manager.experience} years in football, ${manager.ability} ability and a focus on ${manager.focus.toLowerCase()}. The club paid ${formatGameCurrency(totalCost)} in compensation and contract settlement.`, amount: -totalCost });
   next.news.unshift({ id: `owner-hire-${club.id}-s${next.season}-r${next.round}`, date: dateLabel(getCalendarDate(next)), headline: `${club.name} appoint ${manager.name} as manager`, body: `Following a formal interview, owner ${ownership.ownerName} appoints ${manager.name} to lead the first team. The club paid ${formatGameCurrency(totalCost)} in compensation and contract settlement.`, type: "club", relatedClubIds: [club.id] });
@@ -6950,6 +7015,11 @@ export function dismissOwnerManager(career: Career, clubId: string) {
   if (!ownership || !club || !ownership.ownedClubIds.includes(clubId)) return career;
   const outgoing = (club.staff ?? []).find((person) => person.role === "First-Team Manager");
   if (!outgoing) return career;
+  const settlement = getOwnerManagerSettlement(next, clubId);
+  if (club.balance < settlement) return career;
+  club.balance -= settlement;
+  if (ownership.managerTerms) delete ownership.managerTerms[clubId];
+  if (settlement) next.finance.unshift({ date: getCalendarDate(next), label: `Manager contract settlement · ${outgoing.name}`, amount: -settlement });
   const caretaker = (club.staff ?? []).find((person) => person.role === "Assistant Manager");
   club.staff = (club.staff ?? []).filter((person) => person.id !== outgoing.id && person.id !== caretaker?.id);
   next.staffChanges ??= {};
@@ -6963,7 +7033,7 @@ export function dismissOwnerManager(career: Career, clubId: string) {
   next.managerHistory.unshift({ id: `owner-dismiss-${club.id}-s${next.season}-r${next.round}`, clubId: club.id, clubName: club.name, outgoingManagerId: outgoing.id, outgoingManagerName: outgoing.name, incomingManagerId: caretaker?.id ?? "vacant", incomingManagerName: caretakerName, season: next.season, round: next.round, reason: `dismissed by owner ${ownership.ownerName}` });
   club.boardTrust = Math.max(0, club.boardTrust - 3);
   changeSupporterApproval(club, "ownership", -(2 + Math.max(0, outgoing.ability - 55) * 0.06));
-  recordOwnershipEvent(next, { id: `owner-dismiss-${club.id}-s${next.season}-r${next.round}`, season: next.season, clubId: club.id, clubName: club.name, kind: "Dismissal", title: `Dismissed ${outgoing.name}`, detail: `${outgoing.name} leaves the role. ${caretaker ? `${caretaker.name} takes over as caretaker while the owner searches for a permanent appointment.` : "The first-team manager position is vacant; appoint a replacement before the next match."}`, amount: 0 });
+  recordOwnershipEvent(next, { id: `owner-dismiss-${club.id}-s${next.season}-r${next.round}`, season: next.season, clubId: club.id, clubName: club.name, kind: "Dismissal", title: `Dismissed ${outgoing.name}`, detail: `${outgoing.name} leaves the role. ${caretaker ? `${caretaker.name} takes over as caretaker while the owner searches for a permanent appointment.` : "The first-team manager position is vacant; appoint a replacement before the next match."}`, amount: -settlement });
   next.news.unshift({ id: `owner-dismiss-${club.id}-s${next.season}-r${next.round}`, date: dateLabel(getCalendarDate(next)), headline: `${club.name} part company with ${outgoing.name}`, body: `${ownership.ownerName} dismisses the first-team manager. ${caretaker ? `${caretaker.name} takes temporary charge.` : "The position is now vacant."}`, type: "club", urgent: true, relatedClubIds: [club.id] });
   return next;
 }
@@ -7249,6 +7319,24 @@ function reviewOwnershipSeason(career: Career, finishedSeason: number, tables: M
     const detail = `${club.name} finished ${position}${position === 1 ? "st" : position === 2 ? "nd" : position === 3 ? "rd" : "th"} against a ${target === 1 ? "title" : `top-${target}`} mandate and ${outcome} the objective. ${club.balance < 0 ? "The club ended the season in debt." : "The club finished the season with positive cash."}`;
     recordOwnershipEvent(career, { id: `${career.id}-owner-review-${clubId}-s${finishedSeason}`, season: finishedSeason, clubId, clubName: club.name, kind: "Season review", title: `${club.name} ownership review · objective ${outcome}`, detail, amount: 0 });
     career.news.unshift({ id: `owner-review-${clubId}-s${finishedSeason}`, date: "Season review", headline: `${club.name} ownership review · objective ${outcome}`, body: detail, type: "club", source: "Ownership office", reliability: 100, relatedClubIds: [clubId] });
+  }
+  for (const clubId of ownership.ownedClubIds) {
+    const terms = ownership.managerTerms?.[clubId];
+    const club = career.clubs.find(item => item.id === clubId);
+    const manager = club?.staff?.find(person => person.id === terms?.managerId && person.role === "First-Team Manager");
+    if (!terms || !club || !manager || terms.endSeason > finishedSeason) continue;
+    const caretaker = club.staff?.find(person => person.role === "Assistant Manager");
+    club.staff = (club.staff ?? []).filter(person => person.id !== manager.id && person.id !== caretaker?.id);
+    career.staffChanges ??= {};
+    career.staffChanges[manager.id] = null;
+    if (caretaker) {
+      club.staff.push({ ...caretaker, role: "First-Team Manager" });
+      career.staffChanges[caretaker.id] = clubId;
+    }
+    delete ownership.managerTerms![clubId];
+    const detail = `${manager.name}'s contract has expired. ${caretaker ? `${caretaker.name} takes temporary charge.` : "The first-team manager role is vacant."}`;
+    recordOwnershipEvent(career, { id: `owner-manager-expiry-${clubId}-s${finishedSeason}`, season: finishedSeason, clubId, clubName: club.name, kind: "Dismissal", title: `Manager contract expired · ${club.name}`, detail, amount: 0 });
+    career.news.unshift({ id: `owner-manager-expiry-${clubId}-s${finishedSeason}`, date: "Season review", headline: `Manager contract expires at ${club.name}`, body: detail, type: "club", urgent: true, relatedClubIds: [clubId] });
   }
   ownership.lastReviewedSeason = finishedSeason;
 }
@@ -8466,6 +8554,37 @@ export function getRegistrationDecision(career: Career, player?: Pick<Player, "c
   if (!closedToday && isRegistrationOpen(club.country, date, deadlineSession?.minute)) return { allowed: true, reason: "Registration window open." };
   if (player?.clubId === null) return { allowed: true, reason: "Unattached player may be registered under the free-agent exception." };
   return { allowed: false, reason: "The registration window is closed. Wait for the next window or negotiate an eligible pre-contract." };
+}
+
+/** Count distinct completed seasons at the parent club between ages 15 and 23.
+ * A partial current season cannot establish three complete seasons. */
+export function isClubTrainedForLoan(player: Pick<Player, "clubId" | "age" | "clubHistory">, season: number) {
+  if (!player.clubId) return false;
+  const years = new Set<number>();
+  for (const record of player.clubHistory ?? []) {
+    if (record.clubId !== player.clubId) continue;
+    const end = Math.min(record.toSeason ?? season - 1, season - 1);
+    for (let year = Math.max(record.fromSeason, season - Math.max(0, player.age - 15)); year <= end; year++) {
+      const age = player.age - (season - year);
+      if (age >= 15 && age <= 23) years.add(year);
+      if (years.size >= 3) return true;
+    }
+  }
+  return false;
+}
+
+export function getLoanRegistrationDecision(career: Career, player: Player, borrowerId: string) {
+  const regular = getRegistrationDecision(career, player, borrowerId);
+  if (regular.allowed) return regular;
+  const borrower = career.clubs.find(club => club.id === borrowerId);
+  const parent = career.clubs.find(club => club.id === player.clubId);
+  const date = getCalendarDate(career);
+  const deadline = career.deadlineDay?.date === date && borrower?.country === getClub(career).country ? career.deadlineDay : null;
+  if (borrower && parent?.country === borrower.country && !deadline?.closed
+    && isClubTrainedLoanWindowOpen(borrower.country, date, isClubTrainedForLoan(player, career.season), deadline?.minute)) {
+    return { allowed: true, reason: "The club-trained domestic loan extension is open." };
+  }
+  return regular;
 }
 
 /** The transfer budget and upfront cash are reserved when a future deal is agreed. */
@@ -9876,7 +9995,7 @@ export function getUnreadManagerInboxCount(career: Career) {
 
 /** Decisions that must be answered before the manager can advance the career. */
 export function getRequiredManagerInboxActions(career: Career) {
-  if (career.unemployed) return [] as ManagerInboxMessage[];
+  if (career.unemployed || career.ownershipCareer) return [] as ManagerInboxMessage[];
   return getManagerInbox(career).filter((message) => message.id.startsWith("press-conference:") || message.id.startsWith("transfer-bid:") || message.id.startsWith("commercial-offers:") || (message.id.startsWith("contract:") && message.priority !== "Update") || (message.id.startsWith("news:welfare-") && message.priority === "Action needed"));
 }
 
@@ -13297,11 +13416,12 @@ export type ClubFinancialForecastYear = {
 };
 
 function weeklyManagementPayrollBreakdown(career: Career, club: Club) {
-  const contract = !career.unemployed && career.managerContract?.clubId === club.id ? career.managerContract : null;
+  const contract = !career.unemployed && !career.ownershipCareer && career.managerContract?.clubId === club.id ? career.managerContract : null;
+  const ownerTerms = career.ownershipCareer?.managerTerms?.[club.id];
   const staff = club.staff ?? [];
   const staffWages = staff.filter((person) => person.role !== "First-Team Manager").reduce((sum, person) => sum + person.wage, 0);
   const boardWages = (club.board ?? []).reduce((sum, person) => sum + person.wage, 0);
-  const managerCompensation = contract?.weeklyWage ?? staff.filter((person) => person.role === "First-Team Manager").reduce((sum, person) => sum + person.wage, 0);
+  const managerCompensation = contract?.weeklyWage ?? ownerTerms?.weeklyWage ?? staff.filter((person) => person.role === "First-Team Manager").reduce((sum, person) => sum + person.wage, 0);
   return { staffWages, boardWages, managerCompensation, total: staffWages + boardWages + managerCompensation };
 }
 
@@ -14066,6 +14186,7 @@ function trainCalendarWeeks(next: Career, from: string, through: string) {
 }
 
 export function playMatchday(career: Career, seed?: number, managementPlan?: MatchdayManagementPlan, liveResult?: ActiveManagedMatch, competitionOverride?: { competition: "national-cup" | "continental-cup"; competitionRound: number; competitionName?: string } | { competition: "friendly"; date: string }): Career {
+  if (career.ownershipCareer && !(getClub(career).staff ?? []).some(person => person.role === "First-Team Manager")) return career;
   if (career.activeMatch && !isManagedMatchComplete(career.activeMatch)) return career;
   if (career.round > getSeasonWeekCount(career)) return career;
   const next: Career = cloneCareerForMatchSimulation(career);
@@ -16743,7 +16864,7 @@ export function negotiatePlayerLoan(career: Career, playerId: string, offer: Pla
   if (player.age < 18 && parent.country !== borrower.country) {
     return { career, status: "rejected", message: "Players under 18 can only move on loan within their current country." };
   }
-  const registration = getRegistrationDecision(career, player, borrower.id);
+  const registration = getLoanRegistrationDecision(career, player, borrower.id);
   if (!registration.allowed) return { career, status: "rejected", message: registration.reason };
   if (isLender && (career.lineup.includes(playerId) || parent.captainId === playerId || player.age < 16)) {
     return { career, status: "rejected", message: "Remove this player from the starting XI and leadership group before offering them out; players under 16 cannot be loaned." };

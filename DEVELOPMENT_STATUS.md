@@ -785,3 +785,8 @@ The isolated production build passes after correcting the client component impor
 - The stadium editor now uses the available page width and arranges stand cards in responsive columns. Narrow cards place the illustration above the text.
 - Corrected Portugal's general registration windows to the published Liga Portugal dates. The restricted September loan extension is not yet modelled separately. French closing-time and Portuguese date regressions passed.
 - The production build passed. Local browser access timed out, leaving visual acceptance open. Other countries and future seasons still require independent date verification.
+## 17 December — Owner interviews and registration follow-up
+
+- Owner interviews now save the answers and assess alignment with the candidate's strengths. Owners can propose weekly pay and contract duration. Agreed terms determine payroll and dismissal settlements.
+- Portuguese domestic loans can use the published 5–8 September 2026 extension when three completed eligible parent-club seasons are recorded. Permanent transfers remain closed. Eligibility uses season records; exact registration months are not yet modelled.
+- Focused owner-contract and registration tests and TypeScript passed. Full career and browser acceptance remain open.
