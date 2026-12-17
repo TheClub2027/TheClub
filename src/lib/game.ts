@@ -456,6 +456,8 @@ export type Player = {
   morale: number;
   condition?: number;
   clubId: string | null;
+  /** Initial established squad membership, used for compact chemistry baselines. */
+  initialChemistryClubId?: string;
   trainingFocus: string;
   nationality?: string;
   country?: string;
@@ -5341,7 +5343,14 @@ export function createCareer(manager: string, chosenClubId: string): Career {
     squads.set(player.clubId, squad);
   }
   const pairs: PlayerPairChemistry[] = [];
+  // Remember established senior squads once per player. Materialise the managed
+  // squad's links for immediate display; other clubs acquire explicit links as
+  // they play. This avoids tens of thousands of redundant initial pair records.
+  for (const [clubId, squad] of squads) {
+    for (const player of squad) if (player.squadLevel === "First team") player.initialChemistryClubId = clubId;
+  }
   for (const [clubId, squad] of [...squads].sort(([a], [b]) => Number(b === career.clubId) - Number(a === career.clubId))) {
+    if (clubId !== career.clubId) continue;
     for (let i = 0; i < squad.length && pairs.length < MAX_PLAYER_PAIR_CHEMISTRY_RECORDS; i++)
       for (let j = i + 1; j < squad.length && pairs.length < MAX_PLAYER_PAIR_CHEMISTRY_RECORDS; j++)
         pairs.push({ clubId, playerAId: squad[i].id, playerBId: squad[j].id, sharedMinutes: 3000, lastPlayedSeason: career.season, lastPlayedRound: 0 });
@@ -8810,7 +8819,7 @@ export function getTacticalChemistry(career: Career, playerIds = career.lineup, 
       const [playerAId, playerBId] = [first.id, second.id].sort();
       const key = `${playerAId}\u0000${playerBId}`;
       const record = pairRecords.get(key);
-      const sharedMinutes = record?.sharedMinutes ?? 0;
+      const sharedMinutes = record?.sharedMinutes ?? (first.initialChemistryClubId === clubId && second.initialChemistryClubId === clubId ? 3000 : 0);
       const priorSeasons = priorSharedClubSeasons(first, second, clubId, career.season);
       const roleCompatibility = rolePairCompatibility(first, second);
       const sharedTrainingSessions = record?.sharedTrainingSessions ?? 0;
@@ -8911,11 +8920,12 @@ function recordClubPairChemistry(career: Career, clubId: string, appearances: { 
       const [playerAId, playerBId] = [first.player.id, second.player.id].sort();
       const key = `${playerAId}\u0000${playerBId}`;
       const existing = byKey.get(key);
+      const baseline = first.player.initialChemistryClubId === clubId && second.player.initialChemistryClubId === clubId ? 3000 : 0;
       byKey.set(key, {
         playerAId,
         playerBId,
         clubId,
-        sharedMinutes: Math.min(20_000, (existing?.sharedMinutes ?? 0) + sharedMinutes),
+        sharedMinutes: Math.min(20_000, (existing?.sharedMinutes ?? baseline) + sharedMinutes),
         sharedTrainingSessions: existing?.sharedTrainingSessions ?? 0,
         lastPlayedSeason: career.season,
         lastPlayedRound: career.round,
@@ -8944,11 +8954,12 @@ function recordClubPairTraining(career: Career, clubId: string, roster = career.
       const [playerAId, playerBId] = [tacticalPlayers[firstIndex].id, tacticalPlayers[secondIndex].id].sort();
       const key = `${playerAId}\u0000${playerBId}`;
       const existing = byKey.get(key);
+      const baseline = tacticalPlayers[firstIndex].initialChemistryClubId === clubId && tacticalPlayers[secondIndex].initialChemistryClubId === clubId ? 3000 : 0;
       byKey.set(key, {
         playerAId,
         playerBId,
         clubId,
-        sharedMinutes: existing?.sharedMinutes ?? 0,
+        sharedMinutes: existing?.sharedMinutes ?? baseline,
         sharedTrainingSessions: Math.min(100, (existing?.sharedTrainingSessions ?? 0) + 1),
         lastPlayedSeason: career.season,
         lastPlayedRound: career.round,
@@ -10054,7 +10065,8 @@ export function commissionOppositionScouting(career: Career, fixtureId?: string)
   const ability = responsibilityAbility(career, "scouting");
   const normalDuration = Math.max(3, Math.min(6, 7 - Math.floor(ability / 25)));
   const duration = Math.max(1, Math.min(normalDuration, daysUntilFixture - 1));
-  const next = normalizeCareer(career);
+  // Commissioning changes club finances and assignment records only.
+  const next = cloneCareerForCalendarUpdate(career);
   const commissionedDate = getCalendarDate(next);
   const scout = getAreaScoutingCrew(next);
   const workStartDate = scout.id ? getScoutWorkStart(next, club.id, scout.id, commissionedDate) : commissionedDate;
@@ -10896,7 +10908,7 @@ export function resolveContractReview(career: Career, playerId: string) {
   const player = career.players.find((item) => item.id === playerId && item.clubId === career.clubId && item.age >= 16 && item.contractYears <= 1);
   const decisionId = `contract:${career.season}:${playerId}`;
   if (!player || (career.contractReviewDecisions ?? []).includes(decisionId)) return career;
-  const next = structuredClone(career);
+  const next = { ...career, news: [...career.news] };
   next.contractReviewDecisions = [...(next.contractReviewDecisions ?? []), decisionId].slice(-500);
   next.news.unshift({
     id: `contract-not-renewing-${career.season}-${playerId}`,
@@ -19941,7 +19953,8 @@ export function getScoutingCost(career: Career, playerId: string, repeat = false
 
 export function scoutPlayer(career: Career, playerId: string, repeat = false, detail: ScoutingDetail = "Standard", scoutId?: string | null) {
   if (scoutId && !getAreaScoutingCrewOptions(career).some(person => person.id === scoutId)) return career;
-  const next = normalizeCareer(career);
+  const next = cloneCareerForCalendarUpdate(career);
+  next.scoutingAssignments = [...(career.scoutingAssignments ?? [])];
   if ((!repeat && getScoutingReport(career, playerId)) || getScoutingAssignment(career, playerId)) return career;
   const player = next.players.find((item) => item.id === playerId) ?? getWorldPlayerDetails(playerId);
   const club = getClub(next);

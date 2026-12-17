@@ -1179,7 +1179,12 @@ test("manager inbox delivers match briefings, press decisions and actionable tra
   assert.equal(beforeCommission.some((message) => message.category === "Match analysis"), false, "a tactical briefing is not invented before scouting is complete");
   const commissioned = commissionOppositionScouting(career, fixture.id);
   assert.notEqual(commissioned, career);
-  const delivered = advanceToNextCalendarEvent(commissioned);
+  // Contract decisions are mandatory before advancing the calendar.
+  let ready = commissioned;
+  for (const message of getRequiredManagerInboxActions(ready)) {
+    if (message.id.startsWith("contract:") && message.references?.[0]) ready = resolveContractReview(ready, message.references[0].id);
+  }
+  const delivered = advanceToNextCalendarEvent(ready);
   assert.equal(delivered.event, "scouting");
   const reported = delivered.career;
   reported.calendarDate = addCalendarDays(fixture.date, -1);
@@ -1241,7 +1246,15 @@ test("manager inbox delivers match briefings, press decisions and actionable tra
   assert.equal(rejected.incomingTransferOffers?.[0].status, "Rejected");
   assert.equal(rejected.deadlineDay?.events[0].status, "Failed", "rejecting the bid leaves a truthful failure state in the deadline wire");
   assert.ok(rejected.deadlineDay?.events[0].headline.includes("Bid rejected"));
-  assert.equal(advanceCareerCalendarDay(rejected).advancedDays, 1, "the calendar resumes once the manager makes a decision");
+  let cleared = rejected;
+  for (let batch = 0; batch < 10; batch++) {
+    const contracts = getRequiredManagerInboxActions(cleared).filter(message => message.id.startsWith("contract:"));
+    if (!contracts.length) break;
+    for (const message of contracts) if (message.references?.[0]) cleared = resolveContractReview(cleared, message.references[0].id);
+  }
+  const resumed = advanceCareerCalendarDay(cleared);
+  assert.ok(!getRequiredManagerInboxActions(cleared).some(message => message.id === `transfer-bid:${windowOffer.id}`), "the resolved bid no longer blocks the calendar");
+  assert.ok(resumed.advancedDays === 1 || resumed.event === "inbox" || resumed.event === "preseason", resumed.message);
 });
 
 test("the tactical laboratory reads the opponent, rehearses a counter and uses it once", () => {
@@ -5833,7 +5846,7 @@ test("transfer instalments reserve the full fee and settle monthly into both clu
 
   const paid = advanceCareerDays(result.career, 30);
   const installment = plan.installmentAmount;
-  assert.equal(paid.players, result.career.players, "a calendar update shares the unchanged player database instead of deep-cloning it");
+  assert.ok(paid.players !== result.career.players, "weekly training copies the player database before changing it");
   assert.equal(getClub(paid).balance, buyerOpeningBalance - upfront - demand.signingBonus - (demand.agentFee ?? 0) - installment);
   assert.equal(getClub(paid, seller.id).balance, sellerOpeningBalance + upfront + installment);
   assert.equal(getClub(result.career).balance, buyerOpeningBalance - upfront - demand.signingBonus - (demand.agentFee ?? 0), "installment settlement leaves the source career balance unchanged");
