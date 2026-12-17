@@ -41,7 +41,7 @@ import { ENGLISH_CLUB_SEEDS, ENGLISH_LEAGUES, ENGLISH_REGIONAL_FEEDERS, isKnownR
 import type { LeagueId } from "./league-pyramid";
 import { WORLD_CLUB_SEEDS, WORLD_COUNTRIES, WORLD_LEAGUES, type WorldContinent } from "./world-leagues";
 import legacyDefaultClubNames from "./legacy-club-default-names.json";
-import { deriveBackgroundPlayerRecords, HISTORICAL_REGIONAL_LEAGUES, getHistoricalLeagueDefinition, getPreCareerClubImpacts, getPreCareerContinentalHistory, getPreCareerCountryHistory, getPreCareerCupHistory, getPreCareerHistorySeed, getPreCareerLeagueHistory, getPreCareerPlayerSeason, selectTeamOfSeason, type HistoricalContinentalSeason, type HistoricalCupSeason, type HistoricalManagerAward, type HistoricalPlayerAward, type HistoricalPlayerMatchStat, type HistoricalPlayerSeasonStat, type HistoricalTeamOfSeasonPlayer, type PreCareerPlayerSeason, type TeamOfSeasonCandidate } from "./historical-football";
+import { deriveBackgroundPlayerRecords, HISTORICAL_REGIONAL_LEAGUES, getHistoricalLeagueDefinition, getPreCareerClubImpacts, getPreCareerChampionsShields, getPreCareerContinentalHistory, getPreCareerCountryHistory, getPreCareerCupHistory, getPreCareerHistorySeed, getPreCareerLeagueHistory, getPreCareerPlayerSeason, selectTeamOfSeason, type HistoricalContinentalSeason, type HistoricalCupSeason, type HistoricalManagerAward, type HistoricalPlayerAward, type HistoricalPlayerMatchStat, type HistoricalPlayerSeasonStat, type HistoricalTeamOfSeasonPlayer, type PreCareerPlayerSeason, type TeamOfSeasonCandidate } from "./historical-football";
 import type { HistoricalClubSeed, HistoricalPlayoffResult, PreCareerHistorySeed } from "./historical-football";
 import { deriveLeagueSeasonRecordBook } from "./league-records";
 import { mergeHallEvidence, updateClubHallOfFame, qualifiesForTribute, tributeCost, type ClubTribute, type HallCandidate, type HallOfFameEntry } from "./club-hall-of-fame";
@@ -3770,7 +3770,7 @@ function createContinentalCupFixtures(season: number, competition: ContinentalCo
   return fixtures;
 }
 
-export function createContinentalCompetitions(season: number, clubs: Club[], leagueHistory: LeagueSeasonArchive[] = [], cupHistory: DomesticCupSeason[] = []) {
+export function createContinentalCompetitions(season: number, clubs: Club[], leagueHistory: LeagueSeasonArchive[] = [], cupHistory: DomesticCupSeason[] = [], openingShield?: { winnerClubId: string; runnerUpClubId: string }) {
   const continents = [...new Set(WORLD_COUNTRIES.map((country) => country.continent))];
   const competitions: ContinentalCompetitionSeason[] = [];
   const fixtures: Fixture[] = [];
@@ -3887,9 +3887,9 @@ export function createContinentalCompetitions(season: number, clubs: Club[], lea
   addEnglishKnockoutCup(ENGLISH_LOWER_LEAGUE_CUP_NAME, "lower-league-cup", lowerLeagueClubs);
   // The season opener is earned from the previous season's results.
   const premierArchive = previousLeagueArchives.find(archive => archive.country === "England" && leagueDefinition(archive.leagueId).tier === 1);
-  const champion = premierArchive?.table[0]?.clubId;
+  const champion = openingShield?.winnerClubId ?? premierArchive?.table[0]?.clubId;
   const cupWinner = cupHistory.find(cup => cup.season === season - 1 && cup.country === "England" && cup.complete && !cup.cancelled)?.winnerClubId;
-  const challenger = cupWinner && cupWinner !== champion ? cupWinner : premierArchive?.table[1]?.clubId;
+  const challenger = openingShield?.runnerUpClubId ?? (cupWinner && cupWinner !== champion ? cupWinner : premierArchive?.table[1]?.clubId);
   if (champion && challenger && champion !== challenger) {
     const ids = [champion, challenger];
     const entrants = ids.flatMap((id, index) => {
@@ -5361,7 +5361,8 @@ export function createCareer(manager: string, chosenClubId: string): Career {
   const managerReputation = 48;
   const initialManagerContract = createManagerContract(club, managerReputation, 1);
   const domesticCup = createDomesticCupSeason(1, clubs, club.country);
-  const continental = createContinentalCompetitions(1, clubs);
+  const openingShield = getPreCareerChampionsShields(preCareerHistorySeed).find(item => item.season === 1);
+  const continental = createContinentalCompetitions(1, clubs, [], [], openingShield ? { winnerClubId: openingShield.final.homeClubId, runnerUpClubId: openingShield.final.awayClubId } : undefined);
   const career: Career = {
     schemaVersion: 56,
     ownershipCareer: null,
@@ -8276,7 +8277,18 @@ export function getClubArchive(career: Career, clubId = career.clubId) {
       ...(penalties ? { penalties } : {}),
     }];
   });
-  const cupHonours = [...careerCupHonours, ...careerContinentalHonours, ...historicalCupHonours, ...backgroundCupHonours, ...historicalContinentalHonours].sort((first, second) => second.season - first.season || first.scope?.localeCompare(second.scope ?? "") || first.result.localeCompare(second.result));
+  const historicalShieldHonours: ClubArchiveCupHonour[] = getPreCareerChampionsShields(career.preCareerHistorySeed).filter(record => record.season < 1).flatMap(record => {
+    if (record.winnerClubId !== club.id && record.runnerUpClubId !== club.id) return [];
+    const won = record.winnerClubId === club.id;
+    const opponentId = won ? record.runnerUpClubId : record.winnerClubId;
+    const home = record.final.homeClubId === club.id;
+    const penalties = record.final.homePenalties === undefined ? undefined : (home ? record.final.homePenalties : record.final.awayPenalties) + "–" + (home ? record.final.awayPenalties : record.final.homePenalties);
+    return [{ season: record.season, competition: record.competition, scope: "National" as const,
+      result: won ? "Winner" as const : "Runner-up" as const, opponent: won ? record.runnerUpClubName : record.winnerClubName,
+      opponentClubId: opponentId, score: (home ? record.final.homeGoals : record.final.awayGoals) + "–" + (home ? record.final.awayGoals : record.final.homeGoals),
+      ...(penalties ? { penalties } : {}) }];
+  });
+  const cupHonours = [...careerCupHonours, ...careerContinentalHonours, ...historicalCupHonours, ...backgroundCupHonours, ...historicalContinentalHonours, ...historicalShieldHonours].sort((first, second) => second.season - first.season || first.scope?.localeCompare(second.scope ?? "") || first.result.localeCompare(second.result));
   const academyGraduates = career.players.flatMap(player => {
     const record = academyLegacyRecord(club.id, player.academyHistory ?? [], player.clubHistory ?? []);
     return record ? [{ playerId: player.id, playerName: player.name, ...record }] : [];

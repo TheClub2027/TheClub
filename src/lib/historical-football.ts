@@ -1551,6 +1551,53 @@ export function getPreCareerCupHistory(seed: PreCareerHistorySeed | undefined, c
   return [...history].sort((first, second) => second.season - first.season || first.country.localeCompare(second.country));
 }
 
+/** Derive the season opener from the preceding season's actual league and cup ledgers. */
+export function getHistoricalChampionsShield(
+  season: number, league: Pick<PreCareerLeagueArchive, "table">,
+  cup: Pick<HistoricalCupSeason, "winnerClubId"> | undefined,
+  teams: ReadonlyMap<string, HistoricalClubSeed>,
+): HistoricalCupTie | null {
+  const champion = league.table[0]?.clubId;
+  const challenger = cup?.winnerClubId && cup.winnerClubId !== champion ? cup.winnerClubId : league.table[1]?.clubId;
+  if (!champion || !challenger || champion === challenger) return null;
+  const home = teams.get(champion), away = teams.get(challenger);
+  if (!home || !away) return null;
+  const fixture: HistoryFixture = { season, round: 1, homeId: champion, awayId: challenger, leagueId: "historic-champions-shield" };
+  const { homeGoals, awayGoals } = matchGoals(home.reputation * .34, away.reputation * .34, fixture, fixture.leagueId);
+  let winnerClubId = homeGoals > awayGoals ? champion : awayGoals > homeGoals ? challenger : "";
+  if (winnerClubId) return { round: 1, roundName: "Final", homeClubId: champion, awayClubId: challenger, homeGoals, awayGoals, winnerClubId };
+  const roll = random(hash(["champions-shield", season, champion, challenger, "pens"].join(":")));
+  const homeWins = roll() < 1 / (1 + Math.exp(-(home.reputation - away.reputation) / 18));
+  const losing = 2 + Math.floor(roll() * 3), winning = losing + 1 + Math.floor(roll() * 2);
+  winnerClubId = homeWins ? champion : challenger;
+  return { round: 1, roundName: "Final", homeClubId: champion, awayClubId: challenger, homeGoals, awayGoals, winnerClubId,
+    homePenalties: homeWins ? winning : losing, awayPenalties: homeWins ? losing : winning };
+}
+export function getPreCareerChampionsShields(seed: PreCareerHistorySeed | undefined) {
+  if (!seed || seed.version !== 1) return [];
+  const archives = getPreCareerCountryHistory(seed, "England").filter(item => item.leagueId === "premier");
+  const cups = getPreCareerCupHistory(seed, "England");
+  const teams = new Map<string, HistoricalClubSeed>([
+    ...ENGLISH_CLUB_SEEDS.map(club => [club.short, { id: club.short, name: club.name, leagueId: club.leagueId, country: "England", region: club.region, reputation: club.reputation }] as const),
+    ...seed.teams.map(club => [club.id, club] as const),
+  ]);
+  // Historical regional clubs can earn promotion into the top division.
+  // Resolve their identity from the same archived table used for qualification.
+  for (const archive of getPreCareerCountryHistory(seed, "England")) {
+    for (const row of archive.table) if (!teams.has(row.clubId)) teams.set(row.clubId, {
+      id: row.clubId, name: row.club, leagueId: archive.leagueId, country: archive.country,
+      region: "National", reputation: Math.max(25, 58 - row.position)
+    });
+  }
+  return archives.flatMap(archive =>{
+    const final = getHistoricalChampionsShield(archive.season + 1, archive, cups.find(cup => cup.season === archive.season), teams);
+    if (!final) return [];
+    const runnerUpClubId = final.winnerClubId === final.homeClubId ? final.awayClubId : final.homeClubId;
+    return [{ season: archive.season + 1, competition: "The Club Champions Shield", final, winnerClubId: final.winnerClubId, runnerUpClubId,
+      winnerClubName: teams.get(final.winnerClubId)!.name, runnerUpClubName: teams.get(runnerUpClubId)!.name }];
+  });
+}
+
 export function getPreCareerContinentalHistory(seed: PreCareerHistorySeed | undefined, continent?: WorldContinent) {
   if (!seed || seed.version !== 1 || !Array.isArray(seed.teams) || seed.teams.length < 2) return [];
   const key = baselineKey(seed);
