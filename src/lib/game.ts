@@ -46,6 +46,7 @@ import { deriveBackgroundPlayerRecords, HISTORICAL_REGIONAL_LEAGUES, getHistoric
 import { buildPromotionPlayoff } from "./promotion-playoffs";
 import { assessTakeoverRisks, type TakeoverDueDiligence } from "./takeover-diligence";
 import { determineFinancialDiscipline } from "./financial-discipline";
+import { accrueManagerEarnings, type ManagerEarningsLedger } from "./manager-earnings";
 import type { HistoricalClubSeed, HistoricalPlayoffResult, PreCareerHistorySeed } from "./historical-football";
 import { deriveLeagueSeasonRecordBook } from "./league-records";
 import { mergeHallEvidence, updateClubHallOfFame, qualifiesForTribute, tributeCost, type ClubTribute, type HallCandidate, type HallOfFameEntry } from "./club-hall-of-fame";
@@ -2664,6 +2665,8 @@ export type Career = {
   aiManagerCareers?: Record<string, AIManagerCareer>;
   managerCareerHistory?: ManagerCareerAppointment[];
   managerContract?: ManagerContract | null;
+  managerEarnings?: ManagerEarningsLedger;
+  managerTakeover?: ManagerTakeover;
   ownershipCareer?: OwnershipCareer | null;
   pendingJobInterview?: ManagerJobInterview | null;
   jobApplicationSequence?: number;
@@ -5422,6 +5425,7 @@ export function createCareer(manager: string, chosenClubId: string): Career {
     managerHistory: [],
     managerCareerHistory: [createManagerCareerAppointment(id, club, 1, 1, 0, initialManagerContract)],
     managerContract: initialManagerContract,
+    managerEarnings: { balance: 0, lifetimeGross: 0, lastPaidThrough: "2026-07-01", entries: [] },
     managerReputation,
     unemployed: false,
     lastReport: null,
@@ -5793,10 +5797,10 @@ export function normalizeCareer(career: Career): Career {
     && typeof qualification.focus === "string" && typeof qualification.completedDate === "string"
     && Number.isInteger(qualification.attempt) && qualification.attempt > 0);
   if (!next.managerCareerHistory?.length) next.managerCareerHistory = migrateManagerCareerHistory(next);
-  else if (!next.unemployed && !activeManagerCareerAppointment(next)) {
+  else if (!next.unemployed && !next.ownershipCareer && !activeManagerCareerAppointment(next)) {
     next.managerCareerHistory.push(createManagerCareerAppointment(next.id, getClub(next), next.season, next.round, next.managerCareerHistory.length));
   }
-  if (next.unemployed) next.managerContract = null;
+  if (next.unemployed || next.ownershipCareer) next.managerContract = null;
   else if (!next.managerContract || next.managerContract.clubId !== next.clubId) next.managerContract = createManagerContract(getClub(next), next.managerReputation, next.season);
   const activeAppointment = activeManagerCareerAppointment(next);
   if (activeAppointment && next.managerContract) activeAppointment.contract ??= { ...next.managerContract };
@@ -7018,6 +7022,7 @@ function prepareCalendarArrival(career: Career, targetDate: string, fromDate = g
   const previousDate = fromDate < landingDate ? fromDate : addCalendarDays(landingDate, -1);
   const next = cloneCareerForCalendarUpdate(career);
   next.calendarDate = landingDate;
+  settleManagerEarnings(next, previousDate, landingDate);
   trainCalendarWeeks(next, previousDate, landingDate);
   processPlayerWelfare(next, previousDate);
   processAgentProposals(next, previousDate);
@@ -7395,6 +7400,67 @@ function recordOwnershipEvent(career: Career, event: OwnershipEvent) {
   if (!ownership) return;
   ownership.history.unshift(event);
   // Ownership decisions remain available throughout the career.
+}
+
+export type ManagerTakeover = { clubId: string; price: number; reviewCost: number; stage: "review" | "offered" | "approved" | "rejected"; offer?: number; report: TakeoverDueDiligence; decision?: string };
+export function openManagerTakeover(career: Career, clubId: string): Career {
+  const club = career.clubs.find(item => item.id === clubId);
+  const price = club ? getClubAcquisitionPrice(career, clubId) : Infinity;
+  const cost = Math.max(250_000, Math.ceil(price * .004 / 100_000) * 100_000);
+  if (!club || career.ownershipCareer || career.activeMatch || career.managerTakeover || (career.managerEarnings?.balance ?? 0) < cost) return career;
+  const next = structuredClone(career);
+  next.managerEarnings!.balance -= cost;
+  const payments = (next.transferInstallments ?? []).filter(p => p.buyerClubId === clubId || p.sellerClubId === clubId);
+  const outstanding = (p: TransferInstallmentPlan) => Math.max(0, p.installmentsRemaining - 1) * p.installmentAmount + (p.installmentsRemaining > 0 ? p.finalInstallmentAmount : 0);
+  const report = assessTakeoverRisks({ reviewedSeason: next.season, cash: club.balance, debt: club.debt, weeklyPayroll: getClubWeeklyPayroll(next, clubId).total, wageBudget: club.wageBudget, transferBudget: club.transferBudget, transferPayables: payments.filter(p => p.buyerClubId === clubId).reduce((n,p) => n + outstanding(p), 0), transferReceivables: payments.filter(p => p.sellerClubId === clubId).reduce((n,p) => n + outstanding(p), 0), stadiumCapacity: club.stadium.capacity, groundCondition: club.stadium.pitchCondition ?? club.stadium.pitchQuality, squadSize: next.players.filter(p => p.clubId === clubId && !p.retired).length, operatingNet: getClubFinancialForecast(next, clubId, 1)[0]?.net ?? 0 });
+  next.managerTakeover = { clubId, price, reviewCost: cost, stage: "review", report };
+  return next;
+}
+export function offerManagerTakeover(career: Career, offer: number): Career {
+  const deal = career.managerTakeover;
+  if (!deal || deal.stage !== "review" || !Number.isFinite(offer) || offer <= 0 || offer > (career.managerEarnings?.balance ?? 0)) return career;
+  const next = structuredClone(career);
+  const accepted = offer >= deal.price * 1.1;
+  next.managerTakeover = { ...deal, offer, stage: accepted ? "offered" : "rejected", decision: accepted ? "Sellers accept subject to league approval." : "Sellers declined the offer." };
+  return next;
+}
+export function approveManagerTakeover(career: Career): Career {
+  const deal = career.managerTakeover;
+  const club = career.clubs.find(item => item.id === deal?.clubId);
+  if (!deal || deal.stage !== "offered" || !deal.offer || !club) return career;
+  const next = structuredClone(career);
+  const required = deal.offer + Math.ceil(deal.offer * .025 / 100_000) * 100_000;
+  const checks = assessOwnershipSuitability({ reputation: next.managerReputation ?? 50,
+    arrears: 0, fundingAvailable: next.managerEarnings?.balance ?? 0, fundingRequired: required, competingHolding: null, loanWithinLimit: true });
+  const approved = checks.every(check => check.passed);
+  next.managerTakeover = { ...deal, stage: approved ? "approved" : "rejected", decision: approved ? "League approved proof of funds and ownership eligibility." : "League refused approval. " + checks.filter(check => !check.passed).map(check => check.detail).join(" ") };
+  return next;
+}
+export function completeManagerTakeover(career: Career): Career {
+  const deal = career.managerTakeover;
+  if (!deal || deal.stage !== "approved" || !deal.offer || career.activeMatch || career.ownershipCareer) return career;
+  const cost = deal.offer + Math.ceil(deal.offer * .025 / 100_000) * 100_000;
+  if ((career.managerEarnings?.balance ?? 0) < cost || !career.clubs.some(c => c.id === deal.clubId)) return career;
+  const next = normalizeCareer(career);
+  const club = getClub(next, deal.clubId);
+  if (!next.unemployed) endManagerCareerAppointment(next, "Moved");
+  next.managerEarnings!.balance -= cost;
+  next.managerContract = null;
+  next.unemployed = false;
+  next.clubId = club.id;
+  next.ownershipCareer = { ownerName: next.manager, capital: next.managerEarnings!.balance, reputation: 50,
+    ownedClubIds: [club.id], mandates: { [club.id]: club.targetPosition }, history: [], loans: [],
+    lastReviewedSeason: next.season - 1, lastAcquisitionSeason: next.season };
+  next.managerEarnings!.balance = 0;
+  next.managerTakeover = undefined;
+  club.ownerWealth = next.ownershipCareer.capital;
+  recordOwnershipEvent(next, { id: "manager-owner-" + next.id + "-" + next.season, season: next.season, clubId: club.id,
+    clubName: club.name, kind: "Acquisition", title: "Acquired " + club.name,
+    detail: "Personal savings funded the approved acquisition. Club operating cash remains separate.", amount: -cost });
+  next.news.unshift({ id: "manager-owner-news-" + next.id + "-" + next.season, date: getCalendarDate(next),
+    headline: next.manager + " acquires " + club.name, body: "The former manager takes the ownership role.",
+    type: "club", relatedClubIds: [club.id] });
+  return next;
 }
 
 export function createOwnershipCareer(ownerName: string, chosenClubId: string) {
@@ -9789,6 +9855,11 @@ function settleTransferInstallments(career: Career, throughDate: string) {
  * not edit player records, so sharing that immutable array avoids copying tens
  * of thousands of player profiles for a date change.
  */
+function settleManagerEarnings(next: Career, previousDate: string, through: string) {
+  if (next.ownershipCareer) return;
+  next.managerEarnings = accrueManagerEarnings(next.managerEarnings, previousDate, through, next.unemployed ? null : next.managerContract);
+}
+
 function cloneCareerForCalendarUpdate(career: Career): Career {
   return {
     ...career,
@@ -9828,6 +9899,7 @@ export function advanceCareerDays(career: Career, days = 1) {
   const next = cloneCareerForCalendarUpdate(career);
   const previousDate = getCalendarDate(career);
   next.calendarDate = addCalendarDays(previousDate, count);
+  settleManagerEarnings(next, previousDate, next.calendarDate);
   trainCalendarWeeks(next, previousDate, next.calendarDate);
   processPlayerWelfare(next, previousDate);
   processScheduledTransfers(next);
@@ -9972,6 +10044,7 @@ export function advanceCareerCalendarDay(career: Career): DailyAdvanceResult {
   }
   const next = cloneCareerForCalendarUpdate(career);
   next.calendarDate = nextDate;
+  settleManagerEarnings(next, currentDate, nextDate);
   trainCalendarWeeks(next, currentDate, nextDate);
   processPlayerWelfare(next, currentDate);
   processAgentProposals(next, currentDate);
@@ -12422,6 +12495,7 @@ export function startManagedMatch(career: Career, plan: MatchdayManagementPlan, 
   if (!fixture || !validateMatchdayManagementPlan(next, plan)) return career;
   const previousDate = getCalendarDate(career);
   next.calendarDate = fixture.date;
+  settleManagerEarnings(next, previousDate, fixture.date);
   addScoutingCompletionNews(next, previousDate, fixture.date);
   next.teamTalk = plan.teamTalk ?? next.teamTalk;
   const opponent = getClub(next, fixture.homeClubId === next.clubId ? fixture.awayClubId : fixture.homeClubId);
@@ -15977,6 +16051,7 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
     }
   }
   next.calendarDate = userFixture?.date ?? fixtures[0]?.date ?? next.calendarDate;
+  settleManagerEarnings(next, getCalendarDate(career), next.calendarDate);
   processPlayerWelfare(next, getCalendarDate(career));
   processAgentProposals(next, getCalendarDate(career));
   processScheduledTransfers(next);
@@ -17124,6 +17199,7 @@ export function beginNextSeason(career: Career): Career {
   reviewAIManagerContracts(next, finalTables, finishedSeason);
   next.round = 1;
   next.calendarDate = `${2026 + next.season - 1}-07-01`;
+  settleManagerEarnings(next, getCalendarDate(career), next.calendarDate);
   processScheduledTransfers(next);
   const managedFinancialSanction = completedFinancialReviews.find((entry) => entry.club.id === managedClubId)?.result.sanction;
   if (managedFinancialSanction && managedClubId) {

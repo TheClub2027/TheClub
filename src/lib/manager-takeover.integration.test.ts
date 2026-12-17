@@ -1,0 +1,22 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createCareer, openManagerTakeover, offerManagerTakeover, approveManagerTakeover, completeManagerTakeover, getClubAcquisitionPrice, normalizeCareer } from "./game";
+test("manager savings fund a reviewed acquisition and transfer control to ownership", () => {
+  const career = createCareer("Acquisition QA", "WPR");
+  career.managerReputation = 75;
+  const club = career.clubs.find(c => c.id !== career.clubId)!;
+  const price = getClubAcquisitionPrice(career, club.id);
+  career.managerEarnings!.balance = price * 2;
+  const opened = openManagerTakeover(career, club.id);
+  assert.equal(opened.managerTakeover?.stage, "review");
+  assert.equal(completeManagerTakeover(opened), opened);
+  const offered = offerManagerTakeover(opened, Math.ceil(price * 1.12));
+  const approved = approveManagerTakeover(offered);
+  assert.equal(approved.managerTakeover?.stage, "approved");
+  const owned = completeManagerTakeover(approved);
+  assert.deepEqual(owned.ownershipCareer?.ownedClubIds, [club.id]);
+  assert.equal(owned.managerEarnings?.balance, 0);
+  assert.equal(owned.managerContract, null);
+  assert.equal(owned.clubs.find(c => c.id === club.id)?.balance, club.balance);
+  assert.equal(normalizeCareer(owned).managerContract, null);
+});

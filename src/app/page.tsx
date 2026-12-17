@@ -119,6 +119,10 @@ import {
   createCareerId,
   createCareer,
   createOwnershipCareer,
+  openManagerTakeover,
+  offerManagerTakeover,
+  approveManagerTakeover,
+  completeManagerTakeover,
   advanceOwnerManagerInterview,
   getOwnerManagerCompensation,
   getOwnerManagerContractDemand,
@@ -4879,6 +4883,7 @@ function managerOrdinal(position: number) {
 }
 
 function ManagerCareerPage({ career, setCareer, setView }: { career: Career; setCareer: (career: Career) => void; setView: (view: View) => void }) {
+  const [purchaseClubId, setPurchaseClubId] = useState("");
   const appointments = [...(career.managerCareerHistory ?? [])].reverse();
   const trackedAppointments = appointments.filter((appointment) => appointment.matches > 0);
   const matches = trackedAppointments.reduce((sum, appointment) => sum + appointment.matches, 0);
@@ -4892,11 +4897,19 @@ function ManagerCareerPage({ career, setCareer, setView }: { career: Career; set
 
   return <div className="manager-career-page">
     <SectionHeading kicker="THE MANAGER’S JOURNEY" title="Manager career" detail={career.unemployed ? "Choose your next appointment and carry your record into a new dressing room." : "Your appointments, results and league campaigns are saved with this career."} action={!career.unemployed ? <button className="button button-secondary" onClick={() => setView("overview")}><Home size={14} /> Return to club</button> : undefined} />
-    <section className="manager-career-summary" aria-label="Manager career summary">
+    <section className="panel manager-earnings-panel"><p className="eyebrow">PERSONAL FINANCES</p><h2>Manager Earnings</h2><div className="owner-finance-metrics"><article><span>AVAILABLE SAVINGS</span><strong>{MONEY(career.managerEarnings?.balance ?? 0)}</strong></article><article><span>LIFETIME GROSS PAY</span><strong>{MONEY(career.managerEarnings?.lifetimeGross ?? 0)}</strong></article><article><span>WEEKLY SALARY</span><strong>{MONEY(career.managerContract?.weeklyWage ?? 0)}</strong></article></div><details><summary>Salary payments</summary>{(career.managerEarnings?.entries ?? []).slice(0, 50).map((entry, index) => <p key={index}>{entry.from} – {entry.through} · {career.clubs.find(club => club.id === entry.clubId)?.name ?? entry.clubId} · {MONEY(entry.amount)}</p>)}</details></section><section className="manager-career-summary" aria-label="Manager career summary">
       <div><span>APPOINTMENTS</span><strong>{appointments.length}</strong><small>{appointments.filter((appointment) => appointment.endSeason === null).length ? "Current role included" : "Across this career"}</small></div>
       <div><span>MANAGED MATCHES</span><strong>{matches.toLocaleString("en-GB")}</strong><small>{wins.toLocaleString("en-GB")} wins recorded</small></div>
       <div><span>LEAGUE TITLES</span><strong>{titles}</strong><small>Season finishes saved</small></div>
       <div><span>PROMOTIONS</span><strong>{promotions}</strong><small>League movement earned</small></div>
+    </section>
+    <section className="panel manager-earnings-panel"><p className="eyebrow">CAREER OPTIONS</p><h2>Become a Club Owner</h2><p>Fund due diligence from personal savings, negotiate with the sellers and seek league approval. Completing a purchase ends your managerial appointment.</p>
+      {!career.managerTakeover ? <label>Club to acquire<select className="field-select" value={purchaseClubId} onChange={event => setPurchaseClubId(event.target.value)}><option value="">Choose a club</option>{career.clubs.map(club => <option key={club.id} value={club.id}>{club.name} · {club.country} · {MONEY(getClubAcquisitionPrice(career, club.id))}</option>)}</select></label> : <div><strong>{career.clubs.find(club => club.id === career.managerTakeover?.clubId)?.name}</strong><p>Stage · {career.managerTakeover.stage} · {career.managerTakeover.decision}</p><p>Due diligence cost {MONEY(career.managerTakeover.reviewCost)} · Cash {MONEY(career.managerTakeover.report.cash)} · Debt {MONEY(career.managerTakeover.report.debt)}</p><ul>{career.managerTakeover.report.findings.map(f => <li key={f.label}>{f.label} · {f.severity} risk — {f.detail}</li>)}</ul></div>}
+      {!career.managerTakeover && purchaseClubId && <><p>Asking price {MONEY(getClubAcquisitionPrice(career, purchaseClubId))}</p><button className="button button-primary" disabled={Boolean(career.activeMatch) || (career.managerEarnings?.balance ?? 0) < Math.max(250000, Math.ceil(getClubAcquisitionPrice(career, purchaseClubId) * .004 / 100000) * 100000)} onClick={() => setCareer(openManagerTakeover(career, purchaseClubId))}>Open due diligence</button></>}
+      {career.managerTakeover?.stage === "review" && <button className="button button-primary" onClick={() => setCareer(offerManagerTakeover(career, Math.ceil(career.managerTakeover!.price * 1.12)))}>Submit offer at seller expectation</button>}
+      {career.managerTakeover?.stage === "offered" && <button className="button button-primary" onClick={() => setCareer(approveManagerTakeover(career))}>Request league approval</button>}
+      {career.managerTakeover?.stage === "approved" && <button className="button button-primary" onClick={() => { const next = completeManagerTakeover(career); if (next !== career) { setCareer(next); setView("ownership"); } }}>Complete acquisition</button>}
+      {career.managerTakeover?.stage === "rejected" && <button className="button button-secondary" onClick={() => setCareer({ ...career, managerTakeover: undefined })}>Close rejected proposal</button>}
     </section>
     {career.unemployed && <section className="job-search manager-vacancy-panel">
       <div className="manager-vacancy-heading"><div><p className="eyebrow">CURRENT VACANCIES</p><h2>Your next job starts here</h2><p>Clubs in this career world will consider your reputation and record.</p></div><div className="manager-reputation-chip"><span>MANAGER REP</span><strong>{career.managerReputation}</strong></div></div>
