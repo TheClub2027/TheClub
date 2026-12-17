@@ -31,6 +31,8 @@ import { getAgentRelationship, getPlayerAgent, suggestAgentProposal, type AgentI
 import { WELFARE_DETAILS, WELFARE_RESPONSES, welfareResponseEffect, type PlayerWelfareEvent, type WelfareKind, type WelfareResponse } from "./player-welfare";
 import { getWorldPlayerDetails, getWorldFirstTeamPlayerId, searchWorldDatabase, WORLD_TOTAL_FIRST_TEAM_COUNT, WORLD_PLAYER_COUNTRIES } from "./world-database";
 import { calculatePlayerMarketValue } from "./player-economy";
+import { estimateTransferValue, sellerReservationPrice, guaranteedOfferValue } from "./transfer-valuation";
+import type { SellerContext } from "./transfer-valuation";
 import { academyLegacyRecord, academyPotential, shouldReleaseDevelopmentPlayer, shouldPromoteDevelopmentPlayer, youthGrowthResponse, youthMentoringResponse } from "./youth-development";
 import { getPlayerNameParts, isLegacyGeneratedPlayerName, isPlayerNameCompatible } from "./player-names";
 import { BASE_CLUB_STAFF_COUNT, createClubPersonnel, getWorldStaffById, searchWorldStaff, staffStartIndexForClub, STAFF_ROLES } from "./world-staff-database";
@@ -16132,6 +16134,13 @@ function findWorldRecruitmentTarget(
   price: (player: NonNullable<ReturnType<typeof getWorldPlayerDetails>>) => number,
 ) {
   const existingIds = new Set(career.players.map((player) => player.id));
+  const squads = new Map<string, Player[]>();
+  for (const player of career.players) {
+    if (!player.clubId || player.retired) continue;
+    const squad = squads.get(player.clubId) ?? [];
+    squad.push(player);
+    squads.set(player.clubId, squad);
+  }
   const reports = new Map((career.aiClubScouting ?? []).filter(report => report.clubId === club.id)
     .map(report => [report.playerId, report]));
   const options: { player: NonNullable<ReturnType<typeof getWorldPlayerDetails>>; fee: number; score: number }[] = [];
@@ -16142,10 +16151,12 @@ function findWorldRecruitmentTarget(
     if (!candidate || candidate.age < 18 || candidate.age > 31 || candidate.overall < minimumOverall || candidate.overall > maximumOverall) continue;
     if ((career.scheduledTransfers ?? []).some(deal => deal.playerId === candidate.id && deal.status === "Agreed")) continue;
     if (!candidate.clubId || candidate.clubId === club.id || (isManagedClub(career, candidate.clubId) && candidate.clubId === career.clubId) || existingIds.has(candidate.id) || usedPlayerIds.has(candidate.id)) continue;
-    const fee = price(candidate);
-    if (fee <= 0 || fee > maximumFee) continue;
+    const proposedFee = price(candidate);
+    if (proposedFee <= 0 || proposedFee > maximumFee) continue;
     const seller = career.clubs.find((item) => item.id === candidate.clubId);
     if (seller && isManagedClub(career, seller.id)) continue;
+    const fee = Math.max(proposedFee, seller ? sellerReservationPrice(candidate, getSellerContext(career, candidate, seller, squads.get(seller.id) ?? [])) : 0);
+    if (fee <= 0 || fee > maximumFee) continue;
     const positionFit = candidate.position === preferredPosition ? 1 : 0;
     const targetOverall = minimumOverall + Math.min(5, Math.round((maximumOverall - minimumOverall) * 0.45));
     const report = reports.get(candidate.id);
@@ -18132,6 +18143,13 @@ export function getRecruitmentInterest(career: Career, playerId: string) {
     destinationTier: leagueDefinition(destination.leagueId).tier, morale: player.morale,
     loanListed: player.loanListed, transferListed: player.transferListed });
 }
+function getSellerContext(career: Career, player: Pick<Player, "id" | "position" | "overall">, seller: Club, squad = career.players): SellerContext {
+  const peers = squad.filter(item => item.clubId === seller.id && item.id !== player.id && item.position === player.position && !item.retired);
+  return { reputation: seller.reputation, balance: seller.balance, debt: seller.debt, targetPosition: seller.targetPosition,
+    leagueTier: leagueDefinition(seller.leagueId).tier, squadDepth: peers.length,
+    betterReplacements: peers.filter(item => item.overall >= player.overall - 2).length };
+}
+
 export function getTransferDemand(career: Career, playerId: string, mode: "transfer" | "pre-contract" = "transfer"): PlayerTransferDemand | null {
   if ((career.playerLoans ?? []).some((loan) => loan.playerId === playerId && loan.status === "Active")) return null;
   const player = getTransferPlayer(career, playerId);
@@ -18139,11 +18157,10 @@ export function getTransferDemand(career: Career, playerId: string, mode: "trans
   const seller = player.clubId ? career.clubs.find((club) => club.id === player.clubId) : null;
   if (player.clubId && !seller) return null;
   if (mode === "pre-contract" && (!seller || player.contractYears !== 1)) return null;
-  const expiringDiscount = player.contractYears <= 1 ? 0.72 : player.contractYears === 2 ? 0.84 : player.contractYears >= 4 ? 0.98 : 0.91;
-  const veteranDiscount = player.age >= 31 ? 0.78 : 1;
-  const financialPressure = seller && seller.balance < 350_000 ? 0.88 : 1;
-  const starPremium = seller && player.overall >= seller.reputation + 18 ? 1.1 : 1;
-  const fee = mode === "pre-contract" ? 0 : seller ? Math.max(10_000, Math.round(player.value * expiringDiscount * veteranDiscount * financialPressure * starPremium / 1_000) * 1_000) : 0;
+  const estimate = seller ? estimateTransferValue(player, getSellerContext(career, player, seller)) : 0;
+  // A public opening suggestion leaves room for negotiation. The seller's private
+  // reservation price is calculated separately when an offer is submitted.
+  const fee = mode === "pre-contract" || !seller ? 0 : Math.max(10_000, Math.round(estimate * 1.35 / 1_000) * 1_000);
   const growthPremium = Math.max(0, player.potential - player.overall) * (player.age < 24 ? 13 : 6);
   const personalityPremium = player.personality === "Ambitious" ? 1.12 : player.personality === "Natural leader" ? 1.07 : player.personality === "Team-first" ? 0.97 : 1;
   const weeklyWage = Math.max(player.wage, Math.round(Math.max(player.overall * 44 + growthPremium, player.wage) * personalityPremium / 100) * 100);
@@ -18154,7 +18171,7 @@ export function getTransferDemand(career: Career, playerId: string, mode: "trans
   const reason = mode === "pre-contract"
     ? `${player.name} has one contracted season remaining. A pre-contract can be agreed now, but the player will join after the current deal expires next season.`
     : seller
-    ? seller.name + " value the player at " + formatMoney(fee) + (player.contractYears <= 1 ? " because the current deal is nearing expiry" : player.contractYears >= 4 ? " with several years left on the current deal" : "") + ". The player wants a " + years + "-year deal as " + role.toLowerCase() + "."
+    ? seller.name + " will consider an offer. The opening figure is a suggested bid. The player wants a " + years + "-year deal as " + role.toLowerCase() + "."
     : "The free agent is looking for a " + years + "-year deal as " + role.toLowerCase() + ", with a signing bonus to complete the move.";
   return { fee, weeklyWage, years, squadRole: role, signingBonus, agentFee, sellerClubName: seller?.name ?? "Free agent", reason };
 }
@@ -18191,12 +18208,13 @@ export function negotiateTransferOffer(career: Career, playerId: string, offer: 
   const seller = player.clubId ? career.clubs.find((item) => item.id === player.clubId) : null;
   if (!seller && offer.fee > 0) return { career, status: "rejected", message: "A free agent has no selling club, so the transfer fee must be zero." };
   if (mode === "pre-contract" && (offer.fee !== 0 || !seller || player.contractYears !== 1)) return { career, status: "rejected", message: "Pre-contract terms are available only while a player has one season remaining. No transfer fee is payable before the player joins." };
-  if (seller && mode === "transfer" && offer.fee < demand.fee) {
-    if (offer.fee >= demand.fee * 0.62) {
-      const counterOffer = { ...offer, fee: demand.fee };
-      return { career, status: "countered", counterOffer, message: seller.name + " reject the opening bid and counter at " + formatMoney(demand.fee) + "." };
+  const reservation = seller ? sellerReservationPrice(player, getSellerContext(career, player, seller)) : 0;
+  if (seller && mode === "transfer" && guaranteedOfferValue(offer.fee, offer.upfrontPercent, offer.installments) < reservation) {
+    if (offer.fee >= reservation * 0.62) {
+      const counterOffer = { ...offer, fee: Math.ceil(reservation / 1_000) * 1_000, upfrontPercent: 100, installments: 0 };
+      return { career, status: "countered", counterOffer, message: seller.name + " counter at " + formatMoney(counterOffer.fee) + " guaranteed upfront." };
     }
-    return { career, status: "rejected", message: seller.name + " turn down the bid. Their current valuation is " + formatMoney(demand.fee) + "." };
+    return { career, status: "rejected", message: seller.name + " turn down the bid as too low." };
   }
 
   // Players weigh destination level and ambition, not only wages. For elite

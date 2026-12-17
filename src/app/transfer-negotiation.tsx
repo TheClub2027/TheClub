@@ -124,7 +124,7 @@ export default function TransferNegotiation({ career, playerId, initialMode = "t
         </select>
       </label>}
       {demand ? <div className="transfer-demand-card">
-        <div><small>{preContract ? "TRANSFER FEE" : player.clubId ? "SELLING CLUB VALUE" : "TRANSFER FEE"}</small><strong>{preContract ? "No fee · joins next season" : demand.fee ? scouted ? formatMoney(demand.fee, true) : "Seller valuation unknown" : "Free"}</strong></div>
+        <div><small>{preContract ? "TRANSFER FEE" : player.clubId ? "SUGGESTED OPENING BID" : "TRANSFER FEE"}</small><strong>{preContract ? "No fee · joins next season" : demand.fee ? scouted ? formatMoney(demand.fee, true) : "Seller valuation unknown" : "Free"}</strong></div>
         <div><small>WEEKLY WAGE</small><strong>{scouted ? formatMoney(demand.weeklyWage, true) : "To be negotiated"}</strong></div>
         <div><small>CONTRACT</small><strong>{scouted ? `${demand.years} years` : "To be negotiated"}</strong></div>
         <div><small>SQUAD ROLE</small><strong>{scouted ? demand.squadRole : "To be agreed"}</strong></div>

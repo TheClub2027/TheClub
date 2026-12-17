@@ -13,7 +13,10 @@ export function calculatePlayerMarketValue(overall: number, potential: number, a
   else if (rating >= 40) base = 50_000 + (rating - 40) * 47_500;
   else base = Math.max(10_000, rating * 1_250);
 
-  const ageFactor = age < 18 ? 0.32 : age <= 20 ? 1.18 : age <= 23 ? 1.08 : age <= 27 ? 1 : age <= 30 ? 0.86 : Math.max(0.42, 0.78 - (age - 31) * 0.07);
+  const agePoints = [[16, .24], [18, .72], [20, 1.18], [23, 1.08], [27, 1], [30, .86], [34, .61], [38, .34], [42, .18]];
+  const upper = agePoints.findIndex(([years]) => age <= years);
+  const ageFactor = upper <= 0 ? (upper === 0 ? agePoints[0][1] : agePoints[agePoints.length - 1][1])
+    : agePoints[upper - 1][1] + (age - agePoints[upper - 1][0]) / (agePoints[upper][0] - agePoints[upper - 1][0]) * (agePoints[upper][1] - agePoints[upper - 1][1]);
   const potentialFactor = 1 + Math.min(0.3, headroom * (age <= 21 ? 0.012 : 0.006));
   // Domestic demand and purchasing power affect local valuations. Elite players
   // retain an international market even when playing in a smaller economy.
