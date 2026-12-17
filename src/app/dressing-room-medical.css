@@ -1,0 +1,22 @@
+.dressing-room-dashboard, .medical-desk { margin-block: 12px; }
+.dressing-room-bars, .team-talk-reaction-bars, .medical-metrics { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(220px,100%),1fr)); gap: 12px; }
+.dressing-room-bars > div, .team-talk-reaction-bars > div, .medical-metrics article { padding: 12px; border: 1px solid #354859; border-radius: 10px; background: #142330; color: #e5edf4; }
+.dressing-room-bars > div > div, .team-talk-reaction-bars span { display: flex; justify-content: space-between; gap: 8px; }
+.dressing-room-bars small { color: #b3c4d1; }
+.dressing-room-bar, .team-talk-reaction-bars i { display: block; height: 8px; background: #263746; border-radius: 8px; overflow: hidden; margin: 9px 0; }
+.dressing-room-bar i, .team-talk-reaction-bars em { display: block; height: 100%; border-radius: inherit; }
+.team-talk-reaction { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 16px; margin-block: 12px; border: 1px solid #3d5568; border-radius: 12px; background: #132332; color: #e5edf4; }
+.team-talk-reaction h3, .team-talk-reaction p { margin: 0; }
+.team-talk-reaction > strong { color: #f0ca69; font-size: 24px; }
+.team-talk-reaction > strong small { font-size: 12px; }
+.team-talk-reaction-bars { grid-column: 1 / -1; }
+.team-talk-reaction-bars em { background: #53b99e; }
+.medical-desk { display: grid; gap: 14px; }
+.medical-metrics article { display: grid; gap: 6px; }
+.medical-metrics strong { font-size: 25px; color: #f0ca69; }
+.medical-list { display: grid; gap: 6px; }
+.medical-list button { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; text-align: left; background: #142330; color: #e5edf4; border: 1px solid #354859; border-radius: 8px; padding: 10px 14px; }
+.live-match-lineup > div { display: grid; grid-template-columns: repeat(auto-fit,minmax(105px,1fr)); gap: 5px; margin: 8px 0; }
+.live-match-lineup button { background: #192c3b; color: #e6eef5; border: 1px solid #40566a; border-radius: 6px; padding: 7px; text-align: left; }
+.live-match-lineup button[aria-pressed="true"] { background: #efc65e; color: #17212c; }
+.live-match-lineup small { font-size: .75em; }

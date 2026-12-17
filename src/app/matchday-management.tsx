@@ -9,7 +9,7 @@ import {
   validateMatchdayManagementPlan,
 } from "@/lib/game";
 import type { Career, MatchdayManagementPlan, MatchdaySubstitution } from "@/lib/game";
-import TeamTalkOptions from "./team-talk-options";
+import TeamTalkOptions, { TeamTalkReaction } from "./team-talk-options";
 
 type Props = {
   career: Career;
@@ -20,6 +20,7 @@ type Props = {
 export default function MatchdayManagementModal({ career, onClose, onConfirm }: Props) {
   const [substitutions, setSubstitutions] = useState<MatchdaySubstitution[]>([]);
   const [teamTalk, setTeamTalk] = useState<NonNullable<Career["teamTalk"]>>(career.teamTalk ?? "Encouraging");
+  const [talkDelivered, setTalkDelivered] = useState(false);
   const [message, setMessage] = useState("");
   const fixture = getNextFixture(career);
   const options = useMemo(() => getMatchdaySubstitutionOptions(career), [career]);
@@ -72,7 +73,7 @@ export default function MatchdayManagementModal({ career, onClose, onConfirm }: 
 
       <div className="matchday-form-section team-talk-section">
         <div className="matchday-section-heading"><div><p className="eyebrow">DRESSING ROOM · BEFORE KICK-OFF</p><strong>Choose your team talk</strong></div><span>Rapport shapes the response</span></div>
-        <TeamTalkOptions phase="pre-match" selected={teamTalk} onSelect={(talk) => { setTeamTalk(talk); setMessage(""); }} />
+        {talkDelivered ? <TeamTalkReaction career={career} phase="pre-match" selected={teamTalk} delivered /> : <TeamTalkOptions career={career} phase="pre-match" selected={teamTalk} onSelect={(talk) => { setTeamTalk(talk); setMessage(""); }} />}
       </div>
 
       <div className="matchday-form-section">
@@ -95,7 +96,7 @@ export default function MatchdayManagementModal({ career, onClose, onConfirm }: 
         {message && <p className="form-message matchday-error" role="alert">{message}</p>}
       </div>
 
-      <div className="contract-modal-actions"><button className="button button-secondary" type="button" onClick={onClose}>Cancel</button><button className="button button-primary" type="button" onClick={submit}>Confirm plan & kick off</button></div>
+      <div className="contract-modal-actions"><button className="button button-secondary" type="button" onClick={onClose}>Cancel</button><button className="button button-primary" type="button" onClick={() => { if (!talkDelivered) { setTalkDelivered(true); return; } submit(); }}>{talkDelivered ? "Confirm plan & kick off" : "Deliver pre-match talk"}</button></div>
     </section>
   </div>;
 }

@@ -81,7 +81,25 @@ export function getMarketNewsDesk(career: Pick<Career, "clubs" | "players" | "se
     byCountry.set(club.country, group);
   }
   const stories: NewsItem[] = [];
-  for (const { player, hash } of ranked) {
+  // Rotate countries before returning to one market. This keeps a large domestic
+  // database from crowding out the international edition.
+  const queues = new Map<string, typeof ranked>();
+  for (const entry of ranked) {
+    const country = clubs.get(entry.player.clubId!)?.country;
+    if (!country) continue;
+    const queue = queues.get(country) ?? [];
+    queue.push(entry); queues.set(country, queue);
+  }
+  const countries = [...queues.keys()].sort((a, b) => queues.get(a)![0].hash - queues.get(b)![0].hash);
+  const diversified: typeof ranked = [];
+  for (let index = 0; diversified.length < ranked.length; index++) {
+    for (const country of countries) {
+      const entry = queues.get(country)![index];
+      if (entry) diversified.push(entry);
+    }
+    if (index > ranked.length) break;
+  }
+  for (const { player, hash } of diversified) {
     const source = clubs.get(player.clubId!)!;
     if (used.has(source.id) || source.id === career.clubId) continue;
     const local = (byCountry.get(source.country) ?? []).filter(club => club.id !== source.id && !used.has(club.id) && Math.abs(club.reputation - player.overall) < 22);

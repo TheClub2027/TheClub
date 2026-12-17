@@ -140,6 +140,10 @@ function firstTeamOverall(index: number, group: WorldPlayerGroup, reputation: nu
   const baseByTier = playerRatingBase(reputation, tier);
   const bell = ((hash(index, 41) % 100) + (hash(index, 43) % 100)) / 100 - 0.99;
   const rareElite = tier <= 2 && reputation >= 70 && hash(index, 79) % 2_500 === 0 ? 8 + hash(index, 83) % 5 : 0;
+  if (group === "Reserve team") {
+    const breakthrough = hash(index, 181) % 35 === 0;
+    return Math.max(30, Math.min(96, Math.round(baseByTier + bell * 5.5 - (breakthrough ? 2 : 13 + hash(index, 183) % 7))));
+  }
   return Math.max(34, Math.min(99, Math.round(baseByTier + bell * 5.5 + rareElite)));
 }
 
@@ -178,6 +182,14 @@ function detailedPositionProfile(index: number, natural: Position, overall: numb
       profile[variant] = Math.max(35, Math.min(96, (profile[base] ?? overall) - 3 + variation - offset));
     });
   }
+  const choices: Record<Exclude<Position, "GK">, DetailedPosition[]> = {
+    DEF: ["DC", "DC", "DL", "DR", "WCB", "DL", "DR"],
+    MID: ["CM", "CDM", "CAM", "CAP", "CM", "LW", "RW"],
+    FWD: ["ST", "ST", "LW", "RW", "DST", "Po", "F9", "LF", "RF"],
+  };
+  const preferred = choices[natural][hash(index, 239) % choices[natural].length];
+  for (const key of Object.keys(profile) as DetailedPosition[]) profile[key] = Math.min(87, profile[key] ?? 50);
+  profile[preferred] = 100;
   return profile;
 }
 
@@ -198,7 +210,8 @@ function worldPlayer(index: number): WorldPlayerDetail {
   const name = getWorldPlayerName(index, nationality);
   const agePotentialBonus = Math.max(0, Math.min(20, 26 - age));
   const overall = firstTeamOverall(index, group, club.reputation, club.tier);
-  const potential = Math.max(overall, Math.min(94, overall + agePotentialBonus + (hash(index, 43) % 18)));
+  const prospectUpside = (group === "Academy" || group === "Reserve team") && hash(index, 193) % 12 === 0 ? 12 : 0;
+  const potential = Math.max(overall, Math.min(94, overall + agePotentialBonus + (hash(index, 43) % 18) + prospectUpside));
   const value = calculatePlayerMarketValue(overall, potential, age, club.country);
   const wage = age < 16 ? 0 : Math.round((overall * (age < 18 ? 6 : 42) + (age > 30 ? 450 : 0)) / 100) * 100;
   const position = POSITIONS[hash(index, 47) % POSITIONS.length];
@@ -270,8 +283,9 @@ export function getWorldPlayerDetails(playerId: string): WorldPlayerDetail | nul
   const academyHistory: AcademyRecord[] = pathway.map((stage) => ({ season: Math.max(1, 2026 - player.age + stage.age - 2005), age: stage.age, squadLevel: stage.squadLevel, academyLevel: stage.age <= 11 ? 1 : 2, ...(player.group === "Academy" && player.clubId ? { clubId: player.clubId } : {}) }));
   const formerClubRegion = pick(COUNTRIES, index, 73);
   const formerCountryClubs = CLUBS_BY_COUNTRY.get(formerClubRegion.country) ?? [];
-  const formerClubName = formerCountryClubs.length ? formerCountryClubs[index % formerCountryClubs.length].name : "Unattached";
-  const records: PlayerClubRecord[] = player.clubId ? [{ clubId: player.clubId, clubName: player.clubName, country: player.country, fromSeason: Math.max(1, 2026 - Math.max(1, player.age - 18) - 2025), toSeason: null, squadLevel: player.squadLevel ?? "First team", ...stats }] : [{ clubId: null, clubName: formerClubName, country: player.country, fromSeason: Math.max(1, 2026 - Math.max(1, player.age - 18) - 2025), toSeason: 2026, squadLevel: "First team", ...stats }];
+  const formerClub = formerCountryClubs.length ? formerCountryClubs[index % formerCountryClubs.length] : null;
+  const formerClubName = formerClub?.name ?? "Unattached";
+  const records: PlayerClubRecord[] = player.clubId ? [{ clubId: player.clubId, clubName: player.clubName, country: player.country, fromSeason: Math.max(1, 2026 - Math.max(1, player.age - 18) - 2025), toSeason: null, squadLevel: player.squadLevel ?? "First team", ...stats }] : [{ clubId: formerClub?.short ?? null, clubName: formerClubName, country: player.country, fromSeason: Math.max(1, 2026 - Math.max(1, player.age - 18) - 2025), toSeason: 2026, squadLevel: "First team", ...stats }];
   return {
     ...player,
     dateOfBirth: `${String(2026 - player.age).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`,

@@ -28,7 +28,7 @@ function noise(seed: string) {
 export function estimateScoutingReport(input: {
   playerId: string; clubId: string; scoutId?: string | null; assignment: number; ability: number; potential: number;
   value: number; scoutQuality: number; age: number; position: string;
-  attributes?: Record<string, number>; personality?: string; injuryWeeks?: number; detail?: ScoutingDetail;
+  attributes?: Record<string, number>; personality?: string; injuryWeeks?: number; careerInjuryWeeks?: number; detail?: ScoutingDetail;
 }): ScoutingEstimate {
   const confidence = Math.min(97, Math.round(40 + input.scoutQuality * .38 + Math.min(4, input.assignment) * 7 + (input.detail === "Comprehensive" ? 8 : 0)));
   const seed = input.clubId + "|" + (input.scoutId ?? "club-scout") + "|" + input.playerId + "|" + input.assignment;
@@ -46,7 +46,11 @@ export function estimateScoutingReport(input: {
     weaknesses: attributes.slice(-3).reverse().map(item => item.key),
     personalityObservation: input.personality ? "Observed temperament: " + input.personality : "Further observation required",
     tacticalSuitability: input.position + " roles are the starting point for tactical assessment",
-    injuryConcerns: (input.injuryWeeks ?? 0) > 0 ? "Currently recovering from injury" : "No current injury observed",
+    injuryConcerns: [
+      (input.injuryWeeks ?? 0) > 0 ? "Currently recovering from injury" : "No current injury observed",
+      input.careerInjuryWeeks === undefined ? "History unverified" : input.careerInjuryWeeks >= 20 ? "Elevated injury risk" : input.careerInjuryWeeks >= 8 ? "Moderate injury risk" : "Low recorded injury burden",
+      input.careerInjuryWeeks === undefined ? "" : input.careerInjuryWeeks + " career weeks missed",
+    ].filter(Boolean).join(" · "),
     financialDemand: Math.max(0, Math.round(input.value * .035 / 100) * 100),
     developmentAdvice: input.age < 23 ? "Prioritise suitable playing time and individual development." : "Maintain match fitness and review role suitability.",
     attributeOffset: error,

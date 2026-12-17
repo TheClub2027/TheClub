@@ -927,7 +927,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         target.mesh.material.needsUpdate = true;
       }
     }) : null;
-    const facilityPhotoTargets: { mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>; column: number; row: number }[] = [];
+
     const materials = new Map<string, THREE.MeshStandardMaterial>();
     const matchKitMaterials = new Map<string, THREE.MeshStandardMaterial>();
     const roofPanelTextures = new Map<string, THREE.CanvasTexture>();
@@ -2553,20 +2553,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     }
 
     const campusChildrenStart = scene.children.length;
-    const addFacilityPhoto = (parent: THREE.Object3D, x: number, y: number, z: number, size: number, cell: [number, number], rotation = 0) => {
-      const backing = addBox(size + 0.8, size + 0.8, 0.3, x, y, z, "#27342a", parent, 0.48);
-      backing.rotation.y = rotation;
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshStandardMaterial({ color: "#728174", roughness: 0.72, side: THREE.DoubleSide }));
-      mesh.position.set(x, y, z + (rotation === 0 ? 0.18 : 0));
-      if (rotation !== 0) {
-        mesh.position.x += 0.18;
-        mesh.rotation.y = rotation;
-      }
-      mesh.castShadow = false;
-      parent.add(mesh);
-      facilityPhotoTargets.push({ mesh, column: cell[0], row: cell[1] });
-    };
-    const createBuilding = (name: string, x: number, z: number, width: number, depth: number, floors: number, color: string, photoCell: [number, number], style = "modern glass") => {
+    const createBuilding = (name: string, x: number, z: number, width: number, depth: number, floors: number, color: string, _photoCell: [number, number], style = "modern glass") => {
       const group = new THREE.Group();
       const floorHeight = 3.2;
       const glassFront = /glass|atrium|interchange|market hall|performance|learning/i.test(style);
@@ -2623,9 +2610,6 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         shrub.castShadow = true;
         group.add(shrub);
       }
-      const photoSize = Math.max(6, Math.min(13, width * 0.72, floors * floorHeight * 0.78));
-      const photoY = floors * floorHeight * 0.62;
-      addFacilityPhoto(group, x, photoY, z + depth / 2 + 0.06, photoSize, photoCell);
       scene.add(group);
     };
     const createParkingGarage = (name: string, x: number, z: number, width: number, depth: number, floors: number) => {
@@ -2888,28 +2872,6 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     } else if (draft.capacity >= 18_000) {
       createParkingLot(-siteInnerX - 51, siteInnerZ * 0.5, 33 * amenityScale, 25 * amenityScale, "asphalt", 8);
     }
-
-    const facilitySheet = new Image();
-    facilitySheet.onload = () => {
-      if (sceneDisposed) return;
-      const cellWidth = facilitySheet.naturalWidth / 3;
-      const cellHeight = facilitySheet.naturalHeight / 2;
-      for (const target of facilityPhotoTargets) {
-        const canvas = document.createElement("canvas");
-        canvas.width = 512;
-        canvas.height = 512;
-        const context = canvas.getContext("2d");
-        if (!context) continue;
-        context.drawImage(facilitySheet, target.column * cellWidth, target.row * cellHeight, cellWidth, cellHeight, 0, 0, canvas.width, canvas.height);
-        const texture = new THREE.CanvasTexture(canvas);
-        texture.colorSpace = THREE.SRGBColorSpace;
-        texture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
-        target.mesh.material.map = texture;
-        target.mesh.material.color.set("#ffffff");
-        target.mesh.material.needsUpdate = true;
-      }
-    };
-    facilitySheet.src = "/stadium-facilities-contact-sheet.png";
 
     const addTree = (x: number, z: number, scale: number) => {
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2 * scale, 0.34 * scale, 3.7 * scale, 7), material("#544b38"));

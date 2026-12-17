@@ -2,12 +2,23 @@
 
 import { useState } from "react";
 import { getTeamTalkOptionId, MANAGER_TEAM_TALK_OPTIONS } from "@/lib/game";
-import type { ManagerTeamTalk, TeamTalkPhase } from "@/lib/game";
+import type { Career, ManagerTeamTalk, TeamTalkPhase } from "@/lib/game";
+import { assessTeamTalk } from "@/lib/team-talk-reaction";
 
 const TONES = ["All", "calm", "encourage", "focus", "demand"] as const;
 const TONE_LABELS = { All: "All messages", calm: "Calm", encourage: "Supportive", focus: "Tactical", demand: "Demanding", praise: "Praise" };
 
-export default function TeamTalkOptions({ phase, selected, onSelect, score }: { phase: TeamTalkPhase; selected?: ManagerTeamTalk; onSelect: (talk: ManagerTeamTalk) => void; score?: { for: number; against: number } }) {
+export function TeamTalkReaction({ career, phase, selected, score, delivered = false }: { career: Career; phase: TeamTalkPhase; selected: ManagerTeamTalk; score?: { for: number; against: number }; delivered?: boolean }) {
+  const option = MANAGER_TEAM_TALK_OPTIONS.find(o => o.id === getTeamTalkOptionId(selected)) ?? MANAGER_TEAM_TALK_OPTIONS[1];
+  const reaction = assessTeamTalk(career, option.effect, phase, score);
+  return <section className="team-talk-reaction" aria-label="Player reaction">
+    <div><p className="eyebrow">{delivered ? "PLAYER REACTION" : "EXPECTED PLAYER REACTION"}</p><h3>{reaction.verdict} reception</h3></div>
+    <strong>{reaction.overall}<small> / 100</small></strong>
+    <div className="team-talk-reaction-bars">{reaction.topics.map(t => <div key={t.label}><span>{t.label}<b>{t.value}</b></span><i role="progressbar" aria-label={t.label} aria-valuenow={t.value} aria-valuemin={0} aria-valuemax={100}><em style={{ width: t.value + "%" }} /></i></div>)}</div>
+  </section>;
+}
+
+export default function TeamTalkOptions({ phase, selected, onSelect, score, career }: { phase: TeamTalkPhase; selected?: ManagerTeamTalk; onSelect: (talk: ManagerTeamTalk) => void; score?: { for: number; against: number }; career?: Career }) {
   const [tone, setTone] = useState<(typeof TONES)[number]>("All");
   const selectedId = getTeamTalkOptionId(selected);
   const phaseKey = phase === "pre-match" ? "preMatch" : phase === "half-time" ? "halfTime" : "postMatch";
@@ -24,5 +35,6 @@ export default function TeamTalkOptions({ phase, selected, onSelect, score }: { 
       </button>)}
     </div>
     {chosen && <div className="team-talk-preview" aria-live="polite"><small>SELECTED MESSAGE · {TONE_LABELS[chosen.effect].toUpperCase()}</small><strong>“{chosen[phaseKey]}”</strong><span>Reception depends on the result, squad morale and your relationship with the players.</span></div>}
+    {career && selected && <TeamTalkReaction career={career} phase={phase} selected={selected} score={score} />}
   </div>;
 }

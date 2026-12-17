@@ -25,6 +25,7 @@ import { getMatchConditionLoad } from "./match-condition";
 import { getShotConversionChance } from "./shot-execution";
 import { evaluateFinancialAppeal, financialAppealDeadline, type FinancialAppeal } from "./financial-appeals";
 import { estimateScoutingReport, getScoutingSchedule, rankScoutingLeads, type ScoutingDetail, type ScoutingEstimate } from "./scouting-estimates";
+import { assessTeamTalk } from "./team-talk-reaction";
 import { getBackgroundRosterMarket } from "./background-roster-market";
 import { expandWorldLeagueArchive, validateWorldLeagueResults } from "./world-league-archive";
 import { registrationClosingMinute, isRegistrationOpen, isClubTrainedLoanWindowOpen, nextRegistrationOpening, registrationPeriods } from "./registration-calendar";
@@ -3318,7 +3319,33 @@ function createPlayer(id: string, clubId: string, position: Position, base: numb
   // Keep the career's seeded random stream stable after moving nationality
   // selection to a player-specific seed for country-matched naming.
   random();
-  return addPlayerProfile(player);
+  addPlayerProfile(player);
+  if (position !== "GK") {
+    const choices: Record<Exclude<Position, "GK">, DetailedPosition[]> = {
+      DEF: ["DC", "DC", "DL", "DR", "WCB"],
+      MID: ["CM", "CDM", "CAM", "CAP"],
+      FWD: ["ST", "ST", "LW", "RW", "DST", "Po", "F9", "LF", "RF"],
+    };
+    const roles = choices[position];
+    const preferred = roles[stableSeed(id + ":preferred-role") % roles.length];
+    const fit: Partial<Record<DetailedPosition, number>> = {};
+    for (const role of [...new Set(roles)]) fit[role] = role === preferred ? 100 : 58 + stableSeed(id + ":role:" + role) % 24;
+    player.detailedPositionProficiency = fit;
+    const roleSkills: Partial<Record<DetailedPosition, PlayerAttributeKey[]>> = {
+      DL: ["pace", "crossing", "stamina"], DR: ["pace", "crossing", "stamina"],
+      DC: ["defending", "tackling", "strength"], WCB: ["defending", "passing", "pace"],
+      CDM: ["tackling", "positioning", "passing"], CM: ["passing", "stamina", "vision"],
+      CAM: ["vision", "dribbling", "passing"], CAP: ["vision", "passing", "composure"],
+      LW: ["pace", "dribbling", "crossing"], RW: ["pace", "dribbling", "crossing"],
+      LF: ["finishing", "dribbling", "pace"], RF: ["finishing", "dribbling", "pace"],
+      ST: ["finishing", "shooting", "positioning"], DST: ["passing", "strength", "vision"],
+      Po: ["finishing", "positioning", "reactions"], F9: ["passing", "vision", "dribbling"],
+    };
+    if (player.attributes) for (const key of roleSkills[preferred] ?? []) {
+      player.attributes[key] = Math.min(99, (player.attributes[key] ?? player.overall) + 3);
+    }
+  }
+  return player;
 }
 
 export function generateFixtures(season: number, clubIds = CLUB_SEEDS.map((club) => club.short), leagueId?: LeagueId, scheduledRoundOverride?: number): Fixture[] {
@@ -5286,7 +5313,8 @@ export function createCareer(manager: string, chosenClubId: string): Career {
     reservePositions.slice(0, reserveSize).forEach((position, index) => {
       const id = `${club.id}-reserve-${index + 1}`;
       const reserveRandom = randomFrom(stableSeed(id));
-      const player = createPlayer(id, club.id, position, Math.max(30, base - 7), reserveRandom, club.country, domesticShare);
+      const reserveGap = stableSeed(id + ":breakthrough") % 35 === 0 ? 4 : 13 + stableSeed(id + ":gap") % 7;
+      const player = createPlayer(id, club.id, position, Math.max(30, base - reserveGap), reserveRandom, club.country, domesticShare);
       player.age = 18 + Math.floor(reserveRandom() * 4);
       player.squadLevel = "Reserves";
       player.wage = Math.round(player.wage * wageMultiplier / 50) * 50;
@@ -8088,7 +8116,7 @@ export function getClubArchiveProfile(career: Career, clubId: string): Club {
       tiers: Math.max(...Object.values(tiers)), standTiers: tiers, standDesigns: designs,
       roof: groundIdentity.roof, standRoofs: defaultStandRoofs(groundIdentity.roof),
       standFacades: defaultStandFacades(designs), standSeatColors: defaultStandSeatColors(directory.colors[0]),
-      standNames: defaultStandNames(groundName), standFrontages: defaultStandFrontages(),
+      standNames: { north: `${directory.city} North Stand`, east: `${directory.city} East Stand`, south: `${directory.city} South Stand`, west: `${directory.city} West Stand` }, standFrontages: defaultStandFrontages(),
       cornerStands: groundIdentity.corners, corners: Object.values(groundIdentity.corners).every(Boolean),
       cornerStandDesigns: { northWest: "matched-bowl-corner", northEast: "matched-bowl-corner", southWest: "matched-bowl-corner", southEast: "matched-bowl-corner" },
       siteSetting: getStadiumSiteSetting(directory.id, directory.city, directory.region, directory.country),
@@ -11751,7 +11779,7 @@ export function validateMatchdayManagementPlan(career: Career, plan: MatchdayMan
     onField.delete(outgoing.id);
     onBench.delete(incoming.id);
     onField.add(incoming.id);
-    windows.add(substitution.minute);
+    if (substitution.minute !== 45 && !executedEmergency) windows.add(substitution.minute);
   }
   return windows.size <= 3;
 }
@@ -12601,6 +12629,17 @@ export function setManagedMatchTeamTalk(career: Career, talk: NonNullable<Career
   const next = normalizeCareer(career);
   const state = next.activeMatch!;
   state.halfTimeTalk = talk;
+  const effect = MANAGER_TEAM_TALK_OPTIONS.find(option => option.id === getTeamTalkOptionId(talk))?.effect ?? "encourage";
+  const fixtureForTalk = getCareerFixture(next, state.fixtureId);
+  const homeTalk = fixtureForTalk?.homeClubId === next.clubId;
+  const reaction = assessTeamTalk(next, effect, "half-time", { for: homeTalk ? state.homeGoals : state.awayGoals, against: homeTalk ? state.awayGoals : state.homeGoals });
+  const lineup = new Set(state.startingPlayerIdsByClub?.[next.clubId] ?? []);
+  for (const player of next.players) {
+    if (player.clubId !== next.clubId || !lineup.has(player.id)) continue;
+    const response = Math.max(-3, Math.min(3, Math.round((reaction.overall - 65) / 7)));
+    player.morale = Math.max(20, Math.min(100, player.morale + response));
+    player.managerRapport = Math.max(0, Math.min(100, (player.managerRapport ?? 58) + Math.sign(response)));
+  }
   const fixture = getCareerFixture(next, state.fixtureId)!;
   const eventId = `${fixture.id}-half-time-talk`;
   state.events = state.events.filter((event) => event.id !== eventId);
@@ -12709,6 +12748,29 @@ export function addManagedMatchSubstitution(career: Career, minute: 45 | 60 | 75
     state.events.push({ id: `${state.fixtureId}-${next.clubId}-sub-45-${playerOnId}`, minute: 45, type: "substitution", clubId: next.clubId, playerId: playerOnId, playerName: incoming.name, playerOffId, description: `${outgoing.name} replaced by ${incoming.name} at half-time.` });
     sortMatchEvents(state.events);
   }
+  return next;
+}
+
+/** Make a tactical substitution at the next paused passage of live play. */
+export function makeLiveTacticalSubstitution(career: Career, offId: string, onId: string) {
+  const live = career.activeMatch;
+  if (!live || live.minute <= 0 || live.minute >= 90 || isManagedMatchComplete(live)) return career;
+  if (live.plan.substitutions.length >= 5 || live.executedSubstitutions.some(s => s.playerOffId === offId || s.playerOnId === onId)) return career;
+  const windows = new Set(live.executedSubstitutions.filter(s => s.minute !== 45).map(s => s.minute));
+  if (live.minute !== 45 && !windows.has(live.minute) && windows.size >= 3) return career;
+  const options = getLiveMatchSubstitutionOptions(career);
+  const outgoing = options.starting.find(p => p.id === offId);
+  const incoming = options.bench.find(p => p.id === onId);
+  if (!outgoing || !incoming || (outgoing.position === "GK") !== (incoming.position === "GK")) return career;
+  const next = structuredClone(career);
+  const state = next.activeMatch!;
+  const substitution = { minute: live.minute, playerOffId: offId, playerOnId: onId };
+  state.plan.substitutions.push(substitution);
+  state.executedSubstitutions.push(substitution);
+  state.playerRatings ??= {};
+  state.playerRatings[onId] ??= 6.2;
+  state.events.push({ id: `${state.fixtureId}-tactical-sub-${onId}`, minute: live.minute, type: "substitution", clubId: next.clubId, playerId: onId, playerName: incoming.name, playerOffId: offId, description: `${outgoing.name} is replaced by ${incoming.name}.` });
+  sortMatchEvents(state.events);
   return next;
 }
 
@@ -17966,9 +18028,7 @@ export function confirmSquadNumbers(career: Career) {
 function eliteYoungPlayerRejectsDrop(career: Career, player: Player, destination: Club) {
   const eliteYoung = player.age <= 22 && (player.overall >= 80 || player.potential >= 89);
   if (!eliteYoung) return false;
-  const sourceClub = player.clubId
-    ? career.clubs.find((item) => item.id === player.clubId)
-    : career.clubs.find((item) => item.id === player.clubHistory?.at(-1)?.clubId);
+  const sourceClub = player.clubId ? getClubArchiveProfile(career, player.clubId) : getPreviousPlayerClub(career, player);
   const inferredTier = player.overall >= 80 || player.potential >= 89 ? 1
     : player.overall >= 73 || player.potential >= 83 ? 2
       : player.overall >= 66 || player.potential >= 76 ? 3 : 5;
@@ -18454,12 +18514,28 @@ function settleDuePlayerLoans(career: Career) {
   refreshPlayerRelationships(career);
 }
 
+/** Resolve historical clubs from the world directory as well as the active leagues. */
+function getPreviousPlayerClub(career: Career, player: Pick<Player, "clubHistory">): Club | null {
+  const records = [...(player.clubHistory ?? [])].reverse();
+  for (const record of records) {
+    const id = record.clubId;
+    const resolved = id ? resolveClubDirectoryId(id) ?? id : null;
+    if (resolved && (career.clubs.some(club => club.id === resolved) || CLUB_DIRECTORY_BY_ID.has(resolved))) {
+      return getClubArchiveProfile(career, resolved);
+    }
+    // Older generated free agents retain a former club name without an ID.
+    const named = [...career.clubs, ...CLUB_OPTIONS].find(club => club.name === record.clubName);
+    if (named) return getClubArchiveProfile(career, named.id);
+  }
+  return null;
+}
+
 export function getRecruitmentInterest(career: Career, playerId: string) {
   const player = getTransferPlayer(career, playerId);
   const destination = getClub(career);
   if (!player || !destination || (player.clubId === destination.id && player.contractYears > 0) || player.retired) return null;
-  const sourceId = player.contractYears > 0 ? player.clubId : player.clubHistory?.at(-1)?.clubId;
-  const source = sourceId ? getClubArchiveProfile(career, sourceId) : undefined;
+  const source = player.contractYears > 0 && player.clubId
+    ? getClubArchiveProfile(career, player.clubId) : getPreviousPlayerClub(career, player);
   return assessRecruitmentInterest({ ability: player.overall, age: player.age,
     sourceReputation: source?.reputation ?? Math.max(45, player.overall), destinationReputation: destination.reputation,
     sourceTier: source ? leagueDefinition(source.leagueId).tier : player.overall >= 80 ? 1 : 4,
@@ -18557,8 +18633,7 @@ export function negotiateTransferOffer(career: Career, playerId: string, offer: 
   // Players weigh destination level and ambition, not only wages. For elite
   // unattached youngsters, ability and age provide a realistic level estimate
   // until their previous club is known to the manager.
-  const recentClubRecord = player.clubHistory?.at(-1);
-  const sourceClub = seller ?? career.clubs.find((item) => item.id === recentClubRecord?.clubId) ?? null;
+  const sourceClub = seller ?? getPreviousPlayerClub(career, player);
   const eliteYoung = player.age <= 22 && (player.overall >= 80 || player.potential >= 89);
   const ambitiousYoung = player.age <= 25 && (player.personality === "Ambitious" || player.potential - player.overall >= 12);
   const inferredTier = player.overall >= 80 || player.potential >= 89 ? 1
@@ -20111,7 +20186,7 @@ function completeDueScoutingAssignments(career: Career, throughDate: string) {
       playerId: player.id,
       managerId: assignment.managerId,
       clubId: assignment.clubId,
-      ...estimateScoutingReport({ playerId: player.id, clubId: assignment.clubId, scoutId: assignment.scoutId, assignment: assignment.reportNumber ?? 1, ability: player.overall, potential: player.potential, value: valuation, scoutQuality: assignment.scoutQuality ?? 60, detail: assignment.detail, age: player.age, position: player.position, attributes: player.attributes, personality: "personality" in player ? player.personality : undefined, injuryWeeks: "injuryWeeksRemaining" in player ? player.injuryWeeksRemaining : undefined }),
+      ...estimateScoutingReport({ playerId: player.id, clubId: assignment.clubId, scoutId: assignment.scoutId, assignment: assignment.reportNumber ?? 1, ability: player.overall, potential: player.potential, value: valuation, scoutQuality: assignment.scoutQuality ?? 60, detail: assignment.detail, age: player.age, position: player.position, attributes: player.attributes, personality: "personality" in player ? player.personality : undefined, careerInjuryWeeks: "careerInjuryWeeks" in player ? player.careerInjuryWeeks ?? 0 : undefined, injuryWeeks: "injuryWeeksRemaining" in player ? player.injuryWeeksRemaining : undefined }),
       season: assignment.season,
       round: assignment.round,
       availableDate: assignment.availableDate,
@@ -20143,7 +20218,7 @@ function completeDueScoutingAssignments(career: Career, throughDate: string) {
         playerId: player.id,
         managerId: trial.managerId,
         clubId: trial.clubId,
-        ...estimateScoutingReport({ playerId: player.id, clubId: trial.clubId, assignment: 1, ability: player.overall, potential: player.potential, value: player.value, scoutQuality: 65, age: player.age, position: player.position, attributes: player.attributes, personality: player.personality, injuryWeeks: player.injuryWeeksRemaining }),
+        ...estimateScoutingReport({ playerId: player.id, clubId: trial.clubId, assignment: 1, ability: player.overall, potential: player.potential, value: player.value, scoutQuality: 65, age: player.age, position: player.position, attributes: player.attributes, personality: player.personality, careerInjuryWeeks: player.careerInjuryWeeks ?? 0, injuryWeeks: player.injuryWeeksRemaining }),
         season: career.season,
         round: career.round,
         availableDate: trial.availableDate,
