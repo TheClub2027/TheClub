@@ -1,4 +1,4 @@
-export type RecruitmentInterest = "Interested" | "Open to discussion" | "Unlikely" | "Not interested";
+export type RecruitmentInterest = "Interested" | "Possible" | "Doubtful" | "No interest";
 
 /** An initial enquiry is indicative. A formal offer still determines the decision. */
 export function assessRecruitmentInterest(input: {
@@ -12,6 +12,6 @@ export function assessRecruitmentInterest(input: {
     + (input.transferListed ? 12 : 0) + (input.morale < 40 ? 12 : 0) + (input.age >= 30 ? 8 : 0);
   const loanScore = 48 + gap * .35 - Math.max(0, drop) * 4
     + (input.loanListed ? 25 : 0) + (input.age <= 23 ? 12 : 0);
-  const band = (score: number): RecruitmentInterest => score >= 72 ? "Interested" : score >= 55 ? "Open to discussion" : score >= 38 ? "Unlikely" : "Not interested";
-  return { transfer: eliteBarrier ? "Not interested" as const : band(transferScore), loan: band(loanScore) };
+  const band = (score: number): RecruitmentInterest => score >= 72 ? "Interested" : score >= 55 ? "Possible" : score >= 38 ? "Doubtful" : "No interest";
+  return { transfer: eliteBarrier ? "No interest" as const : band(transferScore), loan: band(loanScore) };
 }

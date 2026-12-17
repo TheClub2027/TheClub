@@ -1,6 +1,7 @@
 type ValuationPlayer = {
   id: string; age: number; overall: number; potential: number; value: number;
   position: string; contractYears: number; contractRole?: string; transferListed?: boolean;
+  editorSellingPrice?: number;
   injuryWeeksRemaining?: number; seasonStats?: { appearances: number; minutes: number; goals: number; assists: number; cleanSheets: number };
 };
 
@@ -32,6 +33,7 @@ export function estimateTransferValue(player: ValuationPlayer, context?: SellerC
 
 /** Private seller reservation price. Never return this as a public valuation. */
 export function sellerReservationPrice(player: ValuationPlayer, seller: SellerContext) {
+  if (Number.isSafeInteger(player.editorSellingPrice) && player.editorSellingPrice! > 0) return player.editorSellingPrice!;
   const estimate = estimateTransferValue(player, seller);
   const importance = player.contractRole === "Star" ? .17 : player.contractRole === "Important" ? .11 : player.contractRole === "First team" ? .05 : 0;
   const scarcity = clamp((1 - seller.betterReplacements) * .035, -.08, .07);

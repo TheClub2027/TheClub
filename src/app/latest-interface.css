@@ -27,3 +27,24 @@ html, body { overscroll-behavior-y: auto !important; }
   .app-shell .resizable-squad-table thead th { padding-right: 12px !important; }
   .app-shell .ground-stand-card .stand-editor-actions { width: 100% !important; }
 }
+/* Keep wheel scrolling on the content pane and the navigation independently. */
+.app-shell.compact-theme .content-area:not(.content-area-stadium) {
+  overflow-y: auto !important; overscroll-behavior-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+}
+.app-shell .main-nav { overflow-y: auto !important; overscroll-behavior-y: auto !important; }
+.app-shell .resizable-squad-table td:nth-child(5),
+.app-shell .resizable-squad-table th:nth-child(5) { white-space: nowrap !important; }
+.app-shell .resizable-squad-table .squad-sort-heading { display: flex; align-items: center; gap: 4px; }
+.cross-device-promise { display: flex; align-items: center; gap: 12px; padding: 12px 18px; margin: 8px auto; max-width: 1120px; color: #dce7ef; background: #132838; border: 1px solid #405a6c; border-radius: 10px; }
+.cross-device-promise > svg { flex: none; color: #f0c453; }
+.cross-device-promise div { display: grid; gap: 3px; flex: 1; }
+.cross-device-promise span { color: #bacad7; font-size: 13px; }
+.commentary-broadcast-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px; background: linear-gradient(120deg, #192d40, #101c2b); border: 1px solid #3a5268; border-radius: 10px; }
+.commentary-broadcast-heading > div { display: grid; gap: 4px; }
+.commentary-broadcast-heading strong { font-size: 20px; color: #edf3f7; }
+.commentary-broadcast-heading span { color: #b8cad8; }
+.commentary-live-badge { padding: 7px 10px; border: 1px solid #517080; border-radius: 20px; font-size: 12px; white-space: nowrap; }
+@media (max-width: 600px) { .cross-device-promise { flex-wrap: wrap; } }
+.competition-trophy { width: 42px; height: 52px; flex: none; }
+.competition-trophy-strip { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid #394d60; border-radius: 9px; background: #142433; color: #dce8f0; }

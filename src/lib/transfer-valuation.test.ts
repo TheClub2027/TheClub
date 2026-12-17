@@ -30,3 +30,9 @@ test("seller prices vary with importance, replacement depth and financial need",
   assert.ok(sellerReservationPrice(player, { ...seller, balance: 100, betterReplacements: 4 }) < price);
   assert.ok(guaranteedOfferValue(10_000_000, 25, 6) < guaranteedOfferValue(10_000_000));
 });
+test("editor override changes the private reservation without changing the public estimate", () => {
+  const edited = { ...player, editorSellingPrice: 75_000_000 };
+  assert.equal(sellerReservationPrice(edited, seller), 75_000_000);
+  assert.equal(estimateTransferValue(edited, seller), estimateTransferValue(player, seller));
+  assert.equal(sellerReservationPrice({ ...edited, editorSellingPrice: undefined }, seller), sellerReservationPrice(player, seller));
+});

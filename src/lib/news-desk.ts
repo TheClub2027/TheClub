@@ -1,0 +1,57 @@
+import type { Career, NewsItem } from "./game";
+
+/** Editorial previews are derived from the current career and clearly labelled. */
+export function getRegionalNewsDesk(career: Pick<Career, "clubs" | "fixtures" | "clubId" | "season" | "round">): (NewsItem & { scope: "local" | "national" | "world" })[] {
+  const home = career.clubs.find(club => club.id === career.clubId);
+  if (!home) return [];
+  const fixtures = career.fixtures.filter(f => !f.played && f.date && f.homeClubId !== home.id && f.awayClubId !== home.id)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  const clubs = new Map(career.clubs.map(club => [club.id, club]));
+  const used = new Set<string>();
+  return (["local", "national", "world"] as const).flatMap(scope => {
+    const fixture = fixtures.find(f => {
+      const a = clubs.get(f.homeClubId), b = clubs.get(f.awayClubId);
+      if (!a || !b || used.has(a.id) || used.has(b.id)) return false;
+      return scope === "local" ? a.country === home.country && a.region === home.region
+        : scope === "national" ? a.country === home.country && a.region !== home.region
+        : a.country !== home.country;
+    });
+    if (!fixture) return [];
+    const a = clubs.get(fixture.homeClubId)!, b = clubs.get(fixture.awayClubId)!;
+    used.add(a.id); used.add(b.id);
+    return [{ id: `desk-${career.season}-${career.round}-${scope}-${fixture.id}`, scope, date: fixture.date,
+      type: "match" as const, source: scope === "local" ? "The Local Touchline" : scope === "national" ? "The National Ledger" : "World Football Desk",
+      reliability: 100, relatedClubIds: [a.id, b.id],
+      headline: scope === "local" ? `Local spotlight: ${a.name} host ${b.name}` : `${a.name} prepare to face ${b.name}`,
+      body: `The ${scope} desk looks ahead to ${a.name} against ${b.name} on ${fixture.date}. ${a.name} bring a ${a.reputation}/100 club reputation into the fixture at ${a.stadium.name}. Both sides will be looking for points in their league campaign.` }];
+  });
+}
+
+export function getMarketNewsDesk(career: Pick<Career, "clubs" | "players" | "season" | "round" | "clubId">): NewsItem[] {
+  const clubs = new Map(career.clubs.map(club => [club.id, club]));
+  const candidates = career.players.filter(player => player.age >= 18 && !player.retired && player.clubId && clubs.has(player.clubId));
+  const seed = career.season * 101 + career.round * 37;
+  const ranked = candidates.map(player => {
+    let hash = seed;
+    for (const char of player.id) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
+    return { player, hash };
+  }).sort((a, b) => a.hash - b.hash);
+  const used = new Set<string>();
+  const stories: NewsItem[] = [];
+  for (const { player, hash } of ranked) {
+    const source = clubs.get(player.clubId!)!;
+    if (used.has(source.id) || source.id === career.clubId) continue;
+    const destinations = career.clubs.filter(club => club.id !== source.id && club.country === source.country && Math.abs(club.reputation - player.overall) < 22);
+    if (!destinations.length) continue;
+    const destination = destinations[(hash >>> 8) % destinations.length];
+    if (used.has(destination.id)) continue;
+    used.add(source.id); used.add(destination.id);
+    stories.push({ id: `market-desk-${career.season}-${career.round}-${player.id}`, date: "Current edition", type: "transfer", editorial: "rumour",
+      source: ["Touchline Wire", "The Window Desk", "Matchday Ledger"][hash % 3], reliability: 35 + hash % 40,
+      headline: `${destination.name} linked with ${player.name}`,
+      body: `The transfer desk reports that ${destination.name} are monitoring ${source.name}'s ${player.position} ${player.name}. The player is ${player.age}; no formal bid has been confirmed.`,
+      relatedPlayerIds: [player.id], relatedClubIds: [source.id, destination.id] });
+    if (stories.length >= 20) break;
+  }
+  return stories;
+}

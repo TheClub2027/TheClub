@@ -14,7 +14,7 @@ const SQUAD_ROLES: ContractSquadRole[] = ["Prospect", "Rotation", "First team", 
 export default function TransferNegotiation({ career, playerId, initialMode = "transfer", initialFee, scouted = true, knownOverall, setCareer, onClose, onAccepted }: Props) {
   const dialogRef = useRef<HTMLElement>(null);
   const player = getTransferPlayer(career, playerId);
-  const [mode, setMode] = useState<"transfer" | "pre-contract">(() => initialMode);
+  const mode = initialMode;
   const preContract = mode === "pre-contract";
   const demand = getTransferDemand(career, playerId, preContract ? "pre-contract" : "transfer");
   const club = getClub(career);
@@ -118,24 +118,11 @@ export default function TransferNegotiation({ career, playerId, initialMode = "t
     <section ref={dialogRef} className="contract-modal transfer-modal" role="dialog" aria-modal="true" aria-labelledby="transfer-modal-title" aria-describedby={demand ? "transfer-demand-copy" : undefined} tabIndex={-1}>
       <header className="contract-modal-heading">
         <PlayerPortrait id={player.id} name={player.name} age={player.age} />
-        <div><p className="eyebrow">{preContract ? "CONTRACT DESK · PRE-CONTRACT" : `TRANSFER DESK · ${player.clubId ? "CLUB + REPRESENTATIVE" : "FREE AGENT"}`}</p><h2 id="transfer-modal-title">Negotiate with {player.name}</h2><span>{player.position} · {player.age} · {scouted ? `${player.overall} OVR · ${player.potential} POT` : knownOverall ? `${knownOverall} OVR · potential unknown` : "Ability report not available"} · {preContract ? "Joins when current deal expires" : player.clubId ? demand?.sellerClubName : "Available without a transfer fee"}</span></div>
+        <div><p className="eyebrow">{preContract ? "CONTRACT DESK · PRE-CONTRACT" : `TRANSFER DESK · ${player.clubId ? "CLUB + REPRESENTATIVE" : "FREE AGENT"}`}</p><h2 id="transfer-modal-title">Negotiate with {player.name}</h2><span>{player.position} · {player.age} · {scouted ? `${player.overall} OVR · ${player.potential} POT` : knownOverall ? `${knownOverall} OVR · potential unknown` : "Ability report not available"} · {preContract ? player.contractYears <= 0 ? "Contract expired" : "Joins when current deal expires" : player.clubId ? demand?.sellerClubName : "Available without a transfer fee"}</span></div>
         <button type="button" className="contract-modal-close" onClick={onClose} aria-label="Close transfer negotiation"><X size={18} /></button>
       </header>
-      {initialMode === "transfer" && player.clubId && player.contractYears === 1 && <label className="contract-budget-note">Agreement type
-        <select value={mode} onChange={event => {
-          const selected = event.target.value as "transfer" | "pre-contract";
-          setMode(selected);
-          setFee(String(selected === "pre-contract" ? 0 : getTransferDemand(career, playerId)?.fee ?? 0));
-          setUpfrontPercent("100");
-          setInstallments("0");
-          setFeedback("");
-        }}>
-          <option value="pre-contract">Pre-contract · join after expiry</option>
-          <option value="transfer">Transfer · join at next registration</option>
-        </select>
-      </label>}
       {demand ? <div className="transfer-demand-card">
-        <div><small>{preContract ? "TRANSFER FEE" : player.clubId ? "SUGGESTED OPENING BID" : "TRANSFER FEE"}</small><strong>{preContract ? "No fee · joins next season" : demand.fee ? scouted ? formatMoney(demand.fee, true) : "Seller valuation unknown" : "Free"}</strong></div>
+        <div><small>{preContract ? "TRANSFER FEE" : player.clubId ? "SUGGESTED OPENING BID" : "TRANSFER FEE"}</small><strong>{preContract ? player.contractYears <= 0 ? "No fee · subject to registration" : "No fee · joins next season" : demand.fee ? scouted ? formatMoney(demand.fee, true) : "Seller valuation unknown" : "Free"}</strong></div>
         <div><small>WEEKLY WAGE</small><strong>{scouted ? formatMoney(demand.weeklyWage, true) : "To be negotiated"}</strong></div>
         <div><small>CONTRACT</small><strong>{scouted ? `${demand.years} years` : "To be negotiated"}</strong></div>
         <div><small>SQUAD ROLE</small><strong>{scouted ? demand.squadRole : "To be agreed"}</strong></div>

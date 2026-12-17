@@ -438,6 +438,8 @@ export type Player = {
   potential: number;
   wage: number;
   value: number;
+  /** Development editor override for the seller's reservation price. */
+  editorSellingPrice?: number;
   contractYears: number;
   transferListed?: boolean;
   loanListed?: boolean;
@@ -2410,8 +2412,8 @@ export type ContinentalCompetitionSeason = {
 };
 
 export type InternationalWindowName = "September" | "October" | "November" | "March";
-export type InternationalCompetition = "Confederation Nations League" | "Confederation Nations League Finals" | "International friendly";
-export type InternationalCompetitionStage = "Group" | "Semi-final" | "Final" | "Third-place";
+export type InternationalCompetition = "Confederation Nations League" | "Confederation Nations League Finals" | "The Club World Nations Cup" | "The Club Continental Nations Cup" | "International friendly";
+export type InternationalCompetitionStage = "Group" | "Round of 16" | "Quarter-final" | "Semi-final" | "Final" | "Third-place";
 export type InternationalFixture = {
   id: string;
   season: number;
@@ -3649,7 +3651,8 @@ const LEGACY_COMPETITION_NAMES: Record<string, string> = {
   "European Conference Trophy": EUROPEAN_CONFERENCE_TROPHY_NAME,
   "English League Cup": ENGLISH_LEAGUE_CUP_NAME,
   "National League Trophy": ENGLISH_LOWER_LEAGUE_CUP_NAME,
-  "Premier League": "Crown Division",
+  "Premier League": "The Club Premier Division",
+  "Crown Division": "The Club Premier Division",
   "Championship": "National Championship",
   "League One": "Regional Division One",
   "League Two": "Regional Division Two",
@@ -4425,9 +4428,85 @@ function scheduleInternationalFinals(career: Career, fixtures: InternationalFixt
   return finalDate;
 }
 
+/** Every fourth season the nations compete for the global title. */
+function scheduleWorldNationsCup(career: Career, fixtures: InternationalFixture[]) {
+  const season = career.season;
+  const groups = getInternationalTables(career);
+  const ranked = groups.flatMap(group => group.standings.slice(0, 2)).sort(compareInternationalStanding);
+  const continents = [...new Set(groups.map(group => group.confederation))];
+  const selected: string[] = [];
+  for (const continent of continents) {
+    const leader = groups.filter(group => group.confederation === continent).map(group => group.standings[0]).filter(Boolean).sort(compareInternationalStanding)[0];
+    if (leader) selected.push(leader.country);
+  }
+  for (const standing of ranked) if (!selected.includes(standing.country) && selected.length < 16) selected.push(standing.country);
+  if (selected.length < 16) return false;
+  const year = 2026 + season;
+  const date = nthWeekdayDate(year, 2, 3, 1);
+  const seeded = selected.slice(0, 16);
+  for (let i = 0; i < 8; i++) fixtures.push(createInternationalFixture({
+    id: `s${season}-world-cup-r16-${i}`, season, date, confederation: "World",
+    homeCountry: seeded[i], awayCountry: seeded[15 - i], competition: "The Club World Nations Cup", competitionStage: "Round of 16",
+  }));
+  return true;
+}
+
+function advanceWorldNationsCup(career: Career) {
+  const fixtures = career.internationalFixtures ?? [];
+  const cup = fixtures.filter(fixture => fixture.competition === "The Club World Nations Cup");
+  if (!cup.length) return;
+  const latestDate = cup.map(fixture => fixture.date).sort().at(-1)!;
+  const round = cup.filter(fixture => fixture.date === latestDate).sort((a, b) => a.id.localeCompare(b.id));
+  if (round.length <= 1 || !round.every(fixture => fixture.played && fixture.winnerCountry)) return;
+  const stage = round.length === 8 ? "Quarter-final" : round.length === 4 ? "Semi-final" : "Final";
+  const year = 2026 + career.season;
+  const nextDate = nthWeekdayDate(year, 2, 3, round.length === 8 ? 2 : round.length === 4 ? 3 : 4);
+  for (let i = 0; i < round.length; i += 2) fixtures.push(createInternationalFixture({
+    id: `s${career.season}-world-cup-${stage}-${i / 2}`, season: career.season, date: nextDate, confederation: "World",
+    homeCountry: round[i].winnerCountry!, awayCountry: round[i + 1].winnerCountry!, competition: "The Club World Nations Cup", competitionStage: stage,
+  }));
+}
+
+function scheduleContinentalNationsCups(career: Career, fixtures: InternationalFixture[]) {
+  const groups = getInternationalTables(career);
+  const season = career.season;
+  const year = 2026 + season;
+  let count = 0;
+  for (const confederation of new Set(groups.map(group => group.confederation))) {
+    const countries = [...new Set(groups.filter(group => group.confederation === confederation)
+      .flatMap(group => group.standings.slice(0, 2)).sort(compareInternationalStanding).map(row => row.country))].slice(0, 8);
+    if (countries.length < 8) continue;
+    const slug = confederation.toLowerCase().replaceAll(" ", "-");
+    for (let i = 0; i < 4; i++) fixtures.push(createInternationalFixture({
+      id: `s${season}-continental-nations-${slug}-qf-${i}`, season, date: nthWeekdayDate(year, 2, 3, 1), confederation,
+      homeCountry: countries[i], awayCountry: countries[7 - i], competition: "The Club Continental Nations Cup", competitionStage: "Quarter-final",
+    }));
+    count++;
+  }
+  return count > 0;
+}
+
+function advanceContinentalNationsCups(career: Career) {
+  const fixtures = career.internationalFixtures ?? [];
+  const cups = fixtures.filter(fixture => fixture.competition === "The Club Continental Nations Cup");
+  for (const confederation of new Set(cups.map(fixture => fixture.confederation))) {
+    const cup = cups.filter(fixture => fixture.confederation === confederation);
+    const latestDate = cup.map(fixture => fixture.date).sort().at(-1)!;
+    const round = cup.filter(fixture => fixture.date === latestDate).sort((a, b) => a.id.localeCompare(b.id));
+    if (round.length <= 1 || !round.every(fixture => fixture.played && fixture.winnerCountry)) continue;
+    const stage = round.length === 4 ? "Semi-final" : "Final";
+    const date = nthWeekdayDate(2026 + career.season, 2, 3, round.length === 4 ? 2 : 3);
+    for (let i = 0; i < round.length; i += 2) fixtures.push(createInternationalFixture({
+      id: `s${career.season}-continental-nations-${confederation.replaceAll(" ", "-")}-${stage}-${i / 2}`,
+      season: career.season, date, confederation, homeCountry: round[i].winnerCountry!, awayCountry: round[i + 1].winnerCountry!,
+      competition: "The Club Continental Nations Cup", competitionStage: stage,
+    }));
+  }
+}
+
 function scheduleInternationalFinalsMatches(career: Career) {
   const fixtures = career.internationalFixtures ?? [];
-  const semifinals = fixtures.filter((fixture) => fixture.competitionStage === "Semi-final" && fixture.played && fixture.winnerCountry);
+  const semifinals = fixtures.filter((fixture) => fixture.competition === "Confederation Nations League Finals" && fixture.competitionStage === "Semi-final" && fixture.played && fixture.winnerCountry);
   const confederations = [...new Set(semifinals.map((fixture) => fixture.confederation))];
   const existingStages = new Set(fixtures.filter((fixture) => fixture.competitionStage === "Final" || fixture.competitionStage === "Third-place").map((fixture) => `${fixture.confederation}:${fixture.competitionStage}`));
   const firstYear = 2026 + career.season - 1;
@@ -4579,16 +4658,20 @@ export function simulateInternationalWindow(career: Career, date: string): Caree
 
   // `competitionGroup` also recognizes group fixtures in saves created before stage metadata existed.
   const groupFixtures = fixtures.filter((fixture) => fixture.competition === "Confederation Nations League" && (fixture.competitionStage === "Group" || Boolean(fixture.competitionGroup)));
-  const finalsAlreadyScheduled = fixtures.some((fixture) => fixture.competitionStage === "Semi-final");
+  const finalsAlreadyScheduled = fixtures.some((fixture) => fixture.competition === "The Club World Nations Cup" || fixture.competition === "The Club Continental Nations Cup" || fixture.competitionStage === "Semi-final");
   if (!finalsAlreadyScheduled && groupFixtures.length > 0 && groupFixtures.every((fixture) => fixture.played)) {
     const keepFixtures = fixtures.filter((fixture) => !(fixture.window === "March" && fixture.competition === "International friendly" && !fixture.played));
     next.internationalFixtures = keepFixtures;
-    scheduleInternationalFinals(next, keepFixtures);
+    const scheduledCup = next.season % 4 === 0 ? scheduleWorldNationsCup(next, keepFixtures)
+      : next.season % 4 === 2 ? scheduleContinentalNationsCups(next, keepFixtures) : false;
+    if (!scheduledCup) scheduleInternationalFinals(next, keepFixtures);
   }
-  if (scheduled.some((fixture) => fixture.competitionStage === "Semi-final")) {
-    const allSemifinals = fixtures.filter((fixture) => fixture.competitionStage === "Semi-final");
+  if (scheduled.some((fixture) => fixture.competition === "Confederation Nations League Finals" && fixture.competitionStage === "Semi-final")) {
+    const allSemifinals = fixtures.filter((fixture) => fixture.competition === "Confederation Nations League Finals" && fixture.competitionStage === "Semi-final");
     if (allSemifinals.length > 0 && allSemifinals.every((fixture) => fixture.played && fixture.winnerCountry)) scheduleInternationalFinalsMatches(next);
   }
+  if (scheduled.some(fixture => fixture.competition === "The Club World Nations Cup")) advanceWorldNationsCup(next);
+  if (scheduled.some(fixture => fixture.competition === "The Club Continental Nations Cup")) advanceContinentalNationsCups(next);
 
   const calledUpIds = [...clubPlayersByCountry.values()].flatMap((ids) => [...ids]);
   const calledUpNames = calledUpIds.map((id) => next.players.find((player) => player.id === id)?.name).filter((name): name is string => Boolean(name));
@@ -10534,19 +10617,19 @@ export function getPressConferenceQuestion(career: Career, fixtureId: string): P
   const bidPlayer = bid && career.players.find(item => item.id === bid.playerId);
   const questions: PressConferenceQuestion[] = [
     { id: "form", topic: "Recent form", prompt: (career.winlessRun ?? 0) >= 3 ? `Your side have gone ${career.winlessRun} matches without a win. What needs to change?` : form.length ? `Your last ${form.length} league results read ${form.join(" · ")}. How satisfied are you with those performances?` : "How satisfied are you with the team's preparation for the new campaign?", options: [
-      { id: "back-players", label: "Back the players and their work", effect: "support" }, { id: "measured-form", label: "Keep expectations measured", effect: "measured" }, { id: "demand-more", label: "Demand a stronger response", effect: "demand" },
+      { id: "back-players", label: "The players have worked hard. I believe in what we are building.", effect: "support" }, { id: "measured-form", label: "There is progress, but we need to judge it over several matches.", effect: "measured" }, { id: "demand-more", label: "Our standards must be higher and I expect a response.", effect: "demand" },
     ] },
     { id: "tactics", topic: "Tactical approach", prompt: `How will you approach ${opponent.name} in the next match?`, options: [
-      { id: "trust-plan", label: "Trust our preparation", effect: "measured" }, { id: "adapt-plan", label: "Adapt to the opponent", effect: "transparent" }, { id: "take-game", label: "Take the game to them", effect: "ambition" },
+      { id: "trust-plan", label: "We will trust the structure we have worked on in training.", effect: "measured" }, { id: "adapt-plan", label: "We will adapt our shape to their strengths and weaknesses.", effect: "transparent" }, { id: "take-game", label: "We intend to take the initiative from the first whistle.", effect: "ambition" },
     ] },
     { id: "selection", topic: "Players & selection", prompt: star ? `There is attention on ${star.name} after recent performances. What is your message to them?` : "How do you keep competition for places healthy in the squad?", options: [
-      { id: "back-player", label: "Give them my full support", effect: "support" }, { id: "earn-place", label: "Places must be earned", effect: "demand" }, { id: "protect-focus", label: "Keep the focus on the team", effect: "deflect" },
+      { id: "back-player", label: "They have my full support and I trust their ability.", effect: "support" }, { id: "earn-place", label: "Everyone must earn their place through performances.", effect: "demand" }, { id: "protect-focus", label: "I would rather talk about the contribution of the whole squad.", effect: "deflect" },
     ] },
     { id: "transfers", topic: "Transfer speculation", prompt: bidPlayer ? `A formal offer has arrived for ${bidPlayer.name}. How much can you say about the situation?` : "There is transfer speculation around the club. How much should supporters read into it?", options: [
-      { id: "no-comment", label: "I will not discuss individual rumours", effect: "deflect" }, { id: "honest-market", label: "We will be honest about our plans", effect: "transparent" }, { id: "ambitious-market", label: "We are always looking to improve", effect: "ambition" },
+      { id: "no-comment", label: "I cannot discuss individual conversations or speculation.", effect: "deflect" }, { id: "honest-market", label: "We review any genuine approach with the club and the player.", effect: "transparent" }, { id: "ambitious-market", label: "We are always looking for the right players to improve the squad.", effect: "ambition" },
     ] },
     { id: "job", topic: "Manager & job rumours", prompt: "Reports can link managers with other jobs. How settled are you at this club?", options: [
-      { id: "committed", label: "My focus is entirely on this club", effect: "support" }, { id: "professional", label: "I focus on the work in front of me", effect: "measured" }, { id: "ambitious-career", label: "Every manager has ambitions", effect: "ambition" },
+      { id: "committed", label: "I am committed to this club and the project here.", effect: "support" }, { id: "professional", label: "My responsibility is to prepare the team for the next match.", effect: "measured" }, { id: "ambitious-career", label: "I have ambitions, but I will leave speculation to others.", effect: "ambition" },
     ] },
     { id: "expectations", topic: "Club expectations", prompt: `The supporters expect progress. What is a realistic target for the season?`, options: [
       { id: "keep-grounded", label: "Take it one match at a time", effect: "measured" }, { id: "push-forward", label: "We should aim as high as we can", effect: "ambition" }, { id: "share-pressure", label: "Everyone must contribute more", effect: "demand" },
@@ -16053,7 +16136,7 @@ function fundPremierLeagueOwners(career: Career) {
     club.balance += allocation;
     club.transferBudget += allocation;
     if (isManagedClub(career, club.id)) {
-      career.finance.unshift({ date: "01 Jul", label: "Crown Division ownership transfer fund", amount: allocation });
+      career.finance.unshift({ date: "01 Jul", label: "The Club Premier Division ownership transfer fund", amount: allocation });
     }
   });
   for (const club of career.clubs.filter((item) => item.leagueId === "premier" && !allocations.has(item.id))) {
@@ -18184,20 +18267,22 @@ export function getTransferDemand(career: Career, playerId: string, mode: "trans
   if (!player || player.age < 16 || player.clubId === career.clubId) return null;
   const seller = player.clubId ? career.clubs.find((club) => club.id === player.clubId) : null;
   if (player.clubId && !seller) return null;
-  if (mode === "pre-contract" && (!seller || player.contractYears !== 1)) return null;
+  if (mode === "pre-contract" && (!seller || player.contractYears > 1)) return null;
   const estimate = seller ? estimateTransferValue(player, getSellerContext(career, player, seller)) : 0;
   // A public opening suggestion leaves room for negotiation. The seller's private
   // reservation price is calculated separately when an offer is submitted.
   const fee = mode === "pre-contract" || !seller ? 0 : Math.max(10_000, Math.round(estimate * 1.35 / 1_000) * 1_000);
   const growthPremium = Math.max(0, player.potential - player.overall) * (player.age < 24 ? 13 : 6);
   const personalityPremium = player.personality === "Ambitious" ? 1.12 : player.personality === "Natural leader" ? 1.07 : player.personality === "Team-first" ? 0.97 : 1;
-  const weeklyWage = Math.max(player.wage, Math.round(Math.max(player.overall * 44 + growthPremium, player.wage) * personalityPremium / 100) * 100);
+  const interest = getRecruitmentInterest(career, playerId)?.transfer;
+  const interestPremium = interest === "Possible" ? 1.15 : interest === "Doubtful" ? 1.4 : interest === "No interest" ? 1.6 : 1;
+  const weeklyWage = Math.max(player.wage, Math.round(Math.max(player.overall * 44 + growthPremium, player.wage) * personalityPremium * interestPremium / 100) * 100);
   const years = player.age <= 20 ? 4 : player.age <= 25 ? 3 : player.age <= 30 ? 2 : 1;
   const role = player.contractRole ?? defaultContractSquadRole(player);
   const signingBonus = Math.round(weeklyWage * (player.personality === "Ambitious" ? 8 : 5) / 100) * 100;
   const agentFee = Math.round(weeklyWage * 52 * years * getCareerPlayerAgent(career, player.id, player.nationality ?? player.country ?? "International").feeRate / 100) * 100;
   const reason = mode === "pre-contract"
-    ? `${player.name} has one contracted season remaining. A pre-contract can be agreed now, but the player will join after the current deal expires next season.`
+    ? player.contractYears <= 0 ? `${player.name}'s contract has expired. Agree personal terms without a transfer fee.` : `${player.name} has one contracted season remaining. A pre-contract can be agreed now, but the player will join after the current deal expires next season.`
     : seller
     ? seller.name + " will consider an offer. The opening figure is a suggested bid. The player wants a " + years + "-year deal as " + role.toLowerCase() + "."
     : "The free agent is looking for a " + years + "-year deal as " + role.toLowerCase() + ", with a signing bonus to complete the move.";
@@ -18243,7 +18328,7 @@ export function negotiateTransferOffer(career: Career, playerId: string, offer: 
 
   const seller = player.clubId ? career.clubs.find((item) => item.id === player.clubId) : null;
   if (!seller && offer.fee > 0) return { career, status: "rejected", message: "A free agent has no selling club, so the transfer fee must be zero." };
-  if (mode === "pre-contract" && (offer.fee !== 0 || !seller || player.contractYears !== 1)) return { career, status: "rejected", message: "Pre-contract terms are available only while a player has one season remaining. No transfer fee is payable before the player joins." };
+  if (mode === "pre-contract" && (offer.fee !== 0 || !seller || player.contractYears > 1)) return { career, status: "rejected", message: "Contract terms are available in the final season or after expiry. No transfer fee is payable." };
   const reservation = seller ? sellerReservationPrice(player, getSellerContext(career, player, seller)) : 0;
   const evaluatedOffer = guaranteedOfferValue(offer.fee, offer.upfrontPercent, offer.installments)
     + milestone * Math.max(.15, .55 - appearances / 400) + (seller ? estimateTransferValue(player) * sellOn / 100 * .22 : 0);
@@ -18276,6 +18361,10 @@ export function negotiateTransferOffer(career: Career, playerId: string, offer: 
   const levelDrop = destinationTier - sourceTier;
   const effectivePay = offer.weeklyWage + offer.signingBonus / Math.max(52, offer.years * 52);
   const payRatio = effectivePay / Math.max(1, demand.weeklyWage);
+  const initialInterest = getRecruitmentInterest(career, playerId)?.transfer;
+  if (initialInterest === "No interest") {
+    return { career, status: "rejected", message: `${player.name} and their representative decline talks with ${club.name}.` };
+  }
   if (!olderPlayer && !outOfFavor && eliteYoung && levelDrop > 0) {
     return { career, status: "rejected", message: `${player.name} sees ${club.name} as a step below the level they expect to play at and turns down the move.` };
   }
@@ -18316,7 +18405,12 @@ export function negotiateTransferOffer(career: Career, playerId: string, offer: 
     return { career: response, status: "countered", counterOffer, message: `${agent.name} counters with improved pay, contract length or squad status.` };
   }
 
-  if (mode === "pre-contract") {
+  if (mode === "pre-contract" && player.contractYears <= 0 && registration.allowed) {
+    const next = buyPlayer(career, playerId, 0, { ...offer, fee: 0, upfrontPercent: 100, installments: 0 });
+    return next === career ? { career, status: "rejected", message: "The expired-contract move could not be registered." }
+      : { career: next, status: "accepted", message: `${player.name} agrees to join ${club.name} on a free transfer.` };
+  }
+  if (mode === "pre-contract" && player.contractYears > 0) {
     const next = structuredClone(career);
     recordAgentInteraction(next, player, "Pre-contract", "Accepted");
     const destination = getClub(next);
@@ -19744,7 +19838,7 @@ export function startPlayerTrial(career: Career, playerId: string) {
   if (!source || source.retired || source.age < 5 || source.age > 36 ||  career.retiredPlayerIds?.includes(playerId)) return career;
   const next = normalizeCareer(career);
   const club = getClub(next);
-  if (source.clubId === club.id || source.clubId && source.age >= 18 && getRecruitmentInterest(career, playerId)?.transfer === "Not interested") return career;
+  if (source.clubId === club.id || source.clubId && source.age >= 18 && getRecruitmentInterest(career, playerId)?.transfer === "No interest") return career;
   if (source.age < 18 && source.country !== club.country) return career;
   const trialDays = source.age < 18 ? 7 : 10;
   const trialCost = source.age < 18 ? 750 : 2_000;

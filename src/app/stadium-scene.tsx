@@ -3232,7 +3232,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableRotate = mode !== "match";
-    controls.enableZoom = false;
+    controls.enableZoom = mode !== "match";
     controls.target.set(0, mode === "match" ? matchCameraTargetY : 8, 0);
     controls.enableDamping = true;
     controls.dampingFactor = 0.055;

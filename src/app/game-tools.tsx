@@ -3,13 +3,14 @@
 import { useMemo, useState } from "react";
 import { ArrowLeft, Database, Download, Save, Settings2, Users, Wallet } from "lucide-react";
 import type { Career, Club, Player, PlayerAttributeKey, Position } from "@/lib/game";
-import { editPlayerAttribute, formatMoney, getClubFinancialForecast, getClubSackingPoint, getReadableClubLabel } from "@/lib/game";
+import { editPlayerAttribute, formatMoney, getClubFinancialForecast, getClubSackingPoint, getReadableClubLabel, getTransferPlayer } from "@/lib/game";
 import type { GameSettings } from "@/lib/game-settings";
 import { CURRENCIES } from "@/lib/game-settings";
 import { applyDatabasePack, createDatabasePack, parseDatabasePack } from "@/lib/database-packs";
 import "./database-packs.css";
 import { CompetitionEditor } from "./competition-editor";
 import { ClubIdentityEditor, StaffEditor, PlayerPositionEditor } from "./world-editor";
+import { searchWorldDatabase } from "@/lib/world-database";
 
 type EditorTab = "Clubs" | "Players" | "Finances" | "Competitions" | "Identity" | "Staff";
 const EDITOR_PLAYER_ATTRIBUTES: { key: PlayerAttributeKey; label: string }[] = [
@@ -58,6 +59,15 @@ export function DatabaseEditor({ career, setCareer, onBack }: {
   const [clubId, setClubId] = useState(career.clubId);
   const [playerQuery, setPlayerQuery] = useState("");
   const [selectedPlayerId, setSelectedPlayerId] = useState(career.players[0]?.id ?? "");
+  const [worldPlayerId, setWorldPlayerId] = useState("");
+  const [worldLookup, setWorldLookup] = useState("");
+  const [worldResults, setWorldResults] = useState<{ id: string; name: string; clubName: string }[]>([]);
+  const loadWorldPlayer = (id: string) => {
+    const found = getTransferPlayer(career, id);
+    if (!found) return;
+    if (!career.players.some(item => item.id === id)) setCareer({ ...career, players: [...career.players, found] });
+    setSelectedPlayerId(id); setWorldPlayerId(id);
+  };
   const [packName, setPackName] = useState("Club database pack");
   const [packCreator, setPackCreator] = useState(career.manager);
   const [packDescription, setPackDescription] = useState("");
@@ -154,7 +164,7 @@ export function DatabaseEditor({ career, setCareer, onBack }: {
       <label>Second colour<input type="color" value={club.colors[1]} onChange={(event) => updateClub({ colors: [club.colors[0], event.target.value] })} /></label>
       <label className="editor-wide">Club history<textarea rows={3} value={club.bio ?? ""} onChange={(event) => updateClub({ bio: event.target.value })} /></label>
     </div>}
-    {tab === "Players" && <div className="editor-player-layout"><div className="editor-player-list"><label className="editor-search"><Users size={15} /><input placeholder="Search players in this career" value={playerQuery} onChange={(event) => { setPlayerQuery(event.target.value); setSelectedPlayerId(""); }} /></label>{filteredPlayers.map((item) => <button key={item.id} className={item.id === player?.id ? "selected" : ""} onClick={() => setSelectedPlayerId(item.id)}><span><strong>{item.name}</strong><small>{item.position} · {item.age} · {item.clubId ? getReadableClubLabel(career, item.clubId) : "Free agent"}</small></span><b>{item.overall}</b></button>)}</div>{player && <div className="editor-form-grid editor-player-form">
+    {tab === "Players" && <div className="editor-player-layout"><div className="editor-player-list"><label className="editor-search"><Users size={15} /><input placeholder="Search players in this career" value={playerQuery} onChange={(event) => { setPlayerQuery(event.target.value); setSelectedPlayerId(""); }} /></label><form onSubmit={event => { event.preventDefault(); if (worldLookup.trim()) setWorldResults(searchWorldDatabase(worldLookup.trim(), "All players", 0, 30).players); }}><label>Worldwide player search<input value={worldLookup} onChange={event => setWorldLookup(event.target.value)} placeholder="Player name or club" /></label><button type="submit">Search world</button></form>{worldResults.map(item => <button type="button" key={item.id} className={worldPlayerId === item.id ? "selected" : ""} onClick={() => loadWorldPlayer(item.id)}><span><strong>{item.name}</strong><small>{item.clubName}</small></span></button>)}{filteredPlayers.map((item) => <button key={item.id} className={item.id === player?.id ? "selected" : ""} onClick={() => setSelectedPlayerId(item.id)}><span><strong>{item.name}</strong><small>{item.position} · {item.age} · {item.clubId ? getReadableClubLabel(career, item.clubId) : "Free agent"}</small></span><b>{item.overall}</b></button>)}</div>{player && <div className="editor-form-grid editor-player-form">
       <label>Player name<input value={player.name} maxLength={48} onChange={(event) => updatePlayer({ name: event.target.value, nameLocaleVersion: 1 })} /></label>
       <label>Age<input type="number" min="5" max="50" value={player.age} onChange={(event) => updatePlayer({ age: Math.max(5, Math.min(50, Number(event.target.value))) })} /></label>
       <label>Nationality<input value={player.nationality ?? "English"} maxLength={48} onChange={(event) => updatePlayer({ nationality: event.target.value, nameLocaleVersion: 1 })} /></label>
@@ -163,6 +173,12 @@ export function DatabaseEditor({ career, setCareer, onBack }: {
       <label>Potential<input type="number" min={player.overall} max="99" value={Math.max(player.overall, player.potential)} onChange={(event) => updatePlayer({ potential: Math.max(player.overall, Math.min(99, Number(event.target.value))) })} /></label>
       <label>Wage / week<input type="number" min="0" value={player.wage} onChange={(event) => updatePlayer({ wage: Math.max(0, Number(event.target.value)) })} /></label>
       <label>Contract years<input type="number" min="0" max="8" value={player.contractYears} onChange={(event) => updatePlayer({ contractYears: Math.max(0, Math.min(8, Number(event.target.value))) })} /></label>
+      <label>Club Selling Price Override<input type="number" min="0" max="1000000000" step="1" value={player.editorSellingPrice ?? ""} placeholder="Automatic" onChange={event => {
+        const amount = Number(event.target.value);
+        updatePlayer({ editorSellingPrice: Number.isSafeInteger(amount) && amount > 0 ? Math.min(1_000_000_000, amount) : undefined });
+      }} /><small>Private editor setting · leave blank for automatic pricing.</small>
+        <button type="button" className="button button-secondary" onClick={() => updatePlayer({ editorSellingPrice: undefined })}>Reset to automatic</button>
+      </label>
       <PlayerPositionEditor key={player.id} career={career} player={player} setCareer={setCareer} />
       <details className="editor-attribute-details">
         <summary><strong>Player attributes</strong><span>22 ratings · 0–99</span></summary>

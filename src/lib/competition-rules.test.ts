@@ -8,7 +8,7 @@ const clubs = Array.from({ length: 4 }, (_, index) => ({ id: `club-${index}`, le
 test("competition edits stage and activate for next season", () => {
   const world = { clubs };
   const staged = stageCompetitionRule(world, "premier", { name: "Regional Crown", legs: 1 });
-  assert.equal(competitionDefinition(staged, "premier").name, "Crown Division");
+  assert.equal(competitionDefinition(staged, "premier").name, "The Club Premier Division");
   const active = activateCompetitionRules(staged);
   assert.equal(competitionDefinition(active, "premier").rounds, 3);
   assert.equal(generateCareerFixtures(2, clubs, active.competitionRules).length, 6);

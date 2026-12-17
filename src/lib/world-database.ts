@@ -47,7 +47,7 @@ export type WorldPlayerListing = {
 };
 
 export type WorldPlayerDetail = WorldPlayerListing & Pick<Player, "retired" | "overall" | "potential" | "wage" | "value" | "contractYears" | "trainingFocus" | "squadLevel" | "morale" | "managerRapport" | "role"> & { dateOfBirth?: string; birthPlace?: string; clubHistory?: PlayerClubRecord[]; academyHistory?: AcademyRecord[]; careerStats?: PlayerStats; seasonStats?: PlayerStats; attributes?: PlayerAttributes };
-export type WorldPlayerCriteria = { sampleSeed?: number; regionalProgramme?: boolean; position?: Position | "Any"; detailedPosition?: DetailedPosition; competentPosition?: DetailedPosition; includeSecondaryPositions?: boolean; role?: TacticalRole; minAge?: number; maxAge?: number; country?: string | "All countries"; continent?: WorldContinent; region?: string; clubId?: string; clubNameQuery?: string; nameQuery?: string; leagueName?: string; marketStatus?: WorldMarketStatus | "Any status"; includePlayerIds?: ReadonlySet<string>; excludePlayerIds?: ReadonlySet<string>; initialKnowledge?: (player: WorldPlayerListing) => boolean; knownRatings?: ReadonlyMap<string, { currentAbility: number; potential: number }>; abilityRange?: { min: number; max: number }; potentialRange?: { min: number; max: number } };
+export type WorldPlayerCriteria = { matches?: (player: WorldPlayerDetail) => boolean; sampleSeed?: number; regionalProgramme?: boolean; position?: Position | "Any"; detailedPosition?: DetailedPosition; competentPosition?: DetailedPosition; includeSecondaryPositions?: boolean; role?: TacticalRole; minAge?: number; maxAge?: number; country?: string | "All countries"; continent?: WorldContinent; region?: string; clubId?: string; clubNameQuery?: string; nameQuery?: string; leagueName?: string; marketStatus?: WorldMarketStatus | "Any status"; includePlayerIds?: ReadonlySet<string>; excludePlayerIds?: ReadonlySet<string>; initialKnowledge?: (player: WorldPlayerListing) => boolean; knownRatings?: ReadonlyMap<string, { currentAbility: number; potential: number }>; abilityRange?: { min: number; max: number }; potentialRange?: { min: number; max: number } };
 
 /** Some academy players attend the regional development network as well as their club. */
 export function isRegionalProgrammePlayer(id: string) {
@@ -196,9 +196,8 @@ function worldPlayer(index: number): WorldPlayerDetail {
   const positionProficiency = positionProfile(index, position, overall);
   const detailedPositionProficiency = detailedPositionProfile(index, position, overall);
   const role = pick(ROLES_BY_POSITION[position], index, 71);
-  const contractYears = age < 16 ? 0 : hash(index, 53) % 5;
-  const marketStatus: WorldMarketStatus = age < 16 ? "Available" : group === "Free agent" ? "Free agent"
-    : contractYears === 0 ? "Expired contract"
+  const contractYears = age < 16 || group === "Free agent" ? 0 : 1 + hash(index, 53) % 5;
+  const marketStatus: WorldMarketStatus = age < 16 ? "Available" : group === "Free agent" ? (hash(index, 53) % 3 === 0 ? "Expired contract" : "Free agent")
       : contractYears === 1 ? "Expiring contract"
         : hash(index, 173) % 37 === 0 ? "Transfer listed"
           : hash(index, 179) % 53 === 0 ? "Loan listed" : "Available";
@@ -371,6 +370,7 @@ export function searchWorldDatabase(query: string, group: WorldPlayerFilter, pag
     if (criteria.region && player.region !== criteria.region) continue;
     if (criteria.clubId && player.clubId !== criteria.clubId) continue;
     if (criteria.leagueName && player.leagueName !== criteria.leagueName) continue;
+    if (criteria.matches && !criteria.matches(player)) continue;
     if (criteria.marketStatus && criteria.marketStatus !== "Any status" && player.marketStatus !== criteria.marketStatus) continue;
     if (cleanQuery && !`${player.name} ${player.position} ${player.nationality} ${player.clubName} ${player.country} ${player.region}`.toLocaleLowerCase().includes(cleanQuery)) continue;
     if (sample) {

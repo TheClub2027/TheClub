@@ -36,5 +36,5 @@ test("injury replacement is available and remains valid for later substitutions"
 });
 
 test("elite young players can reject a lower-division move", () => {
-  assert.equal(assessRecruitmentInterest({ ability: 83, age: 20, sourceReputation: 85, destinationReputation: 40, sourceTier: 1, destinationTier: 3, morale: 70 }).transfer, "Not interested");
+  assert.equal(assessRecruitmentInterest({ ability: 83, age: 20, sourceReputation: 85, destinationReputation: 40, sourceTier: 1, destinationTier: 3, morale: 70 }).transfer, "No interest");
 });
