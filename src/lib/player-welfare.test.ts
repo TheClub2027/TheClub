@@ -1,0 +1,33 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createCareer, getManagerInbox, getRequiredManagerInboxActions, getPlayerRelationshipMemory, normalizeCareer, isPlayerOnCompassionateLeave, resolvePlayerWelfare, setPlayerInLineupSlot } from "./game";
+import { welfareResponseEffect } from "./player-welfare";
+
+test("private welfare decisions survive inbox pruning and leave prevents selection", () => {
+  const career = createCareer("Welfare check", "WPR");
+  const player = career.players.find(p => p.clubId === career.clubId && p.age >= 16 && !career.lineup.includes(p.id))!;
+  assert.ok(player);
+  const id = `welfare-test-${player.id}`;
+  career.playerWelfareEvents = [{ id, playerId: player.id, clubId: career.clubId, date: career.calendarDate ?? "2026-07-01", kind: "Family difficulty", status: "Pending" }];
+  assert.ok(getManagerInbox(career).some(m => m.id === `news:${id}`));
+  assert.ok(getRequiredManagerInboxActions(career).some(m => m.id === `news:${id}`));
+  const next = resolvePlayerWelfare(career, id, "Grant leave");
+  assert.notEqual(next, career);
+  assert.equal(career.playerWelfareEvents[0].status, "Pending");
+  assert.equal(next.playerWelfareEvents?.[0].status, "Resolved");
+  const onLeave = next.players.find(p => p.id === player.id)!;
+  assert.ok(isPlayerOnCompassionateLeave(onLeave, next.calendarDate ?? "2026-07-01"));
+  assert.equal(setPlayerInLineupSlot(next, 0, player.id), next);
+  assert.ok(!getManagerInbox(next).some(m => m.id === `news:${id}`));
+  assert.equal(resolvePlayerWelfare(next, id, "Offer support"), next);
+  assert.ok(welfareResponseEffect("Family difficulty", "Grant leave").morale > 0);
+  const memory = getPlayerRelationshipMemory(next, player.id);
+  assert.equal(memory.events[0].interaction, "Welfare");
+  assert.equal(memory.events[0].outcome, "Supported");
+  assert.equal(memory.trust, 53);
+  assert.deepEqual(getPlayerRelationshipMemory(normalizeCareer(next), player.id), memory);
+  const disappointed = resolvePlayerWelfare(career, id, "Discuss expectations");
+  assert.equal(getPlayerRelationshipMemory(disappointed, player.id).events[0].outcome, "Disappointed");
+  assert.ok(getPlayerRelationshipMemory(disappointed, player.id).trust < 50);
+  assert.equal(resolvePlayerWelfare(next, id, "Grant leave"), next, "resolved meetings cannot create duplicate memories");
+});

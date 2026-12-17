@@ -1,0 +1,121 @@
+/* Stand previews use one responsive row, with controls below it. */
+.stadium-layout-rich .stand-design-card .stand-option-main.stand-editor-head {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  gap: 10px !important;
+}
+.stadium-layout-rich .stand-design-card .stand-editor-preview {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 12px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  text-align: left !important;
+}
+.stadium-layout-rich .stand-design-card .stand-editor-preview > .stand-render-thumb {
+  flex: 0 0 92px !important;
+  width: 92px !important;
+  height: 64px !important;
+}
+.stadium-layout-rich .stand-design-card .stand-editor-preview > .stand-editor-identity {
+  display: flex !important;
+  flex: 1 1 0 !important;
+  flex-direction: column !important;
+  width: auto !important;
+  min-width: 0 !important;
+  gap: 3px !important;
+}
+.stadium-layout-rich .stand-design-card .stand-editor-identity :is(strong,small,em,span) {
+  display: block !important;
+  white-space: normal !important;
+  word-break: normal !important;
+  overflow-wrap: normal !important;
+  line-height: 1.35 !important;
+}
+.stadium-layout-rich .stand-design-card .stand-editor-identity .stand-editor-open-hint {
+  display: none !important;
+}
+.stadium-layout-rich .stand-design-card .stand-editor-actions {
+  width: 100% !important;
+  min-width: 0 !important;
+}
+@container stand-card (max-width: 250px) {
+  .stadium-layout-rich .stand-design-card .stand-editor-preview {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+  }
+  .stadium-layout-rich .stand-design-card .stand-editor-preview > .stand-render-thumb {
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    height: 65px !important;
+  }
+  .stadium-layout-rich .stand-design-card .stand-editor-preview > .stand-editor-identity {
+    flex: 0 0 auto !important;
+    width: 100% !important;
+  }
+}
+/* Keep the preview and its controls readable in the actual editor width. */
+.stadium-layout-rich .stand-design-card {
+  container-type: inline-size;
+  container-name: stand-editor-card;
+  min-width: 0 !important;
+  width: 100% !important;
+}
+.stadium-layout-rich .stand-design-card .stand-option-main.stand-editor-head {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 10px !important;
+}
+.stadium-layout-rich .stand-design-card .stand-editor-preview {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 8px !important;
+  padding: 10px !important;
+  min-width: 0 !important;
+  text-align: left !important;
+}
+.stadium-layout-rich .stand-design-card .stand-editor-preview > .stand-render-thumb {
+  flex: none !important;
+  width: 100% !important;
+  height: 78px !important;
+}
+.stadium-layout-rich .stand-design-card .stand-editor-identity {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  gap: 4px !important;
+}
+.stadium-layout-rich .stand-design-card .stand-editor-identity :is(strong,small,em,span) {
+  white-space: normal !important;
+  word-break: normal !important;
+  overflow-wrap: anywhere !important;
+  line-height: 1.4 !important;
+}
+.stadium-layout-rich .stand-design-card .stand-editor-identity strong { font-size: 16px !important; }
+.stadium-layout-rich .stand-design-card .stand-editor-identity small { font-size: 13px !important; }
+@container stand-editor-card (min-width: 310px) {
+  .stadium-layout-rich .stand-design-card .stand-editor-preview { flex-direction: row !important; align-items: center !important; }
+  .stadium-layout-rich .stand-design-card .stand-editor-preview > .stand-render-thumb { width: 104px !important; flex: 0 0 104px !important; }
+  .stadium-layout-rich .stand-design-card .stand-editor-identity { width: auto !important; }
+}
+.stadium-layout-rich .stand-design-card .stand-editor-actions { width: 100% !important; }
+.stadium-layout-rich .stand-tier-stepper { display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 8px !important; }
+.stadium-layout-rich .stand-tier-stepper button { flex: 0 0 auto !important; width: auto !important; }
+.stadium-layout-rich .stand-editor-buttons { display: grid !important; grid-template-columns: repeat(2,minmax(0,1fr)) !important; gap: 8px !important; }
+.stadium-layout-rich .stand-editor-buttons button { min-height: 40px !important; font-size: 13px !important; }
+@media (max-width: 760px) {
+  .stadium-layout-rich .stand-design-card .stand-editor-buttons button { min-height: 44px !important; }
+}
+
+.world-club-profile[data-detail-tab="overview"] .world-club-detail-grid > .world-club-detail-card:first-child { display: block !important; }
+.world-club-profile[data-detail-tab="overview"] .world-club-detail-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); }

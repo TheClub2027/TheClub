@@ -152,9 +152,9 @@ export function staffStartIndexForClub(clubId: string) {
 
 export type StaffSearchRole = StaffRole | "All roles";
 export type StaffSearchStatus = "Available" | "At a club" | "All";
-export function searchWorldStaff(query: string, role: StaffSearchRole, status: StaffSearchStatus, offset: number, limit: number, careerOverrides: Record<string, string | null> = {}) {
+export function searchWorldStaff(query: string, role: StaffSearchRole, status: StaffSearchStatus, offset: number, limit: number, careerOverrides: Record<string, string | null> = {}, additionalStaff: StaffMember[] = []) {
   const term = query.trim().toLowerCase();
-  const filtered = WORLD_STAFF.filter((person) => {
+  const filtered = [...WORLD_STAFF, ...additionalStaff].filter((person) => {
     const clubId = Object.prototype.hasOwnProperty.call(careerOverrides, person.id) ? careerOverrides[person.id] : person.clubId;
     if (role !== "All roles" && person.role !== role) return false;
     if (status === "Available" && clubId !== null) return false;

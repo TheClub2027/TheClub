@@ -1,0 +1,63 @@
+/* The card measures its own available space, including inside the side panel. */
+.stadium-layout-rich .ground-stand-card {
+  container: ground-stand / inline-size;
+  display: block !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  padding: 12px !important;
+  box-sizing: border-box;
+}
+.stadium-layout-rich .ground-stand-card .stand-editor-preview {
+  display: grid !important;
+  grid-template-columns: 86px minmax(0, 1fr) !important;
+  align-items: center !important;
+  gap: 12px !important;
+  width: 100% !important;
+  padding: 8px !important;
+  text-align: left !important;
+}
+.stadium-layout-rich .ground-stand-card .stand-editor-preview > .stand-render-thumb {
+  width: 100% !important;
+  height: 64px !important;
+  min-width: 0 !important;
+}
+.stadium-layout-rich .ground-stand-card .stand-editor-identity {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 3px !important;
+  min-width: 0 !important;
+  width: auto !important;
+}
+.stadium-layout-rich .ground-stand-card .stand-editor-identity :is(strong, small, .eyebrow) {
+  display: block !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  word-break: normal !important;
+  line-height: 1.4 !important;
+}
+.stadium-layout-rich .ground-stand-card .stand-editor-identity strong { color: #f1f5f8 !important; font-size: 16px !important; }
+.stadium-layout-rich .ground-stand-card .stand-editor-identity small { color: #b8cbd8 !important; font-size: 12px !important; }
+.stadium-layout-rich .ground-stand-card:not(.stand-selected) .stand-editor-identity small { display: block !important; }
+@container ground-stand (max-width: 245px) {
+  .stadium-layout-rich .ground-stand-card .stand-editor-preview { grid-template-columns: minmax(0, 1fr) !important; gap: 8px !important; }
+  .stadium-layout-rich .ground-stand-card .stand-editor-preview > .stand-render-thumb { height: 74px !important; }
+}
+.desk-analyst-preview { display: grid; gap: 10px; padding: 14px; min-width: 0; border: 1px solid #40586a; border-radius: 9px; background: #152737; color: #e8f0f6; }
+.desk-analyst-preview header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.desk-analyst-preview h3, .desk-analyst-preview p { margin: 0; }
+.desk-analyst-preview svg:not(.lucide) { width: 100%; max-height: 260px; border-radius: 6px; }
+.desk-analyst-preview p { color: #b9cbd8; font-size: 12px; line-height: 1.5; }
+.desk-analyst-open { background: #233a4e; color: #e9f1f6; border: 1px solid #536e83; border-radius: 6px; padding: 7px 10px; cursor: pointer; }
+.tactics-squad-rail .selection-slot > button:not(.selection-touch-handle),
+.tactics-squad-rail .selection-pool-row > button:not(.selection-touch-handle),
+.tactics-squad-rail .selection-bench-slot .selection-pool-row > button:not(.selection-touch-handle),
+.tactics-squad-rail .selection-replacement-list > button {
+  background: #203447 !important;
+  color: #f1f5f8 !important;
+  border-color: #506b81 !important;
+}
+.tactics-squad-rail .selection-slot > button :is(span,b,svg),
+.tactics-squad-rail .selection-pool-row > button :is(span,small,b,svg),
+.tactics-squad-rail .selection-replacement-list > button :is(span,b,small) { color: #e1edf5 !important; }
+.tactics-squad-rail .selection-slot > button[aria-expanded="true"],
+.tactics-squad-rail .selection-replacement-list > button:hover { background: #304b61 !important; }

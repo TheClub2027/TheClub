@@ -6,6 +6,38 @@ export const LIVE_SIMULATION_STEP_SECONDS = 1 / 20;
 // 15 real seconds, giving each pass, run and restart time to read clearly.
 export const LIVE_MATCH_SEQUENCE_SECONDS = 15;
 export const LIVE_MATCH_ACTION_SECONDS = LIVE_MATCH_SEQUENCE_SECONDS - 0.6;
+const playbackSchedules = new WeakMap<readonly object[], { weights: number[]; total: number }>();
+
+/** Allocate more screen time to longer deliveries and set pieces. The same
+ * schedule drives each camera, including when playback is paused or sped up. */
+export function getLivePlaybackAction<T extends { type: string; x: number; y: number; targetX: number; targetY: number }>(actions: readonly T[], progress: number) {
+  if (!actions.length) return { action: undefined, index: -1, progress: 0 };
+  let schedule = playbackSchedules.get(actions);
+  if (!schedule) {
+  const weights = actions.map(action => {
+    const distance = Math.hypot((action.targetX - action.x) * 1.05, (action.targetY - action.y) * 1.0625);
+    const setup = action.type === "corner" || action.type === "free-kick" ? 1.8
+      : action.type === "kickoff" || action.type === "goal-kick" || action.type === "throw-in" ? 1.4
+      : action.type === "shot" ? 1.3 : action.type === "carry" ? 1.15 : 1;
+    return setup + Math.min(1.8, distance / 24);
+  });
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  schedule = { weights, total };
+  playbackSchedules.set(actions, schedule);
+  }
+  const { weights, total } = schedule;
+  const elapsed = clamp(progress, 0, 1) * total;
+  let start = 0;
+  for (let index = 0; index < actions.length; index++) {
+    const end = start + weights[index];
+    if (elapsed < end || index === actions.length - 1) {
+      return { action: actions[index], index, progress: clamp((elapsed - start) / weights[index], 0, 1) };
+    }
+    start = end;
+  }
+  return { action: actions[actions.length - 1], index: actions.length - 1, progress: 1 };
+}
+
 export type LiveSimulationPlaybackClock = { actionSignature: string; elapsed: number; remainder: number };
 
 /** Scale a render-frame delta only while the match or a replay is running. */
@@ -159,7 +191,11 @@ function assignPressingRoles(
     let maximumRange = 0;
     let favorFrontPlayers = false;
 
-    if (losingTeamTransition) {
+    const targetedPress = defenders.some(player => player.pressTargetIds?.includes(action.playerId));
+    if (targetedPress && Math.hypot(state.ball.x - source.x, state.ball.z - source.z) < 12) {
+      pressers = 2;
+      maximumRange = 32;
+    } else if (losingTeamTransition) {
       if (transition === "Counter-press") {
         pressers = 3;
         maximumRange = 52;
@@ -263,7 +299,13 @@ export function stepLiveSimulation(
     const target = action
       ? getBroadcastPlayerMotion({ ...player, ...(pressingRoles.has(player.id) ? { pressingRole: pressingRoles.get(player.id) } : {}) }, action, progress, settle, player.clubId === transitionAttackClubId && transitionActive ? "attacking" : player.clubId === transitionLosingClubId && transitionActive ? "defending" : null)
       : { x: player.baseX, z: player.baseZ };
-    movementTargets.set(player.id, target);
+    const marked = player.markPlayerId ? state.players[player.markPlayerId] : undefined;
+    const marking = marked && marked.clubId !== player.clubId && action && !isRestart && !isKickoff;
+    const goalSide = player.attacksRight ? -1 : 1;
+    movementTargets.set(player.id, marking ? {
+      x: clamp(target.x * 0.28 + (marked.x + goalSide * 2) * 0.72, -PLAYER_PITCH_LIMIT_X, PLAYER_PITCH_LIMIT_X),
+      z: clamp(target.z * 0.28 + marked.z * 0.72 + (player.forceFoot === "Left" ? goalSide * 1.2 : player.forceFoot === "Right" ? -goalSide * 1.2 : 0), -PLAYER_PITCH_LIMIT_Z, PLAYER_PITCH_LIMIT_Z),
+    } : target);
   }
   // Defenders move as a unit when the opponent has the ball. Independent
   // ball-chasing targets made full-backs and centre-backs split into uneven
@@ -295,7 +337,7 @@ export function stepLiveSimulation(
     const lineOffset = pressingRoles.get(player.id) === "primary" ? clamp(target.x - (lineX ?? target.x), -1.5, 1.5) : 0;
     const isInterceptionTarget = action?.type === "pass" && action.targetPlayerId === player.id && player.clubId !== action.clubId;
     const isNamedTackleTarget = action?.type === "carry" && action.targetPlayerId === player.id && player.clubId !== action.clubId;
-    const movementTarget = lineX === undefined || isInterceptionTarget || isNamedTackleTarget ? target : { ...target, x: lineX + lineOffset };
+    const movementTarget = lineX === undefined || isInterceptionTarget || isNamedTackleTarget || player.markPlayerId ? target : { ...target, x: lineX + lineOffset };
     const desired = cappedVelocity(movementTarget.x - current.x, movementTarget.z - current.z, 3.6, playerTopSpeed(player, current.energy));
     const acceleration = 20 * dt * (0.82 + clamp(current.energy, 0, 100) / 555);
     const vx = approachVelocity(current.vx, desired.x, acceleration);

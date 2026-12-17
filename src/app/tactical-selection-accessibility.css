@@ -1,0 +1,53 @@
+.tactics-screen .tactics-squad-rail .selection-slot > button:first-child,
+.tactics-screen .tactics-squad-rail .selection-bench-slot .selection-pool-row > button:first-child {
+  background: #192a3a !important;
+  color: #f4f7fa !important;
+  border: 1px solid #476079 !important;
+  min-height: 38px;
+}
+.tactics-screen .tactics-squad-rail :is(.selection-slot, .selection-bench-slot) button[aria-expanded="true"] {
+  background: #293e52 !important;
+  border-color: #e4bc59 !important;
+}
+.tactics-screen .tactics-squad-rail .selection-replacement-list {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  min-width: 0;
+  color: #e8eff5;
+  background: #101e2a;
+}
+.tactics-screen .replacement-search { display: grid; gap: 4px; font-size: 12px; }
+.tactics-screen .replacement-search input {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid #496178;
+  border-radius: 5px;
+  color: #f4f7fa;
+  background: #142331;
+}
+.tactics-screen .replacement-results {
+  display: grid;
+  gap: 4px;
+  max-height: 250px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.tactics-screen .replacement-results > button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  background: #192a3a !important;
+  color: #f4f7fa !important;
+  border: 1px solid #40576c;
+  padding: 7px;
+  border-radius: 5px;
+}
+.tactics-screen .replacement-results > button :is(span, small, b) { color: #e8eff5 !important; }
+.tactics-screen .replacement-results > button span { min-width: 0; overflow-wrap: anywhere; }
+.tactics-screen .replacement-results > button small { display: block; font-size: 11px; }
+.tactics-screen .replacement-results > button b { flex-shrink: 0; font-size: 10px; }
+.tactics-screen .replacement-results > button:focus-visible { outline: 2px solid #efc65c; }
