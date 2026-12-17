@@ -6,6 +6,8 @@ import type { Career, Club, Player, PlayerAttributeKey, Position } from "@/lib/g
 import { editPlayerAttribute, formatMoney, getClubFinancialForecast, getClubSackingPoint, getReadableClubLabel } from "@/lib/game";
 import type { GameSettings } from "@/lib/game-settings";
 import { CURRENCIES } from "@/lib/game-settings";
+import { applyDatabasePack, createDatabasePack, parseDatabasePack } from "@/lib/database-packs";
+import "./database-packs.css";
 
 type EditorTab = "Clubs" | "Players" | "Finances";
 const EDITOR_PLAYER_ATTRIBUTES: { key: PlayerAttributeKey; label: string }[] = [
@@ -53,6 +55,11 @@ export function DatabaseEditor({ career, setCareer, onBack }: {
   const [clubId, setClubId] = useState(career.clubId);
   const [playerQuery, setPlayerQuery] = useState("");
   const [selectedPlayerId, setSelectedPlayerId] = useState(career.players[0]?.id ?? "");
+  const [packName, setPackName] = useState("Club database pack");
+  const [packCreator, setPackCreator] = useState(career.manager);
+  const [packDescription, setPackDescription] = useState("");
+  const [packNotice, setPackNotice] = useState("");
+  const [pendingPack, setPendingPack] = useState<ReturnType<typeof parseDatabasePack> | null>(null);
   const club = career.clubs.find((item) => item.id === clubId) ?? career.clubs[0];
   const filteredPlayers = useMemo(() => career.players.filter((player) => !playerQuery.trim() || `${player.name} ${player.nationality ?? ""} ${player.clubId ?? ""}`.toLowerCase().includes(playerQuery.trim().toLowerCase())).slice(0, 200), [career.players, playerQuery]);
   const player = career.players.find((item) => item.id === selectedPlayerId) ?? filteredPlayers[0];
@@ -80,10 +87,52 @@ export function DatabaseEditor({ career, setCareer, onBack }: {
     anchor.click();
     URL.revokeObjectURL(url);
   };
+  const exportPack = (allClubs: boolean) => {
+    try {
+      const pack = createDatabasePack(career, allClubs ? career.clubs.map(c => c.id) : [club.id],
+        { name: packName.trim() || "Club database pack", creator: packCreator.trim() || "Unknown", description: packDescription.trim() });
+      const url = URL.createObjectURL(new Blob([JSON.stringify(pack)], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "the-club-" + pack.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".json";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setPackNotice("Pack exported.");
+    } catch (error) { setPackNotice(String(error)); }
+  };
 
   return <section className="game-tools-page">
     <header className="game-tools-heading"><span className="game-tools-icon"><Database size={20} /></span><div><p className="eyebrow">CAREER DATABASE</p><h1>Editor</h1><p>Edit club identities, player records and starting finances. Changes save with this career.</p></div><div className="game-tools-actions"><button className="button button-secondary" onClick={exportCareer}><Download size={15} /> Export database</button><button className="button button-secondary" onClick={onBack}><ArrowLeft size={15} /> Back</button></div></header>
     <div className="editor-toolbar"><div className="filter-tabs">{(["Clubs", "Players", "Finances"] as EditorTab[]).map((entry) => <button key={entry} className={tab === entry ? "selected" : ""} onClick={() => setTab(entry)}>{entry}</button>)}</div><span>{career.clubs.length} clubs · {career.players.length.toLocaleString("en-GB")} player records</span></div>
+    <section className="panel database-pack-panel">
+      <h2>Community Database Packs</h2>
+      <p>Export club and player edits or import a compatible pack into this career. Imports update matching records and can add namespaced custom players.</p>
+      <div className="editor-form-grid">
+        <label>Pack name<input maxLength={100} value={packName} onChange={e => setPackName(e.target.value)} /></label>
+        <label>Creator<input maxLength={100} value={packCreator} onChange={e => setPackCreator(e.target.value)} /></label>
+        <label className="editor-wide">Description<textarea maxLength={2000} value={packDescription} onChange={e => setPackDescription(e.target.value)} /></label>
+      </div>
+      <div className="game-tools-actions">
+        <button className="button button-secondary" onClick={() => exportPack(false)}>Export selected club</button>
+        <button className="button button-secondary" onClick={() => exportPack(true)}>Export all clubs</button>
+        <label className="button button-secondary">Import pack<input type="file" accept=".json,application/json" className="pack-file-input" onChange={async e => {
+          const file = e.target.files?.[0]; e.target.value = "";
+          if (!file) return;
+          try {
+            if (file.size > 100_000_000) throw new Error("Pack exceeds the 100 MB limit.");
+            const pack = parseDatabasePack(JSON.parse(await file.text()));
+            setPendingPack(pack); setPackNotice("");
+          } catch (error) { setPendingPack(null); setPackNotice(error instanceof Error ? error.message : "Unable to read pack."); }
+        }} /></label>
+      </div>
+      {pendingPack && <div className="inline-notice"><span>{pendingPack.name} · {pendingPack.creator} · {pendingPack.clubs.length} clubs · {pendingPack.players.length} players. {pendingPack.description}</span>
+        <button className="button button-primary" onClick={() => {
+          const result = applyDatabasePack(career, pendingPack);
+          setCareer(result.career); setPendingPack(null);
+          setPackNotice("Imported " + result.appliedClubs + " clubs and " + result.appliedPlayers + " players. " + result.skipped + " unmatched records skipped.");
+        }}>Apply to career</button><button className="button button-secondary" onClick={() => setPendingPack(null)}>Cancel</button></div>}
+      {packNotice && <p role="status">{packNotice}</p>}
+    </section>
     {tab !== "Players" && <div className="editor-club-select"><label>Selected club<select value={club.id} onChange={(event) => setClubId(event.target.value)}>{career.clubs.map((item) => <option value={item.id} key={item.id}>{getReadableClubLabel(career, item.id, item.name)} · {item.country}</option>)}</select></label><strong>{club.leagueId}</strong></div>}
     {tab === "Clubs" && <div className="editor-form-grid">
       <label>Club name<input value={club.name} maxLength={60} onChange={(event) => updateClub({ name: event.target.value, shortName: event.target.value.slice(0, 3).toUpperCase() })} /></label>

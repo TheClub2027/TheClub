@@ -1,0 +1,41 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import type { Career } from "./game";
+import { applyDatabasePack, createDatabasePack, parseDatabasePack } from "./database-packs";
+
+const career = {
+  clubs: [{ id: "A", name: "Amber Town", shortName: "AMB", city: "Amber", country: "England", region: "North",
+    colors: ["#123456", "#abcdef"], reputation: 50, targetPosition: 12, balance: 900 }],
+  players: [{ id: "P", name: "Alex Reed", age: 22, position: "GK", overall: 60, potential: 75, wage: 500, contractYears: 2, clubId: "A" }],
+} as unknown as Career;
+
+test("database packs round-trip editable records without replacing career state", () => {
+  const pack = createDatabasePack(career, ["A"], { name: "Local", creator: "Manager", description: "Test" });
+  pack.clubs[0].name = "Amber City";
+  pack.players[0].overall = 65;
+  const result = applyDatabasePack(career, JSON.parse(JSON.stringify(pack)));
+  assert.equal(result.appliedClubs, 1);
+  assert.equal(result.appliedPlayers, 1);
+  assert.equal(result.career.clubs[0].name, "Amber City");
+  assert.equal(result.career.clubs[0].balance, 900);
+  assert.equal(result.career.players[0].clubId, "A");
+  assert.equal(career.clubs[0].name, "Amber Town");
+});
+
+test("packs reject incompatible and malformed data and skip unknown identities", () => {
+  const pack = createDatabasePack(career, ["A"], { name: "Local", creator: "Manager", description: "" });
+  assert.throws(() => parseDatabasePack({ ...pack, version: 2 }), /unsupported/);
+  assert.throws(() => parseDatabasePack({ ...pack, players: [{ ...pack.players[0], overall: 100 }] }), /Invalid/);
+  assert.throws(() => parseDatabasePack({ ...pack, clubs: [...pack.clubs, ...pack.clubs] }), /Duplicate/);
+  const result = applyDatabasePack(career, { ...pack, clubs: [{ ...pack.clubs[0], id: "unknown" }] });
+  assert.equal(result.skipped, 1);
+});
+
+test("namespaced custom players can be added to an existing club", () => {
+  const pack = createDatabasePack(career, ["A"], { name: "Local", creator: "Manager", description: "" });
+  pack.players.push({ ...pack.players[0], id: "pack-local-2", name: "Jamie Park", clubId: "A" });
+  const result = applyDatabasePack(career, pack);
+  assert.equal(result.appliedPlayers, 2);
+  assert.equal(result.career.players.find(p => p.id === "pack-local-2")?.clubId, "A");
+  assert.equal(career.players.length, 1);
+});

@@ -864,3 +864,17 @@ Career reports now retain full English league home/draw/away totals, goals, tact
 - A seeded top-flight diagnostic exposed rapid dismissals caused by repeatedly accumulating table-position expectations.
 - Managed and AI board pressure now incorporate context gradually and recover with improved results. The short-fuse editor override remains effective.
 - Focused pressure and dismissal regressions and TypeScript passed. The 100-career and 30-season calendar runs have restarted against this version. Earlier results are historical comparisons and do not certify this revision.
+
+### Latest Review Deployment
+
+- Commit 45a586e3e62e19043c6a27ba5d4e9b8f35d48b87
+- Preview https://the-club-5c90r6kld-the-club5.vercel.app
+- Hosting status READY. Production build and focused board-pressure regressions passed.
+- The two long-running acceptance checks use the revised pressure model. Results are checkpointed locally and are not yet complete.
+
+### Community Database Packs
+
+- The editor exports versioned JSON packs for a selected club or all career clubs, with creator and description metadata.
+- Imports validate records, preview the pack and require explicit application. Matching identities retain career history and financial state. Namespaced custom player IDs can be added to existing clubs.
+- Focused round-trip, invalid-data and custom-player tests passed. A generated-world export validated 164 clubs and 12,818 players.
+- Pack hosting, download counts, reporting and custom competition creation remain outstanding.
