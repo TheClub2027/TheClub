@@ -30,8 +30,8 @@ export type BackgroundNationalCupFinal = {
 export type BackgroundLeagueTableArchive = {
   leagueId: string;
   rows: Array<[string, number, number, number, number, number]>;
-  /** Round, home and away table indexes, home and away goals. */
-  results?: Array<[number, number, number, number, number]>;
+  /** Round, home and away table indexes, goals and optional recorded attendance. */
+  results?: Array<[number, number, number, number, number, number?]>;
 };
 
 /** Compact per-country season result retained with a career save. */
@@ -98,6 +98,15 @@ function matchGoals(home: WorldClubSeed, away: WorldClubSeed, leagueId: string, 
   const { home: homeLambda, away: awayLambda } = getBackgroundMatchExpectations(home, away, homeTier, awayTier, strengths);
   const random = randomFrom(hash(`${season}:${leagueId}:${round}:${leg}:${home.short}:${away.short}`));
   return [sampleMatchPoisson(homeLambda, random), sampleMatchPoisson(awayLambda, random)] as const;
+}
+
+/** Attendance follows the home ground's capacity, local rivalry and season demand. */
+export function backgroundMatchAttendance(home: WorldClubSeed, away: WorldClubSeed, leagueId: string, tier: number, season: number, round: number) {
+  const rivalry = home.region === away.region ? 0.10 : 0;
+  const lateSeason = round >= 25 ? 0.035 : 0;
+  const variation = (hash(`${leagueId}:${season}:${round}:${home.short}:${away.short}:attendance`) % 1501) / 10000 - 0.075;
+  const fill = Math.max(0.30, Math.min(0.99, 0.43 + home.reputation / 300 - (tier - 1) * 0.055 + rivalry + lateSeason + variation));
+  return Math.max(0, Math.min(home.capacity, Math.round(home.capacity * fill)));
 }
 
 function shootoutWinner(home: WorldClubSeed, away: WorldClubSeed, season: number, country: string, round: number) {
@@ -205,7 +214,7 @@ function makeTable(seeds: WorldClubSeed[], leagueId: string, tier: number, seaso
     goalsAgainst: 0,
     points: 0,
   } satisfies BackgroundLeagueTableRow]));
-  const matches: Array<[number, string, string, number, number]> = [];
+  const matches: Array<[number, string, string, number, number, number]> = [];
   const roundStrengths = (round: number) => new Map(clubs.map(club => [club.short, getBackgroundLeagueLineup(market, club.short, leagueId, round, true, true).strength]));
   if (clubs.length < 2) return { table: [] as BackgroundLeagueTableRow[], results: [] as NonNullable<BackgroundLeagueTableArchive["results"]> };
 
@@ -225,10 +234,10 @@ function makeTable(seeds: WorldClubSeed[], leagueId: string, tier: number, seaso
       const awayRow = standings.get(away.short)!;
       const [homeGoals, awayGoals] = matchGoals(home, away, leagueId, tier, tier, season, round, 1, homeStrengths);
       addResult(homeRow, awayRow, homeGoals, awayGoals);
-      matches.push([round, home.short, away.short, homeGoals, awayGoals]);
+      matches.push([round, home.short, away.short, homeGoals, awayGoals, backgroundMatchAttendance(home, away, leagueId, tier, season, round)]);
       const [returnHomeGoals, returnAwayGoals] = matchGoals(away, home, leagueId, tier, tier, season, round, 2, awayStrengths);
       addResult(awayRow, homeRow, returnHomeGoals, returnAwayGoals);
-      matches.push([round + rounds, away.short, home.short, returnHomeGoals, returnAwayGoals]);
+      matches.push([round + rounds, away.short, home.short, returnHomeGoals, returnAwayGoals, backgroundMatchAttendance(away, home, leagueId, tier, season, round + rounds)]);
     }
     rotation.splice(1, 0, rotation.pop()!);
   }
@@ -238,7 +247,7 @@ function makeTable(seeds: WorldClubSeed[], leagueId: string, tier: number, seaso
     || second.goalsFor - first.goalsFor
     || first.clubName.localeCompare(second.clubName));
   const indexes = new Map(table.map((row, index) => [row.clubId, index]));
-  const results: NonNullable<BackgroundLeagueTableArchive["results"]> = matches.map(([round, home, away, hg, ag]) => [round, indexes.get(home)!, indexes.get(away)!, hg, ag]);
+  const results: NonNullable<BackgroundLeagueTableArchive["results"]> = matches.map(([round, home, away, hg, ag, attendance]) => [round, indexes.get(home)!, indexes.get(away)!, hg, ag, attendance]);
   results.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   return { table, results };
 }

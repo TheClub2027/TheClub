@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { simulateWorldCountrySeason } from "./world-season-simulation";
+import { backgroundMatchAttendance, simulateWorldCountrySeason } from "./world-season-simulation";
+import { WORLD_CLUB_SEEDS } from "./world-leagues";
 import { expandWorldLeagueArchive, validateWorldLeagueResults } from "./world-league-archive";
 
 test("background league scorelines reconcile with both final tables", () => {
@@ -14,6 +15,13 @@ test("background league scorelines reconcile with both final tables", () => {
     assert.equal(archive.results?.length, results.length);
     assert.equal(archive.records.champion?.clubId, table.rows[0][0]);
     assert.ok(archive.records.biggestVictory);
+    assert.ok(archive.records.highestAttendance);
+    assert.ok(archive.records.lowestAttendance);
+    assert.ok(archive.records.averageAttendance! > 0);
+    assert.ok(results.every(result => Number.isInteger(result[5]) && result[5]! > 0));
+    const invalidAttendance = structuredClone(table);
+    invalidAttendance.results![0][5] = -1;
+    assert.equal(validateWorldLeagueResults(invalidAttendance), undefined);
     const damaged = structuredClone(table);
     damaged.results![0][3] += 1;
     assert.equal(validateWorldLeagueResults(damaged), undefined, "corrupt results cannot appear as historical facts");
@@ -22,6 +30,15 @@ test("background league scorelines reconcile with both final tables", () => {
     assert.equal(validateWorldLeagueResults(duplicate), undefined);
     assert.equal(validateWorldLeagueResults({ ...table, results: undefined }), undefined, "legacy tables do not invent scores");
   }
+});
+
+test("background attendance respects ground capacity and is deterministic", () => {
+  const home = WORLD_CLUB_SEEDS.find(club => club.country === "Japan")!;
+  const away = WORLD_CLUB_SEEDS.find(club => club.country === "Japan" && club.short !== home.short)!;
+  const attendance = backgroundMatchAttendance(home, away, "test", 1, 3, 12);
+  assert.equal(attendance, backgroundMatchAttendance(home, away, "test", 1, 3, 12));
+  assert.ok(attendance > 0 && attendance <= home.capacity);
+  assert.ok(backgroundMatchAttendance(home, away, "test", 2, 3, 12) <= attendance);
 });
 
 test("a damaged goals-against total cannot validate against a scoreline ledger", () => {

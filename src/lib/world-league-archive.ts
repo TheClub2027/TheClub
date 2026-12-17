@@ -9,8 +9,9 @@ export function validateWorldLeagueResults(archive: BackgroundLeagueTableArchive
   const pairs = new Set<string>();
   const rounds = new Set<string>();
   for (const result of results) {
-    if (!Array.isArray(result) || result.length !== 5 || !result.every(Number.isInteger)) return undefined;
+    if (!Array.isArray(result) || (result.length !== 5 && result.length !== 6) || !result.every(Number.isInteger)) return undefined;
     const [round, home, away, hg, ag] = result;
+    if (result.length === 6 && (result[5] === undefined || result[5] < 0 || result[5] > 500_000)) return undefined;
     if (round < 1 || round > 2 * (rows.length - 1 + rows.length % 2) || home < 0 || away < 0
       || home >= rows.length || away >= rows.length || home === away || hg < 0 || ag < 0 || hg > 20 || ag > 20) return undefined;
     const pair = `${home}:${away}`;
