@@ -46,3 +46,12 @@
   .start-screen-landing::before { inset-block-start: 52px !important; height: 710px !important; background-image: linear-gradient(180deg,rgba(5,11,19,.2) 0%,rgba(5,11,19,.48) 38%,#07111e 100%),url('/kits/kit-stadium-background-v2.webp') !important; background-position: center,center 52% !important; }
   .start-screen-landing .start-layout { min-height: 0; }
 }
+
+.start-screen-landing .start-copy .landing-device-banner { position: relative; display: flex; align-items: center; gap: 12px; padding: 14px; margin: 18px 0; border: 1px solid #496175; border-radius: 12px; background: rgba(11, 27, 40, .88); max-width: 560px; }
+.start-screen-landing .landing-device-banner > svg { flex-shrink: 0; color: #f2ca62; }
+.start-screen-landing .landing-device-banner > div { flex: 1; min-width: 0; }
+.start-screen-landing .landing-device-banner strong, .start-screen-landing .landing-device-banner span { display: block; }
+.start-screen-landing .landing-device-banner strong { color: #f4e5b1; font-size: 16px; }
+.start-screen-landing .landing-device-banner span { color: #d0dce6; font-size: 13px; line-height: 1.5; }
+.start-screen-landing .landing-device-banner button { flex-shrink: 0; color: #151b22; }
+@media (max-width: 600px) { .start-screen-landing .start-copy .landing-device-banner { flex-wrap: wrap; } .start-screen-landing .landing-device-banner button { margin-left: 34px; } }

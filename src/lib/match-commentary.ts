@@ -38,3 +38,8 @@ export function getCommentaryScores(events: readonly MatchEvent[], homeId: strin
   }
   return scores;
 }
+
+/** The latest recorded incident, including restarts, drives the broadcast headline. */
+export function getLatestCommentaryEvent(events: readonly MatchEvent[]) {
+  return [...events].reverse().find(event => !["pass", "carry"].includes(event.type)) ?? events.at(-1);
+}

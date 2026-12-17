@@ -4,7 +4,7 @@ import { useState } from "react";
 import MatchHeatPitch from "./match-heat-pitch";
 import { Activity, BarChart3, Flag, Radio, Star, Trophy } from "lucide-react";
 import type { MatchEvent, MatchStats } from "@/lib/game";
-import { buildMatchCommentary, getCommentaryScores } from "@/lib/match-commentary";
+import { buildMatchCommentary, getCommentaryScores, getLatestCommentaryEvent } from "@/lib/match-commentary";
 import { getAnalystSummary, getMatchTerritoryCells, getPassingNetwork, getPlayerContributions, getShotBreakdown, getPressingAnalysis, getShapeAnalysis } from "@/lib/match-analysis";
 
 const labels: Record<MatchEvent["type"], string> = {
@@ -25,7 +25,7 @@ export function MatchDeskCommentary({ events, minute, homeId, awayId, teamName, 
   const scores = getCommentaryScores(events, homeId, awayId);
   const visible = [...events].reverse().filter((event) => filter === "All"
     || (filter === "Goals" ? event.type === "goal" : !["pass", "carry"].includes(event.type)));
-  const featured = [...events].reverse().find(event => !["pass", "carry"].includes(event.type)) ?? visible[0];
+  const featured = getLatestCommentaryEvent(events);
   return <section className="desk-commentary" aria-label="Live match commentary">
     <header className="desk-section-head"><div><span className="desk-kicker"><Radio size={13} /> Match transcript</span><h3>Live Commentary</h3></div>
       <div className="desk-filter" aria-label="Commentary filter">{(["All", "Key events", "Goals"] as const).map((item) =>

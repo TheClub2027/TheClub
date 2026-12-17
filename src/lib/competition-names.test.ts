@@ -30,3 +30,18 @@ test("international seasons schedule continental and world knockout cups", () =>
     assert.ok(advanced.internationalFixtures!.some(f => f.competition === cup[0].competition && f.competitionStage === "Semi-final" || season === 4 && f.competitionStage === "Quarter-final"));
   }
 });
+
+test("generic and international competition labels have stable public branding", () => {
+  for (const [original, expected] of [
+    ["Premier Division", "The Club Premier Division"],
+    ["Second Division", "The Club Second Division"],
+    ["Spain Second Division", "The Club Spain Second Division"],
+    ["Regional Division One", "The Club Regional Division One"],
+    ["Northern Counties Division", "The Club Northern Counties Division"],
+    ["Portugal National Cup", "The Club Portugal Challenge Cup"],
+    ["National Play-offs", "The Club National Play-offs"],
+  ]) {
+    assert.equal(competitionDisplayName(original), expected);
+    assert.equal(competitionDisplayName(expected), expected);
+  }
+});

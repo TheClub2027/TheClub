@@ -58,12 +58,14 @@ export function competitionDisplayName(name: string) {
   const mapped = competitionNames[name];
   if (mapped) return mapped;
   if (name.startsWith("The Club ")) return name;
+  const generic: Record<string, string> = { "Premier Division": "The Club Premier Division", "Second Division": "The Club Second Division", "Third Division": "The Club Third Division", "National Division": "The Club National Division", "National Championship": "The Club National Championship" };
+  if (generic[name]) return generic[name];
   const division = name.match(/^(.+) (Premier Division|Second Division|Third Division|National Division|National Championship)$/i);
   if (division) return `The Club ${division[1]} ${division[2]}`;
   if (/^(.+) (Play-offs|Playoffs)$/i.test(name)) return `The Club ${name.replace(/ (Play-offs|Playoffs)$/i, "")} Play-offs`;
   const national = name.match(/^(.+) National Cup$/);
   if (national) return `The Club ${national[1]} Challenge Cup`;
-  return name;
+  return /(?:cup|trophy|shield|championship|league|division|play-offs|playoffs)$/i.test(name) ? `The Club ${name}` : name;
 }
 
 /** Public branding leaves league IDs and scheduling rules unchanged. */

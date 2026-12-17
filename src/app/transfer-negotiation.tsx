@@ -17,6 +17,7 @@ export default function TransferNegotiation({ career, playerId, initialMode = "t
   const mode = initialMode;
   const preContract = mode === "pre-contract";
   const attached = Boolean(player?.clubId && player.contractYears > 0);
+  const expired = Boolean(player && player.contractYears <= 0);
   const interest = getRecruitmentInterest(career, playerId)?.transfer;
   const demand = getTransferDemand(career, playerId, preContract ? "pre-contract" : "transfer");
   const club = getClub(career);
@@ -120,15 +121,15 @@ export default function TransferNegotiation({ career, playerId, initialMode = "t
     <section ref={dialogRef} className="contract-modal transfer-modal" role="dialog" aria-modal="true" aria-labelledby="transfer-modal-title" aria-describedby={demand ? "transfer-demand-copy" : undefined} tabIndex={-1}>
       <header className="contract-modal-heading">
         <PlayerPortrait id={player.id} name={player.name} age={player.age} />
-        <div><p className="eyebrow">{preContract ? "CONTRACT DESK · PRE-CONTRACT" : `TRANSFER DESK · ${player.clubId ? "CLUB + REPRESENTATIVE" : "FREE AGENT"}`}</p><h2 id="transfer-modal-title">Negotiate with {player.name}</h2><span>{player.position} · {player.age} · {scouted ? `${player.overall} OVR · ${player.potential} POT` : knownOverall ? `${knownOverall} OVR · potential unknown` : "Ability report not available"} · {preContract ? player.contractYears <= 0 ? "Contract expired" : "Joins when current deal expires" : player.clubId ? demand?.sellerClubName : "Available without a transfer fee"}</span></div>
+        <div><p className="eyebrow">{preContract ? expired ? "CONTRACT DESK · FREE AGENT" : "CONTRACT DESK · PRE-CONTRACT" : `TRANSFER DESK · ${attached ? "CLUB + REPRESENTATIVE" : "FREE AGENT"}`}</p><h2 id="transfer-modal-title">Negotiate with {player.name}</h2><span>{player.position} · {player.age} · {scouted ? `${player.overall} OVR · ${player.potential} POT` : knownOverall ? `${knownOverall} OVR · potential unknown` : "Ability report not available"} · {preContract ? player.contractYears <= 0 ? "Contract expired" : "Joins when current deal expires" : attached ? demand?.sellerClubName : "Available without a transfer fee"}</span></div>
         <button type="button" className="contract-modal-close" onClick={onClose} aria-label="Close transfer negotiation"><X size={18} /></button>
       </header>
       {demand ? <div className="transfer-demand-card">
-        <div><small>{preContract ? "TRANSFER FEE" : player.clubId ? "SUGGESTED OPENING BID" : "TRANSFER FEE"}</small><strong>{preContract ? player.contractYears <= 0 || !player.clubId ? "No fee · available now" : "No fee · joins next season" : demand.fee ? scouted ? formatMoney(demand.fee, true) : "Seller valuation unknown" : "Free"}</strong></div>
+        <div><small>{preContract ? "TRANSFER FEE" : attached ? "SUGGESTED OPENING BID" : "TRANSFER FEE"}</small><strong>{preContract ? player.contractYears <= 0 || !player.clubId ? "No fee · available now" : "No fee · joins next season" : demand.fee ? scouted ? formatMoney(demand.fee, true) : "Seller valuation unknown" : "Free"}</strong></div>
         <div><small>WEEKLY WAGE</small><strong>{scouted ? formatMoney(demand.weeklyWage, true) : "To be negotiated"}</strong></div>
         <div><small>CONTRACT</small><strong>{scouted ? `${demand.years} years` : "To be negotiated"}</strong></div>
         <div><small>SQUAD ROLE</small><strong>{scouted ? demand.squadRole : "To be agreed"}</strong></div>
-        <p id="transfer-demand-copy">{scouted ? demand.reason : preContract ? "The player is in the final year of their deal. Agree personal terms now and the move takes effect after the contract expires." : "No scouting report is required to make an approach. The seller or representative may counter or reject your offer."}</p>
+        <p id="transfer-demand-copy">{scouted ? demand.reason : preContract ? expired || !player.clubId ? "Agree personal terms with the free agent. No transfer fee is payable." : "The player is in the final year of their deal. Agree personal terms now and the move takes effect after the contract expires." : "No scouting report is required to make an approach. The seller or representative may counter or reject your offer."}</p>
       </div> : <p className="transfer-demand-missing">The player is not currently available for formal talks.</p>}
       {interest && <p className="contract-budget-note">Initial interest · {interest} · {interest === "Interested" ? "The player is open to talks." : interest === "Possible" ? "Improved terms may help." : interest === "Doubtful" ? "The player will require a substantial wage increase to consider the move." : "The player is very unlikely to accept."}</p>}
       {representative && <p className="contract-budget-note">Representative · {representative.name} · {representative.personality} · relationship {representative.relationship.trust}/100</p>}
@@ -154,7 +155,7 @@ export default function TransferNegotiation({ career, playerId, initialMode = "t
         {(feeValue > club.transferBudget || upfrontValue + bonusValue > club.balance) && <p className="contract-budget-warning">This offer exceeds the club’s available transfer funds. Lower the fee or signing bonus to continue.</p>}
         {proposedWages > club.wageBudget && <p className="contract-budget-warning">The squad would move above its current wage budget. The board will expect that overspend to be managed.</p>}
         {feedback && <div className={"contract-feedback " + (rejected ? "feedback-rejected" : "feedback-countered")}><span className="transfer-feedback-icon">{rejected ? <X size={15} /> : <TrendingUp size={15} />}</span><span>{feedback}</span></div>}
-        <footer className="contract-modal-actions"><button type="button" className="button button-secondary" onClick={onClose}>Close talks</button><button type="submit" className="button button-primary" disabled={!canSubmit || !demand}>{preContract ? player.contractYears <= 0 || !player.clubId ? "Offer contract" : "Offer pre-contract" : player.clubId ? "Submit transfer offer" : "Offer contract"} <ArrowRightLeft size={15} /></button></footer>
+        <footer className="contract-modal-actions"><button type="button" className="button button-secondary" onClick={onClose}>Close talks</button><button type="submit" className="button button-primary" disabled={!canSubmit || !demand}>{preContract ? player.contractYears <= 0 || !player.clubId ? "Offer contract" : "Offer pre-contract" : attached ? "Submit transfer offer" : "Offer contract"} <ArrowRightLeft size={15} /></button></footer>
       </form>
     </section>
   </div>;
