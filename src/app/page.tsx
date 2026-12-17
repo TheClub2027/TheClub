@@ -351,7 +351,7 @@ import { getNewsStoryPlayerIds } from "@/lib/news-entities";
 import type { SocialFeedTone } from "@/lib/social-feed";
 import { WORLD_COUNTRIES, WORLD_LEAGUES } from "@/lib/world-leagues";
 import { DEFAULT_GAME_SETTINGS, GAME_SETTINGS_KEY, formatGameDate, formatGameTime, readGameSettings, type GameSettings } from "@/lib/game-settings";
-import { deleteOnlineCareer, isSupabaseConfigured, listOnlineCareerSaves, loadOnlineCareer, saveOnlineCareer, supabase } from "@/lib/supabase";
+import { CloudCareerConflictError, getDeviceCloudRevision, selectCloudRevision, deleteOnlineCareer, isSupabaseConfigured, listOnlineCareerSaves, loadOnlineCareer, saveOnlineCareer, supabase } from "@/lib/supabase";
 import type { OnlineCareerSave } from "@/lib/supabase";
 import { deleteLocalCareer, getActiveCareerId, LEGACY_CAREER_KEY, listLocalCareerSaves, loadLocalCareer, saveLocalCareer, setActiveCareerId, type CareerSaveSummary } from "@/lib/career-save-store";
 import StadiumArchitect, { createStadiumDraft } from "./stadium-architect";
@@ -781,6 +781,7 @@ export default function TheClub() {
       setCloudSaves(remoteSaves);
       if (!career && remoteSaves[0]) {
         const remote = normalizeCareer(remoteSaves[0].career);
+        selectCloudRevision(session.user.id, remoteSaves[0]);
         setCareer(remote);
         setActiveCareerId(remote.id);
         await saveLocalCareer(remote);
@@ -789,12 +790,15 @@ export default function TheClub() {
         const matchingSave = remoteSaves.find((save) => save.summary.id === career.id);
         if (matchingSave) {
           const localSummary = localSaves.find((save) => save.id === career.id);
-          if (!localSummary || Date.parse(matchingSave.summary.updatedAt) > Date.parse(localSummary.updatedAt)) {
+          const deviceRevision = getDeviceCloudRevision(session.user.id, career.id);
+          // A different tab can update the stored revision while this tab still
+          // holds an older career. Compare the actual snapshots before authorizing writes.
+          const sameSnapshot = JSON.stringify(career) === JSON.stringify(normalizeCareer(matchingSave.career));
+          if (!localSummary || !deviceRevision || deviceRevision !== matchingSave.summary.updatedAt || !sameSnapshot) {
             setCloudConflict({ id: career.id, deviceCareer: career, cloudSave: matchingSave });
             setSyncLabel("Cloud conflict · choose a version");
           } else {
-            const updated = await saveOnlineCareer(session.user.id, career);
-            setCloudSaves((saves) => [updated, ...saves.filter((save) => save.summary.id !== updated.summary.id)].sort((a, b) => b.summary.updatedAt.localeCompare(a.summary.updatedAt)));
+            selectCloudRevision(session.user.id, matchingSave);
             setSyncLabel("Cloud save connected");
           }
         } else if (remoteSaves.length === 0) {
@@ -850,7 +854,11 @@ export default function TheClub() {
           setCloudSaves((saves) => [onlineSave, ...saves.filter((save) => save.summary.id !== onlineSave.summary.id)].sort((a, b) => b.summary.updatedAt.localeCompare(a.summary.updatedAt)));
           setSyncLabel("Saved to your account");
         } catch (error) {
-          setSyncLabel(error instanceof Error ? `Cloud save error · ${error.message}` : "Cloud save error");
+          if (error instanceof CloudCareerConflictError) {
+            const remote = await loadOnlineCareer(session.user.id, career.id).catch(() => null);
+            if (remote) setCloudConflict({ id: career.id, deviceCareer: career, cloudSave: remote });
+            setSyncLabel("Cloud conflict · choose a version");
+          } else setSyncLabel(error instanceof Error ? `Cloud save error · ${error.message}` : "Cloud save error");
         }
       }).catch((error: unknown) => {
         try { localStorage.setItem(LEGACY_CAREER_KEY, JSON.stringify(career)); } catch { /* IndexedDB reports the durable save failure below. */ }
@@ -964,7 +972,11 @@ export default function TheClub() {
         setCloudSaves((saves) => [onlineSave, ...saves.filter((save) => save.summary.id !== onlineSave.summary.id)].sort((a, b) => b.summary.updatedAt.localeCompare(a.summary.updatedAt)));
         setSyncLabel("Saved to your account");
       } catch (error) {
-        setSyncLabel(error instanceof Error ? `Save failed · ${error.message}` : "Cloud save failed");
+        if (error instanceof CloudCareerConflictError) {
+          const remote = await loadOnlineCareer(session.user.id, careerToSave.id).catch(() => null);
+          if (remote) setCloudConflict({ id: careerToSave.id, deviceCareer: careerToSave, cloudSave: remote });
+          setSyncLabel("Cloud conflict · choose a version");
+        } else setSyncLabel(error instanceof Error ? `Save failed · ${error.message}` : "Cloud save failed");
       }
     } else setSyncLabel("Saved on this device");
   };
@@ -1051,6 +1063,7 @@ export default function TheClub() {
       if (!cloudSave) throw new Error("That cloud career is no longer available.");
       if (career && career.id !== cloudSave.summary.id) await saveLocalCareer(career);
       const loaded = normalizeCareer(cloudSave.career);
+      selectCloudRevision(session.user.id, cloudSave);
       await saveLocalCareer(loaded);
       setActiveCareerId(loaded.id);
       setCareer(loaded);
@@ -1089,6 +1102,7 @@ export default function TheClub() {
     try {
       const deviceVersion = career?.id === cloudConflict.id ? career : cloudConflict.deviceCareer;
       await saveLocalCareer(deviceVersion);
+      selectCloudRevision(session.user.id, cloudConflict.cloudSave);
       const saved = await saveOnlineCareer(session.user.id, deviceVersion);
       setCloudSaves((saves) => [saved, ...saves.filter((item) => item.summary.id !== saved.summary.id)].sort((a, b) => b.summary.updatedAt.localeCompare(a.summary.updatedAt)));
       setCloudConflict(null);
@@ -1112,6 +1126,7 @@ export default function TheClub() {
       const latestCloud = await loadOnlineCareer(session.user.id, conflict.id);
       if (!latestCloud) throw new Error("The cloud version was deleted before it could be loaded.");
       const loaded = normalizeCareer(latestCloud.career);
+      selectCloudRevision(session.user.id, latestCloud);
       await saveLocalCareer(loaded);
       setActiveCareerId(loaded.id);
       setCareer(loaded);
