@@ -15,10 +15,10 @@ const labels: Record<MatchEvent["type"], string> = {
   "goal-kick": "Goal kick", shout: "Touchline", "half-time": "Half-time", "full-time": "Full-time",
 };
 
-export function MatchDeskCommentary({ events, minute, homeId, awayId, teamName, formatMinute, onReplay }: {
+export function MatchDeskCommentary({ events, minute, homeId, awayId, teamName, formatMinute }: {
   events: MatchEvent[]; minute: number; teamName: (id: string | null) => string;
   homeId: string; awayId: string;
-  formatMinute: (minute: number) => string; onReplay: (event: MatchEvent) => void;
+  formatMinute: (minute: number) => string;
 }) {
   const [filter, setFilter] = useState<"All" | "Key events" | "Goals">("All");
   const narration = buildMatchCommentary(events, teamName);
@@ -35,7 +35,6 @@ export function MatchDeskCommentary({ events, minute, homeId, awayId, teamName, 
         <time>{formatMinute(event.minute)}</time><span className="desk-event-label">{event.isPenalty ? "Penalty" : labels[event.type]}</span>
         <div><p>{narration.get(event.id)}</p><small>{teamName(event.clubId)}</small>
           {event.type === "goal" && <strong className="desk-event-score" aria-label="Score after goal">{scores.get(event.id)?.home} – {scores.get(event.id)?.away}</strong>}
-          {event.type === "goal" && (event.shotActionId || event.sourceActionId) && <button type="button" className="desk-replay" onClick={() => onReplay(event)}>View replay</button>}
         </div>
       </li>)}</ol> : <p className="desk-empty">{minute === 0 ? "Kick-off is approaching. Commentary will appear as play begins." : "No events match this filter yet."}</p>}
     </div>

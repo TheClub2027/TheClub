@@ -38,5 +38,7 @@ jobs:
       - run: pnpm exec tsx --test src/lib/supporter-expectations-career.test.ts
       - run: pnpm exec tsx --test src/lib/leadership-selection.test.ts src/lib/leadership-memory.test.ts src/lib/pitch-chemistry-overlap.test.ts src/lib/dressing-room-results.test.ts
       - run: pnpm exec tsx --test src/lib/player-personality.test.ts
+      - run: pnpm exec tsx --test src/lib/former-player-careers.test.ts src/lib/club-hall-of-fame.test.ts src/lib/club-tributes-career.test.ts
+      - run: pnpm exec tsx --test src/lib/ai-manager-careers.test.ts
       - run: pnpm typecheck
       - run: pnpm build

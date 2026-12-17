@@ -656,7 +656,7 @@ test("season rollover saves attribute development for managed and scouted player
     assert.equal(snapshot.startOverall, start.overall);
     assert.equal(snapshot.endOverall, player.overall);
     for (const key of Object.keys(snapshot.startAttributes) as (keyof typeof snapshot.startAttributes)[]) {
-      assert.equal(snapshot.changes[key], snapshot.endAttributes[key] - snapshot.startAttributes[key]);
+      assert.equal(snapshot.changes[key], (snapshot.endAttributes[key] ?? 0) - (snapshot.startAttributes[key] ?? 0));
     }
   }
   const retainedHistory = next.players.find((player) => player.id === managed.id)?.seasonAttributeHistory;

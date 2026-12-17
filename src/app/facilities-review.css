@@ -1,0 +1,18 @@
+.stadium-layout.stadium-layout-rich:not(.stadium-controls-collapsed) {
+  grid-template-columns: minmax(0, 1.8fr) minmax(300px, .85fr) !important;
+  align-items: start !important;
+}
+.stadium-layout.stadium-layout-rich > .stadium-preview-panel { min-width: 0; position: sticky; top: 12px; }
+.stadium-layout.stadium-layout-rich .rich-stadium-canvas { min-height: 380px; height: clamp(380px, 42vw, 650px); }
+.stadium-layout.stadium-layout-rich > .architect-controls { min-width: 0; }
+.stadium-layout.stadium-layout-rich .ground-stand-select-copy { min-width: 0 !important; }
+.transfer-action-stack select, .recruitment-interest-notice {
+  color: #e5edf5; background: #182b3a; border: 1px solid #456078; border-radius: 7px; padding: 7px;
+}
+.recruitment-interest-notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.live-match-dialog .desk-commentary .desk-event > div { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 1050px) {
+  .stadium-layout.stadium-layout-rich:not(.stadium-controls-collapsed) { grid-template-columns: minmax(0,1fr) !important; }
+  .stadium-layout.stadium-layout-rich > .stadium-preview-panel { position: static; }
+  .stadium-layout.stadium-layout-rich .rich-stadium-canvas { min-height: 260px; height: clamp(260px, 60vw, 480px); }
+}
