@@ -84,7 +84,10 @@ export function getMarketNewsDesk(career: Pick<Career, "clubs" | "players" | "se
   for (const { player, hash } of ranked) {
     const source = clubs.get(player.clubId!)!;
     if (used.has(source.id) || source.id === career.clubId) continue;
-    const destinations = (byCountry.get(source.country) ?? []).filter(club => club.id !== source.id && !used.has(club.id) && Math.abs(club.reputation - player.overall) < 22);
+    const local = (byCountry.get(source.country) ?? []).filter(club => club.id !== source.id && !used.has(club.id) && Math.abs(club.reputation - player.overall) < 22);
+    const international = clubList.filter(club => club.country !== source.country && !used.has(club.id)
+      && club.reputation >= player.overall - 12 && club.reputation <= player.overall + 18);
+    const destinations = hash % 4 === 0 && international.length ? international : local;
     if (!destinations.length) continue;
     const destination = destinations[(hash >>> 8) % destinations.length];
     used.add(source.id); used.add(destination.id);
@@ -100,7 +103,7 @@ export function getMarketNewsDesk(career: Pick<Career, "clubs" | "players" | "se
       headline: headlines[emphasis],
       body: bodies[emphasis],
       relatedPlayerIds: [player.id], relatedClubIds: [source.id, destination.id] });
-    if (stories.length >= 40) break;
+    if (stories.length >= 60) break;
   }
   return stories;
 }

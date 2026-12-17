@@ -1201,8 +1201,9 @@ export default function TheClub() {
     return (
       <div className={`start-screen compact-theme ${landingPage ? "start-screen-landing" : ""}`}>
         <div className="start-top"><div className="wordmark"><ClubMark size={56} /><ClubWordmark /></div><button className="button button-quiet" onClick={() => setAuthOpen(true)}><Cloud size={16} /> {session ? session.user.email : "Cloud saves"}</button></div>
+        {landingPage && <div className="landing-device-banner"><Cloud size={19} /><strong>Take your career anywhere</strong><span>Start on PC or laptop, then continue the same career on mobile with cloud saves.</span><button type="button" onClick={() => setAuthOpen(true)}>{session ? "Manage saves" : "Set up cloud saves"}</button></div>}
         <div id="home" className={`start-layout ${mode === "new" ? "start-layout-setup" : ""}`}>
-          <div className="start-copy"><div className="live-pill"><span /> A CLUB IS BUILT EVERY DAY</div><h1>Football is a game.<br /><em>Building a club</em> is everything.</h1><p>Pick your ground. Build a squad. Put your name on a season that belongs to you.</p>{landingPage && <aside className="cross-device-promise"><Cloud size={26} /><div><strong>One career, wherever you play</strong><span>Start on your PC or laptop and continue on mobile. Sign in and use cloud saves on both devices to keep your career in sync.</span></div><button type="button" className="button button-secondary button-small" onClick={() => setAuthOpen(true)}>{session ? "Manage cloud saves" : "Set up cloud saves"}</button></aside>}<div className="start-proof"><div><strong>{CLUB_OPTIONS.length.toLocaleString("en-GB")}</strong><span>clubs across the world</span></div><div><strong>{WORLD_PLAYER_COUNTRIES.length}</strong><span>countries · six continents</span></div><div><strong>∞</strong><span>seasons to build</span></div></div><div className="start-stadium-glow" /></div>
+          <div className="start-copy"><div className="live-pill"><span /> A CLUB IS BUILT EVERY DAY</div><h1>Football is a game.<br /><em>Building a club</em> is everything.</h1><p>Pick your ground. Build a squad. Put your name on a season that belongs to you.</p><div className="start-proof"><div><strong>{CLUB_OPTIONS.length.toLocaleString("en-GB")}</strong><span>clubs across the world</span></div><div><strong>{WORLD_PLAYER_COUNTRIES.length}</strong><span>countries · six continents</span></div><div><strong>∞</strong><span>seasons to build</span></div></div><div className="start-stadium-glow" /></div>
           {mode === "welcome" && career ? (
             <section className="welcome-card"><p className="eyebrow">YOUR CAREER IS READY</p><h2>Welcome back, {career.ownershipCareer?.ownerName ?? career.manager}</h2><div className="welcome-club"><ClubCrest club={getClub(career)} size="large" /><div><strong>{getClub(career).name}</strong><span>{career.ownershipCareer ? "Ownership career" : getCurrentLeague(career).name} · Season {career.season}</span></div></div><button className="button button-primary button-wide" onClick={() => setMode("game")}>Continue career</button><button className="button button-secondary button-wide" onClick={() => { setLoadError(""); setMode("load"); }}>Load career</button><button className="button button-secondary button-wide" onClick={() => { if (window.confirm("Start a new career? Your current save will remain available in this browser.")) { setOwnerSetup(false); setMode("new"); } }}>New manager career</button><button className="button button-secondary button-wide" onClick={() => { setOwnerSetup(true); setManagerName(""); setMode("new"); }}>New ownership career <Crown size={15} /></button><button className="button button-secondary button-wide" onClick={openEditor}>Editor</button><button className="button button-secondary button-wide" onClick={() => setMode("settings")}>Settings</button><div className="local-save-note"><Save size={14} /> {syncLabel}</div></section>
           ) : mode === "new" ? (
@@ -1958,6 +1959,9 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
     setGoalQueue((queue) => [...queue, ...newGoals]);
   }, [displayed.events]);
   const [kickoffRequired, setKickoffRequired] = useState(() => live.minute === 0 || live.minute === 45);
+  useEffect(() => {
+    if (live.minute === 45 && !playing && !segmentPending && !completedBreaks.current.has(45)) setKickoffRequired(true);
+  }, [live.minute, playing, segmentPending]);
   const isCupMatch = fixture?.competition === "national-cup" || fixture?.competition === "continental-cup";
   const roundFixtures = fixture ? isCupMatch
     ? fixture.competition === "continental-cup"
@@ -4189,12 +4193,17 @@ function Transfers({ career, setCareer, onPlayerProfile, onClubProfile, initialW
         const trial = getPlayerTrial(career, listing.id);
         const trialDays = trial ? getPlayerTrialDaysRemaining(career, trial) : 0;
         const scoutingDays = getScoutingDaysRemaining(career, listing.id);
-        const inClub = career.players.some((player) => player.id === listing.id && player.clubId === club.id);
+        const inClub = career.players.some((player) => player.id === listing.id && player.clubId === club.id && player.contractYears > 0);
         const scoutingCost = getScoutingCost(career, listing.id);
         const registrationFee = 8_000 + listing.age * 3_500 + club.academyLevel * 4_000;
-        const isFree = listing.group === "Free agent" || listing.marketStatus === "Expired contract";
-        const canTrial = listing.age >= 16 && listing.age <= 36 || isFree && listing.age >= 5 && listing.age <= 20;
         const availablePlayer = career.players.find((player) => player.id === listing.id);
+        const isFree = listing.group === "Free agent" || listing.marketStatus === "Expired contract" || (availablePlayer !== undefined && availablePlayer.contractYears <= 0);
+        const sourceClub = listing.clubId && !isFree ? career.clubs.find(c => c.id === listing.clubId) ?? CLUB_OPTIONS.find(c => c.id === listing.clubId) : undefined;
+        const interest = assessRecruitmentInterest({ ability: availablePlayer?.overall ?? getWorldPlayerDetails(listing.id)?.overall ?? 50, age: listing.age, morale: availablePlayer?.morale ?? 65,
+          sourceReputation: sourceClub?.reputation ?? listing.clubReputation ?? availablePlayer?.overall ?? 50, destinationReputation: club.reputation,
+          sourceTier: sourceClub ? [...ENGLISH_LEAGUES, ...WORLD_LEAGUES].find(l => l.id === sourceClub.leagueId)?.tier ?? 4 : (availablePlayer?.overall ?? getWorldPlayerDetails(listing.id)?.overall ?? 50) >= 80 ? 1 : 4,
+          destinationTier: getCurrentLeague(career).tier }).transfer;
+        const canTrial = listing.age >= 16 && listing.age <= 36 || isFree && listing.age >= 5 && listing.age <= 20;
         const knowledgePlayer = availablePlayer ?? getWorldPlayerDetails(listing.id) ?? listing;
         const known = Boolean(report) || managerKnowsPlayer(career, knowledgePlayer);
         const knownOverall = report?.currentAbility ?? (known ? availablePlayer?.overall ?? getWorldPlayerDetails(listing.id)?.overall : undefined);
@@ -4215,7 +4224,7 @@ function Transfers({ career, setCareer, onPlayerProfile, onClubProfile, initialW
           <td className="transfer-table-cell transfer-table-position" data-label="Pos"><strong>{detailedPositions[0]?.position || listing.position}</strong>{includeSecondaryPositions && positionFilter !== "Any" && detailedPositions[0]?.position !== positionFilter && <small>{positionFilter} · {selectedPositionFit}% fit</small>}</td>
           <td className="transfer-table-cell" data-label="Ability">{knownOverall !== undefined ? <><strong>{knownOverall}</strong><small>{report ? "Scouted rating" : "Initial knowledge"}</small></> : <span className="transfer-unscouted">{assignment ? `Scouting · ${scoutingDays}d` : "Unknown"}</span>}</td>
           <td className="transfer-table-cell" data-label="Potential Ability">{report || known ? <><strong>{report?.potential ?? availablePlayer?.potential ?? getWorldPlayerDetails(listing.id)?.potential ?? "—"}</strong><small>{report ? "Scouted potential" : "Initial knowledge"}</small></> : <span className="transfer-unscouted">Scout to reveal</span>}</td>
-          <td className="transfer-table-cell" data-label="Player reputation"><strong>{playerReputation}</strong><small>world standing</small></td>
+          <td className="transfer-table-cell" data-label="Player reputation"><strong>{playerReputation}</strong><small>world standing</small><span className="recruitment-interest-tag">{interest}</span></td>
           <td className="transfer-table-cell transfer-table-value" data-label="Transfer Value"><strong>{isFree ? "No fee" : report ? formatPlayerValue(report.marketValue) : estimatedFee}</strong><small>{report ? "Scouted estimate" : "Indicative range"}</small></td>
           <td className="transfer-table-cell" data-label="Also">{detailedPositions.slice(1).map(({ position }) => position).join(" / ") || "—"}</td><td className="database-player-action transfer-table-actions" data-label="Recruitment"><div className="transfer-action-stack">
             {!inClub && !alreadyLoaned && listing.age >= 16 && <select aria-label={`Recruitment actions for ${listing.name}`} defaultValue="" onChange={event => {

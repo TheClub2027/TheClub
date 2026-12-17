@@ -18352,7 +18352,7 @@ function settleDuePlayerLoans(career: Career) {
 export function getRecruitmentInterest(career: Career, playerId: string) {
   const player = getTransferPlayer(career, playerId);
   const destination = getClub(career);
-  if (!player || !destination || player.clubId === destination.id || player.retired) return null;
+  if (!player || !destination || (player.clubId === destination.id && player.contractYears > 0) || player.retired) return null;
   const sourceId = player.contractYears > 0 ? player.clubId : player.clubHistory?.at(-1)?.clubId;
   const source = sourceId ? getClubArchiveProfile(career, sourceId) : undefined;
   return assessRecruitmentInterest({ ability: player.overall, age: player.age,
@@ -18373,7 +18373,7 @@ function getSellerContext(career: Career, player: Pick<Player, "id" | "position"
 export function getTransferDemand(career: Career, playerId: string, mode: "transfer" | "pre-contract" = "transfer"): PlayerTransferDemand | null {
   if ((career.playerLoans ?? []).some((loan) => loan.playerId === playerId && loan.status === "Active")) return null;
   const player = getTransferPlayer(career, playerId);
-  if (!player || player.age < 16 || player.clubId === career.clubId) return null;
+  if (!player || player.age < 16 || (player.clubId === career.clubId && player.contractYears > 0) || player.retired) return null;
   const seller = player.clubId && player.contractYears > 0 ? getClubArchiveProfile(career, player.clubId) : null;
   if (player.clubId && player.contractYears > 0 && !seller) return null;
   if (mode === "pre-contract" && player.contractYears > 1 && seller) return null;

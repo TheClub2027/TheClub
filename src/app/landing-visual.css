@@ -1,4 +1,8 @@
 /* Keep the landing hero and links above the shared career theme overrides. */
+.landing-device-banner { position: relative; z-index: 2; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 12px clamp(16px, 4vw, 64px); color: #e7f0f7; background: #102333; border-bottom: 1px solid #31485d; }
+.landing-device-banner svg { color: #efc65e; }
+.landing-device-banner span { color: #c0d0df; flex: 1 1 250px; }
+.landing-device-banner button { background: #efc65e; color: #141a21; border: 0; border-radius: 6px; padding: 8px 12px; cursor: pointer; font-weight: 600; }
 .start-screen-landing { position: relative !important; display: block !important; min-height: 100svh !important; overflow: hidden auto !important; isolation: isolate; background: #07111e !important; }
 .start-screen-landing::before {
   position: absolute !important;

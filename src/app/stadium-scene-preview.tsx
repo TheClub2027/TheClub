@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type MouseEvent } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import type { Club } from "@/lib/game";
 import type { StandSide } from "@/lib/stadium-designs";
 import type { StadiumFacilityKey } from "@/lib/stadium-facilities";
@@ -14,6 +14,7 @@ type Props = {
   onSelectStand: (side: StandSide) => void;
   placementFacility: StadiumFacilityKey | null;
   onPlaceFacility: (key: StadiumFacilityKey, position: { x: number; z: number }) => void;
+  zoomCommand?: { direction: "in" | "out"; sequence: number };
 };
 
 function colour(hex: string, hueShift = 0, minSaturation = 0.68, minLightness = 0.42, maxLightness = 0.63) {
@@ -30,8 +31,11 @@ function colour(hex: string, hueShift = 0, minSaturation = 0.68, minLightness = 
   return `hsl(${Math.round(hue)} ${Math.round(Math.max(minSaturation, saturation) * 100)}% ${Math.round(Math.max(minLightness, Math.min(maxLightness, lightness)) * 100)}%)`;
 }
 
-export default function StadiumScenePreview({ club, draft, selectedStand, onSelectStand, placementFacility, onPlaceFacility }: Props) {
+export default function StadiumScenePreview({ club, draft, selectedStand, onSelectStand, placementFacility, onPlaceFacility, zoomCommand }: Props) {
   const [zoom, setZoom] = useState(1);
+  useEffect(() => {
+    if (zoomCommand) setZoom(value => Math.max(1, Math.min(2, value + (zoomCommand.direction === "in" ? .25 : -.25))));
+  }, [zoomCommand]);
   const primary = colour(club.colors?.[0] ?? "#315c49");
   const accent = colour(club.colors?.[1] ?? "#d9e993", 0, 0.7, 0.54, 0.78);
   const site = draft.siteSetting ?? club.stadium.siteSetting ?? "Suburban campus";

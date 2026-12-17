@@ -1,12 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createCareer, generateInternationalFixtures, simulateInternationalWindow } from "./game";
-import { competitionDisplayName, nationalTournamentName } from "./competition-names";
+import { competitionDisplayName, competitionTrophyVariant, nationalTournamentName } from "./competition-names";
 
 test("competition names retain stable internal identifiers", () => {
   assert.equal(competitionDisplayName("National Challenge Cup"), "The Club Challenge Cup");
   assert.equal(competitionDisplayName("Spain National Cup"), "The Club Spain Challenge Cup");
   assert.equal(nationalTournamentName("Africa"), "The Club African Nations Cup");
+  assert.equal(competitionDisplayName("Spain Premier Division"), "The Club Spain Premier Division");
+  assert.equal(competitionDisplayName("The Club Spain Premier Division"), "The Club Spain Premier Division");
+  assert.deepEqual(competitionTrophyVariant("FA Cup"), competitionTrophyVariant("The Club Challenge Cup"));
 });
 
 test("international seasons schedule continental and world knockout cups", () => {

@@ -1,4 +1,5 @@
 import { leagueDefinition } from "./league-pyramid";
+import { competitionDisplayName } from "./competition-names";
 
 export type CompetitionRule = { name: string; legs: 1 | 2 };
 export type CompetitionRules = Record<string, CompetitionRule>;
@@ -7,7 +8,7 @@ type CompetitionWorld = { clubs: { leagueId: string }[]; competitionRules?: Comp
 export function competitionDefinition(world: CompetitionWorld, id: string) {
   const base = leagueDefinition(id);
   const rule = world.competitionRules?.[id];
-  if (!rule) return base;
+  if (!rule) return { ...base, name: competitionDisplayName(base.name) };
   const count = world.clubs.filter((club) => club.leagueId === id).length;
   return { ...base, name: rule.name, rounds: Math.max(0, count - 1) * rule.legs };
 }

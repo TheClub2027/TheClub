@@ -13,6 +13,8 @@ const competitionNames: Record<string, string> = {
   "Crown Division": "The Club Premier Division",
   "Premier League": "The Club Premier Division",
   "National Championship": "The Club National Championship",
+  "Regional North Feeder": "The Club Northern Development Division",
+  "Regional South Feeder": "The Club Southern Development Division",
   "Regional Division One": "The Club Regional Division One",
   "Regional Division Two": "The Club Regional Division Two",
   "Community National Division": "The Club Community Division",
@@ -56,10 +58,19 @@ export function competitionDisplayName(name: string) {
   const mapped = competitionNames[name];
   if (mapped) return mapped;
   if (name.startsWith("The Club ")) return name;
+  const division = name.match(/^(.+) (Premier Division|Second Division|Third Division|National Division|National Championship)$/i);
+  if (division) return `The Club ${division[1]} ${division[2]}`;
   if (/^(.+) (Play-offs|Playoffs)$/i.test(name)) return `The Club ${name.replace(/ (Play-offs|Playoffs)$/i, "")} Play-offs`;
   const national = name.match(/^(.+) National Cup$/);
   if (national) return `The Club ${national[1]} Challenge Cup`;
   return name;
+}
+
+/** Public branding leaves league IDs and scheduling rules unchanged. */
+export function competitionTrophyVariant(name: string) {
+  let hash = 2166136261;
+  for (const character of competitionDisplayName(name)) hash = Math.imul(hash ^ character.charCodeAt(0), 16777619) >>> 0;
+  return { hash, silhouette: /shield/i.test(name) ? 4 : /world|nations/i.test(name) ? 5 : /champions/i.test(name) ? 1 : /league|division/i.test(name) ? 2 : /conference/i.test(name) ? 3 : 0 };
 }
 
 export function nationalTournamentName(confederation: string) {
