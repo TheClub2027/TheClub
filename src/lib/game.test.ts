@@ -1,4 +1,5 @@
 import { getBackgroundPlayerProfile } from "./game";
+import { playerFootballQuality } from "./squad-quality";
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as THREE from "three";
@@ -5652,6 +5653,14 @@ test("generated English grounds get smaller down the pyramid while legacy lower-
   assert.ok(ENGLISH_CLUB_SEEDS.every((club) => !isKnownRealEnglishClubName(club.name)), "fictional clubs should not reuse known real English club names");
 });
 
+test("goalkeeper ability uses only goalkeeping attributes", () => {
+  const attributes = { pace: 30, shooting: 30, passing: 30, dribbling: 30, defending: 30, physical: 30, vision: 30, crossing: 30, finishing: 30, tackling: 30, strength: 30, stamina: 30, reactions: 70, handling: 70, positioning: 70, composure: 30, kicking: 70, jumping: 70, commandOfArea: 70, shotStopping: 70, reflexes: 70, communication: 70 };
+  const player = { overall: 90, position: "GK" as const, attributes };
+  assert.equal(playerFootballQuality(player), 70);
+  assert.equal(playerFootballQuality({ ...player, overall: 99, attributes: { ...attributes, shooting: 99, dribbling: 99, finishing: 99 } }), 70);
+  assert.ok(playerFootballQuality({ ...player, attributes: { ...attributes, handling: 90, reflexes: 90 } }) > 70);
+});
+
 test("players receive stable detailed positions with realistic adjacent roles", () => {
   const career = createCareer("Alex Morgan", "WPR");
   const players = career.players.filter((player) => player.clubId === career.clubId && player.age >= 16);
@@ -7014,6 +7023,19 @@ test("AI position conversion preserves the old position and only promotes into a
   assert.deepEqual(prospect.preferredPositions?.slice(0, 2), ["DEF", "MID"]);
   assert.equal(prospect.trainingFocus, "Balanced", "the completed plan returns to regular training");
   assert.ok(career.news.some((item) => item.id.includes(`-${prospect.id}-DEF`)), "a same-league conversion appears as a clickable coaching report");
+});
+
+test("national teammates retain established chemistry when joining the same club", () => {
+  const career = createCareer("National link", "WPR");
+  const [first, second] = career.players.filter(player => player.clubId === career.clubId && player.age >= 16);
+  first.internationalMatchIds = ["international-shared"];
+  second.internationalMatchIds = ["international-shared"];
+  career.playerPairChemistry = [];
+  const link = getTacticalChemistry(career, [first.id, second.id]).links[0];
+  assert.ok(link.rating >= 75);
+  assert.match(link.explanation, /national team/);
+  second.internationalMatchIds = [];
+  assert.ok(getTacticalChemistry(career, [first.id, second.id]).links[0].rating < 55);
 });
 
 test("tactical partnerships combine shared minutes and role fit, persist across saves and stay separate from shape familiarity", () => {

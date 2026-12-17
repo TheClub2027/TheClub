@@ -490,6 +490,7 @@ export type Player = {
   leadership?: number;
   internationalCaps?: number;
   internationalGoals?: number;
+  internationalMatchIds?: string[];
   parentPlayerId?: string;
   parentPlayerName?: string;
   familyName?: string;
@@ -617,8 +618,11 @@ export function getPlayerPositionProficiency(player: Player, position: Position)
 export function getPlayerDetailedPositions(player: Pick<Player, "id" | "position"> & Partial<Pick<Player, "overall" | "attributes" | "attributeGrowth" | "preferredFoot" | "detailedPositionProficiency">>): { position: DetailedPosition; proficiency: number }[] {
   if (player.position === "GK") {
     const a = player.attributes ?? profileAttributes(player.id, player.overall ?? 50, "GK", player.attributeGrowth);
-    const sweep = (a.passing + a.pace + a.positioning + a.composure) / 4;
-    return sweep >= (player.overall ?? 50) + 4 ? [{ position: "SGK", proficiency: 100 }, { position: "GK", proficiency: 85 }] : [{ position: "GK", proficiency: 100 }];
+    const sweep = a.passing * .4 + (a.kicking ?? a.passing) * .25 + a.pace * .15 + a.composure * .2;
+    const baseline = (a.handling + a.reactions + a.positioning) / 3;
+    return Number.isFinite(sweep) && sweep >= baseline + 2
+      ? [{ position: "SGK", proficiency: 100 }, { position: "GK", proficiency: 85 }]
+      : [{ position: "GK", proficiency: 100 }];
   }
   if (player.detailedPositionProficiency && Object.keys(player.detailedPositionProficiency).length > 0) {
     const generatedFit = Object.entries(player.detailedPositionProficiency)
@@ -678,13 +682,17 @@ export function getPlayerDetailedPositions(player: Pick<Player, "id" | "position
   const variants: Partial<Record<DetailedPosition, DetailedPosition[]>> = { DC: ["WCB"], CAM: ["CAP"], LW: ["LF"], RW: ["RF"], ST: ["DST", "Po", "F9"] };
   const expanded = scored.flatMap((item): { position: DetailedPosition; proficiency: number }[] => [
     item, ...(variants[item.position] ?? []).map((position, index) => {
-      const adjustment = position === "Po" ? (skill("finishing") - skill("passing")) * .35
-        : position === "F9" || position === "DST" ? (skill("passing") + skill("vision") - 2 * skill("finishing")) * .22
-        : position === "CAP" ? (skill("vision") - skill("pace")) * .25 : -2 - index;
+      const adjustment = position === "Po" ? (skill("finishing") + skill("positioning") - 2 * skill("passing")) * .23
+        : position === "F9" ? (skill("passing") + skill("vision") + skill("dribbling") - 3 * skill("finishing")) * .18
+        : position === "DST" ? (skill("passing") + skill("vision") + skill("strength") - 3 * skill("pace")) * .18
+        : position === "CAP" ? (skill("vision") + skill("passing") - 2 * skill("pace")) * .24
+        : position === "WCB" ? (skill("pace") + skill("passing") - 2 * skill("strength")) * .18
+        : position === "LF" || position === "RF" ? (skill("finishing") + skill("shooting") - 2 * skill("crossing")) * .22
+        : -2 - index;
       return { position, proficiency: Math.max(30, Math.min(99, Math.round(item.proficiency + adjustment))) };
     }),
   ]).sort((a,b) => b.proficiency - a.proficiency);
-  return expanded.filter((item, index) => index === 0 || (item.proficiency >= 58 && index < 5));
+  return expanded.filter((item, index) => index === 0 || (item.proficiency >= 58 && index < 4));
 }
 
 /** Keep the detailed role shown in lists aligned with a completed position conversion. */
@@ -3129,7 +3137,8 @@ function profileAttributes(id: string, overall: number, position: Position, grow
     attributes.shotStopping = keeperRating(1); attributes.reflexes = keeperRating(2); attributes.communication = keeperRating(-2);
   }
   for (const key of Object.keys(attributes) as PlayerAttributeKey[]) {
-    attributes[key] = Math.min(99, (attributes[key] ?? overall) + Math.max(0, Math.floor(growth[key] ?? 0)));
+    const keeperSkill = position === "GK" && ["handling", "reactions", "positioning", "kicking", "jumping", "commandOfArea", "shotStopping", "reflexes", "communication"].includes(key);
+    attributes[key] = Math.min(keeperSkill ? 95 : 99, (attributes[key] ?? overall) + Math.max(0, Math.floor(growth[key] ?? 0)));
   }
   return attributes;
 }
@@ -4505,6 +4514,7 @@ export function simulateInternationalWindow(career: Career, date: string): Caree
       const ids = clubPlayersByCountry.get(country) ?? new Set<string>();
       for (const player of players) {
         player.internationalCaps = (player.internationalCaps ?? 0) + 1;
+        player.internationalMatchIds = [...new Set([...(player.internationalMatchIds ?? []), fixture.id])].slice(-120);
         player.internationalGoals ??= 0;
         player.condition = Math.max(35, (player.condition ?? 100) - 4);
         if (player.clubId === next.clubId) ids.add(player.id);
@@ -8804,7 +8814,8 @@ export function getTacticalChemistry(career: Career, playerIds = career.lineup, 
       // teammates look well connected before they have played together.
       const experience = Math.min(58, sharedMinutes / 64);
       const trainingExperience = Math.min(5, sharedTrainingSessions * 0.17);
-      const sharedPrior = priorSeasons > 0 || (first.academyHistory ?? []).some(a => (second.academyHistory ?? []).some(b => a.clubId && a.clubId === b.clubId && a.season === b.season));
+      const internationalOverlap = (first.internationalMatchIds ?? []).some(id => (second.internationalMatchIds ?? []).includes(id));
+      const sharedPrior = priorSeasons > 0 || internationalOverlap || (first.academyHistory ?? []).some(a => (second.academyHistory ?? []).some(b => a.clubId && a.clubId === b.clubId && a.season === b.season));
       const effectiveMinutes = Math.max(sharedMinutes, sharedPrior ? 3600 : 0);
       const rating = effectiveMinutes >= 2700 ? Math.max(75, Math.min(90, Math.round(30 + Math.min(58, effectiveMinutes / 64) + trainingExperience)))
         : effectiveMinutes >= 900 ? Math.min(74, Math.round(55 + effectiveMinutes / 120))
@@ -8814,6 +8825,8 @@ export function getTacticalChemistry(career: Career, playerIds = career.lineup, 
       if (established) experiencedScores.push(rating);
       const explanation = sharedMinutes >= 90
         ? `${first.name} and ${second.name} have shared ${Math.round(sharedMinutes / 90)} minutes together for this team.`
+        : internationalOverlap
+          ? `${first.name} and ${second.name} have played together for their national team.`
         : priorSeasons > 0
           ? `Their senior careers overlapped for ${priorSeasons} season${priorSeasons === 1 ? "" : "s"} at a previous club.`
           : sharedTrainingSessions > 0
@@ -12392,10 +12405,20 @@ export function replaceInjuredMatchPlayer(career: Career, playerOffId: string, p
   const live = career.activeMatch;
   if (!live || isManagedMatchComplete(live) || live.plan.substitutions.length >= 5) return career;
   const injured = live.events.some(event => event.type === "injury" && event.clubId === career.clubId && event.playerId === playerOffId);
+  if (!injured) return career;
+  return makeStoppageSubstitution(career, playerOffId, playerOnId, true);
+}
+
+/** Make a substitution at a managed injury or dismissal stoppage. */
+export function makeStoppageSubstitution(career: Career, playerOffId: string, playerOnId: string, injury = false) {
+  const live = career.activeMatch;
+  if (!live || isManagedMatchComplete(live) || live.plan.substitutions.length >= 5) return career;
+  const stopped = live.events.some(event => event.clubId === career.clubId && event.minute <= live.minute && event.minute >= live.minute - 5 && (event.type === "injury" || event.type === "red-card"));
+  if (!stopped) return career;
   const options = getLiveMatchSubstitutionOptions(career);
   const outgoing = options.starting.find(player => player.id === playerOffId);
   const incoming = options.bench.find(player => player.id === playerOnId);
-  if (!injured || !outgoing || !incoming || (outgoing.position === "GK") !== (incoming.position === "GK")) return career;
+  if (!outgoing || !incoming || (outgoing.position === "GK") !== (incoming.position === "GK")) return career;
   const next = structuredClone(career);
   const state = next.activeMatch!;
   const substitution = { minute: live.minute, playerOffId, playerOnId };
@@ -12403,7 +12426,7 @@ export function replaceInjuredMatchPlayer(career: Career, playerOffId: string, p
   state.executedSubstitutions.push(substitution);
   state.playerRatings ??= {};
   state.playerRatings[playerOnId] ??= 6.2;
-  state.events.push({ id: `${state.fixtureId}-emergency-sub-${playerOnId}`, minute: live.minute, type: "substitution", clubId: next.clubId, playerId: playerOnId, playerName: incoming.name, playerOffId, description: `${outgoing.name} is replaced by ${incoming.name} after an injury.` });
+  state.events.push({ id: `${state.fixtureId}-emergency-sub-${playerOnId}`, minute: live.minute, type: "substitution", clubId: next.clubId, playerId: playerOnId, playerName: incoming.name, playerOffId, description: `${outgoing.name} is replaced by ${incoming.name}${injury ? " after an injury" : " at the stoppage"}.` });
   sortMatchEvents(state.events);
   return next;
 }
@@ -14943,7 +14966,10 @@ export function runAIPlayerTrainingWeek(career: Career, clubId: string, roster =
         } else player.attributeTrainingProgress[key] = progress;
       }
     }
-    if (player.overall !== previousOverall || attributeChanged) player.attributes = profileAttributes(player.id, player.overall, player.position, player.attributeGrowth);
+    if (player.overall !== previousOverall || attributeChanged) {
+      player.attributes = profileAttributes(player.id, player.overall, player.position, player.attributeGrowth);
+      if (player.position === "GK") player.overall = playerFootballQuality(player);
+    }
     if (player.overall !== previousOverall) player.value = calculatePlayerMarketValue(player.overall, player.potential, player.age, player.country);
   }
 }
@@ -15033,6 +15059,7 @@ export function runManagedTrainingWeek(next: Career, trainingDate = getCalendarD
         * youthMentoringResponse(userYouthMentors.get(player.id) ?? 0, isPlayerOnCompassionateLeave(player, trainingDate)));
     } else player.overallProgress = 0;
     player.attributes = profileAttributes(player.id, player.overall, player.position, player.attributeGrowth);
+    if (player.position === "GK") player.overall = playerFootballQuality(player);
     player.value = calculatePlayerMarketValue(player.overall, player.potential, player.age, player.country);
   }
   recordClubPairTraining(next, userClub.id, next.players, trainingDate);

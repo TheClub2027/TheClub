@@ -125,7 +125,9 @@ for (let iteration = career.season - 1; iteration < requestedSeasons; iteration 
 
   while (!isSeasonComplete(career)) {
     eventCount += 1;
-    assert.ok(eventCount <= 160, `season ${finishedSeason} did not make progress through the calendar`);
+    // International windows and additional cup rounds can share match dates.
+    // Allow their separate calendar events while retaining a runaway guard.
+    assert.ok(eventCount <= 300, `season ${finishedSeason} did not make progress through the calendar`);
     career = resolveSoakInboxDecisions(career);
     assert.equal(getRequiredManagerInboxActions(career).length, 0, `season ${finishedSeason} resolves every currently visible required inbox decision before advancing`);
     const seed = 8_440_000 + finishedSeason * 10_000 + eventCount;

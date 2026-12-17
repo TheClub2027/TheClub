@@ -47,7 +47,7 @@ export type WorldPlayerListing = {
 };
 
 export type WorldPlayerDetail = WorldPlayerListing & Pick<Player, "retired" | "overall" | "potential" | "wage" | "value" | "contractYears" | "trainingFocus" | "squadLevel" | "morale" | "managerRapport" | "role"> & { dateOfBirth?: string; birthPlace?: string; clubHistory?: PlayerClubRecord[]; academyHistory?: AcademyRecord[]; careerStats?: PlayerStats; seasonStats?: PlayerStats; attributes?: PlayerAttributes };
-export type WorldPlayerCriteria = { sampleSeed?: number; regionalProgramme?: boolean; position?: Position | "Any"; detailedPosition?: DetailedPosition; competentPosition?: DetailedPosition; includeSecondaryPositions?: boolean; role?: TacticalRole; minAge?: number; maxAge?: number; country?: string | "All countries"; continent?: WorldContinent; region?: string; clubId?: string; clubNameQuery?: string; nameQuery?: string; leagueName?: string; marketStatus?: WorldMarketStatus | "Any status"; includePlayerIds?: ReadonlySet<string>; excludePlayerIds?: ReadonlySet<string> };
+export type WorldPlayerCriteria = { sampleSeed?: number; regionalProgramme?: boolean; position?: Position | "Any"; detailedPosition?: DetailedPosition; competentPosition?: DetailedPosition; includeSecondaryPositions?: boolean; role?: TacticalRole; minAge?: number; maxAge?: number; country?: string | "All countries"; continent?: WorldContinent; region?: string; clubId?: string; clubNameQuery?: string; nameQuery?: string; leagueName?: string; marketStatus?: WorldMarketStatus | "Any status"; includePlayerIds?: ReadonlySet<string>; excludePlayerIds?: ReadonlySet<string>; initialKnowledge?: (player: WorldPlayerListing) => boolean; knownRatings?: ReadonlyMap<string, { currentAbility: number; potential: number }>; abilityRange?: { min: number; max: number }; potentialRange?: { min: number; max: number } };
 
 /** Some academy players attend the regional development network as well as their club. */
 export function isRegionalProgrammePlayer(id: string) {
@@ -338,6 +338,14 @@ export function searchWorldDatabase(query: string, group: WorldPlayerFilter, pag
     if (group !== "All players" && playerGroup !== group) continue;
     if (criteria.regionalProgramme && (playerGroup !== "Academy" || !isRegionalProgrammePlayer(`world-${String(index + 1).padStart(5, "0")}`))) continue;
     const player = worldPlayer(index);
+    if (criteria.abilityRange || criteria.potentialRange) {
+      const report = criteria.knownRatings?.get(player.id);
+      if (!report && !criteria.initialKnowledge?.(player)) continue;
+      const ability = report?.currentAbility ?? player.overall;
+      const potential = report?.potential ?? player.potential;
+      if (criteria.abilityRange && !(ability >= criteria.abilityRange.min && ability < criteria.abilityRange.max)) continue;
+      if (criteria.potentialRange && !(potential >= criteria.potentialRange.min && potential < criteria.potentialRange.max)) continue;
+    }
     if (cleanNameQuery && !player.name.toLocaleLowerCase().includes(cleanNameQuery)) continue;
     if (cleanClubNameQuery && !player.clubName.toLocaleLowerCase().includes(cleanClubNameQuery)) continue;
     if (criteria.excludePlayerIds?.has(player.id)) continue;

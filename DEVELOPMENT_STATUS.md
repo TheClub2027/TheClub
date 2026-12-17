@@ -883,3 +883,11 @@ Career reports now retain full English league home/draw/away totals, goals, tact
 
 - International windows sharing a club fixture date are now processed before advancing to the next event. Older saves with overdue international fixtures are also handled.
 - The focused calendar regression and TypeScript check passed. The resumed long-career soak remains in progress.
+
+### Squad, Recruitment and Match Desk
+
+- Goalkeeper development recalculates ability from goalkeeping attributes. Detailed role suitability distinguishes specialist attacking and defensive jobs.
+- National-team appearances now contribute to partnership familiarity alongside academy and club history.
+- Transfer ability and potential filters include initially known players and completed reports. Unknown players remain hidden.
+- Club Facilities gives the ground priority on smaller screens. Match commentary navigation omits the ground tab and offers tactical changes and substitutions at red-card stoppages.
+- The resumed second-season calendar test completed successfully with 162 events. The full 30-season acceptance run remains outstanding.
