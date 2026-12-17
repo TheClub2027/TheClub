@@ -1,5 +1,7 @@
 "use client";
 import IncomingTransferNegotiation from "./incoming-transfer-negotiation";
+import AnalyticsCentre from "./analytics-centre";
+import "./analytics-centre.css";
 import { balanceNewsEdition, getMarketNewsDesk, getRegionalNewsDesk } from "@/lib/news-desk";
 import { CompetitionTrophy } from "./competition-trophy";
 import { competitionDisplayName, nationalTournamentName } from "@/lib/competition-names";
@@ -378,7 +380,7 @@ const ALPHABETICAL_WORLD_PLAYER_COUNTRIES = [...WORLD_PLAYER_COUNTRIES].sort((fi
 
 const MatchStadiumScene = dynamic(() => import("./stadium-scene"), { ssr: false, loading: () => <div className="stadium-scene-loading">Preparing the matchday ground…</div> });
 
-type View = "overview" | "inbox" | "newsroom" | "archive" | "world" | "ownership" | "squad" | "tactics" | "training" | "succession" | "fixtures" | "international" | "calendar" | "table" | "transfers" | "scouting" | "people" | "staff" | "staff-database" | "board" | "stadium" | "finance" | "clubhouse" | "academy" | "commercial" | "editor" | "jobs" | "manager-career" | "settings";
+type View = "overview" | "inbox" | "newsroom" | "archive" | "world" | "ownership" | "squad" | "tactics" | "training" | "analytics" | "succession" | "fixtures" | "international" | "calendar" | "table" | "transfers" | "scouting" | "people" | "staff" | "staff-database" | "board" | "stadium" | "finance" | "clubhouse" | "academy" | "commercial" | "editor" | "jobs" | "manager-career" | "settings";
 
 const NAV_ITEMS: { id: View; label: string; icon: LucideIcon; section: string }[] = [
   { id: "overview", label: "Overview", icon: Home, section: "Club" },
@@ -390,6 +392,7 @@ const NAV_ITEMS: { id: View; label: string; icon: LucideIcon; section: string }[
   { id: "squad", label: "Squad", icon: Users, section: "Team" },
   { id: "tactics", label: "Tactics", icon: Activity, section: "Team" },
   { id: "training", label: "Training", icon: Dumbbell, section: "Team" },
+  { id: "analytics", label: "Data Analytics Centre", icon: BarChart3, section: "Team" },
   { id: "fixtures", label: "Fixtures", icon: CalendarDays, section: "Competition" },
   { id: "international", label: "International Football", icon: Globe, section: "Competition" },
   { id: "calendar", label: "Calendar & leave", icon: CalendarDays, section: "Competition" },
@@ -1426,6 +1429,7 @@ function CareerLayout({ career, setCareer, view, setView, session, syncLabel, se
       <CalendarRibbon career={career} onOpenCalendar={() => setView("calendar")} />
       {calendarNotice && <div className={`calendar-status-message ${isMatchday ? "calendar-status-matchday" : ""}`} role="status"><span>{calendarNotice}</span><button type="button" aria-label="Dismiss calendar update" onClick={() => setCalendarNotice("")}><X size={13} /></button></div>}
       <main className={`content-area ${view === "stadium" ? "content-area-stadium" : ""}`}>
+        {(["squad", "tactics", "training", "fixtures", "scouting"] as View[]).includes(view) && !career.ownershipCareer && <div className="analytics-context"><BarChart3 size={15} /><span>Performance data and reports</span><button onClick={() => setView("analytics")}>Open Data Analytics Centre <ChevronRight size={14} /></button></div>}
         {career.unemployed && view === "jobs" && <JobSearch career={career} setCareer={setCareer} />}
         {!career.unemployed && view === "overview" && <Overview career={career} setCareer={setCareer} onAdvance={nextAction} seasonEnd={seasonEnd} onPlayerProfile={openPlayerProfile} />}
         {view === "manager-career" && <ManagerCareerPage career={career} setCareer={setCareer} setView={setView} />}
@@ -1436,6 +1440,7 @@ function CareerLayout({ career, setCareer, view, setView, session, syncLabel, se
         {view === "ownership" && career.ownershipCareer && <OwnershipOffice career={career} setCareer={setCareer} />}
         {(view === "squad" || view === "tactics") && <SquadTacticsArea career={career} setCareer={setCareer} onPlayerProfile={openPlayerProfile} view={view} setView={setView} isMatchday={isMatchday} onInstantResult={playInstantResult} onLiveMatch={() => setMatchdayManagerOpen(true)} contractTalkRequest={contractTalkRequest} onContractTalkRequestConsumed={() => setContractTalkRequest(null)} />}
         {view === "training" && <TrainingPage career={career} setCareer={setCareer} onPlayerProfile={openPlayerProfile} />}
+        {view === "analytics" && <AnalyticsCentre career={career} setCareer={setCareer} onPlayerProfile={openPlayerProfile} onNavigate={setView} />}
         {view === "fixtures" && <Fixtures career={career} setCareer={setCareer} onAdvance={nextAction} seasonEnd={seasonEnd} onClubProfile={(id) => { setDirectoryClubId(id); setView("world"); }} />}
         {view === "international" && <InternationalFootball career={career} onPlayerProfile={(playerId, known) => openPlayerProfile(playerId, !known)} />}
         {view === "calendar" && <CareerCalendar career={career} setCareer={setCareer} onAdvance={nextAction} />}
@@ -2792,6 +2797,7 @@ function PlayerProfile({ career, setCareer, setView, player, report, known, onOp
       </section></div>;
   }
   return <div className="modal-backdrop player-profile-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><section className="modal-card player-profile-modal" role="dialog" aria-modal="true" aria-labelledby="player-profile-title"><button className="modal-close" aria-label="Close player profile" onClick={onClose}><X size={18} /></button>
+    {player.clubId === career.clubId && !career.ownershipCareer && <div className="analytics-context"><BarChart3 size={15} /><button onClick={() => { onClose(); setView("analytics"); }}>Open Data Analytics Centre <ChevronRight size={14} /></button></div>}
     <div className="player-profile-hero"><div className="profile-player-avatar"><PlayerPortrait id={player.id} name={player.name} age={player.age} size="large" /></div><div className="profile-identity"><p className="eyebrow">{player.retired ? "CAREER RECORD · RETIRED" : `PLAYER DOSSIER · ${player.nationality ?? "English"}`}</p><h2 id="player-profile-title">{player.name}</h2><p>{currentClub} · {getPlayerDetailedPositions(player).map(({ position }) => position).join(" / ")} · Age {player.age} · {player.squadLevel ?? "First team"}</p><div className="profile-bio-facts"><span><small>DATE OF BIRTH</small><b>{dateOfBirth}</b></span><span><small>BIRTHPLACE</small><b>{player.birthPlace ?? "Unknown"}</b></span><span><small>CONTRACT</small><b>{player.retired ? "Career ended" : player.clubId ? (player.contractYears > 0 ? `${player.contractYears} years` : "Contract expired") : player.age < 18 ? "Unattached youth" : "Free agent"}</b></span></div></div><div className="profile-ovr"><small>OVR</small><strong>{known ? reportedOverall : "—"}</strong><span>POT {known ? reportedPotential : "?"}</span></div></div>
     {known && !player.retired && <div className="player-overall-progress" aria-label="Current ability progress"><span>{reportedOverall >= reportedPotential || player.age >= 29 ? "Ability ceiling reached" : `Progress to ${reportedOverall + 1}`}</span><div className="player-overall-meter" role="progressbar" aria-label="Progress towards next ability point" aria-valuenow={reportedOverall >= reportedPotential || player.age >= 29 ? 100 : Math.round(player.overallProgress ?? 0)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${reportedOverall >= reportedPotential || player.age >= 29 ? 100 : Math.round(player.overallProgress ?? 0)}%` }} /></div><strong>{reportedOverall >= reportedPotential || player.age >= 29 ? "At current ceiling" : `${Math.round(player.overallProgress ?? 0)}%`}</strong></div>}    <nav className="player-profile-section-nav" aria-label="Player profile sections"><button type="button" onClick={() => jumpToProfileSection("player-profile-actions")}>Actions</button><button type="button" onClick={() => jumpToProfileSection("player-profile-attributes")}>Attributes</button><button type="button" onClick={() => jumpToProfileSection("player-profile-history")}>History &amp; stats</button></nav>
     {(familyParent || familyChildren.length > 0) && <section className="profile-family-lineage"><div><p className="eyebrow">FOOTBALL FAMILY</p><strong>{player.familyName ?? familyParent?.familyName ?? player.name.split(" ").at(-1)} legacy</strong><span>Academy and senior careers remain linked in this save.</span></div><div className="profile-family-links">{familyParent && <button type="button" onClick={() => onOpenPlayer(familyParent.id)}><small>PARENT</small><b>{familyParent.name}</b><span>{familyParent.retired ? "Career ended" : "Senior player"} · view dossier <ChevronRight size={12} /></span></button>}{familyChildren.map((child) => <button type="button" key={child.id} onClick={() => onOpenPlayer(child.id)}><small>ACADEMY FAMILY</small><b>{child.name}</b><span>{child.squadLevel ?? "Youth pathway"} · age {child.age} · view dossier <ChevronRight size={12} /></span></button>)}</div></section>}

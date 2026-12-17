@@ -1,0 +1,95 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { BarChart3, ClipboardList, Search, SlidersHorizontal } from "lucide-react";
+import { getMatchPreparation, getOppositionTacticalAdvice, applyOppositionTacticalAdvice, getNextFixture } from "@/lib/game";
+import type { Career, Position } from "@/lib/game";
+import { analyseFixture, compareOppositionReport, getAnalyticsFixtures, getDevelopmentEvidence, getSquadAnalytics, getTrainingTrend, rankBriefCandidates, updateAnalyticsBriefs, type AnalyticsBrief } from "@/lib/analytics-centre";
+
+type Props = { career: Career; setCareer: (career: Career) => void; onPlayerProfile: (id: string, restricted?: boolean) => void; onNavigate: (view: "tactics" | "training" | "scouting" | "fixtures") => void };
+const TABS = ["Squad", "Next opponent", "Match review", "Recruitment"] as const;
+const label = (s: string) => s.replace(/([A-Z])/g, " $1").replace(/^./, c => c.toUpperCase());
+
+export default function AnalyticsCentre({ career, setCareer, onPlayerProfile, onNavigate }: Props) {
+  const [tab, setTab] = useState<(typeof TABS)[number]>("Squad");
+  const [playerId, setPlayerId] = useState("");
+  const [fixtureId, setFixtureId] = useState("");
+  const [position, setPosition] = useState<Position>("DEF");
+  const [minimumAbility, setMinimumAbility] = useState(50);
+  const [minimumPotential, setMinimumPotential] = useState(55);
+  const [maxValue, setMaxValue] = useState(1000000);
+  const [notes, setNotes] = useState("");
+  const squad = useMemo(() => getSquadAnalytics(career), [career]);
+  const fixtures = useMemo(() => getAnalyticsFixtures(career), [career]);
+  const selected = squad.players.find(p => p.id === playerId) ?? squad.players[0];
+  const development = selected ? getDevelopmentEvidence(selected) : null;
+  const training = selected ? getTrainingTrend(career, selected.id).slice(-12) : [];
+  const fixture = fixtures.find(f => f.id === fixtureId) ?? fixtures[0];
+  const analysis = fixture ? analyseFixture(fixture, career.clubId) : null;
+  const comparison = fixture ? compareOppositionReport(career, fixture) : null;
+  const preparation = getMatchPreparation(career);
+  const advice = getOppositionTacticalAdvice(career);
+  const next = getNextFixture(career);
+  const clubName = (id: string) => career.clubs.find(c => c.id === id)?.name ?? "Unknown club";
+  const briefs = career.analyticsBriefs ?? [];
+  const saveBrief = () => {
+    const brief: AnalyticsBrief = { id: `brief-${Date.now()}`, title: `${position} recruitment brief`, position, minimumAbility, minimumPotential, maxValue, notes };
+    setCareer(updateAnalyticsBriefs(career, [...briefs, brief]));
+    setNotes("");
+  };
+  return <section className="analytics-centre">
+    <header className="analytics-heading"><div><span className="analytics-kicker">Performance department</span><h1>Data Analytics Centre</h1><p>Explore squad development, match evidence and recruitment priorities.</p></div><BarChart3 size={30} /></header>
+    <nav className="analytics-tabs" aria-label="Analytics sections">{TABS.map(t => <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</button>)}</nav>
+    {tab === "Squad" && <div className="analytics-grid">
+      <article className="analytics-panel"><h2>Squad overview</h2><p>Current ability by position group.</p>
+        <div className="analytics-bars">{squad.groups.map(g => <div key={g.position}><span>{g.position} · {g.count} players</span><b>{g.average ?? "—"}</b><i><em style={{ width: `${g.average ?? 0}%` }} /></i></div>)}</div>
+        <p>Tactical familiarity <strong>{squad.familiarity ?? "Unavailable"}</strong></p>
+        <button onClick={() => onNavigate("training")}><SlidersHorizontal size={15} /> Open training</button>
+      </article>
+      <article className="analytics-panel"><h2>Individual development</h2>
+        <select value={selected?.id ?? ""} onChange={e => setPlayerId(e.target.value)} aria-label="Select squad player">{squad.players.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        {selected && development && <><p><strong>{selected.name}</strong> · {selected.position} · {development.focus}</p>
+          <p>Condition {development.condition ?? "—"} · Next ability point {development.progress === null ? "—" : `${Math.round(development.progress)}%`}</p>
+          {development.latest ? <><h3>Season {development.latest.season}</h3><p>Ability {development.latest.startOverall} → {development.latest.endOverall}</p>
+            {development.changes.length ? <ul>{development.changes.slice(0, 8).map(c => <li key={c.key}>{label(c.key)} <b>{c.value > 0 ? "+" : ""}{c.value}</b></li>)}</ul> : <p>No recorded attribute changes.</p>}</> : <p>No completed season development record yet.</p>}
+          <h3>Recent training</h3>{training.length ? <ul>{training.map((t,i) => <li key={t.date + i}><span>{t.date} · {t.focus}</span><b>{t.startOverall} → {t.endOverall}</b></li>)}</ul> : <p>No weekly training records yet.</p>}
+          <button onClick={() => onPlayerProfile(selected.id)}>Open player profile</button></>}
+      </article>
+      <article className="analytics-panel"><h2>Condition watch</h2><p>Current condition, lowest first.</p><ul>{squad.workload.slice(0, 8).map(p => <li key={p.id}><button className="analytics-link" onClick={() => { setPlayerId(p.id); }}>{p.name}</button><b>{p.condition ?? "—"}</b></li>)}</ul></article>
+    </div>}
+    {tab === "Next opponent" && <div className="analytics-grid"><article className="analytics-panel"><h2>Opponent report</h2>
+      {next ? <><p>{clubName(next.homeClubId === career.clubId ? next.awayClubId : next.homeClubId)} · {next.date}</p>
+        {preparation?.report ? <><p>Formation <strong>{preparation.opponentFormation}</strong> · {preparation.opponentStyle}</p>
+          <p>Confidence {preparation.opponentConfidence ?? "—"} · {preparation.opponentSampleSize} matches</p>
+          <h3>Patterns</h3><p>{preparation.opponentPattern}</p><h3>Strength</h3><p>{preparation.opponentStrength}</p><h3>Weakness</h3><p>{preparation.opponentWeakness}</p>
+          {preparation.report.opponentKeyPlayers?.map(p => <button className="analytics-link" key={p.playerId} onClick={() => onPlayerProfile(p.playerId, true)}>{p.playerName} · {p.goals} goals</button>)}
+        </> : <p>Commission an opposition report to unlock tactical evidence.</p>}
+        <button onClick={() => onNavigate("scouting")}>Open scouting</button></> : <p>No upcoming fixture.</p>}
+      </article><article className="analytics-panel"><h2>Staff recommendation</h2>
+        {advice ? <><p>{advice.formation} · {advice.style}</p><p>Press {advice.pressingIntensity} · Defensive line {advice.defensiveLine} · Tempo {advice.passingTempo} · Width {advice.attackingWidth}</p>
+          <p>Advice depends on the available report and may be wrong.</p><button onClick={() => { setCareer(applyOppositionTacticalAdvice(career)); onNavigate("tactics"); }}>Apply and review tactics</button></> : <p>Available after an opposition report is filed.</p>}
+        <button onClick={() => onNavigate("tactics")}>Open tactics</button>
+      </article></div>}
+    {tab === "Match review" && <div className="analytics-grid"><article className="analytics-panel"><h2>Recorded fixtures</h2>
+      {fixtures.length ? <select value={fixture?.id ?? ""} onChange={e => setFixtureId(e.target.value)} aria-label="Select fixture">{fixtures.map(f => <option key={f.id} value={f.id}>{f.date} · {clubName(f.homeClubId)} {f.homeGoals}–{f.awayGoals} {clubName(f.awayClubId)}</option>)}</select> : <p>No completed fixtures yet.</p>}
+      {analysis && <><p>Evidence confidence <strong>{analysis.confidence}</strong> · {analysis.evidence} recorded actions</p>
+        <ul>{[["Shots", analysis.summary.shots], ["Expected goals", analysis.summary.expectedGoals.toFixed(2)], ["Pass accuracy", analysis.summary.passAccuracy === null ? "Unavailable" : analysis.summary.passAccuracy + "%"], ["Progressive passes", analysis.summary.progressivePasses], ["Press attempts", analysis.pressing.attempts]].map(([k,v]) => <li key={k}><span>{k}</span><b>{v}</b></li>)}</ul>
+        {comparison && <><h3>Prediction review</h3><p>Formation forecast {comparison.formationMatched === null ? "unavailable" : comparison.formationMatched ? "matched" : "differed"} · Style forecast {comparison.styleMatched === null ? "unavailable" : comparison.styleMatched ? "matched" : "differed"}</p><p>Opponent recorded {comparison.shots} shots.</p></>}
+      </>}</article>
+      {analysis && <article className="analytics-panel"><h2>Territory heat map</h2><p>Recorded passes, carries and shots, oriented towards the right.</p>
+        <div className="analytics-heat" role="img" aria-label={`${analysis.territory.count} located actions`}>{analysis.territory.cells.map((n,i) => <i key={i} style={{ opacity: 0.18 + 0.82 * n / Math.max(1, ...analysis.territory.cells) }} title={`${n} actions`} />)}</div>
+        {!analysis.territory.count && <p>No location data recorded for this fixture.</p>}
+        {analysis.shape.map(s => <p key={s.phase}>{s.phase} · {s.samples} samples · Width {s.width ?? "—"}</p>)}
+      </article>}</div>}
+    {tab === "Recruitment" && <div className="analytics-grid"><article className="analytics-panel"><h2><ClipboardList size={18} /> Scouting brief</h2><p>Create a shortlist from completed scouting reports.</p>
+      <label>Position<select value={position} onChange={e => setPosition(e.target.value as Position)}>{(["GK","DEF","MID","FWD"] as const).map(p => <option key={p}>{p}</option>)}</select></label>
+      <label>Minimum ability<input type="number" min="1" max="99" value={minimumAbility} onChange={e => setMinimumAbility(Math.max(1, Math.min(99, Number(e.target.value))))} /></label>
+      <label>Minimum potential<input type="number" min="1" max="99" value={minimumPotential} onChange={e => setMinimumPotential(Math.max(1, Math.min(99, Number(e.target.value))))} /></label>
+      <label>Maximum value (£)<input type="number" min="0" value={maxValue} onChange={e => setMaxValue(Math.max(0, Number(e.target.value)))} /></label>
+      <label>Notes<input value={notes} onChange={e => setNotes(e.target.value)} maxLength={200} /></label>
+      <button onClick={saveBrief} disabled={briefs.length >= 12}>Save brief</button> <button onClick={() => onNavigate("scouting")}><Search size={15} /> Scouting</button>
+      </article><article className="analytics-panel"><h2>Saved briefs</h2>{!briefs.length && <p>No briefs saved.</p>}{briefs.map(b => <div key={b.id}><h3>{b.title}</h3><p>Ability {b.minimumAbility}+ · Potential {b.minimumPotential}+ · £{b.maxValue.toLocaleString()}</p>{b.notes && <p>{b.notes}</p>}
+      {rankBriefCandidates(career,b).map(r => <button key={r.player.id} className="analytics-link" onClick={() => onPlayerProfile(r.player.id, true)}>{r.player.name} · {r.ability} / {r.potential}</button>)}
+      <button onClick={() => setCareer(updateAnalyticsBriefs(career, briefs.filter(x => x.id !== b.id)))}>Remove brief</button></div>)}</article></div>}
+  </section>;
+}

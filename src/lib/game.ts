@@ -2715,6 +2715,8 @@ export type Career = {
   recruitmentPitches?: Record<string, number>;
   kitCollectionSeason?: number;
   scoutingReports?: ScoutingReport[];
+  analyticsBriefs?: import("./analytics-centre").AnalyticsBrief[];
+  analyticsTrainingHistory?: import("./analytics-centre").TrainingEvidence[];
   scoutingAssignments?: ScoutingAssignment[];
   areaScoutingAssignments?: AreaScoutingAssignment[];
   scoutingShortlistPlayerIds?: string[];
@@ -15239,8 +15241,10 @@ export function runManagedTrainingWeek(next: Career, trainingDate = getCalendarD
     const instruction = next.individualInstructions?.[player.id];
     if (instruction && instruction.instruction !== "Balanced") instruction.familiarity = Math.min(100, instruction.familiarity + tacticalLearningGain(instruction.familiarity, 1, 1, coaching, userClub.trainingCulture === "Recovery-first"));
   }
+  const analyticsTraining: import("./analytics-centre").TrainingEvidence[] = [];
   for (const player of next.players.filter((item) => item.clubId === next.clubId)) {
     if (!canParticipateInTraining(player, trainingDate)) continue;
+    const analyticsBefore = { overall: player.overall, attributes: { ...player.attributes } };
     const retrainingPosition = positionTrainingTarget(player.trainingFocus);
     if (retrainingPosition && retrainingPosition !== player.position && player.age >= 14 && player.age < 36 && (player.injuryWeeksRemaining ?? 0) <= 0) {
       const trainingIntensity = player.positionTrainingIntensity ?? "Focused";
@@ -15296,7 +15300,15 @@ export function runManagedTrainingWeek(next: Career, trainingDate = getCalendarD
     player.attributes = developedPlayerAttributes(player);
     if (player.position === "GK") player.overall = playerFootballQuality(player);
     player.value = calculatePlayerMarketValue(player.overall, player.potential, player.age, player.country);
+    analyticsTraining.push({
+      date: trainingDate, playerId: player.id, clubId: next.clubId, focus: player.trainingFocus,
+      startOverall: analyticsBefore.overall, endOverall: player.overall, condition: player.condition ?? null,
+      changes: Object.fromEntries((Object.keys(player.attributes ?? {}) as PlayerAttributeKey[])
+        .map(key => [key, (player.attributes?.[key] ?? 0) - (analyticsBefore.attributes[key] ?? player.attributes?.[key] ?? 0)])
+        .filter(([, change]) => change !== 0)),
+    });
   }
+  next.analyticsTrainingHistory = [...(next.analyticsTrainingHistory ?? []), ...analyticsTraining].slice(-3000);
   recordClubPairTraining(next, userClub.id, next.players, trainingDate);
   evolveManagedDressingRoom(next, trainingDate);
 }
