@@ -43,6 +43,7 @@ import type { LeagueId } from "./league-pyramid";
 import { WORLD_CLUB_SEEDS, WORLD_COUNTRIES, WORLD_LEAGUES, type WorldContinent } from "./world-leagues";
 import legacyDefaultClubNames from "./legacy-club-default-names.json";
 import { deriveBackgroundPlayerRecords, HISTORICAL_REGIONAL_LEAGUES, getHistoricalLeagueDefinition, getPreCareerClubImpacts, getPreCareerChampionsShields, getPreCareerContinentalHistory, getPreCareerCountryHistory, getPreCareerCupHistory, getPreCareerHistorySeed, getPreCareerLeagueHistory, getPreCareerPlayerSeason, selectTeamOfSeason, type HistoricalContinentalSeason, type HistoricalCupSeason, type HistoricalManagerAward, type HistoricalPlayerAward, type HistoricalPlayerMatchStat, type HistoricalPlayerSeasonStat, type HistoricalTeamOfSeasonPlayer, type PreCareerPlayerSeason, type TeamOfSeasonCandidate } from "./historical-football";
+import { buildPromotionPlayoff } from "./promotion-playoffs";
 import type { HistoricalClubSeed, HistoricalPlayoffResult, PreCareerHistorySeed } from "./historical-football";
 import { deriveLeagueSeasonRecordBook } from "./league-records";
 import { mergeHallEvidence, updateClubHallOfFame, qualifiesForTribute, tributeCost, type ClubTribute, type HallCandidate, type HallOfFameEntry } from "./club-hall-of-fame";
@@ -16107,8 +16108,13 @@ function applyEnglishPromotionsAndRelegations(career: Career) {
   const tables = new Map<LeagueId, ReturnType<typeof getTable>>();
   for (const league of ENGLISH_LEAGUES) tables.set(league.id, getTable(career, league.id));
   const idsAt = (leagueId: LeagueId, places: number[]) => places.map((place) => tables.get(leagueId)?.[place - 1]?.clubId).filter((id): id is string => Boolean(id));
+  const playoffRecords = new Map<LeagueId, { winner: string; results: HistoricalPlayoffResult[] }>();
   const playOff = (leagueId: LeagueId, places: number[]) => {
     const winner = playoffWinner(career, leagueId, tables.get(leagueId) ?? [], places);
+    if (winner) {
+      const qualifiers = places.flatMap((place) => tables.get(leagueId)?.[place - 1]?.clubId ? [tables.get(leagueId)![place - 1].clubId] : []);
+      playoffRecords.set(leagueId, { winner, results: buildPromotionPlayoff(qualifiers, winner, `${career.season}:${leagueId}`) });
+    }
     return winner ? [winner] : [];
   };
   const promoted = new Map<LeagueId, string[]>([
@@ -16200,7 +16206,7 @@ function applyEnglishPromotionsAndRelegations(career: Career) {
     club.history ??= [];
     club.history.push({ year, title: promotedUp ? "Promotion won" : "Relegation confirmed", detail: `${club.name} move from the ${oldLeague} to the ${newLeague} for the ${year + 1}–${String(year + 2).slice(-2)} season.` });
   }
-  return { promoted, relegated, replacementIds, feederPromoted };
+  return { promoted, relegated, replacementIds, feederPromoted, playoffRecords };
 }
 
 function applyWorldPromotionsAndRelegations(career: Career) {
@@ -17034,7 +17040,7 @@ export function beginNextSeason(career: Career): Career {
   });
   const previousLeagueByClub = new Map(next.clubs.map((club) => [club.id, club.leagueId]));
   const previousLeagueTierByClub = new Map(next.clubs.map((club) => [club.id, leagueDefinition(club.leagueId).tier]));
-  applyEnglishPromotionsAndRelegations(next);
+  const englishMovement = applyEnglishPromotionsAndRelegations(next);
   const worldMovement = applyWorldPromotionsAndRelegations(next);
   recordSeasonHallEvidence(next, finalTables, finishedSeason);
   recordAIManagerSeasonEvidence(next, finalTables, finishedSeason);
@@ -17089,7 +17095,8 @@ export function beginNextSeason(career: Career): Career {
       })
       .sort((first, second) => first[0] - second[0] || first[1] - second[1] || first[2] - second[2]);
     const teamOfSeason = createLeagueTeamOfSeason(next, league.id, new Set(archivedTable.flatMap((entry) => entry.clubId ? [entry.clubId] : [])));
-    next.leagueHistory.push({ season: finishedSeason, leagueId: league.id, leagueName: league.name, country: league.country, table: archivedTable, results, teamOfSeason: teamOfSeason.length === 11 ? teamOfSeason : undefined, managerAward: managerAwardByLeague.get(league.id), records: deriveLeagueSeasonRecordBook(archivedTable, results), promotedClubIds: [...promotedClubIds], relegatedClubIds: [...relegatedClubIds] });
+    const playoff = englishMovement.playoffRecords.get(league.id);
+    next.leagueHistory.push({ ...(playoff ? { playoffWinnerClubId: playoff.winner, playoffResults: playoff.results } : {}), season: finishedSeason, leagueId: league.id, leagueName: league.name, country: league.country, table: archivedTable, results, teamOfSeason: teamOfSeason.length === 11 ? teamOfSeason : undefined, managerAward: managerAwardByLeague.get(league.id), records: deriveLeagueSeasonRecordBook(archivedTable, results), promotedClubIds: [...promotedClubIds], relegatedClubIds: [...relegatedClubIds] });
   }
   const achievementsByClub = new Map<string, SupporterAchievement[]>();
   for (const archive of next.leagueHistory) for (const row of archive.table) {
