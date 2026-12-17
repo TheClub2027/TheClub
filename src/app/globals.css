@@ -18492,3 +18492,7 @@ body { background: #07111e; }
 .owner-suitability-checks li { display: flex; flex-wrap: wrap; gap: .3rem 1rem; padding: .55rem .75rem; border: 1px solid #40546a; border-radius: .45rem; }
 .owner-suitability-checks strong { color: #f3d477; }
 .owner-suitability-checks span { color: #c5d4e1; }
+
+.press-tone-options { width: 100%; margin-top: .5rem; }
+.press-tone-options summary { cursor: pointer; color: #d6bd69; padding: .5rem 0; }
+.press-tone-options > div { display: flex; flex-wrap: wrap; gap: .5rem; }

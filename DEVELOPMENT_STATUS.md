@@ -830,3 +830,9 @@ The isolated production build passes after correcting the client component impor
 - Owners can negotiate 5–49% interests through due diligence, seller review and league approval. Minority interests contribute their proportional market value to net worth and do not grant control.
 - Eligible operating surpluses can pay annual proportional dividends. Minority stakes can be sold with transaction costs. Significant interests participate in competition-integrity checks.
 - Pricing and dividend rules have focused tests. Minority financing is currently cash-only.
+
+### Contextual Press Replies
+
+- Press interviews offer eight response tones for each question alongside the existing quick answers.
+- Tone affects pressure, board confidence, selected-player morale and journalist trust. Poor form and sensitive subjects influence reactions.
+- Selected responses can prompt contextual follow-up questions. Focused tone tests and TypeScript checks passed.

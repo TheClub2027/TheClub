@@ -1,3 +1,4 @@
+import { evaluateMediaReply, replyToneForAnswer, type MediaReplyTone } from "./media-replies";
 import { minorityStakePrice, validMinorityPercent, minorityDividend } from "./minority-stakes";
 import { assessOwnershipSuitability, type OwnershipSuitabilityCheck } from "./ownership-suitability";
 import { assessRecruitmentInterest } from "./recruitment-interest";
@@ -10442,15 +10443,47 @@ export function getPressConferenceQuestion(career: Career, fixtureId: string): P
       ? `You have spoken about ambition. What will supporters see from the team against ${opponent.name}?`
       : `You have emphasised staying focused on the work. What will be the key to getting a result against ${opponent.name}?`;
   }
+  const previousTone = previous && replyToneForAnswer(previous.answerId);
+  if (previousTone) {
+    const followUps: Record<number, Partial<Record<MediaReplyTone, string>>> = {
+      1: { angry: "You have expressed anger about the standards. What will change against " + opponent.name + "?",
+        frustrated: "Where has execution frustrated you most?", honest: "Which weaknesses have you identified for the next match?",
+        humorous: "Joking aside, what is your tactical plan?", "no-comment": "Without revealing your plan, what can you tell supporters?" },
+      2: { confident: "Who will be central to that plan?", happy: "Which players have impressed you in preparation?",
+        angry: "How will your selection reflect those standards?", honest: "Does that assessment change your starting eleven?" },
+      3: { "no-comment": "Will you also keep transfer discussions private?", confident: "Does your confidence in the squad change your recruitment plans?",
+        angry: "How will you prevent speculation affecting the squad?", honest: "Are there positions you still need to strengthen?" },
+      4: { "no-comment": "Will you comment on your own future at the club?", honest: "How settled are you in your role?",
+        humorous: "Should we read anything into that about your own future?", angry: "How do you respond to reports linking you with other jobs?" },
+      5: { confident: "What targets have you agreed with the board?", honest: "What progress can the board realistically expect?",
+        happy: "How much further can the club progress?", "no-comment": "What can you tell supporters about the season's targets?" },
+      6: { confident: "What will it take to beat " + opponent.name + "?", honest: "What is the biggest risk against " + opponent.name + "?",
+        angry: "What response do you expect against " + opponent.name + "?" },
+    };
+    question.prompt = followUps[index]?.[previousTone] ?? question.prompt;
+  }
   if (index === 0 && relationship?.lastStatement) {
     question.prompt = relationship.trust < 48
       ? `You previously said “${relationship.lastStatement}”. Can you clarify that position after your recent results?`
       : `Last time you told the press, “${relationship.lastStatement}”. How does that stand after your recent results?`;
-  } else if (index === 3 && journalist.personality === "Investigative") {
+  } else if (index === 3 && !previousTone && journalist.personality === "Investigative") {
     question.prompt = bidPlayer ? `We understand a formal bid has arrived for ${bidPlayer.name}. Can you confirm the situation?`
       : "What evidence is there behind the current transfer speculation, and what remains unconfirmed?";
-  } else if (index === 5 && journalist.personality === "Critical") {
+  } else if (index === 5 && !previousTone && journalist.personality === "Critical") {
     question.prompt = "What measurable progress should supporters expect, and when should the board judge you?";
+  }
+  const statements: Record<string, Record<MediaReplyTone, string>> = {
+    form: { angry: "I am angry with our standards", frustrated: "The results have been frustrating", happy: "I am pleased with the group", calm: "We will stay calm and keep working", humorous: "I would love a crystal ball for the next result", honest: "We need to assess what is working and what is not", confident: "I believe we can improve", "no-comment": "I have nothing further to add" },
+    tactics: { angry: "We must stop repeating our mistakes", frustrated: "Our execution has been frustrating", happy: "I am pleased with our preparation", calm: "We will assess the game as it unfolds", humorous: "I will keep the team sheet out of their hands", honest: "We have identified strengths and risks", confident: "I trust our tactical preparation", "no-comment": "I will keep our plan private" },
+    selection: { angry: "Everyone must meet our standards", frustrated: "Selection has been difficult", happy: "I am delighted with the competition", calm: "We will make a considered selection", humorous: "I wish I could pick twelve", honest: "Selection depends on form and fitness", confident: "I trust the players we select", "no-comment": "I will discuss selection with the squad first" },
+    transfers: { angry: "Speculation is distracting the group", frustrated: "The rumours are unhelpful", happy: "I am pleased with our squad", calm: "We will handle matters professionally", humorous: "The rumour mill is certainly busy", honest: "We consider offers on their merits", confident: "We know what the squad needs", "no-comment": "I will not discuss transfer speculation" },
+    job: { angry: "Those suggestions are distracting", frustrated: "The speculation is frustrating", happy: "I am happy in this role", calm: "My focus remains on my work", humorous: "I am keeping my calendar full here", honest: "My priority is this club today", confident: "I believe in the project here", "no-comment": "I will not discuss other roles" },
+    expectations: { angry: "We must demand better standards", frustrated: "We have work to do", happy: "The progress is encouraging", calm: "We will set measured expectations", humorous: "I cannot promise a trophy by Tuesday", honest: "Our targets depend on our progress", confident: "We can compete for our objectives", "no-comment": "I have no further comment on targets" },
+    prediction: { angry: "We must show more urgency", frustrated: "We need to address our weaknesses", happy: "I am excited for the match", calm: "We will prepare carefully", humorous: "I will leave the predictions to you", honest: "We will need to manage their threats", confident: "I believe we can get a result", "no-comment": "I will let the match speak" },
+  };
+  const lines = statements[question.id];
+  if (lines) for (const tone of Object.keys(lines) as MediaReplyTone[]) {
+    question.options.push({ id: "tone-" + tone, label: lines[tone], effect: "measured" });
   }
   return question;
 }
@@ -10470,7 +10503,26 @@ export function answerPressConferenceQuestion(career: Career, fixtureId: string,
   session.questionIndex += 1;
   const club = getClub(next);
   const selectedLineup = new Set(next.lineup);
-  if (selected.effect === "support") {
+  const tone = replyToneForAnswer(selected.id);
+  if (tone) {
+    const journalist = selectPressJournalist(next.clubId, fixtureId);
+    const relation = next.mediaRelationships?.[next.clubId + ":" + journalist.id];
+    const effect = evaluateMediaReply(tone, { poorForm: (next.winlessRun ?? 0) >= 3,
+      sensitive: question.id === "transfers" || question.id === "job",
+      credibility: journalist.credibility, trust: relation?.trust ?? 50 });
+    next.pressPressure = Math.max(0, Math.min(100, (next.pressPressure ?? 12) + effect.pressure));
+    club.boardTrust = Math.max(0, Math.min(100, club.boardTrust + effect.board));
+    for (const player of next.players) if (player.clubId === next.clubId && selectedLineup.has(player.id))
+      player.morale = Math.max(20, Math.min(100, player.morale + effect.morale));
+    next.mediaRelationships ??= {};
+    const key = next.clubId + ":" + journalist.id;
+    const previous = next.mediaRelationships[key];
+    // Persist per-answer trust without counting another interview.
+    next.mediaRelationships[key] = { personId: journalist.id, clubId: next.clubId,
+      trust: Math.max(0, Math.min(100, (previous?.trust ?? 50) + effect.trust)),
+      interactions: previous?.interactions ?? 0, lastFixtureId: previous?.lastFixtureId ?? "",
+      lastAnswerId: selected.id, lastStatement: selected.label };
+  } else if (selected.effect === "support") {
     for (const player of next.players) if (player.clubId === next.clubId && selectedLineup.has(player.id)) { player.managerRapport = Math.min(100, (player.managerRapport ?? 58) + 1); player.morale = Math.min(100, player.morale + 1); }
     next.pressPressure = Math.min(100, (next.pressPressure ?? 12) + 0.4);
     changeSupporterApproval(club, "manager", 0.3);
