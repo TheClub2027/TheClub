@@ -185,7 +185,7 @@ export type HistoricalCupPlayerStat = {
 
 export type HistoricalCupAward = HistoricalCupPlayerStat & {
   id: string;
-  award: "National Cup Golden Boot" | "National Cup Player of the Tournament" | "National Cup Goalkeeper of the Tournament";
+  award: "National Cup Golden Boot" | "National Cup Player of the Tournament" | "National Cup Goalkeeper of the Tournament" | "Continental Cup Golden Boot" | "Continental Cup Player of the Tournament" | "Continental Cup Goalkeeper of the Tournament";
 };
 
 export type HistoricalContinentalSeason = {
@@ -200,6 +200,8 @@ export type HistoricalContinentalSeason = {
   runnerUpClubId: string;
   runnerUpClubName: string;
   final: HistoricalCupTie;
+  playerStats?: HistoricalCupPlayerStat[];
+  awards?: HistoricalCupAward[];
 };
 
 export type PreCareerPlayerSeason = HistoricalPlayerSeasonStat & {
@@ -991,32 +993,46 @@ function simulateHistoricalCupPlayerStats(
   season: number,
   country: string,
   competition: string,
-  entrants: HistoricalCupSeason["entrants"],
+  entrants: Array<HistoricalCupSeason["entrants"][number] & { country?: string }>,
   matches: HistoricalCupTie[],
   seasonArchives: PreCareerLeagueArchive[],
 ): HistoricalCupPlayerStat[] {
   type MutableCupStat = HistoricalCupPlayerStat & { performanceTotal: number };
   const rosters = new Map<string, HistoricalPlayerSeasonStat[]>();
+  const leagueNames = new Map(seasonArchives.map(archive => [archive.leagueId, archive.leagueName]));
+  const entrantById = new Map<string, (typeof entrants)[number]>(entrants.map(entrant => [entrant.clubId, entrant]));
   for (const archive of seasonArchives) {
-    if (archive.country !== country) continue;
-    for (const player of archive.playerStats) if (entrants.some((entrant) => entrant.clubId === player.clubId)) {
+    for (const player of archive.playerStats) if (entrantById.has(player.clubId)) {
       rosters.set(player.clubId, [...(rosters.get(player.clubId) ?? []), player]);
     }
   }
+  // Continental entrants may come from countries whose full archives are loaded
+  // on demand. Use the same historical identity scheme as their league rosters.
+  for (const entrant of entrants) {
+    if (rosters.has(entrant.clubId)) continue;
+    const roster = HISTORIC_ROSTER_POSITIONS.map((position, index) => {
+      const nameIndex = historicalPlayerNameIndex(season, entrant.clubId, index + 1);
+      return { id: `history-player-${nameIndex}`, name: getWorldPlayerName(nameIndex, entrant.country ?? country),
+        clubId: entrant.clubId, clubName: entrant.clubName, country: entrant.country ?? country, position, shirtNumber: index + 1,
+        age: 25, appearances: 0, goals: 0, assists: 0, cleanSheets: 0, performanceScore: 0,
+        careerSeasons: 0, careerAppearances: 0, careerGoals: 0, careerAssists: 0, careerCleanSheets: 0 } satisfies HistoricalPlayerSeasonStat;
+    });
+    rosters.set(entrant.clubId, roster);
+  }
   const stats = new Map<string, MutableCupStat>();
-  const addAppearance = (player: HistoricalPlayerSeasonStat, club: HistoricalCupSeason["entrants"][number], cleanSheet: boolean, resultBonus: number) => {
+  const addAppearance = (player: HistoricalPlayerSeasonStat, club: (typeof entrants)[number], cleanSheet: boolean, resultBonus: number) => {
     const key = `${club.clubId}:${player.shirtNumber}`;
     const stat = stats.get(key) ?? {
       season,
       yearLabel: `${2025 + season}/${String(2026 + season).slice(-2)}`,
       competition,
-      country,
+      country: club.country ?? country,
       playerId: player.id,
       playerName: player.name,
       clubId: club.clubId,
       clubName: club.clubName,
       leagueId: club.leagueId,
-      leagueName: seasonArchives.find((archive) => archive.leagueId === club.leagueId)?.leagueName ?? String(club.leagueId),
+      leagueName: leagueNames.get(club.leagueId) ?? String(club.leagueId),
       position: player.position,
       shirtNumber: player.shirtNumber,
       appearances: 0,
@@ -1034,8 +1050,8 @@ function simulateHistoricalCupPlayerStats(
   for (const [matchIndex, tie] of matches.entries()) {
     const homeRoster = (rosters.get(tie.homeClubId) ?? []).filter((player) => player.shirtNumber <= 11);
     const awayRoster = (rosters.get(tie.awayClubId) ?? []).filter((player) => player.shirtNumber <= 11);
-    const homeClub = entrants.find((entrant) => entrant.clubId === tie.homeClubId)!;
-    const awayClub = entrants.find((entrant) => entrant.clubId === tie.awayClubId)!;
+    const homeClub = entrantById.get(tie.homeClubId)!;
+    const awayClub = entrantById.get(tie.awayClubId)!;
     const resultBonus = 0.38;
     for (const player of homeRoster) addAppearance(player, homeClub, tie.awayGoals === 0, tie.winnerClubId === tie.homeClubId ? resultBonus : -0.12);
     for (const player of awayRoster) addAppearance(player, awayClub, tie.homeGoals === 0, tie.winnerClubId === tie.awayClubId ? resultBonus : -0.12);
@@ -1068,7 +1084,7 @@ function simulateHistoricalCupPlayerStats(
   }));
 }
 
-function selectHistoricalCupAwards(cup: HistoricalCupSeason): HistoricalCupAward[] {
+function selectHistoricalCupAwards(cup: Pick<HistoricalCupSeason, "season" | "country" | "playerStats">, continentalName?: string): HistoricalCupAward[] {
   const awards: HistoricalCupAward[] = [];
   const addTiedLeaders = (
     award: HistoricalCupAward["award"],
@@ -1080,12 +1096,12 @@ function selectHistoricalCupAwards(cup: HistoricalCupSeason): HistoricalCupAward
     if (!best) return;
     for (const player of ordered) {
       if (compare(player, best) !== 0) break;
-      awards.push({ ...player, id: `${cup.season}:${cup.country}:${award}:${player.playerId}`, award });
+      awards.push({ ...player, id: `${cup.season}:${continentalName ?? cup.country}:${award}:${player.playerId}`, award });
     }
   };
-  addTiedLeaders("National Cup Golden Boot", cup.playerStats.filter((player) => player.goals > 0), (first, second) => first.goals - second.goals);
-  addTiedLeaders("National Cup Player of the Tournament", cup.playerStats.filter((player) => player.appearances >= 2), (first, second) => first.performanceScore - second.performanceScore);
-  addTiedLeaders("National Cup Goalkeeper of the Tournament", cup.playerStats.filter((player) => player.position === "GK"), (first, second) => first.cleanSheets * 100 + first.performanceScore - second.cleanSheets * 100 - second.performanceScore);
+  addTiedLeaders(continentalName ? "Continental Cup Golden Boot" : "National Cup Golden Boot", cup.playerStats.filter((player) => player.goals > 0), (first, second) => first.goals - second.goals);
+  addTiedLeaders(continentalName ? "Continental Cup Player of the Tournament" : "National Cup Player of the Tournament", cup.playerStats.filter((player) => player.appearances >= 2), (first, second) => first.performanceScore - second.performanceScore);
+  addTiedLeaders(continentalName ? "Continental Cup Goalkeeper of the Tournament" : "National Cup Goalkeeper of the Tournament", cup.playerStats.filter((player) => player.position === "GK"), (first, second) => first.cleanSheets * 100 + first.performanceScore - second.cleanSheets * 100 - second.performanceScore);
   return awards;
 }
 
@@ -1199,10 +1215,12 @@ function simulateHistoricalContinentalCup(
   const winnerClubId = final.winnerClubId;
   const runnerUpClubId = final.homeClubId === winnerClubId ? final.awayClubId : final.homeClubId;
   const teamById = new Map([...allTeams, ...selected.map((entry) => [entry.team.id, entry.team] as const)]);
+  const competition = continentalCompetitionName(continent, europeanTier);
+  const playerStats = simulateHistoricalCupPlayerStats(season, continent, competition, entrants, matches, leagueArchives);
   return {
     season,
     continent,
-    competition: continentalCompetitionName(continent, europeanTier),
+    competition,
     format: "32-club knockout",
     entrants,
     matches,
@@ -1211,6 +1229,8 @@ function simulateHistoricalContinentalCup(
     runnerUpClubId,
     runnerUpClubName: teamById.get(runnerUpClubId)!.name,
     final,
+    playerStats,
+    awards: selectHistoricalCupAwards({ season, country: continent, playerStats }, competition),
   };
 }
 
@@ -1391,16 +1411,21 @@ function stitchHistoricalPlayerCareers(archives: PreCareerLeagueArchive[]) {
   }
 }
 
-function stitchHistoricalCupPlayerRecords(cups: HistoricalCupSeason[], archives: PreCareerLeagueArchive[]) {
-  for (const cup of cups) {
-    const seasonArchives = archives.filter((archive) => archive.season === cup.season && archive.country === cup.country);
-    const playersByClubShirt = new Map(seasonArchives.flatMap((archive) => archive.playerStats.map((player) => [`${player.clubId}:${player.shirtNumber}`, player] as const)));
-    cup.playerStats = cup.playerStats.map((record) => {
+function stitchHistoricalCupPlayerRecords(cups: HistoricalCupSeason[], archives: PreCareerLeagueArchive[], continentals: HistoricalContinentalSeason[]) {
+  const playersBySeason = new Map<number, Map<string, HistoricalPlayerSeasonStat>>();
+  for (const archive of archives) {
+    const players = playersBySeason.get(archive.season) ?? new Map<string, HistoricalPlayerSeasonStat>();
+    for (const player of archive.playerStats) players.set(`${player.clubId}:${player.shirtNumber}`, player);
+    playersBySeason.set(archive.season, players);
+  }
+  for (const cup of [...cups, ...continentals]) {
+    const playersByClubShirt = playersBySeason.get(cup.season)!;
+    cup.playerStats = (cup.playerStats ?? []).map((record) => {
       const player = playersByClubShirt.get(`${record.clubId}:${record.shirtNumber}`);
-      if (!player) throw new Error(`Historic cup player ${record.clubId}:${record.shirtNumber} has no league identity in ${cup.season}.`);
+      if (!player) return record;
       return { ...record, playerId: player.id, playerName: player.name, position: player.position };
     });
-    cup.awards = selectHistoricalCupAwards(cup);
+    cup.awards = selectHistoricalCupAwards({ season: cup.season, country: "country" in cup ? cup.country : cup.continent, playerStats: cup.playerStats }, "continent" in cup ? cup.competition : undefined);
   }
 }
 
@@ -1502,7 +1527,7 @@ function generate(seed: PreCareerHistorySeed): { archives: PreCareerLeagueArchiv
   }
   stitchHistoricalPlayerCareers(archives);
   stitchHistoricalTeamOfSeasonPlayers(archives);
-  stitchHistoricalCupPlayerRecords(cups, archives);
+  stitchHistoricalCupPlayerRecords(cups, archives, continentals);
   return { archives, cups, continentals, impacts: summarize(archives, cups, continentals, seed) };
 }
 
@@ -1644,8 +1669,8 @@ export function getPreCareerPlayerSeason(seed: PreCareerHistorySeed | undefined,
       assists: player.assists,
       cleanSheets: player.cleanSheets,
     }));
-    const cupHistory = getPreCareerCupHistory(seed, latest.archive.country)
-      .flatMap((cup) => cup.playerStats.filter((player) => player.playerId === playerId))
+    const cupHistory = [...getPreCareerCupHistory(seed, latest.archive.country), ...getPreCareerContinentalHistory(seed)]
+      .flatMap((cup) => (cup.playerStats ?? []).filter((player) => player.playerId === playerId))
       .sort((first, second) => second.season - first.season || first.competition.localeCompare(second.competition));
     return { ...latest.player, season: latest.season, yearLabel: latest.yearLabel, leagueId: latest.leagueId, leagueName: latest.leagueName, careerHistory, cupHistory };
   };
@@ -1657,7 +1682,24 @@ export function getPreCareerPlayerSeason(seed: PreCareerHistorySeed | undefined,
   const clubIndex = indexAcrossRoster % HISTORICAL_CLUB_IDS.length;
   const country = HISTORICAL_CLUB_COUNTRY.get(HISTORICAL_CLUB_IDS[clubIndex]);
   if (!country) return null;
-  return dossierFrom(getPreCareerCountryHistory(seed, country));
+  const dossier = dossierFrom(getPreCareerCountryHistory(seed, country));
+  const continentalRecords = getPreCareerContinentalHistory(seed)
+    .flatMap(cup => (cup.playerStats ?? []).filter(player => player.playerId === playerId));
+  const latestCup = continentalRecords[0];
+  if (!dossier && !latestCup) return null;
+  // Some continental entrants belong to countries whose league history is loaded
+  // independently. Their cup identity remains available in the continental ledger.
+  const base = dossier ?? {
+    id: latestCup!.playerId, name: latestCup!.playerName, clubId: latestCup!.clubId, clubName: latestCup!.clubName,
+    country: latestCup!.country, position: latestCup!.position, shirtNumber: latestCup!.shirtNumber, age: 25,
+    appearances: 0, goals: 0, assists: 0, cleanSheets: 0, performanceScore: 0,
+    careerSeasons: 0, careerAppearances: 0, careerGoals: 0, careerAssists: 0, careerCleanSheets: 0,
+    season: latestCup!.season, yearLabel: latestCup!.yearLabel, leagueId: latestCup!.leagueId,
+    leagueName: latestCup!.leagueName, careerHistory: [], cupHistory: [],
+  } satisfies PreCareerPlayerSeason;
+  const cupHistory = [...base.cupHistory, ...continentalRecords];
+  return { ...base, cupHistory: [...new Map(cupHistory.map(record => [`${record.season}:${record.competition}`, record])).values()]
+    .sort((first, second) => second.season - first.season || first.competition.localeCompare(second.competition)) };
 }
 
 export function getPreCareerClubImpacts(seed: PreCareerHistorySeed | undefined) {

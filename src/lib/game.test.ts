@@ -494,6 +494,11 @@ function assertHistoricalContinentalReconciles(competition: ReturnType<typeof ge
   assert.equal(entrants.size, 32, `${competition.competition} draws 32 unique clubs`);
   assert.equal(competition.matches.length, 31, "a single-leg knockout has 31 recorded ties");
   assert.equal(competition.matches.at(-1), competition.final, "the final is the last archived tie");
+  const playerStats = competition.playerStats ?? [];
+  assert.equal(playerStats.reduce((total, player) => total + player.goals, 0), competition.matches.reduce((total, match) => total + match.homeGoals + match.awayGoals, 0), "continental player goals reconcile with the scorelines");
+  assert.equal(playerStats.reduce((total, player) => total + player.appearances, 0), competition.matches.length * 22);
+  assert.ok(competition.awards?.some(award => award.award === "Continental Cup Golden Boot"));
+  assert.ok(playerStats.every(player => entrants.has(player.clubId)));
   assert.equal(competition.final.roundName, "Final");
   assert.equal(competition.winnerClubId, competition.final.winnerClubId);
   assert.notEqual(competition.winnerClubId, competition.runnerUpClubId);
@@ -8803,6 +8808,10 @@ test("pre-career history contains 30 reconciled seasons and moves every club bet
     assert.equal(new Set(entrants).size, entrants.length, "a club cannot qualify for two European tiers in one season");
   }
   for (const competition of continentalHistory) assertHistoricalContinentalReconciles(competition);
+  const continentalAward = continentalHistory.find(cup => cup.awards?.length)?.awards?.[0];
+  assert.ok(continentalAward);
+  assert.ok(getClubArchive(career, continentalAward.clubId).honours.some(award => award.id === continentalAward.id), "continental player awards appear in club honours");
+  assert.ok(getPreCareerPlayerSeason(career.preCareerHistorySeed, continentalAward.playerId)?.cupHistory.some(record => record.competition === continentalAward.competition && record.season === continentalAward.season), `continental appearances appear in the player dossier: ${continentalAward.playerId} ${continentalAward.clubId} ${continentalAward.season} ${continentalAward.competition}`);
   const cupWinner = englandCups[0];
   const cupWinnerArchive = getClubArchive(career, cupWinner.winnerClubId);
   assert.ok(cupWinnerArchive.cupHonours.some((honour) => honour.season === cupWinner.season && honour.result === "Winner"), "the cup trophy appears in the winner's club archive");

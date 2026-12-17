@@ -8236,8 +8236,8 @@ export function getClubArchive(career: Career, clubId = career.clubId) {
         ...(penalties ? { penalties } : {}),
       }];
     });
-  const historicalCupAwards: SeasonAward[] = getPreCareerCupHistory(career.preCareerHistorySeed, club.country)
-    .flatMap((record) => record.awards.filter((award) => award.clubId === club.id).map((award) => ({
+  const historicalCupAwards: SeasonAward[] = [...getPreCareerCupHistory(career.preCareerHistorySeed, club.country), ...getPreCareerContinentalHistory(career.preCareerHistorySeed)]
+    .flatMap((record) => (record.awards ?? []).filter((award) => award.clubId === club.id).map((award) => ({
       id: award.id,
       season: record.season,
       award: award.award,
@@ -8634,6 +8634,9 @@ function preCareerSeasonDocumentary(record: LeagueSeasonArchive, clubId: string,
     const opponentName = continentalOpponent === continental.winnerClubId ? continental.runnerUpClubName : continental.winnerClubName;
     resultHighlights.push({ kind: "honour", headline: `${continental.competition} · ${won ? "winners" : "finalists"}`, detail: `${entry.club} ${goalsFor}–${goalsAgainst} ${opponentName}${penalties}.`, clubId: continentalOpponent });
   }
+  for (const award of continental?.awards?.filter(item => item.clubId === clubId) ?? []) {
+    resultHighlights.push({ kind: "honour", headline: award.award, detail: `${award.playerName} recorded ${award.goals} goals, ${award.assists} assists and a ${award.performanceScore}/100 rating in ${continental!.competition}.`, playerId: award.playerId });
+  }
   for (const playoff of record.playoffResults ?? []) {
     if (playoff.homeClubId !== clubId && playoff.awayClubId !== clubId) continue;
     const opponentId = playoff.homeClubId === clubId ? playoff.awayClubId : playoff.homeClubId;
@@ -8670,7 +8673,7 @@ export function getClubSeasonDocumentary(career: Career, season: number, clubId 
   if (!entry) {
     const historic = getPreCareerCountryHistory(career.preCareerHistorySeed, club.country).find((record) => record.season === season && record.table.some((row) => row.clubId === clubId));
     const cup = getPreCareerCupHistory(career.preCareerHistorySeed, club.country).find((record) => record.season === season);
-    const continental = getPreCareerContinentalHistory(career.preCareerHistorySeed).find((record) => record.season === season && (record.final.homeClubId === clubId || record.final.awayClubId === clubId));
+    const continental = getPreCareerContinentalHistory(career.preCareerHistorySeed).find((record) => record.season === season && (record.final.homeClubId === clubId || record.final.awayClubId === clubId || record.awards?.some(award => award.clubId === clubId)));
     const background = historic ?? getBackgroundLeagueArchives(career, undefined, clubId).find((record) => record.season === season);
     if (!background) return null;
     const documentary = preCareerSeasonDocumentary(background, clubId, cup, continental);
