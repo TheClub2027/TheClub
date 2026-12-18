@@ -18,6 +18,7 @@ import {
   type LeagueSeasonArchive,
   acceptSponsor,
   applyForJob,
+  applyForManagerJob,
   answerJobInterviewQuestion,
   appointOwnerManager,
   advanceOwnerManagerInterview,
@@ -8448,8 +8449,9 @@ test("manager job applications cover a capped worldwide market and require ten i
   assert.equal(getJobInterviewQuestions(career).length, 10);
   assert.match(getJobInterviewQuestions(career)[0].prompt, new RegExp(getClub(career).name));
 
-  const internationalPost = vacancies.find((club) => club.country !== getClub(career).country)!;
-  let interview = startJobInterview(career, internationalPost.id);
+  const internationalPost = vacancies.find((club) => club.country !== getClub(career).country && applyForManagerJob(career, club.id).pendingJobInterview?.status === "shortlisted")!;
+  assert.ok(internationalPost, "an international application can be shortlisted");
+  let interview = startJobInterview(applyForManagerJob(career, internationalPost.id), internationalPost.id);
   for (let question = 0; question < 9; question += 1) interview = answerJobInterviewQuestion(interview, 0);
   assert.equal(interview.pendingJobInterview?.questionIndex, 9);
   assert.equal(interview.pendingJobInterview?.status, "in-progress");

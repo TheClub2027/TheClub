@@ -9,7 +9,7 @@ import type { Career, SquadSuccessionScenario } from "@/lib/game";
 const cash = (value: number) => formatMoney(value, true);
 const csvCell = (value: string | number) => `"${String(value).replace(/"/g, '""')}"`;
 
-export default function SquadSuccessionPlanner({ career, onPlayerProfile }: { career: Career; onPlayerProfile: (playerId: string) => void }) {
+export function FinanceSquadForecast({ career, onPlayerProfile }: { career: Career; onPlayerProfile: (playerId: string) => void }) {
   const [scenario, setScenario] = useState<SquadSuccessionScenario>("Agreed terms");
   const [selectedOffset, setSelectedOffset] = useState(0);
   const club = getClub(career);

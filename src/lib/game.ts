@@ -2665,6 +2665,7 @@ export type Career = {
   managerHistory?: AIManagerChange[];
   aiManagerCareers?: Record<string, AIManagerCareer>;
   managerCareerHistory?: ManagerCareerAppointment[];
+  successionTargetsByClub?: Record<string, string[]>;
   managerContract?: ManagerContract | null;
   managerEarnings?: ManagerEarningsLedger;
   managerTakeover?: ManagerTakeover;
@@ -20873,8 +20874,8 @@ export type ManagerJobVacancy = {
   foundedYear?: number;
 };
 
-export function getManagerJobVacancies(career: Career): ManagerJobVacancy[] {
-  if (!career.unemployed || career.ownershipCareer) return [];
+export function getManagerJobVacancies(career: Career, worldwide = false): ManagerJobVacancy[] {
+  if ((!career.unemployed && !worldwide) || career.ownershipCareer) return [];
   const formerClub = career.clubs.find((club) => club.id === career.clubId);
   const refreshWindow = Math.floor(career.round / 5);
   const managerCeiling = career.managerReputation + 30;
@@ -20910,7 +20911,7 @@ export function getManagerJobVacancies(career: Career): ManagerJobVacancy[] {
       const openingScore = randomScore - openingPressure / 700 - Math.max(0, 100 - boardTrust) / 1200;
       return { club: vacancy, openingScore };
     })
-    .filter(({ club }) => club.id !== formerClub?.id && club.reputation <= managerCeiling)
+    .filter(({ club }) => club.id !== formerClub?.id && (worldwide || club.reputation <= managerCeiling))
     .sort((first, second) => first.openingScore - second.openingScore || second.club.reputation - first.club.reputation || first.club.name.localeCompare(second.club.name));
 
   const vacancies: ManagerJobVacancy[] = [];
@@ -20920,7 +20921,7 @@ export function getManagerJobVacancies(career: Career): ManagerJobVacancy[] {
   // offer one post and no country can dominate the worldwide list.
   for (const cutoff of [0.18, 0.34, 0.5, 1]) {
     for (const candidate of market) {
-      if (vacancies.length >= 18) break;
+      if (!worldwide && vacancies.length >= 18) break;
       if (candidate.openingScore > cutoff) continue;
       const { club } = candidate;
       if (leagues.has(club.leagueId) || (countries.get(club.country) ?? 0) >= 2) continue;
@@ -20928,9 +20929,25 @@ export function getManagerJobVacancies(career: Career): ManagerJobVacancy[] {
       leagues.add(club.leagueId);
       countries.set(club.country, (countries.get(club.country) ?? 0) + 1);
     }
-    if (vacancies.length >= 18) break;
+    if (!worldwide && vacancies.length >= 18) break;
   }
   return vacancies;
+}
+
+/** Board scrutiny across the directory, including clubs outside the active leagues. */
+export function getWorldwideManagerPressure(career: Career) {
+  const saved = new Map(career.clubs.map(club => [club.id, club]));
+  return CLUB_OPTIONS.filter(club => club.id !== career.clubId).map(club => {
+    const record = saved.get(club.id);
+    return {
+      id: club.id, name: record?.name ?? club.name, country: club.country,
+      leagueId: club.leagueId,
+      leagueName: leagueDefinition(club.leagueId).name,
+      pressure: record?.aiTactics?.managerPressure ?? 25 + stableSeed(`${career.id}:job-pressure:${club.id}`) % 45,
+      trust: record?.boardTrust ?? 42 + stableSeed(`${career.id}:job-trust:${club.id}`) % 31,
+      estimated: !record?.aiTactics,
+    };
+  }).sort((a,b) => b.pressure - a.pressure || a.trust - b.trust || a.name.localeCompare(b.name));
 }
 
 export function getJobInterviewQuestions(career: Career): JobInterviewQuestion[] {
