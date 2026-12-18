@@ -29,6 +29,7 @@ import "./club-broadcast-update.css";
 import "./career-screen-update.css";
 import "./newsroom-edition.css";
 import "./dressing-room-medical.css";
+import "./responsive-reading.css";
 
 export const metadata: Metadata = {
   title: "The Club · Football Management",
