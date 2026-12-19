@@ -1,0 +1,131 @@
+/* Keep editorial cards within the available content width, including with a sidebar. */
+.app-shell .content-area .newsroom-page {
+  container-type: inline-size;
+  min-width: 0;
+}
+.app-shell .content-area .newsroom-page :is(.newsroom-top-grid, .newsroom-lower-grid, .news-feed-panel, .news-top-ten, .news-breaking-card, .news-lead) {
+  min-width: 0 !important;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.app-shell .content-area .newsroom-page .newsroom-top-grid {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, .9fr) !important;
+  align-items: start;
+}
+.app-shell .content-area .newsroom-page .news-lead {
+  display: grid !important;
+  grid-template-columns: minmax(90px, .55fr) minmax(0, 1.45fr) !important;
+  height: auto !important;
+  overflow: hidden;
+}
+.app-shell .content-area .newsroom-page .news-lead-art { min-width: 0; }
+.app-shell .content-area .newsroom-page :is(.news-lead-copy, .news-story-content, .news-top-ten-card > div) {
+  min-width: 0 !important;
+  overflow-wrap: break-word;
+}
+.app-shell .content-area .newsroom-page :is(.news-story-meta, .news-lead-kicker, .news-lead-footer) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  align-items: center;
+}
+.app-shell .content-area .newsroom-page .news-top-ten-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 10px;
+}
+.app-shell .content-area .newsroom-page .news-top-ten-card {
+  display: grid !important;
+  grid-template-columns: auto minmax(0, 1fr) !important;
+  grid-template-rows: auto 1fr;
+  gap: 8px;
+  grid-column: auto !important;
+  min-width: 0;
+  height: auto !important;
+  align-content: start;
+}
+.app-shell .content-area .newsroom-page .news-top-ten-card > .news-story-portrait {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+}
+.app-shell .content-area .newsroom-page .news-top-ten-card > b { grid-column: 1; grid-row: 1; }
+.app-shell .content-area .newsroom-page .news-top-ten-card > div { grid-column: 1 / -1; grid-row: 2; }
+.app-shell .content-area .newsroom-page .news-story-list {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 12px !important;
+  align-items: start;
+}
+.app-shell .content-area .newsroom-page .news-story-row {
+  display: grid !important;
+  grid-template-columns: 34px minmax(0, 1fr) !important;
+  grid-template-areas: "mark content" ". action";
+  grid-column: auto !important;
+  gap: 8px 10px;
+  align-items: start;
+  height: auto !important;
+  min-height: 0 !important;
+}
+.app-shell .content-area .newsroom-page .news-story-row > .news-story-mark { grid-area: mark; }
+.app-shell .content-area .newsroom-page .news-story-row > .news-story-content { grid-area: content; }
+.app-shell .content-area .newsroom-page .news-story-row > .news-read-button { grid-area: action; justify-self: start; }
+.app-shell .content-area .newsroom-page .news-story-row > .news-story-portrait {
+  grid-area: mark;
+  margin: 0;
+  justify-self: center;
+  align-self: start;
+  transform: none;
+}
+.app-shell .content-area .newsroom-page .news-story-row:has(> .news-story-portrait) > .news-story-mark { display: none; }
+.app-shell .content-area .newsroom-page .news-story-row:has(> .news-story-portrait) {
+  grid-template-columns: 56px minmax(0, 1fr) !important;
+}
+.app-shell .content-area .newsroom-page .news-story-row > .news-read-button { margin: 0; }
+.app-shell .content-area .newsroom-page :is(.news-story-row, .news-top-ten-card, .news-breaking-item) :is(h3, p) {
+  overflow-wrap: break-word;
+  max-width: 100%;
+}
+.app-shell .content-area .newsroom-page .news-breaking-item { min-width: 0; height: auto; }
+.app-shell .content-area .newsroom-page .news-breaking-item .news-story-portrait { float: right; margin: 0 0 6px 8px; }
+
+/* Centre every table header, including sortable headings. Leave row labels readable. */
+html body .app-shell .content-area table thead th {
+  text-align: center !important;
+  vertical-align: middle !important;
+  box-sizing: border-box;
+  padding-inline: 10px !important;
+}
+html body .app-shell .content-area table thead th > button {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+  margin-inline: auto;
+  width: 100%;
+}
+html body .app-shell .content-area table thead th .squad-column-resizer { position: absolute; }
+html body .app-shell .content-area .resizable-squad-table thead th {
+  padding-inline: 12px !important;
+}
+html body .app-shell .content-area .resizable-squad-table .squad-sort-heading {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+  gap: 4px;
+}
+
+@container (max-width: 850px) {
+  .app-shell .content-area .newsroom-page .news-top-ten-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+@container (max-width: 720px) {
+  .app-shell .content-area .newsroom-page .newsroom-top-grid,
+  .app-shell .content-area .newsroom-page .newsroom-lower-grid,
+  .app-shell .content-area .newsroom-page .news-story-list { grid-template-columns: minmax(0, 1fr) !important; }
+}
+@container (max-width: 430px) {
+  .app-shell .content-area .newsroom-page .news-lead { grid-template-columns: minmax(0, 1fr) !important; }
+  .app-shell .content-area .newsroom-page .news-lead-art { min-height: 115px !important; max-height: 150px; }
+  .app-shell .content-area .newsroom-page .news-top-ten-grid { grid-template-columns: minmax(0, 1fr) !important; }
+}

@@ -74,6 +74,16 @@ test("broadcast framing adapts to the saved ground footprint without abandoning 
   assert.ok(largerGround.position[1] < 30 + 35, "the camera remains integrated with the main stand");
 });
 
+test("stand viewpoint lowers the sightline while keeping the camera beside the pitch", () => {
+  const input = { innerWidth: 82, innerDepth: 62, maxStandHeight: 20, viewportAspect: 1.7, verticalFovDegrees: 48 };
+  const stand = getStadiumBroadcastFrame({ ...input, viewpoint: "stand" });
+  const broadcast = getStadiumBroadcastFrame(input);
+  assert.equal(stand.viewAngleDegrees, 25);
+  assert.ok(stand.position[1] < broadcast.position[1]);
+  assert.ok(stand.position[2] > 34);
+  assert.ok(stand.distance > 0);
+});
+
 test("broadcast camera follows multi-tier grounds while keeping a pitch-focused frame", () => {
   const small = getStadiumBroadcastFrame({ innerWidth: 82, innerDepth: 62, maxStandHeight: 20, viewportAspect: 1.7, verticalFovDegrees: 52 });
   const large = getStadiumBroadcastFrame({ innerWidth: 158, innerDepth: 124, maxStandHeight: 68, viewportAspect: 1.7, verticalFovDegrees: 52 });

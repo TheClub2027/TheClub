@@ -1,0 +1,46 @@
+# Release audit of source issues
+
+Source requirements were refreshed from [the master tracker](https://github.com/TheClub2027/TheClub/issues/32). This is a workstream-level evidence index. The original 223 source lines remain in [the detailed matrix](DEVELOPMENT_STATUS.md). A referenced test or module identifies evidence to inspect and does not certify the entire issue. All rows remain partial until their acceptance criteria and release gates are verified.
+
+| Issue | Workstream | Evidence in `src/lib` | Remaining acceptance |
+|---|---|---|---|
+| [#1](https://github.com/TheClub2027/TheClub/issues/1) | Match parity and calibration | `match-resolution-parity.test.ts`, `ai-half-time-phases.test.ts`, `match-scoring.test.ts` | 100 careers and 30 seasons need completed reports; browser and IP review remain. |
+| [#2](https://github.com/TheClub2027/TheClub/issues/2) | Owner career | `manager-takeover.integration.test.ts`, `minority-ownership.integration.test.ts`, `takeover-diligence.test.ts` | Verify all 60 ownership criteria, financing and AI takeover outcomes across seasons. |
+| [#3](https://github.com/TheClub2027/TheClub/issues/3) | Historical world and identities | `historical-football.ts`, `world-league-archive.test.ts`, `player-personality.test.ts` | Verify complete historical cup, award and club records against shared ledgers; release deployment unverified. |
+| [#4](https://github.com/TheClub2027/TheClub/issues/4) | Living world and stadium | `stadium-artwork.test.tsx`, `stadium-district-art.test.ts`, `stadium-facilities.ts` | Verify construction, planning and visual usability across screen sizes and club sizes. |
+| [#5](https://github.com/TheClub2027/TheClub/issues/5) | Matchday and LiveWire | `live-match-playback.test.ts`, `match-commentary.test.ts`, `match-analysis.test.ts` | Verify full event-stream parity, accessibility and live interaction in browser. |
+| [#6](https://github.com/TheClub2027/TheClub/issues/6) | Continuous movement | `live-match-simulation.test.ts`, `match-possession.test.ts`, `individual-movement.test.ts` | Measure performance and tactical differences across representative squads and devices. |
+| [#7](https://github.com/TheClub2027/TheClub/issues/7) | Commercial sponsorship | `finance-report.test.ts`, `financial-discipline.test.ts` | Verify persistent sponsor diversity, exclusivity, renewals and sponsor placement. |
+| [#8](https://github.com/TheClub2027/TheClub/issues/8) | Player profiles and chemistry | `player-personality.test.ts`, `compact-chemistry.test.ts`, `tactical-pitch-swap.test.ts` | Verify full career timelines, attribute history and relationship changes in the profile UI. |
+| [#9](https://github.com/TheClub2027/TheClub/issues/9) | Simulation foundations | `match-scoring.test.ts`, `background-match-strength.test.ts`, `scouting-estimates.test.ts` | Complete long-run calibration and independent AI/world parity checks. |
+| [#10](https://github.com/TheClub2027/TheClub/issues/10) | Consolidated release | `season-planning.test.ts`, `match-resolution-parity.test.ts`, `career-save-queue.test.ts` | Complete source-level acceptance and browser/save verification. |
+| [#11](https://github.com/TheClub2027/TheClub/issues/11) | Tactical workspaces | `tactics-planning-release.test.ts`, `tactical-pitch-swap.test.ts`, `conditional-tactics.test.ts` | Verify every control persists and changes simulation outcomes; check keyboard and mobile navigation. |
+| [#12](https://github.com/TheClub2027/TheClub/issues/12) | Tactical scouting loop | `opposition-instructions.test.ts`, `opposition-evidence.test.ts`, `match-shape-evidence.test.ts` | Run paired-seed tests for each instruction and live changes. |
+| [#13](https://github.com/TheClub2027/TheClub/issues/13) | Kit previews | `src/app/page.tsx` (KitShirt and Clubhouse), `src/app/globals.css` | Review actual kit rendering, clipping and controls on desktop and mobile. |
+| [#14](https://github.com/TheClub2027/TheClub/issues/14) | Core systems | `live-match-simulation.test.ts`, `stadium-artwork.test.tsx`, `latest-transfer-terms.test.ts` | Complete end-to-end visual and multi-season acceptance for all five systems. |
+| [#15](https://github.com/TheClub2027/TheClub/issues/15) | Management systems | `training-calendar.test.ts`, `finance-report.test.ts`, `supporter-atmosphere-career.test.ts` | Verify multi-season training, financial distress and career outcomes. |
+| [#16](https://github.com/TheClub2027/TheClub/issues/16) | Medical and analytics | `training-availability.test.ts`, `match-analysis.test.ts`, `ai-manager-careers.test.ts` | Verify rehabilitation, recurrence, staff effects and competition-specific eligibility. |
+| [#17](https://github.com/TheClub2027/TheClub/issues/17) | Whole-game realism | `player-welfare.test.ts`, `latest-transfer-terms.test.ts`, `financial-appeals.test.ts` | Complete per-page accessibility and scenario audit including cross-system effects. |
+| [#18](https://github.com/TheClub2027/TheClub/issues/18) | Stadium architect | `stadium-district-art.test.ts`, `stadium-artwork.test.tsx` | Visually verify direct selection, construction, preview and budgets on all viewports. |
+| [#19](https://github.com/TheClub2027/TheClub/issues/19) | Inbox and seasonal planning | `inbox-delegation.test.ts`, `calendar-welfare.test.ts`, `season-planning.test.ts` | Verify meaningful scheduled messages and deadlines without repetitive filler. |
+| [#20](https://github.com/TheClub2027/TheClub/issues/20) | Player valuation | `transfer-valuation.test.ts`, `latest-transfer-terms.test.ts`, `outgoing-transfer-clauses.test.ts` | Validate hidden thresholds and negotiated deals across markets and budgets. |
+| [#21](https://github.com/TheClub2027/TheClub/issues/21) | Worldwide scouting | `scouting-crew.test.ts`, `scouting-delivery.test.ts`, `scouting-estimates.test.ts` | Verify longitudinal discovery and AI competition without privileged information. |
+| [#22](https://github.com/TheClub2027/TheClub/issues/22) | Position and chemistry | `detailed-position-conversion.test.ts`, `compact-chemistry.test.ts`, `tactical-learning.test.ts` | Verify diverse roles, familiarity and tactical consequences over seasons. |
+| [#23](https://github.com/TheClub2027/TheClub/issues/23) | Positional conversion | `detailed-position-conversion.test.ts`, `youth-development.test.ts`, `training-calendar.test.ts` | Measure conversion timelines and development under varying coaching and match exposure. |
+| [#24](https://github.com/TheClub2027/TheClub/issues/24) | Integrated career | `leadership-memory.test.ts`, `interval-directives.test.ts`, `registration-verified-dates.test.ts` | Country-specific rules and long-run integrated save validation remain open. |
+| [#25](https://github.com/TheClub2027/TheClub/issues/25) | Launch and purchases | `career-save-queue.test.ts`, `cloud-revision.test.ts` | Secure purchase verification, entitlement/refund flows and verified leaderboards require separate acceptance. |
+| [#26](https://github.com/TheClub2027/TheClub/issues/26) | Editor packs | `database-packs.test.ts`, `database-pack-archive.test.ts`, `editor-world-records.test.ts` | ZIP, folder and CSV imports and session undo are available. Image assets, durable backup and paid entitlement acceptance remain. |
+| [#27](https://github.com/TheClub2027/TheClub/issues/27) | Local-first architecture | `career-save-queue.test.ts`, `cloud-revision.test.ts`, `career-save-store.ts` | Measure hosting costs and low-end offline recovery; verify trusted leaderboard boundaries. |
+| [#28](https://github.com/TheClub2027/TheClub/issues/28) | Advanced tactics | `conditional-tactics.test.ts`, `ai-half-time-phases.test.ts`, `match-shape-evidence.test.ts` | Audit each enabled control and quantify paired-seed tactical trade-offs. |
+| [#29](https://github.com/TheClub2027/TheClub/issues/29) | Staff development | `former-player-careers.test.ts`, `world-staff-database.ts` | Verify course funding, prerequisites, assessments, promotions and downstream effects. |
+| [#30](https://github.com/TheClub2027/TheClub/issues/30) | News and leadership | `news-desk.test.ts`, `media-replies.test.ts`, `leadership-selection.test.ts`, `scouting-crew.test.ts` | Verify story arcs, captain disputes, owner accountability and scouting across seasons. |
+| [#31](https://github.com/TheClub2027/TheClub/issues/31) | Long-term football world | `takeover-diligence.test.ts`, `financial-appeals.test.ts`, `player-agents.test.ts`, `club-hall-of-fame.test.ts` | Run multi-seed 10/25/50/100-season validation and international eligibility/legacy scenarios. |
+
+## Current verification
+
+- Domestic senior registration excludes reserve and academy players until promoted. Continental List B can include eligible youth players. Focused registration tests passed.
+- The non-game suite passed 332 of 333 checks. The remaining media test passed on retry after a workspace file-access error. The large game integration rerun is still pending.
+- The isolated production build and TypeScript checks passed.
+- The 100-career calibration and 30-season calendar soak remain incomplete. The latest recorded checkpoint reached 63 careers and season 2, event 160 respectively. The updated runner passed a two-event checkpoint and resume smoke test.
+- Browser visual acceptance remains open because the local game could not be reached from the in-app browser.
+

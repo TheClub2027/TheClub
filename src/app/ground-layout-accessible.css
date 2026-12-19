@@ -1,0 +1,65 @@
+/* The design library gets the full page width so controls remain usable. */
+.stadium-layout.stadium-layout-rich,
+.stadium-layout.stadium-layout-rich:not(.stadium-controls-collapsed) {
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 16px !important;
+  align-items: start !important;
+}
+.stadium-layout.stadium-layout-rich > .architect-controls {
+  position: static !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+.stadium-layout.stadium-layout-rich .stand-tier-list {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr)) !important;
+  align-items: start !important;
+  gap: 12px !important;
+}
+.stadium-layout.stadium-layout-rich .ground-stand-card {
+  container: readable-ground-card / inline-size !important;
+  display: block !important;
+  min-width: 0 !important;
+  padding: 12px !important;
+}
+.stadium-layout.stadium-layout-rich .ground-stand-card .ground-stand-select {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 10px !important;
+  align-items: start !important;
+  height: auto !important;
+  width: 100% !important;
+  padding: 10px !important;
+}
+.stadium-layout.stadium-layout-rich .ground-stand-card .ground-stand-select-art {
+  width: 100% !important;
+  max-width: none !important;
+}
+.stadium-layout.stadium-layout-rich .ground-stand-card .ground-stand-select-svg {
+  width: 100% !important;
+  height: 90px !important;
+}
+.stadium-layout.stadium-layout-rich .ground-stand-card .ground-stand-select-copy {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  width: 100% !important;
+  gap: 4px !important;
+  text-align: left !important;
+}
+.stadium-layout.stadium-layout-rich .ground-stand-select-copy > * {
+  white-space: normal !important;
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
+}
+.stadium-layout.stadium-layout-rich .ground-stand-card .stand-editor-actions,
+.stadium-layout.stadium-layout-rich .ground-stand-card .stand-editor-settings,
+.stadium-layout.stadium-layout-rich .ground-stand-card .stand-design-gallery {
+  width: 100% !important;
+  min-width: 0 !important;
+}
+@container readable-ground-card (min-width: 340px) {
+  .stadium-layout.stadium-layout-rich .ground-stand-card .ground-stand-select {
+    grid-template-columns: 110px minmax(0, 1fr) !important;
+    align-items: center !important;
+  }
+}

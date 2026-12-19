@@ -1,0 +1,14 @@
+.database-pack-panel {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+  padding: 18px;
+}
+.database-pack-panel h2,
+.database-pack-panel p { margin: 0; }
+.database-pack-panel .game-tools-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.database-pack-panel .inline-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.database-pack-panel .inline-notice span { flex: 1 1 240px; overflow-wrap: anywhere; }
+.database-pack-panel label.button { cursor: pointer; }
+.database-pack-panel label.button:focus-within { outline: 2px solid #f5ca59; outline-offset: 3px; }
+.pack-file-input { position: absolute; width: 1px; height: 1px; opacity: 0; }

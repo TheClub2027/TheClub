@@ -1,0 +1,39 @@
+.stadium-preview-zoom {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid #577083;
+  border-radius: 8px;
+  background: #142333;
+  color: #e7eef4;
+  z-index: 4;
+}
+.stadium-preview-zoom button {
+  width: 30px;
+  height: 30px;
+  border: 1px solid #52677a;
+  border-radius: 5px;
+  color: #fff;
+  background: #253b4d;
+  font-size: 19px;
+  cursor: pointer;
+}
+.stadium-preview-zoom button:disabled { opacity: .45; cursor: default; }
+.stadium-preview-zoom span { font-size: 12px; min-width: 36px; text-align: center; }
+.news-story-portrait { float: right; display: inline-flex; margin: 0 0 8px 10px; }
+.news-story-portrait .player-portrait { width: 46px; height: 56px; }
+.live-match-dialog .desk-commentary .desk-event-goal { border-left: 3px solid #e9bc49; background: #243328; }
+.live-match-dialog .desk-commentary .desk-event-goal .desk-event-label { color: #ffdc78; }
+.live-match-dialog .live-match-footer-actions .button:has(+ .button) { min-width: 92px; }
+@media (max-width: 600px) {
+  .stadium-preview-zoom { bottom: 6px; right: 6px; }
+  .stadium-fallback-status { max-width: 48%; }
+}
+.stadium-external-zoom { position: absolute; bottom: 12px; right: 12px; z-index: 8; display: flex; align-items: center; gap: 8px; background: #142333; color: #e7eef4; border: 1px solid #577083; border-radius: 8px; padding: 5px; }
+.stadium-external-zoom button { width: 32px; height: 32px; border: 1px solid #52677a; border-radius: 5px; background: #253b4d; color: #fff; font-size: 20px; cursor: pointer; }
+.rich-stadium-canvas:has(.stadium-external-zoom) .stadium-scene-tip,
+.rich-stadium-canvas:has(.stadium-external-zoom) .stadium-preview-zoom { display: none; }

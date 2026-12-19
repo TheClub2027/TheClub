@@ -1,0 +1,188 @@
+/* Keep the stadium editor in normal flow, including inside narrow tool panels. */
+.stadium-layout.stadium-layout-rich .ground-stand-card .stand-editor-head {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 10px !important;
+  width: 100% !important;
+}
+.stadium-layout.stadium-layout-rich .ground-stand-card .ground-stand-select {
+  display: grid !important;
+  grid-template-columns: minmax(0, 88px) minmax(0, 1fr) !important;
+  align-items: center !important;
+  gap: 12px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  padding: 8px !important;
+  text-align: left !important;
+}
+.stadium-layout.stadium-layout-rich .ground-stand-select-art {
+  display: block !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+.stadium-layout.stadium-layout-rich .ground-stand-select-copy {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 4px !important;
+  width: auto !important;
+  min-width: 0 !important;
+}
+.stadium-layout.stadium-layout-rich .ground-stand-select-copy > * {
+  display: block !important;
+  white-space: normal !important;
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
+  line-height: 1.35 !important;
+}
+.stadium-layout.stadium-layout-rich .ground-stand-select-copy strong {
+  color: #f1f5f8 !important;
+  font-size: 16px !important;
+  font-weight: 600 !important;
+}
+.stadium-layout.stadium-layout-rich .ground-stand-select-copy small {
+  color: #bdceda !important;
+  font-size: 12px !important;
+}
+.stadium-layout.stadium-layout-rich .ground-stand-select[aria-pressed="true"] {
+  border-color: #eac365 !important;
+  background: #203447 !important;
+}
+.stadium-layout.stadium-layout-rich .ground-stand-card {
+  container: final-stand / inline-size !important;
+}
+@container final-stand (max-width: 250px) {
+  .stadium-layout.stadium-layout-rich .ground-stand-card .ground-stand-select {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .stadium-layout.stadium-layout-rich .ground-stand-select-art { max-width: 150px; }
+}
+.stadium-layout.stadium-layout-rich .architect-control-content {
+  min-width: 0 !important;
+}
+.stadium-layout.stadium-layout-rich .stand-editor-actions {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 8px !important;
+}
+.stadium-layout.stadium-layout-rich .ground-stand-card .ground-stand-select-copy {
+  overflow: visible !important;
+}
+.desk-preview-xg {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  border-top: 1px solid #34485a;
+  padding-top: 10px;
+}
+.desk-preview-xg > span { color: #c7d6df; font-variant-numeric: tabular-nums; }
+.desk-preview-xg svg, .desk-preview-xg .desk-trend-legend { grid-column: 1 / -1; }
+.desk-preview-xg svg { height: 90px; background: #10212e; }
+/* Give the transcript and analyst desk space at each screen size. */
+.live-match-dialog .desk-layout {
+  grid-template-columns: minmax(155px, 16%) minmax(0, 1fr) minmax(235px, 24%) !important;
+  grid-template-areas: "stats centre right" !important;
+}
+.desk-layout > *, .desk-layout .desk-right, .desk-layout .live-match-pitch-panel {
+  min-width: 0 !important;
+}
+.desk-layout .desk-analyst-preview svg:not(.lucide) { display: block; width: 100%; }
+.desk-layout .desk-preview-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.desk-layout .desk-event { grid-template-columns: 42px 68px minmax(0, 1fr); gap: 8px; }
+.desk-layout .desk-event p { overflow-wrap: anywhere; }
+.desk-layout .desk-feed { max-height: 520px; }
+.tactics-squad-rail :is(.selection-slot, .selection-pool-row, .selection-bench-slot) button:not(.selection-touch-handle) {
+  color: #f4f7fa !important;
+  background: #203447 !important;
+}
+.tactics-squad-rail :is(.selection-slot, .selection-pool-row, .selection-bench-slot) button :is(span, b, small, svg) {
+  color: inherit !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+@media (max-width: 1100px) {
+  .live-match-dialog .desk-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(230px, 30%) !important;
+    grid-template-areas: "centre right" "stats right" !important;
+  }
+}
+@media (max-width: 760px) {
+  .live-match-dialog .desk-layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-areas: "centre" "stats" "right" !important;
+  }
+  .desk-layout .desk-event { grid-template-columns: 38px minmax(0, 1fr); }
+  .desk-layout .desk-event > div { grid-column: 2; }
+  .desk-layout .desk-feed { max-height: 380px; }
+  .desk-layout .desk-stats { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* The stand camera and its pitch coordinates share the same image frame. */
+.live-match-dialog .desk-layout .live-match-stadium.is-photo-broadcast:not(.is-club-broadcast) {
+  height: auto !important;
+  min-height: 0 !important;
+  aspect-ratio: 1672 / 941;
+  overflow: hidden;
+}
+.desk-layout .is-photo-broadcast:not(.is-club-broadcast) .desk-broadcast-identity {
+  display: grid !important;
+  position: absolute;
+  z-index: 5;
+  top: 10px;
+  left: 10px;
+  bottom: auto;
+  max-width: 65%;
+  padding: 6px 10px;
+  gap: 2px;
+  border: 1px solid #607786;
+  border-radius: 6px;
+  color: #f4f7fa;
+  background: #102333ed;
+  text-align: left;
+  pointer-events: none;
+}
+.desk-layout .is-photo-broadcast:not(.is-club-broadcast) .desk-broadcast-identity span {
+  color: #c7d6df;
+  font-size: 11px;
+}
+.desk-layout .is-photo-broadcast:not(.is-club-broadcast) .match-broadcast-caption { display: none !important; }
+.desk-layout .is-photo-broadcast:not(.is-club-broadcast) .stadium-match-photo-player {
+  display: block;
+  width: 0;
+  height: 0;
+  transform: none;
+  filter: none;
+}
+.desk-layout .is-photo-broadcast:not(.is-club-broadcast) .broadcast-footballer {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: clamp(10px, 1.2vw, 22px);
+  height: clamp(18px, 2.2vw, 38px);
+  transform: translateX(-50%);
+  filter: drop-shadow(0 1px 1px #0008);
+}
+.desk-layout .is-photo-broadcast:not(.is-club-broadcast) .broadcast-footballer svg { display: block; width: 100%; height: 100%; }
+.desk-layout .is-photo-broadcast:not(.is-club-broadcast) .stadium-match-photo-player > b {
+  position: absolute;
+  left: 0;
+  bottom: clamp(18px, 2.2vw, 38px);
+  width: 18px;
+  height: 18px;
+  font-size: 9px;
+  transform: translateX(-50%);
+}
+.desk-layout .is-photo-broadcast:not(.is-club-broadcast) .stadium-match-photo-player > small { display: none !important; }
+@media (max-width: 600px) {
+  .desk-layout .is-photo-broadcast:not(.is-club-broadcast) .desk-broadcast-identity {
+    top: 5px;
+    left: 5px;
+    padding: 4px 6px;
+    font-size: 11px;
+  }
+  .desk-layout .is-photo-broadcast:not(.is-club-broadcast) .desk-broadcast-identity span { font-size: 9px; }
+  .desk-layout .is-photo-broadcast:not(.is-club-broadcast) .stadium-match-photo-player > b {
+    width: 13px;
+    height: 13px;
+    font-size: 7px;
+  }
+}

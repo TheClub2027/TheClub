@@ -11,7 +11,7 @@ export type SquadQualityReport = {
 };
 
 const POSITION_WEIGHTS: Record<Position, ReadonlyArray<readonly [PlayerAttributeKey, number]>> = {
-  GK: [["handling", 0.25], ["reactions", 0.2], ["positioning", 0.2], ["composure", 0.15], ["passing", 0.1], ["physical", 0.1]],
+  GK: [["handling", .16], ["reactions", .15], ["positioning", .13], ["kicking", .10], ["jumping", .08], ["commandOfArea", .10], ["shotStopping", .14], ["reflexes", .10], ["communication", .04]],
   DEF: [["defending", 0.24], ["tackling", 0.2], ["positioning", 0.18], ["physical", 0.14], ["strength", 0.13], ["pace", 0.11]],
   MID: [["passing", 0.2], ["vision", 0.18], ["dribbling", 0.15], ["stamina", 0.15], ["reactions", 0.12], ["shooting", 0.1], ["defending", 0.1]],
   FWD: [["finishing", 0.25], ["shooting", 0.2], ["pace", 0.16], ["dribbling", 0.15], ["reactions", 0.12], ["physical", 0.12]],
@@ -21,9 +21,9 @@ export function playerFootballQuality(player: Pick<Player, "overall" | "position
   const attributes = player.attributes;
   const weights = POSITION_WEIGHTS[player.position];
   const attributeScore = attributes
-    ? weights.reduce((sum, [key, weight]) => sum + Math.max(0, Math.min(100, attributes[key])) * weight, 0)
+    ? weights.reduce((sum, [key, weight]) => sum + Math.max(0, Math.min(100, (attributes[key] ?? (key === "kicking" ? attributes.passing : key === "jumping" ? attributes.physical : key === "communication" || key === "commandOfArea" ? attributes.positioning : attributes.reactions)))) * weight, 0)
     : player.overall;
-  return Math.max(0, Math.min(100, Math.round(player.overall * 0.65 + attributeScore * 0.35)));
+  return Math.max(0, Math.min(100, Math.round(player.position === "GK" && attributes ? attributeScore : player.overall * 0.65 + attributeScore * 0.35)));
 }
 
 function isAvailable(player: Player) {

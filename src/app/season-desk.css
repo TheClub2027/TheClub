@@ -1,0 +1,24 @@
+.season-desk { display: grid; gap: 16px; color: #e8eff6; min-width: 0; }
+.season-desk h1, .season-desk h2, .season-desk-panel h2 { margin: 0; color: #f1f5fa; }
+.season-desk header p, .season-desk-panel p { color: #b9cbd9; line-height: 1.5; }
+.season-desk-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.season-desk button, .season-desk-panel button, .season-desk select, .season-desk input:not([type=checkbox]) { border: 1px solid #40586e; background: #182b3b; color: #edf3f9; padding: 9px 12px; border-radius: 8px; font: inherit; }
+.season-desk button, .season-desk-panel button { cursor: pointer; }
+.season-desk button[aria-pressed=true], .season-desk-panel button[aria-pressed=true] { background: #efc553; color: #171a20; border-color: #efc553; }
+.season-desk-panel { background: #122130; border: 1px solid #30465a; border-radius: 12px; padding: clamp(12px, 2vw, 22px); min-width: 0; }
+.season-fixture-list, .season-registration-list { display: grid; margin: 12px 0; }
+.season-fixture-list > div, .season-registration-list label { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #30465a; }
+.season-registration-list label span:first-of-type { flex: 1; }
+.season-form { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,150px),1fr)); gap: 10px; align-items: end; }
+.season-form label { display: grid; gap: 4px; min-width: 0; }
+.season-form input, .season-form select { min-width: 0; width: 100%; }
+.season-priority { margin-top: 12px; padding: 12px; border: 1px solid #30465a; border-radius: 8px; }
+.season-priority span { display: block; color: #b9cbd9; }
+.cash-forecast { margin-top: 16px; }
+.season-desk :focus-visible, .season-desk-panel :focus-visible { outline: 2px solid #efc553; outline-offset: 3px; }
+.season-fixture-list small { overflow-wrap: anywhere; color: #b9cbd9; }
+@media (max-width: 640px) {
+  .season-fixture-list > div { justify-content: flex-start; }
+  .season-fixture-list > div > small { flex-basis: 100%; }
+  .season-desk-tabs button { flex: 1 1 auto; }
+}

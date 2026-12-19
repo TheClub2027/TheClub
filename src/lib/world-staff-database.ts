@@ -3,6 +3,7 @@ import { WORLD_CLUB_SEEDS } from "./world-leagues";
 
 export const WORLD_STAFF_COUNT = 75_000;
 const STAFF_CLUB_SEEDS = [...ENGLISH_CLUB_SEEDS, ...WORLD_CLUB_SEEDS];
+const STAFF_CLUB_INDEX = new Map(STAFF_CLUB_SEEDS.map((club, index) => [club.short, index]));
 export const BASE_CLUB_STAFF_COUNT = STAFF_CLUB_SEEDS.length * 12;
 
 export const STAFF_ROLES = [
@@ -146,15 +147,14 @@ export function createClubPersonnel(clubId: string, clubName: string, startIndex
 }
 
 export function staffStartIndexForClub(clubId: string) {
-  const clubIndex = STAFF_CLUB_SEEDS.findIndex((club) => club.short === clubId);
-  return Math.max(0, clubIndex) * STAFF_ROLES.length;
+  return (STAFF_CLUB_INDEX.get(clubId) ?? 0) * STAFF_ROLES.length;
 }
 
 export type StaffSearchRole = StaffRole | "All roles";
 export type StaffSearchStatus = "Available" | "At a club" | "All";
-export function searchWorldStaff(query: string, role: StaffSearchRole, status: StaffSearchStatus, offset: number, limit: number, careerOverrides: Record<string, string | null> = {}) {
+export function searchWorldStaff(query: string, role: StaffSearchRole, status: StaffSearchStatus, offset: number, limit: number, careerOverrides: Record<string, string | null> = {}, additionalStaff: StaffMember[] = []) {
   const term = query.trim().toLowerCase();
-  const filtered = WORLD_STAFF.filter((person) => {
+  const filtered = [...WORLD_STAFF, ...additionalStaff].filter((person) => {
     const clubId = Object.prototype.hasOwnProperty.call(careerOverrides, person.id) ? careerOverrides[person.id] : person.clubId;
     if (role !== "All roles" && person.role !== role) return false;
     if (status === "Available" && clubId !== null) return false;

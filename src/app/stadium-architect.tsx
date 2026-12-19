@@ -144,7 +144,9 @@ function createNewGroundDraft(stadium: Stadium, clubColor: string, clubId: strin
   }, clubColor, clubId);
 }
 
-function NewStadiumSitePreview({ site, draft, selectedStand, onSelectSite, onDesignStand }: { site: StadiumLandSide | null; draft: Draft; selectedStand: StandSide | null; onSelectSite: (side: StadiumLandSide) => void; onDesignStand: (side: StandSide) => void }) {
+function NewStadiumSitePreview({ site, draft, selectedStand, onSelectSite, onDesignStand, zoomCommand }: { site: StadiumLandSide | null; draft: Draft; selectedStand: StandSide | null; onSelectSite: (side: StadiumLandSide) => void; onDesignStand: (side: StandSide) => void; zoomCommand?: { direction: "in" | "out"; sequence: number } }) {
+  const [zoom, setZoom] = useState(1);
+  useEffect(() => { if (zoomCommand) setZoom(value => Math.max(1, Math.min(2, value + (zoomCommand.direction === "in" ? .25 : -.25)))); }, [zoomCommand]);
   const proposedStands: { side: StandSide; label: string; x: number; y: number; width: number; height: number; rotate?: number }[] = [
     { side: "north", label: draft.standNames.north, x: 460, y: 145 - (14 + draft.standTiers.north * 7.5) / 2 + 3, width: 260, height: 14 + draft.standTiers.north * 7.5 },
     { side: "south", label: draft.standNames.south, x: 460, y: 285 + (14 + draft.standTiers.south * 7.5) / 2 + 3, width: 260, height: 14 + draft.standTiers.south * 7.5 },
@@ -163,7 +165,7 @@ function NewStadiumSitePreview({ site, draft, selectedStand, onSelectSite, onDes
   };
   return <div className="new-stadium-site-preview">
     <div className="new-stadium-site-caption"><span>{site ? "NEW GROUND · SITE PLAN" : "EMPTY DEVELOPMENT SITE"}</span><strong>{site ? `${site.toUpperCase()} PLOT · ${draft.name}` : "Choose vacant land to begin"}</strong><small>{site ? "The plot was empty before this plan. Select a stand on the drawing to change its design; existing homes, buildings and roads remain in place." : "A full-size blank plot beyond the existing homes, buildings, roads and waterfront. Selecting it leaves the current neighborhood and ground in place."}</small></div>
-    <svg viewBox="0 0 920 430" role="group" aria-label={site ? `Proposed ${draft.name} stadium plan on vacant ${site} land` : "Empty stadium development land, with roads kept outside the vacant plot"}>
+    <svg viewBox={`${460 - 460 / zoom} ${215 - 215 / zoom} ${920 / zoom} ${430 / zoom}`} role="group" aria-label={site ? `Proposed ${draft.name} stadium plan on vacant ${site} land` : "Empty stadium development land, with roads kept outside the vacant plot"}>
       <defs>
         <pattern id="new-site-grass" width="34" height="28" patternUnits="userSpaceOnUse">
           <path d="M5 23l2-5m8 8 1-4m9 0 2-6m5 9 1-4" fill="none" stroke="#c0ce91" strokeOpacity=".13" strokeWidth="1.4" />
@@ -277,14 +279,9 @@ function StandProfileArt({ designId, tiers, color, className }: { designId: Stan
 }
 
 function StandBlueprint({ designId, tiers, seating, color }: { designId: StandDesignId; tiers: number; seating: boolean; color: string }) {
-  const design = getStandDesign(designId);
-  const index = Math.max(0, STAND_DESIGN_OPTIONS.findIndex((option) => option.id === designId));
-  const atlasIndex = index % 12;
-  const cell = atlasIndex % 6;
-  const column = cell % 3;
-  const row = Math.floor(cell / 3);
-  const image = atlasIndex < 6 ? "/stadium-stand-options.png" : "/stadium-stand-options-2.png";
-  return <span className={`stand-render-thumb ${seating ? "seated" : "terrace"}`} role="img" aria-label={`${design.name}, ${tiers} tier${tiers === 1 ? "" : "s"} photographic design reference`} style={{ backgroundImage: `linear-gradient(0deg,#08120fe0,transparent 52%),url("${image}")`, backgroundSize: "100% 100%,300% 200%", backgroundPosition: `center,${column * 50}% ${row * 100}%` }}><span className="stand-thumb-tier">{tiers} TIER{tiers === 1 ? "" : "S"}</span><span className="stand-thumb-seat"><i style={{ backgroundColor: color }} />{seating ? "SEATED" : "TERRACE"}</span></span>;
+  return <span className={`stand-render-thumb ${seating ? "seated" : "terrace"}`}>
+    <StandProfileArt designId={designId} tiers={tiers} color={color} className="stand-blueprint" />
+  </span>;
 }
 
 function StandGalleryPhoto({ designId, tiers, color }: { designId: StandDesignId; tiers: number; color: string }) {
@@ -315,6 +312,7 @@ function CornerBlueprint({ connected, color }: { connected: boolean; color: stri
 }
 
 export default function StadiumArchitect({ career, setCareer }: Props) {
+  const [zoomCommand, setZoomCommand] = useState<{ direction: "in" | "out"; sequence: number }>();
   const club = getClub(career);
   const stadium = club.stadium;
   const seatColorOptions = useMemo(() => [
@@ -354,19 +352,12 @@ export default function StadiumArchitect({ career, setCareer }: Props) {
     setEditingStand(null);
     setActiveUpgradeTool("stands");
     requestAnimationFrame(() => {
-      const editor = document.querySelector<HTMLElement>(".architect-control-content");
       const target = document.getElementById(`stand-design-${side}`);
       if (!target) return;
-      if (window.matchMedia("(min-width: 1101px)").matches && editor) {
-        const editorBounds = editor.getBoundingClientRect();
-        const targetBounds = target.getBoundingClientRect();
-        editor.scrollTo({
-          top: editor.scrollTop + targetBounds.top - editorBounds.top - 12,
-          behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-        });
-        return;
-      }
-      target.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+      target.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+        block: "nearest", inline: "nearest",
+      });
     });
   }, []);
   useEffect(() => { if (!newStadiumMode) setDraft(makeDraft({ ...stadium, ...(stadium.project?.upgrades ?? {}) }, club.colors[0], club.id)); }, [career.clubId, stadium.capacity, stadium.tiers, stadium.project?.weeksLeft, club.colors, club.id, newStadiumMode]);
@@ -631,8 +622,8 @@ export default function StadiumArchitect({ career, setCareer }: Props) {
     <div className="section-heading facilities-heading"><div><p className="eyebrow">GROUND · CAMPUS · DEVELOPMENT</p><h1>Club Facilities</h1><p className="muted section-detail">Design the ground and the club campus. Preview every project before it reaches the board.</p></div><div className="venue-league-check"><BadgeCheck size={16} /><span>LEAGUE REQUIREMENTS</span><small>5,000 capacity · floodlights</small></div></div>
     <div className={`stadium-layout stadium-layout-rich ${activeUpgradeTool === null ? "stadium-controls-collapsed" : ""}`}>
       <section className={`stadium-preview-panel ${newStadiumMode ? "is-new-stadium" : ""}`}><div className="stadium-preview-header"><div><p className="eyebrow">{newStadiumMode ? "NEW STADIUM · EMPTY SITE" : "LIVE ARCHITECTURAL PREVIEW"}</p><h2>{newStadiumMode ? draft.name : stadium.name}</h2><span>{newStadiumMode ? newStadiumSiteSide ? `${club.city} · ${newStadiumSiteSide} vacant development plot` : `${club.city} · choose an empty plot` : `${club.city} · ${club.country} · Opened ${stadium.openedYear ?? "—"}`}</span></div><div className="capacity-chip"><small>PROJECTED CAPACITY</small><strong>{capacity.toLocaleString("en-GB")}</strong></div></div>
-        <div className="stadium-canvas rich-stadium-canvas">
-          {newStadiumMode ? <NewStadiumSitePreview site={newStadiumSiteSide} draft={draft} selectedStand={selectedStand} onSelectSite={chooseNewStadiumSite} onDesignStand={(side) => { selectStand(side); setPickerSide(side); setActiveUpgradeTool("stands"); }} /> : <>{!stadiumSceneReady && <StadiumScenePreview club={club} draft={draft} selectedStand={selectedStand} onSelectStand={selectStand} placementFacility={placementFacility} onPlaceFacility={placeFacility} />}<StadiumScene club={club} draft={draft} selectedStand={selectedStand} onSelectStand={selectStand} placementFacility={placementFacility} onPlaceFacility={placeFacility} externalFacilitiesFallback onSceneReady={setStadiumSceneReady} /></>}
+        <div className="stadium-canvas rich-stadium-canvas">{<div className="stadium-external-zoom" role="group" aria-label="Stadium zoom"><button type="button" aria-label="Zoom out" onClick={() => setZoomCommand(v => ({ direction: "out", sequence: (v?.sequence ?? 0) + 1 }))}>−</button><span>Zoom</span><button type="button" aria-label="Zoom in" onClick={() => setZoomCommand(v => ({ direction: "in", sequence: (v?.sequence ?? 0) + 1 }))}>+</button></div>}
+          {newStadiumMode ? <NewStadiumSitePreview zoomCommand={zoomCommand} site={newStadiumSiteSide} draft={draft} selectedStand={selectedStand} onSelectSite={chooseNewStadiumSite} onDesignStand={(side) => { selectStand(side); setPickerSide(side); setActiveUpgradeTool("stands"); }} /> : <>{!stadiumSceneReady && <StadiumScenePreview zoomCommand={zoomCommand} club={club} draft={draft} selectedStand={selectedStand} onSelectStand={selectStand} placementFacility={placementFacility} onPlaceFacility={placeFacility} />}<StadiumScene zoomCommand={zoomCommand} club={club} draft={draft} selectedStand={selectedStand} onSelectStand={selectStand} placementFacility={placementFacility} onPlaceFacility={placeFacility} externalFacilitiesFallback onSceneReady={setStadiumSceneReady} /></>}
         </div>
         {!newStadiumMode && <nav className="stadium-stand-quick-select" aria-label="Select a stand to upgrade">
           {SIDES.map((side) => <button type="button" key={side.id} aria-pressed={selectedStand === side.id} aria-label={`Select ${draft.standNames[side.id]} to upgrade, ${tiers[side.id]} tiers`} onClick={() => selectStand(side.id)}>
@@ -663,23 +654,23 @@ export default function StadiumArchitect({ career, setCareer }: Props) {
           const open = pickerSide === side.id;
           const detailsOpen = editingStand === side.id;
           const selected = selectedStand === side.id;
-          return <article id={`stand-design-${side.id}`} className={`stand-design-card ${open ? "picker-open" : ""} ${selected ? "stand-selected" : ""}`} key={side.id}>
+          return <article id={`stand-design-${side.id}`} className={`stand-design-card ground-stand-card ${open ? "picker-open" : ""} ${selected ? "stand-selected" : ""}`} key={side.id}>
             <div className="stand-option-main stand-editor-head">
-              <button type="button" className={`stand-editor-preview ${selected ? "active" : ""}`} aria-label={`Select ${draft.standNames[side.id]} to choose a design and upgrade`} aria-pressed={selected} onClick={() => selectStand(side.id)}>
-                <StandBlueprint designId={designId} tiers={tiers[side.id]} seating={draft.seats} color={draft.standSeatColors[side.id]} />
-                <span className="stand-option-copy stand-editor-identity"><span className="eyebrow">{side.label.toUpperCase()}</span><strong>{design.name}</strong><small>{design.detail}</small><em>{sideRoof}</em><span className="stand-editor-open-hint">{selected ? "Selected · design and upgrade below" : "Click to design and upgrade"}</span></span>
+              <button type="button" className="ground-stand-select" aria-label={`Select ${draft.standNames[side.id]} to choose a design and upgrade`} aria-pressed={selected} onClick={() => selectStand(side.id)}>
+                <span className="ground-stand-select-art" aria-hidden="true"><StandProfileArt designId={designId} tiers={tiers[side.id]} color={draft.standSeatColors[side.id]} className="ground-stand-select-svg" /></span>
+                <span className="ground-stand-select-copy"><span>{side.label}</span><strong>{draft.standNames[side.id]}</strong><small>{design.name} · {tiers[side.id]} tier{tiers[side.id] === 1 ? "" : "s"}</small>{selected && <small>{sideRoof}</small>}</span>
               </button>
-              <div className="stand-editor-actions">
+              {selected && <div className="stand-editor-actions">
                 <div className="stand-editor-action-label">Stand height</div>
                 <div className="stepper stand-tier-stepper"><button type="button" aria-label={`Reduce ${side.label} tier`} disabled={tiers[side.id] <= 1} onClick={() => updateSideTier(side.id, -1)}>−</button><span aria-live="polite">Tier {tiers[side.id]} of 4</span><button type="button" className="stand-add-tier" aria-label={`Add a tier to the ${side.label}`} disabled={tiers[side.id] >= 4} onClick={() => updateSideTier(side.id, 1)}>+ Add tier</button></div>
                 <div className="stand-editor-buttons"><button type="button" className="button button-secondary button-small stand-change-button" aria-expanded={open} onClick={() => { setSelectedStand(side.id); setEditingStand(null); setPickerSide(open ? null : side.id); }}>{open ? "Close designs" : "Choose design"}</button><button type="button" className="button button-secondary button-small stand-details-button" aria-expanded={detailsOpen} onClick={() => { setSelectedStand(side.id); setPickerSide(null); setEditingStand(detailsOpen ? null : side.id); }}>{detailsOpen ? "Close details" : "Edit details"}</button></div>
-              </div>
+              </div>}
             </div>
-            <div className="stand-seat-palette" role="group" aria-label={`${side.label} seat colour`}>
+            {selected && <div className="stand-seat-palette" role="group" aria-label={`${side.label} seat colour`}>
               <span>Seat colour</span>
               <div>{seatColorOptions.map((option) => <button type="button" key={option.value} title={option.label} aria-label={`${option.label} seating`} aria-pressed={draft.standSeatColors[side.id].toLowerCase() === option.value.toLowerCase()} style={{ "--seat-swatch": option.value } as CSSProperties} onClick={() => updateStandSetting("standSeatColors", side.id, option.value)} />)}</div>
               <small>{seatColorOptions.find((option) => option.value.toLowerCase() === draft.standSeatColors[side.id].toLowerCase())?.label ?? "Custom colour"}</small>
-            </div>
+            </div>}
             {detailsOpen && <section className="stand-option-adjustments stand-editor-settings" aria-label={`${side.label} structure and hospitality`}>
               <h4>Structure &amp; hospitality</h4>
               <label>Roof<select className="field-select" aria-label={`${side.label} roof`} value={sideRoof} onChange={(event) => updateStandRoof(side.id, event.target.value as Roof)}>{ROOF_OPTIONS.map((roof) => <option key={roof}>{roof}</option>)}</select><small>{sideRoof === "Open sky" ? "No roof" : `${MONEY(ROOF_COST[sideRoof])} roof specification`}</small></label>

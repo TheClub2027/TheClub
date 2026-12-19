@@ -1,3 +1,5 @@
+import { serializeCareerWrite } from "./career-save-queue";
+import { canWriteLocalRevision } from "./local-save-revision";
 import type { Career } from "./game";
 
 export const ACTIVE_CAREER_KEY = "the-club-active-career-v1";
@@ -21,7 +23,19 @@ export type CareerSaveSummary = {
 };
 
 type CareerIndexRecord = CareerSaveSummary;
-type CareerRecord = { id: string; payload: Career };
+type CareerRecord = { id: string; payload: Career; revision?: number };
+
+// Revisions belong to this tab. IndexedDB serializes read/write transactions
+// across tabs, so the comparison and replacement happen atomically.
+const localRevisions = new Map<string, number>();
+const recordRevision = (record: CareerRecord) => record.revision ?? 0;
+
+export class LocalCareerConflictError extends Error {
+  constructor() {
+    super("This career was saved in another tab. Open the latest local save or create a separate career before saving.");
+    this.name = "LocalCareerConflictError";
+  }
+}
 
 export function summarizeCareerSave(career: Career, updatedAt = new Date().toISOString()): CareerSaveSummary {
   const club = career.clubs.find((item) => item.id === career.clubId);
@@ -88,22 +102,47 @@ export async function loadLocalCareer(id: string): Promise<Career | null> {
     const done = transactionComplete(transaction);
     const record = await requestValue(transaction.objectStore(CAREER_STORE).get(id) as IDBRequest<CareerRecord | undefined>);
     await done;
+    if (record && !id.startsWith("backup:")) localRevisions.set(id, recordRevision(record));
     return record?.payload ?? null;
   } finally {
     database.close();
   }
 }
 
-export async function saveLocalCareer(career: Career): Promise<CareerSaveSummary> {
+export function saveLocalCareer(career: Career): Promise<CareerSaveSummary> {
+  return serializeCareerWrite("local:" + career.id, () => writeLocalCareer(career));
+}
+
+/** The previous successful save is retained separately for recovery. */
+export async function loadPreviousLocalCareer(id: string): Promise<Career | null> {
+  return loadLocalCareer(`backup:${id}`);
+}
+
+async function writeLocalCareer(career: Career): Promise<CareerSaveSummary> {
   const database = await openDatabase();
   const updatedAt = new Date().toISOString();
   const summary = summarizeCareerSave(career, updatedAt);
   try {
     const transaction = database.transaction([CAREER_STORE, INDEX_STORE], "readwrite");
     const done = transactionComplete(transaction);
-    transaction.objectStore(CAREER_STORE).put({ id: career.id, payload: career } satisfies CareerRecord);
+    const store = transaction.objectStore(CAREER_STORE);
+    const previous = store.get(career.id) as IDBRequest<CareerRecord | undefined>;
+    let conflict = false;
+    let revision = 0;
+    previous.onsuccess = () => {
+      const expected = localRevisions.get(career.id);
+      if (!canWriteLocalRevision(previous.result ? recordRevision(previous.result) : undefined, expected)) {
+        conflict = true;
+        transaction.abort();
+        return;
+      }
+      revision = (previous.result ? recordRevision(previous.result) : 0) + 1;
+      if (previous.result) store.put({ id: `backup:${career.id}`, payload: previous.result.payload } satisfies CareerRecord);
+      store.put({ id: career.id, payload: career, revision } satisfies CareerRecord);
+    };
     transaction.objectStore(INDEX_STORE).put(summary satisfies CareerIndexRecord);
-    await done;
+    try { await done; } catch (error) { if (conflict) throw new LocalCareerConflictError(); throw error; }
+    localRevisions.set(career.id, revision);
     return summary;
   } finally {
     database.close();
@@ -116,8 +155,10 @@ export async function deleteLocalCareer(id: string): Promise<void> {
     const transaction = database.transaction([CAREER_STORE, INDEX_STORE], "readwrite");
     const done = transactionComplete(transaction);
     transaction.objectStore(CAREER_STORE).delete(id);
+    transaction.objectStore(CAREER_STORE).delete(`backup:${id}`);
     transaction.objectStore(INDEX_STORE).delete(id);
     await done;
+    localRevisions.delete(id);
   } finally {
     database.close();
   }

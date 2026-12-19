@@ -1,0 +1,52 @@
+/* Stand selection uses its own layout at every viewport width. */
+.stadium-layout-rich .ground-stand-select {
+  display: grid !important;
+  grid-template-columns: minmax(0, 88px) minmax(0, 1fr) !important;
+  align-items: center !important;
+  gap: 12px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  padding: 10px !important;
+  text-align: left !important;
+  color: #edf3f8 !important;
+  background: #192b3a !important;
+  border: 1px solid #466075 !important;
+  border-radius: 9px !important;
+}
+.stadium-layout-rich .ground-stand-select[aria-pressed="true"] {
+  background: #233a49 !important;
+  border-color: #d9b65b !important;
+}
+.stadium-layout-rich .ground-stand-select-art {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 6px;
+}
+.stadium-layout-rich .ground-stand-select-svg { display: block; width: 100%; height: auto; }
+.stadium-layout-rich .ground-stand-select-copy {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 4px;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+.stadium-layout-rich .ground-stand-select-copy > * {
+  display: block;
+  width: auto !important;
+  white-space: normal !important;
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
+  line-height: 1.35 !important;
+  color: #d0dce6 !important;
+}
+.stadium-layout-rich .ground-stand-select-copy strong { color: #f3f6fa !important; font-size: 16px !important; }
+.stadium-layout-rich .ground-stand-select-copy small { font-size: 12px !important; }
+.stadium-layout-rich .ground-stand-card { container: stand-selector / inline-size; }
+@container stand-selector (max-width: 245px) {
+  .stadium-layout-rich .ground-stand-select { grid-template-columns: minmax(0, 1fr) !important; }
+  .stadium-layout-rich .ground-stand-select-art { max-width: 140px; }
+}
+.match-heat-pitch { display: block; width: 100%; height: auto; border-radius: 7px; }
+.desk-trends > .match-heat-pitch { grid-column: 1 / -1; max-height: 340px; }

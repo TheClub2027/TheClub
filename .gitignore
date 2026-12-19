@@ -7,3 +7,21 @@ node_modules/
 !.env.example
 coverage/
 *.tsbuildinfo
+.career-soak-*-checkpoint.json*
+.nxt-*/
+.chrome-stand-camera-*/
+.chrome-edge-stand-*/
+.next-completion-*/
+.nxt-completion-browser*/
+completion-*.log
+reports/final-review-soak-checkpoint.json*
+reports/release-candidate-soak.json*
+# Local browser profiles and temporary release indexes may contain private data.
+.chrome-*/
+.edge-*/
+.*-index
+.release-*-index
+.ntc/
+.nxt/
+.nxtfc/
+.nfx-*/

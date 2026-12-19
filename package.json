@@ -7,14 +7,21 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "tsx --test src/lib/game.test.ts src/lib/social-feed.test.ts src/lib/stadium-broadcast.test.ts src/lib/live-match-simulation.test.ts src/lib/player-faces.test.ts src/lib/squad-quality.test.ts src/lib/career-save-queue.test.ts",
+    "test": "node scripts/run-tests.mjs",
     "build:player-faces": "tsx scripts/build-player-face-atlases.ts",
     "calibrate:match-engine": "tsx scripts/match-engine-tier-calibration.ts",
     "calibrate:careers": "tsx scripts/manager-career-calibration.ts",
     "calibrate:passive-career": "tsx scripts/passive-career-calibration.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:dressing-room": "tsx --test src/lib/dressing-room-corners.test.ts",
+    "test:interval": "tsx --test src/lib/interval-directives.test.ts src/lib/ai-half-time-phases.test.ts src/lib/live-result-accounting.test.ts src/lib/match-input-purity.test.ts",
+    "test:conditional": "tsx --test src/lib/conditional-tactics.test.ts src/lib/opposition-instructions.test.ts",
+    "test:commentary": "tsx --test src/lib/match-commentary.test.ts",
+    "test:stadium-squad": "tsx --test src/lib/detailed-position-conversion.test.ts src/lib/squad-number-planning.test.ts src/lib/scouting-budget.test.ts src/lib/world-squad-depth.test.ts src/lib/stadium-artwork.test.tsx src/lib/broadcast-projection.test.ts src/lib/match-heat-pitch.test.tsx src/lib/match-analysis.test.ts src/lib/registration-calendar.test.ts",
+    "test:manager-careers": "tsx --test src/lib/ai-manager-careers.test.ts"
   },
   "dependencies": {
+    "fflate": "0.8.3",
     "@supabase/supabase-js": "2.90.0",
     "lucide-react": "^0.577.0",
     "next": "^16.1.0",

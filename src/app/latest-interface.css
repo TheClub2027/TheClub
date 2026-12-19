@@ -1,0 +1,50 @@
+/* Squad columns keep their own widths and remain readable on small screens. */
+.app-shell .resizable-squad-table { min-width: 0 !important; table-layout: fixed !important; }
+.app-shell .resizable-squad-table th, .app-shell .resizable-squad-table td {
+  box-sizing: border-box; overflow-wrap: normal; word-break: normal;
+}
+.app-shell .resizable-squad-table thead th { position: relative; padding-right: 12px !important; }
+.app-shell .resizable-squad-table .squad-sort-heading { white-space: normal; line-height: 1.25; text-align: left; }
+.app-shell .resizable-squad-table td:nth-child(4) { white-space: normal; }
+.app-shell .resizable-squad-table td:nth-child(5) { white-space: nowrap !important; min-width: 58px; }
+.squad-column-resizer { position: absolute; right: 0; top: 0; bottom: 0; width: 9px; cursor: col-resize; touch-action: none; z-index: 5; }
+.squad-column-resizer::after { content: ""; position: absolute; top: 20%; bottom: 20%; right: 3px; border-right: 1px solid #668198; }
+.squad-column-resizer:hover::after, .squad-column-resizer:focus-visible::after { border-color: #f1c451; }
+.app-shell .squad-roster-table-wrap { overflow-x: auto !important; overscroll-behavior-x: contain; }
+.app-shell .ground-stand-card .ground-stand-select { display: flex !important; align-items: center !important; width: 100% !important; min-width: 0 !important; padding: 10px 12px !important; gap: 8px !important; }
+.app-shell .ground-stand-card .ground-stand-select-art { display: none !important; }
+.app-shell .ground-stand-card .ground-stand-select-copy { display: grid !important; flex: 1 1 auto !important; min-width: 0 !important; gap: 3px !important; overflow-wrap: anywhere !important; }
+.app-shell .ground-stand-card .stand-editor-head { display: block !important; }
+.app-shell .ground-stand-card { padding: 8px !important; }
+.app-shell .ground-stand-card .stand-editor-actions { padding: 8px 10px !important; }
+/* Let the document scroll normally with a mouse wheel on every page. */
+html, body { overscroll-behavior-y: auto !important; }
+.app-shell-stadium, .app-shell-stadium > .main-shell-stadium, .content-area-stadium {
+  height: auto !important; min-height: 100dvh; overflow: visible !important;
+}
+.content-area-stadium { min-height: 0 !important; }
+@media (max-width: 700px) {
+  .app-shell .resizable-squad-table thead th { padding-right: 12px !important; }
+  .app-shell .ground-stand-card .stand-editor-actions { width: 100% !important; }
+}
+/* Keep wheel scrolling on the content pane and the navigation independently. */
+.app-shell.compact-theme .content-area:not(.content-area-stadium) {
+  overflow-y: auto !important; overscroll-behavior-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+}
+.app-shell .main-nav { overflow-y: auto !important; overscroll-behavior-y: auto !important; }
+.app-shell .resizable-squad-table td:nth-child(5),
+.app-shell .resizable-squad-table th:nth-child(5) { white-space: nowrap !important; }
+.app-shell .resizable-squad-table .squad-sort-heading { display: flex; align-items: center; gap: 4px; }
+.cross-device-promise { display: flex; align-items: center; gap: 12px; padding: 12px 18px; margin: 8px auto; max-width: 1120px; color: #dce7ef; background: #132838; border: 1px solid #405a6c; border-radius: 10px; }
+.cross-device-promise > svg { flex: none; color: #f0c453; }
+.cross-device-promise div { display: grid; gap: 3px; flex: 1; }
+.cross-device-promise span { color: #bacad7; font-size: 13px; }
+.commentary-broadcast-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px; background: linear-gradient(120deg, #192d40, #101c2b); border: 1px solid #3a5268; border-radius: 10px; }
+.commentary-broadcast-heading > div { display: grid; gap: 4px; }
+.commentary-broadcast-heading strong { font-size: 20px; color: #edf3f7; }
+.commentary-broadcast-heading span { color: #b8cad8; }
+.commentary-live-badge { padding: 7px 10px; border: 1px solid #517080; border-radius: 20px; font-size: 12px; white-space: nowrap; }
+@media (max-width: 600px) { .cross-device-promise { flex-wrap: wrap; } }
+.competition-trophy { width: 42px; height: 52px; flex: none; }
+.competition-trophy-strip { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid #394d60; border-radius: 9px; background: #142433; color: #dce8f0; }

@@ -18,7 +18,7 @@ export type LeagueDefinition = {
 };
 
 export const ENGLISH_LEAGUES: LeagueDefinition[] = [
-  { id: "premier", name: "Crown Division", country: "England", tier: 1, clubs: 20, rounds: 38, region: "National", promotionPlaces: 0, relegationPlaces: 3, automaticPromotion: 0, playoffPlaces: 0, playoffLabel: "" },
+  { id: "premier", name: "The Club Premier Division", country: "England", tier: 1, clubs: 20, rounds: 38, region: "National", promotionPlaces: 0, relegationPlaces: 3, automaticPromotion: 0, playoffPlaces: 0, playoffLabel: "" },
   { id: "championship", name: "National Championship", country: "England", tier: 2, clubs: 24, rounds: 46, region: "National", promotionPlaces: 3, relegationPlaces: 3, automaticPromotion: 2, playoffPlaces: 6, playoffLabel: "3rd–8th · six-team play-offs" },
   { id: "league-one", name: "Regional Division One", country: "England", tier: 3, clubs: 24, rounds: 46, region: "National", promotionPlaces: 3, relegationPlaces: 4, automaticPromotion: 2, playoffPlaces: 4, playoffLabel: "3rd–6th · play-off places" },
   { id: "league-two", name: "Regional Division Two", country: "England", tier: 4, clubs: 24, rounds: 46, region: "National", promotionPlaces: 4, relegationPlaces: 2, automaticPromotion: 3, playoffPlaces: 4, playoffLabel: "4th–7th · play-off places" },

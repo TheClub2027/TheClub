@@ -1,0 +1,11 @@
+.content-area .newsroom-page .news-lead-art { position: relative; overflow: hidden; background: radial-gradient(ellipse at 65% 20%, #436782 0%, #183147 40%, #0e1b2a 85%); }
+.content-area .newsroom-page .news-lead-art .player-portrait { position: relative; z-index: 1; width: min(75%, 240px); height: auto; }
+.content-area .newsroom-page .news-story-list { gap: 12px; }
+.content-area .newsroom-page .news-story-row { position: relative; border: 1px solid #34495d; border-radius: 10px; background: linear-gradient(130deg,#152739,#101e2d); padding: 14px; min-width: 0; }
+.content-area .newsroom-page .news-story-row:nth-child(4n+2) { background: linear-gradient(130deg,#24323e,#172633); border-top-color: #668498; }
+.content-area .newsroom-page .news-story-row:nth-child(4n+3) { background: linear-gradient(130deg,#2b2538,#182233); border-top-color: #746280; }
+.content-area .newsroom-page .news-story-row:nth-child(4n+4) { background: linear-gradient(130deg,#19362f,#132631); border-top-color: #527d70; }
+.content-area .newsroom-page .news-story-portrait .player-portrait { width: 54px; height: 64px; }
+.content-area .newsroom-page .news-top-ten-card { border-radius: 9px; overflow: hidden; }
+.content-area .newsroom-page .news-lead-copy h2, .content-area .newsroom-page .news-story-row h3 { color: #f0f5fa; }
+.recruitment-interest-tag { display: inline-block; color: #c0e8da; background: #173b36; border: 1px solid #346457; border-radius: 5px; padding: 3px 6px; font-size: 11px; margin-top: 4px; }

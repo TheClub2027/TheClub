@@ -59,6 +59,7 @@ for (let seasonIndex = 0; seasonIndex < seasons; seasonIndex += 1) {
     && fixture.played
     && (fixture.homeClubId === clubId || fixture.awayClubId === clubId)).length;
   const seasonSignings = (career.transferHistory ?? []).filter((transfer) => transfer.season === season && transfer.toClubId === clubId);
+  const managerAppointment = career.managerCareerHistory?.find((appointment) => appointment.clubId === clubId);
   const seasonRecord = {
     season,
     leagueId,
@@ -76,7 +77,11 @@ for (let seasonIndex = 0; seasonIndex < seasons; seasonIndex += 1) {
     startingXIIds: startingXI.map((player) => player!.id),
     startingXIaverageOverall: startingXI.length ? Number((startingXI.reduce((sum, player) => sum + player!.overall, 0) / startingXI.length).toFixed(1)) : 0,
     targetClubTransfersThisSeason: seasonSignings.map(({ playerName, fromClubName }) => ({ playerName, fromClubName })),
-    managerDismissed: Boolean(career.unemployed),
+    managerUnemployed: Boolean(career.unemployed),
+    managerExitReason: managerAppointment?.endReason ?? null,
+    managerExitSeason: managerAppointment?.endSeason ?? null,
+    managerExitRound: managerAppointment?.endRound ?? null,
+    managedMatches: managerAppointment?.matches ?? null,
   };
   assert.equal(rounds, getSeasonWeekCount(career), `season ${season} resolves the complete competition calendar`);
   assert.equal(new Set(career.players.map((player) => player.id)).size, career.players.length, `season ${season} preserves unique player identities`);
@@ -89,7 +94,7 @@ for (let seasonIndex = 0; seasonIndex < seasons; seasonIndex += 1) {
     assert.equal(rows.reduce((sum, row) => sum + row.goalsFor, 0), rows.reduce((sum, row) => sum + row.goalsAgainst, 0), `season ${season} reconciles ${activeLeague.name} goals`);
   }
   rows.push(seasonRecord);
-  console.error(`season ${season}/${seasons} · ${league.name} · ${result ? `${result.wins}-${result.draws}-${result.losses}, ${seasonRecord.position}/${table.length}` : "no active regional fixture table"} · ${playedFixtures} club fixtures · ${seasonSignings.length} incoming transfers · ${career.unemployed ? "manager dismissed" : "manager retained"}`);
+  console.error(`season ${season}/${seasons} · ${league.name} · ${result ? `${result.wins}-${result.draws}-${result.losses}, ${seasonRecord.position}/${table.length}` : "no active regional fixture table"} · ${playedFixtures} club fixtures · ${seasonSignings.length} incoming transfers · ${career.unemployed ? "manager unemployed" : "manager employed"}`);
 
   const next = beginNextSeason(career);
   assert.equal(next.season, season + 1, `season ${season} rolls over once`);

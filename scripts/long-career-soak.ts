@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync, writeFileSync, renameSync } from "node:fs";
 import {
   acceptSponsor,
   advanceCareerCalendarDay,
@@ -13,8 +14,10 @@ import {
   normalizeCareer,
   resolveClubTransferBid,
   resolveContractReview,
+  resolvePlayerWelfare,
   renewContract,
   respondToPressConference,
+  resolveAgentProposal,
 } from "../src/lib/game";
 import type { Career } from "../src/lib/game";
 
@@ -40,6 +43,8 @@ function resolveSoakInboxDecisions(career: Career) {
       if (message.id.startsWith("press-conference:")) {
         career = respondToPressConference(career, message.id.slice("press-conference:".length), "Keep expectations measured");
         inboxDecisionCounts.pressConferences += 1;
+      } else if (message.id.startsWith("agent-proposal:")) {
+        career = resolveAgentProposal(career, message.id.slice("agent-proposal:".length), "Declined");
       } else if (message.id.startsWith("transfer-bid:")) {
         career = resolveClubTransferBid(career, message.id.slice("transfer-bid:".length), "Reject");
         inboxDecisionCounts.transferBidsRejected += 1;
@@ -54,6 +59,8 @@ function resolveSoakInboxDecisions(career: Career) {
           career = resolveContractReview(renewal, playerId);
           inboxDecisionCounts.contractReviewsReleased += 1;
         }
+      } else if (message.id.startsWith("news:welfare-")) {
+        career = resolvePlayerWelfare(career, message.id.slice("news:".length), "Involve welfare staff");
       } else if (message.id.startsWith("commercial-offers:")) {
         const club = career.clubs.find((item) => item.id === career.clubId);
         for (const offer of club?.sponsorOffers ?? []) {
@@ -78,17 +85,23 @@ function assertSeasonInvariants(career: Career, season: number, activeLeagueIds:
     assert.ok(record.results?.length, `${record.leagueName} retains its match results`);
     for (const row of record.table) {
       assert.equal(row.played, row.wins + (row.draws ?? 0) + (row.losses ?? 0), `${record.leagueName}: ${row.club} has a reconciled record`);
-      assert.equal(row.points, row.wins * 3 + (row.draws ?? 0), `${record.leagueName}: ${row.club} has reconciled points`);
+      assert.equal(row.points, row.wins * 3 + (row.draws ?? 0) - (row.pointsDeducted ?? 0), `${record.leagueName}: ${row.club} has reconciled points`);
     }
     assert.equal(record.table.reduce((sum, row) => sum + (row.goalsFor ?? 0), 0), record.table.reduce((sum, row) => sum + (row.goalsAgainst ?? 0), 0), `${record.leagueName} has balanced league goals`);
   }
   assert.ok(career.players.every((player) => player.age >= 5 && Number.isFinite(player.overall) && Number.isFinite(player.value)), "player ages, ratings and values remain valid");
   assert.equal(new Set(career.players.map((player) => player.id)).size, career.players.length, "all career player IDs stay unique");
   assert.ok(career.players.every((player) => !player.retired || player.clubId === null), "retired players leave active squads");
+  const seniorCounts = new Map<string, number>();
+  for (const player of career.players) {
+    if (player.clubId && player.age >= 18 && !player.retired) seniorCounts.set(player.clubId, (seniorCounts.get(player.clubId) ?? 0) + 1);
+  }
   for (const club of career.clubs) {
-    const seniors = career.players.filter((player) => player.clubId === club.id && player.age >= 18 && !player.retired);
+    // The human manager controls recruitment and may deliberately leave vacancies.
+    if (!career.unemployed && !career.ownershipCareer && club.id === career.clubId) continue;
+    const seniors = seniorCounts.get(club.id) ?? 0;
     const minimumSeniorPlayers = hasActiveFinancialRegistrationEmbargo(career, club.id) ? 11 : 18;
-    assert.ok(seniors.length >= minimumSeniorPlayers, `${club.name} (${club.id}) has ${seniors.length} active senior players after rollover; expected at least ${minimumSeniorPlayers}${minimumSeniorPlayers === 11 ? " under its active registration embargo" : ""}`);
+    assert.ok(seniors >= minimumSeniorPlayers, `${club.name} (${club.id}) has ${seniors} active senior players after rollover; expected at least ${minimumSeniorPlayers}${minimumSeniorPlayers === 11 ? " under its active registration embargo" : ""}`);
   }
 }
 
@@ -96,21 +109,44 @@ const requestedSeasons = Number(process.argv[2] ?? 10);
 const chosenClubId = process.argv[3] ?? "WPR";
 assert.ok(Number.isInteger(requestedSeasons) && requestedSeasons >= 1 && requestedSeasons <= 100, "choose a soak length from 1 to 100 seasons");
 
-let career = createCareer("Career Durability Soak", chosenClubId);
+const checkpointPath = process.env.THE_CLUB_SOAK_CHECKPOINT;
+const resumeCheckpoint = checkpointPath && process.env.THE_CLUB_SOAK_RESUME === "1";
+const eventLimit = Number(process.env.THE_CLUB_SOAK_EVENT_LIMIT ?? 0);
+assert.ok(Number.isInteger(eventLimit) && eventLimit >= 0, "event limit must be a non-negative integer");
+let eventsThisRun = 0;
+const restored = resumeCheckpoint ? JSON.parse(readFileSync(checkpointPath, "utf8")) as Career & { __soakCalendarEvents?: number } : null;
+let career = restored ? normalizeCareer(restored) : createCareer("Career Durability Soak", chosenClubId);
+let resumedEvents = restored?.__soakCalendarEvents ?? 0;
+function saveCheckpoint(calendarEvents: number) {
+  if (!checkpointPath) return;
+  const temporary = checkpointPath + ".tmp";
+  writeFileSync(temporary, JSON.stringify({ ...career, __soakCalendarEvents: calendarEvents }));
+  const pause = new Int32Array(new SharedArrayBuffer(4));
+  for (let attempt = 0; ; attempt++) {
+    try { renameSync(temporary, checkpointPath); return; }
+    catch (error) {
+      if (attempt >= 60 || !["EPERM", "EACCES", "EBUSY"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
+      Atomics.wait(pause, 0, 0, 250);
+    }
+  }
+}
 career.id = `career-durability-soak-${chosenClubId}`;
 career.managerContract = { ...career.managerContract!, endSeason: 10_000 };
 const careerStart = Date.now();
 console.log(JSON.stringify({ event: "started", seasons: requestedSeasons, club: chosenClubId, players: career.players.length, clubs: career.clubs.length }));
 
-for (let iteration = 0; iteration < requestedSeasons; iteration += 1) {
+for (let iteration = career.season - 1; iteration < requestedSeasons; iteration += 1) {
   const finishedSeason = career.season;
   const seasonStart = Date.now();
   const activeLeagueIds = [...new Set(career.fixtures.filter((fixture) => fixture.competition !== "national-cup").map((fixture) => fixture.leagueId).filter((leagueId): leagueId is string => Boolean(leagueId)))];
-  let eventCount = 0;
+  let eventCount = resumedEvents;
+  resumedEvents = 0;
 
   while (!isSeasonComplete(career)) {
     eventCount += 1;
-    assert.ok(eventCount <= 160, `season ${finishedSeason} did not make progress through the calendar`);
+    // International windows and additional cup rounds can share match dates.
+    // Allow their separate calendar events while retaining a runaway guard.
+    assert.ok(eventCount <= 300, `season ${finishedSeason} did not make progress through the calendar`);
     career = resolveSoakInboxDecisions(career);
     assert.equal(getRequiredManagerInboxActions(career).length, 0, `season ${finishedSeason} resolves every currently visible required inbox decision before advancing`);
     const seed = 8_440_000 + finishedSeason * 10_000 + eventCount;
@@ -126,7 +162,17 @@ for (let iteration = 0; iteration < requestedSeasons; iteration += 1) {
     assert.notEqual(advance.event, "unavailable", `season ${finishedSeason} stopped at ${advance.message}`);
     assert.notEqual(advance.career, career, `season ${finishedSeason} calendar event made no progress`);
     career = advance.career;
-    if (eventCount % 10 === 0) console.error(JSON.stringify({ event: "season-progress", season: finishedSeason, calendarEvents: eventCount, day: getCalendarDate(career), round: career.round }));
+    eventsThisRun += 1;
+    if (eventLimit && eventsThisRun >= eventLimit) {
+      assert.ok(checkpointPath, "an event-limited run needs a checkpoint path");
+      saveCheckpoint(eventCount);
+      console.log(JSON.stringify({ event: "paused", season: finishedSeason, calendarEvents: eventCount, day: getCalendarDate(career) }));
+      process.exit(0);
+    }
+    if (eventCount % 10 === 0) {
+      saveCheckpoint(eventCount);
+      console.error(JSON.stringify({ event: "season-progress", season: finishedSeason, calendarEvents: eventCount, day: getCalendarDate(career), round: career.round }));
+    }
   }
 
   assert.ok(career.fixtures.filter((fixture) => fixture.round <= getSeasonWeekCount(career) && fixture.competition !== "national-cup").every((fixture) => fixture.played), `season ${finishedSeason} completes every domestic fixture`);
@@ -134,17 +180,32 @@ for (let iteration = 0; iteration < requestedSeasons; iteration += 1) {
   assert.ok((career.continentalFixtures ?? []).every((fixture) => fixture.played), `season ${finishedSeason} completes every continental tie`);
   assert.ok((career.internationalFixtures ?? []).every((fixture) => fixture.played), `season ${finishedSeason} completes every international fixture`);
 
+  const archivedPlayerRecords = new Map(career.players.filter((player) => player.retired).map((player) => [player.id, { age: player.age, overall: player.overall }]));
   const previousPlayerCount = career.players.length;
   const previousRetiredCount = career.retiredPlayerIds?.length ?? 0;
   career = beginNextSeason(career);
   assert.equal(career.season, finishedSeason + 1, "each completed season rolls over once");
   assert.equal(career.round, 1, "new seasons reset the domestic round");
-  assertSeasonInvariants(career, finishedSeason, activeLeagueIds);
+  for (const player of career.players) {
+    const archived = archivedPlayerRecords.get(player.id);
+    if (archived) {
+      assert.equal(player.age, archived.age, "retired player age remains historical");
+      assert.equal(player.overall, archived.overall, "retired player ability remains historical");
+    }
+  }
+  try {
+    assertSeasonInvariants(career, finishedSeason, activeLeagueIds);
+  } catch (error) {
+    if (checkpointPath) writeFileSync(checkpointPath + ".failed", JSON.stringify(career));
+    throw error;
+  }
 
   if (career.season % 5 === 1 || iteration + 1 === requestedSeasons) {
     career = normalizeCareer(JSON.parse(JSON.stringify(career)) as Career);
     assertSeasonInvariants(career, finishedSeason, activeLeagueIds);
   }
+
+  saveCheckpoint(0);
 
   console.log(JSON.stringify({
     event: "season-complete",

@@ -1,0 +1,227 @@
+/* The stand editor uses its actual panel width for layout decisions. */
+.stadium-layout-rich > .architect-controls {
+  min-width:0 !important; width:100% !important; height:auto !important;
+  display:flex !important; flex-direction:column !important; overflow:visible !important;
+}
+.stadium-layout-rich .architect-control-content {
+  display:block !important; width:100% !important; min-width:0 !important;
+  height:auto !important; overflow:visible !important;
+}
+.stadium-layout-rich .architect-tool-section:not(.is-active) { display:none !important; }
+.stadium-layout-rich .architect-tool-section.is-active {
+  display:block !important; width:100% !important; min-width:0 !important;
+  height:auto !important; max-height:none !important; overflow:visible !important;
+}
+.stadium-layout-rich .stand-tier-list {
+  display:grid !important; grid-template-columns:minmax(0,1fr) !important;
+  gap:10px !important; width:100% !important;
+}
+.stadium-layout-rich .stand-design-card {
+  container-type:inline-size; container-name:stand-control;
+  display:block !important; width:100% !important; min-width:0 !important;
+  padding:12px !important; overflow:visible !important;
+}
+.stadium-layout-rich .stand-design-card .stand-option-main.stand-editor-head {
+  display:flex !important; flex-direction:column !important; align-items:stretch !important;
+  width:100% !important; min-width:0 !important; gap:10px !important;
+}
+.stadium-layout-rich .stand-design-card .stand-editor-preview {
+  display:grid !important; grid-template-columns:76px minmax(0,1fr) !important;
+  grid-template-areas:none !important; align-items:center !important; gap:10px !important;
+  padding:0 !important; width:100% !important; text-align:left !important;
+}
+.stadium-layout-rich .stand-design-card .stand-editor-preview > .stand-render-thumb {
+  grid-area:auto !important; width:76px !important; height:55px !important;
+}
+.stadium-layout-rich .stand-design-card .stand-editor-identity {
+  grid-area:auto !important; display:grid !important; gap:3px !important;
+  width:100% !important; min-width:0 !important;
+}
+.stadium-layout-rich .stand-design-card .stand-editor-identity :is(strong,small,em,span) {
+  white-space:normal !important; word-break:normal !important; overflow-wrap:break-word !important;
+  line-height:1.35 !important;
+}
+.stadium-layout-rich .stand-design-card .stand-editor-actions { width:100% !important; margin:0 !important; }
+.stadium-layout-rich .stand-editor-buttons { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:6px !important; }
+.stadium-layout-rich .stand-editor-buttons button { min-width:0 !important; min-height:40px !important; white-space:normal !important; }
+@container stand-control (max-width:240px) {
+  .stadium-layout-rich .stand-design-card .stand-editor-preview { grid-template-columns:minmax(0,1fr) !important; }
+  .stadium-layout-rich .stand-design-card .stand-editor-preview > .stand-render-thumb { width:100% !important; }
+  .stadium-layout-rich .stand-editor-buttons { grid-template-columns:minmax(0,1fr) !important; }
+}
+.tactics-squad-rail :is(.selection-slot,.selection-pool-row,.bench-slot) button {
+  color:#eef4f8 !important;
+}
+.tactics-squad-rail :is(.selection-slot,.selection-pool-row,.bench-slot) button :is(span,small,b,svg) {
+  color:inherit !important;
+}
+.tactics-squad-rail :is(.selection-slot,.bench-slot) button[aria-expanded="true"] {
+  background:#28445b !important; border-color:#86a9c2 !important;
+}
+.world-ground-broadcast-photo { object-fit:contain !important; background:#142332; }
+.world-camera-switch button { min-height:38px; }
+@media(max-width:760px) {
+  .stadium-layout-rich > .architect-controls { position:relative !important; top:auto !important; }
+  .stadium-layout-rich .facility-upgrade-toolbar {
+    display:grid !important; grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+    width:100% !important; position:relative !important; top:auto !important; overflow:visible !important;
+  }
+  .stadium-layout-rich .facility-upgrade-toolbar button { min-height:44px !important; }
+  .stadium-layout-rich .stand-design-card { padding:10px !important; }
+}
+
+.world-photo-caption {
+  position:absolute; bottom:8px; right:8px; left:auto; max-width:75%;
+  padding:5px 8px; border-radius:5px; background:#122331eb; color:#e1ebf2;
+  font:11px/1.35 Arial,sans-serif; pointer-events:none;
+}
+
+.desk-heat-period { display:flex; flex-wrap:wrap; gap:6px; grid-column:1 / -1; }
+.desk-heat-period button {
+  min-height:36px; padding:6px 11px; border:1px solid #496175; border-radius:6px;
+  color:#e3edf5; background:#203447; cursor:pointer;
+}
+.desk-heat-period button[aria-pressed="true"] { background:#eac365; color:#18212a; border-color:#eac365; }
+.desk-trends .desk-heatmap {
+  background:
+    linear-gradient(90deg,transparent 49.7%,#d2e8d580 49.7% 50.3%,transparent 50.3%),
+    repeating-linear-gradient(90deg,#28664d 0 12.5%,#317357 12.5% 25%);
+}
+.desk-trends .desk-heatmap::after {
+  inset:auto; left:50%; top:50%; width:18%; aspect-ratio:1; transform:translate(-50%,-50%);
+  border:1px solid #d2e8d599; border-radius:50%; background:none;
+}
+
+/* Preserve the broadcast camera's 1000 × 560 projection at every viewport width. */
+.desk-layout .live-match-pitch-panel > .stadium-match-view-switch {
+  position: static !important;
+  display: flex !important;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-self: flex-end;
+  padding: 3px;
+}
+.desk-layout .live-match-pitch-panel > .stadium-match-view-switch button {
+  min-height: 34px !important;
+  font-size: 12px !important;
+}
+.live-match-dialog .desk-layout .live-match-stadium.is-club-broadcast {
+  height: auto !important;
+  aspect-ratio: 1000 / 560;
+}
+.desk-layout .is-club-broadcast .stadium-match-photo-player {
+  transition: none;
+}
+.desk-layout .is-club-broadcast .stadium-match-photo-player > b {
+  width: clamp(13px, 2vw, 23px) !important;
+  height: clamp(13px, 2vw, 23px) !important;
+  font-size: clamp(8px, .8vw, 11px) !important;
+  border-width: 1px;
+  text-shadow: none;
+}
+.desk-layout .is-club-broadcast .stadium-match-ground-label {
+  max-width: 48%;
+}
+@media (max-width: 760px) {
+  .desk-layout .live-match-pitch-panel > .stadium-match-view-switch { align-self: flex-start; }
+  .desk-layout .is-club-broadcast .stadium-match-ground-label {
+    top: 5px; left: 5px; padding: 3px 5px;
+  }
+  .desk-layout .is-club-broadcast .stadium-match-ground-label span { display: none; }
+  .desk-layout .is-club-broadcast .match-view-live-tag { font-size: 9px; padding: 4px 6px; }
+}
+
+.desk-layout .is-club-broadcast .stadium-match-photo-player {
+  display: block;
+  width: 0;
+  height: 0;
+  transform: none;
+  filter: none;
+}
+.desk-layout .is-club-broadcast .broadcast-footballer {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: clamp(12px, 1.8vw, 28px);
+  height: clamp(22px, 3.2vw, 47px);
+  transform: translateX(-50%);
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px #0008);
+}
+.desk-layout .is-club-broadcast .broadcast-footballer svg { display: block; width: 100%; height: 100%; }
+.desk-layout .is-club-broadcast .stadium-match-photo-player > b {
+  position: absolute;
+  bottom: clamp(22px, 3.2vw, 47px);
+  left: 0;
+  transform: translateX(-50%);
+  box-shadow: 0 1px 3px #0008;
+}
+.desk-layout .is-club-broadcast .stadium-match-photo-player > small { display: none !important; }
+@media(max-width: 600px) {
+  .desk-layout .is-club-broadcast .stadium-match-photo-player > b { display: none; }
+}
+
+/* Evidence is grouped by venue so small samples remain visible. */
+.opposition-evidence { display:grid; gap:10px; min-width:0; padding:12px; border:1px solid #405366; border-radius:8px; background:#162535; color:#e9f1f6; }
+.opposition-evidence > span { color:#eac365; font:600 11px/1.4 var(--mono); letter-spacing:.08em; }
+.opposition-evidence-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+.opposition-evidence-metrics > div, .opposition-evidence-splits > div { display:grid; gap:4px; padding:8px; background:#101e2b; border-radius:5px; min-width:0; }
+.opposition-evidence small { color:#bdcbd5; font-size:11px; line-height:1.45; }
+.opposition-evidence-metrics strong { font-size:19px; color:#f3f6f8; }
+.opposition-evidence-splits { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+@media(max-width:500px) { .opposition-evidence-splits { grid-template-columns:1fr; } }
+
+/* Stand controls stay in a full-width workspace at every panel size. */
+.stadium-layout-rich .stand-design-card .stand-editor-preview { display:flex !important; flex-direction:row !important; align-items:center !important; gap:12px !important; padding:8px !important; }
+.stadium-layout-rich .stand-design-card .stand-editor-preview > .stand-render-thumb { flex:0 0 80px !important; width:80px !important; height:58px !important; }
+.stadium-layout-rich .stand-design-card .stand-editor-identity { display:grid !important; grid-template-columns:minmax(0,1fr) !important; flex:1 1 0 !important; min-width:0 !important; width:auto !important; gap:3px !important; }
+.stadium-layout-rich .stand-design-card .stand-editor-identity :is(strong,small,em) { white-space:normal !important; word-break:normal !important; overflow-wrap:break-word !important; }
+.stadium-layout-rich .stand-design-card .stand-option-main.stand-editor-head { display:flex !important; flex-direction:column !important; align-items:stretch !important; }
+.stadium-layout-rich .stand-design-card .stand-editor-actions { display:grid !important; grid-template-columns:minmax(0,1fr) !important; gap:8px !important; width:100% !important; }
+@container stand-editor-card (max-width:240px) {
+  .stadium-layout-rich .stand-design-card .stand-editor-preview { flex-direction:column !important; align-items:stretch !important; }
+  .stadium-layout-rich .stand-design-card .stand-editor-preview > .stand-render-thumb { flex:0 0 auto !important; width:100% !important; }
+}
+
+/* Show the selected stand's controls beneath a compact list of sides. */
+.stadium-layout-rich .stand-design-card:not(.stand-selected) .stand-editor-preview {
+  min-height:64px !important; border:0 !important; background:transparent !important;
+}
+.stadium-layout-rich .stand-design-card .stand-editor-preview {
+  display:grid !important; grid-template-columns:88px minmax(0,1fr) !important;
+  align-items:center !important; gap:12px !important;
+}
+.stadium-layout-rich .stand-design-card .stand-editor-preview > .stand-render-thumb {
+  width:88px !important; height:58px !important; min-width:0 !important;
+}
+.stadium-layout-rich .stand-design-card .stand-editor-identity { min-width:0 !important; }
+.stadium-layout-rich .stand-editor-identity strong { font:600 16px/1.3 Arial,sans-serif !important; color:#f1f5f8 !important; }
+.stadium-layout-rich .stand-design-card:not(.stand-selected) .stand-editor-identity small:last-of-type,
+.stadium-layout-rich .stand-design-card:not(.stand-selected) .stand-editor-identity em { display:none !important; }
+.stadium-layout-rich .stand-design-card.stand-selected { border-color:#b9a265 !important; }
+.stadium-layout-rich .stand-editor-buttons { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+.stadium-layout-rich .stand-seat-palette { display:flex !important; flex-wrap:wrap !important; gap:8px !important; align-items:center !important; }
+.stadium-layout-rich .stand-seat-palette > div { display:flex !important; flex-wrap:wrap !important; gap:5px !important; }
+@media(max-width:420px) {
+  .stadium-layout-rich .stand-design-card .stand-editor-preview { grid-template-columns:64px minmax(0,1fr) !important; gap:8px !important; }
+  .stadium-layout-rich .stand-design-card .stand-editor-preview > .stand-render-thumb { width:64px !important; height:50px !important; }
+}
+
+.desk-heat-player { display:grid; gap:5px; grid-column:1 / -1; color:#c5d4df; font-size:13px; }
+.desk-heat-player select { min-height:38px; width:100%; max-width:350px; padding:6px 10px; border:1px solid #496175; border-radius:6px; background:#203447; color:#f0f5f8; font:inherit; }
+@media(max-width:760px) { .desk-heat-player select { max-width:none; } }
+
+.desk-passing-network { grid-column:1 / -1; width:100%; max-height:360px; background:repeating-linear-gradient(90deg,#28664d 0 12.5%,#317357 12.5% 25%); border-radius:6px; }
+.desk-network-links { grid-column:1 / -1; display:grid; gap:4px; }
+.desk-network-links > div { display:flex; justify-content:space-between; gap:12px; padding:7px 9px; border-radius:5px; background:#203447; color:#e0eaf1; font-size:13px; }
+.desk-network-links b { color:#eac365; }
+.desk-contribution-scroll { grid-column:1 / -1; overflow-x:auto; min-width:0; }
+.desk-contribution-table { width:100%; border-collapse:collapse; color:#e0eaf1; font-size:13px; white-space:nowrap; }
+.desk-contribution-table :is(th,td) { padding:9px 8px; text-align:right; border-bottom:1px solid #344a5c; }
+.desk-contribution-table :is(th:first-child,td:first-child) { text-align:left; }
+.desk-contribution-table thead { background:#203447; color:#c5d4df; }
+.desk-shot-outcomes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; grid-column:1 / -1; }
+.desk-shot-outcomes > div { display:flex; justify-content:space-between; gap:6px; padding:8px; border-radius:5px; background:#203447; color:#e0eaf1; font-size:13px; }
+.desk-shot-outcomes b { color:#eac365; }
+@media(max-width:500px) { .desk-shot-outcomes { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.desk-event-score { display:inline-block; margin:4px 8px; padding:3px 8px; border-radius:4px; background:#d9ac48; color:#17202a; font-size:13px; }

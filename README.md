@@ -1,6 +1,6 @@
 # The Club
 
-The Club is a browser-based football management game built with Next.js, React, TypeScript, Three.js and Supabase. Development is incremental; see [DEVELOPMENT_STATUS.md](./DEVELOPMENT_STATUS.md) for what is implemented, what has been tested, and what remains.
+The Club is a browser-based football management game built with Next.js, React, TypeScript, Three.js and Supabase. See the [release checklist](./RELEASE_CHECKLIST.md) for verified work and outstanding checks, and [DEVELOPMENT_STATUS.md](./DEVELOPMENT_STATUS.md) for the source requirements.
 
 ## Run locally
 

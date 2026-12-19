@@ -5,12 +5,23 @@ import { calculatePlayerMarketValue } from "./player-economy";
 import { getWorldPlayerName as makeWorldPlayerName } from "./player-names";
 import { playerRatingBase } from "./player-rating";
 
-export const WORLD_PLAYER_COUNT = 200_000;
 export const WORLD_FIRST_TEAM_COUNT = 115_000;
 export const WORLD_ACADEMY_COUNT = 70_000;
-export const WORLD_FREE_AGENT_COUNT = WORLD_PLAYER_COUNT - WORLD_FIRST_TEAM_COUNT - WORLD_ACADEMY_COUNT;
+export const WORLD_FREE_AGENT_COUNT = 15_000;
+export const WORLD_RESERVE_COUNT = 65_000;
+const LEGACY_WORLD_PLAYER_COUNT = WORLD_FIRST_TEAM_COUNT + WORLD_ACADEMY_COUNT + WORLD_FREE_AGENT_COUNT + WORLD_RESERVE_COUNT;
+const WORLD_CLUB_COUNT_WITH_ENGLAND = ENGLISH_CLUB_SEEDS.length + WORLD_CLUB_COUNT;
+// Append senior squad places so existing player IDs and saved careers remain stable.
+export const WORLD_EXTRA_FIRST_TEAM_COUNT = WORLD_CLUB_COUNT_WITH_ENGLAND * 4;
+export const WORLD_PLAYER_COUNT = LEGACY_WORLD_PLAYER_COUNT + WORLD_EXTRA_FIRST_TEAM_COUNT;
+export const WORLD_TOTAL_FIRST_TEAM_COUNT = WORLD_FIRST_TEAM_COUNT + WORLD_EXTRA_FIRST_TEAM_COUNT;
 
-export type WorldPlayerGroup = "First team" | "Academy" | "Free agent";
+export function getWorldFirstTeamPlayerId(offset: number) {
+  const index = offset < WORLD_FIRST_TEAM_COUNT ? offset : LEGACY_WORLD_PLAYER_COUNT + offset - WORLD_FIRST_TEAM_COUNT;
+  return "world-" + String(index + 1).padStart(5, "0");
+}
+
+export type WorldPlayerGroup = "First team" | "Reserve team" | "Academy" | "Free agent";
 export type WorldPlayerFilter = "All players" | WorldPlayerGroup;
 export type WorldMarketStatus = "Transfer listed" | "Loan listed" | "Expiring contract" | "Expired contract" | "Free agent" | "Available";
 
@@ -36,8 +47,23 @@ export type WorldPlayerListing = {
 };
 
 export type WorldPlayerDetail = WorldPlayerListing & Pick<Player, "retired" | "overall" | "potential" | "wage" | "value" | "contractYears" | "trainingFocus" | "squadLevel" | "morale" | "managerRapport" | "role"> & { dateOfBirth?: string; birthPlace?: string; clubHistory?: PlayerClubRecord[]; academyHistory?: AcademyRecord[]; careerStats?: PlayerStats; seasonStats?: PlayerStats; attributes?: PlayerAttributes };
-export type WorldPlayerCriteria = { position?: Position | "Any"; detailedPosition?: DetailedPosition; includeSecondaryPositions?: boolean; role?: TacticalRole; minAge?: number; maxAge?: number; country?: string | "All countries"; continent?: WorldContinent; region?: string; clubId?: string; clubNameQuery?: string; nameQuery?: string; leagueName?: string; marketStatus?: WorldMarketStatus | "Any status"; includePlayerIds?: ReadonlySet<string>; excludePlayerIds?: ReadonlySet<string> };
+export type WorldPlayerCriteria = { matches?: (player: WorldPlayerDetail) => boolean; sampleSeed?: number; regionalProgramme?: boolean; position?: Position | "Any"; detailedPosition?: DetailedPosition; competentPosition?: DetailedPosition; includeSecondaryPositions?: boolean; role?: TacticalRole; minAge?: number; maxAge?: number; country?: string | "All countries"; continent?: WorldContinent; region?: string; clubId?: string; clubNameQuery?: string; nameQuery?: string; leagueName?: string; marketStatus?: WorldMarketStatus | "Any status"; includePlayerIds?: ReadonlySet<string>; excludePlayerIds?: ReadonlySet<string>; initialKnowledge?: (player: WorldPlayerListing) => boolean; knownRatings?: ReadonlyMap<string, { currentAbility: number; potential: number }>; abilityRange?: { min: number; max: number }; potentialRange?: { min: number; max: number } };
+
+/** Some academy players attend the regional development network as well as their club. */
+export function isRegionalProgrammePlayer(id: string) {
+  const index = Number(id.slice(6)) - 1;
+  return id.startsWith("world-") && Number.isInteger(index) && index >= 0 && hash(index, 211) % 3 === 0;
+}
 export type WorldSearchPage = { players: WorldPlayerListing[]; hasMore: boolean; total: number };
+
+/** Browse the complete database without generating every record on each page. */
+export function browseWorldPlayers(page = 0, pageSize = 40): WorldSearchPage {
+  const start = Math.max(0, Math.floor(page)) * Math.max(1, Math.floor(pageSize));
+  const end = Math.min(WORLD_PLAYER_COUNT, start + Math.max(1, Math.floor(pageSize)));
+  const players: WorldPlayerListing[] = [];
+  for (let index = start; index < end; index++) players.push(toListing(worldPlayer(index)));
+  return { players, hasMore: end < WORLD_PLAYER_COUNT, total: WORLD_PLAYER_COUNT };
+}
 
 const COUNTRIES = WORLD_COUNTRIES.map((entry) => ({ ...entry, league: "", cities: [] as string[] }));
 export const WORLD_PLAYER_COUNTRIES = COUNTRIES.map((entry) => entry.country);
@@ -77,13 +103,16 @@ function pick<T>(items: readonly T[], index: number, salt: number): T {
 }
 
 function groupFor(index: number): WorldPlayerGroup {
+  if (index >= LEGACY_WORLD_PLAYER_COUNT) return "First team";
   if (index < WORLD_FIRST_TEAM_COUNT) return "First team";
   if (index < WORLD_FIRST_TEAM_COUNT + WORLD_ACADEMY_COUNT) return "Academy";
-  return "Free agent";
+  if (index < WORLD_FIRST_TEAM_COUNT + WORLD_ACADEMY_COUNT + WORLD_FREE_AGENT_COUNT) return "Free agent";
+  return "Reserve team";
 }
 
 function ageFor(index: number, group: WorldPlayerGroup) {
   const ageRoll = hash(index, 3);
+  if (group === "Reserve team") return 18 + ageRoll % 5;
   if (group === "Academy") return 5 + (ageRoll % 16);
   if (group === "Free agent") return ageRoll % 3 === 0 ? 5 + (hash(index, 5) % 16) : 21 + (hash(index, 7) % 19);
   return 18 + (ageRoll % 18);
@@ -96,7 +125,7 @@ function clubFor(index: number, group: WorldPlayerGroup) {
     const region = regions.length ? regions[hash(index, 11) % regions.length] : freeCountry.country;
     return { id: null, name: "Free agent", country: freeCountry.country, continent: freeCountry.continent, region, leagueName: "Free agency", reputation: 36, tier: 7 };
   }
-  const rosterIndex = group === "Academy" ? index - WORLD_FIRST_TEAM_COUNT : index;
+  const rosterIndex = index >= LEGACY_WORLD_PLAYER_COUNT ? index - LEGACY_WORLD_PLAYER_COUNT : group === "Academy" ? index - WORLD_FIRST_TEAM_COUNT : group === "Reserve team" ? index - WORLD_FIRST_TEAM_COUNT - WORLD_ACADEMY_COUNT - WORLD_FREE_AGENT_COUNT : index;
   const club = GLOBAL_CLUBS[rosterIndex % GLOBAL_CLUBS.length];
   const tier = club.country === "England"
     ? ENGLISH_TIER_BY_LEAGUE.get(club.leagueId) ?? 7
@@ -111,6 +140,10 @@ function firstTeamOverall(index: number, group: WorldPlayerGroup, reputation: nu
   const baseByTier = playerRatingBase(reputation, tier);
   const bell = ((hash(index, 41) % 100) + (hash(index, 43) % 100)) / 100 - 0.99;
   const rareElite = tier <= 2 && reputation >= 70 && hash(index, 79) % 2_500 === 0 ? 8 + hash(index, 83) % 5 : 0;
+  if (group === "Reserve team") {
+    const breakthrough = hash(index, 181) % 35 === 0;
+    return Math.max(30, Math.min(96, Math.round(baseByTier + bell * 5.5 - (breakthrough ? 2 : 13 + hash(index, 183) % 7))));
+  }
   return Math.max(34, Math.min(99, Math.round(baseByTier + bell * 5.5 + rareElite)));
 }
 
@@ -130,7 +163,7 @@ function positionProfile(index: number, natural: Position, overall: number): Par
 }
 
 function detailedPositionProfile(index: number, natural: Position, overall: number): Partial<Record<DetailedPosition, number>> {
-  if (natural === "GK") return { GK: 100 };
+  if (natural === "GK") return hash(index, 223) % 3 === 0 ? { GK: 100, SGK: 78 } : { GK: 100 };
   const roleBase: Record<Exclude<Position, "GK">, Partial<Record<Exclude<DetailedPosition, "GK">, number>>> = {
     DEF: { DC: 78, DL: 66, DR: 66, CDM: 50 },
     MID: { CDM: 67, CM: 78, CAM: 66, LW: 56, RW: 56 },
@@ -141,6 +174,22 @@ function detailedPositionProfile(index: number, natural: Position, overall: numb
     const variation = hash(index, 211 + ["DL", "DC", "DR", "CDM", "CM", "CAM", "LW", "RW", "ST"].indexOf(position)) % 17 - 8;
     profile[position] = Math.max(36, Math.min(96, Math.round(base + (overall - 55) * 0.18 + variation)));
   }
+  const variants: Partial<Record<DetailedPosition, DetailedPosition[]>> = { DC: ["WCB"], CAM: ["CAP"], LW: ["LF"], RW: ["RF"], ST: ["DST", "Po", "F9"] };
+  for (const [base, alternatives] of Object.entries(variants) as [DetailedPosition, DetailedPosition[]][]) {
+    if (profile[base] === undefined) continue;
+    alternatives.forEach((variant, offset) => {
+      const variation = hash(index, 227 + ["DC","CAM","LW","RW","ST"].indexOf(base) * 13 + offset) % 13 - 6;
+      profile[variant] = Math.max(35, Math.min(96, (profile[base] ?? overall) - 3 + variation - offset));
+    });
+  }
+  const choices: Record<Exclude<Position, "GK">, DetailedPosition[]> = {
+    DEF: ["DC", "DC", "DL", "DR", "WCB", "DL", "DR"],
+    MID: ["CM", "CDM", "CAM", "CAP", "CM", "LW", "RW"],
+    FWD: ["ST", "ST", "LW", "RW", "DST", "Po", "F9", "LF", "RF"],
+  };
+  const preferred = choices[natural][hash(index, 239) % choices[natural].length];
+  for (const key of Object.keys(profile) as DetailedPosition[]) profile[key] = Math.min(87, profile[key] ?? 50);
+  profile[preferred] = 100;
   return profile;
 }
 
@@ -161,16 +210,16 @@ function worldPlayer(index: number): WorldPlayerDetail {
   const name = getWorldPlayerName(index, nationality);
   const agePotentialBonus = Math.max(0, Math.min(20, 26 - age));
   const overall = firstTeamOverall(index, group, club.reputation, club.tier);
-  const potential = Math.max(overall, Math.min(94, overall + agePotentialBonus + (hash(index, 43) % 18)));
-  const value = group === "Academy" ? Math.max(10_000, overall * 2_000) : calculatePlayerMarketValue(overall, potential, age);
+  const prospectUpside = (group === "Academy" || group === "Reserve team") && hash(index, 193) % 12 === 0 ? 12 : 0;
+  const potential = Math.max(overall, Math.min(94, overall + agePotentialBonus + (hash(index, 43) % 18) + prospectUpside));
+  const value = calculatePlayerMarketValue(overall, potential, age, club.country);
   const wage = age < 16 ? 0 : Math.round((overall * (age < 18 ? 6 : 42) + (age > 30 ? 450 : 0)) / 100) * 100;
   const position = POSITIONS[hash(index, 47) % POSITIONS.length];
   const positionProficiency = positionProfile(index, position, overall);
   const detailedPositionProficiency = detailedPositionProfile(index, position, overall);
   const role = pick(ROLES_BY_POSITION[position], index, 71);
-  const contractYears = age < 16 ? 0 : hash(index, 53) % 5;
-  const marketStatus: WorldMarketStatus = age < 16 ? "Available" : group === "Free agent" ? "Free agent"
-    : contractYears === 0 ? "Expired contract"
+  const contractYears = age < 16 || group === "Free agent" ? 0 : 1 + hash(index, 53) % 5;
+  const marketStatus: WorldMarketStatus = age < 16 ? "Available" : group === "Free agent" ? (hash(index, 53) % 3 === 0 ? "Expired contract" : "Free agent")
       : contractYears === 1 ? "Expiring contract"
         : hash(index, 173) % 37 === 0 ? "Transfer listed"
           : hash(index, 179) % 53 === 0 ? "Loan listed" : "Available";
@@ -198,7 +247,7 @@ function worldPlayer(index: number): WorldPlayerDetail {
     value,
     contractYears,
     trainingFocus: age < 18 ? "Fundamentals" : "Balanced",
-    squadLevel: levelForAge(age),
+    squadLevel: group === "Reserve team" ? "Reserves" : group === "First team" ? "First team" : levelForAge(age),
     morale: 55 + (hash(index, 59) % 36),
     managerRapport: 55,
     role,
@@ -231,11 +280,12 @@ export function getWorldPlayerDetails(playerId: string): WorldPlayerDetail | nul
   const assists = Math.round(appearances * (player.position === "FWD" ? 0.13 : player.position === "MID" ? 0.15 : player.position === "DEF" ? 0.045 : 0));
   const stats: PlayerStats = { appearances, goals, assists, cleanSheets: player.position === "GK" || player.position === "DEF" ? Math.round(appearances * 0.28) : 0, minutes: appearances * 73 };
   const pathway = ([{ age: 5, squadLevel: "Foundation" }, { age: 9, squadLevel: "Academy" }, { age: 12, squadLevel: "U16" }, { age: 16, squadLevel: "U18" }, { age: 18, squadLevel: "Reserves" }, { age: 21, squadLevel: "First team" }] as { age: number; squadLevel: SquadLevel }[]).filter((stage) => stage.age <= player.age);
-  const academyHistory: AcademyRecord[] = pathway.map((stage) => ({ season: Math.max(1, 2026 - player.age + stage.age - 2005), age: stage.age, squadLevel: stage.squadLevel, academyLevel: stage.age <= 11 ? 1 : 2 }));
+  const academyHistory: AcademyRecord[] = pathway.map((stage) => ({ season: Math.max(1, 2026 - player.age + stage.age - 2005), age: stage.age, squadLevel: stage.squadLevel, academyLevel: stage.age <= 11 ? 1 : 2, ...(player.group === "Academy" && player.clubId ? { clubId: player.clubId } : {}) }));
   const formerClubRegion = pick(COUNTRIES, index, 73);
   const formerCountryClubs = CLUBS_BY_COUNTRY.get(formerClubRegion.country) ?? [];
-  const formerClubName = formerCountryClubs.length ? formerCountryClubs[index % formerCountryClubs.length].name : "Unattached";
-  const records: PlayerClubRecord[] = player.clubId ? [{ clubId: player.clubId, clubName: player.clubName, country: player.country, fromSeason: Math.max(1, 2026 - Math.max(1, player.age - 18) - 2025), toSeason: null, squadLevel: player.squadLevel ?? "First team", ...stats }] : [{ clubId: null, clubName: formerClubName, country: player.country, fromSeason: Math.max(1, 2026 - Math.max(1, player.age - 18) - 2025), toSeason: 2026, squadLevel: "First team", ...stats }];
+  const formerClub = formerCountryClubs.length ? formerCountryClubs[index % formerCountryClubs.length] : null;
+  const formerClubName = formerClub?.name ?? "Unattached";
+  const records: PlayerClubRecord[] = player.clubId ? [{ clubId: player.clubId, clubName: player.clubName, country: player.country, fromSeason: Math.max(1, 2026 - Math.max(1, player.age - 18) - 2025), toSeason: null, squadLevel: player.squadLevel ?? "First team", ...stats }] : [{ clubId: formerClub?.short ?? null, clubName: formerClubName, country: player.country, fromSeason: Math.max(1, 2026 - Math.max(1, player.age - 18) - 2025), toSeason: 2026, squadLevel: "First team", ...stats }];
   return {
     ...player,
     dateOfBirth: `${String(2026 - player.age).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`,
@@ -244,7 +294,7 @@ export function getWorldPlayerDetails(playerId: string): WorldPlayerDetail | nul
     academyHistory,
     careerStats: stats,
     seasonStats: { appearances: Math.min(31, appearances), goals: Math.round(goals / 5), assists: Math.round(assists / 5), cleanSheets: Math.min(12, Math.round(stats.cleanSheets / 5)), minutes: Math.min(2_790, appearances * 73) },
-    attributes: { pace: rating(player.position === "FWD" ? 5 : 0, 83), shooting: rating(attackBias, 89), passing: rating(player.position === "MID" ? 8 : 0, 97), dribbling: rating(player.position === "FWD" ? 6 : player.position === "MID" ? 4 : -4, 101), defending: rating(defendBias, 103), physical: rating(player.position === "DEF" ? 5 : 0, 107), vision: rating(player.position === "MID" ? 9 : 0, 109), crossing: rating(player.position === "MID" || player.position === "DEF" ? 4 : -3, 113), finishing: rating(attackBias + 2, 127), tackling: rating(defendBias + 2, 131), strength: rating(player.position === "DEF" ? 8 : 2, 137), stamina: rating(player.position === "MID" ? 6 : 1, 139), reactions: rating(keeperBias + (player.position === "FWD" ? 2 : 0), 149), handling: rating(keeperBias + 3, 151), positioning: rating(player.position === "GK" ? 19 : player.position === "DEF" ? 7 : player.position === "FWD" ? 5 : 0, 157), composure: rating(player.position === "MID" ? 4 : 1, 163) },
+    attributes: { pace: rating(player.position === "FWD" ? 5 : 0, 83), shooting: rating(attackBias, 89), passing: rating(player.position === "MID" ? 8 : 0, 97), dribbling: rating(player.position === "FWD" ? 6 : player.position === "MID" ? 4 : -4, 101), defending: rating(defendBias, 103), physical: rating(player.position === "DEF" ? 5 : 0, 107), vision: rating(player.position === "MID" ? 9 : 0, 109), crossing: rating(player.position === "MID" || player.position === "DEF" ? 4 : -3, 113), finishing: rating(attackBias + 2, 127), tackling: rating(defendBias + 2, 131), strength: rating(player.position === "DEF" ? 8 : 2, 137), stamina: rating(player.position === "MID" ? 6 : 1, 139), reactions: player.position === "GK" ? Math.min(95, rating(2, 149)) : rating(keeperBias + (player.position === "FWD" ? 2 : 0), 149), handling: player.position === "GK" ? Math.min(95, rating(1, 151)) : rating(keeperBias + 3, 151), ...(player.position === "GK" ? { kicking: Math.min(95, rating(-2, 167)), jumping: Math.min(95, rating(-1, 173)), commandOfArea: Math.min(95, rating(-3, 179)), shotStopping: Math.min(95, rating(1, 181)), reflexes: Math.min(95, rating(2, 191)), communication: Math.min(95, rating(-2, 193)) } : {}), positioning: rating(player.position === "GK" ? 0 : player.position === "DEF" ? 7 : player.position === "FWD" ? 5 : 0, 157), composure: rating(player.position === "MID" ? 4 : 1, 163) },
   };
 }
 
@@ -254,14 +304,15 @@ export function getWorldPlayerListing(playerId: string): WorldPlayerListing | nu
 }
 
 export function getWorldPlayerCounts() {
-  return { firstTeam: WORLD_FIRST_TEAM_COUNT, academy: WORLD_ACADEMY_COUNT, freeAgents: WORLD_FREE_AGENT_COUNT, total: WORLD_PLAYER_COUNT };
+  return { firstTeam: WORLD_FIRST_TEAM_COUNT + WORLD_EXTRA_FIRST_TEAM_COUNT, reserves: WORLD_RESERVE_COUNT, academy: WORLD_ACADEMY_COUNT, freeAgents: WORLD_FREE_AGENT_COUNT, total: WORLD_PLAYER_COUNT };
 }
 
 export function getWorldSquadDepth() {
   const clubCount = ENGLISH_CLUB_SEEDS.length + WORLD_CLUB_COUNT;
   return {
     clubs: clubCount,
-    firstTeamMinimum: Math.floor(WORLD_FIRST_TEAM_COUNT / clubCount),
+    firstTeamMinimum: Math.floor(WORLD_FIRST_TEAM_COUNT / clubCount) + 4,
+    reserveMinimum: Math.floor(WORLD_RESERVE_COUNT / clubCount),
     academyMinimum: Math.floor(WORLD_ACADEMY_COUNT / clubCount),
   };
 }
@@ -270,8 +321,9 @@ export function getWorldSquadDepth() {
 export function listWorldPlayersForClub(clubId: string, group: WorldPlayerGroup, query = "", page = 0, pageSize = 24, excludePlayerIds: ReadonlySet<string> = new Set()): WorldSearchPage {
   const clubIndex = GLOBAL_CLUBS.findIndex((club) => club.short === clubId);
   if (clubIndex < 0 || group === "Free agent") return { players: [], hasMore: false, total: 0 };
-  const start = group === "Academy" ? WORLD_FIRST_TEAM_COUNT + clubIndex : clubIndex;
-  const end = group === "Academy" ? WORLD_FIRST_TEAM_COUNT + WORLD_ACADEMY_COUNT : WORLD_FIRST_TEAM_COUNT;
+  const reserveStart = WORLD_FIRST_TEAM_COUNT + WORLD_ACADEMY_COUNT + WORLD_FREE_AGENT_COUNT;
+  const start = group === "Academy" ? WORLD_FIRST_TEAM_COUNT + clubIndex : group === "Reserve team" ? reserveStart + clubIndex : clubIndex;
+  const end = group === "Academy" ? WORLD_FIRST_TEAM_COUNT + WORLD_ACADEMY_COUNT : group === "Reserve team" ? LEGACY_WORLD_PLAYER_COUNT : WORLD_FIRST_TEAM_COUNT;
   const cleanQuery = query.trim().toLocaleLowerCase();
   const offset = Math.max(0, page) * pageSize;
   const players: WorldPlayerListing[] = [];
@@ -283,6 +335,14 @@ export function listWorldPlayersForClub(clubId: string, group: WorldPlayerGroup,
     if (matched >= offset && players.length < pageSize) players.push(toListing(player));
     matched += 1;
   }
+  if (group === "First team") {
+    for (let index = LEGACY_WORLD_PLAYER_COUNT + clubIndex; index < WORLD_PLAYER_COUNT; index += GLOBAL_CLUBS.length) {
+      const player = worldPlayer(index);
+      if (excludePlayerIds.has(player.id) || (cleanQuery && !`${player.name} ${player.position} ${player.nationality} ${player.clubName}`.toLocaleLowerCase().includes(cleanQuery))) continue;
+      if (matched >= offset && players.length < pageSize) players.push(toListing(player));
+      matched++;
+    }
+  }
   return { players, hasMore: offset + players.length < matched, total: matched };
 }
 
@@ -293,16 +353,32 @@ export function searchWorldDatabase(query: string, group: WorldPlayerFilter, pag
   const offset = Math.max(0, page) * pageSize;
   const players: WorldPlayerListing[] = [];
   let matched = 0;
+  let sampleState = (criteria.sampleSeed ?? 0) >>> 0;
+  const sample = criteria.sampleSeed !== undefined && page === 0;
   for (let index = 0; index < WORLD_PLAYER_COUNT; index += 1) {
     const playerGroup = groupFor(index);
     if (group !== "All players" && playerGroup !== group) continue;
+    if (criteria.regionalProgramme && (playerGroup !== "Academy" || !isRegionalProgrammePlayer(`world-${String(index + 1).padStart(5, "0")}`))) continue;
     const player = worldPlayer(index);
+    if (criteria.abilityRange || criteria.potentialRange) {
+      const report = criteria.knownRatings?.get(player.id);
+      if (!report && !criteria.initialKnowledge?.(player)) continue;
+      const ability = report?.currentAbility ?? player.overall;
+      const potential = report?.potential ?? player.potential;
+      if (criteria.abilityRange && !(ability >= criteria.abilityRange.min && ability < criteria.abilityRange.max)) continue;
+      if (criteria.potentialRange && !(potential >= criteria.potentialRange.min && potential < criteria.potentialRange.max)) continue;
+    }
     if (cleanNameQuery && !player.name.toLocaleLowerCase().includes(cleanNameQuery)) continue;
     if (cleanClubNameQuery && !player.clubName.toLocaleLowerCase().includes(cleanClubNameQuery)) continue;
     if (criteria.excludePlayerIds?.has(player.id)) continue;
     if (criteria.includePlayerIds && !criteria.includePlayerIds.has(player.id)) continue;
     if (criteria.position && criteria.position !== "Any" && player.position !== criteria.position
       && (!criteria.includeSecondaryPositions || (player.positionProficiency?.[criteria.position] ?? 0) < 56)) continue;
+    if (criteria.competentPosition) {
+      const fit = player.detailedPositionProficiency ?? {};
+      const primary = (Object.entries(fit).sort((a, b) => b[1] - a[1])[0] ?? [])[0];
+      if (primary === criteria.competentPosition || (fit[criteria.competentPosition] ?? 0) < 58) continue;
+    }
     if (criteria.detailedPosition) {
       const fit = player.detailedPositionProficiency ?? {};
       const primaryPosition = Object.entries(fit).sort((first, second) => Number(second[1]) - Number(first[1]))[0]?.[0];
@@ -317,9 +393,18 @@ export function searchWorldDatabase(query: string, group: WorldPlayerFilter, pag
     if (criteria.region && player.region !== criteria.region) continue;
     if (criteria.clubId && player.clubId !== criteria.clubId) continue;
     if (criteria.leagueName && player.leagueName !== criteria.leagueName) continue;
+    if (criteria.matches && !criteria.matches(player)) continue;
     if (criteria.marketStatus && criteria.marketStatus !== "Any status" && player.marketStatus !== criteria.marketStatus) continue;
     if (cleanQuery && !`${player.name} ${player.position} ${player.nationality} ${player.clubName} ${player.country} ${player.region}`.toLocaleLowerCase().includes(cleanQuery)) continue;
-    if (matched >= offset && players.length < pageSize) players.push(toListing(player));
+    if (sample) {
+      if (players.length < pageSize) players.push(toListing(player));
+      else {
+        // Reservoir sampling gives every matching player a chance of observation.
+        sampleState = (Math.imul(sampleState, 1664525) + 1013904223) >>> 0;
+        const slot = Math.floor(sampleState / 4294967296 * (matched + 1));
+        if (slot < pageSize) players[slot] = toListing(player);
+      }
+    } else if (matched >= offset && players.length < pageSize) players.push(toListing(player));
     matched += 1;
   }
   const hasMore = offset + players.length < matched;
@@ -328,7 +413,8 @@ export function searchWorldDatabase(query: string, group: WorldPlayerFilter, pag
 
 export function worldGroupCount(group: WorldPlayerFilter) {
   if (group === "All players") return WORLD_PLAYER_COUNT;
-  if (group === "First team") return WORLD_FIRST_TEAM_COUNT;
+  if (group === "First team") return WORLD_FIRST_TEAM_COUNT + WORLD_EXTRA_FIRST_TEAM_COUNT;
   if (group === "Academy") return WORLD_ACADEMY_COUNT;
+  if (group === "Reserve team") return WORLD_RESERVE_COUNT;
   return WORLD_FREE_AGENT_COUNT;
 }

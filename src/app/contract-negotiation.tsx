@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Check, Clock3, Handshake, X } from "lucide-react";
-import { canOpenContractTalks, formatMoney, getClub, getContractDemand, negotiatePlayerContract } from "@/lib/game";
+import { canOpenContractTalks, formatMoney, getClub, getContractDemand, getPlayerRepresentative, negotiatePlayerContract } from "@/lib/game";
 import type { Career, ContractSquadRole, Player } from "@/lib/game";
 
 type Props = { career: Career; player: Player; setCareer: (career: Career) => void; onClose: () => void; onAccepted: (message: string) => void };
@@ -13,6 +13,7 @@ export default function ContractNegotiation({ career, player, setCareer, onClose
   const dialogRef = useRef<HTMLElement>(null);
   const demand = getContractDemand(career, player.id);
   const club = getClub(career);
+  const representative = getPlayerRepresentative(career, player.id);
   const [weeklyWage, setWeeklyWage] = useState(() => String(demand?.weeklyWage ?? player.wage));
   const [years, setYears] = useState(() => String(demand?.years ?? 3));
   const [squadRole, setSquadRole] = useState<ContractSquadRole>(demand?.squadRole ?? "Rotation");
@@ -104,6 +105,7 @@ export default function ContractNegotiation({ career, player, setCareer, onClose
     <section ref={dialogRef} className="contract-modal" role="dialog" aria-modal="true" aria-labelledby="contract-modal-title" aria-describedby="contract-demand-copy" tabIndex={-1}>
       <header className="contract-modal-heading"><span className="contract-modal-icon"><Handshake size={19} /></span><div><p className="eyebrow">PLAYER REPRESENTATIVE MEETING</p><h2 id="contract-modal-title">Contract offer · {player.name}</h2><span>{player.overall} OVR · {player.age} years old · current deal {player.contractYears} year{player.contractYears === 1 ? "" : "s"} remaining</span></div><button type="button" className="contract-modal-close" onClick={onClose} aria-label="Close contract meeting"><X size={18} /></button></header>
       {demand && <div className="contract-demand-card"><div><small>PLAYER REQUEST</small><strong>{formatMoney(demand.weeklyWage, true)}<i>/week</i></strong></div><div><small>TERM</small><strong>{demand.years} years</strong></div><div><small>SQUAD ROLE</small><strong>{demand.squadRole}</strong></div><div><small>SIGNING + AGENT</small><strong>{formatMoney(demand.signingBonus + demand.agentFee!, true)}</strong></div><p id="contract-demand-copy">{demand.reason} The representative also expects performance bonuses and a loyalty payment if the deal runs into another season.</p></div>}
+      <p className="contract-budget-note">Representative · {representative.name} · {representative.personality} · relationship {representative.relationship.trust}/100</p>
       <form className="contract-offer-form" onSubmit={submit}>
         <label>Weekly wage <span className="contract-input-wrap"><b>{formatMoney(0).replace(/[\d.,\s]/g, "")}</b><input type="number" min="100" step="100" required value={weeklyWage} onChange={(event) => setWeeklyWage(event.target.value)} aria-label="Offered weekly wage" /></span></label>
         <label>Contract length<select value={years} onChange={(event) => setYears(event.target.value)} aria-label="Contract length"><option value="1">1 year</option><option value="2">2 years</option><option value="3">3 years</option><option value="4">4 years</option><option value="5">5 years</option></select></label>

@@ -1,0 +1,27 @@
+{
+  "seasons": 100,
+  "countries": 199,
+  "matches": 7996900,
+  "milestones": {
+    "10": {
+      "countries": 199,
+      "matches": 79969
+    },
+    "25": {
+      "countries": 199,
+      "matches": 79969
+    },
+    "50": {
+      "countries": 199,
+      "matches": 79969
+    },
+    "100": {
+      "countries": 199,
+      "matches": 79969
+    }
+  },
+  "skipped": [
+    "England"
+  ],
+  "failures": []
+}

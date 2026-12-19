@@ -1,0 +1,666 @@
+{
+  "complete": true,
+  "completed": 100,
+  "required": 100,
+  "recordedFailures": 0,
+  "overall": {
+    "careers": 100,
+    "played": 4480,
+    "wins": 2294,
+    "draws": 1039,
+    "losses": 1147,
+    "points": 7921,
+    "promoted": 57,
+    "relegated": 1,
+    "dismissed": 11,
+    "fixtures": 369200,
+    "winDrawLossPercent": [
+      51.21,
+      23.19,
+      25.6
+    ],
+    "pointsPerMatch": 1.77
+  },
+  "samplesWithFixtureDistributions": 100,
+  "fixtureDistributions": {
+    "premier": {
+      "matches": 38000,
+      "homeWins": 16100,
+      "draws": 9069,
+      "awayWins": 12831,
+      "homeGoals": 59730,
+      "awayGoals": 51967,
+      "byStyle": {
+        "High press": {
+          "matches": 22695,
+          "wins": 9954,
+          "draws": 5334,
+          "losses": 7407,
+          "goalsFor": 36488,
+          "goalsAgainst": 30439
+        },
+        "Possession": {
+          "matches": 26478,
+          "wins": 9181,
+          "draws": 6298,
+          "losses": 10999,
+          "goalsFor": 36822,
+          "goalsAgainst": 40931
+        },
+        "Counter attack": {
+          "matches": 26827,
+          "wins": 9796,
+          "draws": 6506,
+          "losses": 10525,
+          "goalsFor": 38387,
+          "goalsAgainst": 40327
+        }
+      },
+      "byReputationGap": {
+        "1–5": {
+          "matches": 18600,
+          "favouriteWins": 7671,
+          "draws": 4425,
+          "underdogWins": 6504
+        },
+        "6–12": {
+          "matches": 11400,
+          "favouriteWins": 5009,
+          "draws": 2689,
+          "underdogWins": 3702
+        },
+        "13+": {
+          "matches": 6200,
+          "favouriteWins": 2795,
+          "draws": 1522,
+          "underdogWins": 1883
+        },
+        "Equal": {
+          "matches": 1800,
+          "favouriteWins": 0,
+          "draws": 433,
+          "underdogWins": 0
+        }
+      }
+    },
+    "championship": {
+      "matches": 55200,
+      "homeWins": 22826,
+      "draws": 13477,
+      "awayWins": 18897,
+      "homeGoals": 84431,
+      "awayGoals": 75419,
+      "byStyle": {
+        "Counter attack": {
+          "matches": 37213,
+          "wins": 13636,
+          "draws": 9146,
+          "losses": 14431,
+          "goalsFor": 52941,
+          "goalsAgainst": 54676
+        },
+        "High press": {
+          "matches": 40399,
+          "wins": 16443,
+          "draws": 9887,
+          "losses": 14069,
+          "goalsFor": 61153,
+          "goalsAgainst": 55844
+        },
+        "Possession": {
+          "matches": 32788,
+          "wins": 11644,
+          "draws": 7921,
+          "losses": 13223,
+          "goalsFor": 45756,
+          "goalsAgainst": 49330
+        }
+      },
+      "byReputationGap": {
+        "6–12": {
+          "matches": 8400,
+          "favouriteWins": 3922,
+          "draws": 2042,
+          "underdogWins": 2436
+        },
+        "1–5": {
+          "matches": 42600,
+          "favouriteWins": 17510,
+          "draws": 10451,
+          "underdogWins": 14639
+        },
+        "Equal": {
+          "matches": 4200,
+          "favouriteWins": 0,
+          "draws": 984,
+          "underdogWins": 0
+        }
+      }
+    },
+    "league-one": {
+      "matches": 55200,
+      "homeWins": 22548,
+      "draws": 13505,
+      "awayWins": 19147,
+      "homeGoals": 82948,
+      "awayGoals": 75045,
+      "byStyle": {
+        "Counter attack": {
+          "matches": 40883,
+          "wins": 15209,
+          "draws": 9923,
+          "losses": 15751,
+          "goalsFor": 57879,
+          "goalsAgainst": 59231
+        },
+        "High press": {
+          "matches": 39229,
+          "wins": 15001,
+          "draws": 9708,
+          "losses": 14520,
+          "goalsFor": 56540,
+          "goalsAgainst": 55635
+        },
+        "Possession": {
+          "matches": 30288,
+          "wins": 11485,
+          "draws": 7379,
+          "losses": 11424,
+          "goalsFor": 43574,
+          "goalsAgainst": 43127
+        }
+      },
+      "byReputationGap": {
+        "13+": {
+          "matches": 400,
+          "favouriteWins": 234,
+          "draws": 85,
+          "underdogWins": 81
+        },
+        "6–12": {
+          "matches": 16000,
+          "favouriteWins": 6595,
+          "draws": 3897,
+          "underdogWins": 5508
+        },
+        "1–5": {
+          "matches": 35800,
+          "favouriteWins": 13967,
+          "draws": 8836,
+          "underdogWins": 12997
+        },
+        "Equal": {
+          "matches": 3000,
+          "favouriteWins": 0,
+          "draws": 687,
+          "underdogWins": 0
+        }
+      }
+    },
+    "league-two": {
+      "matches": 55200,
+      "homeWins": 22988,
+      "draws": 13444,
+      "awayWins": 18768,
+      "homeGoals": 83428,
+      "awayGoals": 73800,
+      "byStyle": {
+        "High press": {
+          "matches": 34421,
+          "wins": 15614,
+          "draws": 8371,
+          "losses": 10436,
+          "goalsFor": 55018,
+          "goalsAgainst": 42986
+        },
+        "Counter attack": {
+          "matches": 34499,
+          "wins": 10951,
+          "draws": 8378,
+          "losses": 15170,
+          "goalsFor": 44291,
+          "goalsAgainst": 53905
+        },
+        "Possession": {
+          "matches": 41480,
+          "wins": 15191,
+          "draws": 10139,
+          "losses": 16150,
+          "goalsFor": 57919,
+          "goalsAgainst": 60337
+        }
+      },
+      "byReputationGap": {
+        "13+": {
+          "matches": 8800,
+          "favouriteWins": 5119,
+          "draws": 1904,
+          "underdogWins": 1777
+        },
+        "6–12": {
+          "matches": 6600,
+          "favouriteWins": 2540,
+          "draws": 1679,
+          "underdogWins": 2381
+        },
+        "1–5": {
+          "matches": 35800,
+          "favouriteWins": 13807,
+          "draws": 8870,
+          "underdogWins": 13123
+        },
+        "Equal": {
+          "matches": 4000,
+          "favouriteWins": 0,
+          "draws": 991,
+          "underdogWins": 0
+        }
+      }
+    },
+    "national": {
+      "matches": 55200,
+      "homeWins": 22984,
+      "draws": 13258,
+      "awayWins": 18958,
+      "homeGoals": 82657,
+      "awayGoals": 73644,
+      "byStyle": {
+        "Possession": {
+          "matches": 35686,
+          "wins": 12941,
+          "draws": 8402,
+          "losses": 14343,
+          "goalsFor": 48966,
+          "goalsAgainst": 52115
+        },
+        "High press": {
+          "matches": 32309,
+          "wins": 13168,
+          "draws": 7798,
+          "losses": 11343,
+          "goalsFor": 47743,
+          "goalsAgainst": 43520
+        },
+        "Counter attack": {
+          "matches": 42405,
+          "wins": 15833,
+          "draws": 10316,
+          "losses": 16256,
+          "goalsFor": 59592,
+          "goalsAgainst": 60666
+        }
+      },
+      "byReputationGap": {
+        "13+": {
+          "matches": 4600,
+          "favouriteWins": 2228,
+          "draws": 1103,
+          "underdogWins": 1269
+        },
+        "6–12": {
+          "matches": 7800,
+          "favouriteWins": 3323,
+          "draws": 1919,
+          "underdogWins": 2558
+        },
+        "1–5": {
+          "matches": 39200,
+          "favouriteWins": 15418,
+          "draws": 9353,
+          "underdogWins": 14429
+        },
+        "Equal": {
+          "matches": 3600,
+          "favouriteWins": 0,
+          "draws": 883,
+          "underdogWins": 0
+        }
+      }
+    },
+    "national-north": {
+      "matches": 55200,
+      "homeWins": 22639,
+      "draws": 13673,
+      "awayWins": 18888,
+      "homeGoals": 81862,
+      "awayGoals": 73734,
+      "byStyle": {
+        "High press": {
+          "matches": 45888,
+          "wins": 18582,
+          "draws": 11286,
+          "losses": 16020,
+          "goalsFor": 67688,
+          "goalsAgainst": 61754
+        },
+        "Possession": {
+          "matches": 38644,
+          "wins": 13639,
+          "draws": 9583,
+          "losses": 15422,
+          "goalsFor": 52525,
+          "goalsAgainst": 56633
+        },
+        "Counter attack": {
+          "matches": 25868,
+          "wins": 9306,
+          "draws": 6477,
+          "losses": 10085,
+          "goalsFor": 35383,
+          "goalsAgainst": 37209
+        }
+      },
+      "byReputationGap": {
+        "6–12": {
+          "matches": 14200,
+          "favouriteWins": 5938,
+          "draws": 3491,
+          "underdogWins": 4771
+        },
+        "1–5": {
+          "matches": 38200,
+          "favouriteWins": 14682,
+          "draws": 9485,
+          "underdogWins": 14033
+        },
+        "Equal": {
+          "matches": 2800,
+          "favouriteWins": 0,
+          "draws": 697,
+          "underdogWins": 0
+        }
+      }
+    },
+    "national-south": {
+      "matches": 55200,
+      "homeWins": 22797,
+      "draws": 13751,
+      "awayWins": 18652,
+      "homeGoals": 82963,
+      "awayGoals": 73443,
+      "byStyle": {
+        "Counter attack": {
+          "matches": 32603,
+          "wins": 11960,
+          "draws": 8034,
+          "losses": 12609,
+          "goalsFor": 45134,
+          "goalsAgainst": 46926
+        },
+        "Possession": {
+          "matches": 31374,
+          "wins": 11785,
+          "draws": 7771,
+          "losses": 11818,
+          "goalsFor": 44911,
+          "goalsAgainst": 44487
+        },
+        "High press": {
+          "matches": 46423,
+          "wins": 17704,
+          "draws": 11697,
+          "losses": 17022,
+          "goalsFor": 66361,
+          "goalsAgainst": 64993
+        }
+      },
+      "byReputationGap": {
+        "13+": {
+          "matches": 4600,
+          "favouriteWins": 1863,
+          "draws": 1123,
+          "underdogWins": 1614
+        },
+        "6–12": {
+          "matches": 11600,
+          "favouriteWins": 4389,
+          "draws": 2871,
+          "underdogWins": 4340
+        },
+        "1–5": {
+          "matches": 35800,
+          "favouriteWins": 13313,
+          "draws": 8943,
+          "underdogWins": 13544
+        },
+        "Equal": {
+          "matches": 3200,
+          "favouriteWins": 0,
+          "draws": 814,
+          "underdogWins": 0
+        }
+      }
+    }
+  },
+  "byLeague": {
+    "championship": {
+      "careers": 15,
+      "played": 690,
+      "wins": 335,
+      "draws": 171,
+      "losses": 184,
+      "points": 1176,
+      "promoted": 8,
+      "relegated": 0,
+      "dismissed": 2,
+      "fixtures": 55380,
+      "winDrawLossPercent": [
+        48.55,
+        24.78,
+        26.67
+      ],
+      "pointsPerMatch": 1.7
+    },
+    "league-one": {
+      "careers": 14,
+      "played": 644,
+      "wins": 357,
+      "draws": 149,
+      "losses": 138,
+      "points": 1220,
+      "promoted": 13,
+      "relegated": 0,
+      "dismissed": 1,
+      "fixtures": 51688,
+      "winDrawLossPercent": [
+        55.43,
+        23.14,
+        21.43
+      ],
+      "pointsPerMatch": 1.89
+    },
+    "league-two": {
+      "careers": 14,
+      "played": 644,
+      "wins": 468,
+      "draws": 114,
+      "losses": 62,
+      "points": 1518,
+      "promoted": 14,
+      "relegated": 0,
+      "dismissed": 0,
+      "fixtures": 51688,
+      "winDrawLossPercent": [
+        72.67,
+        17.7,
+        9.63
+      ],
+      "pointsPerMatch": 2.36
+    },
+    "national": {
+      "careers": 14,
+      "played": 644,
+      "wins": 308,
+      "draws": 166,
+      "losses": 170,
+      "points": 1090,
+      "promoted": 7,
+      "relegated": 0,
+      "dismissed": 1,
+      "fixtures": 51688,
+      "winDrawLossPercent": [
+        47.83,
+        25.78,
+        26.4
+      ],
+      "pointsPerMatch": 1.69
+    },
+    "national-north": {
+      "careers": 14,
+      "played": 644,
+      "wins": 299,
+      "draws": 149,
+      "losses": 196,
+      "points": 1046,
+      "promoted": 7,
+      "relegated": 1,
+      "dismissed": 2,
+      "fixtures": 51688,
+      "winDrawLossPercent": [
+        46.43,
+        23.14,
+        30.43
+      ],
+      "pointsPerMatch": 1.62
+    },
+    "national-south": {
+      "careers": 14,
+      "played": 644,
+      "wins": 290,
+      "draws": 158,
+      "losses": 196,
+      "points": 1028,
+      "promoted": 8,
+      "relegated": 0,
+      "dismissed": 1,
+      "fixtures": 51688,
+      "winDrawLossPercent": [
+        45.03,
+        24.53,
+        30.43
+      ],
+      "pointsPerMatch": 1.6
+    },
+    "premier": {
+      "careers": 15,
+      "played": 570,
+      "wins": 237,
+      "draws": 132,
+      "losses": 201,
+      "points": 843,
+      "promoted": 0,
+      "relegated": 0,
+      "dismissed": 4,
+      "fixtures": 55380,
+      "winDrawLossPercent": [
+        41.58,
+        23.16,
+        35.26
+      ],
+      "pointsPerMatch": 1.48
+    }
+  },
+  "seeds": [
+    11000000,
+    11000100,
+    11000200,
+    11000300,
+    11000400,
+    11000500,
+    11000600,
+    11000700,
+    11000800,
+    11000900,
+    11001000,
+    11001100,
+    11001200,
+    11001300,
+    11001400,
+    11001500,
+    11001600,
+    11001700,
+    11001800,
+    11001900,
+    11002000,
+    11002100,
+    11002200,
+    11002300,
+    11002400,
+    11002500,
+    11002600,
+    11002700,
+    11002800,
+    11002900,
+    11003000,
+    11003100,
+    11003200,
+    11003300,
+    11003400,
+    11003500,
+    11003600,
+    11003700,
+    11003800,
+    11003900,
+    11004000,
+    11004100,
+    11004200,
+    11004300,
+    11004400,
+    11004500,
+    11004600,
+    11004700,
+    11004800,
+    11004900,
+    11005000,
+    11005100,
+    11005200,
+    11005300,
+    11005400,
+    11005500,
+    11005600,
+    11005700,
+    11005800,
+    11005900,
+    11006000,
+    11006100,
+    11006200,
+    11006300,
+    11006400,
+    11006500,
+    11006600,
+    11006700,
+    11006800,
+    11006900,
+    11007000,
+    11007100,
+    11007200,
+    11007300,
+    11007400,
+    11007500,
+    11007600,
+    11007700,
+    11007800,
+    11007900,
+    11008000,
+    11008100,
+    11008200,
+    11008300,
+    11008400,
+    11008500,
+    11008600,
+    11008700,
+    11008800,
+    11008900,
+    11009000,
+    11009100,
+    11009200,
+    11009300,
+    11009400,
+    11009500,
+    11009600,
+    11009700,
+    11009800,
+    11009900
+  ],
+  "note": "Managed club season results include AI control after dismissal. These are descriptive samples, not independent match observations."
+}

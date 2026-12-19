@@ -1,0 +1,53 @@
+"use client";
+import { useMemo, useState } from "react";
+import { getManagerJobVacancies, applyForManagerJob, getWorldwideManagerPressure, getManagerJobFit, selectJobApplication } from "@/lib/game";
+import type { Career } from "@/lib/game";
+
+export default function WorldwideJobs({ career, setCareer }: { career: Career; setCareer: (career: Career) => void }) {
+  const [country, setCountry] = useState("");
+  const [league, setLeague] = useState("");
+  const [tab, setTab] = useState<"vacancies" | "pressure" | "applications">("vacancies");
+  const [limit, setLimit] = useState(30);
+  const openings = useMemo(() => getManagerJobVacancies(career, true), [career]);
+  const pressure = useMemo(() => getWorldwideManagerPressure(career), [career]);
+  const pressureById = useMemo(() => new Map(pressure.map(c => [c.id,c])), [pressure]);
+  const openingsById = useMemo(() => new Map(openings.map(c => [c.id,c])), [openings]);
+  const countries = [...new Set(pressure.map(c => c.country))].sort();
+  const leagues = [...new Map(pressure.filter(c => !country || c.country === country).map(c => [c.leagueId, c.leagueName])).entries()].sort((a,b) => a[1].localeCompare(b[1]));
+  const matches = (c: {country: string; leagueId: string}) => (!country || c.country === country) && (!league || c.leagueId === league);
+  const applications = career.jobApplications ?? [];
+  const rows = (tab === "pressure" ? pressure : openings).filter(matches);
+  return <section className="world-jobs panel">
+    <header><div><p className="eyebrow">MANAGER MARKET</p><h2>Worldwide Jobs</h2><p>Explore vacancies, monitor managers and track your applications.</p></div></header>
+    <nav className="planning-tabs" aria-label="Job market">
+      {(["vacancies","pressure","applications"] as const).map(t => <button key={t} className={tab === t ? "active" : ""} onClick={() => {setTab(t); setLimit(30);}}>{t === "vacancies" ? "Vacancies" : t === "pressure" ? "Manager Pressure" : "My Applications"}</button>)}
+    </nav>
+    {tab !== "applications" && <div className="jobs-filters"><label>Country<select value={country} onChange={e => {setCountry(e.target.value); setLeague(""); setLimit(30);}}><option value="">All countries</option>{countries.map(c => <option key={c}>{c}</option>)}</select></label>
+    <label>League<select value={league} onChange={e => {setLeague(e.target.value); setLimit(30);}}><option value="">All leagues</option>{leagues.map(([id,name]) => <option key={id} value={id}>{name}</option>)}</select></label></div>}
+    {tab === "pressure" && <p className="jobs-note">Pressure reflects the club’s expectations and recent results where available. Low 0–34 · Moderate 35–59 · High 60–79 · Critical 80–100. Estimated profiles are marked. High pressure can indicate a possible opening.</p>}
+    {tab === "vacancies" && <p className="jobs-note">Apply at any level. Clubs consider your record, experience, trophies and the step up in division. A shortlist leads to an interview; an offer requires a separate decision.</p>}
+    {tab !== "applications" && <div className="jobs-table">
+      {rows.slice(0,limit).map(c => {
+        const detail = pressureById.get(c.id);
+        const opening = openingsById.get(c.id);
+        const fit = opening && tab === "vacancies" ? getManagerJobFit(career, opening) : null;
+        const applied = applications.findLast(a => a.clubId === c.id && a.season === career.season && career.round - a.round < 5);
+        return <article key={c.id} className="job-market-row">
+          <div><strong>{c.name}</strong><small>{c.country} · {c.leagueName}</small></div>
+          <div><small>Current manager</small><span>{detail?.managerName ?? "Caretaker manager"}</span></div>
+          <div><small>Manager pressure</small><strong>{detail?.pressure ?? 0}/100 · {detail?.level}</strong><div className="pressure-meter"><i style={{width:(detail?.pressure ?? 0) + "%"}}/></div></div>
+          {tab === "vacancies" && fit ? <div><small>Application fit</small><strong>{fit.band}</strong><details><summary>Why this rating?</summary>{fit.reasons.map(r => <p key={r}>{r}</p>)}</details></div>
+            : <div><small>{detail?.estimated ? "Estimated assessment" : "Assessment"}</small><span>{detail?.explanation}</span></div>}
+          {tab === "vacancies" && <button className="button button-secondary" disabled={Boolean(applied)} onClick={() => setCareer(applyForManagerJob(career,c.id))}>{applied ? "Applied" : "Apply for job"}</button>}
+        </article>;
+      })}
+      {!rows.length && <p>No matching clubs.</p>}
+      {rows.length > limit && <button className="button button-secondary" onClick={() => setLimit(n => n + 30)}>Show more</button>}
+    </div>}
+    {tab === "applications" && <div className="jobs-table">{applications.slice().reverse().map((a,i) => <article key={a.clubId + i}>
+      <div><strong>{pressureById.get(a.clubId)?.name ?? a.clubId}</strong><small>Season {a.season} · Round {a.round}</small></div>
+      <span>{a.status.replaceAll("-", " ")}</span><span>Assessment {a.score}/100</span>
+      {career.jobInterviews?.[a.clubId] && <button className="button button-secondary" onClick={() => setCareer(selectJobApplication(career,a.clubId))}>Review</button>}
+    </article>)}{!applications.length && <p>No applications submitted yet.</p>}</div>}
+  </section>;
+}
