@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
+import { LEGAL_VERSION } from "@/lib/legal-policy";
 
 export function usePurchaseAccess(session: Session | null) {
   const [access, setAccess] = useState<{ enabled: boolean; products: string[] } | null>(null);
@@ -32,7 +33,7 @@ export function usePurchaseAccess(session: Session | null) {
     try {
       const response = await fetch("/api/billing/checkout", { method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
-        body: JSON.stringify({ product }) });
+        body: JSON.stringify({ product, consent: { immediateSupply: true, cancellationAcknowledged: true, version: LEGAL_VERSION } }) });
       const result = await response.json() as { client_secret?: string; error?: string };
       if (!response.ok || !result.client_secret) throw new Error(result.error ?? "Checkout unavailable.");
       setClientSecret(result.client_secret);
@@ -107,9 +108,13 @@ export function PurchaseAccess({ product, session, error, checkout, onSignIn, on
   checkout: (product: "editor" | "full") => Promise<void>; onSignIn: () => void; onBack: () => void;
   owned: boolean; onContinue: () => void;
 }) {
-  return <section className="welcome-card"><h2>{product === "editor" ? "Editor access" : "Full game access"}</h2>
+  const [consent, setConsent] = useState(false);
+  return <section className="welcome-card"><h2>{product === "editor" ? "In-Game Editor Access" : "Full Game Access"}</h2>
     <p>{product === "editor" ? "£4.99" : "£9.99"} · One-time purchase</p>
-    <button className="button button-primary" onClick={() => owned ? onContinue() : session ? void checkout(product) : onSignIn()}>{owned ? "Continue" : session ? "Continue to checkout" : "Sign in to continue"}</button>
+    {!owned && session && <><p>Immediate digital access starts after payment. Read the <a href="/legal/terms" target="_blank" rel="noreferrer">Terms of Sale</a> and <a href="/legal/refunds" target="_blank" rel="noreferrer">Refunds Policy</a>.</p>
+      <label className="legal-consent"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} /> I expressly request immediate digital supply and acknowledge that I lose my 14-day change-of-mind cancellation right once supply begins. My rights for faulty content remain.</label></>}
+    <button className="button button-primary" disabled={!owned && Boolean(session) && !consent} onClick={() => owned ? onContinue() : session ? void checkout(product) : onSignIn()}>{owned ? "Continue" : session ? "Continue to checkout" : "Sign in to continue"}</button>
+    <p><a href="/legal/privacy" target="_blank" rel="noreferrer">Privacy Notice</a> · <a href="/legal/refunds" target="_blank" rel="noreferrer">Refunds and Cancellation</a></p>
     <button className="button button-secondary" onClick={onBack}>Back</button>
     {error && <p role="status">{error}</p>}
   </section>;

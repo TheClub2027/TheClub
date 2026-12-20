@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 export type Product = "editor" | "full";
 export const PRODUCTS = {
-  editor: { name: "The Club Editor", amount: 499 },
+  editor: { name: "The Club In-Game Editor", amount: 499 },
   full: { name: "The Club Full Game", amount: 999 },
 } as const;
 
@@ -27,8 +27,9 @@ type StripeObject = {
   id?: string; object?: string; payment_status?: string; amount_total?: number; currency?: string;
   amount?: number; amount_refunded?: number; payment_intent?: string;
   metadata?: Record<string, string>;
+  customer_details?: { email?: string | null };
 };
-export type StripeEvent = { id?: string; type?: string; livemode?: boolean; data?: { object?: StripeObject } };
+export type StripeEvent = { id?: string; type?: string; livemode?: boolean; created?: number; data?: { object?: StripeObject } };
 export type EntitlementChange = { eventId: string; paymentId: string; userId: string; product: Product; active: boolean };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

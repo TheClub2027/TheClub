@@ -87,6 +87,26 @@ export function getShotBreakdown(events: readonly MatchEvent[], clubId: string) 
   return outcomes;
 }
 
+/** Compare chance quality using recorded xG only, keeping penalties separate. */
+export function getChanceQuality(events: readonly MatchEvent[], clubId: string) {
+  const buckets = [
+    { label: "Low quality", attempts: 0, xg: 0 },
+    { label: "Medium quality", attempts: 0, xg: 0 },
+    { label: "High quality", attempts: 0, xg: 0 },
+    { label: "Penalties", attempts: 0, xg: 0 },
+  ];
+  let unclassified = 0;
+  for (const event of events) {
+    if (event.clubId !== clubId || event.type !== "shot") continue;
+    const xg = event.expectedGoals;
+    if (typeof xg !== "number" || !Number.isFinite(xg) || xg < 0 || xg > 1) { unclassified++; continue; }
+    const bucket = buckets[event.isPenalty ? 3 : xg < .1 ? 0 : xg < .3 ? 1 : 2];
+    bucket.attempts++;
+    bucket.xg += xg;
+  }
+  return { buckets, unclassified };
+}
+
 /** Pressure attempts are attached to the attacking incident, so count them for the defender. */
 export function getPressingAnalysis(events: readonly MatchEvent[], clubId: string, isHome: boolean) {
   const zones = Array.from({ length: 3 }, () => ({ attempts: 0, wins: 0 }));

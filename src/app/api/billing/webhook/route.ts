@@ -1,5 +1,5 @@
 import { entitlementChange, verifyStripeSignature, type StripeEvent } from "@/lib/billing";
-import { billingConfigured, recordPurchase, liveBilling } from "@/lib/billing-server";
+import { billingConfigured, recordPurchase, recordPurchaseWindow, liveBilling, sendPurchaseConfirmation } from "@/lib/billing-server";
 
 export async function POST(request: Request) {
   if (!billingConfigured()) return new Response("Unavailable", { status: 503 });
@@ -11,6 +11,15 @@ export async function POST(request: Request) {
   const change = entitlementChange(event, liveBilling());
   if (change) {
     try { await recordPurchase(change); } catch { return new Response("Storage unavailable", { status: 503 }); }
+    if (change.active && event.created && event.data?.object?.metadata?.legal_version) {
+      try { await recordPurchaseWindow(change.paymentId, event.created, event.data.object.metadata.legal_version); }
+      catch { return new Response("Purchase window unavailable", { status: 503 }); }
+    }
+    if (change.active && event.data?.object?.metadata?.legal_version) {
+      const email = event.data?.object?.customer_details?.email;
+      if (!email) return new Response("Confirmation details missing", { status: 503 });
+      try { await sendPurchaseConfirmation(email, change); } catch { return new Response("Confirmation unavailable", { status: 503 }); }
+    }
   }
   return new Response("OK");
 }

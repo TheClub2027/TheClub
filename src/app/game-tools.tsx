@@ -13,6 +13,11 @@ import { CompetitionEditor } from "./competition-editor";
 import { ClubIdentityEditor, StaffEditor, PlayerPositionEditor } from "./world-editor";
 import { browseWorldPlayers, listWorldPlayersForClub, searchWorldDatabase } from "@/lib/world-database";
 import { EditorClubDirectory } from "./editor-club-directory";
+import { EditorFinanceFields } from "./editor-finance-fields";
+import { EditorGroundFields } from "./editor-ground-fields";
+import { EditorContractFields } from "./editor-contract-fields";
+import { EditorClubStrategy } from "./editor-club-strategy";
+import "./editor-workspace.css";
 
 type EditorTab = "Clubs" | "Players" | "Finances" | "Competitions" | "Identity" | "Staff";
 const EDITOR_PLAYER_ATTRIBUTES: { key: PlayerAttributeKey; label: string }[] = [
@@ -23,11 +28,12 @@ const EDITOR_PLAYER_ATTRIBUTES: { key: PlayerAttributeKey; label: string }[] = [
   { key: "reactions", label: "Reactions" }, { key: "handling", label: "Handling" }, { key: "positioning", label: "Positioning" }, { key: "composure", label: "Composure" },
 ];
 
-export function EditorStartPanel({ onBack, onNewCareer, onLoadCareer }: { onBack: () => void; onNewCareer: () => void; onLoadCareer: () => void }) {
+export function EditorStartPanel({ onBack, onPreGame, onInGame }: { onBack: () => void; onPreGame: () => void; onInGame: () => void }) {
   return <section className="game-tools-page editor-entry-page">
-    <header className="game-tools-heading"><span className="game-tools-icon"><Database size={20} /></span><div><p className="eyebrow">CAREER DATABASE</p><h1>Editor</h1><p>Edit the world inside a career, with changes saved alongside that career.</p></div><button type="button" className="button button-secondary" onClick={onBack}><ArrowLeft size={15} /> Back</button></header>
-    <div className="editor-entry-card"><span className="editor-entry-mark"><Database size={22} /></span><div><p className="eyebrow">AVAILABLE DURING DEVELOPMENT</p><h2>Choose a career database</h2><p>The editor can change club identities, stadium details, board expectations, player records and club finances. Open or create a career first so edits stay attached to the right save.</p><div className="editor-start-actions"><button type="button" className="button button-primary" onClick={onNewCareer}>New career <Database size={14} /></button><button type="button" className="button button-secondary" onClick={onLoadCareer}>Load career <Save size={14} /></button></div></div></div>
-    <footer className="editor-footer"><span>Editor access is available during development; no payment is required.</span></footer>
+    <header className="game-tools-heading"><span className="game-tools-icon"><Database size={20} /></span><div><p className="eyebrow">EDITOR TOOLS</p><h1>Editors</h1><p>Choose when to make changes to the football world.</p></div><button type="button" className="button button-secondary" onClick={onBack}><ArrowLeft size={15} /> Back</button></header>
+    <div className="editor-entry-card"><span className="editor-entry-mark"><Database size={22} /></span><div><p className="eyebrow">WORLD DATABASE · FREE</p><h2>Pre-Game Editor</h2><p>Customise the starting database for future careers on this device.</p><div className="editor-start-actions"><button type="button" className="button button-primary" onClick={onPreGame}>Open Pre-Game Editor</button></div></div></div>
+    <div className="editor-entry-card"><span className="editor-entry-mark"><Database size={22} /></span><div><p className="eyebrow">LIVE CAREER · £4.99</p><h2>In-Game Editor</h2><p>Edit clubs, players, staff and finances in an existing career. Requires full game access.</p><div className="editor-start-actions"><button type="button" className="button button-secondary" onClick={onInGame}>View In-Game Editor</button></div></div></div>
+    <footer className="editor-footer"><span>The In-Game Editor is a one-time purchase. Pre-Game editing is free from the main menu.</span></footer>
   </section>;
 }
 
@@ -52,10 +58,11 @@ export function SettingsPanel({ settings, onChange, onBack, inCareer = false }: 
   </section>;
 }
 
-export function DatabaseEditor({ career, setCareer, onBack }: {
+export function DatabaseEditor({ career, setCareer, onBack, preGame = false }: {
   career: Career;
   setCareer: (career: Career) => void;
   onBack: () => void;
+  preGame?: boolean;
 }) {
   const [tab, setTab] = useState<EditorTab>("Clubs");
   const [clubId, setClubId] = useState(career.clubId);
@@ -88,7 +95,9 @@ export function DatabaseEditor({ career, setCareer, onBack }: {
   const [packUndo, setPackUndo] = useState<{ before: Career; after: Career } | null>(null);
   const club = useMemo(() => getClubArchiveProfile(career, clubId), [career, clubId]);
   const selectClub = (id: string) => {
-    if (!career.clubs.some(item => item.id === id)) setCareer({ ...career, clubs: [...career.clubs, getClubArchiveProfile(career, id)] });
+    if (!career.clubs.some(item => item.id === id) && !career.editorClubOverrides?.[id]) {
+      setCareer({ ...career, editorClubOverrides: { ...career.editorClubOverrides, [id]: getClubArchiveProfile(career, id) } });
+    }
     setClubId(id);
   };
   const filteredPlayers = useMemo(() => career.players.filter((player) => !playerQuery.trim() || `${player.name} ${player.nationality ?? ""} ${player.clubId ?? ""}`.toLowerCase().includes(playerQuery.trim().toLowerCase())).slice(0, 200), [career.players, playerQuery]);
@@ -96,9 +105,10 @@ export function DatabaseEditor({ career, setCareer, onBack }: {
   const financialForecast = useMemo(() => getClubFinancialForecast(career, club.id, 10), [career, club.id]);
 
   const updateClub = (patch: Partial<Club>) => {
-    const next = structuredClone(career);
-    const current = next.clubs.find((item) => item.id === club.id);
-    if (current) Object.assign(current, patch);
+    const next = { ...career, clubs: [...career.clubs] };
+    const index = next.clubs.findIndex(item => item.id === club.id);
+    if (index >= 0) next.clubs[index] = { ...club, ...patch };
+    else next.editorClubOverrides = { ...career.editorClubOverrides, [club.id]: { ...club, ...patch } };
     setCareer(next);
   };
   const updateFinance = (key: "balance" | "transferBudget" | "wageBudget" | "debt", value: number) => updateClub({ [key]: Number.isFinite(value) ? Math.max(0, value) : 0 });
@@ -116,9 +126,7 @@ export function DatabaseEditor({ career, setCareer, onBack }: {
     setCareer(next);
   };
   const updatePlayer = (patch: Partial<Player>) => {
-    const next = structuredClone(career);
-    const current = next.players.find((item) => item.id === player?.id);
-    if (current) Object.assign(current, patch);
+    const next = { ...career, players: career.players.map(item => item.id === player?.id ? { ...item, ...patch } : item) };
     setCareer(next);
   };
   const exportCareer = () => {
@@ -146,9 +154,9 @@ export function DatabaseEditor({ career, setCareer, onBack }: {
   };
 
   return <section className="game-tools-page">
-    <header className="game-tools-heading"><span className="game-tools-icon"><Database size={20} /></span><div><p className="eyebrow">CAREER DATABASE</p><h1>Editor</h1><p>Edit club identities, player records and starting finances. Changes save with this career.</p></div><div className="game-tools-actions"><button className="button button-secondary" onClick={exportCareer}><Download size={15} /> Export database</button><button className="button button-secondary" onClick={onBack}><ArrowLeft size={15} /> Back</button></div></header>
+    <header className="game-tools-heading"><span className="game-tools-icon"><Database size={20} /></span><div><p className="eyebrow">{preGame ? "WORLD DATABASE" : "LIVE CAREER DATABASE"}</p><h1>{preGame ? "Pre-Game Editor" : "In-Game Editor"}</h1><p>{preGame ? "Edit the starting world for future careers. Save the database when finished." : "Edit the current career. Changes apply immediately to this save."}</p></div><div className="game-tools-actions"><button className="button button-secondary" onClick={exportCareer}><Download size={15} /> Export database</button><button className="button button-secondary" onClick={onBack}><ArrowLeft size={15} /> Back</button></div></header>
     <div className="editor-toolbar"><div className="filter-tabs">{(["Clubs", "Players", "Finances", "Competitions", "Identity", "Staff"] as EditorTab[]).map((entry) => <button key={entry} className={tab === entry ? "selected" : ""} onClick={() => setTab(entry)}>{entry}</button>)}</div><span>{career.clubs.length} clubs · {career.players.length.toLocaleString("en-GB")} player records</span></div>
-    <section className="panel database-pack-panel">
+    <details className="panel database-pack-panel"><summary>Community Database Packs</summary>
       <h2>Community Database Packs</h2>
       <p>Export club, player, staff and league edits as a ZIP archive, or import a ZIP or JSON pack. Review the contents before applying changes to this career. Only share data you have permission to use.</p>
       <div className="editor-form-grid">
@@ -196,10 +204,10 @@ export function DatabaseEditor({ career, setCareer, onBack }: {
       {packUndo && career === packUndo.after && <button type="button" className="button button-secondary" onClick={() => {
         setCareer(packUndo.before); setPackUndo(null); setPackNotice("Database import reverted.");
       }}>Undo last import</button>}
-    </section>
+    </details>
     {tab === "Identity" && <ClubIdentityEditor key={club.id} career={career} club={club} setCareer={setCareer} />}
     {tab === "Staff" && <StaffEditor key={club.id} career={career} club={club} setCareer={setCareer} />}
-    {tab === "Competitions" && <CompetitionEditor career={career} setCareer={setCareer} />}
+    {tab === "Competitions" && <CompetitionEditor career={career} setCareer={setCareer} preGame={preGame} />}
     {tab === "Players" && <section className="editor-world-directory" aria-label="Worldwide player database">
       <header><div><p className="eyebrow">WORLD DATABASE</p><h2>All players</h2></div><span>{worldBrowse?.total.toLocaleString("en-GB")} records</span></header>
       <label>Search worldwide players<input type="search" value={worldBrowseQuery} placeholder="Player or club name" onChange={event => { setWorldBrowseQuery(event.target.value); setWorldPage(0); }} /></label>
@@ -208,7 +216,7 @@ export function DatabaseEditor({ career, setCareer, onBack }: {
       </button>)}</div>
       <div className="editor-world-pagination"><button type="button" disabled={!worldPage} onClick={() => setWorldPage(page => page - 1)}>Previous</button><span>Page {worldPage + 1}</span><button type="button" disabled={!worldBrowse?.hasMore} onClick={() => setWorldPage(page => page + 1)}>Next</button></div>
     </section>}
-    {tab !== "Players" && tab !== "Competitions" && <><EditorClubDirectory clubs={[...CLUB_OPTIONS.map(item => career.clubs.find(c => c.id === item.id) ?? item), ...career.clubs.filter(item => !CLUB_OPTIONS.some(c => c.id === item.id))]} selectedId={club.id} onSelect={selectClub} /><div className="editor-club-select"><strong>{getReadableClubLabel(career, club.id, club.name)} · {club.leagueId}</strong></div></>}
+    {tab !== "Players" && tab !== "Competitions" && <><EditorClubDirectory clubs={[...CLUB_OPTIONS.map(item => career.clubs.find(c => c.id === item.id) ?? career.editorClubOverrides?.[item.id] ?? item), ...career.clubs.filter(item => !CLUB_OPTIONS.some(c => c.id === item.id))]} selectedId={club.id} onSelect={selectClub} /><div className="editor-club-select"><strong>{getReadableClubLabel(career, club.id, club.name)} · {club.leagueId}</strong></div></>}
     {tab === "Clubs" && <div className="editor-form-grid">
       <label>Club name<input value={club.name} maxLength={60} onChange={(event) => updateClub({ name: event.target.value, shortName: event.target.value.slice(0, 3).toUpperCase() })} /></label>
       <label>Town / city<input value={club.city} maxLength={48} onChange={(event) => updateClub({ city: event.target.value })} /></label>
@@ -219,9 +227,18 @@ export function DatabaseEditor({ career, setCareer, onBack }: {
       <label>Board sacking pressure point<input type="number" min="35" max="100" value={getClubSackingPoint(club)} onChange={(event) => updateClub({ managerSackingPoint: Math.max(35, Math.min(100, Math.round(Number(event.target.value)))) })} /><small>Hidden from normal career screens · lower values mean a shorter board fuse.</small></label>
       <label>Stadium name<input value={club.stadium.name} maxLength={60} onChange={(event) => updateClub({ stadium: { ...club.stadium, name: event.target.value } })} /></label>
       <label>Stadium capacity<input type="number" min="100" value={club.stadium.capacity} onChange={(event) => updateClub({ stadium: { ...club.stadium, capacity: Math.max(100, Number(event.target.value)) } })} /></label>
+      <label>Founded Year<input type="number" min="1800" max="2100" value={club.foundedYear ?? 1900} onChange={e => updateClub({ foundedYear: Math.max(1800, Math.min(2100, Number(e.target.value))) })} /></label>
+      <label>Nickname<input maxLength={60} value={club.nickname ?? ""} onChange={e => updateClub({ nickname: e.target.value })} /></label>
+      {(["academyLevel", "trainingLevel", "scoutLevel"] as const).map(key => <label key={key}>{({ academyLevel: "Academy Level", trainingLevel: "Training Level", scoutLevel: "Scouting Level" })[key]}<input type="number" min="1" max="20" value={club[key]} onChange={e => updateClub({ [key]: Math.max(1, Math.min(20, Math.round(Number(e.target.value)))) })} /></label>)}
+      {(["boardTrust", "supporterConfidence"] as const).map(key => <label key={key}>{key === "boardTrust" ? "Board Trust" : "Supporter Confidence"}<input type="number" min="0" max="100" value={club[key]} onChange={e => updateClub({ [key]: Math.max(0, Math.min(100, Number(e.target.value))) })} /></label>)}
+      <label>Stadium Opened<input type="number" min="1800" max="2100" value={club.stadium.openedYear ?? 1950} onChange={e => updateClub({ stadium: { ...club.stadium, openedYear: Math.max(1800, Math.min(2100, Number(e.target.value))) } })} /></label>
+      <label>Floodlight Level<input type="number" min="0" max="5" value={club.stadium.floodlights} onChange={e => updateClub({ stadium: { ...club.stadium, floodlights: Math.max(0, Math.min(5, Number(e.target.value))) } })} /></label>
+      <label>Pitch Quality<input type="number" min="1" max="5" value={club.stadium.pitchQuality} onChange={e => updateClub({ stadium: { ...club.stadium, pitchQuality: Math.max(1, Math.min(5, Number(e.target.value))) } })} /></label>
       <label>Home colour<input type="color" value={club.colors[0]} onChange={(event) => updateClub({ colors: [event.target.value, club.colors[1]] })} /></label>
       <label>Second colour<input type="color" value={club.colors[1]} onChange={(event) => updateClub({ colors: [club.colors[0], event.target.value] })} /></label>
       <label className="editor-wide">Club history<textarea rows={3} value={club.bio ?? ""} onChange={(event) => updateClub({ bio: event.target.value })} /></label>
+      <div className="editor-wide"><EditorGroundFields stadium={club.stadium} onChange={stadium => updateClub({ stadium })} /></div>
+      <div className="editor-wide"><EditorClubStrategy club={club} onChange={updateClub} /></div>
     </div>}
     {tab === "Players" && <div className="editor-player-layout"><div className="editor-player-list"><label>Browse club roster<select value={rosterClubId} onChange={event => { const id = event.target.value; setRosterClubId(id); setSelectedPlayerId(career.players.find(item => item.clubId === id && item.squadLevel === rosterGroup)?.id ?? ""); }}>{[...CLUB_OPTIONS.map(item => career.clubs.find(c => c.id === item.id) ?? item), ...career.clubs.filter(item => !CLUB_OPTIONS.some(c => c.id === item.id))].sort((a,b) => a.country.localeCompare(b.country) || a.name.localeCompare(b.name)).map(item => <option key={item.id} value={item.id}>{item.name} · {item.country}</option>)}</select></label><label>Squad<select value={rosterGroup} onChange={event => { const group = event.target.value as typeof rosterGroup; setRosterGroup(group); setSelectedPlayerId(career.players.find(item => item.clubId === rosterClubId && item.squadLevel === group)?.id ?? ""); }}>{["First team", "Reserve team", "Academy"].map(group => <option key={group}>{group}</option>)}</select></label>{localRoster.map(item => <button type="button" key={item.id} className={selectedPlayerId === item.id ? "selected" : ""} onClick={() => setSelectedPlayerId(item.id)}><span><strong>{item.name}</strong><small>{item.position} · {item.age}</small></span></button>)}{worldRoster.players.filter(item => !localRoster.some(local => local.id === item.id)).map(item => <button type="button" key={item.id} className={selectedPlayerId === item.id ? "selected" : ""} onClick={() => loadWorldPlayer(item.id)}><span><strong>{item.name}</strong><small>{item.position} · {item.age} · {item.clubName}</small></span></button>)}<label className="editor-search"><Users size={15} /><input placeholder="Search players in this career" value={playerQuery} onChange={(event) => { setPlayerQuery(event.target.value); setSelectedPlayerId(""); }} /></label><form onSubmit={event => { event.preventDefault(); if (worldLookup.trim()) setWorldResults(searchWorldDatabase(worldLookup.trim(), "All players", 0, 30).players); }}><label>Worldwide player search<input value={worldLookup} onChange={event => setWorldLookup(event.target.value)} placeholder="Player name or club" /></label><button type="submit">Search world</button></form>{worldResults.map(item => <button type="button" key={item.id} className={worldPlayerId === item.id ? "selected" : ""} onClick={() => loadWorldPlayer(item.id)}><span><strong>{item.name}</strong><small>{item.clubName}</small></span></button>)}{playerQuery.trim() && filteredPlayers.map((item) => <button key={item.id} className={item.id === player?.id ? "selected" : ""} onClick={() => setSelectedPlayerId(item.id)}><span><strong>{item.name}</strong><small>{item.position} · {item.age} · {item.clubId ? getReadableClubLabel(career, item.clubId) : "Free agent"}</small></span><b>{item.overall}</b></button>)}</div>{player && <div className="editor-form-grid editor-player-form">
       <label>Registered club<select aria-label="Player registered club" value={player.clubId ?? ""} onChange={event => moveEditedPlayer(event.target.value)}><option value="">Free agent</option>{[...CLUB_OPTIONS].sort((a,b) => a.country.localeCompare(b.country) || a.name.localeCompare(b.name)).map(item => <option key={item.id} value={item.id}>{getReadableClubLabel(career, item.id, item.name)} · {item.country}</option>)}</select></label>
@@ -233,6 +250,23 @@ export function DatabaseEditor({ career, setCareer, onBack }: {
       <label>Potential<input type="number" min={player.overall} max="99" value={Math.max(player.overall, player.potential)} onChange={(event) => updatePlayer({ potential: Math.max(player.overall, Math.min(99, Number(event.target.value))) })} /></label>
       <label>Wage / week<input type="number" min="0" value={player.wage} onChange={(event) => updatePlayer({ wage: Math.max(0, Number(event.target.value)) })} /></label>
       <label>Contract years<input type="number" min="0" max="8" value={player.contractYears} onChange={(event) => updatePlayer({ contractYears: Math.max(0, Math.min(8, Number(event.target.value))) })} /></label>
+      <label>Market Value (£)<input type="number" min="0" max="1000000000" value={player.value} onChange={e => updatePlayer({ value: Math.max(0, Math.min(1_000_000_000, Number(e.target.value))) })} /></label>
+      <label>Squad Level<select value={player.squadLevel ?? "First team"} onChange={e => updatePlayer({ squadLevel: e.target.value as Player["squadLevel"] })}>{["First team", "Reserves", "U21", "U18", "Academy"].map(level => <option key={level}>{level}</option>)}</select></label>
+      <label>Morale<input type="number" min="0" max="100" value={player.morale} onChange={e => updatePlayer({ morale: Math.max(0, Math.min(100, Number(e.target.value))) })} /></label>
+      <label>Condition<input type="number" min="0" max="100" value={player.condition ?? 100} onChange={e => updatePlayer({ condition: Math.max(0, Math.min(100, Number(e.target.value))) })} /></label>
+      <label>Preferred Foot<select value={player.preferredFoot ?? "Right"} onChange={e => updatePlayer({ preferredFoot: e.target.value as Player["preferredFoot"] })}>{["Left", "Right", "Both"].map(foot => <option key={foot}>{foot}</option>)}</select></label>
+      <label>Birth Date<input type="date" value={player.dateOfBirth ?? ""} onChange={e => updatePlayer({ dateOfBirth: e.target.value || undefined })} /></label>
+      <label>Birth Place<input value={player.birthPlace ?? ""} maxLength={60} onChange={e => updatePlayer({ birthPlace: e.target.value })} /></label>
+      <label>Injury<input value={player.injury ?? ""} maxLength={80} placeholder="Fit" onChange={e => updatePlayer({ injury: e.target.value || null })} /></label>
+      <label>Injury Weeks<input type="number" min="0" max="104" value={player.injuryWeeksRemaining ?? 0} onChange={e => updatePlayer({ injuryWeeksRemaining: Math.max(0, Math.min(104, Number(e.target.value))) })} /></label>
+      {(["transferListed", "loanListed"] as const).map(key => <label key={key}>{key === "transferListed" ? "Transfer Listed" : "Loan Listed"}<input type="checkbox" checked={Boolean(player[key])} onChange={e => updatePlayer({ [key]: e.target.checked })} /></label>)}
+      <label>Preferred Flank<select value={player.preferredFlank ?? "Either"} onChange={e => updatePlayer({ preferredFlank: e.target.value as Player["preferredFlank"] })}>{["Left", "Right", "Either"].map(flank => <option key={flank}>{flank}</option>)}</select></label>
+      <label>Training Focus<input value={player.trainingFocus} maxLength={60} onChange={e => updatePlayer({ trainingFocus: e.target.value })} /></label>
+      <label>Personality<select value={player.personality ?? "Professional"} onChange={e => updatePlayer({ personality: e.target.value as Player["personality"] })}>{["Professional", "Ambitious", "Team-first", "Reserved", "Fiery", "Natural leader"].map(value => <option key={value}>{value}</option>)}</select></label>
+      {(["professionalism", "leadership", "overallProgress"] as const).map(key => <label key={key}>{({ professionalism: "Professionalism", leadership: "Leadership", overallProgress: "Progress To Next Ability (%)" })[key]}
+        <input type="number" min="0" max="100" value={player[key] ?? 50} onChange={e => updatePlayer({ [key]: Math.max(0, Math.min(100, Math.round(Number(e.target.value)))) })} />
+      </label>)}
+      <label>Contract Role<select value={player.contractRole ?? "First team"} onChange={e => updatePlayer({ contractRole: e.target.value as Player["contractRole"] })}>{["Prospect", "Rotation", "First team", "Important", "Star"].map(role => <option key={role}>{role}</option>)}</select></label>
       <label>Club Selling Price Override<input type="number" min="0" max="1000000000" step="1" value={player.editorSellingPrice ?? ""} placeholder="Automatic" onChange={event => {
         const amount = Number(event.target.value);
         updatePlayer({ editorSellingPrice: Number.isSafeInteger(amount) && amount > 0 ? Math.min(1_000_000_000, amount) : undefined });
@@ -240,6 +274,7 @@ export function DatabaseEditor({ career, setCareer, onBack }: {
         <button type="button" className="button button-secondary" onClick={() => updatePlayer({ editorSellingPrice: undefined })}>Reset to automatic</button>
       </label>
       <PlayerPositionEditor key={player.id} career={career} player={player} setCareer={setCareer} />
+      <div className="editor-wide"><EditorContractFields player={player} onChange={updatePlayer} /></div>
       <details className="editor-attribute-details">
         <summary><strong>Player attributes</strong><span>22 ratings · 0–99</span></summary>
         <div className="editor-attribute-grid">{EDITOR_PLAYER_ATTRIBUTES.map(({ key, label }) => <label key={key}><span><strong>{label}</strong><b>{player.attributes?.[key] ?? 50}</b></span><input type="range" min="0" max="99" step="1" aria-label={`${label} attribute`} value={player.attributes?.[key] ?? 50} onChange={(event) => setCareer(editPlayerAttribute(career, player.id, key, Number(event.target.value)))} /></label>)}</div>
@@ -247,6 +282,7 @@ export function DatabaseEditor({ career, setCareer, onBack }: {
       <div className="editor-player-note">ID {player.id} · face identity stays tied to this player record.</div>
     </div>}</div>}
     {tab === "Finances" && <div className="editor-finances-workspace">
+      <EditorFinanceFields club={club} onChange={updateClub} />
       <div className="editor-finance-grid">
         <div className="editor-finance-copy"><span className="game-tools-icon"><Wallet size={19} /></span><p className="eyebrow">CLUB ACCOUNTS</p><h2>{getReadableClubLabel(career, club.id, club.name)}</h2><p>Opening cash and budgets are editable. The forecast uses the current league, squad costs, debt rules, sponsor value and stadium assets.</p></div>
         <div className="editor-form-grid"><label>Club balance<input type="number" min="0" step="10000" value={club.balance} onChange={(event) => updateFinance("balance", Number(event.target.value))} /><small>{formatMoney(club.balance)}</small></label><label>Transfer budget<input type="number" min="0" step="10000" value={club.transferBudget} onChange={(event) => updateFinance("transferBudget", Number(event.target.value))} /><small>{formatMoney(club.transferBudget)}</small></label><label>Weekly wage budget<input type="number" min="0" step="1000" value={club.wageBudget} onChange={(event) => updateFinance("wageBudget", Number(event.target.value))} /><small>{formatMoney(club.wageBudget)} / week</small></label><label>Current debt<input type="number" min="0" step="10000" value={club.debt} onChange={(event) => updateFinance("debt", Number(event.target.value))} /><small>{formatMoney(club.debt)} outstanding</small></label></div>

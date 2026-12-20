@@ -3,6 +3,17 @@ import assert from "node:assert/strict";
 import { buildMatchCommentary, getCommentaryScores, getLatestCommentaryEvent } from "./match-commentary";
 import type { MatchEvent } from "./game";
 
+test("penalty and shot commentary describes the recorded outcome", () => {
+  const events: MatchEvent[] = [
+    { id: "s", minute: 10, type: "shot", clubId: "home", playerName: "Jones", shotOutcome: "rebound", description: "Old text" },
+    { id: "g", minute: 20, type: "goal", clubId: "home", playerName: "Smith", isPenalty: true, description: "Goal" },
+  ];
+  const text = buildMatchCommentary(events, () => "Town");
+  assert.match(text.get("s")!, /parries it back into play/);
+  assert.match(text.get("g")!, /Smith converts the penalty/);
+  assert.doesNotMatch(text.get("g")!, /final pass/);
+});
+
 test("commentary uses recorded scorers, assists and club names", () => {
   const events: MatchEvent[] = [{ id: "g", minute: 18, type: "goal", clubId: "home",
     playerName: "Jones", assistPlayerName: "Smith", description: "Goal!" }];

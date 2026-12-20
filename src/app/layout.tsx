@@ -31,6 +31,11 @@ import "./newsroom-edition.css";
 import "./dressing-room-medical.css";
 import "./responsive-reading.css";
 import "./career-editorial.css";
+import "./heading-alignment.css";
+import "./career-intelligence.css";
+import "./manager-studio.css";
+import "./legal.css";
+import "./help-desk.css";
 
 export const metadata: Metadata = {
   title: "The Club · Football Management",
@@ -40,7 +45,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>{children}<footer className="legal-footer" aria-label="Legal information"><a href="/help">Help</a><a href="/legal/terms">Terms of Sale</a><a href="/legal/privacy">Privacy</a><a href="/legal/refunds">Refunds</a><a href="/legal/cookies">Cookies and Storage</a></footer></body>
     </html>
   );
 }

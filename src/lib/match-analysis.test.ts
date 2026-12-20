@@ -1,7 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { MatchEvent } from "./game";
-import { getAnalystSummary, getMatchTerritoryCells, getPlayerContributions, getShotBreakdown } from "./match-analysis";
+import { getAnalystSummary, getMatchTerritoryCells, getPlayerContributions, getShotBreakdown, getChanceQuality } from "./match-analysis";
+
+test("chance quality separates penalties and excludes unknown xG", () => {
+  const shot = (xg?: number, penalty = false): MatchEvent => ({ id: String(xg), minute: 10, type: "shot", clubId: "home", description: "", expectedGoals: xg, isPenalty: penalty });
+  const result = getChanceQuality([shot(.04), shot(.1), shot(.3), shot(.76, true), shot(), shot(NaN), { ...shot(.6), clubId: "away" }], "home");
+  assert.deepEqual(result.buckets.map(b => b.attempts), [1, 1, 1, 1]);
+  assert.equal(result.unclassified, 2);
+  assert.equal(result.buckets[3].xg, .76);
+});
 
 test("territory cells cover the full pitch and exclude other clubs and invalid events", () => {
   const event = (id: string, x: number, y: number, clubId = "home", type: MatchEvent["type"] = "pass"): MatchEvent =>

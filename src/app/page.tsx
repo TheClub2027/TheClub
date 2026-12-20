@@ -1,8 +1,14 @@
 "use client";
 import { EmbeddedCheckout, PurchaseAccess, usePurchaseAccess } from "./purchase-access";
+import HelpDesk from "./help-desk";
 import { getManagerMarketRumours } from "@/lib/game";
 import IncomingTransferNegotiation from "./incoming-transfer-negotiation";
 import AnalyticsCentre from "./analytics-centre";
+import CareerIntelligence from "./career-intelligence";
+import ManagementDesk from "./management-desk";
+import ManagerStudio from "./manager-studio";
+import { CHALLENGES, setCareerChallenge, type CareerChallenge } from "@/lib/manager-studio";
+import { recommendTactics, applyEvidenceTactics } from "@/lib/tactical-adviser";
 import { SeasonDesk, CashForecast } from "./season-desk";
 import { registrationContext } from "@/lib/season-planning";
 import "./analytics-centre.css";
@@ -22,12 +28,12 @@ import { getFormerPlayerPundits } from "@/lib/game";
 
 import { ConditionalTacticsPanel } from "./conditional-tactics-panel";
 import { OppositionInstructionsPanel } from "./opposition-instructions-panel";
-import { SquadNumbers, ScoutingBudget } from "./squad-planning-controls";
+import { SquadNumbers, ScoutingBudget, ScoutingQueue } from "./squad-planning-controls";
 import ClubGroundArtwork from "./club-ground-artwork";
 
 import { projectLiveMatchPassage, projectLivePlayerRatings, type PlaybackStart } from "@/lib/live-match-playback";
 import { LIVE_MATCH_SEQUENCE_SECONDS, getLiveSimulationFrameDelta } from "@/lib/live-match-simulation";
-import { MatchDeskCommentary, MatchDeskStats, MatchDeskRail, MatchDeskTrends, MatchDeskAnalystPreview } from "./match-control-room";
+import { MatchDeskCommentary, MatchDeskStats, MatchDeskRail, MatchDeskTrends, MatchDeskAnalystPreview, MatchDeskTouchlineReview } from "./match-control-room";
 import { registrationClosingMinute } from "@/lib/registration-calendar";
 import { getSquadNumbers, getScoutingBudget } from "@/lib/game";
 import { getEffectiveInboxDelegations } from "@/lib/game";
@@ -183,6 +189,7 @@ import {
   getMatchKickoffFormationPoints,
   assignMatchFormationSlots,
   getMatchShapeReadiness,
+  getTeamTacticalExecution,
   getMatchShapeMetrics,
   getClubArchive,
   awardClubTribute,
@@ -370,6 +377,7 @@ import { CloudCareerConflictError, getDeviceCloudRevision, selectCloudRevision, 
 import type { OnlineCareerSave } from "@/lib/supabase";
 import { deleteLocalCareer, getActiveCareerId, LEGACY_CAREER_KEY, listLocalCareerSaves, loadLocalCareer, saveLocalCareer, setActiveCareerId, type CareerSaveSummary } from "@/lib/career-save-store";
 import { loadPreviousLocalCareer, LocalCareerConflictError } from "@/lib/career-save-store";
+import { parseCareerBackup } from "@/lib/career-backup";
 import StadiumArchitect, { createStadiumDraft } from "./stadium-architect";
 
 import StaffManagement from "./staff-management";
@@ -387,6 +395,8 @@ import { YouthGuardianAction, YouthScoutingTimeline } from "./youth-scouting-con
 import ScoutingDetailControls from "./scouting-detail-controls";
 import { ClubMark, ClubWordmark } from "./brand";
 import { DatabaseEditor, EditorStartPanel, SettingsPanel } from "./game-tools";
+import { PreGameWorkspace } from "./pregame-workspace";
+import { applyPreGamePatch, readPreGamePatch, preGameClubDirectory } from "@/lib/pregame-editor";
 import { getWorldPlayerDetails, listWorldPlayersForClub, searchWorldDatabase, worldGroupCount, WORLD_PLAYER_COUNT, WORLD_PLAYER_COUNTRIES } from "@/lib/world-database";
 import type { WorldMarketStatus } from "@/lib/world-database";
 import type { WorldPlayerFilter, WorldPlayerListing } from "@/lib/world-database";
@@ -401,7 +411,7 @@ function getLeagueRegistrationCount(career: Career) {
   return registration.registered.length + registration.exempt.length;
 }
 
-type View = "overview" | "inbox" | "newsroom" | "archive" | "world" | "ownership" | "squad" | "tactics" | "training" | "medical" | "analytics" | "season-desk" | "succession" | "fixtures" | "international" | "calendar" | "table" | "transfers" | "scouting" | "people" | "staff" | "staff-database" | "board" | "stadium" | "finance" | "clubhouse" | "academy" | "commercial" | "editor" | "jobs" | "manager-career" | "settings";
+type View = "overview" | "inbox" | "newsroom" | "archive" | "world" | "ownership" | "squad" | "tactics" | "training" | "medical" | "analytics" | "season-desk" | "succession" | "fixtures" | "international" | "calendar" | "table" | "transfers" | "scouting" | "people" | "staff" | "staff-database" | "board" | "stadium" | "finance" | "clubhouse" | "academy" | "commercial" | "editor" | "jobs" | "manager-career" | "intelligence" | "management-desk" | "manager-studio" | "settings" | "help";
 
 const NAV_ITEMS: { id: View; label: string; icon: LucideIcon; section: string }[] = [
   { id: "overview", label: "Overview", icon: Home, section: "Club" },
@@ -430,13 +440,17 @@ const NAV_ITEMS: { id: View; label: string; icon: LucideIcon; section: string }[
   { id: "finance", label: "Finances", icon: Wallet, section: "Finance" },
   { id: "clubhouse", label: "Clubhouse", icon: Shirt, section: "Club" },
   { id: "academy", label: "Youth Academy", icon: GraduationCap, section: "Development" },
-  { id: "editor", label: "Editor", icon: Database, section: "Manager" },
+  { id: "editor", label: "In-Game Editor", icon: Database, section: "Manager" },
   { id: "jobs", label: "Worldwide Jobs", icon: BriefcaseBusiness, section: "Manager" },
   { id: "manager-career", label: "Manager Career", icon: BriefcaseBusiness, section: "Manager" },
+  { id: "intelligence", label: "Career Intelligence", icon: BarChart3, section: "Manager" },
+  { id: "management-desk", label: "Management Desk", icon: BarChart3, section: "Manager" },
+  { id: "manager-studio", label: "Manager Studio", icon: Activity, section: "Manager" },
   { id: "settings", label: "Settings", icon: Settings2, section: "Manager" },
+  { id: "help", label: "Help", icon: Search, section: "Manager" },
 ];
 
-const OWNER_VIEW_IDS = new Set<View>(["inbox", "newsroom", "archive", "world", "ownership", "fixtures", "international", "calendar", "table", "people", "staff", "staff-database", "board", "stadium", "finance", "clubhouse", "academy", "commercial", "settings"]);
+const OWNER_VIEW_IDS = new Set<View>(["inbox", "newsroom", "archive", "world", "ownership", "fixtures", "international", "calendar", "table", "people", "staff", "staff-database", "board", "stadium", "finance", "clubhouse", "academy", "commercial", "editor", "settings", "help"]);
 
 function managerKnowsPlayer(career: Career, player: Pick<Player, "id" | "clubId" | "nationality">) {
   if (player.clubId === career.clubId || Boolean(getScoutingReport(career, player.id))) return true;
@@ -680,19 +694,21 @@ export default function TheClub() {
   const [ready, setReady] = useState(false);
   const [career, setCareer] = useState<Career | null>(null);
   const [localSaves, setLocalSaves] = useState<CareerSaveSummary[]>([]);
-  const [mode, setMode] = useState<"welcome" | "new" | "game" | "load" | "editor" | "settings" | "purchase">("welcome");
+  const [mode, setMode] = useState<"welcome" | "new" | "game" | "load" | "editor" | "pregame" | "settings" | "purchase">("welcome");
   const [ownerSetup, setOwnerSetup] = useState(false);
   const [view, setView] = useState<View>("overview");
   const [managerName, setManagerName] = useState("");
+  const [careerChallenge, setChallengeChoice] = useState<CareerChallenge>("Standard Career");
   const [selectedClub, setSelectedClub] = useState("WPR");
   const [selectedLeague, setSelectedLeague] = useState<LeagueId>("league-one");
   const [selectedCountry, setSelectedCountry] = useState("England");
+  const [preGamePatch, setPreGamePatch] = useState(() => readPreGamePatch());
+  const setupClubs = useMemo(() => preGameClubDirectory(CLUB_OPTIONS, preGamePatch), [preGamePatch]);
   const [settings, setSettings] = useState<GameSettings>(DEFAULT_GAME_SETTINGS);
   const [loadError, setLoadError] = useState("");
   const [session, setSession] = useState<Session | null>(null);
   const purchase = usePurchaseAccess(session);
   const [purchaseProduct, setPurchaseProduct] = useState<"editor" | "full">("full");
-  const [editorOnly, setEditorOnly] = useState(false);
   const [cloudReady, setCloudReady] = useState(false);
   const [cloudSaves, setCloudSaves] = useState<OnlineCareerSave[]>([]);
   const [cloudConflict, setCloudConflict] = useState<{ id: string; deviceCareer: Career; cloudSave: OnlineCareerSave } | null>(null);
@@ -905,20 +921,21 @@ export default function TheClub() {
   }, [career, ready, session?.user.id, cloudReady, cloudConflict?.id, cloudExcludedIds, settings.autosave]);
 
   const startNewCareer = () => {
-    const canEdit = purchase.access?.products.some(p => p === "editor" || p === "full");
-    if (!purchase.access || (purchase.access.enabled && !purchase.access.products.includes("full") && !(editorOnly && canEdit))) {
+    if (!purchase.access || (purchase.access.enabled && !purchase.access.products.includes("full"))) {
       setPurchaseProduct("full");
       setMode("purchase");
       return;
     }
-    setEditorOnly(Boolean(purchase.access.enabled && !purchase.access.products.includes("full")));
-    const next = ownerSetup ? createOwnershipCareer(managerName, selectedClub) : createCareer(managerName, selectedClub);
+    const patch = preGamePatch ?? readPreGamePatch();
+    const initialiseDatabase = (world: Career) => applyPreGamePatch(world, patch);
+    const next = ownerSetup ? createOwnershipCareer(managerName, selectedClub, initialiseDatabase)
+      : setCareerChallenge(createCareer(managerName, selectedClub, initialiseDatabase), careerChallenge);
     setActiveCareerId(next.id);
     setCareer(next);
     void saveLocalCareer(next).then((summary) => setLocalSaves((saves) => [summary, ...saves.filter((save) => save.id !== summary.id)])).catch((error: unknown) => {
       setSyncLabel(error instanceof Error ? `Device save error · ${error.message}` : "Device save error");
     });
-    setView(editorOnly ? "editor" : ownerSetup ? "ownership" : "overview");
+    setView(ownerSetup ? "ownership" : "overview");
     setOwnerSetup(false);
     setMode("game");
   };
@@ -944,37 +961,26 @@ export default function TheClub() {
   };
 
   const openEditor = () => {
-    if (!purchase.access || (purchase.access.enabled && !purchase.access.products.some(p => p === "editor" || p === "full"))) {
-      setPurchaseProduct("editor");
-      setMode("purchase");
-      return;
-    }
-    setEditorOnly(Boolean(purchase.access.enabled && !purchase.access.products.includes("full")));
-    if (career) {
-      setView("editor");
-      setMode("game");
-      return;
-    }
     setMode("editor");
   };
 
   const importCareer = async (file?: File) => {
     if (!file) return;
     try {
-      let imported = normalizeCareer(JSON.parse(await file.text()) as Career);
+      let imported = normalizeCareer(parseCareerBackup(await file.text()));
       const existing = await listLocalCareerSaves();
       if (existing.some((save) => save.id === imported.id)) {
         imported = { ...imported, id: createCareerId() };
       }
+      await saveLocalCareer(imported);
       setActiveCareerId(imported.id);
       setCareer(imported);
-      await saveLocalCareer(imported);
       setLocalSaves(await listLocalCareerSaves());
       setMode("game");
       setView("overview");
       setLoadError("");
-    } catch {
-      setLoadError("That file is not a valid The Club career save.");
+    } catch (error) {
+      setLoadError(error instanceof Error ? `Could not import career · ${error.message}` : "Could not import this career backup.");
     }
   };
 
@@ -1231,7 +1237,7 @@ export default function TheClub() {
       const normalized = normalizeCareer(saved);
       setActiveCareerId(id);
       setCareer(normalized);
-      setView(editorOnly ? "editor" : "overview");
+      setView("overview");
       setMode("game");
       setLoadError("");
     } catch (error) {
@@ -1294,16 +1300,15 @@ export default function TheClub() {
   if (!ready) return <div className="boot-screen"><ClubMark size={48} /><span>Setting the touchline…</span></div>;
   if (!purchase.access) return <div className="boot-screen"><ClubMark size={48} /><span>{purchase.error || "Checking game access…"}</span>
     {purchase.error && <button className="button button-secondary" onClick={() => window.location.reload()}>Retry</button>}</div>;
-  if (mode === "purchase" || (mode === "game" && purchase.access?.enabled && !purchase.access.products.includes("full")
-    && !(editorOnly && purchase.access.products.includes("editor") && view === "editor"))) {
+  if (mode === "purchase" || (mode === "game" && purchase.access?.enabled && !purchase.access.products.includes("full"))) {
     if (purchase.clientSecret) return <div className="start-screen compact-theme"><EmbeddedCheckout
       clientSecret={purchase.clientSecret} onClose={purchase.closeCheckout} /></div>;
     const requiredProduct = mode === "purchase" ? purchaseProduct : "full";
     return <div className="start-screen compact-theme"><PurchaseAccess product={requiredProduct}
       session={session} error={purchase.error} checkout={purchase.checkout} onSignIn={() => setAuthOpen(true)}
-      owned={!purchase.access.enabled || purchase.access.products.includes("full") || (requiredProduct === "editor" && purchase.access.products.includes("editor"))}
-      onContinue={() => { if (requiredProduct === "editor") { setEditorOnly(true); setMode(career ? "game" : "editor"); if (career) setView("editor"); } else { setEditorOnly(false); setMode(career ? "game" : "new"); } }}
-      onBack={() => { setEditorOnly(false); setMode("welcome"); }} />
+      owned={!purchase.access.enabled || purchase.access.products.includes(requiredProduct)}
+      onContinue={() => { if (requiredProduct === "editor") { setMode(career ? "game" : "welcome"); if (career) setView("editor"); } else { setMode(career ? "game" : "new"); } }}
+      onBack={() => { setMode("welcome"); }} />
       {authOpen && <CloudModal session={session} email={authEmail} setEmail={setAuthEmail} message={authMessage} setMessage={setAuthMessage} syncLabel={syncLabel} saves={cloudSaves} conflict={cloudConflict} busy={cloudBusy} onLoadCareer={loadCloudSave} onBranchCareer={branchCloudSave} onDeleteCareer={removeCloudSave} onKeepDevice={keepDeviceCareer} onUseCloud={useCloudCareer} onClose={() => setAuthOpen(false)} onSubmit={handleMagicLink} onSignOut={signOut} />}
     </div>;
   }
@@ -1322,19 +1327,27 @@ export default function TheClub() {
               <p className="setup-intro">{ownerSetup ? "Acquire a controlling stake, build a club portfolio and set the ambitions your managers must deliver." : "Choose a club, set your name and take charge of the first team."}</p>
               <label className="field-label" htmlFor={ownerSetup ? "owner-name" : "manager-name"}>{ownerSetup ? "Owner name" : "Manager name"}</label>
               <input id={ownerSetup ? "owner-name" : "manager-name"} className="text-input" maxLength={28} placeholder={ownerSetup ? "e.g. Morgan Ellis" : "e.g. Jamie Taylor"} value={managerName} onChange={(event) => setManagerName(event.target.value)} />
+              {!ownerSetup && <><label className="field-label" htmlFor="career-challenge">Career Challenge</label><select id="career-challenge" className="field-select" value={careerChallenge} onChange={event => setChallengeChoice(event.target.value as CareerChallenge)}>{CHALLENGES.map(challenge => <option key={challenge}>{challenge}</option>)}</select></>}
               <label className="field-label" htmlFor="career-country">Country</label>
-              <select id="career-country" className="field-select" value={selectedCountry} onChange={(event) => { const country = event.target.value; setSelectedCountry(country); const leagues = country === "England" ? ENGLISH_LEAGUES : WORLD_LEAGUES.filter((league) => league.country === country); const nextLeague = leagues[0]; if (nextLeague) { setSelectedLeague(nextLeague.id); const firstClub = CLUB_OPTIONS.find((club) => club.leagueId === nextLeague.id); if (firstClub) setSelectedClub(firstClub.id); } }}>{ALPHABETICAL_WORLD_PLAYER_COUNTRIES.map((country) => <option key={country}>{country}</option>)}</select>
+              <select id="career-country" className="field-select" value={selectedCountry} onChange={(event) => { const country = event.target.value; setSelectedCountry(country); const leagues = country === "England" ? ENGLISH_LEAGUES : WORLD_LEAGUES.filter((league) => league.country === country); const nextLeague = leagues[0]; if (nextLeague) { setSelectedLeague(nextLeague.id); const firstClub = setupClubs.find((club) => club.leagueId === nextLeague.id); if (firstClub) setSelectedClub(firstClub.id); } }}>{ALPHABETICAL_WORLD_PLAYER_COUNTRIES.map((country) => <option key={country}>{country}</option>)}</select>
               <label className="field-label" htmlFor="career-league">League</label>
-              <select id="career-league" className="field-select" value={selectedLeague} onChange={(event) => { const leagueId = event.target.value as LeagueId; setSelectedLeague(leagueId); const firstClub = CLUB_OPTIONS.find((club) => club.leagueId === leagueId); if (firstClub) setSelectedClub(firstClub.id); }}>{(selectedCountry === "England" ? ENGLISH_LEAGUES : WORLD_LEAGUES.filter((league) => league.country === selectedCountry)).map((league) => <option key={league.id} value={league.id}>{competitionDisplayName(league.name)} · {league.clubs} clubs</option>)}</select>
-              <div className="club-picker-heading"><span>{competitionDisplayName((selectedCountry === "England" ? ENGLISH_LEAGUES : WORLD_LEAGUES.filter((league) => league.country === selectedCountry)).find((league) => league.id === selectedLeague)?.name ?? "")} · {selectedCountry}</span><span>{CLUB_OPTIONS.filter((club) => club.leagueId === selectedLeague).length} clubs</span></div>
-              <div className="club-picker">{CLUB_OPTIONS.filter((club) => club.leagueId === selectedLeague).sort((a, b) => a.name.localeCompare(b.name, "en")).map((club) => <button key={club.id} type="button" onClick={() => setSelectedClub(club.id)} className={`club-choice ${selectedClub === club.id ? "selected" : ""}`}><ClubCrest club={{ shortName: club.shortName, name: club.name, colors: club.colors }} size="small" /><span><strong>{getClubDirectoryLabel(club.name)}</strong><small>{club.city} · {club.region} · {club.capacity.toLocaleString("en-GB")}</small></span>{selectedClub === club.id && <Check size={16} className="choice-check" />}</button>)}</div>
+              <select id="career-league" className="field-select" value={selectedLeague} onChange={(event) => { const leagueId = event.target.value as LeagueId; setSelectedLeague(leagueId); const firstClub = setupClubs.find((club) => club.leagueId === leagueId); if (firstClub) setSelectedClub(firstClub.id); }}>{(selectedCountry === "England" ? ENGLISH_LEAGUES : WORLD_LEAGUES.filter((league) => league.country === selectedCountry)).map((league) => <option key={league.id} value={league.id}>{competitionDisplayName(league.name)} · {league.clubs} clubs</option>)}</select>
+              <div className="club-picker-heading"><span>{competitionDisplayName((selectedCountry === "England" ? ENGLISH_LEAGUES : WORLD_LEAGUES.filter((league) => league.country === selectedCountry)).find((league) => league.id === selectedLeague)?.name ?? "")} · {selectedCountry}</span><span>{setupClubs.filter((club) => club.leagueId === selectedLeague).length} clubs</span></div>
+              <div className="club-picker">{setupClubs.filter((club) => club.leagueId === selectedLeague).sort((a, b) => a.name.localeCompare(b.name, "en")).map((club) => <button key={club.id} type="button" onClick={() => setSelectedClub(club.id)} className={`club-choice ${selectedClub === club.id ? "selected" : ""}`}><ClubCrest club={{ shortName: club.shortName, name: club.name, colors: club.colors }} size="small" /><span><strong>{getClubDirectoryLabel(club.name)}</strong><small>{club.city} · {club.region} · {club.capacity.toLocaleString("en-GB")}</small></span>{selectedClub === club.id && <Check size={16} className="choice-check" />}</button>)}</div>
               <button className="button button-primary button-wide start-career" onClick={startNewCareer}>{ownerSetup ? "Acquire this club" : "Begin your career"} {ownerSetup ? <Crown size={16} /> : <Sparkles size={16} />}</button>
               <button className="button button-quiet button-wide" onClick={() => { setOwnerSetup(false); setMode("welcome"); }}>Back</button>
             </section>
           ) : mode === "load" ? (
             <section className="setup-card save-library-card"><div className="setup-heading"><span className="step-count"><Save size={17} /></span><div><p className="eyebrow">CAREER LIBRARY</p><h2>Return to a save</h2></div></div><p className="setup-intro">Careers are stored separately on this device. Name a save or branch a new timeline without overwriting its parent.</p>{localSaves.length ? <div className="career-save-list" aria-label="Saved careers">{localSaves.map((save) => <article className={`career-save-row ${career?.id === save.id ? "career-save-active" : ""}`} key={save.id}><button className="career-save-open" onClick={() => { void loadLocalSave(save.id); }}><span className="career-save-crest">{saveClubInitials(save.club)}</span><span className="career-save-copy"><strong>{save.name ?? saveClubLabel(save.club)}</strong><small>{save.manager} · {save.country}</small>{save.lineage && <small>{save.lineage}</small>}<small>Season {save.season} · Round {save.round} · Saved {new Date(save.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</small></span><span className="career-save-load">{career?.id === save.id ? "ACTIVE" : "LOAD"}</span></button><div className="career-save-actions"><button type="button" aria-label="Restore previous automatic backup" title="Restore previous automatic backup" onClick={() => { if (window.confirm("Restore the previous automatic backup? The current version will be kept as a separate career.")) void restorePreviousSave(save.id); }}><History size={15} /></button><button type="button" aria-label={`Export ${save.name ?? save.manager}'s ${save.club} save`} title="Export backup" onClick={() => { void exportLocalSave(save.id); }}><Download size={15} /></button><button type="button" aria-label={`Branch from ${save.name ?? save.manager}'s ${save.club} save`} title="Create alternate timeline" onClick={() => { void branchLocalSave(save); }}><GitFork size={15} /></button><button type="button" className="career-save-delete" aria-label={`Delete ${save.name ?? save.manager}'s ${save.club} save`} title="Delete save" onClick={() => { void removeLocalSave(save); }}><Trash2 size={15} /></button></div></article>)}</div> : <p className="career-save-empty">No local career saves yet. Start a career or import a backup file.</p>}<label className="button button-secondary button-wide import-career-button">Import career file<input type="file" accept="application/json,.json" onChange={(event) => { void importCareer(event.target.files?.[0]); }} /></label>{loadError && <p className="form-error">{loadError}</p>}<button className="button button-quiet button-wide" onClick={() => setMode("welcome")}>Back</button></section>
           ) : mode === "editor" ? (
-            <div className="landing-tool-panel"><EditorStartPanel onBack={() => { setEditorOnly(false); setMode("welcome"); }} onNewCareer={() => { setEditorOnly(true); setOwnerSetup(false); setMode("new"); }} onLoadCareer={() => { setLoadError(""); setMode("load"); }} /></div>
+            <div className="landing-tool-panel"><EditorStartPanel onBack={() => { setMode("welcome"); }} onPreGame={() => setMode("pregame")} onInGame={() => {
+              if (career && purchase.access && (!purchase.access.enabled || (purchase.access.products.includes("full") && purchase.access.products.includes("editor")))) { setView("editor"); setMode("game"); }
+              else if (!purchase.access?.products.includes("full") && purchase.access?.enabled) { setPurchaseProduct("full"); setMode("purchase"); }
+              else if (purchase.access?.enabled && !purchase.access.products.includes("editor")) { setPurchaseProduct("editor"); setMode("purchase"); }
+              else { setLoadError(""); setMode("load"); }
+            }} /></div>
+          ) : mode === "pregame" ? (
+            <div className="landing-tool-panel"><PreGameWorkspace onBack={() => { setPreGamePatch(readPreGamePatch()); setMode("welcome"); }} /></div>
           ) : mode === "settings" ? (
             <div className="landing-tool-panel"><SettingsPanel settings={settings} onChange={setSettings} onBack={() => setMode("welcome")} /></div>
           ) : (
@@ -1342,7 +1355,7 @@ export default function TheClub() {
           )}
         </div>
         {landingPage && <section className="landing-showcase" id="features" aria-label="The Club features"><div className="landing-showcase-heading"><div><p className="eyebrow">FOOTBALL · BUILT TOGETHER</p><h2>Build a club that feels like yours</h2></div><span>Every season gives you another decision to make.</span></div><div className="landing-feature-grid"><article className="landing-feature-card landing-feature-stadium"><span className="landing-feature-kicker">01 · YOUR GROUND</span><Building2 size={23} /><h3>Make the stadium your own</h3><p>Shape the stands, seating, facilities and matchday atmosphere around your club.</p><button type="button" onClick={() => { setOwnerSetup(false); setMode("new"); }}>Build your club <span aria-hidden="true">↗</span></button></article><article className="landing-feature-card landing-feature-gameplay" id="gameplay"><span className="landing-feature-kicker">02 · EVERY MATCH</span><Activity size={23} /><h3>Bring your football to life</h3><p>Set your approach, prepare the squad and watch the team try to carry out your plan.</p><button type="button" onClick={() => { setOwnerSetup(false); setMode("new"); }}>Lead the team <span aria-hidden="true">↗</span></button></article><article className="landing-feature-card landing-feature-world"><span className="landing-feature-kicker">03 · A LIVING WORLD</span><Globe size={23} /><h3>Find your place in football</h3><p>Build a career across leagues, rivalries, player pathways and clubs around the world.</p><button type="button" onClick={() => { setOwnerSetup(false); setMode("new"); }}>Choose a club <span aria-hidden="true">↗</span></button></article><article className="landing-feature-card landing-feature-owner"><span className="landing-feature-kicker">04 · OWNERSHIP</span><Crown size={23} /><h3>Take charge of the future</h3><p>Set the direction, back your manager and make the big decisions off the pitch.</p><button type="button" onClick={() => { setOwnerSetup(true); setManagerName(""); setMode("new"); }}>Own a club <span aria-hidden="true">↗</span></button></article></div><div className="landing-showcase-footer"><span><Trophy size={17} /> Stadium development</span><span><Dumbbell size={17} /> Squad development</span><span><Users size={17} /> Club leadership</span></div></section>}
-        {landingPage && <section className="landing-pricing" id="pricing" aria-labelledby="landing-pricing-title"><div className="landing-pricing-heading"><div><p className="eyebrow">CHOOSE YOUR ACCESS</p><h2 id="landing-pricing-title">A place to start. A world to build.</h2></div><span>Clear, simple pricing for The Club.</span></div><div className="landing-pricing-grid"><article className="landing-price-card"><div className="landing-price-top"><span className="landing-price-icon"><Database size={21} /></span><span className="landing-price-label">TOOLS & CUSTOMISATION</span></div><h3>Editor</h3><p>Shape your football world with the editor.</p><div className="landing-price"><strong>£4.99</strong><span>Editor access</span></div><button className="button button-secondary" onClick={() => { setPurchaseProduct("editor"); setMode("purchase"); }}>Get editor</button></article><article className="landing-price-card landing-price-featured"><div className="landing-price-top"><span className="landing-price-icon"><Trophy size={21} /></span><span className="landing-price-label">THE COMPLETE CAREER</span></div><h3>The Club</h3><p>Full game access to build a career across the football world.</p><div className="landing-price"><strong>£9.99</strong><span>Full game access</span></div></article></div><p className="landing-pricing-note">Prices shown in GBP.</p></section>}
+        {landingPage && <section className="landing-pricing" id="pricing" aria-labelledby="landing-pricing-title"><div className="landing-pricing-heading"><div><p className="eyebrow">CHOOSE YOUR ACCESS</p><h2 id="landing-pricing-title">A place to start. A world to build.</h2></div><span>Clear, simple pricing for The Club.</span></div><div className="landing-pricing-grid"><article className="landing-price-card"><div className="landing-price-top"><span className="landing-price-icon"><Database size={21} /></span><span className="landing-price-label">TOOLS & CUSTOMISATION</span></div><h3>In-Game Editor</h3><p>Edit clubs, players and finances during an active career. The Pre-Game Editor is free.</p><div className="landing-price"><strong>£4.99</strong><span>Editor access</span></div><button className="button button-secondary" onClick={() => { setPurchaseProduct("editor"); setMode("purchase"); }}>Get In-Game Editor</button></article><article className="landing-price-card landing-price-featured"><div className="landing-price-top"><span className="landing-price-icon"><Trophy size={21} /></span><span className="landing-price-label">THE COMPLETE CAREER</span></div><h3>The Club</h3><p>Full game access to build a career across the football world.</p><div className="landing-price"><strong>£9.99</strong><span>Full game access</span></div></article></div><p className="landing-pricing-note">Prices shown in GBP.</p></section>}
         <div className="start-footer"><span>EST. 2026</span><span>THE GAME BELONGS TO YOU</span><span>PLAY AT YOUR PACE</span></div>
         {authOpen && <CloudModal session={session} email={authEmail} setEmail={setAuthEmail} message={authMessage} setMessage={setAuthMessage} syncLabel={syncLabel} saves={cloudSaves} conflict={cloudConflict} busy={cloudBusy} onLoadCareer={loadCloudSave} onBranchCareer={branchCloudSave} onDeleteCareer={removeCloudSave} onKeepDevice={keepDeviceCareer} onUseCloud={useCloudCareer} onClose={() => setAuthOpen(false)} onSubmit={handleMagicLink} onSignOut={signOut} />}
       </div>
@@ -1421,12 +1434,12 @@ function CareerLayout({ career, setCareer, view, setView, session, syncLabel, se
     if (view !== "archive") setArchiveSelection(null);
   }, [view]);
   useEffect(() => {
-    if (career.unemployed && view !== "jobs" && view !== "manager-career") setView("jobs");
+    if (career.unemployed && view !== "jobs" && view !== "manager-career" && view !== "help") setView("jobs");
 
   }, [career.unemployed, view, setView]);
   const profilePlayer = profilePlayerId ? career.players.find((player) => player.id === profilePlayerId) ?? getWorldPlayerDetails(profilePlayerId) : null;
   const profileReport = profilePlayerId ? getScoutingReport(career, profilePlayerId) : null;
-  const filteredNav = NAV_ITEMS.filter((item) => item.label.toLowerCase().includes(navSearch.toLowerCase()) && (item.id !== "ownership" || Boolean(career.ownershipCareer)) && (!career.ownershipCareer || OWNER_VIEW_IDS.has(item.id)));
+  const filteredNav = NAV_ITEMS.filter((item) => item.label.toLowerCase().includes(navSearch.toLowerCase()) && (item.id !== "ownership" || Boolean(career.ownershipCareer)) && (item.id !== "intelligence" || !career.unemployed) && (!career.ownershipCareer || OWNER_VIEW_IDS.has(item.id)));
   const activeTitle = NAV_ITEMS.find((item) => item.id === view)?.label ?? "Overview";
   const activeLeague = getCurrentLeague(career);
   const seasonEnd = isSeasonComplete(career);
@@ -1542,6 +1555,7 @@ function CareerLayout({ career, setCareer, view, setView, session, syncLabel, se
     <div className={`main-shell ${view === "stadium" ? "main-shell-stadium" : ""}`}>
       <header className="topbar"><div className="topbar-left"><button className="menu-toggle" aria-label="Open menu" onClick={() => setMobileNav(true)}><Menu size={20} /></button><div className="top-crumb"><span>{career.ownershipCareer ? "OWNER'S OFFICE" : "MY CLUB"}</span><b>/</b><strong>{activeTitle}</strong></div></div><div className="topbar-right"><div className="round-indicator"><CalendarDays size={15} /><span>{seasonEnd ? "Season complete" : `${getTopbarDate(career)} · ${worldWeek ? `World week ${career.round}` : `Round ${career.round} / ${activeLeague.rounds}`}`}</span></div><div className="top-divider" /><div className={`save-indicator ${cloudConflict?.id === career.id ? "save-indicator-conflict" : ""}`} title={syncLabel}><span className={session ? "save-dot online" : "save-dot"} /><span>{syncText}</span></div><button type="button" className="button button-secondary header-save-button" onClick={() => { void onManualSave(); }} title="Save this career now"><Save size={14} /> Save game</button><button className="button button-primary advance-button" onClick={nextAction} disabled={!career.unemployed && isMatchday && view === "tactics"}>{career.unemployed ? "Advance world" : seasonEnd ? "Start pre-season" : career.managerLeave?.status === "active" ? "Continue holiday" : isMatchday ? career.ownershipCareer ? "Resolve matchday" : "Match Day" : "Advance one day"}{isMatchday && !career.unemployed ? <Flag size={15} /> : <Clock3 size={15} />}</button></div></header>
       <CalendarRibbon career={career} onOpenCalendar={() => setView("calendar")} />
+      {career.managerStudio?.shared && !career.ownershipCareer && <div className="studio-handoff-banner"><span>Local Control · {career.managerStudio.shared.operators[career.managerStudio.shared.active]}</span><button onClick={() => setView("manager-studio")}>Manage Handoff</button></div>}
       {calendarNotice && <div className={`calendar-status-message ${isMatchday ? "calendar-status-matchday" : ""}`} role="status"><span>{calendarNotice}</span><button type="button" aria-label="Dismiss calendar update" onClick={() => setCalendarNotice("")}><X size={13} /></button></div>}
       <main className={`content-area ${view === "stadium" ? "content-area-stadium" : ""}`}>
         {(["squad", "tactics", "training", "fixtures", "scouting"] as View[]).includes(view) && !career.ownershipCareer && <div className="analytics-context"><BarChart3 size={15} /><span>Performance data and reports</span><button onClick={() => setView("analytics")}>Open Data Analytics Centre <ChevronRight size={14} /></button></div>}
@@ -1556,6 +1570,9 @@ function CareerLayout({ career, setCareer, view, setView, session, syncLabel, se
         {(view === "squad" || view === "tactics") && <SquadTacticsArea career={career} setCareer={setCareer} onPlayerProfile={openPlayerProfile} view={view} setView={setView} isMatchday={isMatchday} onInstantResult={playInstantResult} onLiveMatch={() => setMatchdayManagerOpen(true)} contractTalkRequest={contractTalkRequest} onContractTalkRequestConsumed={() => setContractTalkRequest(null)} />}
         {view === "training" && <TrainingPage career={career} setCareer={setCareer} onPlayerProfile={openPlayerProfile} />}
         {view === "analytics" && <AnalyticsCentre career={career} setCareer={setCareer} onPlayerProfile={openPlayerProfile} onNavigate={setView} />}
+        {view === "intelligence" && !career.unemployed && !career.ownershipCareer && <CareerIntelligence career={career} setCareer={setCareer} onNavigate={setView} onPlayerProfile={openPlayerProfile} />}
+        {view === "management-desk" && !career.unemployed && !career.ownershipCareer && <ManagementDesk career={career} setCareer={setCareer} onNavigate={setView} />}
+        {view === "manager-studio" && !career.unemployed && !career.ownershipCareer && <ManagerStudio career={career} setCareer={setCareer} onNavigate={setView} />}
         {view === "season-desk" && <SeasonDesk career={career} setCareer={setCareer} onNavigate={setView} />}
         {view === "fixtures" && <Fixtures career={career} setCareer={setCareer} onAdvance={nextAction} seasonEnd={seasonEnd} onClubProfile={(id) => { setDirectoryClubId(id); setView("world"); }} />}
         {view === "international" && <InternationalFootball career={career} onPlayerProfile={(playerId, known) => openPlayerProfile(playerId, !known)} />}
@@ -1572,9 +1589,10 @@ function CareerLayout({ career, setCareer, view, setView, session, syncLabel, se
         {view === "academy" && <Academy career={career} setCareer={setCareer} onPlayerProfile={openPlayerProfile} setView={setView} />}
         {view === "medical" && <MedicalDesk career={career} onPlayer={openPlayerProfile} />}
         {view === "commercial" && <FinanceArea initialWorkspace="commercial" career={career} setCareer={setCareer} />}
-        {view === "editor" && (purchaseAccessEnabled && !purchaseProducts.some(p => p === "editor" || p === "full")
-          ? <section className="panel"><h2>Editor access</h2><p>Unlock the editor for £4.99.</p><button className="button button-primary" onClick={onPurchaseEditor}>Get editor</button></section>
+        {view === "editor" && (purchaseAccessEnabled && !purchaseProducts.includes("editor")
+          ? <section className="panel"><h2>In-Game Editor</h2><p>Unlock editing in your active career for £4.99. The Pre-Game Editor is free from the main menu.</p><button className="button button-primary" onClick={onPurchaseEditor}>Get In-Game Editor</button></section>
           : <DatabaseEditor career={career} setCareer={setCareer} onBack={() => setView("overview")} />)}
+        {view === "help" && <HelpDesk onSignIn={onCloud} />}
         {view === "settings" && <SettingsPanel settings={settings} onChange={onSettingsChange} inCareer onBack={() => setView("overview")} />}
       </main>
       {view !== "stadium" && <footer className="app-footer"><span><span className="footer-mark" /> THE CLUB · SEASON {career.season}</span><div className="footer-actions"><button className="footer-save" onClick={onManualSave}><Save size={14} /> Save career</button><button className="footer-save" aria-label="Export a backup of the current career" title="Download a backup of the current career" onClick={() => downloadCareerBackup(career)}><Download size={14} /> Export backup</button><button className="footer-save" aria-label="Create a named alternate timeline from this career" title="Create a named alternate timeline" onClick={onSaveTimeline}><GitFork size={14} /> Branch save</button><button className="footer-save" onClick={onCloud}><Cloud size={14} /> {session ? "Cloud account" : "Cloud saves"}</button></div></footer>}
@@ -1614,7 +1632,8 @@ function Overview({ career, setCareer, onAdvance, seasonEnd, onPlayerProfile }: 
     </nav>
     <div className={`overview-panel overview-panel-${workspace}`}>
       {workspace === "snapshot" && <>
-        <div className="metrics-grid"><Metric icon={Trophy} label="League position" value={getPos(rank)} foot={`${currentRow.points} points · ${currentRow.played} played`} accent /><Metric icon={Banknote} label="Club balance" value={MONEY(club.balance)} foot={`${MONEY(club.transferBudget)} transfer budget`} /><Metric icon={Shield} label="Board confidence" value={`${club.boardTrust}%`} foot={club.boardTrust >= 60 ? "Secure" : "Under review"} /><Metric icon={Users} label="Supporter confidence" value={`${club.supporterConfidence}%`} foot="Season average" /></div>
+        <button className="button button-secondary" onClick={() => document.dispatchEvent(new CustomEvent("the-club-view", { detail: "manager-studio" }))}><Activity size={15} /> Open Manager Studio</button>
+        <section className="daily-action-brief"><h2>Today’s Priorities</h2>{getManagerInbox(career).filter(m => m.priority !== "Update").slice(0, 4).map(m => <button key={m.id} className="button button-secondary" onClick={() => document.dispatchEvent(new CustomEvent("the-club-view", {detail: "inbox"}))}>{m.subject} · {m.priority}</button>)}<button className="button button-secondary" onClick={() => document.dispatchEvent(new CustomEvent("the-club-view", {detail: "calendar"}))}>Review Calendar</button></section><div className="metrics-grid"><Metric icon={Trophy} label="League position" value={getPos(rank)} foot={`${currentRow.points} points · ${currentRow.played} played`} accent /><Metric icon={Banknote} label="Club balance" value={MONEY(club.balance)} foot={`${MONEY(club.transferBudget)} transfer budget`} /><Metric icon={Shield} label="Board confidence" value={`${club.boardTrust}%`} foot={club.boardTrust >= 60 ? "Secure" : "Under review"} /><Metric icon={Users} label="Supporter confidence" value={`${club.supporterConfidence}%`} foot="Season average" /></div>
         <section className="overview-daily-desk" aria-label="Manager daily desk"><div className={`overview-pressure-card ${((career.pressure ?? 18) >= 70 ? "is-high" : "")}`}><div className="overview-desk-heading"><span><Activity size={15} /> MANAGERIAL PRESSURE</span><strong>{(career.pressure ?? 18).toFixed(0)}<small> / 100</small></strong></div><div className="overview-pressure-meter" role="meter" aria-label="Managerial pressure" aria-valuemin={0} aria-valuemax={100} aria-valuenow={career.pressure ?? 18}><i style={{ width: `${career.pressure ?? 18}%` }} /></div><small>{(career.pressure ?? 18) >= 70 ? "Board scrutiny is high" : (career.pressure ?? 18) >= 40 ? "Results and expectations are under review" : "Position currently stable"}</small></div><div className="overview-inbox-card"><div className="overview-desk-heading"><span><Mail size={15} /> INBOX</span><button type="button" onClick={() => document.dispatchEvent(new CustomEvent("the-club-view", { detail: "inbox" }))}>Open inbox <ChevronRight size={13} /></button></div>{overviewInbox.length ? <div className="overview-inbox-list">{overviewInbox.map((message) => <button type="button" key={message.id} onClick={() => document.dispatchEvent(new CustomEvent("the-club-view", { detail: "inbox" }))}><span className={`overview-inbox-dot priority-${message.priority.toLowerCase().replaceAll(" ", "-")}`} /><span><strong>{message.subject}</strong><small>{message.category} · {message.date}</small></span><ChevronRight size={13} /></button>)}</div> : <p className="overview-inbox-empty">No new messages. Your club inbox is up to date.</p>}</div></section>
          <div className="overview-grid"><section className="next-match-card"><div className="match-topline"><div className="match-label"><span className="match-live-dot" /> NEXT MATCH</div><span>{seasonEnd ? "PRE-SEASON" : career.round > league.rounds ? "WORLD WEEK " + career.round : league.name.toUpperCase() + " · ROUND " + career.round}</span></div>{nextFixture && homeClub && awayClub ? <><div className="match-date">{pageDate(nextFixture.date)} <span>·</span> {formatGameTime(15)} <span>·</span> {nextFixture.homeClubId === career.clubId ? "Home" : "Away"}</div><div className="match-sides"><div className="match-team"><ClubCrest club={homeClub} size="large" /><strong>{homeClub.name}</strong><small>HOME</small></div><div className="match-vs"><span>VS</span><i /></div><div className="match-team"><ClubCrest club={awayClub} size="large" /><strong>{awayClub.name}</strong><small>AWAY</small></div></div><div className="match-bottom"><span><MapPin size={14} /> {nextFixture.homeClubId === career.clubId ? club.stadium.name : awayClub.city}</span><button className="button button-primary" onClick={onAdvance}>{getCalendarDate(career) >= nextFixture.date ? "Set match plan" : "Advance one day"} <Flag size={15} /></button></div></> : seasonEnd ? <div className="season-end-card"><div className="season-end-icon"><Trophy size={22} /></div><div><strong>That’s the season</strong><p>Take a look back, then prepare your squad for a new campaign.</p></div><button className="button button-primary" onClick={onAdvance}>Start next season <RefreshCw size={15} /></button></div> : <div className="world-rest-card"><span className="eyebrow">WORLD WEEK {career.round} OF {getSeasonWeekCount(career)}</span><strong>No league fixture this week</strong><p>Your {league.name} season is complete; the other divisions are finishing their campaign.</p><button className="button button-secondary" onClick={onAdvance}>Advance one day <Clock3 size={15} /></button></div>}{career.lastReport && !reportDismissed && <div className="match-report"><div className="report-icon"><Newspaper size={15} /></div><div><small>MATCH REPORT · {career.lastReport.result}</small><strong>{career.lastReport.headline}</strong><span>{career.lastReport.notes[0]}</span></div><button aria-label="Dismiss report" onClick={() => setReportDismissed(true)}><X size={15} /></button></div>}</section>
           <section className="table-card"><div className="card-heading"><div><p className="eyebrow">THE RUN-IN</p><h2>League table</h2></div><button className="text-button" onClick={() => document.dispatchEvent(new CustomEvent("the-club-view", { detail: "table" }))}>Full table</button></div><div className="mini-table-head"><span>#</span><span>Club</span><span>P</span><span>GD</span><span>Pts</span></div><div className="mini-table-body">{table.filter((row) => row.clubId !== career.clubId).slice(0, 4).map((row) => { const position = table.findIndex((entry) => entry.clubId === row.clubId) + 1; return <div key={row.clubId} className="mini-table-row"><span className="table-rank">{position}</span><span className="mini-club-name"><ClubCrest club={getClub(career, row.clubId)} size="small" />{getClub(career, row.clubId).name}</span><span>{row.played}</span><span className={row.goalsFor - row.goalsAgainst < 0 ? "negative" : ""}>{row.goalsFor - row.goalsAgainst > 0 ? "+" : ""}{row.goalsFor - row.goalsAgainst}</span><strong>{row.points}</strong></div>; })}</div><div className="table-cutline"><span>YOUR CLUB</span><i /></div><div className="mini-table-row current-last current"><span className="table-rank">{rank}</span><span className="mini-club-name"><ClubCrest club={club} size="small" />{club.name}</span><span>{currentRow.played}</span><span>{currentRow.goalsFor - currentRow.goalsAgainst > 0 ? "+" : ""}{currentRow.goalsFor - currentRow.goalsAgainst}</span><strong>{currentRow.points}</strong></div></section></div>
@@ -1622,7 +1641,7 @@ function Overview({ career, setCareer, onAdvance, seasonEnd, onPlayerProfile }: 
       </>}
       {workspace === "pressure" && <section className={`pressure-panel ${career.pressure! >= 70 ? "pressure-high" : ""}`}><div className="pressure-copy"><div><p className="eyebrow">PRESSURE FACTORS</p><strong>Managerial pressure</strong><small>Results, press coverage, supporter confidence, player rapport, dressing-room tension and the club target all shape this measure.</small></div><b>{(career.pressure ?? 18).toFixed(1)}<span> / 100</span></b></div><div className="pressure-meter" role="meter" aria-label="Managerial pressure" aria-valuemin={0} aria-valuemax={100} aria-valuenow={career.pressure ?? 18}><i style={{ width: `${career.pressure ?? 18}%` }} /></div><div className="pressure-signals"><span>FORM <b>+{pressureSignals.form.toFixed(1)}</b></span><span>PRESS <b>+{(pressureSignals.press * 0.62).toFixed(1)}</b></span><span>SUPPORTERS <b>+{(pressureSignals.supporters * 0.65).toFixed(1)}</b></span><span>PLAYERS <b>+{(pressureSignals.players * 0.7).toFixed(1)}</b></span><span>DRESSING ROOM <b>+{(pressureSignals.dressingRoom * 0.55).toFixed(1)}</b></span><span>BOARD TARGET <b>+{(pressureSignals.expectations * 0.8).toFixed(1)}</b></span></div><div className="pressure-foot"><span>Current run without a win <strong>{career.winlessRun ?? 0} match{(career.winlessRun ?? 0) === 1 ? "" : "es"}</strong></span><span>{pressureSignals.averageRapport}% average rapport · supporters {club.supporterConfidence}%</span></div></section>}
       {workspace === "promises" && <ManagerPromiseDesk career={career} setCareer={setCareer} />}
-      {workspace === "assistant" && <ManagerBriefing career={career} />}
+      {workspace === "assistant" && <><ManagerBriefing career={career} /><section className="panel card-pad"><h2>Career Intelligence</h2><p>Explore match trends, development, recruitment and scenario planning.</p><button className="button button-secondary" onClick={() => document.dispatchEvent(new CustomEvent("the-club-view", { detail: "intelligence" }))}>Open Career Intelligence <ChevronRight size={15} /></button></section></>}
       {workspace === "club" && <div className="lower-grid"><section className="news-card"><div className="card-heading"><div><p className="eyebrow">AROUND THE GROUND</p><h2>Club news</h2></div><button className="text-button" onClick={() => document.dispatchEvent(new CustomEvent("the-club-view", { detail: "newsroom" }))}>Open newsroom</button></div><div className="news-list">{recentNews.map((news) => <article key={news.id} className={`news-item ${news.type === "transfer" || news.type === "match" ? "overview-news-condensed" : ""}`}><span className={`news-type type-${news.type}`}>{news.type === "match" ? <Flag size={15} /> : news.type === "stadium" ? <Building2 size={15} /> : news.type === "transfer" ? <RefreshCw size={15} /> : news.type === "award" ? <Trophy size={15} /> : <Megaphone size={15} />}</span><div><small>{news.date} · {news.type.toUpperCase()}</small><strong>{news.headline}</strong><p>{news.body}</p></div></article>)}</div></section><section className="club-focus-card"><div className="card-heading"><div><p className="eyebrow">A CLUB WORTH BUILDING</p><h2>On and off the pitch</h2></div><Sparkles size={17} /></div><div className="focus-row"><span className="focus-icon"><Building2 size={16} /></span><div><strong>{club.stadium.name}</strong><small>{club.stadium.capacity.toLocaleString("en-GB")} capacity · {club.stadium.tiers} tier{club.stadium.tiers === 1 ? "" : "s"}</small></div><button className="focus-open" onClick={() => document.dispatchEvent(new CustomEvent("the-club-view", { detail: "stadium" }))}>Design</button></div><div className="focus-row"><span className="focus-icon"><Store size={16} /></span><div><strong>{club.sponsor}</strong><small>{MONEY(club.sponsorAnnual)} annual sponsor</small></div><button className="focus-open" onClick={() => { setCareer(sponsorProposal(career)); document.dispatchEvent(new CustomEvent("the-club-view", { detail: "finance" })); }}>Negotiate</button></div><div className="target-box"><span className="target-icon"><TargetIcon /></span><div><small>BOARD SEASON TARGET</small><strong>Finish in the top {club.targetPosition}</strong></div><span className={`target-status ${rank <= club.targetPosition ? "on-target" : "off-target"}`}>{rank <= club.targetPosition ? "ON COURSE" : "NEED A RUN"}</span></div></section></div>}
       {workspace === "identity" && <ClubDNACard career={career} />}
       {workspace === "history" && <ClubHeritageCard club={club} career={career} />}
@@ -1661,14 +1680,23 @@ function ManagerInbox({ career, setCareer, setView, onPlayerProfile, onClubProfi
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState("");
   const [delegationOpen, setDelegationOpen] = useState(false);
+  const [inboxSearch, setInboxSearch] = useState("");
+  const [attentionOnly, setAttentionOnly] = useState(false);
+  const [mobileReading, setMobileReading] = useState(false);
   const messages = getManagerInbox(career);
   const unread = messages.filter((message) => !message.read).length;
   const responsibilities = getClubResponsibilities(career);
   const effectiveDelegations = getEffectiveInboxDelegations(career);
   const delegatedCount = effectiveDelegations.length;
-  const visibleMessages = filter === "All" ? messages : messages.filter((message) => message.category === filter);
+  const visibleMessages = messages.filter(message =>
+    (filter === "All" || message.category === filter) &&
+    (!attentionOnly || message.priority !== "Update") &&
+    (!inboxSearch.trim() || [message.subject, message.body, message.category, ...message.references?.map(r => r.label) ?? []].join(" ").toLowerCase().includes(inboxSearch.trim().toLowerCase()))
+  ).sort((a, b) => Number(b.priority === "Urgent") - Number(a.priority === "Urgent")
+    || Number(b.priority === "Action needed") - Number(a.priority === "Action needed"));
   const selected = visibleMessages.find((message) => message.id === selectedId) ?? visibleMessages[0] ?? null;
   const selectMessage = (message: ManagerInboxMessage) => {
+    setMobileReading(true);
     setSelectedId(message.id);
     setFeedback("");
     if (!message.read) setCareer(markManagerInboxRead(career, [message.id]));
@@ -1717,8 +1745,9 @@ function ManagerInbox({ career, setCareer, setView, onPlayerProfile, onClubProfi
     <SectionHeading kicker="THE MANAGER’S OFFICE" title="Inbox" detail="Current decisions and the latest week of briefings. Earlier routine updates stay in the Newsroom." action={<div className="inbox-heading-actions"><button type="button" className="button button-secondary" onClick={() => setView("world")}><Search size={15} /> Search clubs & players</button><button type="button" className="button button-secondary" onClick={() => setView("newsroom")}><Newspaper size={15} /> Open newsroom</button></div>} />
     <section className="inbox-summary-strip" aria-label="Inbox summary"><div><Mail size={17} /><span><strong>{messages.length}</strong><small>MESSAGES</small></span></div><div><span className="inbox-unread-dot" /><span><strong>{unread}</strong><small>UNREAD</small></span></div><button type="button" className="button button-secondary button-small" aria-expanded={delegationOpen} onClick={() => setDelegationOpen((open) => !open)}><Users size={14} /> Delegate routine updates{delegatedCount ? ` · ${delegatedCount}` : ""}</button><button type="button" className="button button-secondary button-small" onClick={() => { setCareer(markAllManagerInboxRead(career)); setFeedback("All current messages marked as read."); }} disabled={unread === 0}><Check size={14} /> Mark all read</button></section>
     {delegationOpen && <section className="inbox-delegation-panel" aria-label="Delegate routine inbox updates"><div><strong>Let your staff handle routine briefings</strong><p>Delegated updates remain in the newsroom. Urgent messages and decisions stay in your inbox.</p></div><label>Routine briefing frequency <select value={career.inboxCadence ?? "Daily"} onChange={event => setCareer(setManagerInboxCadence(career, event.target.value as InboxCadence))}><option>Daily</option><option>Weekly</option><option>Decisions only</option></select></label><div className="inbox-delegation-options">{MANAGER_INBOX_DELEGATION_OPTIONS.map(({ category, area }) => { const responsibility = responsibilities.find((item) => item.id === area); const staff = responsibility?.assigned; const isDelegated = effectiveDelegations.includes(category); const canDelegate = Boolean(staff && staff.role !== "First-Team Manager"); return <label className={`inbox-delegation-option ${!canDelegate ? "is-unavailable" : ""}`} key={category}><input type="checkbox" checked={isDelegated} disabled={!canDelegate} onChange={(event) => setCareer(setManagerInboxDelegation(career, category, event.target.checked))} /><span><strong>{category}</strong><small>{staff ? `${staff.name} · ${staff.role}` : `Assign ${responsibility?.roles.join(" or ") ?? "staff"} in Staff & board`}</small></span></label>; })}</div></section>}
-    <div className="inbox-filter-row" role="group" aria-label="Filter inbox messages">{INBOX_FILTERS.map((item) => <button type="button" key={item} className={filter === item ? "active" : ""} aria-pressed={filter === item} onClick={() => { setFilter(item); setSelectedId(null); setFeedback(""); }}>{item}</button>)}</div>
-    <section className="inbox-workspace" aria-label="Manager inbox">
+    <div className="inbox-search-tools"><label><Search size={16} /><input type="search" placeholder="Search messages or people" value={inboxSearch} onChange={e => {setInboxSearch(e.target.value); setMobileReading(false);}} /></label><button type="button" className="button button-secondary" aria-pressed={attentionOnly} onClick={() => {setAttentionOnly(!attentionOnly); setMobileReading(false);}}>Needs Attention · {messages.filter(m => m.priority !== "Update").length}</button></div>
+    <div className="inbox-filter-row" role="group" aria-label="Filter inbox messages">{INBOX_FILTERS.map((item) => <button type="button" key={item} className={filter === item ? "active" : ""} aria-pressed={filter === item} onClick={() => { setFilter(item); setSelectedId(null); setFeedback(""); setMobileReading(false); }}>{item}</button>)}</div>
+    <section className={`inbox-workspace ${mobileReading ? "mobile-reading" : ""}`} aria-label="Manager inbox">
       <div className="inbox-message-list" aria-label="Messages">
         <div className="inbox-list-heading"><span>{filter === "All" ? "ALL CORRESPONDENCE" : filter.toUpperCase()}</span><small>{visibleMessages.length} {visibleMessages.length === 1 ? "message" : "messages"}</small></div>
         {visibleMessages.map((message) => <button type="button" key={message.id} className={`inbox-message-row ${message.read ? "is-read" : "is-unread"} ${selected?.id === message.id ? "is-selected" : ""} inbox-priority-${message.priority.toLowerCase().replaceAll(" ", "-")}`} onClick={() => selectMessage(message)} aria-current={selected?.id === message.id ? "true" : undefined}>
@@ -1727,6 +1756,7 @@ function ManagerInbox({ career, setCareer, setView, onPlayerProfile, onClubProfi
         {!visibleMessages.length && <div className="inbox-empty-list"><Mail size={21} /><strong>No messages in this folder</strong><span>News and decisions will appear here as your career progresses.</span></div>}
       </div>
       <article className="inbox-reading-pane" aria-live="polite">
+        <button type="button" className="inbox-mobile-back button button-secondary" onClick={() => setMobileReading(false)}>Back to Inbox</button>
         {selected ? <>
           <div className="inbox-reading-meta"><span className={`inbox-priority-pill inbox-pill-${selected.priority.toLowerCase().replaceAll(" ", "-")}`}>{priorityLabel(selected.priority)}</span><span>{selected.category}</span><time>{selected.date}</time></div>
           <h2>{title}</h2><p className="inbox-message-body">{selected.body}</p>
@@ -1807,6 +1837,16 @@ function Newsroom({ career, setView, onPlayerProfile, onClubProfile }: { career:
   const [category, setCategory] = useState<NewsroomCategory>("all");
   const [query, setQuery] = useState("");
   const [expandedStory, setExpandedStory] = useState<string | null>(null);
+  const [followed, setFollowed] = useState<string[]>([]);
+  const [followingOnly, setFollowingOnly] = useState(false);
+  useEffect(() => {
+    try { setFollowed(JSON.parse(localStorage.getItem("club-news-following") ?? "[]")); } catch { /* Start with no follows. */ }
+  }, []);
+  const toggleFollow = (id: string) => {
+    const next = followed.includes(id) ? followed.filter(x => x !== id) : [...followed, id];
+    setFollowed(next);
+    try { localStorage.setItem("club-news-following", JSON.stringify(next)); } catch { /* Storage may be unavailable. */ }
+  };
   const leagueId = club.leagueId as LeagueId;
   const selectedLeague = getCurrentLeague(career);
   const playedInDivision = career.fixtures.filter((fixture) => fixture.leagueId === leagueId && fixture.played && fixture.homeGoals !== null && fixture.awayGoals !== null);
@@ -1890,13 +1930,20 @@ function Newsroom({ career, setView, onPlayerProfile, onClubProfile }: { career:
   };
   const activeStories = category === "social" ? socialStories : published;
 
-  const filteredStories = activeStories.filter((story) => (category === "all" || category === "social" || (["local", "national", "world"].includes(category) ? scopeOf(story) === category : category === "rumours" ? story.editorial === "rumour" : story.type === category)) && (!query.trim() || `${story.headline} ${story.body} ${story.league ?? ""} ${story.source ?? ""}`.toLowerCase().includes(query.trim().toLowerCase())));
+  const filteredStories = activeStories.filter((story) => (!followingOnly || [...story.relatedClubIds ?? [], ...story.relatedPlayerIds ?? [], ...(story.league ? [story.league] : [])].some(id => followed.includes(id))) && (category === "all" || category === "social" || (["local", "national", "world"].includes(category) ? scopeOf(story) === category : category === "rumours" ? story.editorial === "rumour" : story.type === category)) && (!query.trim() || `${story.headline} ${story.body} ${story.league ?? ""} ${story.source ?? ""}`.toLowerCase().includes(query.trim().toLowerCase())));
   const lead: NewsroomStory = published[0] ?? scoreStories[0] ?? personalStories[0] ?? { id: "season-start", date: "Pre-season", headline: "A new season is taking shape", body: `${club.name} begin the campaign with a full schedule ahead. Follow results, deals and the stories shaping the English pyramid.`, type: "club", route: "overview" };
   const breakingStories = published.filter((story) => story.id !== lead.id && ["match", "transfer", "press"].includes(story.type)).slice(0, 3);
   const topTenStories = [...new Map(published.map((story) => [story.id, story])).values()].slice(0, 10);
 
   return <><div className="newsroom-page">
     <header className="newsroom-heading"><h1>Newsroom</h1></header>
+    <div className="news-follow-tools">
+      <button className="button button-secondary" aria-pressed={followingOnly} onClick={() => setFollowingOnly(!followingOnly)}>Following · {followed.length}</button>
+      {[...(lead.relatedClubIds ?? []).map(id => ({id, name: career.clubs.find(c => c.id === id)?.name ?? id})),
+        ...(lead.relatedPlayerIds ?? []).map(id => ({id, name: career.players.find(p => p.id === id)?.name ?? getWorldPlayerDetails(id)?.name ?? id})),
+        ...(lead.league ? [{id: lead.league, name: lead.league}] : [])].map(item =>
+        <button key={item.id} className="button button-secondary" onClick={() => toggleFollow(item.id)}>{followed.includes(item.id) ? "Unfollow" : "Follow"} {item.name}</button>)}
+    </div>
 
     <div className="newsroom-top-grid">
       <article className={`news-lead type-${lead.type}`}>
@@ -1968,6 +2015,14 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
   const matchFinished = isManagedMatchComplete(live) && !segmentPending;
   const atHalfTime = live.minute === 45 && !segmentPending && !completedBreaks.current.has(45);
   const [deskTab, setDeskTab] = useState<"commentary" | "analysis">("commentary");
+  const deskNavigation = useRef<HTMLElement>(null);
+  const openDeskAnalysis = () => {
+    setDeskTab("analysis");
+    requestAnimationFrame(() => {
+      deskNavigation.current?.focus({ preventScroll: true });
+      deskNavigation.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
   const [speed, setSpeed] = useState<1 | 2 | 4 | 8 | 16>(1);
   const [feedMode, setFeedMode] = useState<"Commentary" | "Highlights" | "Off">("Commentary");
   const [matchInfoPanel, setMatchInfoPanel] = useState<"ground" | "tactics" | "table" | "players" | "commentary" | "touchline">("tactics");
@@ -2229,9 +2284,16 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
           }
           segmentPlayback.current = { minute: next.activeMatch?.minute ?? live.minute, elapsed: LIVE_MATCH_SEQUENCE_SECONDS };
           setCareer(next); }}><Clock3 size={14} />{live.minute >= 90 ? `Play added time · to ${formatMatchMinute(Math.min(getManagedMatchDuration(live), live.minute + 15))}` : `Skip 15 min · to ${formatMatchMinute(Math.min(getManagedMatchDuration(live), live.minute + 15))}`}</button></div></> : <button className="button button-primary" type="button" onClick={onFinish}><Check size={16} />Finish match</button>}</div>
-      <nav className="desk-view-tabs" aria-label="Match desk views">{(["commentary", "analysis"] as const).map(tab => <button key={tab} type="button" aria-pressed={deskTab === tab} onClick={() => setDeskTab(tab)}>{tab === "commentary" ? "Live Commentary" : "Match Analyst"}</button>)}</nav>
+      <nav ref={deskNavigation} tabIndex={-1} className="desk-view-tabs" aria-label="Match desk views">{(["commentary", "analysis"] as const).map(tab => <button key={tab} type="button" aria-pressed={deskTab === tab} onClick={() => setDeskTab(tab)}>{tab === "commentary" ? "Live Commentary" : "Match Analyst"}</button>)}</nav>
       {deskTab === "commentary" ? <><MatchDeskCommentary events={displayed.events} minute={displayed.minute} homeId={home.id} awayId={away.id} teamName={teamName} formatMinute={formatMatchMinute} /></> : <MatchDeskTrends events={displayed.events} homeId={home.id} awayId={away.id} homeName={homeName} awayName={awayName} minute={displayed.minute} />}
-      </section><div className="desk-right"><MatchDeskAnalystPreview events={displayed.events} homeId={home.id} awayId={away.id} homeName={homeName} awayName={awayName} onOpen={() => setDeskTab("analysis")} /><MatchDeskRail homeName={homeName} awayName={awayName} ratings={deskRatings} table={compactTable} clubName={(id) => getReadableClubLabel(career, id, getClub(career, id).name)} userClubId={career.clubId} isCup={isCupMatch} />
+      </section><div className="desk-right"><MatchDeskAnalystPreview events={displayed.events} homeId={home.id} awayId={away.id} homeName={homeName} awayName={awayName} minute={displayed.minute} onOpen={openDeskAnalysis} />
+      <MatchDeskTouchlineReview events={displayed.events} clubId={career.clubId} opponentId={userIsHome ? away.id : home.id} isHome={userIsHome} minute={displayed.minute}
+        goalDifference={userIsHome ? displayed.homeGoals - displayed.awayGoals : displayed.awayGoals - displayed.homeGoals}
+        plan={career.tacticalPhasePlan ? normalizeTacticalPhasePlan(career.tacticalPhasePlan) : tacticalPhasePlanForStyle(career.style)}
+        pressing={career.pressingIntensity ?? 55} line={career.defensiveLine ?? 50} disabled={matchFinished || segmentPending || breakStage !== null}
+        onApply={(review) => { setPlaying(false); const updated = applyLiveMatchTactics(career, review.changes); setCareer(updated);
+          setTacticDraft(draft => ({ ...draft, ...review.changes })); }} />
+      <MatchDeskRail homeName={homeName} awayName={awayName} ratings={deskRatings} table={compactTable} clubName={(id) => getReadableClubLabel(career, id, getClub(career, id).name)} userClubId={career.clubId} isCup={isCupMatch} />
       <aside className={`live-match-sidebar ${matchInfoOpen ? "is-open" : ""}`} aria-label="More match information">
         <nav className="live-match-info-tabs" role="tablist" aria-label="Match information" onClick={() => setMatchInfoOpen(true)}>
           {([["tactics", "Tactics"], ["table", "League"], ["players", "Players"], ["commentary", "Events"], ["touchline", "Touchline"]] as const).map(([panel, label]) => <button type="button" role="tab" key={panel} id={`live-match-tab-${panel}`} aria-selected={matchInfoPanel === panel} aria-controls={`live-match-panel-${panel}`} onClick={() => setMatchInfoPanel(panel)}>{label}</button>)}
@@ -2979,6 +3041,7 @@ function FormationMini({ formation }: { formation: string }) {
 }
 
 function Tactics({ career, setCareer, isMatchday, onPlayerProfile }: { career: Career; setCareer: (career: Career) => void; isMatchday: boolean; onPlayerProfile: (playerId: string) => void }) {
+  const [comparePlan, setComparePlan] = useState("");
   const [tacticsTab, setTacticsTab] = useState<"overview" | "on-ball" | "off-ball" | "opposition" | "rules" | "transition" | "player-roles" | "partnerships" | "set-pieces" | "match-plans" | "analysis" | "scout-report">("overview");
   const [setPieceTab, setSetPieceTab] = useState<"corners" | "free-kicks" | "penalties">("corners");
   const [selectedSlotIndex, setSelectedSlotIndex] = useState(0);
@@ -3100,6 +3163,7 @@ function Tactics({ career, setCareer, isMatchday, onPlayerProfile }: { career: C
   const adjust = (field: "pressingIntensity" | "defensiveLine" | "passingTempo" | "attackingWidth" | "defensiveCompactness", value: number) => setCareer({ ...career, [field]: value, tacticalFamiliarity: Math.max(0, (career.tacticalFamiliarity ?? 55) - 2), activeTacticalSystemId: null });
   const phasePlan = career.tacticalPhasePlan ? normalizeTacticalPhasePlan(career.tacticalPhasePlan) : tacticalPhasePlanForStyle(career.style);
   const shapeReadiness = getMatchShapeReadiness(career, career.clubId, 0);
+  const tacticalExecution = useMemo(() => getTeamTacticalExecution(career), [career]);
   const updatePhasePlan = <K extends keyof TacticalPhasePlan>(key: K, value: TacticalPhasePlan[K]) => setCareer({ ...career, tacticalPhasePlan: { ...phasePlan, [key]: value }, tacticalFamiliarity: Math.max(0, (career.tacticalFamiliarity ?? 55) - 1), activeTacticalSystemId: null });
   const tacticalZoneAt = (x: number, y: number, naturalPosition: Position) => {
     if (naturalPosition === "GK") return "GK" as const;
@@ -3268,8 +3332,10 @@ function Tactics({ career, setCareer, isMatchday, onPlayerProfile }: { career: C
     return { x: local.x, y: local.y };
   };
   return <div className={`tactics-screen tactics-tab-${tacticsTab}`}>
+    <div className="tactical-execution-summary"><Activity size={16} /><span>Plan Execution</span><strong>{tacticalExecution.average}/100</strong><small>Role fit, fitness and familiarity</small></div>
+    {tacticsTab === "analysis" && <section className="panel card-pad"><p className="eyebrow">TACTICAL ADVISER</p><h2>Evidence-Based Approach</h2><p>{recommendTactics(career).rationale}</p><button type="button" className="button button-secondary" disabled={!!career.activeMatch} onClick={() => setCareer(applyEvidenceTactics(career))}>Apply Suggested Approach</button><small> Review the settings in the tactics board after applying.</small></section>}
     <header className="tactics-toolbar"><div className="tactics-toolbar-title"><Activity size={17} /><strong>Match plan</strong><span>{isMatchday ? "Pre-match setup" : "Season setup"}</span></div><div className="tactics-navigation"><div className="tactics-tab-buttons" role="tablist" aria-label="Tactics sections">{([["overview", "Overview"], ["on-ball", "On the Ball"], ["off-ball", "Off the Ball"], ["opposition", "Opposition"], ["transition", "Transition"], ["set-pieces", "Set Pieces"], ["partnerships", "Team Chemistry"], ["scout-report", "Scout Report"]] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tacticsTab === id} className={tacticsTab === id ? "active" : ""} onClick={() => { setTacticsTab(id); if (id === "on-ball") setPhase("In possession"); if (id === "off-ball") setPhase("Out of possession"); if (id === "transition") setPhase("In transition"); }}>{label}</button>)}</div><label className="tactics-utility-picker"><span>More tools</span><select className="compact-select" aria-label="More tactics tools" value={tacticsTab === "player-roles" || tacticsTab === "match-plans" || tacticsTab === "analysis" || tacticsTab === "rules" ? tacticsTab : ""} onChange={(event) => event.target.value && setTacticsTab(event.target.value as typeof tacticsTab)}><option value="">Choose a tool</option><option value="player-roles">Player roles</option><option value="match-plans">Saved plans</option><option value="analysis">Match analysis</option><option value="rules">Conditional instructions</option></select></label></div><label className="tactics-formation-picker"><span>Formation</span><select className="compact-select" value={career.formation} onChange={(event) => update("formation", event.target.value)}>{FORMATION_OPTIONS.map((formation) => <option key={formation}>{formation}</option>)}</select></label><div className="tactics-save-actions"><input className="compact-input" maxLength={36} value={tacticalName} aria-label="Name this tactic" placeholder="Name this tactic…" onChange={(event) => setTacticalName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") saveSystem(); }} /><button type="button" className="button button-secondary button-small" disabled={!tacticalName.trim() || (career.tacticalSystems?.length ?? 0) >= 8 || Boolean(career.activeMatch)} onClick={() => saveSystem()} title="Save the current tactic"><Save size={13} /> Save</button><select className="compact-select" aria-label="Load a saved tactic" value={career.activeTacticalSystemId ?? ""} onChange={(event) => event.target.value && loadSystem(event.target.value)}><option value="">Load a saved plan</option>{(career.tacticalSystems ?? []).map((system) => <option key={system.id} value={system.id}>{system.name} · {system.formation}</option>)}</select></div></header>
-    <section className="panel card-pad saved-tactics-panel" aria-label="Saved tactical systems" hidden={tacticsTab !== "match-plans"}><div className="card-heading"><div><p className="eyebrow">SAVED PLANS · {career.tacticalSystems?.length ?? 0} / 8</p><h2>Your saved plans</h2></div><Save size={17} /></div><p className="saved-tactics-intro">Save a separate setup for each opponent. A plan stores your formation, starting XI, player roles, instructions and set-piece choices.</p>{tacticalMessage && <p className="saved-tactics-message" role="status">{tacticalMessage}</p>}{career.tacticalSystems?.length ? <div className="saved-tactics-list">{career.tacticalSystems.map((system) => <article className={`saved-tactic-card ${career.activeTacticalSystemId === system.id ? "saved-tactic-active" : ""}`} key={system.id}><div className="saved-tactic-summary"><span className="saved-tactic-formation">{system.formation}</span><div><strong>{system.name}</strong><small>{system.style} · {system.mentality} · {system.lineup.length} starters · saved S{system.savedSeason} R{system.savedRound}</small></div><span className="saved-tactic-status">{career.activeTacticalSystemId === system.id ? "IN USE" : "SAVED"}</span></div><div className="saved-tactic-actions"><button type="button" className="button button-secondary button-small" disabled={career.activeMatch?.fixtureId !== undefined} onClick={() => loadSystem(system.id)}>{career.activeTacticalSystemId === system.id ? "Reload system" : "Load system"}</button><button type="button" className="button button-quiet button-small" disabled={Boolean(career.activeMatch)} onClick={() => saveSystem(system.id, system.name)} title="Replace this preset with the current tactics">Update</button><button type="button" className="button button-quiet button-small saved-tactic-delete" disabled={Boolean(career.activeMatch)} onClick={() => removeSystem(system.id, system.name)} aria-label={`Delete ${system.name}`}><Trash2 size={14} /></button></div></article>)}</div> : <p className="saved-tactics-empty">No systems saved yet. Save the current setup to build your tactical library.</p>}</section>
+    {tacticsTab === "match-plans" && <section className="panel card-pad"><h2>Compare Tactical Plans</h2><label>Saved Plan <select value={comparePlan} onChange={e => setComparePlan(e.target.value)}><option value="">Choose a plan</option>{(career.tacticalSystems ?? []).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>{(career.tacticalSystems ?? []).filter(p => p.id === comparePlan).map(p => <table className="tactical-compare" key={p.id}><thead><tr><th>Instruction</th><th>Current</th><th>{p.name}</th></tr></thead><tbody>{(["formation", "style", "pressingIntensity", "defensiveLine", "passingTempo", "attackingWidth", "defensiveCompactness"] as const).map(k => <tr key={k}><th>{k.replace(/([A-Z])/g, " $1")}</th><td>{career[k]}</td><td>{p[k]}</td></tr>)}</tbody></table>)}</section>}<section className="panel card-pad saved-tactics-panel" aria-label="Saved tactical systems" hidden={tacticsTab !== "match-plans"}><div className="card-heading"><div><p className="eyebrow">SAVED PLANS · {career.tacticalSystems?.length ?? 0} / 8</p><h2>Your saved plans</h2></div><Save size={17} /></div><p className="saved-tactics-intro">Save a separate setup for each opponent. A plan stores your formation, starting XI, player roles, instructions and set-piece choices.</p>{tacticalMessage && <p className="saved-tactics-message" role="status">{tacticalMessage}</p>}{career.tacticalSystems?.length ? <div className="saved-tactics-list">{career.tacticalSystems.map((system) => <article className={`saved-tactic-card ${career.activeTacticalSystemId === system.id ? "saved-tactic-active" : ""}`} key={system.id}><div className="saved-tactic-summary"><span className="saved-tactic-formation">{system.formation}</span><div><strong>{system.name}</strong><small>{system.style} · {system.mentality} · {system.lineup.length} starters · saved S{system.savedSeason} R{system.savedRound}</small></div><span className="saved-tactic-status">{career.activeTacticalSystemId === system.id ? "IN USE" : "SAVED"}</span></div><div className="saved-tactic-actions"><button type="button" className="button button-secondary button-small" disabled={career.activeMatch?.fixtureId !== undefined} onClick={() => loadSystem(system.id)}>{career.activeTacticalSystemId === system.id ? "Reload system" : "Load system"}</button><button type="button" className="button button-quiet button-small" disabled={Boolean(career.activeMatch)} onClick={() => saveSystem(system.id, system.name)} title="Replace this preset with the current tactics">Update</button><button type="button" className="button button-quiet button-small saved-tactic-delete" disabled={Boolean(career.activeMatch)} onClick={() => removeSystem(system.id, system.name)} aria-label={`Delete ${system.name}`}><Trash2 size={14} /></button></div></article>)}</div> : <p className="saved-tactics-empty">No systems saved yet. Save the current setup to build your tactical library.</p>}</section>
     <div className="tactics-layout">
       <section className="tactics-squad-rail">
         <div className="tactics-rail-heading"><div><p className="eyebrow">SQUAD SELECTION</p><h2>Starting XI</h2></div><strong>{selected.length} / 11</strong></div>
@@ -3372,7 +3438,7 @@ function Tactics({ career, setCareer, isMatchday, onPlayerProfile }: { career: C
         <section hidden={tacticsTab !== "partnerships"} className="panel card-pad tactical-chemistry-panel" aria-labelledby="tactical-chemistry-title"><div className="card-heading"><div><p className="eyebrow">XI CONNECTIONS</p><h2 id="tactical-chemistry-title">Player partnerships</h2></div><Users size={17} /></div><div className="chemistry-system-readout"><span><strong>{chemistry.tacticalFamiliarity}%</strong><small>TEAM SHAPE</small></span><span><strong>{chemistry.averageRating}%</strong><small>PAIR AVERAGE</small></span><span><strong>{chemistry.matchImpact >= 0 ? "+" : ""}{chemistry.matchImpact.toFixed(2)}</strong><small>PAIR EFFECT</small></span><p>Every line joins players in linked positions: goalkeeper to defenders, defenders across the line and into midfield, then midfield into attack. Green means 75%+, amber 56–74%, red below 56%.</p></div><div className="chemistry-link-list">{chemistryLineLinks.length ? chemistryLineLinks.map((link) => { const first = career.players.find((player) => player.id === link.playerId); const second = career.players.find((player) => player.id === link.linkedPlayerId); if (!first || !second) return null; return <article className={`chemistry-link-card chemistry-fit-${link.tacticalFitBand}`} key={`${link.playerId}-${link.linkedPlayerId}`}><div className="chemistry-link-heading"><span><button type="button" onClick={() => onPlayerProfile(first.id)}>{first.name}</button><b>↔</b><button type="button" onClick={() => onPlayerProfile(second.id)}>{second.name}</button></span><strong>{link.rating}<small>% connection</small></strong><span className="chemistry-fit-score" title={link.tacticalExplanation}>TACTICAL FIT {link.tacticalFit}% · {link.tacticalFitBand}</span></div><div className="chemistry-link-meter"><i style={{ width: `${link.rating}%` }} /></div><div className="chemistry-link-detail"><b>{link.label}</b><span>{link.sharedMinutes ? `${Math.round(link.sharedMinutes / 90)} shared match-equivalents` : link.sharedTrainingSessions ? `${Math.floor(link.sharedTrainingSessions)} shared tactical sessions` : `${link.roleCompatibility}/10 role connection`}</span></div></article>; }) : <div className="chemistry-empty-state"><strong>Partnerships are just starting</strong><span>Connections strengthen as these players share competitive minutes and training in a settled formation.</span></div>}</div><div className="chemistry-method-note">Pair understanding grows with time played together and shared tactical training. It is recalculated for the current formation, so the lines follow each player's on-pitch neighbours.</div></section>
         <div hidden={tacticsTab !== "overview"} className="panel card-pad"><div className="card-heading"><div><p className="eyebrow">TEAM SHAPE</p><h2>Formation</h2></div><Activity size={17} /></div><div className="formation-grid">{FORMATION_OPTIONS.map((formation) => <button type="button" key={formation} className={"formation-card" + (career.formation === formation ? " selected" : "")} aria-pressed={career.formation === formation} onClick={() => update("formation", formation)}><FormationMini formation={formation} /><strong>{formation}</strong><small>{formation === "4-1-4-1" ? "Compact block" : formation === "3-4-3" ? "Wide attack" : formation === "5-3-2" ? "Low block" : formation === "4-5-1" ? "Midfield control" : formation === "4-4-2" ? "Balanced" : formation === "4-3-3" ? "Forward press" : formation === "4-2-3-1" ? "Two holding · three advanced" : "Midfield overload"}</small></button>)}</div><div className="familiarity-row"><span>Shape understanding</span><strong>{career.tacticalFamiliarity ?? 55}%</strong><div className="progress-track"><span style={{ width: (career.tacticalFamiliarity ?? 55) + "%" }} /></div><small>Training and match continuity build familiarity. A formation change resets manual positions so the new shape fits the pitch.</small></div></div>
         <div hidden={tacticsTab !== "overview"} className="panel card-pad"><div className="card-heading"><div><p className="eyebrow">APPROACH</p><h2>Match mentality</h2></div><Flag size={17} /></div><div className="choice-row">{["Cautious", "Balanced", "Attacking"].map((option) => <button type="button" key={option} aria-pressed={career.mentality === option} className={career.mentality === option ? "selected" : ""} onClick={() => update("mentality", option)}>{option}</button>)}</div></div>
-        <div hidden={tacticsTab !== "overview" && tacticsTab !== "on-ball" && tacticsTab !== "off-ball" && tacticsTab !== "transition"} className="panel card-pad"><div className="card-heading"><div><p className="eyebrow">{tacticsTab === "off-ball" ? "WITHOUT THE BALL" : tacticsTab === "transition" ? "WHEN POSSESSION CHANGES" : "WITH THE BALL"}</p><h2>{tacticsTab === "off-ball" ? "Defensive approach" : tacticsTab === "transition" ? "Transition approach" : "On-ball approach"}</h2></div><Sparkles size={17} /></div><div hidden={tacticsTab !== "overview" && tacticsTab !== "on-ball"} className="choice-row">{["Possession", "High press", "Counter attack"].map((option) => <button type="button" key={option} aria-pressed={career.style === option} className={career.style === option ? "selected" : ""} onClick={() => update("style", option)}>{option}</button>)}</div><div className="tactical-phase-controls" aria-label="Team instructions by phase"><label hidden={tacticsTab !== "on-ball"}><span>ON THE BALL · BUILD-UP</span><select className="compact-select" value={phasePlan.onBall} onChange={(event) => updatePhasePlan("onBall", event.target.value as TacticalPhasePlan["onBall"])}><option>Patient build-up</option><option>Quick combinations</option><option>Direct play</option><option>Play through the press</option><option>Overload the flanks</option><option>Switch play early</option></select><small>Choose patient circulation, third-man combinations, early balls, press-breaking passes, wide overloads or quick switches.</small></label><label hidden={tacticsTab !== "transition"}><span>IN TRANSITION</span><select className="compact-select" value={phasePlan.transition} onChange={(event) => updatePhasePlan("transition", event.target.value as TacticalPhasePlan["transition"])}><option>Counter-press</option><option>Counter-attack</option><option>Regroup</option><option>Hold shape</option><option>Release quickly</option><option>Secure possession</option></select><small>Choose counter-pressure, an immediate break, a recovery shape, a compact reset, fast release or controlled possession.</small></label><label hidden={tacticsTab !== "off-ball"}><span>OFF THE BALL · DEFENCE</span><select className="compact-select" value={phasePlan.offBall} onChange={(event) => updatePhasePlan("offBall", event.target.value as TacticalPhasePlan["offBall"])}><option>High press</option><option>Mid block</option><option>Low block</option><option>Press on goal kicks</option><option>Force play wide</option><option>Protect the centre</option></select><small>Set the block height, trigger pressure on restarts, steer attacks wide or guard the central lane.</small></label></div><div className="tactic-slider-list">{([["pressingIntensity", "Pressing intensity"], ["defensiveLine", "Defensive line"], ["passingTempo", "Passing tempo"], ["attackingWidth", "Attacking width"], ["defensiveCompactness", "Defensive compactness"]] as const).map(([field, label]) => <label className="tactic-slider" key={field} hidden={tacticsTab !== "overview" && !(tacticsTab === "on-ball" ? field === "passingTempo" || field === "attackingWidth" : tacticsTab === "off-ball" ? field === "pressingIntensity" || field === "defensiveLine" || field === "defensiveCompactness" : field === "passingTempo" || field === "pressingIntensity")}><span><strong>{label}</strong><b>{career[field] ?? (field === "defensiveCompactness" ? 55 : 50)}</b></span><input type="range" min="0" max="100" value={career[field] ?? (field === "defensiveCompactness" ? 55 : 50)} onChange={(event) => adjust(field, Number(event.target.value))} /><small>{field === "pressingIntensity" ? "Lower conserves energy · higher applies pressure" : field === "defensiveLine" ? "Deep block · high line" : field === "passingTempo" ? "Patient circulation · quick transitions" : field === "attackingWidth" ? "Narrow combinations · stretch the pitch" : "Narrow the lines · protect the space between them"}</small></label>)}</div><div className="team-talk" hidden={tacticsTab !== "overview"}><div><p className="eyebrow">DRESSING ROOM</p><strong>Pre-match team talk</strong><small>Choose the line that best fits your message</small></div><TeamTalkOptions career={career} phase="pre-match" selected={career.teamTalk} onSelect={(talk) => setCareer({ ...career, teamTalk: talk })} /></div></div>
+        <div hidden={tacticsTab !== "overview" && tacticsTab !== "on-ball" && tacticsTab !== "off-ball" && tacticsTab !== "transition"} className="panel card-pad"><div className="card-heading"><div><p className="eyebrow">{tacticsTab === "off-ball" ? "WITHOUT THE BALL" : tacticsTab === "transition" ? "WHEN POSSESSION CHANGES" : "WITH THE BALL"}</p><h2>{tacticsTab === "off-ball" ? "Defensive approach" : tacticsTab === "transition" ? "Transition approach" : "On-ball approach"}</h2></div><Sparkles size={17} /></div><div hidden={tacticsTab !== "overview" && tacticsTab !== "on-ball"} className="choice-row">{["Possession", "High press", "Counter attack"].map((option) => <button type="button" key={option} aria-pressed={career.style === option} className={career.style === option ? "selected" : ""} onClick={() => update("style", option)}>{option}</button>)}</div><div className="tactical-phase-controls" aria-label="Team instructions by phase"><label hidden={tacticsTab !== "on-ball"}><span>ON THE BALL · BUILD-UP</span><select className="compact-select" value={phasePlan.onBall} onChange={(event) => updatePhasePlan("onBall", event.target.value as TacticalPhasePlan["onBall"])}><option>Patient build-up</option><option>Quick combinations</option><option>Direct play</option><option>Play through the press</option><option>Overload the flanks</option><option>Switch play early</option></select><small>Choose patient circulation, third-man combinations, early balls, press-breaking passes, wide overloads or quick switches.</small></label><label hidden={tacticsTab !== "transition"}><span>IN TRANSITION</span><select className="compact-select" value={phasePlan.transition} onChange={(event) => updatePhasePlan("transition", event.target.value as TacticalPhasePlan["transition"])}><option>Counter-press</option><option>Counter-attack</option><option>Regroup</option><option>Hold shape</option><option>Release quickly</option><option>Secure possession</option></select><small>Choose counter-pressure, an immediate break, a recovery shape, a compact reset, fast release or controlled possession.</small></label><label hidden={tacticsTab !== "off-ball"}><span>OFF THE BALL · DEFENCE</span><select className="compact-select" value={phasePlan.offBall} onChange={(event) => updatePhasePlan("offBall", event.target.value as TacticalPhasePlan["offBall"])}><option>High press</option><option>Mid block</option><option>Low block</option><option>Press on goal kicks</option><option>Force play wide</option><option>Protect the centre</option></select><small>Set the block height, trigger pressure on restarts, steer attacks wide or guard the central lane.</small></label></div><div className="tactic-slider-list">{([["pressingIntensity", "Pressing intensity"], ["defensiveLine", "Defensive line"], ["passingTempo", "Passing tempo"], ["attackingWidth", "Attacking width"], ["defensiveCompactness", "Defensive compactness"]] as const).map(([field, label]) => <label className="tactic-slider" key={field} hidden={tacticsTab !== "overview" && !(tacticsTab === "on-ball" ? field === "passingTempo" || field === "attackingWidth" : tacticsTab === "off-ball" ? field === "pressingIntensity" || field === "defensiveLine" || field === "defensiveCompactness" : field === "passingTempo" || field === "pressingIntensity")}><span><strong>{label}</strong><b>{career[field] ?? (field === "defensiveCompactness" ? 55 : 50)}</b></span><input type="range" min="0" max="100" value={career[field] ?? (field === "defensiveCompactness" ? 55 : 50)} onChange={(event) => adjust(field, Number(event.target.value))} /><small>{field === "pressingIntensity" ? "Lower conserves energy · higher applies pressure" : field === "defensiveLine" ? "Deep block · high line" : field === "passingTempo" ? "Patient circulation · quick transitions" : field === "attackingWidth" ? "Narrow combinations · stretch the pitch" : "Narrow the lines · protect the space between them"}</small></label>)}</div></div>
         {preparation && <section hidden={tacticsTab !== "scout-report" && tacticsTab !== "match-plans" && tacticsTab !== "analysis"} className="panel card-pad tactical-lab-panel"><div className="card-heading"><div><p className="eyebrow">OPPOSITION PREPARATION · ROUND {preparation.fixture.round}</p><h2>Scout Report</h2></div><Activity size={17} /></div><div className="prep-opponent"><ClubCrest club={preparation.opponent} size="small" /><div><strong>{preparation.opponent.name}</strong><small>{oppositionReport ? `${oppositionReport.opponentStyle} · ${oppositionReport.opponentFormation} · ${oppositionReport.opponentMentality} · ${preparation.opponent.city}` : `Next opponent · ${preparation.opponent.city}`}</small></div></div>
           {oppositionReport ? <>
             <div className="opposition-scout-report" aria-label={`Opposition report for ${preparation.opponent.name}`}>
@@ -4208,6 +4274,7 @@ function Transfers({ career, setCareer, onPlayerProfile, onClubProfile, initialW
     <div className="transfer-workspace-panel">
     {workspace === "scouting" && <>
     <ScoutingBudget career={career} setCareer={setCareer} />
+    <ScoutingQueue career={career} />
     <section className="panel area-scouting-desk">
       <div className="area-scouting-heading"><div><p className="eyebrow">RECRUITMENT NETWORK</p><h2>Scout an area</h2><span>Choose where to scout and what tactical profile to find. Scout ability and regional knowledge change the report time and reach; player ratings still require an individual assessment.</span></div><Globe size={20} /></div>
       <div className="area-scouting-crew"><span>LEAD SCOUT · {activeAreaTarget?.label ?? "CHOOSE A TARGET"}</span><strong>{areaScout.name}</strong><small>{areaScout.ability} ability · {activeAreaExpertise}/24 regional fit · up to {getAreaScoutingLeadLimit(career, areaScout.ability, activeAreaExpertise)} player leads · {areaScout.id ? "Staff & Board assignment" : "manager-led network"}</small></div>
@@ -4489,9 +4556,9 @@ function FinanceArea({ career, setCareer, onPlayerProfile = () => {}, initialWor
   const [workspace, setWorkspace] = useState<"accounts" | "profit-loss" | "supporters" | "commercial" | "squad-plan">(initialWorkspace);
   return <div className={`finance-workspace finance-workspace-${workspace}`}>
     <nav className="compact-workspace-tabs finance-workspace-tabs" aria-label="Finance workspaces">
-      <button type="button" className={workspace === "accounts" ? "active" : ""} aria-pressed={workspace === "accounts"} onClick={() => setWorkspace("accounts")}>Club accounts</button>
-      <button type="button" className={workspace === "profit-loss" ? "active" : ""} aria-pressed={workspace === "profit-loss"} onClick={() => setWorkspace("profit-loss")}>Monthly profit &amp; loss</button>
-      <button type="button" className={workspace === "supporters" ? "active" : ""} aria-pressed={workspace === "supporters"} onClick={() => setWorkspace("supporters")}>Supporters & matchday</button>
+      <button type="button" className={workspace === "accounts" ? "active" : ""} aria-pressed={workspace === "accounts"} onClick={() => setWorkspace("accounts")}>Club Accounts</button>
+      <button type="button" className={workspace === "profit-loss" ? "active" : ""} aria-pressed={workspace === "profit-loss"} onClick={() => setWorkspace("profit-loss")}>Monthly Profit &amp; Loss</button>
+      <button type="button" className={workspace === "supporters" ? "active" : ""} aria-pressed={workspace === "supporters"} onClick={() => setWorkspace("supporters")}>Supporters &amp; Matchday</button>
       <button type="button" className={workspace === "commercial" ? "active" : ""} aria-pressed={workspace === "commercial"} onClick={() => setWorkspace("commercial")}>Commercial</button>
       <button type="button" className={workspace === "squad-plan" ? "active" : ""} aria-pressed={workspace === "squad-plan"} onClick={() => setWorkspace("squad-plan")}>Squad Financial Plan</button>
     </nav>

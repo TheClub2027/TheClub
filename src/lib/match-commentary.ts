@@ -10,9 +10,15 @@ export function buildMatchCommentary(events: readonly MatchEvent[], clubName: (i
     if (event.type === "goal") {
       const source = event.shotActionId ? byId.get(event.shotActionId) : undefined;
       const setup = event.assistPlayerName;
-      description = `GOAL for ${clubName(event.clubId)}! ${event.playerName ?? "The scorer"} finds the net.`
-        + (setup ? ` The final pass came from ${setup}.` : "")
-        + (event.isPenalty || source?.isPenalty ? " The penalty is converted." : "");
+      const penalty = event.isPenalty || source?.isPenalty;
+      description = penalty
+        ? `GOAL for ${clubName(event.clubId)}! ${event.playerName ?? "The scorer"} converts the penalty.`
+        : `GOAL for ${clubName(event.clubId)}! ${event.playerName ?? "The scorer"} finds the net.`
+          + (setup ? ` The final pass came from ${setup}.` : "");
+    } else if (event.type === "shot" && event.playerName && event.shotOutcome) {
+      const outcome = { goal: "The shot finds the net", saved: "The goalkeeper saves", rebound: "The goalkeeper parries it back into play",
+        deflected: "The effort is deflected", missed: "The effort misses the target" }[event.shotOutcome];
+      description = `${event.playerName}${event.isPenalty ? " takes the penalty" : " shoots"}. ${outcome}.`;
     } else if (event.type === "shot" && event.playerName && !description) {
       description = `${event.playerName} takes a shot for ${clubName(event.clubId)}.`;
     } else if (event.type === "pass" && previous?.type === "carry" && previous.clubId === event.clubId
