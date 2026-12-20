@@ -36,6 +36,7 @@ import "./career-intelligence.css";
 import "./manager-studio.css";
 import "./legal.css";
 import "./help-desk.css";
+import "./new-ground-builder.css";
 
 export const metadata: Metadata = {
   title: "The Club · Football Management",

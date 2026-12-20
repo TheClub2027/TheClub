@@ -425,30 +425,44 @@ const NAV_ITEMS: { id: View; label: string; icon: LucideIcon; section: string }[
   { id: "training", label: "Training", icon: Dumbbell, section: "Team" },
   { id: "medical", label: "Medical", icon: Activity, section: "Team" },
   { id: "analytics", label: "Data Analytics Centre", icon: BarChart3, section: "Team" },
-  { id: "season-desk", label: "Season Planner", icon: CalendarDays, section: "Competition" },
-  { id: "fixtures", label: "Fixtures", icon: CalendarDays, section: "Competition" },
-  { id: "international", label: "International Football", icon: Globe, section: "Competition" },
-  { id: "calendar", label: "Calendar & leave", icon: CalendarDays, section: "Competition" },
-  { id: "table", label: "League table", icon: Trophy, section: "Competition" },
+  { id: "season-desk", label: "Season Planner", icon: CalendarDays, section: "Competitions" },
+  { id: "fixtures", label: "Fixtures", icon: CalendarDays, section: "Competitions" },
+  { id: "international", label: "International Football", icon: Globe, section: "Competitions" },
+  { id: "calendar", label: "Calendar & Leave", icon: CalendarDays, section: "Competitions" },
+  { id: "table", label: "League Table", icon: Trophy, section: "Competitions" },
   { id: "transfers", label: "Transfers", icon: RefreshCw, section: "Recruitment" },
   { id: "scouting", label: "Scouting", icon: Search, section: "Recruitment" },
   { id: "staff-database", label: "Staff Database", icon: Search, section: "Recruitment" },
-  { id: "staff", label: "Club Staff", icon: BriefcaseBusiness, section: "Management" },
-  { id: "board", label: "Board", icon: Crown, section: "Management" },
-  { id: "stadium", label: "Club Facilities", icon: Building2, section: "Development" },
-  { id: "succession", label: "Squad Succession", icon: BarChart3, section: "Development" },
-  { id: "finance", label: "Finances", icon: Wallet, section: "Finance" },
-  { id: "clubhouse", label: "Clubhouse", icon: Shirt, section: "Club" },
-  { id: "academy", label: "Youth Academy", icon: GraduationCap, section: "Development" },
-  { id: "editor", label: "In-Game Editor", icon: Database, section: "Manager" },
+  { id: "staff", label: "Club Staff", icon: BriefcaseBusiness, section: "Club" },
+  { id: "board", label: "Board", icon: Crown, section: "Club" },
+  { id: "stadium", label: "Club Facilities", icon: Building2, section: "Club" },
+  { id: "succession", label: "Squad Succession", icon: BarChart3, section: "Team" },
+  { id: "finance", label: "Finances", icon: Wallet, section: "Club" },
+  { id: "clubhouse", label: "Kit Designer", icon: Shirt, section: "Club" },
+  { id: "academy", label: "Youth Academy", icon: GraduationCap, section: "Team" },
+  { id: "editor", label: "In-Game Editor", icon: Database, section: "Game Tools" },
   { id: "jobs", label: "Worldwide Jobs", icon: BriefcaseBusiness, section: "Manager" },
   { id: "manager-career", label: "Manager Career", icon: BriefcaseBusiness, section: "Manager" },
   { id: "intelligence", label: "Career Intelligence", icon: BarChart3, section: "Manager" },
-  { id: "management-desk", label: "Management Desk", icon: BarChart3, section: "Manager" },
-  { id: "manager-studio", label: "Manager Studio", icon: Activity, section: "Manager" },
-  { id: "settings", label: "Settings", icon: Settings2, section: "Manager" },
-  { id: "help", label: "Help", icon: Search, section: "Manager" },
+  { id: "management-desk", label: "Meetings & Reviews", icon: BarChart3, section: "Manager" },
+  { id: "manager-studio", label: "Manager Workspace", icon: Activity, section: "Manager" },
+  { id: "settings", label: "Settings", icon: Settings2, section: "Game Tools" },
+  { id: "help", label: "Help", icon: Search, section: "Game Tools" },
 ];
+
+const NAV_SECTIONS = ["Club", "Team", "Competitions", "Recruitment", "Manager", "Game Tools"] as const;
+const MANAGER_WORKSPACE_VIEWS: View[] = ["manager-studio", "management-desk", "intelligence"];
+const NAV_HIDDEN_VIEWS = new Set<View>(["management-desk", "intelligence"]);
+const NAV_ORDER: Partial<Record<View, number>> = Object.fromEntries(
+  ([
+    ["overview", "inbox", "newsroom", "clubhouse", "stadium", "finance", "board", "staff", "archive", "ownership"],
+    ["squad", "tactics", "training", "medical", "academy", "succession", "analytics"],
+    ["season-desk", "calendar", "fixtures", "table", "international"],
+    ["transfers", "scouting", "world", "staff-database"],
+    ["manager-career", "jobs", "management-desk", "intelligence", "manager-studio"],
+    ["editor", "settings", "help"],
+  ] satisfies View[][]).flat().map((id, index) => [id, index])
+);
 
 const OWNER_VIEW_IDS = new Set<View>(["inbox", "newsroom", "archive", "world", "ownership", "fixtures", "international", "calendar", "table", "people", "staff", "staff-database", "board", "stadium", "finance", "clubhouse", "academy", "commercial", "editor", "settings", "help"]);
 
@@ -1439,7 +1453,8 @@ function CareerLayout({ career, setCareer, view, setView, session, syncLabel, se
   }, [career.unemployed, view, setView]);
   const profilePlayer = profilePlayerId ? career.players.find((player) => player.id === profilePlayerId) ?? getWorldPlayerDetails(profilePlayerId) : null;
   const profileReport = profilePlayerId ? getScoutingReport(career, profilePlayerId) : null;
-  const filteredNav = NAV_ITEMS.filter((item) => item.label.toLowerCase().includes(navSearch.toLowerCase()) && (item.id !== "ownership" || Boolean(career.ownershipCareer)) && (item.id !== "intelligence" || !career.unemployed) && (!career.ownershipCareer || OWNER_VIEW_IDS.has(item.id)));
+  const navQuery = navSearch.trim().toLowerCase();
+  const filteredNav = NAV_ITEMS.filter((item) => !NAV_HIDDEN_VIEWS.has(item.id) && (!navQuery || `${item.label} ${item.section} ${item.id === "manager-studio" ? "career intelligence meetings reviews" : ""}`.toLowerCase().includes(navQuery)) && (item.id !== "ownership" || Boolean(career.ownershipCareer)) && (item.id !== "manager-studio" || !career.unemployed) && (!career.ownershipCareer || OWNER_VIEW_IDS.has(item.id))).sort((a, b) => (NAV_ORDER[a.id] ?? 999) - (NAV_ORDER[b.id] ?? 999));
   const activeTitle = NAV_ITEMS.find((item) => item.id === view)?.label ?? "Overview";
   const activeLeague = getCurrentLeague(career);
   const seasonEnd = isSeasonComplete(career);
@@ -1545,10 +1560,10 @@ function CareerLayout({ career, setCareer, view, setView, session, syncLabel, se
       <div className="sidebar-brand"><ClubMark size={29} /><ClubWordmark compact /><button className="mobile-close" aria-label="Close menu" onClick={() => setMobileNav(false)}><X size={19} /></button></div>
       <button className="club-selector" onClick={() => setView("overview")}><ClubCrest club={club} size="small" /><span className="club-selector-copy"><strong>{club.name}</strong><small>{activeLeague.name} · {2026 + career.season - 1}/{String(2027 + career.season - 1).slice(-2)}</small></span><ChevronDown size={15} /></button>
       <div className="nav-search-wrap"><Search size={15} /><input aria-label="Find a section" value={navSearch} onChange={(event) => setNavSearch(event.target.value)} placeholder="Find a section" /><kbd>⌘ K</kbd></div>
-      <nav className="main-nav">{["Club", "Team", "Competition", "Recruitment", "Development", "Finance", "Management", "Manager"].map((section) => {
+      <nav className="main-nav" aria-label="Game sections">{NAV_SECTIONS.map((section) => {
         const links = filteredNav.filter((item) => item.section === section);
         if (!links.length) return null;
-        return <details className="nav-group" key={section} open={links.some((item) => item.id === view)}><summary className="nav-label">{section}<ChevronDown size={12} /></summary>{links.map(({ id, label, icon: Icon }) => <button key={id} className={`nav-link ${view === id ? "active" : ""}`} onClick={() => { setView(id); setMobileNav(false); }}><Icon size={17} strokeWidth={1.7} /><span>{label}</span>{id === "inbox" && unreadInboxCount > 0 && <span className="inbox-nav-count" aria-label={`${unreadInboxCount} unread messages`}>{unreadInboxCount > 99 ? "99+" : unreadInboxCount}</span>}{id === "stadium" && <span className="nav-badge">NEW</span>}</button>)}</details>;
+        return <details className="nav-group" key={`${section}:${navQuery ? "search" : "browse"}`} open={Boolean(navQuery) || links.some((item) => item.id === view)}><summary className="nav-label">{section}<ChevronDown size={12} /></summary>{links.map(({ id, label, icon: Icon }) => <button key={id} aria-current={view === id ? "page" : undefined} className={`nav-link ${view === id ? "active" : ""}`} onClick={() => { setView(id); setNavSearch(""); setMobileNav(false); }}><Icon size={17} strokeWidth={1.7} /><span>{label}</span>{id === "inbox" && unreadInboxCount > 0 && <span className="inbox-nav-count" aria-label={`${unreadInboxCount} unread messages`}>{unreadInboxCount > 99 ? "99+" : unreadInboxCount}</span>}</button>)}</details>;
       })}</nav>
       <div className="sidebar-bottom"><div className="club-trust"><div className="trust-header"><span>{career.ownershipCareer ? "Owner reputation" : "Board confidence"}</span><strong>{career.ownershipCareer ? career.ownershipCareer.reputation : club.boardTrust}%</strong></div><div className="progress-track"><span style={{ width: `${career.ownershipCareer ? career.ownershipCareer.reputation : club.boardTrust}%` }} /></div><small>{career.ownershipCareer ? `${career.ownershipCareer.ownedClubIds.length} club${career.ownershipCareer.ownedClubIds.length === 1 ? "" : "s"} under control` : club.boardTrust >= 60 ? "The board is behind you" : club.boardTrust >= 35 ? "Results are being watched" : "Your position is at risk"}</small></div><button className="user-row" onClick={onCloud}><span className="user-avatar">{(career.ownershipCareer?.ownerName ?? career.manager).split(" ").map((word) => word[0]).slice(0, 2).join("").toUpperCase()}</span><span className="user-copy"><strong>{career.ownershipCareer?.ownerName ?? career.manager}</strong><small>{career.ownershipCareer ? "Owner career" : session ? "Cloud connected" : "Local career"}</small></span><ChevronDown size={14} /></button></div>
     </aside>
@@ -1570,6 +1585,9 @@ function CareerLayout({ career, setCareer, view, setView, session, syncLabel, se
         {(view === "squad" || view === "tactics") && <SquadTacticsArea career={career} setCareer={setCareer} onPlayerProfile={openPlayerProfile} view={view} setView={setView} isMatchday={isMatchday} onInstantResult={playInstantResult} onLiveMatch={() => setMatchdayManagerOpen(true)} contractTalkRequest={contractTalkRequest} onContractTalkRequestConsumed={() => setContractTalkRequest(null)} />}
         {view === "training" && <TrainingPage career={career} setCareer={setCareer} onPlayerProfile={openPlayerProfile} />}
         {view === "analytics" && <AnalyticsCentre career={career} setCareer={setCareer} onPlayerProfile={openPlayerProfile} onNavigate={setView} />}
+        {MANAGER_WORKSPACE_VIEWS.includes(view) && !career.unemployed && !career.ownershipCareer && <nav className="compact-workspace-tabs" aria-label="Manager Workspace">
+          {([["manager-studio", "Dashboard"], ["management-desk", "Meetings & Reviews"], ["intelligence", "Career Intelligence"]] as const).map(([id, label]) => <button type="button" key={id} className={view === id ? "active" : ""} aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>)}
+        </nav>}
         {view === "intelligence" && !career.unemployed && !career.ownershipCareer && <CareerIntelligence career={career} setCareer={setCareer} onNavigate={setView} onPlayerProfile={openPlayerProfile} />}
         {view === "management-desk" && !career.unemployed && !career.ownershipCareer && <ManagementDesk career={career} setCareer={setCareer} onNavigate={setView} />}
         {view === "manager-studio" && !career.unemployed && !career.ownershipCareer && <ManagerStudio career={career} setCareer={setCareer} onNavigate={setView} />}
@@ -4927,7 +4945,6 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
 }
 function Clubhouse({ career, setCareer, setView }: { career: Career; setCareer: (career: Career) => void; setView: (view: View) => void }) {
   const club = getClub(career);
-  const [workspace, setWorkspace] = useState<"kits" | "badge" | "facilities">("kits");
   const kitPatterns = career.kitPatterns ?? { home: "Stripes" as const, away: "Clean Block" as const, third: "Diagonal Motion" as const };
   const kitDesignDetails: KitDesignCollection = career.kitDesignDetails ?? {
     home: { collar: "Crew neck", sleeves: "Contrast cuffs", shorts: career.kit.home, socks: career.kit.home },
@@ -4981,9 +4998,8 @@ function Clubhouse({ career, setCareer, setView }: { career: Career; setCareer: 
     setCareer(next);
     setNotice(`Board approved the new badge. Supporter confidence dipped by ${supporterCost} points while fans react to the identity change.`);
   };
-  return <>{workspace !== "kits" && <SectionHeading kicker="CLUB DEVELOPMENT" title={workspace === "badge" ? "Club identity" : "Clubhouse"} detail={workspace === "badge" ? "Shape a distinctive crest and send identity changes to the board." : "Review the club's current development standard."} action={<span className="clubhouse-city"><MapPin size={15} /> {club.city}, {club.country}</span>} />}
-    <nav className="compact-workspace-tabs clubhouse-workspace-tabs" aria-label="Clubhouse workspaces" data-workspace={workspace}>{([["kits", "Kit designer"], ["facilities", "Facilities overview"]] as const).map(([id, label]) => <button key={id} type="button" className={workspace === id ? "active" : ""} aria-pressed={workspace === id} onClick={() => { setWorkspace(id); if (id === "kits") setKitTool("kit"); }}>{label}</button>)}</nav>
-    <div className="clubhouse-grid" data-workspace={workspace}><section className="panel kit-panel" data-kit-studio={workspace === "kits" ? "true" : undefined} data-kit-editor-open={kitEditorOpen ? "true" : "false"}><header className="kit-designer-masthead"><span className="kit-masthead-icon"><Shirt size={21} /></span><div className="kit-masthead-title"><h2>Kit Designer</h2><small>{club.name} · {career.season + 2025}/{String(career.season + 2026).slice(-2)}</small></div><div className="kit-masthead-club"><ClubCrest club={club} size="small" /><div><strong>{club.city}, {club.country}</strong></div></div>{kitEditorOpen && <button type="button" className="button button-secondary button-small kit-editor-close" onClick={() => setKitEditorOpen(false)}>Close editor <X size={14} /></button>}</header>{notice && <div className="inline-notice"><Check size={15} />{notice}<button type="button" aria-label="Dismiss message" onClick={() => setNotice("")}><X size={13} /></button></div>}
+  return <>
+    <div className="clubhouse-grid" data-workspace="kits"><section className="panel kit-panel" data-kit-studio="true" data-kit-editor-open={kitEditorOpen ? "true" : "false"}><header className="kit-designer-masthead"><span className="kit-masthead-icon"><Shirt size={21} /></span><div className="kit-masthead-title"><h2>Kit Designer</h2><small>{club.name} · {career.season + 2025}/{String(career.season + 2026).slice(-2)}</small></div><div className="kit-masthead-club"><ClubCrest club={club} size="small" /><div><strong>{club.city}, {club.country}</strong></div></div>{kitEditorOpen && <button type="button" className="button button-secondary button-small kit-editor-close" onClick={() => setKitEditorOpen(false)}>Close editor <X size={14} /></button>}</header>{notice && <div className="inline-notice"><Check size={15} />{notice}<button type="button" aria-label="Dismiss message" onClick={() => setNotice("")}><X size={13} /></button></div>}
       <div className="kit-room-layout">
         <aside className="kit-tool-rail" aria-label="Kit design tools"><div className="kit-rail-heading"><span>DESIGN TOOLS</span><strong>{focusedKit === "home" ? "HOME KIT" : focusedKit === "away" ? "AWAY KIT" : "THIRD KIT"}</strong></div>
           <div className="kit-variant-switcher" role="group" aria-label="Choose kit to edit">{([['home', 'Home'], ['away', 'Away'], ['third', 'Third']] as const).map(([key, label]) => <button type="button" key={key} className={focusedKit === key ? 'active' : ''} aria-pressed={focusedKit === key} onClick={() => { setFocusedKit(key); setKitTool("kit"); }}>{label}</button>)}</div>
@@ -5009,7 +5025,7 @@ function Clubhouse({ career, setCareer, setView }: { career: Career; setCareer: 
       </div>
       <KitDesignIdeas club={club} sponsor={shirtSponsor} edition={focusedKit} details={kitDesignDetails[focusedKit]} selected={kitPatterns[focusedKit]} color={career.kit[focusedKit]} trim={career.kit.trim} disabled={!canEditKit} onSelect={(pattern) => updatePattern(focusedKit, pattern)} />
       <div className="kit-release-row"><div className="kit-room-status"><span className={designOpen ? 'kit-room-open' : ''}><Shirt size={14} /> {designOpen ? career.kitCollectionSeason === 0 ? 'APPOINTMENT DESIGN WINDOW' : 'PRE-SEASON DESIGN WINDOW' : `SEASON ${career.season} COLLECTION`}</span><small>{designOpen ? career.kitDesignReady ? 'Board approved. Release the new collection to the club superstore.' : 'Finish the home, away and third shirts, then submit designs to the board.' : 'Design opens after the final match. The current collection stays with the squad through this season.'}</small></div>{designOpen && !career.kitDesignReady && <button type="button" className="button button-primary button-small kit-launch" onClick={submitKitDesigns}>Submit designs to board <Building2 size={15} /></button>}{designOpen && career.kitDesignReady && <button type="button" className="button button-primary button-small kit-launch" onClick={() => { const next = launchKitCollection(career); if (next !== career) { setCareer(next); setNotice('Collection released to the club superstore. ' + MONEY(getClub(next).balance - club.balance) + ' in sales revenue has been added.'); } }}>Release to club superstore <Shirt size={15} /></button>}{career.kitCollectionSeason === career.season && <div className="kit-launched"><Check size={14} /> Collection launched. Kit sales have been added to club finances.</div>}</div>
-      </section><section className="panel facilities-panel facility-overview-panel"><div className="card-heading"><div><p className="eyebrow">CURRENT CLUB STANDARD</p><h2>Facilities overview</h2></div><Building2 size={18} /></div><p className="facility-overview-intro">Standards and investment progress at a glance. All facility spending and construction is managed from Club Facilities.</p><div className="facility-overview-list"><FacilityOverviewRow icon={Sparkles} name="Youth academy" detail={String(2 + club.academyLevel) + " players in the next annual intake"} level={club.academyLevel} /><FacilityOverviewRow icon={Dumbbell} name="Training & development" detail="First-team coaching and player growth" level={club.trainingLevel} /><FacilityOverviewRow icon={Search} name="Scouting network" detail="Recruitment coverage and report access" level={club.scoutLevel} /><FacilityOverviewRow icon={Building2} name="Stadium & campus" detail={club.stadium.capacity.toLocaleString("en-GB") + " seats · " + club.stadium.name} level={Math.max(club.stadium.carParkLevel ?? 0, club.stadium.superstoreLevel ?? 0, club.stadium.trainingCentreLevel ?? 0, 0)} maximum={3} /></div><div className="staff-note"><BriefcaseBusiness size={16} /><span><strong>Backroom staff</strong> · Head coach, assistant and club doctor are in place.</span><span className="staff-status">ACTIVE</span></div><button type="button" className="button button-primary button-wide" onClick={() => setView("stadium")}>Open Club Facilities <Building2 size={15} /></button></section></div></>;
+      </section></div></>;
 }
 
 function FacilityOverviewRow({ icon: Icon, name, detail, level, maximum = 20 }: { icon: LucideIcon; name: string; detail: string; level: number; maximum?: number }) {

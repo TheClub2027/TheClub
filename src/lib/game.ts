@@ -962,6 +962,8 @@ export type Stadium = {
   acquiredLand?: StadiumLandSide[];
   /** Side of the campus occupied by the active stadium after a new-ground project. */
   groundSite?: StadiumLandSide;
+  /** Layout of a newly built ground within its vacant development plot. */
+  groundLayout?: { pitch: { x: number; z: number; rotation: number } | null; stands: Record<StandSide, boolean> };
   project: { name: string; weeksLeft: number; cost: number; upgrades: Partial<Stadium> } | null;
 };
 
