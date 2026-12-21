@@ -41,10 +41,10 @@ export function assessTacticalEvidence(snapshot: MatchTacticalSnapshot | undefin
 }
 
 export type DecisionRoute = ManagerInboxRoute | "medical";
-export type DecisionDestination = "overview" | "newsroom" | "tactics" | "fixtures" | "transfers" | "finance" | "academy" | "commercial" | "staff" | "stadium" | "squad" | "manager-career" | "calendar" | "ownership" | "medical";
+export type DecisionDestination = "overview" | "newsroom" | "tactics" | "fixtures" | "transfers" | "finance" | "academy" | "commercial" | "staff" | "stadium" | "squad" | "manager-career" | "calendar" | "board" | "medical";
 /** Keep the decision desk aligned with the actual workspaces used by the inbox. */
 export function decisionDestination(route: DecisionRoute): DecisionDestination {
-  return route === "people" ? "staff" : route;
+  return route === "people" ? "staff" : route === "ownership" ? "board" : route;
 }
 export type DecisionQueueItem = { id: string; title: string; detail: string; consequence: string; priority: "Urgent" | "Action needed" | "Update"; owner: string; route: DecisionRoute; required: boolean; deadline?: string };
 

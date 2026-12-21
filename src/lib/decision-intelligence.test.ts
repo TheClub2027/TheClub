@@ -5,7 +5,7 @@ import { assessTacticalEvidence, decisionDestination, getDecisionQueue, getFinan
 
 test("decision links open the workspace responsible for each action", () => {
   const routes: DecisionRoute[] = ["overview", "newsroom", "tactics", "fixtures", "transfers", "finance", "academy", "commercial", "people", "stadium", "squad", "manager-career", "calendar", "ownership", "medical"];
-  for (const route of routes) assert.equal(decisionDestination(route), route === "people" ? "staff" : route);
+  for (const route of routes) assert.equal(decisionDestination(route), route === "people" ? "staff" : route === "ownership" ? "board" : route);
 });
 
 test("tactical evidence distinguishes missing and small samples from recorded observations", () => {
