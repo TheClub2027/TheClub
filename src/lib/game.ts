@@ -59,7 +59,7 @@ import { accrueManagerEarnings, type ManagerEarningsLedger } from "./manager-ear
 import type { HistoricalClubSeed, HistoricalPlayoffResult, PreCareerHistorySeed } from "./historical-football";
 import { deriveLeagueSeasonRecordBook } from "./league-records";
 import { mergeHallEvidence, updateClubHallOfFame, qualifiesForTribute, tributeCost, type ClubTribute, type HallCandidate, type HallOfFameEntry } from "./club-hall-of-fame";
-import { appointAIManager, endAIManagerSpell, recordAIManagerResult, recordAIManagerSeason, retireAvailableAIManager, aiManagerHiringScore, assessAIManagerApproach, reviewAIManagerContract, renewAIManagerContract, type AIManagerCareer } from "./ai-manager-careers";
+import { aiVacancySearchReady, appointAIManager, endAIManagerSpell, recordAIManagerResult, recordAIManagerSeason, retireAvailableAIManager, aiManagerHiringScore, assessAIManagerApproach, reviewAIManagerContract, renewAIManagerContract, type AIManagerCareer } from "./ai-manager-careers";
 import type { LeagueSeasonRecordBook } from "./league-records";
 import { defaultExecutiveBoxes, defaultStandDesigns, defaultStandFacades, defaultStandFrontages, defaultStandNames, defaultStandRoofs, defaultStandSeatColors } from "./stadium-designs";
 import { formatGameCurrency, readGameSettings } from "./game-settings";
@@ -1006,6 +1006,7 @@ export type Club = {
   reputation: number;
   targetPosition: number;
   ambition?: ClubAmbition;
+  managerVacancyMatches?: number;
   /** Private board tolerance; editable only through the paid in-game editor. */
   managerSackingPoint?: number;
   stadium: Stadium;
@@ -7276,7 +7277,32 @@ export function chooseAIManagerTeamTalk(startingPlayers: Player[], managerPressu
 function updateAIManagerAfterResult(career: Career, club: Club, result: "win" | "draw" | "loss", season: number, round: number, date: string, squad: Player[], startingPlayerIds: string[]) {
   if (!career.unemployed && !career.ownershipCareer && club.id === career.clubId) return;
   const tactics = club.aiTactics ?? (club.aiTactics = createAIClubTactics(club.id, club.reputation));
-  const currentManager = club.staff?.find(person => person.role === "First-Team Manager");
+  let currentManager = club.staff?.find(person => person.role === "First-Team Manager");
+  if (!currentManager && !career.ownershipCareer?.ownedClubIds.includes(club.id)) {
+    club.managerVacancyMatches = (club.managerVacancyMatches ?? 0) + 1;
+    if (aiVacancySearchReady(club.id, season, club.managerVacancyMatches)) {
+      const candidates = searchWorldStaff("", "First-Team Manager", "Available", 0, 75000, career.staffChanges ?? {}).people
+        .filter(p => (career.aiManagerCareers?.[p.id]?.status ?? "Available") === "Available"
+          && ownerCandidateFit(club, p).eligible && p.ability >= Math.max(30, club.reputation - 22));
+      candidates.sort((a,b) => aiManagerHiringScore(b.ability,b.experience,b.ability,club.reputation,false,0)
+        - aiManagerHiringScore(a.ability,a.experience,a.ability,club.reputation,false,0) || a.id.localeCompare(b.id));
+      const replacement = candidates[stableSeed(club.id + ":hire:" + season) % Math.min(5, candidates.length)];
+      if (replacement) {
+        currentManager = { ...replacement, clubId: club.id, clubName: club.name };
+        club.staff = [...(club.staff ?? []), currentManager];
+        career.staffChanges ??= {};
+        career.staffChanges[replacement.id] = club.id;
+        career.aiManagerCareers ??= {};
+        career.aiManagerCareers[replacement.id] = appointAIManager(career.aiManagerCareers[replacement.id], {
+          id: replacement.id, name: replacement.name, ability: replacement.ability, style: tactics.style,
+          clubId: club.id, clubName: club.name, season, round, wage: replacement.wage });
+        club.managerVacancyMatches = 0;
+        tactics.managerPressure = 18;
+        career.news.unshift({ id: "manager-hired-" + season + "-" + club.id, date, headline: club.name + " appoint " + replacement.name,
+          body: "The board have completed their search and appointed " + replacement.name + " as first-team manager.", type: "club", relatedClubIds: [club.id] });
+      }
+    }
+  }
   if (currentManager) {
     career.aiManagerCareers ??= {};
     const existing = career.aiManagerCareers[currentManager.id];

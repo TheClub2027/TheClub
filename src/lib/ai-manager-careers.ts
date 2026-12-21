@@ -91,3 +91,9 @@ export function renewAIManagerContract(record: AIManagerCareer, season: number, 
   spell.weeklyWage = wage;
   return next;
 }
+
+export function aiVacancySearchReady(clubId: string, season: number, matches: number) {
+  let hash = 2166136261;
+  for (const ch of clubId + ":manager-search:" + season) hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619);
+  return matches >= 2 + ((hash >>> 0) % 4);
+}
