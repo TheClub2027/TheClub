@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { assessManagerBoardRequest, createCareer, getClub, getStaffCapacity, requestManagerBoardSupport, startStadiumProject, hasNewStadiumApproval } from "./game";
+import { assessManagerBoardRequest, createCareer, getClub, getStaffCapacity, requestManagerBoardSupport, startStadiumProject, hasNewStadiumApproval, releaseStaff } from "./game";
 
 test("board assessment explains decisions and prevents duplicate requests", () => {
   const career = createCareer("Board assessment QA", "WPR");
@@ -38,4 +38,12 @@ test("stadium approval is retained when construction cannot be fully funded", ()
   assert.equal(getClub(built).balance, 200_000);
   assert.equal(hasNewStadiumApproval(getClub(built)), false);
   assert.equal(getClub(built).stadium.project?.cost, 800_000);
+});
+
+test("managers cannot dismiss board directors or the first-team manager", () => {
+  const career = createCareer("Governance authority QA", "WPR");
+  const club = getClub(career);
+  for (const person of [...club.board!.filter(p => ["Chairperson", "Finance Director", "Supporter Director"].includes(p.role)), ...club.staff!.filter(p => p.role === "First-Team Manager")]) {
+    assert.equal(releaseStaff(career, person.id), career);
+  }
 });

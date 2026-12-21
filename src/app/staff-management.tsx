@@ -97,7 +97,9 @@ export default function StaffManagement({ career, setCareer, mode, startInDirect
     setReplacePosition(positionSearch ? replacingSearch : getStaffCapacity(club, person.role).vacant === 0);
   };
   const release = (staffId: string, name: string) => {
-    setCareer(releaseStaff(career, staffId));
+    const next = releaseStaff(career, staffId);
+    if (next === career) { setNotice("This appointment is controlled by the board or cannot be released."); return; }
+    setCareer(next);
     setNotice(name + " has left the club. The severance payment is in the finance ledger.");
   };
   const delegate = (area: ResponsibilityArea, staffId: string) => {
@@ -154,7 +156,7 @@ export default function StaffManagement({ career, setCareer, mode, startInDirect
     : project?.kind === "academy" ? `Level ${project.current} / ${project.target}`
       : project?.kind === "stadium" ? `${project.current.toLocaleString("en-GB")} / ${project.target.toLocaleString("en-GB")} seats`
         : project ? `${formatMoney(project.current, true)} / ${formatMoney(project.target, true)}` : "";
-  const list = (people: typeof clubStaff) => <div className="people-card-grid">{people.map((person) => {
+  const list = (people: typeof clubStaff, governance = false) => <div className="people-card-grid">{people.map((person) => {
     const mentor = clubStaff.find((candidate) => candidate.id === person.mentorStaffId);
     const mentees = clubStaff.filter((candidate) => candidate.mentorStaffId === person.id);
     return <article className="people-person-card" key={person.id}>
@@ -165,7 +167,7 @@ export default function StaffManagement({ career, setCareer, mode, startInDirect
     </div>
     <div className="people-person-rating"><strong>{person.ability}</strong><span>ABILITY</span></div>
     <div className="people-person-wage"><strong>{formatMoney(person.wage, true)}</strong><span>PER WEEK</span></div>
-    <button className="button button-secondary button-small" onClick={() => release(person.id, person.name)} aria-label={"Release " + person.name}>Release</button>
+    {!governance && <button className="button button-secondary button-small" onClick={() => release(person.id, person.name)} aria-label={"Release " + person.name}>Release</button>}
   </article>})}{!people.length && <p className="people-empty">No appointments in this group.</p>}</div>;
   return <>
     <div className="section-heading"><div><p className="eyebrow">{mode === "board" ? "CLUB GOVERNANCE" : "PEOPLE & CLUB OPERATIONS"}</p><h1>{mode === "board" ? "Board" : startInDirectory ? "Staff Database" : "Club Staff"}</h1><p className="muted section-detail">{mode === "board" ? `Review requests, direct club projects and see who represents ${club.name}.` : startInDirectory ? "Search worldwide staff, compare attributes and appoint available candidates." : `Manage appointments, development and responsibilities at ${club.name}.`}</p></div><span className="people-club-tag"><Shield size={15} /> {club.name}</span></div>
@@ -225,7 +227,7 @@ export default function StaffManagement({ career, setCareer, mode, startInDirect
       {!boardAgenda.length && <div className="board-agenda-empty"><Crown size={20} /><div><strong>No board meeting is called</strong><span>Results, finances, player confidence and supporter sentiment are currently within the board's working range.</span></div></div>}
     </section>
     </>}
-    {workspace === "board" && <section className="panel people-panel people-list-workspace"><div className="people-section-heading"><div><p className="eyebrow">CLUB LEADERSHIP</p><h2>Board members</h2></div><span>{board.length} appointments · board capability {boardCapability.rating}/20 · completed club projects improve the score</span></div>{list(board)}</section>}
+    {workspace === "board" && <section className="panel people-panel people-list-workspace"><div className="people-section-heading"><div><p className="eyebrow">CLUB LEADERSHIP</p><h2>Board members</h2></div><span>{board.length} appointments · board capability {boardCapability.rating}/20 · completed club projects improve the score</span></div>{list(board, true)}</section>}
     {workspace === "football" && <section className="panel people-panel people-list-workspace">
       <div className="people-section-heading"><div><p className="eyebrow">CLUB ORGANISATION</p><h2>Staff Positions</h2></div><span>Allocated places depend on club resources</span></div>
       <p className="staff-payroll-summary">Weekly Staff Payroll · {formatMoney(getStaffPayrollCapacity(club).committed)} of {formatMoney(getStaffPayrollCapacity(club).allowance)} allocated · {formatMoney(getStaffPayrollCapacity(club).remaining)} available</p>

@@ -21197,6 +21197,11 @@ function progressStaffCourses(career: Career, throughDate: string) {
 }
 
 export function releaseStaff(career: Career, staffId: string) {
+  if (career.unemployed || career.ownershipCareer) return career;
+  const current = getClub(career);
+  const appointment = [...current.staff ?? [], ...current.board ?? []].find(person => person.id === staffId);
+  // Directors and the first-team manager are appointed through separate governance workflows.
+  if (!appointment || ["First-Team Manager", "Chairperson", "Finance Director", "Supporter Director"].includes(appointment.role)) return career;
   const next = normalizeCareer(career);
   const club = getClub(next);
   const collection = [club.staff ?? [], club.board ?? []].find((people) => people.some((person) => person.id === staffId));
