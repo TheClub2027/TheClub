@@ -1441,6 +1441,10 @@ function CareerLayout({ career, setCareer, view, setView, session, syncLabel, se
   const [calendarNotice, setCalendarNotice] = useState("");
   const [contractTalkRequest, setContractTalkRequest] = useState<string | null>(null);
   const [inboxContractPlayerId, setInboxContractPlayerId] = useState<string | null>(null);
+  const [inboxFocusId, setInboxFocusId] = useState<string | null>(null);
+  useEffect(() => {
+    if (view !== "inbox") setInboxFocusId(null);
+  }, [view]);
   // Give catalogue faces first to the managed squad and other senior first
   // teams. Under-16 identities are not allocated faces before they age in.
   useMemo(() => {
@@ -1583,7 +1587,7 @@ function CareerLayout({ career, setCareer, view, setView, session, syncLabel, se
         {view === "jobs" && <><InterviewFlow career={career} setCareer={setCareer} onAppointed={() => setView("overview")} /><WorldwideJobs career={career} setCareer={setCareer} /></>}
         {!career.unemployed && view === "overview" && <Overview career={career} setCareer={setCareer} onAdvance={nextAction} seasonEnd={seasonEnd} onPlayerProfile={openPlayerProfile} />}
         {view === "manager-career" && <ManagerCareerPage career={career} setCareer={setCareer} setView={setView} />}
-        {view === "inbox" && <ManagerInbox career={career} setCareer={setCareer} setView={setView} onPlayerProfile={(id) => openPlayerProfile(id, true)} onClubProfile={(id) => { setDirectoryClubId(id); setView("world"); }} onContractTalk={openContractTalk} />}
+    {view === "inbox" && <ManagerInbox key={inboxFocusId ?? "inbox"} initialMessageId={inboxFocusId} career={career} setCareer={setCareer} setView={setView} onPlayerProfile={(id) => openPlayerProfile(id, true)} onClubProfile={(id) => { setDirectoryClubId(id); setView("world"); }} onContractTalk={openContractTalk} />}
         {view === "world" && <WorldDirectory career={career} selectedClubId={directoryClubId} onSelectClub={setDirectoryClubId} onOpenArchive={(id) => { setArchiveSelection({ careerId: career.id, managerClubId: career.clubId, clubId: id }); setView("archive"); }} onPlayerProfile={(id, restricted) => openPlayerProfile(id, restricted)} />}
         {view === "newsroom" && <Newsroom career={career} setView={setView} onPlayerProfile={(id, restricted) => openPlayerProfile(id, restricted)} onClubProfile={(id) => { setDirectoryClubId(id); setView("world"); }} />}
         {view === "archive" && <ClubArchivePage key={`${career.id}:${archiveClubId ?? career.clubId}`} career={career} setCareer={setCareer} clubId={archiveClubId ?? career.clubId} onPlayerProfile={openPlayerProfile} onClubProfile={(id) => { setDirectoryClubId(id); setView("world"); }} onBackToDirectory={archiveClubId ? () => setView("world") : undefined} />}
@@ -1596,7 +1600,7 @@ function CareerLayout({ career, setCareer, view, setView, session, syncLabel, se
         </nav>}
         {view === "intelligence" && !career.unemployed && !career.ownershipCareer && <CareerIntelligence career={career} setCareer={setCareer} onNavigate={setView} onPlayerProfile={openPlayerProfile} />}
         {view === "management-desk" && !career.unemployed && !career.ownershipCareer && <ManagementDesk career={career} setCareer={setCareer} onNavigate={setView} />}
-        {view === "manager-studio" && !career.unemployed && !career.ownershipCareer && <ManagerStudio career={career} setCareer={setCareer} onNavigate={setView} />}
+    {view === "manager-studio" && !career.unemployed && !career.ownershipCareer && <ManagerStudio career={career} setCareer={setCareer} onNavigate={setView} onOpenDecision={(id) => { setInboxFocusId(id); setView("inbox"); }} />}
         {view === "season-desk" && <SeasonDesk career={career} setCareer={setCareer} onNavigate={setView} />}
         {view === "fixtures" && <Fixtures career={career} setCareer={setCareer} onAdvance={nextAction} seasonEnd={seasonEnd} onClubProfile={(id) => { setDirectoryClubId(id); setView("world"); }} />}
         {view === "international" && <InternationalFootball career={career} onPlayerProfile={(playerId, known) => openPlayerProfile(playerId, !known)} />}
@@ -1699,15 +1703,20 @@ function ManagerBriefing({ career }: { career: Career }) {
 
 const INBOX_FILTERS: (ManagerInboxCategory | "All")[] = ["All", "Club news", "Training", "Player welfare", "Match analysis", "Press conference", "Transfer offer", "Contracts", "Scouting", "Commercial", "Boardroom"];
 
-function ManagerInbox({ career, setCareer, setView, onPlayerProfile, onClubProfile, onContractTalk }: { career: Career; setCareer: (career: Career) => void; setView: (view: View) => void; onPlayerProfile: (id: string) => void; onClubProfile: (id: string) => void; onContractTalk: (playerId: string) => void }) {
+function ManagerInbox({ career, setCareer, setView, onPlayerProfile, onClubProfile, onContractTalk, initialMessageId }: { career: Career; setCareer: (career: Career) => void; setView: (view: View) => void; onPlayerProfile: (id: string) => void; onClubProfile: (id: string) => void; onContractTalk: (playerId: string) => void; initialMessageId: string | null }) {
   const [filter, setFilter] = useState<ManagerInboxCategory | "All">("All");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(initialMessageId);
   const [feedback, setFeedback] = useState("");
   const [delegationOpen, setDelegationOpen] = useState(false);
   const [inboxSearch, setInboxSearch] = useState("");
   const [attentionOnly, setAttentionOnly] = useState(false);
-  const [mobileReading, setMobileReading] = useState(false);
+  const [mobileReading, setMobileReading] = useState(Boolean(initialMessageId));
   const messages = getManagerInbox(career);
+  useEffect(() => {
+    if (!initialMessageId) return;
+    const message = getManagerInbox(career).find(item => item.id === initialMessageId);
+    if (message && !message.read) setCareer(markManagerInboxRead(career, [message.id]));
+  }, [initialMessageId, career, setCareer]);
   const unread = messages.filter((message) => !message.read).length;
   const responsibilities = getClubResponsibilities(career);
   const effectiveDelegations = getEffectiveInboxDelegations(career);

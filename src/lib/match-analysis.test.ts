@@ -1,5 +1,19 @@
 import test from "node:test";
+import { getTransitionEvidence } from "./match-analysis";
 import assert from "node:assert/strict";
+
+test("transition evidence follows possession changes and attacking direction", () => {
+  const actions: MatchEvent[] = [
+    { id: "a", type: "carry", clubId: "away", minute: 10, description: "" },
+    { id: "b", type: "pass", clubId: "home", minute: 11, description: "", passOutcome: "completed", passStartX: 30, x: 50 },
+    { id: "c", type: "carry", clubId: "home", minute: 12, description: "" },
+    { id: "d", type: "shot", clubId: "away", minute: 59, description: "" },
+    { id: "e", type: "pass", clubId: "home", minute: 60, description: "", passOutcome: "completed", passStartX: 60, x: 40 },
+    { id: "f", type: "carry", clubId: "away", minute: 65, description: "" },
+  ];
+  assert.deepEqual(getTransitionEvidence(actions, "home", true), { regains: 2, retained: 1, forwardReleases: 2 });
+  assert.deepEqual(getTransitionEvidence(actions, "home", false), { regains: 2, retained: 1, forwardReleases: 0 });
+});
 import type { MatchEvent } from "./game";
 import { getAnalystSummary, getMatchTerritoryCells, getPlayerContributions, getShotBreakdown, getChanceQuality } from "./match-analysis";
 

@@ -4,7 +4,7 @@ import { useState } from "react";
 import MatchHeatPitch from "./match-heat-pitch";
 import { Activity, BarChart3, Flag, Radio, Star, Trophy } from "lucide-react";
 import type { MatchEvent, MatchStats } from "@/lib/game";
-import { buildMatchCommentary, getCommentaryScores, getLatestCommentaryEvent } from "@/lib/match-commentary";
+import { buildMatchCommentary, getCommentaryScores, getGoalDetail, getLatestCommentaryEvent, orderCommentaryEvents } from "@/lib/match-commentary";
 import { getAnalystSummary, getMatchTerritoryCells, getPassingNetwork, getPlayerContributions, getShotBreakdown, getPressingAnalysis, getShapeAnalysis, getChanceQuality } from "@/lib/match-analysis";
 import { getLiveTacticalReviews, type LiveTacticalReview } from "@/lib/live-tactical-review";
 import type { TacticalPhasePlan } from "@/lib/game";
@@ -38,11 +38,12 @@ export function MatchDeskCommentary({ events, minute, homeId, awayId, teamName, 
   formatMinute: (minute: number) => string;
 }) {
   const [filter, setFilter] = useState<"All" | "Key events" | "Goals">("All");
-  const narration = buildMatchCommentary(events, teamName);
-  const scores = getCommentaryScores(events, homeId, awayId);
-  const visible = [...events].reverse().filter((event) => filter === "All"
+  const ordered = orderCommentaryEvents(events);
+  const narration = buildMatchCommentary(ordered, teamName);
+  const scores = getCommentaryScores(ordered, homeId, awayId);
+  const visible = [...ordered].reverse().filter((event) => filter === "All"
     || (filter === "Goals" ? event.type === "goal" : !["pass", "carry"].includes(event.type)));
-  const featured = getLatestCommentaryEvent(events);
+  const featured = getLatestCommentaryEvent(ordered);
   return <section className="desk-commentary" aria-label="Live match commentary">
     <header className="desk-section-head"><div><span className="desk-kicker"><Radio size={13} /> Match transcript</span><h3>Live Commentary</h3></div>
       <div className="desk-filter" aria-label="Commentary filter">{(["All", "Key events", "Goals"] as const).map((item) =>
@@ -57,12 +58,13 @@ export function MatchDeskCommentary({ events, minute, homeId, awayId, teamName, 
       </div>
     </div>
     <div className="desk-feed" aria-live="polite" aria-relevant="additions">
-      {visible.length ? <ol>{visible.map((event) => <li key={event.id} className={`desk-event desk-event-${event.type}`}>
+      {visible.length ? <ol>{visible.map((event) => { const goal = getGoalDetail(event, ordered); return <li key={event.id} className={`desk-event desk-event-${event.type}`}>
         <time>{formatMinute(event.minute)}</time><span className="desk-event-label">{event.isPenalty ? "Penalty" : labels[event.type]}</span>
         <div><p>{narration.get(event.id)}</p><small>{teamName(event.clubId)}</small>
-          {event.type === "goal" && <strong className="desk-event-score" aria-label="Score after goal">{scores.get(event.id)?.home} – {scores.get(event.id)?.away}</strong>}
+          {goal && <div className="desk-goal-detail"><strong className="desk-event-score" aria-label="Score after goal">{scores.get(event.id)?.home} – {scores.get(event.id)?.away}</strong>
+            {goal.assist && <small>Assist · {goal.assist}</small>}{goal.penalty && <small>Penalty</small>}{goal.xg !== null && <small>xG · {goal.xg.toFixed(2)}</small>}</div>}
         </div>
-      </li>)}</ol> : <p className="desk-empty">{minute === 0 ? "Kick-off is approaching. Commentary will appear as play begins." : "No events match this filter yet."}</p>}
+      </li>; })}</ol> : <p className="desk-empty">{minute === 0 ? "Kick-off is approaching. Commentary will appear as play begins." : "No events match this filter yet."}</p>}
     </div>
   </section>;
 }

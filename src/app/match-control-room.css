@@ -292,6 +292,9 @@
 .desk-touchline-review button { justify-self:start; border:1px solid #eac365; border-radius:6px; background:#eac365; color:#17212b; padding:8px 12px; font-weight:600; cursor:pointer; }
 .desk-touchline-review button:disabled { opacity:.55; cursor:default; }
 .desk-touchline-review button:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+.desk-goal-detail { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; margin-top:5px; }
+.desk-goal-detail small { color:#b8cbd7; font-size:12px; }
+.desk-goal-detail .desk-event-score { margin:0; }
 
 /* The camera projection uses a centred, contained image on every screen. */
 .desk-layout .match-broadcast-photo-image { object-fit:contain !important; object-position:center !important; }

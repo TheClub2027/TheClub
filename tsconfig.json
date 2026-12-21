@@ -43,7 +43,9 @@
     ".next-review-final/types/**/*.ts",
     ".next-review-final/dev/types/**/*.ts",
     ".next-review-delivery/types/**/*.ts",
-    ".next-review-delivery/dev/types/**/*.ts"
+    ".next-review-delivery/dev/types/**/*.ts",
+    ".next-review-continuation/types/**/*.ts",
+    ".next-review-continuation/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

@@ -1,7 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createCareer, getAIManagerStartingXI, getRequiredManagerInboxActions } from "./game";
-import { getDecisionQueue, getFinancialVariance, getTacticalEvidence, saveFinancialBaseline } from "./decision-intelligence";
+import { assessTacticalEvidence, getDecisionQueue, getFinancialVariance, getTacticalEvidence, saveFinancialBaseline } from "./decision-intelligence";
+
+test("tactical evidence distinguishes missing and small samples from recorded observations", () => {
+  const snapshot = { style: "High press" as const, formation: "4-3-3", mentality: "Balanced",
+    defensiveLine: 70, tacticalPhasePlan: { onBall: "Quick combinations" as const, transition: "Counter-press" as const, offBall: "High press" as const } };
+  const evidence = { passes: 8, accuracy: 75, progressive: 2, pressureAttempts: 4, pressureSuccess: 25, line: null, shapeSamples: 0 };
+  assert.deepEqual(assessTacticalEvidence(undefined, evidence), []);
+  const findings = assessTacticalEvidence(snapshot, evidence);
+  assert.equal(findings.length, 2);
+  assert.ok(findings.every(f => f.confidence === "Limited"));
+  assert.match(findings[0].observation, /75%/);
+  const recorded = assessTacticalEvidence(snapshot, { ...evidence, passes: 40, pressureAttempts: 12, line: 42, shapeSamples: 15 });
+  assert.ok(recorded.every(f => f.confidence === "Recorded"));
+  assert.match(recorded[2].observation, /42 m/);
+  const missing = assessTacticalEvidence(snapshot, { ...evidence, accuracy: null, pressureSuccess: null });
+  assert.ok(missing.every(f => f.observation.startsWith("No classified")));
+});
 
 test("decision desk uses live requirements and persists a season-scoped forecast baseline", () => {
   const career = createCareer("Evidence desk QA", "WPR");
@@ -34,6 +50,10 @@ test("decision desk uses live requirements and persists a season-scoped forecast
   const changed = getFinancialVariance({ ...saved, financialBaselines:{...saved.financialBaselines,[saved.clubId]:previous} });
   assert.equal(changed.incomeChanges?.[0].label, "tickets");
   assert.equal(changed.incomeChanges?.reduce((sum,d)=>sum+d.change,0), changed.income-previous.income);
+  const removed = { ...baseline, incomeBreakdown: { ...baseline.incomeBreakdown, "Former sponsor": 250 } };
+  const removal = getFinancialVariance({ ...saved, financialBaselines: { [saved.clubId]: removed } });
+  assert.deepEqual(removal.incomeChanges?.find(d => d.label === "Former sponsor"),
+    { label: "Former sponsor", amount: 0, previous: 250, change: -250 });
   const legacy = getFinancialVariance({ ...saved, financialBaselines:{[saved.clubId]:{season:saved.season,date:baseline.date,income:baseline.income,expenditure:baseline.expenditure,net:baseline.net}} });
   assert.equal(legacy.incomeChanges, null);
   assert.equal(getFinancialVariance({ ...saved, season:saved.season+1 }).baseline, null);

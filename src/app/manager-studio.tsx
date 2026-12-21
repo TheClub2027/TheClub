@@ -16,7 +16,7 @@ const destinationLabels: Record<Destination, string> = {
   newsroom: "Newsroom", archive: "Club Archive", analytics: "Analytics", "management-desk": "Management Desk",
 };
 const money = (n: number) => `£${Math.round(n).toLocaleString("en-GB")}`;
-export default function ManagerStudio({ career, setCareer, onNavigate }: { career: Career; setCareer: (c: Career) => void; onNavigate: (d: Destination) => void }) {
+export default function ManagerStudio({ career, setCareer, onNavigate, onOpenDecision }: { career: Career; setCareer: (c: Career) => void; onNavigate: (d: Destination) => void; onOpenDecision: (id: string) => void }) {
   const [tab, setTab] = useState<typeof tabs[number]>("Dashboard");
   const [editing, setEditing] = useState(false);
   const [scenario, setScenario] = useState<"Conservative" | "Expected" | "Optimistic">("Expected");
@@ -103,7 +103,7 @@ export default function ManagerStudio({ career, setCareer, onNavigate }: { caree
       {(career.transferHistory ?? []).filter(t => t.toClubId === club.id || t.fromClubId === club.id).slice(0, 5).map((t,i) => <p key={i}>{t.playerName} · {t.fromClubName} → {t.toClubName}</p>)}
       {go("archive")}</article>
       <article><h3>Media Desk</h3><p>Review current reporting and press responses in the newsroom.</p>{go("newsroom")}</article></>}
-    {tab === "Evidence Desk" && <EvidenceDesk career={career} setCareer={setCareer} onNavigate={onNavigate} />}
+      {tab === "Evidence Desk" && <EvidenceDesk career={career} setCareer={setCareer} onNavigate={onNavigate} onOpenDecision={onOpenDecision} />}
     {tab === "Shared Control" && <><h2>Local Pass And Play</h2><article><p>Share this club’s saved career on one device. Everyone uses the same manager identity and decisions.</p>
       {shared ? <><h3>In Control · {shared.operators[shared.active]}</h3><button onClick={() => setCareer(handoffControl(career))}>Pass To Next Operator</button><button onClick={() => setCareer(setSharedOperators(career, []))}>End Shared Control</button>
       {shared.handoffs.slice().reverse().slice(0, 10).map((h, i) => <p key={i}>{h.date} · Passed to {h.to}</p>)}</> : <><label>Operator Names, Separated By Commas<input value={names} onChange={e => setNames(e.target.value)} /></label><button disabled={new Set(names.split(",").map(n => n.trim()).filter(Boolean)).size < 2} onClick={() => setCareer(setSharedOperators(career, names.split(",")))}>Enable Local Control</button></>}</article></>}

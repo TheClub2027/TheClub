@@ -18,7 +18,10 @@ const fingerprint = hash.digest("hex");
 const previous = existsSync(checkpoint) ? JSON.parse(readFileSync(checkpoint, "utf8")) : null;
 const state = previous?.fingerprint === fingerprint ? previous : { fingerprint, passed: [], failed: [] };
 const escape = value => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const from = Number(process.argv[2] ?? 0);
+const through = Number(process.argv[3] ?? names.length);
 for (let start = 0; start < names.length; start += size) {
+  if (start < from || start >= through) continue;
   if (state.passed.includes(start)) continue;
   const group = names.slice(start, start + size);
   const pattern = "^(?:" + group.map(escape).join("|") + ")$";
@@ -32,5 +35,7 @@ for (let start = 0; start < names.length; start += size) {
   else if (!state.failed.includes(start)) state.failed.push(start);
   writeFileSync(checkpoint, JSON.stringify(state, null, 2));
   console.log(JSON.stringify({ start, count: group.length, passes, status: result.status, ok }));
+  // Stop at the first failing group so it can be investigated before further work.
+  if (!ok) break;
 }
 if (state.failed.length) process.exitCode = 1;

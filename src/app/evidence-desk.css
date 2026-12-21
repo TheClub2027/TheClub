@@ -1,7 +1,8 @@
 .evidence-desk { display:grid; gap:14px; min-width:0; color:#e5edf5; }
 .evidence-desk nav { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr)); gap:7px; }
 .evidence-desk button { background:#203449; color:#e5edf5; border:1px solid #425b70; border-radius:8px; padding:10px; text-align:center; }
-.evidence-desk button[aria-pressed=true] { background:#edc65d; color:#17212b; }
+.manager-studio .evidence-desk nav button[aria-pressed=true] { background:#edc65d; color:#17212b; border-color:#f5d980; }
+.manager-studio .evidence-desk nav button[aria-pressed=false] { background:#203449; color:#e5edf5; border-color:#425b70; }
 .evidence-desk p,.evidence-desk small { color:#b9cbd9; line-height:1.5; margin:0; }
 .evidence-desk :is(h2,h3) { margin:0; }
 .evidence-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr)); gap:12px; }

@@ -53,8 +53,10 @@
 .studio-handoff-banner button { color: #eac86e; text-decoration: underline; }
 .tactical-execution-summary small { color: #b8c7d3; }
 @media(max-width: 700px) {
-  .manager-studio nav { flex-wrap: nowrap; overflow-x: auto; padding: 8px; }
-  .manager-studio nav button { white-space: nowrap; flex: 0 0 auto; }
+  .manager-studio > nav { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; padding:8px; }
+  .manager-studio > nav button { white-space:normal; min-height:42px; padding:7px 5px; }
+  .manager-studio .evidence-desk nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); padding:8px; }
+  .manager-studio .evidence-desk nav button { min-height:42px; }
   .manager-studio article label { grid-template-columns: minmax(0,1fr); }
   .manager-studio .studio-investment { grid-template-columns: minmax(0,1fr) auto; }
   .manager-studio .studio-investment button { grid-column: 1 / -1; justify-self: start; }

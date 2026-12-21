@@ -7,7 +7,7 @@ type Destination = "inbox" | "tactics" | "squad" | "scouting" | "transfers" | "t
 const money = (n: number) => new Intl.NumberFormat("en-GB",{style:"currency",currency:"GBP",maximumFractionDigits:0}).format(n);
 const label = (s: string) => s.replace(/([A-Z])/g," $1").replace(/^./,x=>x.toUpperCase());
 
-export default function EvidenceDesk({ career, setCareer, onNavigate }: { career: Career; setCareer: (c: Career) => void; onNavigate: (d: Destination) => void }) {
+export default function EvidenceDesk({ career, setCareer, onNavigate, onOpenDecision }: { career: Career; setCareer: (c: Career) => void; onNavigate: (d: Destination) => void; onOpenDecision: (id: string) => void }) {
   const [tab,setTab] = useState<"Decision Queue"|"Tactical Evidence"|"Financial Variance"|"Career Timeline">("Decision Queue");
   const queue = tab === "Decision Queue" ? getDecisionQueue(career) : [];
   const tactics = tab === "Tactical Evidence" ? getTacticalEvidence(career) : [];
@@ -17,13 +17,14 @@ export default function EvidenceDesk({ career, setCareer, onNavigate }: { career
     <nav aria-label="Evidence sections">{(["Decision Queue","Tactical Evidence","Financial Variance","Career Timeline"] as const).map(t => <button key={t} aria-pressed={tab===t} onClick={()=>setTab(t)}>{t}</button>)}</nav>
     {tab === "Decision Queue" && <><h2>Decision Queue</h2><p>Required responses appear first. Open the relevant workspace to act on each item.</p>
       <div className="evidence-grid">{queue.map(item => <article key={item.id}><span className={"evidence-tag "+(item.required ? "required" : "")}>{item.required ? "Required" : item.priority}</span><h3>{item.title}</h3><p>{item.detail}</p>{item.deadline && <strong>Respond by {item.deadline}</strong>}<small>{item.owner} · {item.consequence}</small>
-      <button onClick={()=>onNavigate(item.required ? "inbox" : routes[item.route] ?? "management-desk")}>Open {item.required ? "Inbox" : label(item.route)}</button></article>)}</div>
+      <button onClick={()=>item.required ? onOpenDecision(item.id) : onNavigate(routes[item.route] ?? "management-desk")}>Open {item.required ? "Decision" : label(item.route)}</button></article>)}</div>
       {!queue.length && <p>No outstanding decisions or alerts.</p>}</>}
     {tab === "Tactical Evidence" && <><h2>Tactical Evidence</h2><p>Recorded match actions alongside the pre-match plan. Missing observations are shown as unavailable.</p>
       <div className="evidence-grid">{tactics.map(t => <article key={t.id}><span className="evidence-tag">{t.date}</span><h3>Against {t.opponent}</h3><p>{t.formation ?? "Shape unavailable"} · {t.style ?? "Style unavailable"}</p>
       {t.instructions ? <><h4>Kick-off Instructions</h4><dl>{[["On the ball",t.instructions.onBall],["Transition",t.instructions.transition],["Off the ball",t.instructions.offBall]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></> : <small>Detailed kick-off instructions unavailable for this match.</small>}
       {t.settings && <dl>{[["Press",t.settings.press],["Defensive line",t.settings.line],["Tempo",t.settings.tempo],["Width",t.settings.width]].map(([k,v])=><div key={k}><dt>{k} · 0–100</dt><dd>{v ?? "Unavailable"}</dd></div>)}</dl>}
       <h4>Observed Play</h4>
+      {t.findings.length > 0 && <dl>{t.findings.map(f => <div key={f.phase}><dt>{f.phase} · {f.instruction} · {f.confidence} sample</dt><dd>{f.observation}</dd></div>)}</dl>}
       <small>{t.passes} classified passes · {t.passes >= 100 ? "Higher" : t.passes >= 30 ? "Moderate" : "Limited"} sample</small>
       {t.accuracy !== null && <div className="evidence-meter"><span>Pass Accuracy · {t.accuracy}%</span><meter min={0} max={100} value={t.accuracy} /></div>}
       {t.pressureSuccess !== null && <div className="evidence-meter"><span>Pressure Success · {t.pressureSuccess}%</span><meter min={0} max={100} value={t.pressureSuccess} /></div>}

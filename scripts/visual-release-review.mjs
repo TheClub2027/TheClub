@@ -124,5 +124,16 @@ try {
         } catch (error) { console.warn(name, section, error.message); }
       }
     }
+    await openWorkspace("Manager Workspace");
+    await waitForText("Evidence Desk");
+    await clickText("Evidence Desk");
+    await waitForText("Decision Queue");
+    for (const section of ["Decision Queue", "Tactical Evidence", "Financial Variance", "Career Timeline"]) {
+      await clickText(section);
+      await waitForText(section);
+      await inspectWorkspace(section, name);
+      const shot = await send("Page.captureScreenshot", { format: "png" });
+      await writeFile(join(directory, `${name}-evidence-${section.toLowerCase().replaceAll(" ", "-")}.png`), Buffer.from(shot.data, "base64"));
+    }
   }
 } finally { socket?.close(); chrome.kill(); server.kill(); }

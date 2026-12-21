@@ -1,5 +1,25 @@
 import type { MatchEvent } from "./game";
 
+/** Count observed changes of possession and the next recorded action.
+ * Event timestamps have minute precision, so these are not second-by-second timings.
+ */
+export function getTransitionEvidence(events: readonly MatchEvent[], clubId: string, isHome: boolean) {
+  const actions = events.filter(e => e.clubId && ["pass", "carry", "shot"].includes(e.type))
+    .slice().sort((a, b) => a.minute - b.minute);
+  let regains = 0, forwardReleases = 0, retained = 0;
+  for (let i = 1; i < actions.length; i++) {
+    const previous = actions[i - 1], current = actions[i];
+    if (current.clubId !== clubId || previous.clubId === clubId || current.minute - previous.minute > 2) continue;
+    regains++;
+    const next = actions[i + 1];
+    if (next?.clubId === clubId && next.minute - current.minute <= 2) retained++;
+    if (current.type === "shot" || (current.type === "pass" && current.passOutcome === "completed"
+      && Number.isFinite(current.passStartX) && Number.isFinite(current.x)
+      && (current.x! - current.passStartX!) * (isHome !== (current.minute > 45) ? 1 : -1) >= 10)) forwardReleases++;
+  }
+  return { regains, retained, forwardReleases };
+}
+
 /** Match event coordinates are percentages of the pitch. */
 export function getMatchTerritoryCells(events: readonly MatchEvent[], clubId: string, isHome?: boolean) {
   const cells = Array<number>(48).fill(0);

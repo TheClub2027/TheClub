@@ -18335,6 +18335,7 @@ export function beginNextSeason(career: Career): Career {
   const retirementAndCoachingNotices = next.news.filter((item) => item.id === "retirements-s" + next.season + "-" + next.clubId || item.headline.includes("begins a coaching career"));
   if (managedClubId) settleSeasonPromises(next, finishedSeason, finalPosition);
   reviewClubProject(next, finalPosition, finishedSeason);
+  const currentProjectReviewNotices = next.news.filter(item => item.id.startsWith("club-project-review-") && item.id.endsWith(`-${finishedSeason}`));
   Object.assign(next, activateCompetitionRules(next));
   next.fixtures = generateCareerFixtures(next.season, next.clubs, next.competitionRules);
   const domesticCup = createDomesticCupSeason(next.season, next.clubs, getClub(next).country);
@@ -18446,8 +18447,12 @@ export function beginNextSeason(career: Career): Career {
   const ownershipNoticeIds = new Set(ownershipNotices.map((item) => item.id));
   const seasonRecordNotices = retirementAndCoachingNotices;
   const seasonRecordNoticeIds = new Set(seasonRecordNotices.map((item) => item.id));
+  // Board project decisions are career milestones. Keep this season's review
+  // visible even when the awards and ownership desk fill the news window.
+  const projectReviewNotices = currentProjectReviewNotices;
+  const projectReviewIds = new Set(projectReviewNotices.map(item => item.id));
   const pathwayAlerts = next.news.filter((item) => item.id === `pathways-paused-s${next.season}`);
-  next.news = [...pathwayAlerts, ...seasonRecordNotices, ...ownershipNotices.filter((item) => !seasonRecordNoticeIds.has(item.id)), ...next.news.filter((item) => !pathwayAlerts.some((alert) => alert.id === item.id) && !ownershipNoticeIds.has(item.id) && !seasonRecordNoticeIds.has(item.id))].slice(0, 28);
+  next.news = [...pathwayAlerts, ...projectReviewNotices, ...seasonRecordNotices, ...ownershipNotices.filter((item) => !seasonRecordNoticeIds.has(item.id) && !projectReviewIds.has(item.id)), ...next.news.filter((item) => !pathwayAlerts.some((alert) => alert.id === item.id) && !ownershipNoticeIds.has(item.id) && !seasonRecordNoticeIds.has(item.id) && !projectReviewIds.has(item.id))].slice(0, 28);
   return normalizeCareer(next);
 }
 

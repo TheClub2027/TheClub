@@ -1,6 +1,44 @@
 import { getCalendarDate, getClub, getClubFinancialForecast, getManagerInbox, getRequiredManagerInboxActions, type Career, type ManagerInboxRoute } from "./game";
-import { getAnalystSummary, getShapeAnalysis, getPressingAnalysis } from "./match-analysis";
+import { getAnalystSummary, getShapeAnalysis, getPressingAnalysis, getTransitionEvidence } from "./match-analysis";
 import { getAnalyticsFixtures } from "./analytics-centre";
+import type { MatchTacticalSnapshot } from "./game";
+
+/** Interpret recorded evidence against the intent, without claiming the plan caused it. */
+export function assessTacticalEvidence(snapshot: MatchTacticalSnapshot | undefined, evidence: {
+  passes: number; accuracy: number | null; progressive: number; pressureAttempts: number;
+  pressureSuccess: number | null; line: number | null; shapeSamples: number;
+  transitions?: ReturnType<typeof getTransitionEvidence>;
+}) {
+  if (!snapshot) return [];
+  const plan = snapshot.tacticalPhasePlan;
+  const findings: { phase: string; instruction: string; observation: string; confidence: "Limited" | "Recorded" }[] = [];
+  if (plan) {
+    findings.push({
+      phase: "On the ball", instruction: plan.onBall,
+      observation: evidence.accuracy === null ? "No classified passes recorded."
+        : `${evidence.accuracy}% pass completion, with ${evidence.progressive} progressive passes from ${evidence.passes} classified passes.`,
+      confidence: evidence.passes >= 30 ? "Recorded" : "Limited",
+    });
+    findings.push({
+      phase: "Off the ball", instruction: plan.offBall,
+      observation: evidence.pressureSuccess === null ? "No classified pressure contests recorded."
+        : `${evidence.pressureSuccess}% of ${evidence.pressureAttempts} pressure contests were won.`,
+      confidence: evidence.pressureAttempts >= 10 ? "Recorded" : "Limited",
+    });
+    if (evidence.transitions) {
+      const t = evidence.transitions;
+      findings.push({ phase: "Transition", instruction: plan.transition,
+        observation: t.regains ? `${t.regains} observed possession changes, ${t.retained} followed by another team action and ${t.forwardReleases} starting with a forward pass or shot.` : "No recent possession changes recorded.",
+        confidence: t.regains >= 8 ? "Recorded" : "Limited" });
+    }
+    if (evidence.line !== null) findings.push({
+      phase: "Defensive shape", instruction: `Line setting ${snapshot.defensiveLine ?? "unavailable"} / 100`,
+      observation: `Observed line height averaged ${evidence.line} m across recorded shape samples.`,
+      confidence: evidence.shapeSamples >= 10 ? "Recorded" : "Limited",
+    });
+  }
+  return findings;
+}
 
 export type DecisionRoute = ManagerInboxRoute | "medical";
 export type DecisionQueueItem = { id: string; title: string; detail: string; consequence: string; priority: "Urgent" | "Action needed" | "Update"; owner: string; route: DecisionRoute; required: boolean; deadline?: string };
@@ -37,7 +75,11 @@ export function getTacticalEvidence(c: Career) {
     const snapshot = home ? f.homeTacticalSnapshot : f.awayTacticalSnapshot;
     const inShape = shape.find(s => s.phase === "In possession");
     const outShape = shape.find(s => s.phase === "Out of possession");
+    const observed = { passes:summary.classifiedPasses, accuracy:summary.passAccuracy, progressive:summary.progressivePasses,
+      pressureAttempts:pressure.attempts, pressureSuccess:pressure.success, line:outShape?.lineHeight ?? null,
+      shapeSamples:(inShape?.samples ?? 0)+(outShape?.samples ?? 0), transitions:getTransitionEvidence(events, club.id, home) };
     return { id:f.id, date:f.date, opponent:getClub(c,home ? f.awayClubId : f.homeClubId).name,
+      findings:assessTacticalEvidence(snapshot, observed),
       formation:snapshot?.formation ?? null, style:snapshot?.style ?? null,
       instructions:snapshot?.tacticalPhasePlan ?? null,
       settings:snapshot ? { press:snapshot.pressingIntensity ?? null, line:snapshot.defensiveLine ?? null,
@@ -57,7 +99,17 @@ export function getFinancialVariance(c: Career, clubId = c.clubId) {
   const costs = Object.entries(forecast.expenditureBreakdown).map(([label,amount]) => ({label,amount}));
   const baseline = c.financialBaselines?.[clubId];
   const currentBaseline = baseline?.season === c.season ? baseline : null;
-  const changes = (drivers: {label:string; amount:number}[], previous?: Record<string,number>) => previous ? drivers.map(d => ({ ...d, previous:previous[d.label] ?? 0, change:d.amount-(previous[d.label] ?? 0) })).filter(d=>d.change !== 0).sort((a,b)=>Math.abs(b.change)-Math.abs(a.change)) : null;
+  // Include categories that disappeared entirely from the current forecast.
+  const changes = (drivers: {label:string; amount:number}[], previous?: Record<string,number>) => {
+    if (!previous) return null;
+    const current = new Map(drivers.map(d => [d.label, d.amount]));
+    const labels = new Set([...current.keys(), ...Object.keys(previous)]);
+    return [...labels].map(label => {
+      const amount = current.get(label) ?? 0;
+      const before = previous[label] ?? 0;
+      return { label, amount, previous: before, change: amount - before };
+    }).filter(d => d.change !== 0).sort((a,b) => Math.abs(b.change)-Math.abs(a.change));
+  };
   return { baseline: currentBaseline, incomeChanges:changes(income,currentBaseline?.incomeBreakdown), expenditureChanges:changes(costs,currentBaseline?.expenditureBreakdown), date:getCalendarDate(c), income:forecast.income, expenditure:forecast.expenditure, net:forecast.net,
     closingBalance:forecast.closingBalance, incomeDrivers:income.sort((a,b) => b.amount-a.amount),
     costDrivers:costs.sort((a,b) => b.amount-a.amount), recentEntries:clubId === c.clubId ? entries : [] };

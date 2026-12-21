@@ -1276,7 +1276,12 @@ test("manager inbox delivers match briefings, press decisions and actionable tra
   }
   const resumed = advanceCareerCalendarDay(cleared);
   assert.ok(!getRequiredManagerInboxActions(cleared).some(message => message.id === `transfer-bid:${windowOffer.id}`), "the resolved bid no longer blocks the calendar");
-  assert.ok(resumed.advancedDays === 1 || resumed.event === "inbox" || resumed.event === "preseason", resumed.message);
+  // Other competitions may settle on the current date before the clock moves.
+  // This is a valid calendar step when the saved fixture results change.
+  const settledWorldFixture = resumed.event === "day" && resumed.advancedDays === 0
+    && (resumed.career.continentalFixtures ?? []).some(fixture => fixture.played
+      && !cleared.continentalFixtures?.find(previous => previous.id === fixture.id)?.played);
+  assert.ok(resumed.advancedDays === 1 || resumed.event === "inbox" || resumed.event === "preseason" || settledWorldFixture, resumed.message);
 });
 
 test("the tactical laboratory reads the opponent, rehearses a counter and uses it once", () => {
