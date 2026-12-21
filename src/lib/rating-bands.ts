@@ -41,3 +41,9 @@ export function careerExceptionalRating(id: string) {
   if (roll < 500) return 86 + ratingHash(index, 907) % 5;
   return 0;
 }
+
+/** Quality ratings form a wider pool below the exceptional bands. */
+export function allocateQualityRatings(candidates: { index: number; priority: number }[], excluded: ReadonlyMap<number, number>, places: number, salt: number) {
+  return new Map(candidates.filter(c => !excluded.has(c.index)).sort((a,b) => b.priority-a.priority || a.index-b.index)
+    .slice(0, places).map(c => [c.index, 80 + ratingHash(c.index, salt) % 6]));
+}

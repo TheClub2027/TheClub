@@ -4,7 +4,7 @@ import { WORLD_CLUB_COUNT, WORLD_CLUB_SEEDS, WORLD_COUNTRIES, WORLD_LEAGUES, typ
 import { calculatePlayerMarketValue } from "./player-economy";
 import { getWorldPlayerName as makeWorldPlayerName } from "./player-names";
 import { playerRatingBase } from "./player-rating";
-import { allocateRatingBands, ratingHash } from "./rating-bands";
+import { allocateQualityRatings, allocateRatingBands, ratingHash } from "./rating-bands";
 
 export const WORLD_FIRST_TEAM_COUNT = 115_000;
 export const WORLD_ACADEMY_COUNT = 70_000;
@@ -145,7 +145,7 @@ function firstTeamOverall(index: number, group: WorldPlayerGroup, reputation: nu
     const breakthrough = hash(index, 181) % 35 === 0;
     return Math.max(30, Math.min(96, Math.round(baseByTier + bell * 5.5 - (breakthrough ? 2 : 13 + hash(index, 183) % 7))));
   }
-  return worldRatingBands().current.get(index) ?? Math.max(34, Math.min(85, Math.round(baseByTier + bell * 5.5 + rareElite)));
+  return worldRatingBands().current.get(index) ?? Math.max(34, Math.min(79, Math.round(baseByTier + bell * 5.5 + rareElite)));
 }
 
 let worldBands: { current: Map<number, number>; potential: Map<number, number> } | undefined;
@@ -165,10 +165,11 @@ function worldRatingBands() {
       prospects.push({ index, priority: ratingHash(index, 703) / 4294967296 + (reputation - 60) * .006 });
   }
   const current = allocateRatingBands(senior, 705);
+  for (const [index, value] of allocateQualityRatings(senior, current, 4000, 711)) current.set(index, value);
   // Give current world-class players their minimum potential before allocating future stars.
   const potential = new Map(current);
   const counts = [0, 0, 0];
-  for (const value of current.values()) counts[value >= 96 ? 0 : value >= 91 ? 1 : 2]++;
+  for (const value of current.values()) if (value >= 86) counts[value >= 96 ? 0 : value >= 91 ? 1 : 2]++;
   const ranked = prospects.filter(p => !current.has(p.index)).sort((a,b) => b.priority-a.priority || a.index-b.index);
   let cursor = 0;
   for (const [band, limit] of [[0, 2], [1, 8], [2, 100]] as const) {
@@ -188,6 +189,7 @@ export function getWorldExceptionalRatingCounts() {
   const count = (values: Iterable<number>) => {
     const counts = { rare: 0, elite: 0, worldClass: 0 };
     for (const value of values) {
+      if (value < 86) continue;
       if (value >= 96) counts.rare++;
       else if (value >= 91) counts.elite++;
       else if (value >= 86) counts.worldClass++;
