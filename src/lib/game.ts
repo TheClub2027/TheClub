@@ -50,7 +50,7 @@ import { academyLegacyRecord, academyPotential, shouldReleaseDevelopmentPlayer, 
 import { getPlayerNameParts, isLegacyGeneratedPlayerName, isPlayerNameCompatible } from "./player-names";
 import { BASE_CLUB_STAFF_COUNT, createClubPersonnel, getWorldStaffById, searchWorldStaff, staffStartIndexForClub, STAFF_ROLES, staffPositionLimits, clubLeadershipCeiling, type StaffAttributes } from "./world-staff-database";
 import { ownerCandidateFit, ownerSourceReputation } from "./ownership-shortlist";
-import { initialClubAmbition, movedClubAmbition, ambitionForTarget, type ClubAmbition } from "./club-ambition";
+import { initialClubAmbition, movedClubAmbition, ambitionForTarget, leagueClubAmbitions, type ClubAmbition } from "./club-ambition";
 import type { StaffMember, StaffProfessionalQualification, StaffRole } from "./world-staff-database";
 import { ENGLISH_CLUB_SEEDS, ENGLISH_LEAGUES, ENGLISH_REGIONAL_FEEDERS, isKnownRealEnglishClubName, leagueDefinition } from "./league-pyramid";
 import type { LeagueId } from "./league-pyramid";
@@ -5553,10 +5553,6 @@ export function createCareer(manager: string, chosenClubId: string, initialiseDa
   for (const team of clubs) {
     const impact = historicalImpactByClub.get(team.id);
     if (impact) team.reputation = Math.max(20, Math.min(95, team.reputation + impact.reputationChange));
-    const league = leagueDefinition(team.leagueId);
-    const ambition = initialClubAmbition(team.id, team.reputation, league.clubs, league.automaticPromotion || league.promotionPlaces, league.playoffPlaces);
-    team.targetPosition = ambition.target;
-    team.ambition = ambition.title;
     if (!impact) continue;
     const change = impact.reputationChange;
     team.supporterConfidence = Math.max(20, Math.min(95, team.supporterConfidence + Math.round(change * 1.4)));
@@ -5567,6 +5563,20 @@ export function createCareer(manager: string, chosenClubId: string, initialiseDa
     team.wageBudget = Math.round(team.wageBudget * historicEconomyFactor / 10_000) * 10_000;
     const historicRivals = impact.historicRivals.filter((id) => activeClubIds.has(id));
     team.rivals = [...new Set([...(team.rivals ?? []), ...historicRivals])].slice(0, 5);
+  }
+  const clubsByLeague = new Map<string, Club[]>();
+  for (const club of clubs) {
+    const group = clubsByLeague.get(club.leagueId) ?? [];
+    group.push(club);
+    clubsByLeague.set(club.leagueId, group);
+  }
+  for (const [leagueId, group] of clubsByLeague) {
+    const mandates = leagueClubAmbitions(group, leagueDefinition(leagueId));
+    for (const club of group) {
+      const mandate = mandates.get(club.id)!;
+      club.ambition = mandate.title;
+      club.targetPosition = mandate.target;
+    }
   }
 
   const players: Player[] = [];

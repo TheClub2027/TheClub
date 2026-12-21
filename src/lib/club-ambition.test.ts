@@ -1,8 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { initialClubAmbition, movedClubAmbition } from "./club-ambition";
+import { initialClubAmbition, movedClubAmbition, leagueClubAmbitions, ambitionForTarget } from "./club-ambition";
 import { ownerCandidateFit } from "./ownership-shortlist";
 import type { StaffMember } from "./world-staff-database";
+
+test('league mandates reflect relative strength and actual promotion and relegation places', () => {
+  const clubs = Array.from({ length: 24 }, (_, i) => ({ id: `club-${i}`, reputation: 90 - i * 2 }));
+  const league = { clubs: 24, automaticPromotion: 2, promotionPlaces: 3, playoffPlaces: 6, relegationPlaces: 4 };
+  const mandates = leagueClubAmbitions(clubs, league);
+  assert.deepEqual(mandates.get('club-0'), { title: 'Win the League', target: 1 });
+  assert.equal(mandates.get('club-1')?.title, 'Automatic Promotion');
+  assert.equal(mandates.get('club-4')?.title, 'Reach the Play-Offs');
+  assert.equal(mandates.get('club-23')?.title, 'Avoid Relegation');
+  assert.ok(new Set([...mandates.values()].map(m => m.title)).size >= 6);
+  assert.deepEqual([...leagueClubAmbitions([...clubs].reverse(), league)], [...mandates]);
+  assert.equal(ambitionForTarget(10, 20), 'Mid-Table');
+  const closed = leagueClubAmbitions(clubs, { ...league, automaticPromotion: 0, promotionPlaces: 0, playoffPlaces: 0 });
+  assert.ok(![...closed.values()].some(m => m.title === 'Automatic Promotion' || m.title === 'Reach the Play-Offs'));
+});
 
 test("ambitions vary by stature and reflect actual promotion places", () => {
   const ambitions = [25, 42, 51, 58, 65, 72, 90].map(r => initialClubAmbition("club", r, 24, 2, 7));

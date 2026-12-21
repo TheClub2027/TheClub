@@ -1,0 +1,10 @@
+{
+  "complete": true,
+  "checkpoint": "release-candidate-soak.json",
+  "seasons": 30,
+  "nextSeason": 31,
+  "archives": 268,
+  "tableRows": 6312,
+  "archivedResults": 142776,
+  "players": 68116
+}
