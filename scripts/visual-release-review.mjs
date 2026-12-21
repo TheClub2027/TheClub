@@ -30,7 +30,7 @@ try {
   socket.onmessage = message => {
     const response = JSON.parse(message.data), entry = pending.get(response.id);
     if (response.method === "Page.javascriptDialogOpening") {
-      socket.send(JSON.stringify({ id: ++sequence, method: "Page.handleJavaScriptDialog", params: { accept: true } }));
+      socket.send(JSON.stringify({ id: ++sequence, method: "Page.handleJavaScriptDialog", params: { accept: true, ...(response.params.type === "prompt" ? { promptText: response.params.defaultPrompt || "Browser Recovery Test" } : {}) } }));
       return;
     }
     if (!entry) return;
@@ -151,11 +151,12 @@ try {
       await clickText("Save game");
       await waitForValue(`(${readRecords}).then(rows => rows.some(r => r.id === ${JSON.stringify("backup:" + original.id)}))`);
       await clickText("Exit Game");
-      await waitForText("New manager career");
-      await clickText("Load game");
+      await waitForText("Load career");
+      await clickText("Load career");
       await waitForText("Return to a save");
       await evaluate(`document.querySelector('[aria-label="Restore previous automatic backup"]').click()`);
       await waitForText("Overview");
+      await waitForValue(`(${readRecords}).then(rows => rows.some(r => r.id === ${JSON.stringify(original.id)} && r.revision > ${original.revision}))`);
       const recovered = await evaluate(readRecords);
       if (!recovered.some(row => !row.id.startsWith("backup:") && row.id !== original.id))
         throw new Error("Recovery did not preserve the current career as a separate save");
@@ -171,7 +172,7 @@ try {
       await inspectWorkspace("Staff Positions", name);
       const selected = await send("Runtime.evaluate", { expression: `(() => {
         const card = [...document.querySelectorAll('.staff-position-card')].find(el => el.textContent.includes('Director of Football'));
-        const button = card?.querySelector('button');
+        const button = [...(card?.querySelectorAll('button') ?? [])].find(el => /Fill Position|Find Replacement/.test(el.innerText));
         if (!button) return false;
         button.click(); return true;
       })()`, returnByValue: true });
@@ -183,6 +184,11 @@ try {
       await waitForText("Staff Positions");
       const shot = await send("Page.captureScreenshot", { format: "png" });
       await writeFile(join(directory, `${name}-staff-positions.png`), Buffer.from(shot.data, "base64"));
+      await clickText("Request Places");
+      await waitForText("Request Board Approval");
+      await clickText("Submit Request");
+      await waitForText("Board Assessment");
+      await inspectWorkspace("Board Requests", name);
       continue;
     }
     {

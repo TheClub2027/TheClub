@@ -117,3 +117,14 @@ reserve call-up eligibility and exceptional amendments remain open.
   the closing minute. Transfer warnings now use the same calculation.
 - Deadline market updates now use one outcome for the status, headline and body,
   preventing contradictory reports about failed negotiations.
+
+### Staff, Board and Live Match Review
+
+- TypeScript and 16 focused staff, board, substitution, concussion and touchline
+  tests passed against the current local worktree.
+- Browser checks passed at 1440, 1024 and 390 pixels for staff positions,
+  opening the Director of Football candidate search and submitting a board
+  request. No page or checked control overflow was detected.
+- Browser save, exit and backup restoration passed at all three widths.
+- These checks used the local production build. Hosted deployment and external
+  payment verification remain separate release steps.
