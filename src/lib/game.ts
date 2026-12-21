@@ -35,7 +35,7 @@ import { assessTeamTalk } from "./team-talk-reaction";
 import { getBackgroundRosterMarket } from "./background-roster-market";
 import { expandWorldLeagueArchive, validateWorldLeagueResults } from "./world-league-archive";
 import { registrationClosingMinute, isRegistrationOpen, isClubTrainedLoanWindowOpen, nextRegistrationOpening, registrationPeriods } from "./registration-calendar";
-import { getAgentRelationship, getPlayerAgent, suggestAgentProposal, type AgentInteraction, type AgentProposal } from "./player-agents";
+import { getAgencyPortfolio, getAgentRelationship, getPlayerAgent, suggestAgentProposal, type AgentInteraction, type AgentProposal } from "./player-agents";
 import { WELFARE_DETAILS, WELFARE_RESPONSES, welfareResponseEffect, type PlayerWelfareEvent, type WelfareKind, type WelfareResponse } from "./player-welfare";
 import { getWorldPlayerDetails, getWorldFirstTeamPlayerId, searchWorldDatabase, WORLD_TOTAL_FIRST_TEAM_COUNT, WORLD_PLAYER_COUNTRIES } from "./world-database";
 import { calculatePlayerMarketValue } from "./player-economy";
@@ -9838,7 +9838,7 @@ export function getPlayerRelationshipMemory(career: Career, playerId: string) {
 export function getPlayerRepresentative(career: Career, playerId: string) {
   const player = getTransferPlayer(career, playerId);
   const agent = getCareerPlayerAgent(career, playerId, player?.nationality ?? player?.country ?? "International");
-  return { ...agent, relationship: getAgentRelationship(career.agentInteractions ?? [], agent.id, career.id, career.season) };
+  return { ...agent, portfolio: getAgencyPortfolio(career.players, agent.id), relationship: getAgentRelationship(career.agentInteractions ?? [], agent.id, career.id, career.season) };
 }
 
 export function getCareerPlayerAgent(career: Career, playerId: string, nationality: string) {

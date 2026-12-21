@@ -1,3 +1,4 @@
+import { getAgencyPortfolio } from "./player-agents";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { getAgentRelationship, getPlayerAgent, suggestAgentProposal, type AgentInteraction } from "./player-agents";
@@ -27,4 +28,14 @@ test("agent proposals reflect client circumstances and are deterministic", () =>
   assert.deepEqual(suggestAgentProposal(source), proposal);
   assert.equal(proposal.kind, "Contract review");
   assert.equal(suggestAgentProposal({ ...source, contractYears: 4, potential: 70, morale: 80 }), null);
+});
+
+test("agency portfolios include shared clients and exclude retired players", () => {
+  const id = getPlayerAgent("p1", "England").id;
+  const players = Array.from({length: 100}, (_, i) => ({ id: i ? "p" + (i+1) : "p1", name: "Player " + i, age: 23, overall: 65, clubId: i % 2 ? null : "A", nationality: "England" }));
+  const portfolio = getAgencyPortfolio(players, id);
+  assert.ok(portfolio.clientCount > 1);
+  assert.equal(portfolio.contracted + portfolio.freeAgents, portfolio.clientCount);
+  assert.ok(portfolio.clients.every(p => getPlayerAgent(p.id, "England").id === id));
+  assert.equal(getAgencyPortfolio(players.map(p => ({...p, retired: true})), id).clientCount, 0);
 });
