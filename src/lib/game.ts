@@ -181,7 +181,7 @@ const TRAINING_ATTRIBUTE_TARGETS: Record<string, PlayerAttributeKey[]> = {
   Tactical: ["positioning", "vision", "composure", "defending", "tackling"],
   Physical: ["pace", "physical", "strength", "stamina"],
   Finishing: ["shooting", "finishing", "composure"],
-  Goalkeeping: ["handling", "reactions", "positioning"],
+  Goalkeeping: ["handling", "reactions", "positioning", "kicking", "jumping", "commandOfArea", "shotStopping", "reflexes", "communication"],
 };
 const ATTRIBUTE_TRAINING_RATE: Record<string, number> = { Balanced: 0.012, Fundamentals: 0.018, Technical: 0.04, Tactical: 0.04, Physical: 0.045, Finishing: 0.062, Goalkeeping: 0.062 };
 export type ClubHistoryMoment = { year: number; title: string; detail: string };
@@ -3394,6 +3394,12 @@ function profileAttributes(id: string, overall: number, position: Position, grow
     attributes.handling = keeperRating(1); attributes.reactions = keeperRating(2); attributes.positioning = keeperRating(0);
     attributes.kicking = keeperRating(-2); attributes.jumping = keeperRating(-1); attributes.commandOfArea = keeperRating(-3);
     attributes.shotStopping = keeperRating(1); attributes.reflexes = keeperRating(2); attributes.communication = keeperRating(-2);
+  } else {
+    // Outfield players can train these skills too. Give them a real baseline
+    // so training gains survive reconstruction of the attribute profile.
+    attributes.kicking = rating(-12); attributes.jumping = rating(-2);
+    attributes.commandOfArea = rating(-24); attributes.shotStopping = rating(-26);
+    attributes.reflexes = rating(-17); attributes.communication = rating(-8);
   }
   for (const key of Object.keys(attributes) as PlayerAttributeKey[]) {
     const keeperSkill = position === "GK" && ["handling", "reactions", "positioning", "kicking", "jumping", "commandOfArea", "shotStopping", "reflexes", "communication"].includes(key);

@@ -17,11 +17,16 @@ export function usePurchaseAccess(session: Session | null) {
     setAccess(null);
     const check = () => fetch("/api/billing/access", { headers: session ? { Authorization: "Bearer " + session.access_token } : {}, cache: "no-store" })
       .then(async response => {
-        if (!response.ok) throw new Error("Could not verify access. Please reload and try again.");
+        if (!response.ok) {
+          const body = await response.json().catch(() => null) as { error?: string } | null;
+          throw new Error(body?.error === "Purchase access is not configured."
+            ? "Game access is temporarily unavailable while purchase setup is completed. Please try again later."
+            : "Could not verify access. Please reload and try again.");
+        }
         const result = await response.json() as { enabled: boolean; products: string[] };
         if (!cancelled) { setAccess(result); setError(""); }
         return result;
-      }).catch(() => { if (!cancelled) setError("Could not verify access. Please reload and try again."); return null; });
+      }).catch((cause: unknown) => { if (!cancelled) setError(cause instanceof Error ? cause.message : "Could not verify access. Please reload and try again."); return null; });
     void check();
     // Checkout can return before the signed webhook has been delivered.
     let attempts = 0;
