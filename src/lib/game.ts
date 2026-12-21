@@ -9838,7 +9838,7 @@ export function getPlayerRelationshipMemory(career: Career, playerId: string) {
 export function getPlayerRepresentative(career: Career, playerId: string) {
   const player = getTransferPlayer(career, playerId);
   const agent = getCareerPlayerAgent(career, playerId, player?.nationality ?? player?.country ?? "International");
-  return { ...agent, portfolio: getAgencyPortfolio(career.players, agent.id), relationship: getAgentRelationship(career.agentInteractions ?? [], agent.id, career.id, career.season) };
+  return { ...agent, get portfolio() { return getAgencyPortfolio(career.players, agent.id); }, relationship: getAgentRelationship(career.agentInteractions ?? [], agent.id, career.id, career.season) };
 }
 
 export function getCareerPlayerAgent(career: Career, playerId: string, nationality: string) {
