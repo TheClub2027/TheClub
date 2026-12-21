@@ -156,7 +156,22 @@ try {
       await clickText("Deliver pre-match talk");
       await clickText("Confirm plan & kick off");
       await waitForText("Live Commentary");
+      await waitForText("Player Ratings");
+      await waitForText("Park the Bus");
+      await waitForText("All Out Attack");
+      const layout = await send("Runtime.evaluate", { returnByValue: true, expression: `(() => ({
+        venueAboveScore: document.querySelector('.match-venue-heading').getBoundingClientRect().bottom <= document.querySelector('.live-match-score').getBoundingClientRect().top,
+        ratingsFirst: !!document.querySelector('.desk-both-ratings .desk-rating-team:nth-of-type(2)'),
+        advice: !!document.querySelector('.desk-touchline-review[aria-label="Live tactical advice"]'),
+        bounds: [...document.querySelectorAll('.live-match-dialog > *')].map(e => ({ cls: e.className, y: Math.round(e.getBoundingClientRect().y), h: Math.round(e.getBoundingClientRect().height) })),
+        scoresVisible: (() => { const r = document.querySelector('.live-match-below-scores').getBoundingClientRect(); return r.height >= 60 && r.bottom <= window.innerHeight + 1; })(),
+        presets: document.querySelectorAll('.live-style-presets button').length
+      }))()` });
+      console.log('Match layout bounds', name, layout.result.value.bounds);
+      if (!layout.result.value.venueAboveScore || !layout.result.value.ratingsFirst || !layout.result.value.advice || layout.result.value.presets !== 7 || (name !== 'mobile' && (!layout.result.value.scoresVisible || !layout.result.value.bounds.some(b => String(b.cls).includes('single-broadcast-view') && b.h > 180)))) throw new Error(`Match desk layout failed on ${name}: ${JSON.stringify(layout.result.value)}`);
       await inspectWorkspace("Live Commentary", name);
+      const initialShot = await send("Page.captureScreenshot", { format: "png" });
+      await writeFile(join(directory, `${name}-live-commentary.png`), Buffer.from(initialShot.data, "base64"));
       await clickText("Kick Off · First Half");
       await clickText("Pause");
       await clickText("Substitutions & Instructions");

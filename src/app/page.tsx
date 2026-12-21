@@ -42,7 +42,8 @@ import ClubGroundArtwork from "./club-ground-artwork";
 
 import { projectLiveMatchPassage, projectLivePlayerRatings, type PlaybackStart } from "@/lib/live-match-playback";
 import { LIVE_MATCH_SEQUENCE_SECONDS, getLiveSimulationFrameDelta } from "@/lib/live-match-simulation";
-import { MatchDeskCommentary, MatchDeskStats, MatchDeskRail, MatchDeskAnalystPreview, MatchDeskTouchlineReview, MatchDeskSnapshot, MatchDeskMiniHeat } from "./match-control-room";
+import { MatchDeskCommentary, MatchDeskStats, MatchDeskRail, MatchDeskAnalystPreview, MatchDeskTouchlineReview, MatchDeskSnapshot, MatchDeskMiniHeat, MatchDeskBothRatings } from "./match-control-room";
+import { LIVE_TACTICAL_PRESETS } from "@/lib/live-tactical-presets";
 import { mergeLiveTacticalAdvice } from "@/lib/live-tactical-review";
 import { registrationClosingMinute } from "@/lib/registration-calendar";
 import { getSquadNumbers, getScoutingBudget } from "@/lib/game";
@@ -2305,9 +2306,18 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
     return { ...draft, style, tacticalPhasePlan: followsStyle ? tacticalPhasePlanForStyle(style) : plan };
   });
 
+  const applyDeskInstructions = (changes: LiveMatchTacticalChanges) => {
+    if (matchFinished || breakStage !== null || stoppage !== null) return;
+    if (segmentPending) queuedAdvice.current = mergeLiveTacticalAdvice(queuedAdvice.current, changes,
+      career.tacticalPhasePlan ? normalizeTacticalPhasePlan(career.tacticalPhasePlan) : tacticalPhasePlanForStyle(career.style));
+    else { setPlaying(false); setCareer(applyLiveMatchTactics(career, changes)); }
+    setTacticDraft(draft => ({ ...draft, ...changes }));
+  };
+
   if (!fixture) return null;
   return <div className="modal-backdrop live-match-backdrop"><section className="live-match-dialog" role="dialog" aria-modal="true" aria-labelledby="live-match-title">
     <header className="live-match-header"><div><p className="eyebrow">{isCupMatch ? fixture.competitionName : "THE CLUB"} · LIVE MATCH CENTRE</p><h2 id="live-match-title">{isCupMatch ? `${fixture.competition === "continental-cup" ? getContinentalStageName(fixture.competitionName, fixture.competitionRound ?? 1) : "Cup Round " + fixture.competitionRound}` : `Game Week ${fixture.round}`}</h2></div><div className="live-match-phase"><span className={matchFinished ? "live-match-live-dot is-full-time" : "live-match-live-dot"} />{matchFinished ? "FULL TIME" : live.minute >= 90 ? "STOPPAGE TIME" : atHalfTime ? "HALF TIME" : "LIVE"}</div></header>
+    <div className="commentary-broadcast-heading match-venue-heading"><span>{home.stadium.name} · Home Ground</span><span className="commentary-live-badge">{matchFinished ? "FULL TIME" : kickoffRequired ? "KICK-OFF READY" : `LIVE · ${formatMatchMinute(displayed.minute)}`}</span></div>
     <div className="live-match-score"><div className="live-match-team-card live-match-team-card-home" style={{ "--match-team-primary": home.colors[0], "--match-team-secondary": home.colors[1] } as CSSProperties}><ClubCrest club={home} size="large" /><strong>{homeName}</strong><small>HOME</small></div><div className="live-score-number"><span>{atHalfTime ? "HT" : formatMatchMinute(displayed.minute)}</span><strong>{displayed.homeGoals}<i>–</i>{displayed.awayGoals}</strong><small>{pageDate(fixture.date)}</small></div><div className="live-match-team-card live-match-team-card-away" style={{ "--match-team-primary": away.colors[0], "--match-team-secondary": away.colors[1] } as CSSProperties}><ClubCrest club={away} size="large" /><strong>{awayName}</strong><small>AWAY</small></div></div>
     <div className="live-match-progress" aria-label={`Match time ${live.minute} of ${getManagedMatchDuration(live)} minutes`}><span style={{ width: `${Math.min(100, live.minute / getManagedMatchDuration(live) * 100)}%` }} /></div>
     {goalQueue[0] && <div className="live-goal-alert" role="alert"><span className="live-goal-alert-flare"><Flag size={18} /></span><div><p className="eyebrow">GOAL · {teamName(goalQueue[0].clubId)}</p><strong>{goalQueue[0].playerName} scores</strong><span>{goalQueue[0].description}</span></div><b>{goalAlertEntry?.homeGoals ?? displayed.homeGoals} – {goalAlertEntry?.awayGoals ?? displayed.awayGoals}</b><button type="button" aria-label="Dismiss goal alert" onClick={() => setGoalQueue((queue) => queue.slice(1))}><X size={16} /></button></div>}
@@ -2338,7 +2348,6 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
         {(deskTab === "ratings" || deskTab === "table") && <MatchDeskRail homeName={homeName} awayName={awayName} ratings={deskRatings} table={compactTable} clubName={(id) => getReadableClubLabel(career, id, getClub(career, id).name)} userClubId={career.clubId} isCup={isCupMatch} showTable={deskTab === "table"} showRatings={deskTab === "ratings"} />}
       </div>
       <section className="live-match-pitch-panel">
-      <div className="commentary-broadcast-heading"><span>{home.stadium.name} · Home Ground</span><span className="commentary-live-badge">{matchFinished ? "FULL TIME" : kickoffRequired ? (live.minute === 45 ? "SECOND HALF READY" : "KICK-OFF READY") : `LIVE · ${formatMatchMinute(displayed.minute)}`}</span></div>
       {kickoffRequired && !matchFinished && <div className="desk-kickoff-ready" role="status">
         <div><small>{live.minute === 45 ? "SECOND HALF" : "FIRST HALF"}</small><strong>{live.minute === 45 ? "Ready to restart" : "Ready for kick-off"}</strong><span>{live.minute === 45 ? "Your half-time instructions are set. Start the second half when ready." : "Start the clock to begin live commentary and match analysis."}</span></div>
         <button type="button" className="button button-primary" disabled={breakStage !== null} onClick={() => { setKickoffRequired(false); setPlaying(true); }}><Play size={16} fill="currentColor" />{live.minute === 45 ? "Kick Off · Second Half" : "Kick Off · First Half"}</button>
@@ -2361,16 +2370,21 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
           setCareer(next); }}><Clock3 size={14} />{live.minute >= 90 ? `Play added time · to ${formatMatchMinute(Math.min(getManagedMatchDuration(live), live.minute + 15))}` : `Skip 15 min · to ${formatMatchMinute(Math.min(getManagedMatchDuration(live), live.minute + 15))}`}</button></div></> : <button className="button button-primary" type="button" onClick={onFinish}><Check size={16} />Finish match</button>}</div>
       <MatchDeskCommentary events={displayed.events} minute={displayed.minute} homeId={home.id} awayId={away.id} teamName={teamName} formatMinute={formatMatchMinute} />
       </section><div className="desk-right single-broadcast-right">
+      <MatchDeskBothRatings homeName={homeName} awayName={awayName} ratings={deskRatings} />
       <MatchDeskTouchlineReview staffName={getClub(career).staff?.find(person => person.role === "Assistant Manager")?.name} analystName={getClub(career).staff?.find(person => person.role === "Data Analyst")?.name} events={displayed.events} clubId={career.clubId} opponentId={userIsHome ? away.id : home.id} isHome={userIsHome} minute={displayed.minute}
+        substitutionCandidate={displayed.minute >= 55 && substitutionWindow.allowed && availableBench.length ? [...(deskRatings?.[userIsHome ? "home" : "away"] ?? [])].filter(p => p.position !== "GK" && availableStarting.some(s => s.id === p.id) && p.rating < 6.5).sort((a, b) => a.rating - b.rating)[0] : undefined}
+        onReviewSubstitution={(id) => { setPlaying(false); setPlayerOffId(id); setMatchInfoPanel("touchline"); setMatchInfoOpen(true); requestAnimationFrame(() => document.getElementById("live-match-tab-touchline")?.scrollIntoView({ behavior: "smooth", block: "center" })); }}
         goalDifference={userIsHome ? displayed.homeGoals - displayed.awayGoals : displayed.awayGoals - displayed.homeGoals}
         plan={career.tacticalPhasePlan ? normalizeTacticalPhasePlan(career.tacticalPhasePlan) : tacticalPhasePlanForStyle(career.style)}
         pressing={career.pressingIntensity ?? 55} line={career.defensiveLine ?? 50} pending={segmentPending} disabled={matchFinished || breakStage !== null || stoppage !== null}
-        onApply={(review) => {
-          if (segmentPending) queuedAdvice.current = mergeLiveTacticalAdvice(queuedAdvice.current, review.changes,
-            career.tacticalPhasePlan ? normalizeTacticalPhasePlan(career.tacticalPhasePlan) : tacticalPhasePlanForStyle(career.style));
-          else { setPlaying(false); setCareer(applyLiveMatchTactics(career, review.changes)); }
-          setTacticDraft(draft => ({ ...draft, ...review.changes }));
-        }} />
+        onApply={(review) => applyDeskInstructions(review.changes)} />
+      <section className="desk-card live-style-presets" aria-label="Change match tactics">
+        <span className="desk-kicker">Touchline Controls</span><h3>Match Approach</h3>
+        <p>Choose an approach to update your instructions for the next passage.</p>
+        <div>{LIVE_TACTICAL_PRESETS.map(preset => <button type="button" key={preset.name}
+          disabled={matchFinished || breakStage !== null || stoppage !== null}
+          onClick={() => applyDeskInstructions(preset.changes)}><strong>{preset.name}</strong><small>{preset.description}</small></button>)}</div>
+      </section>
       <MatchDeskSnapshot events={displayed.events} homeId={home.id} awayId={away.id} homeName={homeName} awayName={awayName} />
       <aside className={`live-match-sidebar ${matchInfoOpen ? "is-open" : ""}`} aria-label="More match information">
         <nav className="live-match-info-tabs" role="tablist" aria-label="Match information" onClick={() => setMatchInfoOpen(true)}>

@@ -9,9 +9,10 @@ import { getAnalystSummary, getMatchTerritoryCells, getPassingNetwork, getPlayer
 import { getLiveTacticalReviews, type LiveTacticalReview } from "@/lib/live-tactical-review";
 import type { TacticalPhasePlan } from "@/lib/game";
 
-export function MatchDeskTouchlineReview({ events, clubId, opponentId, isHome, minute, goalDifference, plan, pressing, line, disabled, pending, onApply, staffName, analystName }: {
+export function MatchDeskTouchlineReview({ events, clubId, opponentId, isHome, minute, goalDifference, plan, pressing, line, disabled, pending, onApply, staffName, analystName, substitutionCandidate, onReviewSubstitution }: {
   events: MatchEvent[]; clubId: string; opponentId: string; isHome: boolean; minute: number; goalDifference: number;
   plan: TacticalPhasePlan; pressing: number; line: number; disabled: boolean; pending?: boolean; onApply: (review: LiveTacticalReview) => void; staffName?: string; analystName?: string;
+  substitutionCandidate?: { id: string; name: string; rating: number }; onReviewSubstitution: (id: string) => void;
 }) {
   const reviews = getLiveTacticalReviews({ events, clubId, opponentId, isHome, minute, goalDifference, plan, pressing, line });
   const [applied, setApplied] = useState<{ title: string; queued: boolean } | null>(null);
@@ -20,13 +21,18 @@ export function MatchDeskTouchlineReview({ events, clubId, opponentId, isHome, m
   }, [pending]);
   return <section className="desk-touchline-review" aria-label="Live tactical advice">
     <span className="desk-kicker"><Activity size={13} /> Assistant Manager</span><h3>{staffName ?? "Touchline Staff"}</h3>
-    <p>Staff advice based on the last 15 minutes of recorded play.</p>
+    <p>Touchline assessment using recent play, the score and individual performances. Review the trade-offs before acting.</p>
     {analystName && <small>Analysis support · {analystName}</small>}
     {applied && <p role="status">{applied.queued ? "Instruction queued for next passage" : "Instruction applied"} · {applied.title}</p>}
+    {substitutionCandidate && <article><strong>Review a substitution · {substitutionCandidate.name}</strong>
+      <p>Rated {substitutionCandidate.rating.toFixed(1)} after {minute} minutes. Consider a like-for-like replacement if their influence remains low.</p>
+      <small>Check fitness, position and remaining substitution windows before making the change.</small>
+      <button type="button" disabled={disabled} onClick={() => onReviewSubstitution(substitutionCandidate.id)}>Review Substitution</button>
+    </article>}
     {reviews.length ? reviews.map(review => <article key={review.title}><strong>{review.title}</strong>
       <p>{review.evidence}</p><small>{review.caution}</small>
       <button type="button" disabled={disabled || Boolean(pending && applied?.queued && applied.title === review.title)} onClick={() => { onApply(review); setApplied({ title: review.title, queued: Boolean(pending) }); }}>Implement Advice</button>
-    </article>) : <p>No clear adjustment suggested from the available evidence.</p>}
+    </article>) : <p>No clear shape or style adjustment is supported by the recent match evidence. Keep monitoring territory, chances and pressure.</p>}
   </section>;
 }
 
@@ -56,6 +62,11 @@ export function MatchDeskCommentary({ events, minute, homeId, awayId, teamName, 
         <button type="button" key={item} aria-pressed={filter === item} onClick={() => setFilter(item)}>{item}</button>)}</div>
     </header>
     <div className="desk-transcript-status"><span><i /> Match centre wire</span><strong>{formatMinute(minute)} · {events.length} updates</strong></div>
+    <div className="desk-transcript-summary" aria-label="Match event totals">
+      {([['Goals', 'goal'], ['Shots', 'shot'], ['Corners', 'corner'], ['Cards', 'yellow-card']] as const).map(([label, type]) => <div key={type}>
+        <small>{label}</small><strong>{events.filter(event => event.type === type || (type === 'yellow-card' && event.type === 'red-card')).length}</strong>
+      </div>)}
+    </div>
     <div className="desk-latest-call" aria-label="Latest match update">
       <span className="desk-latest-clock">{featured ? formatMinute(featured.minute) : "0′"}</span>
       <div><small>{featured ? (featured.isPenalty ? "Penalty" : labels[featured.type]) : "Before kick-off"}</small>
@@ -66,7 +77,7 @@ export function MatchDeskCommentary({ events, minute, homeId, awayId, teamName, 
     <div className="desk-feed" aria-live="polite" aria-relevant="additions">
       {visible.length ? <ol>{visible.map((event) => { const goal = getGoalDetail(event, ordered); return <li key={event.id} className={`desk-event desk-event-${event.type}`}>
         <time>{formatMinute(event.minute)}</time><span className="desk-event-label">{event.isPenalty ? "Penalty" : labels[event.type]}</span>
-        <div><p>{narration.get(event.id)}</p><small>{teamName(event.clubId)}</small>
+        <div><p>{narration.get(event.id)}</p><small>{teamName(event.clubId)}{event.passOutcome ? ` · ${event.passOutcome}` : ''}{typeof event.expectedGoals === 'number' ? ` · xG ${event.expectedGoals.toFixed(2)}` : ''}</small>
           {goal && <div className="desk-goal-detail"><strong className="desk-event-score" aria-label="Score after goal">{scores.get(event.id)?.home} – {scores.get(event.id)?.away}</strong>
             {goal.assist && <small>Assist · {goal.assist}</small>}{goal.penalty && <small>Penalty</small>}{goal.xg !== null && <small>xG · {goal.xg.toFixed(2)}</small>}</div>}
         </div>
@@ -108,6 +119,18 @@ export function MatchDeskStats({ stats, stadium, attendance, capacity, competiti
 }
 
 type DeskPlayer = { id: string; name: string; position: string; rating: number };
+
+export function MatchDeskBothRatings({ homeName, awayName, ratings }: {
+  homeName: string; awayName: string; ratings: { home: DeskPlayer[]; away: DeskPlayer[] } | null;
+}) {
+  return <section className="desk-card desk-both-ratings" aria-label="Player ratings for both clubs">
+    <span className="desk-kicker"><Star size={14} /> Player Performance</span><h3>Player Ratings</h3>
+    {([['home', homeName], ['away', awayName]] as const).map(([side, name]) => <div className="desk-rating-team" key={side}>
+      <h4>{name}</h4><div className="desk-rating-list">{(ratings?.[side] ?? []).map(player => <div key={player.id}>
+        <small>{player.position}</small><span>{player.name}</span><b>{player.rating.toFixed(1)}</b>
+      </div>)}</div>{!ratings?.[side]?.length && <p>Ratings will appear when play begins.</p>}</div>)}
+  </section>;
+}
 
 export function MatchDeskMiniHeat({ events, clubId, isHome, name, onOpen }: {
   events: MatchEvent[]; clubId: string; isHome: boolean; name: string; onOpen: () => void;
