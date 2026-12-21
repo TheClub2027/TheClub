@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import MatchHeatPitch from "./match-heat-pitch";
 import { Activity, BarChart3, Flag, Radio, Star, Trophy } from "lucide-react";
 import type { MatchEvent, MatchStats } from "@/lib/game";
@@ -15,6 +15,9 @@ export function MatchDeskTouchlineReview({ events, clubId, opponentId, isHome, m
 }) {
   const reviews = getLiveTacticalReviews({ events, clubId, opponentId, isHome, minute, goalDifference, plan, pressing, line });
   const [applied, setApplied] = useState<{ title: string; queued: boolean } | null>(null);
+  useEffect(() => {
+    if (!pending) setApplied(current => current?.queued ? { ...current, queued: false } : current);
+  }, [pending]);
   return <section className="desk-touchline-review" aria-label="Live tactical advice">
     <span className="desk-kicker"><Activity size={13} /> Assistant Manager</span><h3>{staffName ?? "Touchline Staff"}</h3>
     <p>Staff advice based on the last 15 minutes of recorded play.</p>

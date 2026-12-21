@@ -8,6 +8,23 @@ export type LiveTacticalReview = {
   changes: LiveMatchTacticalChanges;
 };
 
+/** Combine independently suggested changes without restoring another phase's old instruction. */
+export function mergeLiveTacticalAdvice(
+  previous: LiveMatchTacticalChanges | null, incoming: LiveMatchTacticalChanges, baseline: TacticalPhasePlan,
+): LiveMatchTacticalChanges {
+  const merged = { ...previous, ...incoming };
+  if (incoming.tacticalPhasePlan && previous?.tacticalPhasePlan) {
+    const plan = { ...previous.tacticalPhasePlan };
+    for (const phase of ["onBall", "transition", "offBall"] as const) {
+      if (incoming.tacticalPhasePlan[phase] !== baseline[phase]) {
+        Object.assign(plan, { [phase]: incoming.tacticalPhasePlan[phase] });
+      }
+    }
+    merged.tacticalPhasePlan = plan;
+  }
+  return merged;
+}
+
 /** Suggestions are deliberately small, evidence-gated and never applied automatically. */
 export function getLiveTacticalReviews(input: {
   events: readonly MatchEvent[]; clubId: string; opponentId: string; isHome: boolean;

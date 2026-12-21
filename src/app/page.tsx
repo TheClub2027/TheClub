@@ -43,6 +43,7 @@ import ClubGroundArtwork from "./club-ground-artwork";
 import { projectLiveMatchPassage, projectLivePlayerRatings, type PlaybackStart } from "@/lib/live-match-playback";
 import { LIVE_MATCH_SEQUENCE_SECONDS, getLiveSimulationFrameDelta } from "@/lib/live-match-simulation";
 import { MatchDeskCommentary, MatchDeskStats, MatchDeskRail, MatchDeskAnalystPreview, MatchDeskTouchlineReview, MatchDeskSnapshot, MatchDeskMiniHeat } from "./match-control-room";
+import { mergeLiveTacticalAdvice } from "@/lib/live-tactical-review";
 import { registrationClosingMinute } from "@/lib/registration-calendar";
 import { getSquadNumbers, getScoutingBudget } from "@/lib/game";
 import { getEffectiveInboxDelegations } from "@/lib/game";
@@ -2049,6 +2050,11 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
   const [playing, setPlaying] = useState(false);
   const [segmentPending, setSegmentPending] = useState(false);
   const queuedAdvice = useRef<LiveMatchTacticalChanges | null>(null);
+  const applyQueuedAdvice = (current: Career) => {
+    const next = queuedAdvice.current ? applyLiveMatchTactics(current, queuedAdvice.current) : current;
+    queuedAdvice.current = null;
+    return next;
+  };
   const acknowledgedStoppages = useRef(new Set<string>(live.pendingIncident ? [live.pendingIncident.id] : []));
   const [stoppage, setStoppage] = useState<MatchEvent | null>(live.pendingIncident ?? null);
   const [replacementId, setReplacementId] = useState("");
@@ -2212,13 +2218,18 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
         if (boundaryIncident) {
           acknowledgedStoppages.current.add(boundaryIncident.id);
           setStoppage(boundaryIncident);
-          setCareer(recordManagedMatchIncident(career, boundaryIncident));
+          setCareer(recordManagedMatchIncident(applyQueuedAdvice(career), boundaryIncident));
           setSegmentPending(false);
           setPlaybackProgress(1);
           setPlaying(false);
           return;
         }
         if ((live.minute === 45 && !completedBreaks.current.has(45)) || isManagedMatchComplete(live)) {
+          if (queuedAdvice.current) {
+            const updated = applyLiveMatchTactics(career, queuedAdvice.current);
+            queuedAdvice.current = null;
+            if (updated !== career) setCareer(updated);
+          }
           setSegmentPending(false);
           setPlaying(false);
           return;
@@ -2251,7 +2262,7 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
     if (incident) {
       acknowledgedStoppages.current.add(incident.id);
       setStoppage(incident);
-      setCareer(recordManagedMatchIncident(career, incident));
+      setCareer(recordManagedMatchIncident(applyQueuedAdvice(career), incident));
       if (incident.minute >= live.minute) setSegmentPending(false);
       setPlaying(false);
     }
@@ -2325,8 +2336,12 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
         <div><small>{live.minute === 45 ? "SECOND HALF" : "FIRST HALF"}</small><strong>{live.minute === 45 ? "Ready to restart" : "Ready for kick-off"}</strong><span>{live.minute === 45 ? "Your half-time instructions are set. Start the second half when ready." : "Start the clock to begin live commentary and match analysis."}</span></div>
         <button type="button" className="button button-primary" disabled={breakStage !== null} onClick={() => { setKickoffRequired(false); setPlaying(true); }}><Play size={16} fill="currentColor" />{live.minute === 45 ? "Kick Off · Second Half" : "Kick Off · First Half"}</button>
       </div>}
-      <div className="live-match-control-row">{!matchFinished ? <><div className="live-match-pace"><span>SPEED</span>{([1, 2, 4, 8, 16] as const).map((value) => <button type="button" key={value} aria-pressed={speed === value} className={speed === value ? "selected" : ""} disabled={false} onClick={() => setSpeed(value)}>{value}×</button>)}</div><div className="live-match-footer-actions"><button type="button" className={`button ${kickoffRequired ? "button-primary" : "button-secondary"}`} disabled={breakStage !== null} onClick={() => { if (kickoffRequired) { setKickoffRequired(false); setPlaying(true); } else setPlaying((current) => !current); }}><Play size={14} fill="currentColor" />{playing ? "Pause" : kickoffRequired ? (live.minute === 45 ? "Kick Off · Second Half" : "Kick Off · First Half") : "Resume"}</button><button type="button" className="button button-primary" disabled={playing || kickoffRequired || breakStage !== null} onClick={() => { setPlaying(false); setSegmentPending(false); if (segmentPending && (live.minute === 45 || isManagedMatchComplete(live))) return; let next = career;
+      <div className="live-match-control-row">{!matchFinished ? <><div className="live-match-pace"><span>SPEED</span>{([1, 2, 4, 8, 16] as const).map((value) => <button type="button" key={value} aria-pressed={speed === value} className={speed === value ? "selected" : ""} disabled={false} onClick={() => setSpeed(value)}>{value}×</button>)}</div><div className="live-match-footer-actions"><button type="button" className={`button ${kickoffRequired ? "button-primary" : "button-secondary"}`} disabled={breakStage !== null} onClick={() => { if (kickoffRequired) { setKickoffRequired(false); setPlaying(true); } else setPlaying((current) => !current); }}><Play size={14} fill="currentColor" />{playing ? "Pause" : kickoffRequired ? (live.minute === 45 ? "Kick Off · Second Half" : "Kick Off · First Half") : "Resume"}</button><button type="button" className="button button-primary" disabled={playing || kickoffRequired || breakStage !== null} onClick={() => { setPlaying(false); setSegmentPending(false); if (segmentPending && (live.minute === 45 || isManagedMatchComplete(live))) { setCareer(applyQueuedAdvice(career)); return; } let next = career;
           const target = Math.min(getManagedMatchDuration(live), live.minute + 15);
+          if (queuedAdvice.current) {
+            next = applyLiveMatchTactics(next, queuedAdvice.current);
+            queuedAdvice.current = null;
+          }
           while (next.activeMatch && next.activeMatch.minute < target) {
             const previous = next.activeMatch.minute;
             next = advanceManagedMatch(next, Math.min(5, target - previous));
@@ -2344,7 +2359,8 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
         plan={career.tacticalPhasePlan ? normalizeTacticalPhasePlan(career.tacticalPhasePlan) : tacticalPhasePlanForStyle(career.style)}
         pressing={career.pressingIntensity ?? 55} line={career.defensiveLine ?? 50} pending={segmentPending} disabled={matchFinished || breakStage !== null || stoppage !== null}
         onApply={(review) => {
-          if (segmentPending) queuedAdvice.current = { ...queuedAdvice.current, ...review.changes };
+          if (segmentPending) queuedAdvice.current = mergeLiveTacticalAdvice(queuedAdvice.current, review.changes,
+            career.tacticalPhasePlan ? normalizeTacticalPhasePlan(career.tacticalPhasePlan) : tacticalPhasePlanForStyle(career.style));
           else { setPlaying(false); setCareer(applyLiveMatchTactics(career, review.changes)); }
           setTacticDraft(draft => ({ ...draft, ...review.changes }));
         }} />
