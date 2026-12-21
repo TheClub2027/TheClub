@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import EvidenceDesk from "./evidence-desk";
+import type { DecisionDestination } from "@/lib/decision-intelligence";
 import { getClub, getCalendarDate, getTeamTacticalExecution, getPlayerTrainingOptions, setPlayerTraining, upgradeClubFacility, getClubFacilityUpgradeCost, type Career } from "@/lib/game";
 import { STUDIO_WIDGETS, getStudioBrief, runMatchCalibration, compareTacticalStyles, saveStudioWidgets, saveDevelopmentPlan, reviewDevelopmentPlan, saveRecruitmentNote, setSharedOperators, handoffControl, type StudioWidget } from "@/lib/manager-studio";
 import { getStaffMeeting, getMatchDebrief, getLoanDesk } from "@/lib/management-desk";
@@ -8,9 +9,9 @@ import { assessDressingRoom } from "@/lib/dressing-room-assessment";
 import { getReviewActions, applyReviewFocus } from "@/lib/season-planning";
 import { projectCareerScenario, getSeasonStorylines } from "@/lib/career-scenarios";
 
-type Destination = "inbox" | "tactics" | "squad" | "scouting" | "transfers" | "training" | "medical" | "season-desk" | "stadium" | "finance" | "newsroom" | "archive" | "analytics" | "management-desk";
+type Destination = DecisionDestination | "inbox" | "scouting" | "training" | "season-desk" | "archive" | "analytics" | "management-desk";
 const tabs = ["Dashboard", "Match Lab", "Recruitment", "Development", "Dressing Room", "Season Plan", "Club Operations", "Career & Media", "Evidence Desk", "Shared Control"] as const;
-const destinationLabels: Record<Destination, string> = {
+const destinationLabels: Partial<Record<Destination, string>> = {
   inbox: "Inbox", tactics: "Tactics", squad: "Squad", scouting: "Scouting", transfers: "Transfers", training: "Training",
   medical: "Medical", "season-desk": "Season Planner", stadium: "Club Facilities", finance: "Finances",
   newsroom: "Newsroom", archive: "Club Archive", analytics: "Analytics", "management-desk": "Management Desk",
@@ -38,7 +39,7 @@ export default function ManagerStudio({ career, setCareer, onNavigate, onOpenDec
   const squad = career.players.filter(p => p.clubId === club.id && !p.retired);
   const player = squad.find(p => p.id === playerId);
   const shared = career.managerStudio?.shared;
-  const go = (d: Destination) => <button type="button" onClick={() => onNavigate(d)}>Open {destinationLabels[d]}</button>;
+  const go = (d: Destination) => <button type="button" onClick={() => onNavigate(d)}>Open {destinationLabels[d] ?? d}</button>;
   const toggle = (w: StudioWidget) => setCareer(saveStudioWidgets(career, widgets.includes(w) ? widgets.filter(x => x !== w) : [...widgets, w]));
   const staff = tab === "Club Operations" ? getStaffMeeting(career) : null;
   const debrief = tab === "Career & Media" ? getMatchDebrief(career) : null;

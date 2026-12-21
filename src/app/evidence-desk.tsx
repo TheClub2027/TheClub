@@ -1,9 +1,9 @@
 "use client";
 import { useState } from "react";
 import type { Career } from "@/lib/game";
-import { getDecisionQueue, getFinancialVariance, getTacticalEvidence, saveFinancialBaseline } from "@/lib/decision-intelligence";
+import { decisionDestination, getDecisionQueue, getFinancialVariance, getTacticalEvidence, saveFinancialBaseline, type DecisionDestination } from "@/lib/decision-intelligence";
 
-type Destination = "inbox" | "tactics" | "squad" | "scouting" | "transfers" | "training" | "medical" | "season-desk" | "stadium" | "finance" | "newsroom" | "archive" | "analytics" | "management-desk";
+type Destination = DecisionDestination | "inbox" | "training" | "season-desk" | "archive" | "analytics" | "management-desk";
 const money = (n: number) => new Intl.NumberFormat("en-GB",{style:"currency",currency:"GBP",maximumFractionDigits:0}).format(n);
 const label = (s: string) => s.replace(/([A-Z])/g," $1").replace(/^./,x=>x.toUpperCase());
 
@@ -12,12 +12,11 @@ export default function EvidenceDesk({ career, setCareer, onNavigate, onOpenDeci
   const queue = tab === "Decision Queue" ? getDecisionQueue(career) : [];
   const tactics = tab === "Tactical Evidence" ? getTacticalEvidence(career) : [];
   const finance = tab === "Financial Variance" ? getFinancialVariance(career) : null;
-  const routes: Partial<Record<string,Destination>> = { tactics:"tactics",transfers:"transfers",squad:"squad",scouting:"scouting",finance:"finance",medical:"medical",academy:"training",stadium:"stadium",newsroom:"newsroom",fixtures:"season-desk",calendar:"season-desk",people:"management-desk",commercial:"finance",overview:"season-desk","manager-career":"archive" };
   return <section className="evidence-desk" aria-label="Management evidence desk">
     <nav aria-label="Evidence sections">{(["Decision Queue","Tactical Evidence","Financial Variance","Career Timeline"] as const).map(t => <button key={t} aria-pressed={tab===t} onClick={()=>setTab(t)}>{t}</button>)}</nav>
     {tab === "Decision Queue" && <><h2>Decision Queue</h2><p>Required responses appear first. Open the relevant workspace to act on each item.</p>
       <div className="evidence-grid">{queue.map(item => <article key={item.id}><span className={"evidence-tag "+(item.required ? "required" : "")}>{item.required ? "Required" : item.priority}</span><h3>{item.title}</h3><p>{item.detail}</p>{item.deadline && <strong>Respond by {item.deadline}</strong>}<small>{item.owner} · {item.consequence}</small>
-      <button onClick={()=>item.required ? onOpenDecision(item.id) : onNavigate(routes[item.route] ?? "management-desk")}>Open {item.required ? "Decision" : label(item.route)}</button></article>)}</div>
+      <button onClick={()=>item.required ? onOpenDecision(item.id) : onNavigate(decisionDestination(item.route))}>Open {item.required ? "Decision" : label(item.route)}</button></article>)}</div>
       {!queue.length && <p>No outstanding decisions or alerts.</p>}</>}
     {tab === "Tactical Evidence" && <><h2>Tactical Evidence</h2><p>Recorded match actions alongside the pre-match plan. Missing observations are shown as unavailable.</p>
       <div className="evidence-grid">{tactics.map(t => <article key={t.id}><span className="evidence-tag">{t.date}</span><h3>Against {t.opponent}</h3><p>{t.formation ?? "Shape unavailable"} · {t.style ?? "Style unavailable"}</p>
