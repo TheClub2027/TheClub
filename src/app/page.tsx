@@ -392,7 +392,7 @@ import type { SocialFeedTone } from "@/lib/social-feed";
 import { WORLD_COUNTRIES, WORLD_LEAGUES } from "@/lib/world-leagues";
 import { DEFAULT_GAME_SETTINGS, GAME_SETTINGS_KEY, formatGameDate, formatGameTime, readGameSettings, type GameSettings } from "@/lib/game-settings";
 import { CloudCareerConflictError, getDeviceCloudRevision, selectCloudRevision, deleteOnlineCareer, isSupabaseConfigured, listOnlineCareerSaves, loadOnlineCareer, saveOnlineCareer, supabase } from "@/lib/supabase";
-import type { OnlineCareerSave } from "@/lib/supabase";
+import type { OnlineCareerSave, OnlineCareerSummary } from "@/lib/supabase";
 import { deleteLocalCareer, getActiveCareerId, LEGACY_CAREER_KEY, listLocalCareerSaves, loadLocalCareer, saveLocalCareer, setActiveCareerId, type CareerSaveSummary } from "@/lib/career-save-store";
 import { loadPreviousLocalCareer, LocalCareerConflictError } from "@/lib/career-save-store";
 import { parseCareerBackup } from "@/lib/career-backup";
@@ -733,7 +733,7 @@ export default function TheClub() {
   const purchase = usePurchaseAccess(session);
   const [purchaseProduct, setPurchaseProduct] = useState<"editor" | "full">("full");
   const [cloudReady, setCloudReady] = useState(false);
-  const [cloudSaves, setCloudSaves] = useState<OnlineCareerSave[]>([]);
+  const [cloudSaves, setCloudSaves] = useState<OnlineCareerSummary[]>([]);
   const [cloudConflict, setCloudConflict] = useState<{ id: string; deviceCareer: Career; cloudSave: OnlineCareerSave } | null>(null);
   const [cloudExcludedIds, setCloudExcludedIds] = useState<string[]>([]);
   const [cloudBusy, setCloudBusy] = useState(false);
@@ -849,16 +849,22 @@ export default function TheClub() {
       if (cancelled) return;
       setCloudSaves(remoteSaves);
       if (!career && remoteSaves[0]) {
-        const remote = normalizeCareer(remoteSaves[0].career);
-        selectCloudRevision(session.user.id, remoteSaves[0]);
+        const loadedSave = await loadOnlineCareer(session.user.id, remoteSaves[0].summary.id);
+        if (cancelled) return;
+        if (!loadedSave) throw new Error("That cloud career is no longer available.");
+        const remote = normalizeCareer(loadedSave.career);
+        selectCloudRevision(session.user.id, loadedSave);
         setCareer(remote);
         setActiveCareerId(remote.id);
         await loadLocalCareer(remote.id);
         await saveLocalCareer(remote);
         setSyncLabel("Cloud career loaded");
       } else if (career) {
-        const matchingSave = remoteSaves.find((save) => save.summary.id === career.id);
-        if (matchingSave) {
+        const matchingSummary = remoteSaves.find((save) => save.summary.id === career.id);
+        if (matchingSummary) {
+          const matchingSave = await loadOnlineCareer(session.user.id, career.id);
+          if (cancelled) return;
+          if (!matchingSave) throw new Error("That cloud career is no longer available.");
           const localSummary = localSaves.find((save) => save.id === career.id);
           const deviceRevision = getDeviceCloudRevision(session.user.id, career.id);
           // A different tab can update the stored revision while this tab still
@@ -1128,7 +1134,7 @@ export default function TheClub() {
     }
   };
 
-  const branchCloudSave = async (save: OnlineCareerSave) => {
+  const branchCloudSave = async (save: OnlineCareerSummary) => {
     if (!session?.user.id) return;
     setCloudBusy(true);
     try {
@@ -1174,7 +1180,7 @@ export default function TheClub() {
     }
   };
 
-  const removeCloudSave = async (save: OnlineCareerSave) => {
+  const removeCloudSave = async (save: OnlineCareerSummary) => {
     if (!session?.user.id || !window.confirm(`Permanently delete ${save.summary.manager}'s ${save.summary.club} cloud career? This cannot be undone.`)) return;
     setCloudBusy(true);
     try {
@@ -1399,14 +1405,14 @@ export default function TheClub() {
 }
 
 function CloudModal({ session, email, setEmail, message, setMessage, syncLabel, saves, conflict, busy, onLoadCareer, onBranchCareer, onDeleteCareer, onKeepDevice, onUseCloud, onClose, onSubmit, onSignOut }: {
-  session: Session | null; email: string; setEmail: (value: string) => void; message: string; setMessage: (value: string) => void; syncLabel: string; saves: OnlineCareerSave[]; conflict: { id: string; deviceCareer: Career; cloudSave: OnlineCareerSave } | null; busy: boolean; onLoadCareer: (id: string) => void; onBranchCareer: (save: OnlineCareerSave) => void; onDeleteCareer: (save: OnlineCareerSave) => void; onKeepDevice: () => void; onUseCloud: () => void; onClose: () => void; onSubmit: (event: FormEvent<HTMLFormElement>) => void; onSignOut: () => void;
+  session: Session | null; email: string; setEmail: (value: string) => void; message: string; setMessage: (value: string) => void; syncLabel: string; saves: OnlineCareerSummary[]; conflict: { id: string; deviceCareer: Career; cloudSave: OnlineCareerSave } | null; busy: boolean; onLoadCareer: (id: string) => void; onBranchCareer: (save: OnlineCareerSummary) => void; onDeleteCareer: (save: OnlineCareerSummary) => void; onKeepDevice: () => void; onUseCloud: () => void; onClose: () => void; onSubmit: (event: FormEvent<HTMLFormElement>) => void; onSignOut: () => void;
 }) {
   return <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><section className="modal-card auth-modal"><button className="modal-close" aria-label="Close" onClick={onClose}><X size={18} /></button><div className="modal-icon"><Cloud size={20} /></div><p className="eyebrow">CAREER BACKUP</p><h2>{session ? "Your cloud careers" : "Take your career anywhere"}</h2>{session ? <><p>Private to {session.user.email}. Load a career here to bring it onto this device.</p><div className={`cloud-state ${conflict ? "cloud-state-conflict" : ""}`}><BadgeCheck size={16} /> {conflict ? "Two versions of this career need your choice" : syncLabel}</div>{conflict && <div className="cloud-conflict-card"><strong>Different versions found</strong><p>Keep the device version in the cloud, or load the cloud version. Loading it preserves the device version as a separate career first.</p><div className="cloud-conflict-actions"><button className="button button-secondary" disabled={busy} onClick={onKeepDevice}>Keep device version</button><button className="button button-primary" disabled={busy} onClick={onUseCloud}>Use cloud version</button></div></div>}<div className="cloud-library-heading"><strong>Saved careers</strong><span>{saves.length}</span></div>{saves.length ? <div className="cloud-career-list">{saves.map((save) => <article className={`cloud-career-row ${conflict?.id === save.summary.id ? "cloud-career-conflict" : ""}`} key={save.summary.id}><button className="cloud-career-load" disabled={busy} onClick={() => onLoadCareer(save.summary.id)}><span className="career-save-crest">{saveClubInitials(save.summary.club)}</span><span className="career-save-copy"><strong>{save.summary.name ?? saveClubLabel(save.summary.club)}</strong><small>{save.summary.manager} · {save.summary.country}</small>{save.summary.lineage && <small>{save.summary.lineage}</small>}<small>Season {save.summary.season} · Round {save.summary.round} · {new Date(save.summary.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</small></span><span className="career-save-load">{conflict?.id === save.summary.id ? "REVIEW" : "LOAD"}</span></button><button className="cloud-career-branch" aria-label={`Branch from ${save.summary.name ?? save.summary.manager}'s ${save.summary.club} cloud save`} title="Create alternate timeline" disabled={busy} onClick={() => onBranchCareer(save)}><GitFork size={15} /></button><button className="cloud-career-delete" aria-label={`Delete ${save.summary.manager}'s ${save.summary.club} cloud save`} title="Delete cloud save" disabled={busy} onClick={() => onDeleteCareer(save)}><Trash2 size={15} /></button></article>)}</div> : <p className="career-save-empty">No cloud careers yet. A career on this device will be added after it saves.</p>}<p className="cloud-sync-label">{syncLabel}</p><div className="modal-actions"><button className="button button-secondary" onClick={onSignOut}>Sign out</button><button className="button button-primary" onClick={onClose}>Done</button></div></> : isSupabaseConfigured ? <form onSubmit={onSubmit}><p>We’ll send a one-time sign-in link. Your career stays private to your account.</p><label className="field-label" htmlFor="cloud-email">Email address</label><input id="cloud-email" className="text-input" type="email" autoComplete="email" value={email} onChange={(event) => { setEmail(event.target.value); setMessage(""); }} placeholder="you@example.com" required /><button className="button button-primary button-wide modal-submit" type="submit"><Mail size={15} /> Send sign-in link</button>{message && <p className="form-message">{message}</p>}</form> : <><p>Cloud saves need a Supabase project and its public connection keys. Until that is connected, your career is saved on this browser and can be continued here.</p><div className="setup-note"><span className="note-icon"><Lightbulb size={15} /></span><span>Set <code>NEXT_PUBLIC_SUPABASE_URL</code> and <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> after the project is connected.</span></div><p className="muted">Never add a Supabase secret key to the browser app.</p><button className="button button-primary button-wide" onClick={onClose}>Got it</button></>}</section></div>;
 }
 
 function CareerLayout({ career, setCareer, view, setView, session, syncLabel, settings, onSettingsChange, onManualSave, onExitGame, onSaveTimeline, onCloud, authOpen, setAuthOpen, authEmail, setAuthEmail, authMessage, setAuthMessage, onMagicLink, onSignOut, mobileNav, setMobileNav, navSearch, setNavSearch, cloudSaves, cloudConflict, cloudBusy, onLoadCloudCareer, onBranchCloudCareer, onDeleteCloudCareer, onKeepDevice, onUseCloud, purchaseAccessEnabled, purchaseProducts, onPurchaseEditor }: {
   purchaseAccessEnabled: boolean; purchaseProducts: string[]; onPurchaseEditor: () => void;
-  career: Career; setCareer: (career: Career) => void; view: View; setView: (view: View) => void; session: Session | null; syncLabel: string; settings: GameSettings; onSettingsChange: (settings: GameSettings) => void; onManualSave: () => void; onExitGame: () => void; onSaveTimeline: () => void; onCloud: () => void; authOpen: boolean; setAuthOpen: (open: boolean) => void; authEmail: string; setAuthEmail: (email: string) => void; authMessage: string; setAuthMessage: (message: string) => void; onMagicLink: (event: FormEvent<HTMLFormElement>) => void; onSignOut: () => void; mobileNav: boolean; setMobileNav: (open: boolean) => void; navSearch: string; setNavSearch: (search: string) => void; cloudSaves: OnlineCareerSave[]; cloudConflict: { id: string; deviceCareer: Career; cloudSave: OnlineCareerSave } | null; cloudBusy: boolean; onLoadCloudCareer: (id: string) => void; onBranchCloudCareer: (save: OnlineCareerSave) => void; onDeleteCloudCareer: (save: OnlineCareerSave) => void; onKeepDevice: () => void; onUseCloud: () => void;
+  career: Career; setCareer: (career: Career) => void; view: View; setView: (view: View) => void; session: Session | null; syncLabel: string; settings: GameSettings; onSettingsChange: (settings: GameSettings) => void; onManualSave: () => void; onExitGame: () => void; onSaveTimeline: () => void; onCloud: () => void; authOpen: boolean; setAuthOpen: (open: boolean) => void; authEmail: string; setAuthEmail: (email: string) => void; authMessage: string; setAuthMessage: (message: string) => void; onMagicLink: (event: FormEvent<HTMLFormElement>) => void; onSignOut: () => void; mobileNav: boolean; setMobileNav: (open: boolean) => void; navSearch: string; setNavSearch: (search: string) => void; cloudSaves: OnlineCareerSummary[]; cloudConflict: { id: string; deviceCareer: Career; cloudSave: OnlineCareerSave } | null; cloudBusy: boolean; onLoadCloudCareer: (id: string) => void; onBranchCloudCareer: (save: OnlineCareerSummary) => void; onDeleteCloudCareer: (save: OnlineCareerSummary) => void; onKeepDevice: () => void; onUseCloud: () => void;
 }) {
   handleCareerNavigation(setView);
   useEffect(() => {
