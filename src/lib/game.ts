@@ -13775,6 +13775,18 @@ export function applyLiveMatchTactics(career: Career, changes: LiveMatchTactical
   return next;
 }
 
+export function resumeConditionalMatchTactics(career: Career) {
+  const live = career.activeMatch;
+  if (!live?.conditionalTacticState?.manualOverride || isManagedMatchComplete(live)
+    || !normalizeConditionalTactics(career.conditionalTactics).some(rule => rule.enabled)) return career;
+  const next = normalizeCareer(career);
+  const state = next.activeMatch!;
+  state.conditionalTacticState = { original: normalizeTacticalPhasePlan(next.tacticalPhasePlan) };
+  state.events.push({ id: `${state.fixtureId}-conditional-resume-${state.minute}-${state.events.length}`, minute: state.minute, type: "tactical-change", clubId: next.clubId, description: "Conditional instructions resumed. The current plan will be used when no rule applies." });
+  sortMatchEvents(state.events);
+  return next;
+}
+
 export function addManagedMatchSubstitution(career: Career, minute: 45 | 60 | 75, playerOffId: string, playerOnId: string) {
   const live = career.activeMatch;
   const isHalfTimeChange = live?.minute === 45 && minute === 45;
