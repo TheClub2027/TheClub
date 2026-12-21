@@ -20,12 +20,14 @@ export function clubExecutiveCandidates(c: Career, id: string, role: ExecutiveRo
 function seed(text: string) { let n = 2166136261; for (const c of text) n = Math.imul(n ^ c.charCodeAt(0), 16777619); return n >>> 0; }
 function owned(c: Career, id: string) { return Boolean(c.ownershipCareer?.ownedClubIds.includes(id) && c.clubs.some(x => x.id === id)); }
 export function executiveCandidates(clubId: string, role: ExecutiveRole, reputation = 55): Executive[] {
-  const names = ["Alex Mercer","Morgan Ellis","Samir Patel","Jordan Hughes","Casey Bennett","Taylor Brooks","Dylan Foster","Riley Shaw"];
-  return names.slice(0, 5).map((name, i) => {
+  const first = ["Alex","Morgan","Samir","Jordan","Casey","Taylor","Dylan","Riley","Amira","Noah","Hana","Eleanor","Tariq","Maya","Lewis","Sofia"];
+  const last = ["Mercer","Ellis","Patel","Hughes","Bennett","Brooks","Foster","Shaw","Reed","Khan","Clarke","Morgan","Costa","Diallo","Novak","Wells"];
+  return Array.from({ length: 5 }, (_, i) => {
     const n = seed(clubId + role + i);
-    const ceiling = Math.min(98, 38 + reputation * .63);
-    const competence = Math.round(ceiling - 3 - (n % 14));
-    return { id: role + "-" + i, name: names[(i + n % 3) % names.length], role, competence, influence: Math.min(98,competence - 9 + (n >>> 7) % 19), wage: Math.round((competence * 65 + i * 130) / 50) * 50, endSeason: 0, performance: 50, bonus: 0 };
+    const ceiling = Math.min(97, 27 + reputation * .75);
+    const competence = Math.max(25, Math.round(ceiling - 2 - n % 15));
+    const name = first[n % first.length] + " " + last[(n >>> 8) % last.length];
+    return { id: role + "-" + i, name, role, competence, influence: Math.max(15, Math.min(98,competence - 9 + (n >>> 7) % 19)), wage: Math.round((competence * 65 + i * 130) / 50) * 50, endSeason: 0, performance: 50, bonus: 0 };
   });
 }
 export function getOwnerBusiness(c: Career, id: string): BusinessClub | null {

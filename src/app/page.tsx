@@ -1,6 +1,7 @@
 "use client";
 import { getOwnerStaffShortlist } from "@/lib/ownership-shortlist";
 import { describeClubTarget } from "@/lib/club-ambition";
+import { initialPlayerKnowledge, exactAgeRange, type KnowledgeProfile } from "@/lib/player-knowledge";
 import { EmbeddedCheckout, PurchaseAccess, usePurchaseAccess } from "./purchase-access";
 import HelpDesk from "./help-desk";
 import { getManagerMarketRumours } from "@/lib/game";
@@ -477,23 +478,13 @@ const NAV_ORDER: Partial<Record<View, number>> = Object.fromEntries(
 
 const OWNER_VIEW_IDS = new Set<View>(["inbox", "newsroom", "archive", "world", "ownership", "fixtures", "international", "calendar", "table", "people", "staff", "staff-database", "board", "stadium", "finance", "clubhouse", "academy", "commercial", "editor", "settings", "help"]);
 
-function managerKnowsPlayer(career: Career, player: Pick<Player, "id" | "clubId" | "nationality">) {
+function managerKnowsPlayer(career: Career, player: KnowledgeProfile & { clubId?: string | null }) {
   if (player.clubId === career.clubId || Boolean(getScoutingReport(career, player.id))) return true;
-  return hasInitialPlayerKnowledge(getClub(career).country, player);
+  const clubReputation = player.clubReputation ?? career.clubs.find(club => club.id === player.clubId)?.reputation;
+  return hasInitialPlayerKnowledge(getClub(career).country, { ...player, clubReputation });
 }
 
-function hasInitialPlayerKnowledge(country: string, player: Pick<Player, "id" | "nationality">) {
-  let firstHash = 2_166_136_261;
-  let secondHash = 2_246_822_519;
-  for (const character of player.id) {
-    firstHash = Math.imul(firstHash ^ character.charCodeAt(0), 16_777_619);
-    secondHash = Math.imul(secondHash ^ character.charCodeAt(0), 32_671_953);
-  }
-  const worldRoll = (firstHash >>> 0) % 100;
-  const countryRoll = (secondHash >>> 0) % 100;
-  if (worldRoll < 20) return true;
-  return player.nationality === country && countryRoll < 45;
-}
+const hasInitialPlayerKnowledge = initialPlayerKnowledge;
 
 const TRANSFER_VALUE_BANDS = [
   { label: "Any value", min: 0, max: Number.POSITIVE_INFINITY },
@@ -1046,11 +1037,11 @@ export default function TheClub() {
     if (session?.user.id) {
       if (cloudConflict?.id === careerToSave.id) {
         setSyncLabel("Saved on this device · resolve the cloud conflict to sync");
-        return;
+        return true;
       }
       if (!cloudReady) {
         setSyncLabel("Saved on this device · cloud sync pending");
-        return;
+        return true;
       }
       setCloudExcludedIds((ids) => ids.filter((id) => id !== careerToSave.id));
       try {
@@ -2867,7 +2858,7 @@ function StartingXISelector({ career, setCareer }: { career: Career; setCareer: 
       const positionalAssessment = positionalReport.players.find((assessment) => assessment.playerId === player?.id);
       const number = slots.slice(0, index + 1).filter((slot) => slot === position).length;
       const label = `${position}${slots.filter((slot) => slot === position).length > 1 ? ` ${number}` : ""}`;
-      return <label className="starting-xi-slot" key={`${position}-${index}`}>
+      return <div className="starting-xi-slot" key={`${position}-${index}`}>
         <span className={`player-position position-${position.toLowerCase()}`}>{position}</span>
         <span className="starting-xi-slot-detail"><strong>{label}</strong><small>{player ? `${player.overall} OVR · ${player.role ?? position}` : "Select a player"}</small>{player && <span className={`starting-xi-fit ${positionalAssessment?.mismatchSeverity ? "is-mismatch" : ""}`} title="Positional suitability affects team performance, not the player's OVR">{positionalAssessment?.detailedPosition ? `${positionalAssessment.detailedPosition} · ${positionalAssessment.fit}% fit` : positionalAssessment?.mismatchSeverity ? `Natural ${player.position} · fit ${positionalAssessment.fit}%` : "Natural position · fit 100%"}</span>}</span>
         <select aria-label={`${label} starting player`} value={playerId} onChange={(event) => { if (event.target.value) setCareer(setPlayerInLineupSlot(career, index, event.target.value)); }}>
@@ -2879,7 +2870,12 @@ function StartingXISelector({ career, setCareer }: { career: Career; setCareer: 
           })}
         </select>
         {player && <select aria-label={`Tactical role for ${player.name}`} value={player.role ?? getPlayerRoleOptions(player)[0]} onChange={event => setCareer(setPlayerRole(career, player.id, event.target.value))}>{getPlayerRoleOptions(player).map(role => <option key={role}>{role}</option>)}</select>}
-      </label>;
+        {player && <details className="starting-role-detail"><summary>Role Instructions</summary>
+          <small>{tacticalRoleGuidance(player.role ?? getPlayerRoleOptions(player)[0])}</small>
+          <span>Individual instruction</span><select aria-label={`Individual instruction for ${player.name}`} value={getPlayerIndividualInstruction(career, player.id)} onChange={event => setCareer(setPlayerIndividualInstruction(career, player.id, event.target.value))}>{getPlayerIndividualInstructionOptions(player.position).map(option => <option key={option}>{option}</option>)}</select>
+          <small>{getPlayerInstructionAssessment(career, player.id).guidance}</small>
+        </details>}
+      </div>;
     })}
   </div>;
 }
@@ -3620,7 +3616,7 @@ function Fixtures({ career, setCareer, onAdvance, seasonEnd, onClubProfile }: { 
         </div>
       </>}
       {preSeasonNotice && <p className="preseason-notice" role="status">{preSeasonNotice}</p>}
-      {preSeason.scheduled.length > 0 ? <div className="preseason-scheduled-list"><div className="preseason-subheading"><strong>Scheduled matches</strong><span>{preSeason.scheduled.filter((fixture) => fixture.played).length} played</span></div>{preSeason.scheduled.map((fixture) => { const opponentId = fixture.homeClubId === career.clubId ? fixture.awayClubId : fixture.homeClubId; const opponent = getClub(career, opponentId); const score = fixture.played ? fixture.homeClubId === career.clubId ? `${fixture.homeGoals}–${fixture.awayGoals}` : `${fixture.awayGoals}–${fixture.homeGoals}` : "v"; return <div className="preseason-match-row" key={fixture.id}><CalendarDays size={15} /><span className="preseason-match-date">{pageDate(fixture.date)}</span><span className="preseason-match-opponent"><strong>{getReadableClubLabel(career, opponentId, opponent.name)}</strong><small>{fixture.competitionName ?? "Pre-season friendly"}</small><small>{getFriendlyFixtureEstimate(career, fixture).venue} · 15:00</small><small>Est. income {formatMoney(getFriendlyFixtureEstimate(career, fixture).income)} · Costs {formatMoney(getFriendlyFixtureEstimate(career, fixture).costs)}</small></span><b className={fixture.played ? "is-played" : ""}>{score}</b><span className="preseason-match-status">{fixture.played ? "FULL TIME" : "UPCOMING"}</span></div>; })}</div> : <div className="preseason-empty">No fixtures arranged yet. Accept an invitation, choose a club or build a small pre-season tournament.</div>}
+      {preSeason.scheduled.length > 0 ? <div className="preseason-scheduled-list"><div className="preseason-subheading"><strong>Scheduled matches</strong><span>{preSeason.scheduled.filter((fixture) => fixture.played).length} played</span></div>{preSeason.scheduled.map((fixture) => { const opponentId = fixture.homeClubId === career.clubId ? fixture.awayClubId : fixture.homeClubId; const opponent = getClub(career, opponentId); const score = fixture.played ? fixture.homeClubId === career.clubId ? `${fixture.homeGoals}–${fixture.awayGoals}` : `${fixture.awayGoals}–${fixture.homeGoals}` : "v"; return <div className="preseason-match-row" key={fixture.id}><CalendarDays size={15} /><span className="preseason-match-date">{pageDate(fixture.date)}</span><span className="preseason-match-opponent"><strong>{getReadableClubLabel(career, opponentId, opponent.name)}</strong><small>{fixture.competitionName ?? "Pre-season friendly"}</small><small>{getFriendlyFixtureEstimate(career, fixture).venue} · {getFriendlyFixtureEstimate(career, fixture).kickoff}</small><small>Est. income {formatMoney(getFriendlyFixtureEstimate(career, fixture).income)} · Costs {formatMoney(getFriendlyFixtureEstimate(career, fixture).costs)}</small></span><b className={fixture.played ? "is-played" : ""}>{score}</b><span className="preseason-match-status">{fixture.played ? "FULL TIME" : "UPCOMING"}</span></div>; })}</div> : <div className="preseason-empty">No fixtures arranged yet. Accept an invitation, choose a club or build a small pre-season tournament.</div>}
     </section>}
     {cup && <section className="panel domestic-cup-panel"><div className="domestic-cup-heading"><CompetitionTrophy name={cup.name} /><div><p className="eyebrow">NATIONAL KNOCKOUT · {cup.country.toUpperCase()}</p><h2>{competitionDisplayName(cup.name)}</h2><span>{cup.cancelled ? "The season was already underway when this save was upgraded. The cup returns next season." : cup.complete ? `${cup.winnerClubId ? getClub(career, cup.winnerClubId).name : "No eligible club"} ${cup.winnerClubId ? "are the cup holders." : "entered the season without a cup opponent."}` : `Round ${cup.round} of ${cup.totalRounds} · ${cupFixtures.length} ties scheduled · ${cup.byeClubIds.length} clubs received a bye.`}</span></div><div className="domestic-cup-mark"><CompetitionTrophy name={competitionDisplayName(cup.name)} /><strong>{cup.cancelled ? "NEXT SEASON" : cup.complete ? "CHAMPIONS" : `${cup.round}/${cup.totalRounds}`}</strong></div></div><div className="fixture-list domestic-cup-fixture-list">{cupFixtures.map((fixture) => renderFixture(fixture, true))}</div></section>}
     {selectedContinental && <section className="panel domestic-cup-panel continental-cup-panel"><div className="domestic-cup-heading"><CompetitionTrophy name={selectedContinental.name} /><div><p className="eyebrow">{selectedContinental.scope === "league-cup" ? "THE CLUB LEAGUE CUP · PREMIER DIVISION & NATIONAL CHAMPIONSHIP" : selectedContinental.scope === "lower-league-cup" ? "THE CLUB COUNTIES SHIELD · REGIONAL DIVISION ONE TO NON-LEAGUE" : "SIX CONFEDERATIONS · CONTINENTAL CLUB FOOTBALL"}</p><h2>{competitionDisplayName(selectedContinental.name)}</h2><span>{selectedContinental.complete ? `${selectedContinental.winnerClubId ? getClub(career, selectedContinental.winnerClubId).name : "Competition"} are champions.` : `${getContinentalStageName(selectedContinental.name, selectedContinental.round)} · ${selectedContinental.entrants.length} qualified clubs · results feed the permanent record book.`}</span></div><label className="continental-confederation-picker"><span>TOURNAMENT</span><select className="compact-select" aria-label="Choose a cup competition" value={`${selectedContinental.continent}|${selectedContinental.name}`} onChange={(event) => { const [continent, name] = event.target.value.split("|"); setSelectedContinent(continent); setSelectedCompetitionName(name); }}>{continentalCompetitions.map((competition) => <option key={`${competition.continent}|${competition.name}`} value={`${competition.continent}|${competition.name}`}>{competition.country ?? competition.continent} · {competitionDisplayName(competition.name)}</option>)}</select></label><div className="domestic-cup-mark"><CompetitionTrophy name={competitionDisplayName(selectedContinental.name)} /><strong>{selectedContinental.complete ? "CHAMPIONS" : `${selectedContinental.round}/${selectedContinental.totalRounds}`}</strong></div></div><div className="fixture-list domestic-cup-fixture-list">{continentalFixtures.map((fixture) => renderFixture(fixture, true))}</div>{selectedContinental.entrants.some((entrant) => entrant.clubId === career.clubId) && <p className="continental-qualified-note">{getClub(career).name} qualified for this season’s {selectedContinental.name}.</p>}<details className="continental-qualification"><summary><span>QUALIFIED CLUB FIELD</span><small>{selectedContinental.entrants.length} clubs · select a club to open its profile</small></summary><div className="continental-qualification-slots">{continentalQualificationSlots.map((slot) => { const entrants = selectedContinental.entrants.filter((entrant) => entrant.qualificationSlot === slot).sort((first, second) => first.seed - second.seed); return <section key={slot}><div className="continental-qualification-slot-heading"><strong>{slot === 1 ? "Champions & first coefficient places" : `Domestic place ${slot}`}</strong><span>{entrants.length} CLUBS</span></div>{entrants.map((entrant) => { const club = getClub(career, entrant.clubId); return <button type="button" key={entrant.clubId} onClick={() => onClubProfile(entrant.clubId)}><span className="continental-qualification-seed">{String(entrant.seed).padStart(2, "0")}</span><ClubCrest club={club} size="small" /><span className="continental-qualification-club"><strong>{getReadableClubLabel(career, entrant.clubId, entrant.clubName)}</strong><small>{entrant.country} · {entrant.qualificationRoute}{entrant.leaguePosition ? ` · ${ordinalLabel(entrant.leaguePosition)}` : ""}</small></span><ChevronRight size={14} /></button>; })}</section>; })}</div></details></section>}
@@ -4077,6 +4073,7 @@ function Transfers({ career, setCareer, onPlayerProfile, onClubProfile, initialW
   const [competentFilter, setCompetentFilter] = useState<DetailedPosition | "Any">("Any");
   const [includeSecondaryPositions, setIncludeSecondaryPositions] = useState(false);
   const [ageFilter, setAgeFilter] = useState("Any age");
+  const [exactAge, setExactAge] = useState("");
   const [countryFilter, setCountryFilter] = useState("All countries");
   const [leagueFilter, setLeagueFilter] = useState("All leagues");
   const [valueFilter, setValueFilter] = useState("Any value");
@@ -4100,7 +4097,7 @@ function Transfers({ career, setCareer, onPlayerProfile, onClubProfile, initialW
   const [page, setPage] = useState(0);
   const club = getClub(career);
   const retiredPlayerIds = useMemo(() => new Set(career.retiredPlayerIds ?? []), [career.retiredPlayerIds]);
-  const ageRange = ageFilter === "Under 18" ? { minAge: 5, maxAge: 17 } : ageFilter === "18–21" ? { minAge: 18, maxAge: 21 } : ageFilter === "22–26" ? { minAge: 22, maxAge: 26 } : ageFilter === "27+" ? { minAge: 27, maxAge: 99 } : {};
+  const ageRange: { minAge?: number; maxAge?: number } = exactAgeRange(exactAge) ?? (ageFilter === "Under 18" ? { minAge: 5, maxAge: 17 } : ageFilter === "18–21" ? { minAge: 18, maxAge: 21 } : ageFilter === "22–26" ? { minAge: 22, maxAge: 26 } : ageFilter === "27+" ? { minAge: 27, maxAge: 99 } : {});
   const reportValues = useMemo(() => (career.scoutingReports ?? []).filter((report) => report.managerId === career.id || report.clubId === career.clubId), [career.scoutingReports, career.id, career.clubId]);
   const transferLeagueOptions = useMemo(() => [...new Map([
     ...ENGLISH_LEAGUES.map((item) => [`England::${item.name}`, { value: `England::${item.name}`, country: "England", name: item.name, id: item.id } as const] as const),
@@ -4198,7 +4195,7 @@ function Transfers({ career, setCareer, onPlayerProfile, onClubProfile, initialW
   }).sort((a, b) => a.name.localeCompare(b.name));
   const localPageSize = 40;
   const loadedPlayerCount = localPageSize * (page + 1);
-  const worldPage = useMemo(() => filter === "Career clubs" ? null : searchWorldDatabase("", filter, 0, loadedPlayerCount, criteria), [deferredQuery, clubNameFilter, filter, loadedPlayerCount, positionFilter, competentFilter, includeSecondaryPositions, ageFilter, countryFilter, leagueFilter, valueFilter, abilityFilter, potentialFilter, statusFilter, hasScoutedRatingFilter, knownFilterIds, knownRatings, managedCountry, retiredPlayerIds, interestMatches]);
+  const worldPage = useMemo(() => filter === "Career clubs" ? null : searchWorldDatabase("", filter, 0, loadedPlayerCount, criteria), [deferredQuery, clubNameFilter, filter, loadedPlayerCount, positionFilter, competentFilter, includeSecondaryPositions, ageFilter, exactAge, countryFilter, leagueFilter, valueFilter, abilityFilter, potentialFilter, statusFilter, hasScoutedRatingFilter, knownFilterIds, knownRatings, managedCountry, retiredPlayerIds, interestMatches]);
   const localPage = filter === "Career clubs" ? localPlayers.slice(0, loadedPlayerCount) : [];
   const listings: WorldPlayerListing[] = filter === "Career clubs"
     ? localPage.map((player) => {
@@ -4402,11 +4399,13 @@ function Transfers({ career, setCareer, onPlayerProfile, onClubProfile, initialW
     </div>}
     {workspace === "directory" && <section className="panel market-panel world-market-panel">
       <div className="panel-toolbar world-market-toolbar"><div className="market-heading"><div><p className="eyebrow">PLAYER DIRECTORY</p><h2>{filter === "Career clubs" ? "Career clubs" : filter}</h2></div><span>{resultCount.toLocaleString("en-GB")} matching players</span></div></div>
-      <div className="database-filters">{(["All players", "First team", "Academy", "Free agent", "Career clubs"] as const).map((option) => <button key={option} className={filter === option ? "selected" : ""} onClick={() => { setFilter(option); setPage(0); }}>{option}{option !== "Career clubs" && <small>{worldGroupCount(option).toLocaleString("en-GB")}</small>}</button>)}</div>
+      <div className="database-filters">{(["All players", "First team", "Academy", "Free agent", "Career clubs"] as const).map((option) => <button key={option} aria-pressed={filter === option} className={filter === option ? "selected" : ""} onClick={() => { setFilter(option); setStatusFilter("Any status"); setPage(0); }}>{option}{option !== "Career clubs" && <small>{worldGroupCount(option).toLocaleString("en-GB")}</small>}</button>)}</div>
+      <div className="transfer-list-shortcuts" aria-label="Recruitment lists">{(["Any status", "Transfer listed", "Loan listed", "Expiring contract"] as const).map(status => <button type="button" key={status} aria-pressed={statusFilter === status} onClick={() => { setFilter("All players"); setStatusFilter(status); setPage(0); }}>{status === "Any status" ? "All Statuses" : status === "Transfer listed" ? "Transfer List" : status === "Loan listed" ? "Loan List" : "Contract Expiring"}</button>)}</div>
       <div className="transfer-column-filters" aria-label="Filter transfer table columns">
         <label>Player interest<select aria-label="Filter by player interest" value={interestFilter} onChange={event => { setInterestFilter(event.target.value as typeof interestFilter); setPage(0); }}><option>Any interest</option>{(["Interested", "Possible", "Doubtful", "No interest"] as const).map(value => <option key={value}>{value}</option>)}</select></label>
         <label>Name<input type="search" aria-label="Filter by player name" placeholder="Any name" value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} /></label>
-        <label>Age<select aria-label="Filter by age" value={ageFilter} onChange={(event) => { setAgeFilter(event.target.value); setPage(0); }}><option>Any age</option><option>Under 18</option><option>18–21</option><option>22–26</option><option>27+</option></select></label>
+        <label>Age<select aria-label="Filter by age" value={ageFilter} onChange={(event) => { setAgeFilter(event.target.value); setExactAge(""); setPage(0); }}><option>Any age</option><option>Under 18</option><option>18–21</option><option>22–26</option><option>27+</option></select></label>
+        <label>Exact Age<input type="number" min={5} max={60} step={1} placeholder="e.g. 23" aria-label="Search for an exact age" value={exactAge} onChange={event => { setExactAge(event.target.value); setAgeFilter("Any age"); setPage(0); }} /></label>
         <label>Club<input type="search" aria-label="Filter by club name" placeholder="Any club" value={clubNameFilter} onChange={(event) => { setClubNameFilter(event.target.value); setPage(0); }} /></label>
         <label>Preferred Position<select aria-label="Filter by preferred position" value={positionFilter} onChange={(event) => { setPositionFilter(event.target.value as DetailedPosition | "Any"); setPage(0); }}><option value="Any">Any position</option>{(["GK","SGK","DL","DC","WCB","DR","CDM","CM","CAM","CAP","LW","LF","RW","RF","ST","DST","Po","F9"] as const).map((position) => <option key={position}>{position}</option>)}</select></label>
         <label>Competent Positions<select aria-label="Filter by competent positions" value={competentFilter} onChange={(event) => { setCompetentFilter(event.target.value as DetailedPosition | "Any"); setPage(0); }}><option value="Any">Any secondary position</option>{(["GK","SGK","DL","DC","WCB","DR","CDM","CM","CAM","CAP","LW","LF","RW","RF","ST","DST","Po","F9"] as const).map((position) => <option key={position}>{position}</option>)}</select></label>
@@ -4415,7 +4414,7 @@ function Transfers({ career, setCareer, onPlayerProfile, onClubProfile, initialW
         <label>Transfer Value<select aria-label="Filter by scouted transfer value" value={valueFilter} onChange={(event) => { setValueFilter(event.target.value); setPage(0); }}><option>Any value</option>{TRANSFER_VALUE_BANDS.slice(1).map((band) => <option key={band.label}>{band.label}</option>)}</select></label>
       </div>
       <div className="player-directory-filters" aria-label="Additional recruitment filters"><label>COUNTRY<select aria-label="Filter players by country" value={countryFilter} onChange={(event) => { setCountryFilter(event.target.value); setLeagueFilter("All leagues"); setPage(0); }}><option>All countries</option>{ALPHABETICAL_WORLD_PLAYER_COUNTRIES.map((country) => <option key={country}>{country}</option>)}</select></label><label>LEAGUE<select aria-label="Filter players by league" value={leagueFilter} onChange={(event) => { setLeagueFilter(event.target.value); setPage(0); }}><option>All leagues</option>{transferLeagueOptions.map((item) => <option key={item.value} value={item.value}>{item.name} · {item.country}</option>)}</select></label><label>TRANSFER STATUS<select aria-label="Filter players by transfer status" value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value as WorldMarketStatus | "Any status"); setPage(0); }}><option value="Any status">Any status</option>{(["Transfer listed", "Loan listed", "Expiring contract", "Expired contract", "Free agent", "Available"] as WorldMarketStatus[]).map((status) => <option key={status}>{status}</option>)}</select></label><label className="secondary-position-filter"><input type="checkbox" checked={includeSecondaryPositions} onChange={(event) => { setIncludeSecondaryPositions(event.target.checked); setPage(0); }} />Include suitable secondary positions</label></div>
-      {hasScoutedRatingFilter && <p className="transfer-value-filter-note">Ability, potential and transfer-value filters only include players with a completed scouting report.</p>}
+      {hasScoutedRatingFilter && <p className="transfer-value-filter-note">Established senior players and scouted players can be filtered by ability. Transfer-value filters require a scouting report.</p>}
       {notice && <div className="inline-notice"><Check size={15} />{notice}<button onClick={() => setNotice("")}><X size={13} /></button></div>}
       <p className="transfer-table-scroll-note">Compare players across the columns. Select a heading to sort; on a small screen, swipe the table sideways.</p>
       <div className="transfer-table-scroll"><table className="transfer-table" aria-label="Worldwide player transfer table"><thead><tr>{([["name", "Name"], ["age", "Age"], ["club", "Club"], ["clubReputation", "Club Rep."], ["position", "Pos"], ["ability", "Ability"], ["potential", "Potential"], ["reputation", "Rep."], ["value", "Value"], ["competent", "Also"]] as const).map(([key, label]) => <th scope="col" aria-sort={sortKey === key ? sortDirection === 1 ? "ascending" : "descending" : "none"} key={key}><button type="button" onClick={() => sortTransferColumn(key)}>{label}<span aria-hidden="true">{sortKey === key ? sortDirection === 1 ? " ↑" : " ↓" : "↕"}</span></button></th>)}<th scope="col" className="transfer-actions-heading">Recruitment</th></tr></thead><tbody className="transfer-table-body">{sortedListings.map((listing) => {
@@ -4827,6 +4826,7 @@ function OwnershipOffice({ career, setCareer }: { career: Career; setCareer: (ca
         <div><small>{club.city} · {club.leagueId.replaceAll("-", " ")}</small><strong>{club.name}</strong><span>{manager ? `${manager.name} · ${manager.experience} years · ${manager.focus}` : "Manager position vacant"}</span></div>
         {review && <div className="owner-leadership-review"><strong>{review.recommendation}</strong><span>{review.played ? `Position ${review.position} · Target ${review.target} · ${review.pointsPerGame.toFixed(2)} points/game` : "Season not started"}</span><span>Review pressure {review.pressure}/100 · {review.contractEnd ? `Contract ends season ${review.contractEnd}` : "Existing terms"}</span><div className="progress-track"><span style={{width: review.pressure + "%"}} /></div></div>}
         <label>Manager candidate<select className="compact-select" aria-label={`Choose a manager candidate for ${club.name}`} value={selectedManager} onChange={(event) => setManagerSelections({ ...managerSelections, [club.id]: event.target.value })}><option value="">Select a candidate</option>{candidates.map((person) => <option key={person.id} value={person.id}>{person.name} · {person.clubName ?? "Available"} · {person.ability} ability</option>)}</select></label>
+        {(() => { const candidate = candidates.find(person => person.id === selectedManager); return candidate && <div className="owner-candidate-evidence"><strong>{candidate.name} · {candidate.ability}/100</strong><span>{candidate.experience} years’ experience · {candidate.focus}</span><span>{MONEY(candidate.wage)} per week · {candidate.clubId ? "Approach requires club compensation" : "Available to interview"}</span><div>{(["tacticalKnowledge", "manManagement", "judgingAbility", "youthDevelopment"] as const).map(key => <small key={key}>{({ tacticalKnowledge: "Tactics", manManagement: "Leadership", judgingAbility: "Talent assessment", youthDevelopment: "Development" })[key]} <b>{candidate.attributes?.[key] ?? candidate.ability}</b></small>)}</div></div>; })()}
         <div className="owner-manager-actions"><button type="button" className="button button-secondary button-small" disabled={!selectedManager || Boolean(interview && interview.status !== "declined")} onClick={() => setCareer(startOwnerManagerInterview(career, club.id, selectedManager))}>Arrange interview</button><button type="button" className="button button-quiet button-small" disabled={!manager} onClick={() => setCareer(dismissOwnerManager(career, club.id))}>Dismiss manager</button></div>
         {manager && <details className="owner-manager-interview"><summary>Renew current manager’s contract</summary>
           <label>Weekly wage<input className="text-input" type="number" min={0} step={250} value={renewalOffers[club.id]?.weeklyWage ?? Math.ceil(manager.wage * 1.05 / 250) * 250} onChange={event => setRenewalOffers({ ...renewalOffers, [club.id]: { years: renewalOffers[club.id]?.years ?? 2, weeklyWage: Number(event.target.value) } })} /></label>
@@ -4962,11 +4962,11 @@ function KitShirt({ club, color, trim, pattern, sponsor, edition, details, showS
     <image href={shortsSource} x={shortsX} y={shortsY} width={shortsWidth} height={shortsHeight} preserveAspectRatio="none" opacity=".3" />
     <path d="M99 229v30M47 291q20 5 42 0m22 0q22 5 42 0M46 237q54 7 108 0" fill="none" stroke={trim} strokeOpacity=".72" strokeWidth="1.5" />
     </g>
-    <g className="kit-socks" transform="translate(100 0) scale(.92 1) translate(-100 0)" stroke={trim} strokeLinecap="round" strokeLinejoin="round">
-      <path d="M53 309Q64 313 76 309L74 350Q73 358 69 363L71 369Q73 374 68 376H48Q43 374 47 369L56 359Q59 354 57 344Z" fill={`url(#${id}-socks-shade)`} stroke="#0c1720" strokeWidth="1.25" />
+            <g className="kit-socks" stroke={trim} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M51 310Q64 313 77 310L74 342Q72 355 70 368Q68 375 63 375H59Q54 375 53 368L51 342Z" fill={`url(#${id}-socks-shade)`} stroke="#0c1720" strokeWidth="1.25" />
       <path d="M54 315q10 4 21 0m-21 5q10 4 21 0" fill="none" strokeWidth="2.7" />
       <path d="M59 325l2 22m4-22v23m5-23l-1 22" fill="none" stroke="#ffffff" strokeOpacity=".22" strokeWidth="1" />
-      <path d="M53 309Q64 313 76 309L74 350Q73 358 69 363L71 369Q73 374 68 376H48Q43 374 47 369L56 359Q59 354 57 344Z" transform="translate(200 0) scale(-1 1)" fill={`url(#${id}-socks-shade)`} stroke="#0c1720" strokeWidth="1.25" />
+      <path d="M51 310Q64 313 77 310L74 342Q72 355 70 368Q68 375 63 375H59Q54 375 53 368L51 342Z" transform="translate(200 0) scale(-1 1)" fill={`url(#${id}-socks-shade)`} stroke="#0c1720" strokeWidth="1.25" />
       <path d="M54 315q10 4 21 0m-21 5q10 4 21 0" transform="translate(200 0) scale(-1 1)" fill="none" strokeWidth="2.7" />
       <path d="M59 325l2 22m4-22v23m5-23l-1 22" transform="translate(200 0) scale(-1 1)" fill="none" stroke="#ffffff" strokeOpacity=".22" strokeWidth="1" />
     </g>

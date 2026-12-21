@@ -3,6 +3,7 @@ import { ENGLISH_CLUB_SEEDS, ENGLISH_LEAGUES } from "./league-pyramid";
 import { WORLD_CLUB_COUNT, WORLD_CLUB_SEEDS, WORLD_COUNTRIES, WORLD_LEAGUES, type WorldContinent } from "./world-leagues";
 import { calculatePlayerMarketValue } from "./player-economy";
 import { getWorldPlayerName as makeWorldPlayerName } from "./player-names";
+import { isPublicSeniorProfile } from "./player-knowledge";
 import { playerRatingBase } from "./player-rating";
 import { allocateQualityRatings, allocateRatingBands, ratingHash } from "./rating-bands";
 
@@ -27,6 +28,7 @@ export type WorldPlayerFilter = "All players" | WorldPlayerGroup;
 export type WorldMarketStatus = "Transfer listed" | "Loan listed" | "Expiring contract" | "Expired contract" | "Free agent" | "Available";
 
 export type WorldPlayerListing = {
+  publicProfile?: boolean;
   id: string;
   name: string;
   gender: "male";
@@ -312,7 +314,8 @@ export function getWorldPlayerName(index: number, nationality = "England") {
 
 function toListing(player: WorldPlayerDetail): WorldPlayerListing {
   const { id, name, gender, age, position, positionProficiency, detailedPositionProficiency, role, nationality, clubId, clubName, clubReputation, country, continent, region, leagueName, group, marketStatus } = player;
-  return { id, name, gender, age, position, positionProficiency, detailedPositionProficiency, role, nationality, clubId, clubName, clubReputation, country, continent, region, leagueName, group, marketStatus };
+  return { id, name, gender, age, position, positionProficiency, detailedPositionProficiency, role, nationality, clubId, clubName, clubReputation, country, continent, region, leagueName, group, marketStatus,
+    publicProfile: isPublicSeniorProfile(player) };
 }
 
 export function getWorldPlayerDetails(playerId: string): WorldPlayerDetail | null {

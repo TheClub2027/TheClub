@@ -107,7 +107,10 @@ function makeWorldStaff(index: number): StaffMember {
   const reputation = employed ? seed!.reputation : 24 + ((index * 23 + 11) % 68);
   // Staff at established, well-resourced clubs tend to have stronger records;
   // the seed variation still leaves room for exceptional small-club staff.
-  const ability = staffBands.get(index) ?? Math.max(30, Math.min(79, baseAbility + (employed ? Math.round((reputation - 55) * 0.22) : 0)));
+  const rawAbility = staffBands.get(index) ?? Math.max(30, Math.min(79, baseAbility + (employed ? Math.round((reputation - 55) * 0.22) : 0)));
+  // Established clubs can attract stronger leadership. Keep exceptional free agents
+  // available without placing them at small clubs when a career begins.
+  const ability = employed ? Math.min(rawAbility, clubLeadershipCeiling(reputation, index)) : rawAbility;
   const seniorityPay = role === "Chairperson" ? 1_150 : role === "Sporting Director" || role === "Finance Director" ? 690 : role === "Head Scout" || role === "Academy Director" ? 340 : 210;
   const wage = Math.round((180 + ability * 6.2 + reputation * 4.8 + seniorityPay) / 50) * 50;
   const specialist: Partial<Record<StaffRole, keyof StaffAttributes>> = {
@@ -138,6 +141,10 @@ function makeWorldStaff(index: number): StaffMember {
   };
 }
 
+export function clubLeadershipCeiling(reputation: number, seed: number) {
+  return Math.min(98, Math.max(35, Math.round(27 + reputation * .75 + ratingHash(seed, 819) % 7)));
+}
+
 const WORLD_STAFF: StaffMember[] = Array.from({ length: WORLD_STAFF_COUNT }, (_, index) => makeWorldStaff(index));
 
 export function getWorldStaffById(id: string) {
@@ -146,10 +153,15 @@ export function getWorldStaffById(id: string) {
   return person?.id === id ? person : null;
 }
 
-export function createClubPersonnel(clubId: string, clubName: string, startIndex: number) {
+export function createClubPersonnel(clubId: string, clubName: string, startIndex: number, reputation = 55) {
   const people = Array.from({ length: 12 }, (_, offset) => {
     const index = (startIndex + offset) % WORLD_STAFF_COUNT;
-    return { ...WORLD_STAFF[index], clubId, clubName };
+    const person = WORLD_STAFF[index];
+    const ability = Math.min(person.ability, clubLeadershipCeiling(reputation, index));
+    const reduction = person.ability - ability;
+    const attributes = person.attributes ? Object.fromEntries(Object.entries(person.attributes)
+      .map(([key, value]) => [key, Math.max(15, value - reduction)])) as StaffAttributes : undefined;
+    return { ...person, ability, attributes, clubId, clubName };
   });
   return { staff: people.slice(0, 8), board: people.slice(8) };
 }

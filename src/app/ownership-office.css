@@ -22,3 +22,32 @@
 .owner-allocation{display:grid;gap:10px;padding:14px;margin:12px 0;border:1px solid #344b5c;border-radius:9px;background:#172736}
 .owner-allocation>div{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .owner-allocation input{width:100%;accent-color:#edc65d}
+
+/* Selected controls keep readable dark text across the ownership and recruitment desks. */
+.app-shell :is(.owner-office-tabs button[aria-current="page"], .database-filters button.selected,
+ .transfer-list-shortcuts button[aria-pressed="true"], .world-jobs .planning-tabs button.active) {
+  background:#edc65d !important;color:#14202b !important;border-color:#f7d982 !important;
+}
+.app-shell :is(.owner-office-tabs button[aria-current="page"], .database-filters button.selected,
+ .transfer-list-shortcuts button[aria-pressed="true"], .world-jobs .planning-tabs button.active) * {
+  color:#14202b !important;
+}
+.transfer-list-shortcuts{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.transfer-list-shortcuts button{border:1px solid #40576b;background:#172737;color:#e0eaf2;border-radius:8px;padding:8px 13px;cursor:pointer}
+.content-area .kit-design-ideas{min-height:0 !important;overflow:visible !important;flex:0 0 auto !important}
+.content-area .kit-design-ideas .kit-design-ideas-grid{grid-auto-columns: minmax(100px, 1fr) !important;overflow-x:auto !important;overflow-y:hidden !important;padding:8px !important}
+.content-area .kit-design-ideas .kit-design-idea{min-height:110px !important;display:grid !important;place-items:center !important}
+.content-area .kit-design-ideas .kit-design-idea .kit-shirt-illustration{height:78px !important;width:70px !important;max-height:78px !important;max-width:70px !important}
+.starting-xi-slot select{min-width:0;max-width:100%}
+@media(max-width:700px){.transfer-list-shortcuts button{flex:1 1 125px}}
+.owner-candidate-evidence{display:grid;gap:6px;padding:12px;border:1px solid #40576b;border-radius:8px;background:#122231;color:#dce7ef}
+.owner-candidate-evidence>span{font-size:13px;color:#bdcbd6}
+.owner-candidate-evidence>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.owner-candidate-evidence small{display:flex;justify-content:space-between;gap:6px;background:#203344;padding:7px;border-radius:5px}
+.starting-xi-slot .starting-role-detail{grid-column:2 / -1;min-width:0;color:#c5d5e2;font-size:13px}
+.starting-role-detail summary{cursor:pointer;color:#e7cf83}
+.starting-role-detail[open]{display:grid;gap:6px;padding:8px 0}
+.starting-role-detail select{width:100%}
+.world-jobs .job-market-row>div{min-width:0}
+.world-jobs .job-market-row details{font-size:12px;color:#bdcbd6}
+.world-jobs .job-market-row summary{cursor:pointer}

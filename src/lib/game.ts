@@ -44,9 +44,9 @@ import { estimateTransferValue, sellerReservationPrice, guaranteedOfferValue } f
 import type { SellerContext } from "./transfer-valuation";
 import { academyLegacyRecord, academyPotential, shouldReleaseDevelopmentPlayer, shouldPromoteDevelopmentPlayer, youthGrowthResponse, youthMentoringResponse } from "./youth-development";
 import { getPlayerNameParts, isLegacyGeneratedPlayerName, isPlayerNameCompatible } from "./player-names";
-import { BASE_CLUB_STAFF_COUNT, createClubPersonnel, getWorldStaffById, searchWorldStaff, staffStartIndexForClub, STAFF_ROLES } from "./world-staff-database";
+import { BASE_CLUB_STAFF_COUNT, createClubPersonnel, getWorldStaffById, searchWorldStaff, staffStartIndexForClub, STAFF_ROLES, clubLeadershipCeiling, type StaffAttributes } from "./world-staff-database";
 import { ownerCandidateFit, ownerSourceReputation } from "./ownership-shortlist";
-import { initialClubAmbition, movedClubAmbition, type ClubAmbition } from "./club-ambition";
+import { initialClubAmbition, movedClubAmbition, ambitionForTarget, type ClubAmbition } from "./club-ambition";
 import type { StaffMember, StaffProfessionalQualification, StaffRole } from "./world-staff-database";
 import { ENGLISH_CLUB_SEEDS, ENGLISH_LEAGUES, ENGLISH_REGIONAL_FEEDERS, isKnownRealEnglishClubName, leagueDefinition } from "./league-pyramid";
 import type { LeagueId } from "./league-pyramid";
@@ -1105,7 +1105,7 @@ export type MinorityHolding = { clubId: string; percent: number; purchaseCost: n
 export type OwnerClubPolicy = { priority: "Balanced" | "Sporting development" | "Financial stability" | "Commercial growth"; reserveMonths: number; dividendPercent: number; reviewSeason?: number };
 export type OwnerCapitalProject = { id: string; clubId: string; facility: "academyLevel" | "trainingLevel" | "scoutLevel"; targetLevel: number; cost: number; completionSeason: number; status: "Funded" | "Completed" | "Cancelled" };
 export type OwnerSponsorNegotiation = { offerId: string; annual: number; years: number; status: "Accepted" | "Declined"; season: number };
-export type OwnershipCareer = { business?: import("./owner-business").OwnerBusiness; wageCeilings?: Record<string, number>; sponsorNegotiations?: Record<string, OwnerSponsorNegotiation>; capitalProjects?: OwnerCapitalProject[]; clubPolicies?: Record<string, OwnerClubPolicy>; minorityHoldings?: MinorityHolding[]; ownerName: string; capital: number; reputation: number; ownedClubIds: string[]; mandates: Record<string, number>; history: OwnershipEvent[]; loans?: OwnershipLoan[]; managerTerms?: Record<string, OwnerManagerTerms>; lastReviewedSeason: number; lastAcquisitionSeason?: number; takeoverProposal?: OwnershipTakeoverProposal | null; managerInterview?: OwnershipManagerInterview | null };
+export type OwnershipCareer = { leadershipRatingsReviewed?: boolean; business?: import("./owner-business").OwnerBusiness; wageCeilings?: Record<string, number>; sponsorNegotiations?: Record<string, OwnerSponsorNegotiation>; capitalProjects?: OwnerCapitalProject[]; clubPolicies?: Record<string, OwnerClubPolicy>; minorityHoldings?: MinorityHolding[]; ownerName: string; capital: number; reputation: number; ownedClubIds: string[]; mandates: Record<string, number>; history: OwnershipEvent[]; loans?: OwnershipLoan[]; managerTerms?: Record<string, OwnerManagerTerms>; lastReviewedSeason: number; lastAcquisitionSeason?: number; takeoverProposal?: OwnershipTakeoverProposal | null; managerInterview?: OwnershipManagerInterview | null };
 
 export type ManagerJobInterview = { clubId: string; questionIndex: number; answers: number[]; status: "under-review" | "shortlisted" | "not-shortlisted" | "in-progress" | "offered" | "unsuccessful" | "declined" | "appointed"; score?: number; applicationScore?: number; applicationSeason?: number; applicationRound?: number; reviewDate?: string };
 export type JobInterviewQuestion = { prompt: string; options: { label: string; score: number }[] };
@@ -2383,6 +2383,7 @@ export type Fixture = {
   /** Recorded gate for this fixture, in people. Older saves may not have it. */
   attendance?: number;
   date: string;
+  kickoffTime?: string;
   homePenalties?: number;
   awayPenalties?: number;
   winnerClubId?: string;
@@ -3525,7 +3526,7 @@ export function getFriendlyFixtureEstimate(career: Career, fixture: Fixture) {
   const atHome = fixture.homeClubId === career.clubId;
   const income = atHome && club ? estimateMatchdayRevenue(club).total : 0;
   const costs = !club ? 0 : atHome ? stadiumMatchdayOperatingCosts(club.stadium, true).total : awayTravelOperatingCosts(career, club.id, fixture.homeClubId).total;
-  return { venue: home?.stadium.name ?? "Venue to be confirmed", kickoff: "15:00", income, costs };
+  return { venue: home?.stadium.name ?? "Venue to be confirmed", kickoff: fixture.kickoffTime ?? "15:00", income, costs };
 }
 
 export function schedulePreSeasonFriendly(career: Career, opponentClubId: string) {
@@ -3551,6 +3552,7 @@ export function schedulePreSeasonFriendly(career: Career, opponentClubId: string
     homeGoals: null,
     awayGoals: null,
     date,
+    kickoffTime: info.count % 3 === 1 ? "19:45" : "15:00",
   });
   return next;
 }
@@ -5226,7 +5228,7 @@ export function createCareer(manager: string, chosenClubId: string, initialiseDa
     const minimumTierForStature = groundStature === "major" && initialCapacity >= 35_000 ? 2 : groundStature === "established" && initialCapacity >= 25_000 ? 2 : 1;
     const standTiers = Object.fromEntries(Object.entries(identity.tiers).map(([side, tier]) => [side, Math.min(maximumDefaultTiers, Math.max(minimumTierForStature, tier))])) as StandTiers;
     const story = makeClubStory({ ...club, name: clubName }, index);
-    const personnel = createClubPersonnel(club.short, clubName, staffStartIndexForClub(club.short));
+    const personnel = createClubPersonnel(club.short, clubName, staffStartIndexForClub(club.short), club.reputation);
     const stadiumName = generatedGroundName({ id: club.short, city: club.city }, usedStadiumNames);
     const standDesigns = defaultStandDesigns(identity.architecture, club.short);
     const boxes = groundStature === "community" ? 0 : Math.max(2, Math.round(club.reputation / 5));
@@ -5844,10 +5846,27 @@ function initialLeader(clubId: string, players: Player[], excludedId?: string) {
 export function normalizeCareer(career: Career): Career {
   let next = structuredClone(career);
   for (const club of next.clubs) {
+    if (next.ownershipCareer && !next.ownershipCareer.leadershipRatingsReviewed && next.ownershipCareer.ownedClubIds.includes(club.id)) {
+      for (const person of [...(club.staff ?? []), ...(club.board ?? [])]) {
+        const ceiling = clubLeadershipCeiling(club.reputation, Number(person.id.replace(/\D/g, "")) || 0);
+        if (person.ability <= ceiling) continue;
+        const reduction = person.ability - ceiling;
+        person.ability = ceiling;
+        if (person.attributes) person.attributes = Object.fromEntries(Object.entries(person.attributes)
+          .map(([key, value]) => [key, Math.max(15, value - reduction)])) as StaffAttributes;
+      }
+    }
+    if (!club.ambition) {
+      const league = leagueDefinition(club.leagueId);
+      const ambition = initialClubAmbition(club.id, club.reputation, league.clubs, league.automaticPromotion || league.promotionPlaces, league.playoffPlaces);
+      if (club.targetPosition === 12 || club.targetPosition === 14 || !club.targetPosition) club.targetPosition = ambition.target;
+      club.ambition = club.targetPosition === ambition.target ? ambition.title : ambitionForTarget(club.targetPosition, league.clubs);
+    }
     if (club.scoutingBudget !== undefined) continue;
     club.scoutingBudget = Math.round(club.transferBudget * .1);
     club.transferBudget -= club.scoutingBudget;
   }
+  if (next.ownershipCareer) next.ownershipCareer.leadershipRatingsReviewed = true;
   const previousClubLabels = new Map<string, string>();
   const existingClubIds = new Set(next.clubs.map((club) => club.id));
   const managedWorldCountry = WORLD_CLUB_SEED_BY_SHORT.get(next.clubId)?.country
@@ -8393,7 +8412,7 @@ export function setOwnershipMandate(career: Career, clubId: string, targetPositi
   ownership.mandates[clubId] = target;
   club.targetPosition = target;
   const size = leagueDefinition(club.leagueId).clubs;
-  club.ambition = target === 1 ? "Win the League" : target <= 6 ? "Top 6" : target <= 10 ? "Top 10" : target >= size - 3 ? "Avoid Relegation" : "Mid-Table";
+  club.ambition = ambitionForTarget(target, size);
   recordOwnershipEvent(next, { id: `${next.id}-owner-mandate-${clubId}-s${next.season}-r${next.round}`, season: next.season, clubId, clubName: club.name, kind: "Mandate", title: `Set a ${target === 1 ? "title" : `top-${target}`} mandate at ${club.name}`, detail: `The ownership group expects the club to finish ${target === 1 ? "first" : `in position ${target} or higher`}. This becomes part of the board's assessment of the manager.`, amount: 0 });
   next.news.unshift({ id: `owner-mandate-${clubId}-s${next.season}-r${next.round}`, date: getCalendarDate(next), headline: `${club.name} ownership sets a new season target`, body: `${ownership.ownerName} expects a finish ${target === 1 ? "at the top of the table" : `in the top ${target}`}. Managerial pressure and board reviews will reflect the higher or lower ambition.`, type: "club", source: "Board statement", reliability: 100, relatedClubIds: [clubId] });
   return next;
@@ -8580,7 +8599,7 @@ export function getClubArchiveProfile(career: Career, clubId: string): Club {
   const designs = defaultStandDesigns(groundIdentity.architecture, directory.id);
   const tiers = Object.fromEntries(Object.entries(groundIdentity.tiers).map(([side, tier]) => [side, directory.capacity < 8000 ? 1 : Math.min(tier, directory.capacity < 25000 ? 2 : 4)])) as StandTiers;
   const groundName = DIRECTORY_GROUND_NAMES.get(directory.id) ?? generatedGroundName({ id: directory.id, city: directory.city }, new Set());
-  const personnel = createClubPersonnel(directory.id, directory.name, staffStartIndexForClub(directory.id));
+    const personnel = createClubPersonnel(directory.id, directory.name, staffStartIndexForClub(directory.id), directory.reputation);
   const foundedYear = directory.foundedYear;
   const groundSeed = stableSeed(directory.id + ":ground-services");
   const major = stature === "major";
