@@ -1,7 +1,31 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createOwnershipCareer, getClubWeeklyPayroll } from "./game";
+import { createOwnershipCareer, getClubFinancialForecast, getClubWeeklyPayroll } from "./game";
 import { answerExecutiveInterview, getOwnerBusiness, businessMetrics, saveBusinessPlan, hireBusinessExecutive, executiveCandidates, decideBusinessProposal, getBusinessProposals, reviewOwnerBusiness, issueBusinessShares, buyBusinessShares, getBusinessOwnedPercent, setBusinessInsurance, stressBusiness } from "./owner-business";
+
+test("owner business income and costs enter forecasts and settlement exactly once", () => {
+  let c = createOwnershipCareer("Forecast Test", "WPR");
+  const id = c.clubId;
+  c = saveBusinessPlan(c,id,getOwnerBusiness(c,id)!.plan);
+  const before = getClubFinancialForecast(c,id,2);
+  const b = getOwnerBusiness(c,id)!;
+  b.commercialIncome = 120000;
+  b.annualCommitted = 20000;
+  b.insurance = 10000;
+  b.namingRights = { name: "Test Ground", original: "Original Ground", annual: 50000, expires: c.season + 1 };
+  const after = getClubFinancialForecast(c,id,2);
+  assert.equal(after[0].income - before[0].income,170000);
+  assert.equal(after[1].income - before[1].income,120000);
+  assert.equal(after[0].expenditure - before[0].expenditure,30000);
+  assert.equal(businessMetrics(c,id)!.income,after[0].income);
+  assert.equal(businessMetrics(c,id)!.expenses,after[0].expenditure);
+  const balance = c.clubs.find(club => club.id === id)!.balance;
+  b.executives = [];
+  reviewOwnerBusiness(c,c.season);
+  assert.equal(c.clubs.find(club => club.id === id)!.balance,balance + 140000);
+  reviewOwnerBusiness(c,c.season);
+  assert.equal(c.clubs.find(club => club.id === id)!.balance,balance + 140000);
+});
 
 test("business office persists decisions, payroll, investments and shareholder control", () => {
   let c = createOwnershipCareer("Business Test","WPR");

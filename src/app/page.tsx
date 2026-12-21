@@ -4673,6 +4673,8 @@ function FinanceBreakdown({ career }: { career: Career }) {
     ["Tickets", projection.incomeBreakdown.tickets], ["Programmes", projection.incomeBreakdown.programmes],
     ["Food & drink", projection.incomeBreakdown.catering], ["Merchandise", projection.incomeBreakdown.merchandise],
     ["Stadium & facilities", projection.incomeBreakdown.stadium], ["Transfer instalments received", projection.incomeBreakdown.transferSales],
+    ...(projection.incomeBreakdown.ownerCommercial ? [["Owner commercial projects", projection.incomeBreakdown.ownerCommercial] as [string, number]] : []),
+    ...(projection.incomeBreakdown.namingRights ? [["Stadium naming rights", projection.incomeBreakdown.namingRights] as [string, number]] : []),
   ] as const;
   const expenditureRows = [
     ["Player wages", projection.expenditureBreakdown.playerWages], ["Loan wage commitments", projection.expenditureBreakdown.loanWages],
@@ -4683,6 +4685,8 @@ function FinanceBreakdown({ career }: { career: Career }) {
     ["Stadium insurance", projection.expenditureBreakdown.insurance], ["Away team travel", projection.expenditureBreakdown.travel],
     ["Team accommodation", projection.expenditureBreakdown.accommodation],
     ["Debt repayments", projection.expenditureBreakdown.debtRepayment], ["Transfer instalments due", projection.expenditureBreakdown.transferInstallments],
+    ...(projection.expenditureBreakdown.ownerCommitments ? [["Business commitments", projection.expenditureBreakdown.ownerCommitments] as [string, number]] : []),
+    ...(projection.expenditureBreakdown.ownerInsurance ? [["Business insurance", projection.expenditureBreakdown.ownerInsurance] as [string, number]] : []),
   ] as const;
   const renderRows = (rows: readonly (readonly [string, number])[]) => rows.map(([label, amount]) => <div className="finance-breakdown-row" key={label}><span>{label}</span><b>{MONEY(amount)}</b></div>);
   return <section className="finance-detail-grid" aria-label="Projected income and expenditure breakdown"><div className="panel finance-breakdown-card"><div className="card-heading"><div><p className="eyebrow">SEASON PLAN · {projection.year}</p><h2>Where income comes from</h2></div><strong>{MONEY(projection.income)}</strong></div>{renderRows(incomeRows)}</div><div className="panel finance-breakdown-card"><div className="card-heading"><div><p className="eyebrow">SEASON PLAN · {projection.year}</p><h2>What the club spends</h2></div><strong>{MONEY(projection.expenditure)}</strong></div>{renderRows(expenditureRows)}</div></section>;

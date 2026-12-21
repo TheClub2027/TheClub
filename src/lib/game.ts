@@ -15240,8 +15240,8 @@ export type ClubFinancialForecastYear = {
   net: number;
   closingBalance: number;
   closingDebt: number;
-  incomeBreakdown: { broadcast: number; sponsors: number; tickets: number; programmes: number; catering: number; merchandise: number; stadium: number; transferSales: number };
-  expenditureBreakdown: { playerWages: number; loanWages: number; staffWages: number; boardWages: number; managerCompensation: number; bonuses: number; groundsMaintenance: number; facilityMaintenance: number; matchdayOperations: number; utilities: number; insurance: number; travel: number; accommodation: number; debtRepayment: number; transferInstallments: number };
+  incomeBreakdown: { broadcast: number; sponsors: number; tickets: number; programmes: number; catering: number; merchandise: number; stadium: number; ownerCommercial: number; namingRights: number; transferSales: number };
+  expenditureBreakdown: { playerWages: number; loanWages: number; staffWages: number; boardWages: number; managerCompensation: number; bonuses: number; groundsMaintenance: number; facilityMaintenance: number; matchdayOperations: number; utilities: number; insurance: number; ownerCommitments: number; ownerInsurance: number; travel: number; accommodation: number; debtRepayment: number; transferInstallments: number };
 };
 
 function weeklyManagementPayrollBreakdown(career: Career, club: Club) {
@@ -15392,6 +15392,7 @@ export function getClubFinancialForecast(career: Career, clubId = career.clubId,
     return { travel: sum.travel + travel.travel, accommodation: sum.accommodation + travel.accommodation };
   }, { travel: 0, accommodation: 0 });
   const years = Math.max(1, Math.min(10, Math.floor(horizon)));
+  const business = career.ownershipCareer?.business?.clubs[club.id];
   let balance = club.balance;
   let debt = club.debt;
   const scheduledTransferCashBetween = (clubId: string, yearStart: string, yearEnd: string, side: "buyer" | "seller") => (career.transferInstallments ?? [])
@@ -15421,6 +15422,8 @@ export function getClubFinancialForecast(career: Career, clubId = career.clubId,
       catering: Math.round(catering * inflation),
       merchandise: Math.round(merchandise * inflation),
       stadium: Math.round(commercial * inflation),
+      ownerCommercial: business?.commercialIncome ?? 0,
+      namingRights: business?.namingRights && business.namingRights.expires > career.season + index ? business.namingRights.annual : 0,
       transferSales: scheduledTransferIncome,
     };
     const income = Object.values(incomeBreakdown).reduce((sum, amount) => sum + amount, 0);
@@ -15467,6 +15470,8 @@ export function getClubFinancialForecast(career: Career, clubId = career.clubId,
       matchdayOperations: Math.round(annualMatchdayOperations * inflation),
       utilities: Math.round(annualUtilities * inflation),
       insurance: Math.round(annualInsurance * inflation),
+      ownerCommitments: business?.annualCommitted ?? 0,
+      ownerInsurance: business?.insurance ?? 0,
       travel: Math.round(annualAwayTravel.travel * inflation),
       accommodation: Math.round(annualAwayTravel.accommodation * inflation),
       debtRepayment: repayment,

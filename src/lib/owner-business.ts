@@ -56,8 +56,8 @@ export function businessMetrics(c: Career, id: string) {
   if (!club || !b) return null;
   const f = getClubFinancialForecast(c, id, 1)[0];
   const payroll = getClubWeeklyPayroll(c, id).total + (c.ownershipCareer?.business?.clubs[id] ? 0 : b.executives.reduce((n, e) => n + e.wage, 0));
-  const income = f.income + b.commercialIncome + (b.namingRights?.annual ?? 0);
-  const expenses = f.expenditure + (c.ownershipCareer?.business?.clubs[id] ? 0 : b.executives.reduce((n,e) => n + e.wage * 52, 0)) + b.annualCommitted + b.insurance;
+  const income = f.income;
+  const expenses = f.expenditure + (c.ownershipCareer?.business?.clubs[id] ? 0 : b.executives.reduce((n,e) => n + e.wage * 52, 0));
   const margin = income ? (income - expenses) / income * 100 : 0;
   const wageRatio = income ? payroll * 52 / income * 100 : 0;
   const reserve = getOwnerReserve(c, id, b.plan.reserveMonths) + (c.ownershipCareer?.business?.clubs[id] ? 0 : b.executives.reduce((n,e) => n + e.wage * 52 / 12 * b.plan.reserveMonths, 0));
@@ -172,6 +172,7 @@ export function reviewOwnerBusiness(c: Career,season: number) {
     const namingIncome = b.namingRights?.annual ?? 0;
     const costs = b.annualCommitted + b.insurance;
     club.balance += b.commercialIncome + namingIncome - costs;
+    if (b.commercialIncome || namingIncome || costs) log(c,id,"Annual business settlement", "Commercial and naming income " + money(b.commercialIncome + namingIncome) + " · commitments and insurance " + money(costs), b.commercialIncome + namingIncome - costs);
     for (const e of b.executives) {
       const success = e.role === "Finance Director" ? m.margin >= b.plan.targetMargin : e.role === "Sporting Director" ? club.academyLevel >= b.plan.academyTarget : e.role === "Commercial Director" ? b.commercialIncome > 0 : e.role === "Chief Executive" ? m.margin >= b.plan.targetMargin && club.supporterConfidence >= 55 : club.balance >= m.reserve;
       e.performance = clamp(e.performance + (success ? 8 : -5),0,100);
