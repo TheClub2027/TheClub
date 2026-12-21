@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { repayOwnerLoan, allocateOwnerCapital, negotiateOwnerSponsor, setOwnerTicketPrice, getLocalStandardTicketPrice, fundOwnerGroundInvestment, getOwnerGroundInvestment, type OwnerGroundInvestment, fundOwnerCapitalProject, cancelOwnerCapitalProject, getClubFacilityUpgradeCost, appointOwnerDirector, approveOwnerSponsor, getOwnerClubPolicy, getOwnerReserve, getOwnerSponsorOffers, getFinancialComplianceReport, getClubMarketValue, getClubFinancialForecast, setOwnerClubPolicy, OWNER_BOARD_ROLES, type Career, type OwnerClubPolicy, type OwnerBoardRole } from "@/lib/game";
-import { searchWorldStaff } from "@/lib/world-staff-database";
+import { getOwnerStaffShortlist } from "@/lib/ownership-shortlist";
 
 const money = (n: number) => "£" + Math.round(n).toLocaleString("en-GB");
 const priorities: OwnerClubPolicy["priority"][] = ["Balanced", "Sporting development", "Financial stability", "Commercial growth"];
@@ -24,7 +24,7 @@ export default function OwnerGovernance({ career, setCareer, section }: { career
   const policy = draft?.clubId === club.id ? draft.policy : saved;
   const update = (change: Partial<OwnerClubPolicy>) => setDraft({ clubId: club.id, policy: { ...policy, ...change } });
   const reserve = getOwnerReserve(career, club.id, policy.reserveMonths);
-  const candidates = section === "Governance" ? searchWorldStaff("", role, "Available", 0, 100, career.staffChanges ?? {}, [], "ability", true).people : [];
+  const candidates = section === "Governance" ? getOwnerStaffShortlist(career, club.id, role, true) : [];
   const chosen = candidates.find(c => c.id === candidate);
   const outgoing = club.board?.find(p => p.role === role);
   const appointmentCost = (outgoing?.wage ?? 0) * 12 + Math.max(250, chosen?.wage ?? 0) * 4;

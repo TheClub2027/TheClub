@@ -1,3 +1,4 @@
+import { getOwnerStaffShortlist } from "./ownership-shortlist";
 import { getBackgroundPlayerProfile } from "./game";
 import { playerFootballQuality } from "./squad-quality";
 import assert from "node:assert/strict";
@@ -8642,7 +8643,7 @@ test("scouting shortlist is capped, toggleable and retained by career normalizat
 test("owner careers control manager appointments and dismissals without becoming a manager career", () => {
   let ownerCareer = createOwnershipCareer("Jordan Ellis", "WPR");
   const club = getClub(ownerCareer);
-  const available = searchWorldStaff("", "First-Team Manager", "Available", 0, 3, ownerCareer.staffChanges ?? {}).people;
+  const available = getOwnerStaffShortlist(ownerCareer, club.id, "First-Team Manager", true);
   assert.ok(available.length > 1);
   assert.equal(appointOwnerManager(ownerCareer, club.id, available[0].id), ownerCareer, "appointment cannot bypass the interview");
   ownerCareer = startOwnerManagerInterview(ownerCareer, club.id, available[0].id);

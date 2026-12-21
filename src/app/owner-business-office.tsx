@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { getClubFinancialForecast } from "@/lib/game";
 import type { Career } from "@/lib/game";
-import { getOwnershipBrief, getBusinessExecutiveVotes, getNamingRightsOffers, acceptNamingRights, getBusinessShareholderVote, resolveBusinessInvestigation, answerExecutiveInterview, executiveInterviewScore, EXECUTIVE_QUESTIONS, negotiateBusinessBid, getBusinessValuationHistory, getBusinessCredit, drawBusinessCredit, repayBusinessCredit, getExecutiveInterview, stressBusiness, refinanceBusinessLoan, renewBusinessExecutive, EXECUTIVE_ROLES, executiveCandidates, getOwnerBusiness, businessMetrics, saveBusinessPlan, hireBusinessExecutive, dismissBusinessExecutive, getBusinessProposals, decideBusinessProposal, setBusinessInsurance, resolveBusinessRisk, markBusinessInboxRead, requestBusinessBids, rejectBusinessBid, acceptBusinessBid, issueBusinessShares, buyBusinessShares, type BusinessPlan, type ExecutiveRole } from "@/lib/owner-business";
+import { getOwnershipBrief, getBusinessExecutiveVotes, getNamingRightsOffers, acceptNamingRights, getBusinessShareholderVote, resolveBusinessInvestigation, answerExecutiveInterview, executiveInterviewScore, EXECUTIVE_QUESTIONS, negotiateBusinessBid, getBusinessValuationHistory, getBusinessCredit, drawBusinessCredit, repayBusinessCredit, getExecutiveInterview, stressBusiness, refinanceBusinessLoan, renewBusinessExecutive, EXECUTIVE_ROLES, executiveCandidates, clubExecutiveCandidates, getOwnerBusiness, businessMetrics, saveBusinessPlan, hireBusinessExecutive, dismissBusinessExecutive, getBusinessProposals, decideBusinessProposal, setBusinessInsurance, resolveBusinessRisk, markBusinessInboxRead, requestBusinessBids, rejectBusinessBid, acceptBusinessBid, issueBusinessShares, buyBusinessShares, type BusinessPlan, type ExecutiveRole } from "@/lib/owner-business";
 
 const money = (n: number) => "£" + Math.round(n).toLocaleString("en-GB");
 const sections = ["Strategy Centre", "Executive Team", "Board Decisions", "Banking & Risk", "Development", "Shareholders", "Sale Market", "Executive Inbox"] as const;
@@ -31,7 +31,7 @@ export default function OwnerBusinessOffice({ career, setCareer }: { career: Car
   if (!club || !b || !m) return null;
   const plan = planDraft?.id === id ? planDraft.plan : b.plan;
   const update = (p: Partial<BusinessPlan>) => setPlanDraft({ id, plan: { ...plan, ...p } });
-  const chosen = executiveCandidates(id,role).find(e => e.id === candidate);
+  const chosen = clubExecutiveCandidates(career,id,role).find(e => e.id === candidate);
   const interview = b.interview?.role === role && b.interview.candidateId === candidate && b.interview.season === career.season ? b.interview : null;
   const interviewScore = executiveInterviewScore(career,id,role,candidate);
   const run = (next: Career) => setCareer(next);
@@ -55,7 +55,7 @@ export default function OwnerBusinessOffice({ career, setCareer }: { career: Car
       <p>Review executive performance, contracts, wages and bonuses. Appointments require sufficient club cash reserves.</p>
       <div className="owner-brief-list">{EXECUTIVE_ROLES.map(r => { const e=b.executives.find(x => x.role===r); return <article key={r}><div><strong>{r}</strong><small>{e ? e.name+" · "+money(e.wage)+"/wk · Until season "+e.endSeason : "Vacant"}</small></div><span>{e ? e.performance+"/100 performance" : ""}</span>{e && <><button className="button button-secondary" onClick={() => run(renewBusinessExecutive(career,id,r,2))}>Renew 2 years</button><button className="button button-secondary" onClick={() => run(dismissBusinessExecutive(career,id,r))}>Dismiss</button></>}<button className="button button-secondary" onClick={() => { setRole(r); setCandidate(""); }}>Shortlist</button></article>; })}</div>
       <div className="owner-form-grid"><label>Role<select className="field-select" value={role} onChange={e => { setRole(e.target.value as ExecutiveRole); setCandidate(""); }}>{EXECUTIVE_ROLES.map(r => <option key={r}>{r}</option>)}</select></label>
-      <label>Candidate<select className="field-select" value={candidate} onChange={e => setCandidate(e.target.value)}><option value="">Select candidate</option>{executiveCandidates(id,role).map(e => <option key={e.id} value={e.id}>{e.name} · {e.competence} ability · {money(e.wage)}/wk</option>)}</select></label>
+      <label>Candidate<select className="field-select" value={candidate} onChange={e => setCandidate(e.target.value)}><option value="">Select candidate</option>{clubExecutiveCandidates(career,id,role).map(e => <option key={e.id} value={e.id}>{e.name} · {e.competence} ability · {money(e.wage)}/wk</option>)}</select></label>
       <label>Contract years<input className="text-input" type="number" min={1} max={5} value={years} onChange={e => setYears(Number(e.target.value))} /></label></div>
       {chosen && <div className="owner-brief-list">{getExecutiveInterview(career,id,role,candidate)?.map(q => <article key={q.topic}><strong>{q.topic}</strong><span>{Math.round(q.score)}/100 interview assessment</span></article>)}</div>}
       {chosen && <p>Influence {chosen.influence}/100 · Signing cost {money(chosen.wage*4)} plus outgoing settlement.</p>}

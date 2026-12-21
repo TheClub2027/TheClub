@@ -14,14 +14,18 @@ export type OwnerBusiness = { clubs: Record<string, BusinessClub>; inbox: { id: 
 
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 const money = (n: number) => "£" + Math.round(n).toLocaleString("en-GB");
+export function clubExecutiveCandidates(c: Career, id: string, role: ExecutiveRole) {
+  return executiveCandidates(id,role,c.clubs.find(club => club.id === id)?.reputation ?? 45);
+}
 function seed(text: string) { let n = 2166136261; for (const c of text) n = Math.imul(n ^ c.charCodeAt(0), 16777619); return n >>> 0; }
 function owned(c: Career, id: string) { return Boolean(c.ownershipCareer?.ownedClubIds.includes(id) && c.clubs.some(x => x.id === id)); }
-export function executiveCandidates(clubId: string, role: ExecutiveRole): Executive[] {
+export function executiveCandidates(clubId: string, role: ExecutiveRole, reputation = 55): Executive[] {
   const names = ["Alex Mercer","Morgan Ellis","Samir Patel","Jordan Hughes","Casey Bennett","Taylor Brooks","Dylan Foster","Riley Shaw"];
   return names.slice(0, 5).map((name, i) => {
     const n = seed(clubId + role + i);
-    const competence = 53 + n % 39;
-    return { id: role + "-" + i, name: names[(i + n % 3) % names.length], role, competence, influence: 40 + (n >>> 7) % 50, wage: Math.round((competence * 65 + i * 130) / 50) * 50, endSeason: 0, performance: 50, bonus: 0 };
+    const ceiling = Math.min(98, 38 + reputation * .63);
+    const competence = Math.round(ceiling - 3 - (n % 14));
+    return { id: role + "-" + i, name: names[(i + n % 3) % names.length], role, competence, influence: Math.min(98,competence - 9 + (n >>> 7) % 19), wage: Math.round((competence * 65 + i * 130) / 50) * 50, endSeason: 0, performance: 50, bonus: 0 };
   });
 }
 export function getOwnerBusiness(c: Career, id: string): BusinessClub | null {
@@ -31,7 +35,7 @@ export function getOwnerBusiness(c: Career, id: string): BusinessClub | null {
   const club = c.clubs.find(x => x.id === id)!;
   return {
     plan: { horizon: 5, targetMargin: 5, targetWageRatio: 65, targetPosition: club.targetPosition, academyTarget: Math.min(20, club.academyLevel + 2), transferLimit: Math.max(100000, Math.round(club.transferBudget * .2)), reserveMonths: 3, startSeason: c.season },
-    executives: EXECUTIVE_ROLES.map(role => ({ ...executiveCandidates(id, role)[0], endSeason: c.season + 2 })),
+    executives: EXECUTIVE_ROLES.map(role => ({ ...clubExecutiveCandidates(c, id, role)[0], endSeason: c.season + 2 })),
     investors: [{ id: "owner", name: c.ownershipCareer!.ownerName, shares: 100, influence: 100, satisfaction: 65 }, { id: "trust", name: club.city + " Supporters Trust", shares: 0, influence: 0, satisfaction: club.supporterConfidence }, { id: "partners", name: club.city + " Investment Partners", shares: 0, influence: 0, satisfaction: 60 }],
     proposals: [], risks: [], bids: [], insurance: 0, insuredValue: 0, commercialIncome: 0, annualCommitted: 0, transferSpend: 0, spendSeason: c.season,
     reputation: { supporters: club.supporterConfidence, lenders: 65, sponsors: 60, regulators: 70, peers: c.ownershipCareer!.reputation }, reports: []
@@ -74,7 +78,7 @@ export function saveBusinessPlan(c: Career, id: string, p: BusinessPlan): Career
 }
 export function hireBusinessExecutive(c: Career, id: string, role: ExecutiveRole, candidateId: string, years: number): Career {
   if (!EXECUTIVE_ROLES.includes(role) || !Number.isFinite(years) || years < 1 || years > 5) return c;
-  const candidate = executiveCandidates(id,role).find(e => e.id === candidateId);
+  const candidate = clubExecutiveCandidates(c,id,role).find(e => e.id === candidateId);
   const score = executiveInterviewScore(c,id,role,candidateId);
   if (!candidate || score === null || score < 50) return c;
   return mutate(c,id,(b,club,next) => {
@@ -360,7 +364,7 @@ export function repayBusinessCredit(c: Career,id: string,amount: number): Career
 
 export function getExecutiveInterview(c: Career,id: string,role: ExecutiveRole,candidateId: string) {
   if (!owned(c,id)) return null;
-  const candidate = executiveCandidates(id,role).find(x => x.id === candidateId);
+  const candidate = clubExecutiveCandidates(c,id,role).find(x => x.id === candidateId);
   if (!candidate) return null;
   return [
     { topic:"Financial discipline", score:clamp(candidate.competence + (role === "Finance Director" ? 5 : -2),0,100) },
@@ -424,7 +428,7 @@ export function answerExecutiveInterview(c: Career,id: string,role: ExecutiveRol
 export function executiveInterviewScore(c: Career,id: string,role: ExecutiveRole,candidateId: string): number | null {
   const interview = getOwnerBusiness(c,id)?.interview;
   if (!interview || interview.role !== role || interview.candidateId !== candidateId || interview.season !== c.season || interview.answers.length !== EXECUTIVE_QUESTIONS.length) return null;
-  const candidate = executiveCandidates(id,role).find(x => x.id === candidateId);
+  const candidate = clubExecutiveCandidates(c,id,role).find(x => x.id === candidateId);
   return candidate ? clamp(Math.round(candidate.competence * .6 + interview.answers.reduce((n,a) => n + (a === 0 ? 13 : a === 1 ? 5 : 0),0)),0,100) : null;
 }
 export function getBusinessShareholderVote(c: Career,id: string,proposalId: string) {

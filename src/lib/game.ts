@@ -44,6 +44,8 @@ import type { SellerContext } from "./transfer-valuation";
 import { academyLegacyRecord, academyPotential, shouldReleaseDevelopmentPlayer, shouldPromoteDevelopmentPlayer, youthGrowthResponse, youthMentoringResponse } from "./youth-development";
 import { getPlayerNameParts, isLegacyGeneratedPlayerName, isPlayerNameCompatible } from "./player-names";
 import { BASE_CLUB_STAFF_COUNT, createClubPersonnel, getWorldStaffById, searchWorldStaff, staffStartIndexForClub, STAFF_ROLES } from "./world-staff-database";
+import { ownerCandidateFit, ownerSourceReputation } from "./ownership-shortlist";
+import { initialClubAmbition, type ClubAmbition } from "./club-ambition";
 import type { StaffMember, StaffProfessionalQualification, StaffRole } from "./world-staff-database";
 import { ENGLISH_CLUB_SEEDS, ENGLISH_LEAGUES, ENGLISH_REGIONAL_FEEDERS, isKnownRealEnglishClubName, leagueDefinition } from "./league-pyramid";
 import type { LeagueId } from "./league-pyramid";
@@ -453,7 +455,7 @@ function createAIClubTactics(id: string, reputation: number): AIClubTactics {
   const formation = preferredFormations[seed % preferredFormations.length];
   const mentality: AIClubTactics["mentality"] = reputation >= 72 ? "Attacking" : reputation <= 38 ? "Cautious" : "Balanced";
   const tacticalPhasePlan = tacticalPhasePlanForStyle(style);
-  return { formation, mentality, style, pressingIntensity: 55, defensiveLine: 50, passingTempo: 50, attackingWidth: 50, defensiveCompactness: 55, tacticalPhasePlan, winlessRun: 0, adaptationCooldown: 0, adaptations: 0, managerPressure: 18 };
+  return { formation, mentality, style, pressingIntensity: 55, defensiveLine: 50, passingTempo: 50, attackingWidth: 50, defensiveCompactness: 55, tacticalPhasePlan, winlessRun: 0, adaptationCooldown: 0, adaptations: 0, managerPressure: 8 + seed % 39 };
 }
 
 export type Player = {
@@ -1003,6 +1005,7 @@ export type Club = {
   colors: [string, string];
   reputation: number;
   targetPosition: number;
+  ambition?: ClubAmbition;
   /** Private board tolerance; editable only through the paid in-game editor. */
   managerSackingPoint?: number;
   stadium: Stadium;
@@ -3514,6 +3517,15 @@ export function getPreSeasonFriendlyInvitations(career: Career) {
   ].filter((item): item is NonNullable<typeof item> => Boolean(item));
 }
 
+export function getFriendlyFixtureEstimate(career: Career, fixture: Fixture) {
+  const home = career.clubs.find(c => c.id === fixture.homeClubId);
+  const club = career.clubs.find(c => c.id === career.clubId);
+  const atHome = fixture.homeClubId === career.clubId;
+  const income = atHome && club ? estimateMatchdayRevenue(club).total : 0;
+  const costs = !club ? 0 : atHome ? stadiumMatchdayOperatingCosts(club.stadium, true).total : awayTravelOperatingCosts(career, club.id, fixture.homeClubId).total;
+  return { venue: home?.stadium.name ?? "Venue to be confirmed", kickoff: "15:00", income, costs };
+}
+
 export function schedulePreSeasonFriendly(career: Career, opponentClubId: string) {
   const info = getPreSeasonPlanInfo(career);
   const opponent = career.clubs.find((item) => item.id === opponentClubId);
@@ -5242,7 +5254,8 @@ export function createCareer(manager: string, chosenClubId: string, initialiseDa
       country: club.country ?? "England",
       colors: club.colors,
       reputation: club.reputation,
-      targetPosition: Math.max(1, Math.min(league.clubs, Math.round(league.clubs * (club.reputation >= 70 ? 0.28 : club.reputation >= 50 ? 0.5 : 0.57)))),
+      targetPosition: initialClubAmbition(club.short, club.reputation, league.clubs, league.automaticPromotion || league.promotionPlaces).target,
+      ambition: initialClubAmbition(club.short, club.reputation, league.clubs, league.automaticPromotion || league.promotionPlaces).title,
       stadium: {
         name: stadiumName,
         openedYear: generatedGroundOpeningYear(club.short, groundStature),
@@ -5329,11 +5342,13 @@ export function createCareer(manager: string, chosenClubId: string, initialiseDa
   const activeClubIds = new Set(clubs.map((team) => team.id));
   for (const team of clubs) {
     const impact = historicalImpactByClub.get(team.id);
+    if (impact) team.reputation = Math.max(20, Math.min(95, team.reputation + impact.reputationChange));
+    const league = leagueDefinition(team.leagueId);
+    const ambition = initialClubAmbition(team.id, team.reputation, league.clubs, league.automaticPromotion || league.promotionPlaces);
+    team.targetPosition = ambition.target;
+    team.ambition = ambition.title;
     if (!impact) continue;
     const change = impact.reputationChange;
-    team.reputation = Math.max(20, Math.min(95, team.reputation + change));
-    const league = leagueDefinition(team.leagueId);
-    team.targetPosition = Math.max(1, Math.min(league.clubs, Math.round(league.clubs * (team.reputation >= 70 ? 0.28 : team.reputation >= 50 ? 0.5 : 0.57))));
     team.supporterConfidence = Math.max(20, Math.min(95, team.supporterConfidence + Math.round(change * 1.4)));
     const historicEconomyFactor = Math.max(0.9, Math.min(1.1, 1 + change * 0.012));
     team.balance = Math.round(team.balance * historicEconomyFactor);
@@ -5573,6 +5588,17 @@ export function createCareer(manager: string, chosenClubId: string, initialiseDa
         pairs.push({ clubId, playerAId: squad[i].id, playerBId: squad[j].id, sharedMinutes: 3000, lastPlayedSeason: career.season, lastPlayedRound: 0 });
   }
   career.playerPairChemistry = pairs;
+  // A small number of clubs start the career between appointments.
+  for (const team of career.clubs) {
+    if (team.id === chosenClubId || stableSeed(`opening-vacancy:${team.id}`) % 35 !== 0) continue;
+    const outgoing = team.staff?.find(person => person.role === "First-Team Manager");
+    if (outgoing) {
+      team.staff = team.staff!.filter(person => person.id !== outgoing.id);
+      career.staffChanges ??= {};
+      career.staffChanges[outgoing.id] = null;
+      if (team.aiTactics) team.aiTactics.managerPressure = 55 + stableSeed(team.id) % 30;
+    }
+  }
   return career;
 }
 
@@ -7653,6 +7679,7 @@ export function startOwnerManagerInterview(career: Career, clubId: string, manag
   const currentClubId = Object.prototype.hasOwnProperty.call(next.staffChanges ?? {}, manager.id) ? next.staffChanges![manager.id] : manager.clubId;
   if (currentClubId === clubId || (currentClubId && ownership.ownedClubIds.includes(currentClubId))) return career;
   const currentClub = currentClubId ? next.clubs.find((item) => item.id === currentClubId) : null;
+  if (!ownerCandidateFit(club, manager, ownerSourceReputation(next, currentClubId)).eligible) return career;
   const interestScore = ownership.reputation * 0.35
     + (club.reputation - (currentClub?.reputation ?? 0)) * 0.6
     + ((manager.morale ?? 50) - 50) * 0.25
@@ -8236,6 +8263,7 @@ export function appointOwnerStaff(career: Career, clubId: string, role: OwnerSta
   const candidate = getWorldStaffById(candidateId);
   const changes = career.staffChanges ?? {};
   if (!candidate || candidate.role !== role || (Object.prototype.hasOwnProperty.call(changes, candidateId) ? changes[candidateId] : candidate.clubId) !== null) return career;
+  if (!ownerCandidateFit(club, candidate).eligible) return career;
   const outgoing = club.staff?.find(p => p.role === role);
   const settlement = Math.round((outgoing?.wage ?? 0) * 12);
   const signing = Math.max(250, candidate.wage) * 4;
@@ -8261,6 +8289,7 @@ export function appointOwnerDirector(career: Career, clubId: string, role: Owner
   if (!owner?.ownedClubIds.includes(clubId) || !club || !OWNER_BOARD_ROLES.includes(role)) return career;
   const candidate = getWorldStaffById(candidateId);
   if (!candidate || candidate.role !== role || (Object.prototype.hasOwnProperty.call(career.staffChanges ?? {}, candidateId) ? career.staffChanges![candidateId] : candidate.clubId) !== null) return career;
+  if (!ownerCandidateFit(club, candidate).eligible) return career;
   if (!candidate || club.board?.some(p => p.id === candidate.id)) return career;
   const outgoing = club.board?.find(p => p.role === role);
   const weeklyWage = Math.max(candidate.wage, 250);
@@ -8336,6 +8365,8 @@ export function setOwnershipMandate(career: Career, clubId: string, targetPositi
   if (ownership.mandates[clubId] === target) return next;
   ownership.mandates[clubId] = target;
   club.targetPosition = target;
+  const size = leagueDefinition(club.leagueId).clubs;
+  club.ambition = target === 1 ? "Win the League" : target <= 6 ? "Top 6" : target <= 10 ? "Top 10" : target >= size - 3 ? "Avoid Relegation" : "Mid-Table";
   recordOwnershipEvent(next, { id: `${next.id}-owner-mandate-${clubId}-s${next.season}-r${next.round}`, season: next.season, clubId, clubName: club.name, kind: "Mandate", title: `Set a ${target === 1 ? "title" : `top-${target}`} mandate at ${club.name}`, detail: `The ownership group expects the club to finish ${target === 1 ? "first" : `in position ${target} or higher`}. This becomes part of the board's assessment of the manager.`, amount: 0 });
   next.news.unshift({ id: `owner-mandate-${clubId}-s${next.season}-r${next.round}`, date: getCalendarDate(next), headline: `${club.name} ownership sets a new season target`, body: `${ownership.ownerName} expects a finish ${target === 1 ? "at the top of the table" : `in the top ${target}`}. Managerial pressure and board reviews will reflect the higher or lower ambition.`, type: "club", source: "Board statement", reliability: 100, relatedClubIds: [clubId] });
   return next;
@@ -8547,9 +8578,10 @@ export function getClubArchiveProfile(career: Career, clubId: string): Club {
     bio: `${directory.name} represent ${directory.city} and the surrounding ${directory.region} community. Founded in ${foundedYear}, the club compete in ${league.name}, shaped by the football culture of ${directory.country}.`,
     colors: directory.colors,
     reputation: directory.reputation,
-    targetPosition: Math.max(1, Math.ceil(league.clubs * 0.6)),
+    targetPosition: initialClubAmbition(directory.id, directory.reputation, league.clubs, league.automaticPromotion || league.promotionPlaces).target,
+    ambition: initialClubAmbition(directory.id, directory.reputation, league.clubs, league.automaticPromotion || league.promotionPlaces).title,
     badge: directory.badge,
-    staff: personnel.staff,
+    staff: stableSeed(`opening-vacancy:${directory.id}`) % 35 === 0 && !Object.prototype.hasOwnProperty.call(career.staffChanges ?? {}, personnel.staff[7].id) ? personnel.staff.filter(p => p.role !== "First-Team Manager") : personnel.staff,
     board: personnel.board,
     history: [],
     stadium: { ...structuredClone(template.stadium), name: groundName, capacity: directory.capacity,
@@ -21271,6 +21303,17 @@ export function setOppositionInstruction(career: Career, clubId: string, playerI
   return { ...career, oppositionInstructions: normalizeOppositionInstructions({ ...all, [clubId]: entries }), activeTacticalSystemId: null };
 }
 
+export function setPlayerMarketListing(career: Career, playerId: string, status: "Available" | "Transfer listed" | "Loan listed") {
+  if (career.ownershipCareer || career.unemployed || !["Available","Transfer listed","Loan listed"].includes(status)) return career;
+  const player = career.players.find(p => p.id === playerId && p.clubId === career.clubId && !p.retired);
+  if (!player) return career;
+  const next = structuredClone(career);
+  const target = next.players.find(p => p.id === playerId)!;
+  target.transferListed = status === "Transfer listed";
+  target.loanListed = status === "Loan listed";
+  return next;
+}
+
 export function setPlayerRole(career: Career, playerId: string, role: string) {
   const next = structuredClone(career);
   const player = next.players.find((item) => item.id === playerId && item.clubId === next.clubId);
@@ -21451,6 +21494,7 @@ export type ManagerJobVacancy = {
   leagueName: string;
   reputation: number;
   targetPosition: number;
+  ambition?: ClubAmbition;
   boardTrust: number;
   colors: [string, string];
   badge?: ClubBadge;
@@ -21481,10 +21525,12 @@ function getJobMarketPositions(career: Career) {
 }
 
 function jobMarketClubDetails(career: Career, directory: (typeof CLUB_OPTIONS)[number], record?: Club, form = new Map<string,string>(), positions = new Map<string,number>()) {
+  const unassigned = !record && stableSeed(`opening-vacancy:${directory.id}`) % 35 === 0;
   const manager = record?.staff ? record.staff.find(p => p.role === "First-Team Manager")
-    : getWorldStaffById("staff-" + String(staffStartIndexForClub(directory.id) + 7).padStart(5, "0"));
+    : unassigned ? undefined : getWorldStaffById("staff-" + String(staffStartIndexForClub(directory.id) + 7).padStart(5, "0"));
   const games = form.get(directory.id) ?? "";
-  const target = record?.targetPosition ?? Math.max(1, Math.round(leagueDefinition(directory.leagueId).clubs * (directory.reputation >= 70 ? .28 : .55)));
+  const league = leagueDefinition(record?.leagueId ?? directory.leagueId);
+  const target = record?.targetPosition ?? initialClubAmbition(directory.id, directory.reputation, league.clubs, league.automaticPromotion || league.promotionPlaces).target;
   const position = positions.get(directory.id) ?? null;
   const basePressure = record?.aiTactics?.managerPressure ??
     Math.max(4, Math.min(94, 8 + stableSeed(career.id + ":pressure:" + directory.id) % 74 + (games ? (games.match(/L/g)?.length ?? 0) * 3 : 0)));
@@ -21504,10 +21550,11 @@ export function getManagerJobVacancies(career: Career, worldwide = false): Manag
     const league = leagueDefinition(record?.leagueId ?? c.leagueId);
     return { club: { id: c.id, name: record?.name ?? c.name, shortName: c.shortName, city: c.city,
       country: c.country, leagueId: record?.leagueId ?? c.leagueId, leagueName: league.name,
-      reputation: record?.reputation ?? c.reputation, targetPosition: record?.targetPosition ?? Math.max(1, Math.round(league.clubs * .5)),
+      reputation: record?.reputation ?? c.reputation, targetPosition: record?.targetPosition ?? initialClubAmbition(c.id, c.reputation, league.clubs, league.automaticPromotion || league.promotionPlaces).target,
+      ambition: record?.ambition ?? initialClubAmbition(c.id, c.reputation, league.clubs, league.automaticPromotion || league.promotionPlaces).title,
       boardTrust: record?.boardTrust ?? 60, colors: c.colors, badge: c.badge, foundedYear: c.foundedYear },
       priority: detail.pressure + stableSeed(career.id + ":vacancy:" + Math.floor(career.round / 5) + ":" + c.id) % 40,
-      recruiting: detail.managerName === "Position vacant" || detail.pressure >= (detail.estimated ? 48 : 60) || (career.round <= 2 && stableSeed(career.id + ":review:" + career.season + ":" + c.id) % 100 < 12) };
+      recruiting: detail.managerName === "Position vacant" };
   }).filter(c => c.recruiting).sort((a,b) => b.priority-a.priority || a.club.name.localeCompare(b.club.name));
   if (!worldwide) {
     const country = career.clubs.find(c => c.id === career.clubId)?.country;
@@ -21518,7 +21565,7 @@ export function getManagerJobVacancies(career: Career, worldwide = false): Manag
   const leagues = new Set<string>(), countries = new Map<string,number>();
   for (const {club} of candidates) {
     const vacant = saved.get(club.id)?.staff && !saved.get(club.id)!.staff!.some(p => p.role === "First-Team Manager");
-    if (!vacant && (leagues.has(club.leagueId) || (countries.get(club.country) ?? 0) >= 2)) continue;
+    if (!worldwide && !vacant && (leagues.has(club.leagueId) || (countries.get(club.country) ?? 0) >= 2)) continue;
     result.push(club); leagues.add(club.leagueId); countries.set(club.country, (countries.get(club.country) ?? 0) + 1);
     if (!worldwide && result.length >= 18) break;
   }
@@ -21600,7 +21647,7 @@ export function getJobInterviewQuestions(career: Career): JobInterviewQuestion[]
     { prompt: "What should supporters expect from your first season?", options: [{ label: "Commitment and a recognisable plan; targets depend on squad and resources.", score: 10 }, { label: "Compete in every match and keep the club moving forward.", score: 8 }, { label: "Guaranteed promotion, regardless of the squad or finances.", score: 2 }] },
   ];
   const objective = career.clubs.find(c => c.id === target?.id)?.targetPosition ?? Math.max(1, Math.round(leagueDefinition(target?.leagueId).clubs * .5));
-  questions[3].prompt = `The board at ${target?.name ?? "the club"} expects a top-${objective} finish. How would you meet that objective?`;
+  questions[3].prompt = `The board at ${target?.name ?? "the club"} expects ${career.clubs.find(c => c.id === target?.id)?.ambition ?? initialClubAmbition(target?.id ?? "", target?.reputation ?? 50, leagueDefinition(target?.leagueId).clubs, leagueDefinition(target?.leagueId).automaticPromotion).title}. How would you meet that objective?`;
   questions[7].prompt = `At ${target?.name ?? "this club"}, how would you balance recruitment with the available budget?`;
   questions[9].prompt = `What would you tell supporters about your first season at ${target?.name ?? "the club"}?`;
   const dna = career.clubs.find(c => c.id === target?.id)?.dna ?? (target ? createClubDNA(target.id, target.name, target.reputation) : undefined);

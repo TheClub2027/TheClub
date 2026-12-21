@@ -18530,3 +18530,27 @@ body { background: #07111e; }
   padding: 1rem;
   box-shadow: 0 12px 40px #0008;
 }
+
+/* Readable controls and kit library */
+.owner-form-grid select, .owner-manager-card select, .owner-governance select,
+.owner-business-office select, .player-directory-filters select { color: #e8eff5; background-color: #172737; }
+.owner-manager-card button.button-primary, .owner-governance button.button-primary,
+.owner-business-office button.button-primary, .squad-roster-filters button.selected,
+.player-directory-filters button.selected, .selection-slot button[aria-expanded="true"],
+.planning-tabs button.active { color: #101820 !important; }
+.starting-xi-slot { grid-template-columns: 42px minmax(0,1fr) minmax(95px,1fr) minmax(95px,1fr) !important; }
+.starting-xi-slot select, .profile-listing-control select { min-width: 0; color: #e9f0f5; background: #172737; border: 1px solid #42576a; border-radius: 6px; padding: 7px; }
+.profile-listing-control { display: flex; align-items: center; padding: 12px; gap: 12px; }
+.content-area:has(.clubhouse-workspace-tabs[data-workspace="kits"]) .kit-design-ideas {
+  flex: 0 0 auto !important; min-height: 140px !important; overflow: visible !important;
+}
+.content-area:has(.clubhouse-workspace-tabs[data-workspace="kits"]) .kit-design-ideas-heading .eyebrow { display: block !important; font-size: 10px !important; }
+.content-area:has(.clubhouse-workspace-tabs[data-workspace="kits"]) .kit-design-ideas-grid {
+  grid-auto-columns: minmax(90px, 1fr) !important; overflow-x: auto !important; padding: 6px !important;
+}
+.content-area:has(.clubhouse-workspace-tabs[data-workspace="kits"]) .kit-design-idea .kit-shirt-illustration { height: 76px !important; max-height: 76px !important; width: 66px !important; max-width: 66px !important; }
+@media(max-width:700px) {
+ .starting-xi-slot { grid-template-columns: 36px minmax(0,1fr) !important; }
+ .starting-xi-slot select { grid-column: 2; }
+ .header-exit-button { font-size: 11px; padding: 6px !important; }
+}

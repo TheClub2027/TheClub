@@ -1,3 +1,4 @@
+import { getOwnerStaffShortlist } from "./ownership-shortlist";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createOwnershipCareer, loadOwnershipMarketCountry, getOwnershipCountryConflict, startOwnershipDueDiligence, allocateOwnerCapital, appointOwnerStaff, setOwnerWageBudget, repayOwnerLoan, getClubWeeklyPayroll, getOwnerReserve } from "./game";
@@ -34,7 +35,7 @@ test("capital and staff appointments affect only the owned club", () => {
   assert.equal(after.transferBudget, before.transfer + 400000);
   assert.equal(after.balance, before.balance + 1000000 - Math.min(before.debt, 250000));
   after.balance = getOwnerReserve(career, id, 3) + 10000000;
-  const person = searchWorldStaff("", "Head Scout", "Available", 0, 1, career.staffChanges ?? {}).people[0];
+  const person = getOwnerStaffShortlist(career, id, "Head Scout", true)[0];
   assert.ok(person);
   career = appointOwnerStaff(career, id, "Head Scout", person.id);
   assert.equal(career.clubs.find(c => c.id === id)!.staff!.find(p => p.role === "Head Scout")?.id, person.id);
