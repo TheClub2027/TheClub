@@ -34,5 +34,21 @@ export function getSeasonStorylines(career: Career) {
   if ((career.winlessRun ?? 0) >= 3) stories.push({ title: "Run of Results", detail: `${career.winlessRun} matches without a win are shaping the club's outlook.`, source: "Results" });
   const latest = (career.transferHistory ?? []).filter(t => t.toClubId === club.id || t.fromClubId === club.id).slice(0, 3);
   for (const t of latest) stories.push({ title: t.toClubId === club.id ? "New Arrival" : "Player Departure", detail: `${t.playerName} · ${t.fromClubName} to ${t.toClubName}`, source: "Transfer Record" });
+  const played = [...new Map([...(career.matchArchive ?? []), ...career.fixtures, ...(career.domesticCupFixtures ?? []), ...(career.continentalFixtures ?? [])]
+    .filter(f => f.played && f.homeGoals !== null && f.awayGoals !== null && (f.homeClubId === club.id || f.awayClubId === club.id))
+    .map(f => [f.id,f])).values()].sort((a,b) => b.date.localeCompare(a.date)).slice(0,5);
+  if (played.length >= 3) {
+    let wins = 0, draws = 0, losses = 0, goals = 0, conceded = 0;
+    for (const f of played) {
+      const home = f.homeClubId === club.id;
+      const scored = (home ? f.homeGoals : f.awayGoals)!;
+      const against = (home ? f.awayGoals : f.homeGoals)!;
+      goals += scored; conceded += against;
+      if (scored > against) wins++; else if (scored === against) draws++; else losses++;
+    }
+    stories.push({ title:"Recent Form", detail:`${wins} wins, ${draws} draws and ${losses} losses in the last ${played.length} matches. ${goals} scored and ${conceded} conceded.`, source:"Match Records" });
+  }
+  const expiring = career.players.filter(p => p.clubId === club.id && !p.retired && p.age >= 18 && p.contractYears <= 1);
+  if (expiring.length) stories.push({ title:"Contract Planning", detail:`${expiring.length} senior players have one season or less remaining on their contracts.`, source:"Squad Records" });
   return stories;
 }

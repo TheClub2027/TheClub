@@ -1,3 +1,4 @@
+import { reviewBusinessCredit, getOwnerBusiness, reviewOwnerBusiness, reviewBusinessQuarter, getBusinessOwnedPercent } from "./owner-business";
 import { assessJobFit, pressureExplanation } from "./manager-job-market";
 import { competitionDefinition, activateCompetitionRules, type CompetitionRules } from "./competition-rules";
 import { isRegisteredForLeague, registrationContext } from "./season-planning";
@@ -242,6 +243,25 @@ export type TacticalPhasePlan = {
   transition: "Counter-press" | "Counter-attack" | "Regroup" | "Hold shape" | "Release quickly" | "Secure possession";
   offBall: "High press" | "Mid block" | "Low block" | "Press on goal kicks" | "Force play wide" | "Protect the centre";
 };
+/** Kick-off instructions retained with a fixture for later analysis. */
+export type MatchTacticalSnapshot = {
+  style: FootballStyle; formation: string; mentality: string;
+  tacticalPhasePlan?: TacticalPhasePlan; pressingIntensity?: number; defensiveLine?: number;
+  passingTempo?: number; attackingWidth?: number; defensiveCompactness?: number;
+};
+function captureMatchTactics(style: FootballStyle, tactics?: {
+  formation?: string; mentality?: string; tacticalPhasePlan?: TacticalPhasePlan;
+  pressingIntensity?: number; defensiveLine?: number; passingTempo?: number;
+  attackingWidth?: number; defensiveCompactness?: number;
+} | null): MatchTacticalSnapshot {
+  return {
+    style, formation:tactics?.formation ?? "4-2-3-1", mentality:tactics?.mentality ?? "Balanced",
+    tacticalPhasePlan:structuredClone(tactics?.tacticalPhasePlan ?? tacticalPhasePlanForStyle(style)),
+    pressingIntensity:tactics?.pressingIntensity ?? 55, defensiveLine:tactics?.defensiveLine ?? 50,
+    passingTempo:tactics?.passingTempo ?? 50, attackingWidth:tactics?.attackingWidth ?? 50,
+    defensiveCompactness:tactics?.defensiveCompactness ?? 55,
+  };
+}
 export const DEFAULT_TACTICAL_PHASE_PLAN: TacticalPhasePlan = { onBall: "Patient build-up", transition: "Regroup", offBall: "Mid block" };
 export function tacticalPhasePlanForStyle(style: FootballStyle | string | undefined): TacticalPhasePlan {
   const identity = safeFootballStyle(style ?? "Possession");
@@ -1069,7 +1089,7 @@ export function getLocalFootballPathwayEffects(club: Club, season?: number): Loc
   };
 }
 
-export type OwnershipEventKind = "Acquisition" | "Investment" | "Mandate" | "Sale" | "Season review" | "Appointment" | "Dismissal" | "Due diligence" | "Takeover offer" | "League approval" | "Debt drawdown" | "Debt service" | "Loan arrears";
+export type OwnershipEventKind = "Acquisition" | "Investment" | "Mandate" | "Sale" | "Season review" | "Appointment" | "Dismissal" | "Due diligence" | "Takeover offer" | "League approval" | "Debt drawdown" | "Debt service" | "Loan arrears" | "Governance" | "Commercial" | "Dividend" | "Capital project";
 export type OwnershipEvent = { id: string; season: number; clubId: string; clubName: string; kind: OwnershipEventKind; title: string; detail: string; amount: number };
 export type OwnershipTakeoverApproval = { status: "approved" | "rejected"; reviewedSeason: number; decision: string; checks?: OwnershipSuitabilityCheck[] };
 export type OwnershipTakeoverProposal = { diligence?: TakeoverDueDiligence; stakePercent?: number; clubId: string; askingPrice: number; dueDiligenceCost: number; offerAmount: number; loanAmount?: number; loanAnnualInterestRate?: number; loanAnnualPrincipalPayment?: number; loanTermSeasons?: number; status: "review" | "accepted" | "rejected"; decision?: string; approval?: OwnershipTakeoverApproval | null };
@@ -1077,7 +1097,10 @@ export type OwnershipLoan = { id: string; clubId: string; clubName: string; orig
 export type OwnershipManagerInterview = { clubId: string; managerId: string; questionIndex: number; status: "in-progress" | "eligible" | "declined"; interested: boolean; compensation: number; answers?: string[]; assessment?: number };
 export type OwnerManagerTerms = { managerId: string; weeklyWage: number; endSeason: number; targetPosition: number };
 export type MinorityHolding = { clubId: string; percent: number; purchaseCost: number; acquiredSeason: number; lastDividendSeason?: number };
-export type OwnershipCareer = { minorityHoldings?: MinorityHolding[]; ownerName: string; capital: number; reputation: number; ownedClubIds: string[]; mandates: Record<string, number>; history: OwnershipEvent[]; loans?: OwnershipLoan[]; managerTerms?: Record<string, OwnerManagerTerms>; lastReviewedSeason: number; lastAcquisitionSeason?: number; takeoverProposal?: OwnershipTakeoverProposal | null; managerInterview?: OwnershipManagerInterview | null };
+export type OwnerClubPolicy = { priority: "Balanced" | "Sporting development" | "Financial stability" | "Commercial growth"; reserveMonths: number; dividendPercent: number; reviewSeason?: number };
+export type OwnerCapitalProject = { id: string; clubId: string; facility: "academyLevel" | "trainingLevel" | "scoutLevel"; targetLevel: number; cost: number; completionSeason: number; status: "Funded" | "Completed" | "Cancelled" };
+export type OwnerSponsorNegotiation = { offerId: string; annual: number; years: number; status: "Accepted" | "Declined"; season: number };
+export type OwnershipCareer = { business?: import("./owner-business").OwnerBusiness; wageCeilings?: Record<string, number>; sponsorNegotiations?: Record<string, OwnerSponsorNegotiation>; capitalProjects?: OwnerCapitalProject[]; clubPolicies?: Record<string, OwnerClubPolicy>; minorityHoldings?: MinorityHolding[]; ownerName: string; capital: number; reputation: number; ownedClubIds: string[]; mandates: Record<string, number>; history: OwnershipEvent[]; loans?: OwnershipLoan[]; managerTerms?: Record<string, OwnerManagerTerms>; lastReviewedSeason: number; lastAcquisitionSeason?: number; takeoverProposal?: OwnershipTakeoverProposal | null; managerInterview?: OwnershipManagerInterview | null };
 
 export type ManagerJobInterview = { clubId: string; questionIndex: number; answers: number[]; status: "under-review" | "shortlisted" | "not-shortlisted" | "in-progress" | "offered" | "unsuccessful" | "declined" | "appointed"; score?: number; applicationScore?: number; applicationSeason?: number; applicationRound?: number; reviewDate?: string };
 export type JobInterviewQuestion = { prompt: string; options: { label: string; score: number }[] };
@@ -2270,6 +2293,9 @@ export type ActiveManagedMatch = {
   minute: number;
   /** Team due to have the next live possession; kept with saved match state. */
   possessionClubId?: string;
+  /** A goal at a passage boundary leaves the other side to restart on the next step.
+   * Null means play is live. Undefined identifies older saves. */
+  pendingKickoffClubId?: string | null;
   /** Unrounded control minutes for cumulative live possession statistics. */
   possessionMinutes?: { home: number; away: number };
   stoppageMinutes?: number;
@@ -2286,7 +2312,7 @@ export type ActiveManagedMatch = {
   executedSubstitutions: MatchdaySubstitution[];
   aiSubstitutions?: AIManagedMatchSubstitution[];
   startingPlayerIdsByClub?: Record<string, string[]>;
-  startingTacticsByClub?: Record<string, { style: FootballStyle; formation: string; mentality: string }>;
+  startingTacticsByClub?: Record<string, MatchTacticalSnapshot>;
   playerRatings?: Record<string, number>;
   /** Unrounded action-based ratings, retained across live segments. */
   playerRatingRaw?: Record<string, number>;
@@ -2364,8 +2390,8 @@ export type Fixture = {
   homeStartingPlayerIds?: string[];
   awayStartingPlayerIds?: string[];
   /** Pre-match shapes recorded for later opposition analysis. */
-  homeTacticalSnapshot?: { style: FootballStyle; formation: string; mentality: string };
-  awayTacticalSnapshot?: { style: FootballStyle; formation: string; mentality: string };
+  homeTacticalSnapshot?: MatchTacticalSnapshot;
+  awayTacticalSnapshot?: MatchTacticalSnapshot;
 };
 
 export type DomesticCupPlayerStat = {
@@ -2716,6 +2742,7 @@ export type Career = {
   style: string;
   lineup: string[];
   finance: FinanceEntry[];
+  financialBaselines?: Record<string, { season: number; date: string; income: number; expenditure: number; net: number; incomeBreakdown?: Record<string, number>; expenditureBreakdown?: Record<string, number> }>;
   news: NewsItem[];
   /** Recent operational briefings remain available in the manager inbox after newsroom trimming. */
   managerDailyBriefings?: NewsItem[];
@@ -5427,15 +5454,15 @@ export function createCareer(manager: string, chosenClubId: string, initialiseDa
     player.leadership ??= leadershipForPlayer(player.id, player.age, player.personality);
   }
   const selection = createStartingXI(players, club.id, "4-3-3");
+  const playersByClub = groupPlayersByClub(players);
   for (const team of clubs) {
-    const seniorPlayers = players.filter((player) => player.clubId === team.id && player.age >= 16)
+    const seniorPlayers = (playersByClub.get(team.id) ?? []).filter((player) => player.age >= 16 && (!player.squadLevel || player.squadLevel === "First team"))
       .sort((a, b) => (b.leadership ?? 50) + b.age * 0.25 - ((a.leadership ?? 50) + a.age * 0.25) || a.id.localeCompare(b.id));
     team.captainId = seniorPlayers[0]?.id;
     team.viceCaptainId = seniorPlayers.find((player) => player.id !== team.captainId)?.id;
     team.dressingRoomTension = 8 + stableSeed(`${team.id}:dressing-room`) % 9;
     team.trainingCulture ??= defaultTrainingCulture(team.id, team.reputation);
   }
-  const playersByClub = groupPlayersByClub(players);
   const playerRelationships = clubs.flatMap((team) => createClubRelationships(playersByClub.get(team.id) ?? [], team.id));
   const id = createCareerId();
   const managerReputation = 48;
@@ -5634,13 +5661,17 @@ function serveSuspensionForFixture(player: Player, competition: Fixture["competi
 function createStartingXI(players: Player[], clubId: string, formation: string, clubPlayers?: Player[], competition?: Fixture["competition"]) {
   const selectionRating = (player: Player, position: Position) => playerFootballQuality(player) + getPlayerConditionModifier(player.condition ?? 100) + (player.morale - 60) * 0.025 + (getPlayerPositionProficiency(player, position) - 55) * 0.095;
   const available = (clubPlayers ?? players.filter((player) => player.clubId === clubId)).filter((player) => player.age >= 16 && (player.injuryWeeksRemaining ?? 0) === 0 && !isPlayerSuspendedForCompetition(player, competition));
+  const isFirstTeam = (player: Player) => !player.squadLevel || player.squadLevel === "First team";
   const lineup: Player[] = [];
   for (const position of getFormationSlots(formation)) {
     // Fill a formation role with a naturally matching player when one remains.
     // Use another position only when the squad has no eligible specialist left;
     // rating alone must not turn a 4-3-3 into three defenders and four forwards.
     const specialists = available.filter((player) => player.position === position);
-    const candidates = specialists.length ? specialists : available;
+    const seniorSpecialists = specialists.filter(isFirstTeam);
+    // Use a reserve specialist when the first team has no available player in that role.
+    const seniorAvailable = available.filter(isFirstTeam);
+    const candidates = seniorSpecialists.length ? seniorSpecialists : specialists.length ? specialists : seniorAvailable.length ? seniorAvailable : available;
     candidates.sort((first, second) => selectionRating(second, position) - selectionRating(first, position) || first.id.localeCompare(second.id));
     const chosen = candidates[0];
     if (chosen) {
@@ -5706,7 +5737,11 @@ export function getAIManagerStartingXI(career: Career, clubId: string, playersBy
   const selected: Player[] = [];
   const selectedIds = new Set<string>();
   for (const position of formationSlots) {
-    const chosen = rankingsByPosition.get(position)?.find((player) => !selectedIds.has(player.id));
+    const candidates = (rankingsByPosition.get(position) ?? []).filter(player => !selectedIds.has(player.id));
+    const firstTeam = (player: Player) => !player.squadLevel || player.squadLevel === "First team";
+    const chosen = candidates.find(player => player.position === position && firstTeam(player))
+      ?? candidates.find(player => player.position === position)
+      ?? candidates.find(firstTeam) ?? candidates[0];
     if (!chosen) continue;
     selected.push(chosen);
     selectedIds.add(chosen.id);
@@ -7048,7 +7083,7 @@ function addRegularNewsroomUpdates(career: Career, fromDate: string, toDate: str
       ? `After ${userRow.played} of ${league.rounds} rounds, ${club.name} sit ${position}${position === 1 ? "st" : position === 2 ? "nd" : position === 3 ? "rd" : "th"} on ${userRow.points} points. ${leader ? `${leader.club} lead the table${runnerUp ? `, with ${runnerUp.club} close behind` : ""}.` : "The early table remains tightly packed."} Form, squad depth and the next run of fixtures will shape the next report.`
       : `The season is underway in ${league.name}. Clubs across ${club.country} are settling into the campaign, with the next fixtures beginning to define the early table.`;
     const weeklyId = `weekly-desk-s${career.season}-w${week}`;
-    if (!career.news.some((item) => item.id === weeklyId)) career.news.unshift({
+    if (userRow && userRow.played > 0 && !career.news.some((item) => item.id === weeklyId)) career.news.unshift({
       id: weeklyId,
       date: dateLabel(reportDate),
       headline,
@@ -7095,6 +7130,7 @@ function prepareCalendarArrival(career: Career, targetDate: string, fromDate = g
   const previousDate = fromDate < landingDate ? fromDate : addCalendarDays(landingDate, -1);
   const next = cloneCareerForCalendarUpdate(career);
   next.calendarDate = landingDate;
+  if (next.ownershipCareer) { next.ownershipCareer = structuredClone(next.ownershipCareer); reviewBusinessQuarter(next, landingDate); }
   Object.assign(next, reviewManagerApplications(next, landingDate));
   settleManagerEarnings(next, previousDate, landingDate);
   trainCalendarWeeks(next, previousDate, landingDate);
@@ -7249,6 +7285,7 @@ function updateAIManagerAfterResult(career: Career, club: Club, result: "win" | 
   const recovery = Math.max(0, tactics.managerPressure - 18) * (result === "win" ? 0.18 : 0.08);
   tactics.managerPressure = Math.max(0, Math.min(100, tactics.managerPressure + formPressure + contextPressure * 0.35 - recovery));
 
+  if (career.ownershipCareer?.ownedClubIds.includes(club.id)) return;
   if (tactics.managerPressure < privateBoardTolerance(club)) return;
   const outgoing = club.staff?.find((person) => person.role === "First-Team Manager");
   if (!outgoing) return;
@@ -7385,7 +7422,8 @@ export function getClubMarketValue(career: Career, clubId: string) {
   if (!club) return 0;
   const league = leagueDefinition(club.leagueId);
   const homeMatches = Math.max(1, Math.floor(league.rounds / 2));
-  const annualRevenue = leagueEconomy(league.tier).annualBroadcast + club.sponsorAnnual
+  const business = career.ownershipCareer?.business?.clubs[clubId];
+  const annualRevenue = leagueEconomy(league.tier).annualBroadcast + club.sponsorAnnual + (business?.commercialIncome ?? 0) + (business?.namingRights?.annual ?? 0)
     + estimateMatchdayGate(club).gate * homeMatches
     + estimateStadiumCommercialIncome(club.stadium, club.reputation) * homeMatches;
   const revenueMultiple = league.tier === 1 ? 3.4 : league.tier <= 3 ? 2.65 : league.tier <= 6 ? 2.05 : 1.65;
@@ -7404,7 +7442,7 @@ export function getClubAcquisitionPrice(career: Career, clubId: string) {
 export function getOwnershipNetWorth(career: Career) {
   const ownership = career.ownershipCareer;
   if (!ownership) return 0;
-  return ownership.capital + ownership.ownedClubIds.reduce((sum, clubId) => sum + getClubMarketValue(career, clubId), 0)
+  return ownership.capital + ownership.ownedClubIds.reduce((sum, clubId) => sum + Math.round(getClubMarketValue(career, clubId) * getBusinessOwnedPercent(career, clubId) / 100), 0)
     + (ownership.minorityHoldings ?? []).reduce((sum, h) => sum + Math.round(getClubMarketValue(career, h.clubId) * h.percent / 100), 0) - getOwnershipOutstandingDebt(career);
 }
 
@@ -7528,6 +7566,7 @@ export function completeManagerTakeover(career: Career): Career {
   next.managerEarnings!.balance = 0;
   next.managerTakeover = undefined;
   club.ownerWealth = next.ownershipCareer.capital;
+  next.ownershipCareer.business = { clubs: { [club.id]: getOwnerBusiness(next, club.id)! }, inbox: [] };
   recordOwnershipEvent(next, { id: "manager-owner-" + next.id + "-" + next.season, season: next.season, clubId: club.id,
     clubName: club.name, kind: "Acquisition", title: "Acquired " + club.name,
     detail: "Personal savings funded the approved acquisition. Club operating cash remains separate.", amount: -cost });
@@ -7612,7 +7651,7 @@ export function startOwnerManagerInterview(career: Career, clubId: string, manag
   const manager = getWorldStaffById(managerId);
   if (!ownership || !club || !ownership.ownedClubIds.includes(clubId) || !manager || manager.role !== "First-Team Manager") return career;
   const currentClubId = Object.prototype.hasOwnProperty.call(next.staffChanges ?? {}, manager.id) ? next.staffChanges![manager.id] : manager.clubId;
-  if (currentClubId === clubId) return career;
+  if (currentClubId === clubId || (currentClubId && ownership.ownedClubIds.includes(currentClubId))) return career;
   const currentClub = currentClubId ? next.clubs.find((item) => item.id === currentClubId) : null;
   const interestScore = ownership.reputation * 0.35
     + (club.reputation - (currentClub?.reputation ?? 0)) * 0.6
@@ -7694,7 +7733,7 @@ export function appointOwnerManager(career: Career, clubId: string, managerId: s
   const interview = ownership?.managerInterview;
   if (!ownership || !club || !ownership.ownedClubIds.includes(clubId) || !manager || manager.role !== "First-Team Manager" || interview?.clubId !== clubId || interview.managerId !== managerId || interview.status !== "eligible") return career;
   const currentClubId = Object.prototype.hasOwnProperty.call(next.staffChanges ?? {}, manager.id) ? next.staffChanges![manager.id] : manager.clubId;
-  if (currentClubId === clubId) return career;
+  if (currentClubId === clubId || (currentClubId && ownership.ownedClubIds.includes(currentClubId))) return career;
   const outgoing = (club.staff ?? []).find((person) => person.role === "First-Team Manager");
   if (outgoing?.id === manager.id) return career;
   const previousClub = currentClubId ? next.clubs.find((item) => item.id === currentClubId) : null;
@@ -7763,6 +7802,15 @@ export function dismissOwnerManager(career: Career, clubId: string) {
   return next;
 }
 
+export function getOwnershipCountryConflict(career: Career, clubId: string) {
+  const owner = career.ownershipCareer;
+  const target = career.clubs.find(c => c.id === clubId);
+  if (!owner || !target) return null;
+  const country = target.country.trim().toLocaleLowerCase("en-GB");
+  const ids = new Set([...owner.ownedClubIds, ...(owner.minorityHoldings ?? []).map(h => h.clubId)]);
+  return [...ids].map(id => career.clubs.find(c => c.id === id)).find(c => c && c.country.trim().toLocaleLowerCase("en-GB") === country) ?? null;
+}
+
 export function startOwnershipDueDiligence(career: Career, clubId: string, stakePercent = 100) {
   const next = normalizeCareer(career);
   const ownership = next.ownershipCareer;
@@ -7770,7 +7818,7 @@ export function startOwnershipDueDiligence(career: Career, clubId: string, stake
   if (!ownership || !club || ownership.ownedClubIds.includes(clubId) || !getOwnershipTakeoverReadiness(next).ready) return career;
   if (ownership.takeoverProposal && ownership.takeoverProposal.status !== "rejected") return career;
   if (stakePercent !== 100 && !validMinorityPercent(stakePercent)) return career;
-  if (ownership.minorityHoldings?.some(h => h.clubId === clubId)) return career;
+  if (getOwnershipCountryConflict(next, clubId)) return career;
   const askingPrice = stakePercent === 100 ? getClubAcquisitionPrice(next, clubId) : minorityStakePrice(getClubMarketValue(next, clubId), stakePercent);
   const dueDiligenceCost = Math.max(250_000, Math.ceil(askingPrice * 0.004 / 100_000) * 100_000);
   if (ownership.capital < dueDiligenceCost) return career;
@@ -7792,12 +7840,22 @@ export function startOwnershipDueDiligence(career: Career, clubId: string, stake
   return next;
 }
 
+export function withdrawOwnershipTakeover(career: Career): Career {
+  const proposal = career.ownershipCareer?.takeoverProposal;
+  if (!proposal) return career;
+  const next = structuredClone(career);
+  const club = next.clubs.find(c => c.id === proposal.clubId);
+  next.ownershipCareer!.takeoverProposal = null;
+  if (club) recordOwnershipEvent(next, { id: `owner-withdraw-${club.id}-s${next.season}-${next.ownershipCareer!.history.length}`, season: next.season, clubId: club.id, clubName: club.name, kind: "Takeover offer", title: `Withdrew from ${club.name} takeover`, detail: "The proposal was withdrawn. Due diligence costs already paid are not recoverable.", amount: 0 });
+  return next;
+}
+
 export function submitOwnershipTakeoverOffer(career: Career, offerAmount: number, requestedLoanAmount = 0) {
   const next = normalizeCareer(career);
   const ownership = next.ownershipCareer;
   const proposal = ownership?.takeoverProposal;
   const club = proposal && next.clubs.find((item) => item.id === proposal.clubId);
-  if (!ownership || !proposal || proposal.status !== "review" || !club || ownership.ownedClubIds.includes(club.id) || !getOwnershipTakeoverReadiness(next).ready) return career;
+  if (!ownership || !proposal || proposal.status !== "review" || !club || ownership.ownedClubIds.includes(club.id) || !getOwnershipTakeoverReadiness(next).ready || getOwnershipCountryConflict(next, club.id)) return career;
   const offer = Math.ceil(Math.max(0, offerAmount) / 100_000) * 100_000;
   const transactionFee = Math.ceil(offer * 0.025 / 100_000) * 100_000;
   const loanAmount = Math.floor(Math.max(0, requestedLoanAmount) / 100_000) * 100_000;
@@ -7842,9 +7900,7 @@ export function reviewOwnershipTakeover(career: Career) {
   const equityContribution = proposal.offerAmount - loanAmount;
   const debtServiceReserve = loanAmount > 0 ? loanTerms.firstSeasonPayment : 0;
   const fundingRequired = equityContribution + transactionFee + debtServiceReserve;
-  const competingHolding = [...ownership.ownedClubIds, ...(ownership.minorityHoldings ?? []).filter(h => h.percent >= 25 || (proposal.stakePercent ?? 100) >= 25).map(h => h.clubId)]
-    .map((clubId) => next.clubs.find((item) => item.id === clubId))
-    .find((holding) => holding?.leagueId === club.leagueId);
+  const competingHolding = getOwnershipCountryConflict(next, club.id);
   const checks = assessOwnershipSuitability({
     reputation: ownership.reputation,
     arrears: (ownership.loans ?? []).filter(loan => loan.status === "arrears" && loan.outstandingBalance > 0).length,
@@ -7882,12 +7938,12 @@ export function acquireOwnershipClub(career: Career, clubId: string) {
   const loanAmount = Math.max(0, proposal.loanAmount ?? 0);
   const loanTerms = getOwnershipTakeoverLoanTerms(next, proposal);
   const equityContribution = price - loanAmount;
-  const conflict = [...ownership.ownedClubIds, ...(ownership.minorityHoldings ?? []).filter(h => h.percent >= 25 || (proposal.stakePercent ?? 100) >= 25).map(h => h.clubId)].some(id => next.clubs.find(item => item.id === id)?.leagueId === club.leagueId);
+  const conflict = getOwnershipCountryConflict(next, clubId);
   const checks = assessOwnershipSuitability({ reputation: ownership.reputation,
     arrears: (ownership.loans ?? []).filter(loan => loan.status === "arrears" && loan.outstandingBalance > 0).length,
     fundingAvailable: ownership.capital,
     fundingRequired: equityContribution + transactionFee + (loanAmount > 0 ? loanTerms.firstSeasonPayment : 0),
-    competingHolding: conflict ? "another club" : null, loanWithinLimit: loanAmount <= ((proposal.stakePercent ?? 100) < 100 ? 0 : getOwnershipBorrowingLimit(next, price)) });
+    competingHolding: conflict?.name ?? null, loanWithinLimit: loanAmount <= ((proposal.stakePercent ?? 100) < 100 ? 0 : getOwnershipBorrowingLimit(next, price)) });
   if (!checks.every(check => check.passed)) return career;
   ownership.capital -= equityContribution + transactionFee;
   if (loanAmount > 0) {
@@ -7912,6 +7968,8 @@ export function acquireOwnershipClub(career: Career, clubId: string) {
     ownership.minorityHoldings.push({ clubId, percent, purchaseCost: equityContribution + transactionFee, acquiredSeason: next.season });
   } else {
     ownership.ownedClubIds = [...ownership.ownedClubIds, clubId];
+    ownership.business ??= { clubs: {}, inbox: [] };
+    ownership.business.clubs[clubId] = getOwnerBusiness(next, clubId)!;
     ownership.mandates[clubId] = club.targetPosition;
   }
   ownership.lastAcquisitionSeason = next.season;
@@ -7920,6 +7978,62 @@ export function acquireOwnershipClub(career: Career, clubId: string) {
   recordOwnershipEvent(next, { id: `${next.id}-ownership-buy-${clubId}-s${next.season}`, season: next.season, clubId, clubName: club.name, kind: "Acquisition", title: `Acquired ${percent}% of ${club.name}`, detail: `Completed the agreed ${percent}% interest purchase for ${formatGameCurrency(price)}: ${formatGameCurrency(equityContribution)} owner equity, ${formatGameCurrency(loanAmount)} secured financing and ${formatGameCurrency(transactionFee)} transaction costs.`, amount: -(equityContribution + transactionFee) });
   if (loanAmount > 0) recordOwnershipEvent(next, { id: `ownership-loan-${next.id}-${clubId}-s${next.season}`, season: next.season, clubId, clubName: club.name, kind: "Debt drawdown", title: `Secured acquisition financing for ${club.name}`, detail: `${formatGameCurrency(loanAmount)} borrowed at ${(loanTerms.annualInterestRate * 100).toFixed(1)}% over five seasons. First-year debt service is ${formatGameCurrency(loanTerms.firstSeasonPayment)}.`, amount: loanAmount });
   next.news.unshift({ id: `ownership-buy-${clubId}-s${next.season}`, date: getCalendarDate(next), headline: `${ownership.ownerName} acquires ${percent}% of ${club.name}`, body: `Following due diligence, seller negotiations and league approval, the ownership group paid ${formatGameCurrency(equityContribution)} in equity${loanAmount > 0 ? ` and arranged ${formatGameCurrency(loanAmount)} in secured financing` : ""}, plus transaction costs, for a ${percent}% interest.`, type: "club", source: "Ownership wire", reliability: 100, relatedClubIds: [clubId] });
+  return next;
+}
+
+export function repayOwnerLoan(career: Career, loanId: string, amount: number): Career {
+  const owner = career.ownershipCareer;
+  const loan = owner?.loans?.find(l => l.id === loanId && l.outstandingBalance > 0);
+  if (!owner || !loan || !Number.isFinite(amount) || amount <= 0) return career;
+  const payment = Math.min(loan.outstandingBalance, Math.floor(amount));
+  if (payment <= 0 || payment > owner.capital) return career;
+  const next = structuredClone(career);
+  const group = next.ownershipCareer!;
+  const target = group.loans!.find(l => l.id === loanId)!;
+  group.capital -= payment;
+  target.outstandingBalance -= payment;
+  if (target.outstandingBalance === 0) { target.status = "repaid"; target.termSeasonsRemaining = 0; }
+  recordOwnershipEvent(next, { id: loanId + "-early-" + group.history.length, season: next.season, clubId: target.clubId, clubName: target.clubName, kind: "Debt service", title: `Early principal payment · ${target.clubName}`, detail: `${formatGameCurrency(payment)} paid from owner capital. Remaining principal ${formatGameCurrency(target.outstandingBalance)}.`, amount: -payment });
+  return next;
+}
+
+export function setOwnerWageBudget(career: Career, clubId: string, weeklyBudget: number): Career {
+  const club = career.clubs.find(c => c.id === clubId);
+  if (!club || !career.ownershipCareer?.ownedClubIds.includes(clubId) || !Number.isFinite(weeklyBudget) || weeklyBudget < 0) return career;
+  const budget = Math.round(weeklyBudget / 100) * 100;
+  const committed = getClubWeeklyPayroll(career, clubId).total;
+  const affordable = Math.max(0, Math.floor((club.balance - Math.max(0, club.debt * .1)) / 52 / 100) * 100);
+  if (budget < committed || budget > affordable || budget === club.wageBudget) return career;
+  const next = structuredClone(career);
+  const target = next.clubs.find(c => c.id === clubId)!;
+  target.wageBudget = budget;
+  next.ownershipCareer!.wageCeilings ??= {};
+  next.ownershipCareer!.wageCeilings[clubId] = budget;
+  recordOwnershipEvent(next, { id: `owner-wage-budget-${clubId}-${next.ownershipCareer!.history.length}`, season: next.season, clubId, clubName: target.name, kind: "Governance", title: "Wage budget approved", detail: `Weekly wage ceiling set to ${formatGameCurrency(budget)} against ${formatGameCurrency(committed)} committed payroll.`, amount: 0 });
+  return next;
+}
+
+export function allocateOwnerCapital(career: Career, clubId: string, amount: number, debtPercent: number, recruitmentPercent: number): Career {
+  const owner = career.ownershipCareer;
+  const club = career.clubs.find(c => c.id === clubId);
+  if (!owner?.ownedClubIds.includes(clubId) || !club || ![amount, debtPercent, recruitmentPercent].every(Number.isFinite)) return career;
+  const investment = Math.floor(amount / 100000) * 100000;
+  if (investment < 100000 || investment > owner.capital || debtPercent < 0 || recruitmentPercent < 0 || debtPercent + recruitmentPercent > 100) return career;
+  const next = structuredClone(career);
+  const target = next.clubs.find(c => c.id === clubId)!;
+  const debt = Math.min(target.debt, Math.round(investment * debtPercent / 100));
+  const recruitment = Math.round(investment * recruitmentPercent / 100);
+  const cash = investment - debt - recruitment;
+  next.ownershipCareer!.capital -= investment;
+  target.debt -= debt;
+  target.balance += investment - debt;
+  target.transferBudget += recruitment;
+  target.ownerWealth = next.ownershipCareer!.capital;
+  if (clubId === next.clubId) {
+    next.finance.unshift({ date: getCalendarDate(next), label: "Owner capital injection", amount: investment });
+    if (debt) next.finance.unshift({ date: getCalendarDate(next), label: "Owner-funded debt repayment", amount: -debt });
+  }
+  recordOwnershipEvent(next, { id: `owner-capital-${clubId}-s${next.season}-${next.ownershipCareer!.history.length}`, season: next.season, clubId, clubName: target.name, kind: "Investment", title: `Capital allocation · ${target.name}`, detail: `${formatGameCurrency(investment)} invested. Debt repayment ${formatGameCurrency(debt)}, recruitment allocation ${formatGameCurrency(recruitment)}, unrestricted cash ${formatGameCurrency(cash)}.`, amount: -investment });
   return next;
 }
 
@@ -7933,7 +8047,7 @@ export function investOwnerCapital(career: Career, clubId: string, amount: numbe
   const debtRepayment = Math.min(club.debt, Math.round(investment * 0.25));
   club.debt -= debtRepayment;
   club.balance += investment - debtRepayment;
-  club.transferBudget += Math.round(investment * 0.4);
+
   club.ownerWealth = ownership.capital;
   if (clubId === next.clubId) {
     next.finance.unshift({ date: getCalendarDate(next), label: `Owner investment received · ${club.name}`, amount: investment });
@@ -7941,8 +8055,275 @@ export function investOwnerCapital(career: Career, clubId: string, amount: numbe
   }
   club.boardTrust = Math.min(100, club.boardTrust + 2);
   changeSupporterApproval(club, "ownership", 1.2);
-  recordOwnershipEvent(next, { id: `${next.id}-owner-invest-${clubId}-s${next.season}-r${next.round}-${ownership.history.length}`, season: next.season, clubId, clubName: club.name, kind: "Investment", title: `Invested in ${club.name}`, detail: `${formatGameCurrency(investment)} injected; ${formatGameCurrency(debtRepayment)} of debt repaid and the remaining capital strengthened club cash and the transfer allocation.`, amount: -investment });
-  next.news.unshift({ id: `owner-invest-${clubId}-s${next.season}-r${next.round}-${ownership.history.length}`, date: getCalendarDate(next), headline: `${club.name} receive new owner investment`, body: `${ownership.ownerName} injects ${formatGameCurrency(investment)}. ${formatGameCurrency(debtRepayment)} goes towards debt reduction, with the remaining funds supporting cash flow and recruitment.`, type: "club", source: "Ownership statement", reliability: 100, relatedClubIds: [clubId] });
+  recordOwnershipEvent(next, { id: `${next.id}-owner-invest-${clubId}-s${next.season}-r${next.round}-${ownership.history.length}`, season: next.season, clubId, clubName: club.name, kind: "Investment", title: `Invested in ${club.name}`, detail: `${formatGameCurrency(investment)} injected; ${formatGameCurrency(debtRepayment)} of debt repaid and the remaining capital strengthened club cash.`, amount: -investment });
+  next.news.unshift({ id: `owner-invest-${clubId}-s${next.season}-r${next.round}-${ownership.history.length}`, date: getCalendarDate(next), headline: `${club.name} receive new owner investment`, body: `${ownership.ownerName} injects ${formatGameCurrency(investment)}. ${formatGameCurrency(debtRepayment)} goes towards debt reduction, with the remaining funds supporting club cash flow.`, type: "club", source: "Ownership statement", reliability: 100, relatedClubIds: [clubId] });
+  return next;
+}
+
+
+
+
+
+
+
+export function setOwnerRecruitmentAllocation(career: Career, clubId: string, scouting: number): Career {
+  const club = career.clubs.find(c => c.id === clubId);
+  if (!career.ownershipCareer?.ownedClubIds.includes(clubId) || !club || !Number.isFinite(scouting)) return career;
+  const total = club.transferBudget + (club.scoutingBudget ?? 0);
+  const allocation = Math.max(0, Math.min(total, Math.round(scouting)));
+  if (allocation === (club.scoutingBudget ?? 0)) return career;
+  const next = structuredClone(career);
+  const target = next.clubs.find(c => c.id === clubId)!;
+  target.scoutingBudget = allocation;
+  target.transferBudget = total - allocation;
+  recordOwnershipEvent(next, { id: `owner-recruitment-budget-${clubId}-s${next.season}-${next.ownershipCareer!.history.length}`, season: next.season, clubId, clubName: target.name, kind: "Governance", title: "Recruitment allocation updated", detail: `Scouting ${formatGameCurrency(allocation)} and transfers ${formatGameCurrency(total - allocation)}. The total allocation is unchanged.`, amount: 0 });
+  return next;
+}
+
+export function getOwnerLeadershipReview(career: Career, clubId: string) {
+  const club = career.clubs.find(c => c.id === clubId);
+  if (!club || !career.ownershipCareer?.ownedClubIds.includes(clubId)) return null;
+  const row = getTable(career, club.leagueId).find(r => r.clubId === clubId);
+  const table = getTable(career, club.leagueId);
+  const position = table.findIndex(r => r.clubId === clubId) + 1;
+  const target = career.ownershipCareer.mandates[clubId] ?? club.targetPosition;
+  const played = row?.played ?? 0;
+  const pointsPerGame = played ? (row?.points ?? 0) / played : 0;
+  const gap = played ? position - target : 0;
+  const pressure = Math.max(0, Math.min(100, Math.round(25 + (played >= 3 ? gap * 5 + (1.4 - pointsPerGame) * 12 : 0) + Math.max(0, 50 - club.boardTrust) * .6)));
+  const manager = club.staff?.find(p => p.role === "First-Team Manager");
+  return { manager: manager?.name ?? "Vacant", played, position, target, pointsPerGame, pressure,
+    recommendation: !manager ? "Appoint a manager" : played < 3 ? "Allow time to establish form" : pressure >= 65 ? "Review manager performance" : pressure >= 45 ? "Discuss improvement plan" : "Continue monitoring",
+    contractEnd: career.ownershipCareer.managerTerms?.[clubId]?.endSeason ?? null };
+}
+
+export function setOwnerTicketPrice(career: Career, clubId: string, price: number): Career {
+  const club = career.clubs.find(c => c.id === clubId);
+  if (!career.ownershipCareer?.ownedClubIds.includes(clubId) || !club || !Number.isFinite(price)) return career;
+  const value = Math.max(4, Math.min(80, Math.round(price)));
+  const previous = club.ticketPrice ?? getStandardTicketPrice(club.reputation);
+  if (value === previous) return career;
+  const next = structuredClone(career);
+  const target = next.clubs.find(c => c.id === clubId)!;
+  target.ticketPrice = value;
+  const impact = Math.max(-6, Math.min(4, (previous - value) / Math.max(1, getLocalStandardTicketPrice(target)) * 7));
+  changeSupporterApproval(target, "ownership", impact);
+  recordSupporterSnapshot(target, getCalendarDate(next), next.season);
+  refreshSupporterConcerns(next, target, getCalendarDate(next));
+  recordOwnershipEvent(next, { id: `owner-ticket-${clubId}-s${next.season}-${next.ownershipCareer!.history.length}`, season: next.season, clubId, clubName: target.name, kind: "Governance", title: "Matchday ticket price changed", detail: `Ticket price changed from £${previous} to £${value}. Supporter approval changed by ${impact.toFixed(1)} points.`, amount: 0 });
+  return next;
+}
+
+export type OwnerGroundInvestment = "Pitch renewal" | "Floodlight upgrade" | "Seating expansion";
+export function getOwnerGroundInvestment(career: Career, clubId: string, kind: OwnerGroundInvestment) {
+  const club = career.clubs.find(c => c.id === clubId);
+  if (!club) return null;
+  const ground = club.stadium;
+  if (kind === "Pitch renewal") return { cost: Math.round((150000 + ground.capacity * 18) / 1000) * 1000, weeks: 4, upgrades: { pitchQuality: Math.min(100, ground.pitchQuality + 12), pitchCondition: 100 } as Partial<Stadium> };
+  if (kind === "Floodlight upgrade") return { cost: Math.round((250000 + ground.capacity * 22) / 1000) * 1000, weeks: 8, upgrades: { floodlights: Math.min(20, ground.floodlights + 1) } as Partial<Stadium> };
+  if (kind === "Seating expansion") return { cost: Math.round((400000 + ground.capacity * 35) / 1000) * 1000, weeks: 16, upgrades: { capacity: ground.capacity + Math.max(250, Math.round(ground.capacity * .05 / 50) * 50) } as Partial<Stadium> };
+  return null;
+}
+
+export function fundOwnerGroundInvestment(career: Career, clubId: string, kind: OwnerGroundInvestment): Career {
+  const club = career.clubs.find(c => c.id === clubId);
+  const quote = getOwnerGroundInvestment(career, clubId, kind);
+  if (!career.ownershipCareer?.ownedClubIds.includes(clubId) || !club || !quote || club.stadium.project ||
+    club.balance - quote.cost < getOwnerReserve(career, clubId, getOwnerClubPolicy(career, clubId).reserveMonths)) return career;
+  const next = structuredClone(career);
+  const target = next.clubs.find(c => c.id === clubId)!;
+  target.balance -= quote.cost;
+  target.stadium.project = { name: kind, weeksLeft: quote.weeks, cost: quote.cost, upgrades: quote.upgrades };
+  if (clubId === next.clubId) next.finance.unshift({ date: getCalendarDate(next), label: kind, amount: -quote.cost });
+  recordOwnershipEvent(next, { id: `owner-ground-${clubId}-s${next.season}-r${next.round}-${next.ownershipCareer!.history.length}`, season: next.season, clubId, clubName: target.name, kind: "Capital project", title: kind + " funded", detail: `Construction will take approximately ${quote.weeks} weeks.`, amount: -quote.cost });
+  return next;
+}
+
+export function fundOwnerCapitalProject(career: Career, clubId: string, facility: OwnerCapitalProject["facility"]): Career {
+  const owner = career.ownershipCareer;
+  const club = career.clubs.find(c => c.id === clubId);
+  if (!owner?.ownedClubIds.includes(clubId) || !club || !["academyLevel", "trainingLevel", "scoutLevel"].includes(facility)) return career;
+  if (club[facility] >= 20 || owner.capitalProjects?.some(p => p.clubId === clubId && p.facility === facility && p.status === "Funded")) return career;
+  const cost = getClubFacilityUpgradeCost(club[facility], facility);
+  if (club.balance - cost < getOwnerReserve(career, clubId, getOwnerClubPolicy(career, clubId).reserveMonths)) return career;
+  const next = structuredClone(career);
+  const target = next.clubs.find(c => c.id === clubId)!;
+  const group = next.ownershipCareer!;
+  target.balance -= cost;
+  group.capitalProjects ??= [];
+  const project: OwnerCapitalProject = { id: `owner-project-${clubId}-${facility}-s${next.season}-${group.capitalProjects.length}`, clubId, facility, targetLevel: target[facility] + 1, cost, completionSeason: next.season + 1, status: "Funded" };
+  group.capitalProjects.push(project);
+  if (clubId === next.clubId) next.finance.unshift({ date: getCalendarDate(next), label: `Capital project · ${facility}`, amount: -cost });
+  recordOwnershipEvent(next, { id: project.id, season: next.season, clubId, clubName: target.name, kind: "Capital project", title: `Facility project funded · ${target.name}`, detail: `${facility} level ${project.targetLevel} scheduled for season ${project.completionSeason}.`, amount: -cost });
+  return next;
+}
+
+export function cancelOwnerCapitalProject(career: Career, projectId: string): Career {
+  const project = career.ownershipCareer?.capitalProjects?.find(p => p.id === projectId && p.status === "Funded");
+  if (!project || !career.ownershipCareer?.ownedClubIds.includes(project.clubId)) return career;
+  const next = structuredClone(career);
+  const p = next.ownershipCareer!.capitalProjects!.find(item => item.id === projectId)!;
+  const club = next.clubs.find(c => c.id === p.clubId);
+  if (!club) return career;
+  const refund = Math.floor(p.cost * .8);
+  club.balance += refund;
+  p.status = "Cancelled";
+  if (club.id === next.clubId) next.finance.unshift({ date: getCalendarDate(next), label: "Capital project cancellation refund", amount: refund });
+  recordOwnershipEvent(next, { id: p.id + "-cancel", season: next.season, clubId: club.id, clubName: club.name, kind: "Capital project", title: "Facility project cancelled", detail: "80% of committed funds returned to the club.", amount: refund });
+  return next;
+}
+
+function completeOwnerCapitalProjects(career: Career, finishedSeason: number) {
+  const owner = career.ownershipCareer;
+  if (!owner) return;
+  for (const project of owner.capitalProjects ?? []) {
+    if (project.status !== "Funded" || project.completionSeason > finishedSeason + 1 || !owner.ownedClubIds.includes(project.clubId)) continue;
+    const club = career.clubs.find(c => c.id === project.clubId);
+    if (!club) continue;
+    club[project.facility] = Math.max(club[project.facility], project.targetLevel);
+    project.status = "Completed";
+    recordOwnershipEvent(career, { id: project.id + "-complete", season: finishedSeason, clubId: club.id, clubName: club.name, kind: "Capital project", title: "Facility project completed", detail: `${project.facility} reached level ${club[project.facility]}.`, amount: 0 });
+  }
+}
+
+export function getOwnerClubPolicy(career: Career, clubId: string): OwnerClubPolicy {
+  return career.ownershipCareer?.clubPolicies?.[clubId] ?? { priority: "Balanced", reserveMonths: 3, dividendPercent: 0 };
+}
+
+export function setOwnerClubPolicy(career: Career, clubId: string, policy: Omit<OwnerClubPolicy, "reviewSeason">): Career {
+  const ownership = career.ownershipCareer;
+  const club = career.clubs.find(c => c.id === clubId);
+  if (!ownership?.ownedClubIds.includes(clubId) || !club ||
+    !["Balanced", "Sporting development", "Financial stability", "Commercial growth"].includes(policy.priority) ||
+    !Number.isFinite(policy.reserveMonths) || !Number.isFinite(policy.dividendPercent)) return career;
+  const next = structuredClone(career);
+  const owner = next.ownershipCareer!;
+  const previous = getOwnerClubPolicy(next, clubId);
+  const normalized = { priority: policy.priority, reserveMonths: Math.max(1, Math.min(12, Math.round(policy.reserveMonths))), dividendPercent: Math.max(0, Math.min(20, Math.round(policy.dividendPercent / 5) * 5)), reviewSeason: previous.reviewSeason };
+  if (previous.priority === normalized.priority && previous.reserveMonths === normalized.reserveMonths && previous.dividendPercent === normalized.dividendPercent) return career;
+  owner.clubPolicies ??= {};
+  owner.clubPolicies[clubId] = normalized;
+  recordOwnershipEvent(next, { id: `owner-policy-${clubId}-s${next.season}-${owner.history.length}`, season: next.season, clubId, clubName: club.name, kind: "Governance", title: `Ownership policy updated · ${club.name}`, detail: `${normalized.priority} priority; ${normalized.reserveMonths} months of payroll held in reserve; up to ${normalized.dividendPercent}% of annual operating profit available for distribution.`, amount: 0 });
+  return next;
+}
+
+export function getOwnerReserve(career: Career, clubId: string, months: number) {
+  return Math.round(getClubWeeklyPayroll(career, clubId).total * 52 / 12 * months);
+}
+
+function applyOwnerPolicyReview(career: Career, club: Club, season: number) {
+  const owner = career.ownershipCareer;
+  if (!owner) return;
+  const policy = getOwnerClubPolicy(career, club.id);
+  if (policy.reviewSeason === season) return;
+  const review = club.financialSeasonReviews?.find(r => r.season === season);
+  const reserve = getOwnerReserve(career, club.id, policy.reserveMonths);
+  const securedArrears = owner.loans?.some(l => l.clubId === club.id && l.status === "arrears");
+  const dividend = securedArrears || !review || review.outcome === "Breach" || club.debt > club.balance ? 0 : Math.max(0, Math.floor(Math.min(Math.max(0, review?.operatingResult ?? 0) * policy.dividendPercent / 100, Math.max(0, club.balance - reserve)) / 1000) * 1000);
+  const ownerDividend = Math.floor(dividend * getBusinessOwnedPercent(career, club.id) / 100);
+  if (dividend > 0) { club.balance -= dividend; owner.capital += ownerDividend; }
+  owner.clubPolicies ??= {};
+  owner.clubPolicies[club.id] = { ...policy, reviewSeason: season };
+  if (policy.dividendPercent > 0) recordOwnershipEvent(career, { id: `owner-dividend-${club.id}-s${season}`, season, clubId: club.id, clubName: club.name, kind: "Dividend", title: `Annual distribution · ${club.name}`, detail: dividend ? `Distribution paid after retaining ${formatGameCurrency(reserve)} in payroll reserves. Owner share ${formatGameCurrency(ownerDividend)}.` : "No distribution: profitability, liquidity or compliance requirements were not met.", amount: ownerDividend });
+}
+
+export const OWNER_STAFF_ROLES = ["Assistant Manager", "First-Team Coach", "Goalkeeping Coach", "Fitness Coach", "Head Physio", "Head Scout", "Academy Director"] as const;
+export type OwnerStaffRole = typeof OWNER_STAFF_ROLES[number];
+
+export function appointOwnerStaff(career: Career, clubId: string, role: OwnerStaffRole, candidateId: string): Career {
+  const club = career.clubs.find(c => c.id === clubId);
+  if (!club || !career.ownershipCareer?.ownedClubIds.includes(clubId) || !OWNER_STAFF_ROLES.includes(role)) return career;
+  const candidate = getWorldStaffById(candidateId);
+  const changes = career.staffChanges ?? {};
+  if (!candidate || candidate.role !== role || (Object.prototype.hasOwnProperty.call(changes, candidateId) ? changes[candidateId] : candidate.clubId) !== null) return career;
+  const outgoing = club.staff?.find(p => p.role === role);
+  const settlement = Math.round((outgoing?.wage ?? 0) * 12);
+  const signing = Math.max(250, candidate.wage) * 4;
+  if (club.balance - settlement - signing < getOwnerReserve(career, clubId, getOwnerClubPolicy(career, clubId).reserveMonths)) return career;
+  const next = structuredClone(career);
+  const target = next.clubs.find(c => c.id === clubId)!;
+  target.balance -= settlement + signing;
+  target.staff = [...(target.staff ?? []).filter(p => p.role !== role), { ...candidate, wage: Math.max(250, candidate.wage), clubId, clubName: target.name }];
+  next.staffChanges ??= {};
+  if (outgoing) next.staffChanges[outgoing.id] = null;
+  next.staffChanges[candidate.id] = clubId;
+  if (clubId === next.clubId) next.finance.unshift({ date: getCalendarDate(next), label: `Staff appointment · ${candidate.name}`, amount: -(settlement + signing) });
+  recordOwnershipEvent(next, { id: `owner-staff-${clubId}-${role}-s${next.season}-${next.ownershipCareer!.history.length}`, season: next.season, clubId, clubName: target.name, kind: "Appointment", title: `${candidate.name} appointed ${role}`, detail: `Weekly wage £${Math.max(250, candidate.wage).toLocaleString("en-GB")}. Settlement and signing costs total ${formatGameCurrency(settlement + signing)}.`, amount: -(settlement + signing) });
+  return next;
+}
+
+export const OWNER_BOARD_ROLES = ["Chairperson", "Sporting Director", "Finance Director", "Supporter Director"] as const;
+export type OwnerBoardRole = typeof OWNER_BOARD_ROLES[number];
+
+export function appointOwnerDirector(career: Career, clubId: string, role: OwnerBoardRole, candidateId: string): Career {
+  const owner = career.ownershipCareer;
+  const club = career.clubs.find(c => c.id === clubId);
+  if (!owner?.ownedClubIds.includes(clubId) || !club || !OWNER_BOARD_ROLES.includes(role)) return career;
+  const candidate = getWorldStaffById(candidateId);
+  if (!candidate || candidate.role !== role || (Object.prototype.hasOwnProperty.call(career.staffChanges ?? {}, candidateId) ? career.staffChanges![candidateId] : candidate.clubId) !== null) return career;
+  if (!candidate || club.board?.some(p => p.id === candidate.id)) return career;
+  const outgoing = club.board?.find(p => p.role === role);
+  const weeklyWage = Math.max(candidate.wage, 250);
+  const settlement = outgoing ? Math.round(outgoing.wage * 12) : 0;
+  const signingCost = weeklyWage * 4;
+  if (club.balance < settlement + signingCost || club.balance - settlement - signingCost < getOwnerReserve(career, clubId, getOwnerClubPolicy(career, clubId).reserveMonths)) return career;
+  const next = structuredClone(career);
+  const target = next.clubs.find(c => c.id === clubId)!;
+  target.balance -= settlement + signingCost;
+  target.board = [...(target.board ?? []).filter(p => p.role !== role), { ...candidate, wage: weeklyWage, clubId, clubName: target.name }];
+  next.staffChanges ??= {};
+  if (outgoing) next.staffChanges[outgoing.id] = null;
+  next.staffChanges[candidate.id] = clubId;
+  if (clubId === next.clubId) next.finance.unshift({ date: getCalendarDate(next), label: `Board appointment · ${candidate.name}`, amount: -(settlement + signingCost) });
+  recordOwnershipEvent(next, { id: `owner-director-${clubId}-${role}-s${next.season}-${owner.history.length}`, season: next.season, clubId, clubName: target.name, kind: "Governance", title: `${candidate.name} appointed ${role}`, detail: `${target.name} agreed £${weeklyWage.toLocaleString("en-GB")} per week. Settlement and signing costs total ${formatGameCurrency(settlement + signingCost)}.`, amount: -(settlement + signingCost) });
+  return next;
+}
+
+export function getOwnerSponsorOffers(career: Career, clubId: string): SponsorOffer[] {
+  const club = career.clubs.find(c => c.id === clubId);
+  if (!club || !career.ownershipCareer?.ownedClubIds.includes(clubId)) return [];
+  const occupied = new Set((club.sponsorContracts ?? []).filter(c => c.yearsRemaining > 0).map(c => c.slot));
+  const companies = ["Harbour Finance", "Meridian Energy", "Summit Mobility", "Northline Technology", "Foundry Foods"];
+  return (["shirt", "stadium", "boards", "training", "academy"] as SponsorSlot[]).filter(slot => !occupied.has(slot)).map((slot, index) => {
+    const annual = Math.round(club.reputation * ({ shirt: 18000, stadium: 14500, boards: 8500, training: 6500, academy: 6500 }[slot]) * (1 + Math.min(0.15, (club.board?.find(p => p.role === "Finance Director")?.ability ?? 50) / 1000)) / 1000) * 1000;
+    return { id: `owner-sponsor-${clubId}-${slot}-s${career.season}`, company: companies[(index + career.season + clubId.length) % companies.length], slot, annual, years: 2 + index % 3, signingBonus: Math.round(annual * .15) };
+  });
+}
+
+
+export function negotiateOwnerSponsor(career: Career, clubId: string, offerId: string, annual: number, years: number): Career {
+  const offer = getOwnerSponsorOffers(career, clubId).find(o => o.id === offerId);
+  if (!offer || !Number.isFinite(annual) || !Number.isFinite(years) || annual <= 0 || years < 1 || years > 5) return career;
+  if (career.ownershipCareer?.sponsorNegotiations?.[offerId]?.season === career.season) return career;
+  const next = structuredClone(career);
+  const owner = next.ownershipCareer!;
+  const duration = Math.round(years);
+  const ceiling = offer.annual * (1.08 + (duration - 2) * .025);
+  const accepted = annual <= ceiling && annual >= offer.annual * .75;
+  owner.sponsorNegotiations ??= {};
+  owner.sponsorNegotiations[offerId] = { offerId, annual: Math.round(annual), years: duration, status: accepted ? "Accepted" : "Declined", season: next.season };
+  const club = next.clubs.find(c => c.id === clubId)!;
+  recordOwnershipEvent(next, { id: offerId + "-negotiation", season: next.season, clubId, clubName: club.name, kind: "Commercial", title: `Sponsor negotiation · ${offer.company}`, detail: accepted ? "The sponsor accepted the revised terms. Final approval is required." : "The sponsor declined the proposed terms.", amount: 0 });
+  return next;
+}
+
+export function approveOwnerSponsor(career: Career, clubId: string, offerId: string): Career {
+  const offer = getOwnerSponsorOffers(career, clubId).find(o => o.id === offerId);
+  if (!offer) return career;
+  const negotiation = career.ownershipCareer?.sponsorNegotiations?.[offerId];
+  if (negotiation?.status === "Declined" && negotiation.season === career.season) return career;
+  if (negotiation?.status === "Accepted" && negotiation.season === career.season) {
+    offer.annual = negotiation.annual;
+    offer.years = negotiation.years;
+    offer.signingBonus = Math.round(offer.annual * .15);
+  }
+  const next = structuredClone(career);
+  const club = next.clubs.find(c => c.id === clubId)!;
+  club.sponsorContracts = [...(club.sponsorContracts ?? []).filter(c => c.slot !== offer.slot), { id: offer.id, company: offer.company, slot: offer.slot, annual: offer.annual, yearsRemaining: offer.years, signedSeason: next.season }];
+  if (offer.slot === "shirt") { club.sponsor = offer.company; club.sponsorAnnual = offer.annual; }
+  club.balance += offer.signingBonus;
+  if (clubId === next.clubId) next.finance.unshift({ date: getCalendarDate(next), label: `Sponsorship signing bonus · ${offer.company}`, amount: offer.signingBonus });
+  recordOwnershipEvent(next, { id: offer.id, season: next.season, clubId, clubName: club.name, kind: "Commercial", title: `Sponsorship approved · ${offer.company}`, detail: `${offer.slot} rights for ${offer.years} years at ${formatGameCurrency(offer.annual)} annually.`, amount: offer.signingBonus });
   return next;
 }
 
@@ -7979,8 +8360,8 @@ export function sellOwnershipClub(career: Career, clubId: string) {
   const next = normalizeCareer(career);
   const ownership = next.ownershipCareer;
   const club = next.clubs.find((item) => item.id === clubId);
-  if (!ownership || !club || !ownership.ownedClubIds.includes(clubId)) return next;
-  const proceeds = Math.floor(getClubMarketValue(next, clubId) * 0.9 / 100_000) * 100_000;
+  if (!ownership || !club || !ownership.ownedClubIds.includes(clubId) || ownership.ownedClubIds.length <= 1) return next;
+  const proceeds = Math.floor(getClubMarketValue(next, clubId) * getBusinessOwnedPercent(next, clubId) / 100 * 0.9 / 100_000) * 100_000;
   const securedLoans = (ownership.loans ?? []).filter((loan) => loan.clubId === clubId && loan.outstandingBalance > 0);
   const securedDebt = securedLoans.reduce((sum, loan) => sum + loan.outstandingBalance, 0);
   if (ownership.capital + proceeds < securedDebt) return career;
@@ -8003,6 +8384,11 @@ export function sellOwnershipClub(career: Career, clubId: string) {
   }
   ownership.ownedClubIds = ownership.ownedClubIds.filter((id) => id !== clubId);
   delete ownership.mandates[clubId];
+  if (ownership.clubPolicies) delete ownership.clubPolicies[clubId];
+  if (ownership.wageCeilings) delete ownership.wageCeilings[clubId];
+  if (ownership.business) { delete ownership.business.clubs[clubId]; ownership.business.inbox = ownership.business.inbox.filter(m => m.clubId !== clubId); }
+  for (const project of ownership.capitalProjects ?? []) if (project.clubId === clubId && project.status === "Funded") project.status = "Cancelled";
+  if (ownership.managerTerms) delete ownership.managerTerms[clubId];
   club.ownerWealth = 0;
   recordOwnershipEvent(next, { id: `${next.id}-ownership-sale-${clubId}-s${next.season}-r${next.round}`, season: next.season, clubId, clubName: club.name, kind: "Sale", title: `Sold controlling interest in ${club.name}`, detail: `The stake was sold for ${formatGameCurrency(proceeds)} after transaction costs; ${formatGameCurrency(securedDebt)} of secured debt was settled, leaving ${formatGameCurrency(proceeds - securedDebt)} before any additional owner capital used to clear a shortfall.`, amount: proceeds - securedDebt });
   next.news.unshift({ id: `ownership-sale-${clubId}-s${next.season}-r${next.round}`, date: getCalendarDate(next), headline: `${ownership.ownerName} exits ${club.name}`, body: `The controlling interest was sold for ${formatGameCurrency(proceeds)}. ${formatGameCurrency(securedDebt)} in secured acquisition debt was settled from sale funds before the remaining proceeds entered the portfolio. The club will seek a new ownership group.`, type: "club", source: "Ownership wire", reliability: 100, relatedClubIds: [clubId] });
@@ -8062,6 +8448,7 @@ function reviewOwnershipSeason(career: Career, finishedSeason: number, tables: M
   const ownership = career.ownershipCareer;
   if (!ownership || ownership.lastReviewedSeason >= finishedSeason) return;
   serviceOwnershipLoans(career, finishedSeason);
+  completeOwnerCapitalProjects(career, finishedSeason);
   for (const holding of ownership.minorityHoldings ?? []) {
     if (holding.lastDividendSeason === finishedSeason || holding.acquiredSeason > finishedSeason) continue;
     const club = career.clubs.find(item => item.id === holding.clubId);
@@ -8083,12 +8470,20 @@ function reviewOwnershipSeason(career: Career, finishedSeason: number, tables: M
     const target = ownership.mandates[clubId] ?? club.targetPosition;
     const metTarget = position <= target;
     const balanceEffect = club.balance < 0 ? -2 : club.balance > 0 ? 1 : 0;
-    const reputationChange = (metTarget ? 2 : -3) + balanceEffect;
+    const policy = getOwnerClubPolicy(career, clubId);
+    const financial = club.financialSeasonReviews?.find(r => r.season === finishedSeason);
+    const youthAppearances = career.players.filter(p => p.clubId === clubId && p.age <= 21).reduce((sum, p) => sum + (p.seasonStats?.appearances ?? 0), 0);
+    const priorityMet = policy.priority === "Balanced" ? true : policy.priority === "Financial stability" ? Boolean(financial && financial.operatingResult >= 0 && financial.outcome !== "Breach")
+      : policy.priority === "Sporting development" ? youthAppearances >= 15
+      : (club.sponsorContracts ?? []).some(contract => contract.yearsRemaining > 0);
+    const reputationChange = (metTarget ? 2 : -3) + balanceEffect + (policy.priority === "Balanced" ? 0 : priorityMet ? 1 : -1);
     ownership.reputation = Math.max(0, Math.min(100, ownership.reputation + reputationChange));
     club.boardTrust = Math.max(0, Math.min(100, club.boardTrust + (metTarget ? 3 : -4) + balanceEffect));
+    applyOwnerPolicyReview(career, club, finishedSeason);
     const outcome = metTarget ? "met" : "missed";
     const detail = `${club.name} finished ${position}${position === 1 ? "st" : position === 2 ? "nd" : position === 3 ? "rd" : "th"} against a ${target === 1 ? "title" : `top-${target}`} mandate and ${outcome} the objective. ${club.balance < 0 ? "The club ended the season in debt." : "The club finished the season with positive cash."}`;
-    recordOwnershipEvent(career, { id: `${career.id}-owner-review-${clubId}-s${finishedSeason}`, season: finishedSeason, clubId, clubName: club.name, kind: "Season review", title: `${club.name} ownership review · objective ${outcome}`, detail, amount: 0 });
+    const reviewDetail = detail + (policy.priority === "Balanced" ? "" : ` Priority: ${policy.priority} · ${priorityMet ? "met" : "missed"}.`);
+    recordOwnershipEvent(career, { id: `${career.id}-owner-review-${clubId}-s${finishedSeason}`, season: finishedSeason, clubId, clubName: club.name, kind: "Season review", title: `${club.name} ownership review · objective ${outcome}`, detail: reviewDetail, amount: 0 });
     career.news.unshift({ id: `owner-review-${clubId}-s${finishedSeason}`, date: "Season review", headline: `${club.name} ownership review · objective ${outcome}`, body: detail, type: "club", source: "Ownership office", reliability: 100, relatedClubIds: [clubId] });
   }
   for (const clubId of ownership.ownedClubIds) {
@@ -9975,6 +10370,7 @@ export function advanceCareerDays(career: Career, days = 1) {
   const next = cloneCareerForCalendarUpdate(career);
   const previousDate = getCalendarDate(career);
   next.calendarDate = addCalendarDays(previousDate, count);
+  if (next.ownershipCareer) { next.ownershipCareer = structuredClone(next.ownershipCareer); reviewBusinessQuarter(next, next.calendarDate); }
   Object.assign(next, reviewManagerApplications(next, next.calendarDate));
   settleManagerEarnings(next, previousDate, next.calendarDate);
   trainCalendarWeeks(next, previousDate, next.calendarDate);
@@ -12649,6 +13045,7 @@ export function startManagedMatch(career: Career, plan: MatchdayManagementPlan, 
     seed: matchSeed,
     minute: 0,
     possessionClubId: fixture.homeClubId,
+    pendingKickoffClubId: fixture.homeClubId,
     stoppageMinutes: 2 + stableSeed(`${matchSeed}:${fixture.id}:stoppage`) % 5,
     homeGoals: 0,
     awayGoals: 0,
@@ -12662,8 +13059,7 @@ export function startManagedMatch(career: Career, plan: MatchdayManagementPlan, 
     startingTacticsByClub: Object.fromEntries([fixture.homeClubId, fixture.awayClubId].map(id => {
       const club = getClub(next, id);
       const tactics = id === next.clubId ? next : club.aiTactics;
-      return [id, { style: id === next.clubId ? safeFootballStyle(next.style) : opponentStyle,
-        formation: tactics?.formation ?? "4-2-3-1", mentality: tactics?.mentality ?? "Balanced" }];
+      return [id, captureMatchTactics(id === next.clubId ? safeFootballStyle(next.style) : opponentStyle, tactics)];
     })),
     playerRatings: Object.fromEntries(Object.values(startingXIs).flat().map((player) => [player.id, 6.2])),
   };
@@ -14405,8 +14801,10 @@ function advanceManagedMatchPassage(career: Career, segmentMinutes: number, owne
   };
   const previousLiveAction = state.playSequence?.at(-1);
   const lastGoal = [...state.events].reverse().find((event) => event.type === "goal" && event.minute === from);
-  const kickoffDue = from === 0 || from === 45 || Boolean(lastGoal) || previousLiveAction?.shotOutcome === "goal";
-  const kickoffClubId = from === 0 ? home.id : from === 45 ? away.id
+  const kickoffDue = from === 0 || from === 45 || (state.pendingKickoffClubId !== undefined
+    ? state.pendingKickoffClubId !== null : Boolean(lastGoal) || previousLiveAction?.shotOutcome === "goal");
+  const kickoffClubId = !kickoffDue ? state.possessionClubId : from === 0 ? home.id : from === 45 ? away.id
+    : state.pendingKickoffClubId !== undefined && state.pendingKickoffClubId !== null ? state.pendingKickoffClubId
     : lastGoal ? lastGoal.clubId === home.id ? away.id : home.id
       : previousLiveAction?.shotOutcome === "goal" ? previousLiveAction.clubId === home.id ? away.id : home.id : state.possessionClubId;
   const ballAtStart = kickoffDue ? { x: 50, y: 32 }
@@ -14437,6 +14835,7 @@ function advanceManagedMatchPassage(career: Career, segmentMinutes: number, owne
       events: [], playSequence: [], random: firstPeriod.random,
     }])), events: [], playSequence: [] };
   state.possessionClubId = secondPeriod.nextClubId;
+  state.pendingKickoffClubId = secondPeriod.nextKickoff ? secondPeriod.nextClubId : null;
   const recordedControl = getRecordedPossession([...firstPeriod.playSequence, ...secondPeriod.playSequence], home.id, away.id, duration, firstClub.id);
   const mergeTeamPeriods = (club: Club) => {
     const first = firstPeriod.teams.get(club.id)!;
@@ -14850,7 +15249,7 @@ function weeklyManagementPayrollBreakdown(career: Career, club: Club) {
   const ownerTerms = career.ownershipCareer?.managerTerms?.[club.id];
   const staff = club.staff ?? [];
   const staffWages = staff.filter((person) => person.role !== "First-Team Manager").reduce((sum, person) => sum + person.wage, 0);
-  const boardWages = (club.board ?? []).reduce((sum, person) => sum + person.wage, 0);
+  const boardWages = (club.board ?? []).reduce((sum, person) => sum + person.wage, 0) + (career.ownershipCareer?.business?.clubs[club.id]?.executives ?? []).reduce((sum, person) => sum + person.wage, 0);
   const managerCompensation = contract?.weeklyWage ?? ownerTerms?.weeklyWage ?? staff.filter((person) => person.role === "First-Team Manager").reduce((sum, person) => sum + person.wage, 0);
   return { staffWages, boardWages, managerCompensation, total: staffWages + boardWages + managerCompensation };
 }
@@ -14968,7 +15367,7 @@ export function getClubFinancialForecast(career: Career, clubId = career.clubId,
   const reputationScale = Math.max(0.72, Math.min(1.38, 0.58 + club.reputation / 125));
   const meritShare = (league.clubs - position) / Math.max(1, league.clubs - 1);
   const broadcast = Math.round((economy.annualBroadcast + economy.annualMerit * meritShare) * reputationScale);
-  const sponsorship = (club.sponsorContracts ?? []).filter((contract) => contract.yearsRemaining > 0).reduce((sum, contract) => sum + contract.annual, 0) || club.sponsorAnnual;
+  const sponsorship = club.sponsorContracts ? club.sponsorContracts.filter(contract => contract.yearsRemaining > 0).reduce((sum, contract) => sum + contract.annual, 0) : club.sponsorAnnual;
   const matchdayEstimate = estimateMatchdayRevenue(club);
   const gate = matchdayEstimate.gate * homeMatches;
   const programmes = matchdayEstimate.programmes * homeMatches;
@@ -15026,8 +15425,11 @@ export function getClubFinancialForecast(career: Career, clubId = career.clubId,
     };
     const income = Object.values(incomeBreakdown).reduce((sum, amount) => sum + amount, 0);
     let repayment = 0;
-    for (let match = 0; match < matches && debt > 0; match += 1) {
-      const payment = Math.min(debt, Math.round(debt / 80));
+    const credit = career.ownershipCareer?.business?.clubs[club.id]?.credit;
+    const protectedCredit = credit && credit.maturity > career.season + index ? credit.drawn : 0;
+    for (let match = 0; match < matches && debt > protectedCredit; match += 1) {
+      const ordinaryDebt = Math.max(0, debt - protectedCredit);
+      const payment = Math.min(ordinaryDebt, Math.round(ordinaryDebt / 80));
       repayment += payment;
       debt -= payment;
     }
@@ -15736,10 +16138,8 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
     const awayBaseStyle = awayManagerControls ? safeFootballStyle(next.style) : away.aiTactics?.style ?? away.dna?.tacticalIdentity ?? "Possession";
     const homeStyle = homeManagerControls ? safeFootballStyle(next.style) : selectAIManagerStyle(home, awayBaseStyle, next.season, next.round);
     const awayStyle = awayManagerControls ? safeFootballStyle(next.style) : selectAIManagerStyle(away, homeBaseStyle, next.season, next.round);
-    const snapshot = (club: Club, managed: boolean, style: FootballStyle) => ({
-      style, formation: managed ? next.formation : club.aiTactics?.formation ?? "4-2-3-1",
-      mentality: managed ? next.mentality : club.aiTactics?.mentality ?? "Balanced",
-    });
+    const snapshot = (club: Club, managed: boolean, style: FootballStyle) =>
+      captureMatchTactics(style, managed ? next : club.aiTactics);
     fixture.homeTacticalSnapshot = (liveResult?.fixtureId === fixture.id ? liveResult.startingTacticsByClub?.[home.id] : undefined) ?? snapshot(home, homeManagerControls, homeStyle);
     fixture.awayTacticalSnapshot = (liveResult?.fixtureId === fixture.id ? liveResult.startingTacticsByClub?.[away.id] : undefined) ?? snapshot(away, awayManagerControls, awayStyle);
     const userTalk = fixture.id === userFixture?.id ? appliedPlan?.teamTalk : undefined;
@@ -16038,8 +16438,8 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
   const managementPayroll = getClubWeeklyPayroll(next, userClub.id);
   const { playerWages, loanWages } = managementPayroll;
   const wages = managementPayroll.total;
-  const contractedAnnual = userClub.sponsorContracts!.reduce((sum, contract) => sum + contract.annual, 0);
-  const sponsor = Math.round((contractedAnnual || userClub.sponsorAnnual) / getCurrentLeague(next).rounds);
+  const contractedAnnual = (userClub.sponsorContracts ?? []).reduce((sum, contract) => sum + contract.annual, 0);
+  const sponsor = Math.round((userClub.sponsorContracts ? contractedAnnual : userClub.sponsorAnnual) / getCurrentLeague(next).rounds);
   const commercialIncome = userHome ? estimateStadiumCommercialIncome(userClub.stadium, userClub.reputation) : 0;
   const stadiumCosts = stadiumMatchdayOperatingCosts(userClub.stadium, userHome);
   const accountingYear = Number(getCalendarDate(next).slice(0, 4)) || (2026 + next.season - 1);
@@ -16047,7 +16447,7 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
   const userAwayTravel = userFixture && !userHome
     ? awayTravelOperatingCosts(next, userClub.id, userFixture.homeClubId)
     : { travel: 0, accommodation: 0, total: 0 };
-  const repayment = Math.min(userClub.debt, Math.round(userClub.debt / 80));
+  const repayment = Math.min(Math.max(0, userClub.debt - (next.ownershipCareer?.business?.clubs[userClub.id]?.credit?.drawn ?? 0)), Math.round(Math.max(0, userClub.debt - (next.ownershipCareer?.business?.clubs[userClub.id]?.credit?.drawn ?? 0)) / 80));
   const net = gate + productSales + sponsor + commercialIncome - wages - repayment - stadiumCosts.total - insurance - userAwayTravel.total;
   userClub.debt -= repayment;
   userClub.balance += net;
@@ -16089,15 +16489,17 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
   }
   }
   if (userFixture) runManagedTrainingWeek(next, userFixture.date);
-  if (userClub.stadium.project) {
-    userClub.stadium.project.weeksLeft -= 1;
-    if (userClub.stadium.project.weeksLeft <= 0) {
-      const project = userClub.stadium.project;
+  for (const buildingClub of (next.ownershipCareer ? next.clubs.filter(c => next.ownershipCareer!.ownedClubIds.includes(c.id)) : [userClub])) {
+  if (buildingClub.stadium.project) {
+    buildingClub.stadium.project.weeksLeft -= 1;
+    if (buildingClub.stadium.project.weeksLeft <= 0) {
+      const project = buildingClub.stadium.project;
       const updates = project.upgrades;
-      Object.assign(userClub.stadium, updates);
-      userClub.stadium.project = null;
-      next.news.unshift({ id: `build-${Date.now()}`, date: dateLabel(userFixture?.date ?? worldDate), headline: `${project.name} complete at ${userClub.stadium.name}`, body: "Supporters get their first look around the finished ground.", type: "stadium" });
+      Object.assign(buildingClub.stadium, updates);
+      buildingClub.stadium.project = null;
+      next.news.unshift({ id: `build-${Date.now()}`, date: dateLabel(userFixture?.date ?? worldDate), headline: `${project.name} complete at ${buildingClub.stadium.name}`, body: "Supporters get their first look around the finished ground.", type: "stadium" });
     }
+  }
   }
   if (userFixture && !next.ownershipCareer) {
     const familiarity = next.tacticalFamiliarity ?? 55;
@@ -16159,7 +16561,8 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
   } else if (!userFixture) {
     next.lastReport = null;
   }
-  } else {
+  }
+  {
     const fixturesByClub = new Map<string, Fixture[]>();
     for (const fixture of fixtures) {
       for (const clubId of [fixture.homeClubId, fixture.awayClubId]) {
@@ -16169,6 +16572,7 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
       }
     }
     for (const [clubId, clubFixtures] of fixturesByClub) {
+      if (managedClubId && clubId === managedClubId) continue;
       const club = getClub(next, clubId);
       const homeFixture = clubFixtures.find((fixture) => fixture.homeClubId === clubId);
       const loans = getActivePlayerLoans(next, clubId);
@@ -16179,7 +16583,7 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
         if (!player) return sum;
         return sum + player.wage * (loan.loanClubId === clubId ? loan.wageContributionPercent : 100 - loan.wageContributionPercent) / 100;
       }, 0);
-      const sponsorAnnual = (club.sponsorContracts ?? []).reduce((sum, contract) => sum + contract.annual, 0) || club.sponsorAnnual;
+      const sponsorAnnual = club.sponsorContracts ? club.sponsorContracts.reduce((sum, contract) => sum + contract.annual, 0) : club.sponsorAnnual;
       const sponsorIncome = Math.round(sponsorAnnual / leagueDefinition(club.leagueId).rounds);
       const matchdayRevenue = homeFixture ? estimateMatchdayRevenue(club) : null;
       const gateIncome = matchdayRevenue?.gate ?? 0;
@@ -16190,14 +16594,13 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
       const insurance = Math.round(stadiumAnnualInsurancePremium(club.stadium, accountingYear) / Math.max(1, leagueDefinition(club.leagueId).rounds));
       const awayFixture = clubFixtures.find((fixture) => fixture.awayClubId === clubId);
       const awayTravel = awayFixture ? awayTravelOperatingCosts(next, clubId, awayFixture.homeClubId) : { travel: 0, accommodation: 0, total: 0 };
-      const repayment = Math.min(club.debt, Math.round(club.debt / 80));
+      const repayment = Math.min(Math.max(0, club.debt - (next.ownershipCareer?.business?.clubs[club.id]?.credit?.drawn ?? 0)), Math.round(Math.max(0, club.debt - (next.ownershipCareer?.business?.clubs[club.id]?.credit?.drawn ?? 0)) / 80));
       const net = gateIncome + productSales + sponsorIncome + commercialIncome - playerWages - loanWages - weeklyManagementPayroll(next, club) - repayment - stadiumCosts.total - insurance - awayTravel.total;
       club.debt -= repayment;
       club.balance += net;
       club.transferBudget = Math.max(0, club.transferBudget + Math.round(net * 0.15));
       if (homeFixture) club.stadium.pitchCondition = Math.max(35, (club.stadium.pitchCondition ?? 82) - (club.stadium.underfloorHeating ? 1 : 2) + Math.floor((club.stadium.groundskeepingLevel ?? 1) / 2));
     }
-    next.lastReport = null;
   }
   if (managedClubId) refreshClubBoardAgenda(next);
   for (const player of injuriesAtRoundStart) {
@@ -16513,6 +16916,7 @@ function fundPremierLeagueOwners(career: Career) {
   const weightTotal = PREMIER_LEAGUE_ELITE_WEIGHTS.reduce((sum, weight) => sum + weight, 0);
   const allocations = new Map<string, number>();
   topSix.forEach((club, index) => {
+    if (career.ownershipCareer?.ownedClubIds.includes(club.id)) return;
     const allocation = Math.round(PREMIER_LEAGUE_ELITE_SPEND * PREMIER_LEAGUE_ELITE_WEIGHTS[index] / weightTotal);
     allocations.set(club.id, allocation);
     club.ownerWealth = Math.max(club.ownerWealth ?? 0, [18, 15, 12, 9, 7, 5][index] * 1_000_000_000);
@@ -16522,7 +16926,7 @@ function fundPremierLeagueOwners(career: Career) {
       career.finance.unshift({ date: "01 Jul", label: "The Club Premier Division ownership transfer fund", amount: allocation });
     }
   });
-  for (const club of career.clubs.filter((item) => item.leagueId === "premier" && !allocations.has(item.id))) {
+  for (const club of career.clubs.filter((item) => item.leagueId === "premier" && !allocations.has(item.id) && !career.ownershipCareer?.ownedClubIds.includes(item.id))) {
     const investment = 22_000_000 + Math.round(club.reputation * 240_000);
     club.ownerWealth = Math.max(club.ownerWealth ?? 0, 1_000_000_000);
     club.balance += investment;
@@ -16929,6 +17333,7 @@ function simulateAIWinterTransferWindow(career: Career) {
     for (const row of threatened) {
       const club = career.clubs.find((item) => item.id === row.clubId);
       if (!club || !getRegistrationDecision(career, undefined, club.id).allowed || hasActiveFinancialRegistrationEmbargo(career, club.id)) continue;
+      if (career.ownershipCareer?.ownedClubIds.includes(club.id)) continue;
       const tier = league.tier;
       const rescue = rescueFunds[tier - 1] ?? 250_000;
       club.balance += rescue;
@@ -16967,7 +17372,7 @@ function simulateAITransferWindow(career: Career, clubsWithSummerBusiness = new 
   const positionSlots: Record<Position, number> = { GK: 1, DEF: 4, MID: 4, FWD: 2 };
   const seniorPlayersByClub = new Map<string, Player[]>();
   for (const player of career.players) {
-    if (player.age < 18 || !player.clubId) continue;
+    if (player.age < 18 || !player.clubId || player.squadLevel !== "First team" || player.retired) continue;
     const roster = seniorPlayersByClub.get(player.clubId) ?? [];
     roster.push(player);
     seniorPlayersByClub.set(player.clubId, roster);
@@ -17022,6 +17427,7 @@ function simulateAITransferWindow(career: Career, clubsWithSummerBusiness = new 
     signing.clubHistory ??= [];
     signing.clubHistory.forEach((record) => { if (record.toSeason === null) record.toSeason = career.season - 1; });
     signing.clubId = club.id;
+    signing.squadLevel = "First team";
     signing.contractYears = 2 + Math.floor(random() * 3);
     signing.wage = Math.min(Math.max(signing.wage, Math.round(signing.overall * 30)), Math.max(500, wageRoom));
     signing.morale = Math.min(88, Math.max(signing.morale, 68));
@@ -17055,6 +17461,7 @@ function simulateAITransferWindow(career: Career, clubsWithSummerBusiness = new 
       const playerId = `regen-s${career.season}-${club.id}-${slot + 1}`;
       const player = createPlayer(playerId, club.id, position, base - 1, random, club.country, domesticNationalityShare(club.country, tier, club.reputation));
       player.age = 18 + Math.floor(random() * 13);
+      player.squadLevel = "First team";
       player.contractYears = 2 + Math.floor(random() * 3);
       player.wage = Math.round(player.wage * economy.playerWageMultiplier / 50) * 50;
       const remainingWageRoom = Math.max(600, club.wageBudget * 0.96 - weeklyPlayerWages);
@@ -17264,9 +17671,9 @@ export function beginNextSeason(career: Career): Career {
   const row = table.find((entry) => entry.clubId === next.clubId)!;
   const finalPosition = table.findIndex((entry) => entry.clubId === next.clubId) + 1;
   const finalTables = new Map([...new Set(next.clubs.map((club) => club.leagueId))].map((leagueId) => [leagueId, getTable(next, leagueId)]));
-  const regulatedLeagueId = getClub(next).leagueId;
+  const regulatedLeagueIds = new Set([getClub(next).leagueId, ...(next.ownershipCareer?.ownedClubIds ?? []).map(id => next.clubs.find(club => club.id === id)?.leagueId).filter((id): id is LeagueId => Boolean(id))]);
   const completedFinancialReviews = next.clubs
-    .filter((club) => club.leagueId === regulatedLeagueId)
+    .filter((club) => regulatedLeagueIds.has(club.leagueId))
     .map((club) => ({ club, result: recordSeasonFinancialReview(next, club) }))
     .filter((entry): entry is { club: Club; result: NonNullable<ReturnType<typeof recordSeasonFinancialReview>> } => Boolean(entry.result));
   for (const supporterClub of next.clubs) {
@@ -17276,6 +17683,8 @@ export function beginNextSeason(career: Career): Career {
     recordSupporterSnapshot(supporterClub, getCalendarDate(next), finishedSeason, true);
   }
   reviewOwnershipSeason(next, finishedSeason, finalTables);
+  reviewOwnerBusiness(next, finishedSeason);
+  reviewBusinessCredit(next, finishedSeason);
   if (managedClubId) next.matchArchive = [...(next.matchArchive ?? []), ...next.fixtures.filter((fixture) => fixture.played && (fixture.homeClubId === managedClubId || fixture.awayClubId === managedClubId)), ...(next.domesticCupFixtures ?? []).filter((fixture) => fixture.played && (fixture.homeClubId === managedClubId || fixture.awayClubId === managedClubId)), ...(next.continentalFixtures ?? []).filter((fixture) => fixture.played && (fixture.homeClubId === managedClubId || fixture.awayClubId === managedClubId))];
   if (managedClubId) next.history.unshift({
     season: next.season,
@@ -17885,9 +18294,14 @@ export function beginNextSeason(career: Career): Career {
     const names = userContractDepartures.slice(0, 5).join(", ");
     next.news.unshift({ id: `contracts-expired-${next.season}-${club.id}`, date: "01 Jul", headline: `${userContractDepartures.length} player contract${userContractDepartures.length === 1 ? "" : "s"} expire at ${club.name}`, body: `${names}${userContractDepartures.length > 5 ? ` and ${userContractDepartures.length - 5} others` : ""} leave as free agents after their deals run out. Renewals need to be agreed before the season ends.`, type: "transfer" });
   }
-  for (const contract of club.sponsorContracts ?? []) contract.yearsRemaining -= 1;
-  club.sponsorContracts = (club.sponsorContracts ?? []).filter((contract) => contract.yearsRemaining > 0);
-  const shirtContract = club.sponsorContracts.find((contract) => contract.slot === "shirt");
+  for (const sponsorClub of (next.ownershipCareer ? next.clubs.filter(c => next.ownershipCareer!.ownedClubIds.includes(c.id)) : [club])) {
+    for (const contract of sponsorClub.sponsorContracts ?? []) contract.yearsRemaining -= 1;
+    sponsorClub.sponsorContracts = (sponsorClub.sponsorContracts ?? []).filter(contract => contract.yearsRemaining > 0);
+    const shirt = sponsorClub.sponsorContracts.find(contract => contract.slot === "shirt");
+    sponsorClub.sponsor = shirt?.company ?? "No shirt sponsor";
+    sponsorClub.sponsorAnnual = shirt?.annual ?? 0;
+  }
+  const shirtContract = club.sponsorContracts?.find((contract) => contract.slot === "shirt");
   if (shirtContract) { club.sponsor = shirtContract.company; club.sponsorAnnual = shirtContract.annual; }
   const spendingFactor = club.dna?.spendingPolicy === "Bold ambition" ? 1.14 : club.dna?.spendingPolicy === "Sustainable growth" ? 0.88 : 1;
   for (const leagueId of new Set(next.clubs.map((item) => item.leagueId))) {
@@ -17901,7 +18315,8 @@ export function beginNextSeason(career: Career): Career {
       const distribution = Math.round((economy.annualBroadcast + economy.annualMerit * meritShare) * reputationScale);
       leagueClub.balance += distribution;
       leagueClub.transferBudget += Math.round((distribution * 0.14 + leagueClub.reputation * 18_000) * (isManagedClub(next, leagueClub.id) ? spendingFactor : 1));
-      leagueClub.wageBudget = Math.round(economy.weeklyWageBudget * reputationScale / 10_000) * 10_000;
+      const ownerCeiling = next.ownershipCareer?.ownedClubIds.includes(leagueClub.id) ? next.ownershipCareer.wageCeilings?.[leagueClub.id] : undefined;
+      leagueClub.wageBudget = ownerCeiling ?? Math.round(economy.weeklyWageBudget * reputationScale / 10_000) * 10_000;
       if (isManagedClub(next, leagueClub.id)) {
         next.finance.unshift({ date: "01 Jul", label: `${league.name} broadcast & merit distribution · ${place}${place === 1 ? "st" : place === 2 ? "nd" : place === 3 ? "rd" : "th"}`, amount: distribution });
       }
@@ -18031,7 +18446,8 @@ export function beginNextSeason(career: Career): Career {
   const ownershipNoticeIds = new Set(ownershipNotices.map((item) => item.id));
   const seasonRecordNotices = retirementAndCoachingNotices;
   const seasonRecordNoticeIds = new Set(seasonRecordNotices.map((item) => item.id));
-  next.news = [...seasonRecordNotices, ...ownershipNotices.filter((item) => !seasonRecordNoticeIds.has(item.id)), ...next.news.filter((item) => !ownershipNoticeIds.has(item.id) && !seasonRecordNoticeIds.has(item.id))].slice(0, 28);
+  const pathwayAlerts = next.news.filter((item) => item.id === `pathways-paused-s${next.season}`);
+  next.news = [...pathwayAlerts, ...seasonRecordNotices, ...ownershipNotices.filter((item) => !seasonRecordNoticeIds.has(item.id)), ...next.news.filter((item) => !pathwayAlerts.some((alert) => alert.id === item.id) && !ownershipNoticeIds.has(item.id) && !seasonRecordNoticeIds.has(item.id))].slice(0, 28);
   return normalizeCareer(next);
 }
 
@@ -21280,7 +21696,7 @@ export function declineJobInterviewOffer(career: Career) {
   return next;
 }
 
-function prepareCareerForInternationalAppointment(career: Career, clubId: string) {
+function prepareCareerForInternationalAppointment(career: Career, clubId: string, ownershipMarket = false) {
   const seed = WORLD_CLUB_SEED_BY_SHORT.get(clubId);
   const country = seed?.country;
   if (!country || country === "England" || career.clubs.some((club) => club.id === clubId)) return career;
@@ -21323,10 +21739,29 @@ function prepareCareerForInternationalAppointment(career: Career, clubId: string
 
   // The new manager's national cup follows the country of the appointed club.
   // Scheduling from today avoids inserting cup ties into dates already played.
-  const nationalCup = createDomesticCupSeason(next.season, countryClubs, country, today);
-  next.domesticCup = nationalCup.cup;
-  next.domesticCupFixtures = nationalCup.fixtures;
+  if (!ownershipMarket) {
+    const nationalCup = createDomesticCupSeason(next.season, countryClubs, country, today);
+    next.domesticCup = nationalCup.cup;
+    next.domesticCupFixtures = nationalCup.fixtures;
+  }
   return next;
+}
+
+export function getOwnershipMarketCountries(career: Career) {
+  const loaded = new Set(career.clubs.map(c => c.country));
+  const owned = new Set([...(career.ownershipCareer?.ownedClubIds ?? []), ...(career.ownershipCareer?.minorityHoldings ?? []).map(h => h.clubId)]);
+  const blocked = new Set(career.clubs.filter(c => owned.has(c.id)).map(c => c.country.trim().toLowerCase()));
+  return WORLD_COUNTRIES.filter(c => c.country !== "England").map(c => ({
+    country: c.country, loaded: loaded.has(c.country), blocked: blocked.has(c.country.trim().toLowerCase()),
+    clubId: WORLD_CLUB_SEEDS.find(s => s.country === c.country)?.short ?? null,
+  })).filter(c => c.clubId).sort((a,b) => a.country.localeCompare(b.country));
+}
+
+export function loadOwnershipMarketCountry(career: Career, country: string): Career {
+  if (!career.ownershipCareer || career.activeMatch) return career;
+  const entry = getOwnershipMarketCountries(career).find(c => c.country === country);
+  if (!entry?.clubId || entry.loaded || entry.blocked) return career;
+  return prepareCareerForInternationalAppointment(career, entry.clubId, true);
 }
 
 function completeManagerAppointment(career: Career, clubId: string) {

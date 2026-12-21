@@ -94,7 +94,7 @@ function assertSeasonInvariants(career: Career, season: number, activeLeagueIds:
   assert.ok(career.players.every((player) => !player.retired || player.clubId === null), "retired players leave active squads");
   const seniorCounts = new Map<string, number>();
   for (const player of career.players) {
-    if (player.clubId && player.age >= 18 && !player.retired) seniorCounts.set(player.clubId, (seniorCounts.get(player.clubId) ?? 0) + 1);
+    if (player.clubId && player.squadLevel === "First team" && !player.retired) seniorCounts.set(player.clubId, (seniorCounts.get(player.clubId) ?? 0) + 1);
   }
   for (const club of career.clubs) {
     // The human manager controls recruitment and may deliberately leave vacancies.

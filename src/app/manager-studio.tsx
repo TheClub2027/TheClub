@@ -1,16 +1,17 @@
 "use client";
 import { useMemo, useState } from "react";
+import EvidenceDesk from "./evidence-desk";
 import { getClub, getCalendarDate, getTeamTacticalExecution, getPlayerTrainingOptions, setPlayerTraining, upgradeClubFacility, getClubFacilityUpgradeCost, type Career } from "@/lib/game";
-import { STUDIO_WIDGETS, getChallengeProgress, getStudioBrief, runMatchCalibration, saveStudioWidgets, saveDevelopmentPlan, reviewDevelopmentPlan, saveRecruitmentNote, setSharedOperators, handoffControl, type StudioWidget } from "@/lib/manager-studio";
+import { STUDIO_WIDGETS, getStudioBrief, runMatchCalibration, compareTacticalStyles, saveStudioWidgets, saveDevelopmentPlan, reviewDevelopmentPlan, saveRecruitmentNote, setSharedOperators, handoffControl, type StudioWidget } from "@/lib/manager-studio";
 import { getStaffMeeting, getMatchDebrief, getLoanDesk } from "@/lib/management-desk";
 import { assessDressingRoom } from "@/lib/dressing-room-assessment";
 import { getReviewActions, applyReviewFocus } from "@/lib/season-planning";
 import { projectCareerScenario, getSeasonStorylines } from "@/lib/career-scenarios";
 
-type Destination = "tactics" | "squad" | "scouting" | "transfers" | "training" | "medical" | "season-desk" | "stadium" | "finance" | "newsroom" | "archive" | "analytics" | "management-desk";
-const tabs = ["Dashboard", "Match Lab", "Recruitment", "Development", "Dressing Room", "Season Plan", "Club Operations", "Career & Media", "Shared Control"] as const;
+type Destination = "inbox" | "tactics" | "squad" | "scouting" | "transfers" | "training" | "medical" | "season-desk" | "stadium" | "finance" | "newsroom" | "archive" | "analytics" | "management-desk";
+const tabs = ["Dashboard", "Match Lab", "Recruitment", "Development", "Dressing Room", "Season Plan", "Club Operations", "Career & Media", "Evidence Desk", "Shared Control"] as const;
 const destinationLabels: Record<Destination, string> = {
-  tactics: "Tactics", squad: "Squad", scouting: "Scouting", transfers: "Transfers", training: "Training",
+  inbox: "Inbox", tactics: "Tactics", squad: "Squad", scouting: "Scouting", transfers: "Transfers", training: "Training",
   medical: "Medical", "season-desk": "Season Planner", stadium: "Club Facilities", finance: "Finances",
   newsroom: "Newsroom", archive: "Club Archive", analytics: "Analytics", "management-desk": "Management Desk",
 };
@@ -20,6 +21,7 @@ export default function ManagerStudio({ career, setCareer, onNavigate }: { caree
   const [editing, setEditing] = useState(false);
   const [scenario, setScenario] = useState<"Conservative" | "Expected" | "Optimistic">("Expected");
   const [calibration, setCalibration] = useState<ReturnType<typeof runMatchCalibration> | null>(null);
+  const [styleComparison, setStyleComparison] = useState<ReturnType<typeof compareTacticalStyles> | null>(null);
   const [position, setPosition] = useState("DEF");
   const [note, setNote] = useState("");
   const [playerId, setPlayerId] = useState("");
@@ -33,7 +35,6 @@ export default function ManagerStudio({ career, setCareer, onNavigate }: { caree
   const brief = useMemo(() => getStudioBrief(career, scenario), [career, scenario]);
   const execution = tab === "Match Lab" ? getTeamTacticalExecution(career) : null;
   const widgets = career.managerStudio?.widgets ?? [...STUDIO_WIDGETS];
-  const challenge = getChallengeProgress(career);
   const squad = career.players.filter(p => p.clubId === club.id && !p.retired);
   const player = squad.find(p => p.id === playerId);
   const shared = career.managerStudio?.shared;
@@ -51,7 +52,6 @@ export default function ManagerStudio({ career, setCareer, onNavigate }: { caree
     {tab === "Dashboard" && <>
       <div className="studio-heading"><h2>Club Dashboard</h2><button onClick={() => setEditing(!editing)}>{editing ? "Done" : "Customize Dashboard"}</button></div>
       {editing && <div className="studio-options">{STUDIO_WIDGETS.map(w => <label key={w}><input type="checkbox" checked={widgets.includes(w)} onChange={() => toggle(w)} />{w}</label>)}</div>}
-      {challenge && <article><h3>{challenge.kind} Challenge</h3><p>{challenge.detail}</p>{challenge.progress !== null && <progress max={100} value={challenge.progress} />}</article>}
       {!widgets.length && <p>No dashboard cards selected. Choose Customize Dashboard to add cards.</p>}
       <div className="studio-grid">{widgets.map(w => <article key={w}><span className="studio-kicker">{w}</span>
         {w === "Next Fixture" && <><h3>{brief.next?.opponent ?? "No fixture scheduled"}</h3><p>{brief.next ? `${brief.next.date} · ${brief.next.home ? "Home" : "Away"}` : "Check the season calendar."}</p>{go("season-desk")}</>}
@@ -67,7 +67,9 @@ export default function ManagerStudio({ career, setCareer, onNavigate }: { caree
         {execution?.individuals.map(p => <div className="studio-row" key={p.id}><span>{squad.find(x => x.id === p.id)?.name ?? p.id}</span><progress max={100} value={p.execution} /><strong>{p.execution}</strong></div>)}{go("tactics")}</article>
       <article><h3>Scoreline Calibration</h3><p>Sample 1,000 scorelines against the next opponent using the current team strengths. This check does not advance the season.</p>
         <button disabled={!brief.next} onClick={() => { if (brief.next) setCalibration(runMatchCalibration(career, brief.next.home ? club.id : brief.next.homeClubId, brief.next.home ? brief.next.awayClubId : club.id)); }}>Run Scoreline Check</button>
-        {calibration && <div className="studio-options"><span>Home wins {calibration.home}</span><span>Draws {calibration.draws}</span><span>Away wins {calibration.away}</span><span>Goals per game {calibration.homeGoals.toFixed(2)}–{calibration.awayGoals.toFixed(2)}</span><span>Expected {calibration.expectedHome.toFixed(2)}–{calibration.expectedAway.toFixed(2)}</span></div>}</article>
+        {calibration && <div className="studio-options"><span>Home wins {calibration.home}</span><span>Draws {calibration.draws}</span><span>Away wins {calibration.away}</span><span>Goals per game {calibration.homeGoals.toFixed(2)}–{calibration.awayGoals.toFixed(2)}</span><span>Expected {calibration.expectedHome.toFixed(2)}–{calibration.expectedAway.toFixed(2)}</span></div>}
+        <button disabled={!brief.next} onClick={() => { if (brief.next) setStyleComparison(compareTacticalStyles(career,brief.next.home ? club.id : brief.next.homeClubId,brief.next.home ? brief.next.awayClubId : club.id)); }}>Compare Tactical Styles</button>
+        {styleComparison && <><p>500 paired scoreline samples per style. This estimates results from team strength and tactical adjustments.</p>{styleComparison.map(s => <div className="studio-row" key={s.style}><strong>{s.style}</strong><span>{s.wins} W · {s.draws} D · {s.losses} L</span><span>{s.goalsFor.toFixed(2)}–{s.goalsAgainst.toFixed(2)} goals/game</span></div>)}</>}</article>
     </>}
     {tab === "Recruitment" && <><h2>Recruitment Meeting</h2><div className="studio-grid">{brief.needs.map(n => <article key={n.position}><span className="studio-kicker">{n.position}</span><h3>{n.priority}</h3><p>{n.count} players · {n.expiring} expiring · {n.young} young prospects</p></article>)}</div>
       <article><h3>Record a Recruitment Decision</h3><label>Position<select value={position} onChange={e => setPosition(e.target.value)}>{["GK","DEF","MID","FWD"].map(p => <option key={p}>{p}</option>)}</select></label><label>Meeting Note<input value={note} maxLength={300} onChange={e => setNote(e.target.value)} placeholder="e.g. Prioritise a left-sided defender" /></label>
@@ -86,8 +88,7 @@ export default function ManagerStudio({ career, setCareer, onNavigate }: { caree
         {career.managerStudio.developmentPlans[player.id].reviewed ? <p>Reviewed {career.managerStudio.developmentPlans[player.id].reviewed}</p> : <button onClick={() => { setCareer(reviewDevelopmentPlan(career, player.id)); setNotice("Development review recorded."); }}>Record Review</button>}</>}</>}</article>
       <article><h3>Loan Pathways</h3>{loans.length ? loans.map(({loan, report}) => <p key={loan.id}>{loan.playerName} · {loan.loanClubName} · {report?.recommendation ?? "No report available"}</p>) : <p>No active outgoing loans.</p>}{go("training")} {go("management-desk")}</article></>}
     {tab === "Dressing Room" && <><h2>Dressing Room Indicators</h2><div className="studio-grid">{assessDressingRoom(career).map(m => <article key={m.label}><h3>{m.label} · {m.value}/100</h3><progress max={100} value={m.value} /><p>{m.detail}</p></article>)}</div>{go("management-desk")}</>}
-    {tab === "Season Plan" && <><h2>Season Strategy</h2><article><h3>Fixture Congestion</h3><p>{brief.busy} short turnarounds in the next 12 scheduled matches.</p>{go("season-desk")} {go("tactics")}</article>
-      <article><h3>Career Challenge</h3>{challenge ? <><p>{challenge.kind} · {challenge.detail}</p>{challenge.progress !== null && <progress max={100} value={challenge.progress} />}</> : <p>Optional challenges can be selected when starting a new manager career.</p>}</article></>}
+    {tab === "Season Plan" && <><h2>Season Strategy</h2><article><h3>Fixture Congestion</h3><p>{brief.busy} short turnarounds in the next 12 scheduled matches.</p>{go("season-desk")} {go("tactics")}</article></>}
     {tab === "Club Operations" && <><h2>Investment & Staff</h2><article><h3>Ground Outlook</h3><p>{brief.ground.stadiumName} · {brief.ground.capacity.toLocaleString("en-GB")} seats</p><p>{brief.ground.occupancy === null ? "No recorded home attendance yet." : `Last home occupancy ${Math.round(brief.ground.occupancy * 100)}% on ${brief.ground.date}`}</p>{go("stadium")}</article>
       <article><h3>Facility Investment</h3><p>Upgrade club facilities using the current balance.</p>{(["trainingLevel","academyLevel","scoutLevel"] as const).map(f => <div className="studio-row studio-investment" key={f}><strong>{f === "trainingLevel" ? "Training" : f === "academyLevel" ? "Academy" : "Scouting"}</strong><span>Level {club[f]}/20</span><button type="button" disabled={club[f] >= 20 || club.balance < getClubFacilityUpgradeCost(club[f], f) || !!career.activeMatch} onClick={() => { setCareer(upgradeClubFacility(career, f)); setNotice("Facility investment completed."); }}>Upgrade · {money(getClubFacilityUpgradeCost(club[f], f))}</button></div>)}{go("stadium")}</article>
       <article><h3>Cash Scenarios</h3><label>Scenario<select value={scenario} onChange={e => setScenario(e.target.value as typeof scenario)}>{["Conservative","Expected","Optimistic"].map(s => <option key={s}>{s}</option>)}</select></label><p>Baseline balance after 12 months · {money(brief.forecast.at(-1)?.balance ?? club.balance)}</p>
@@ -102,6 +103,7 @@ export default function ManagerStudio({ career, setCareer, onNavigate }: { caree
       {(career.transferHistory ?? []).filter(t => t.toClubId === club.id || t.fromClubId === club.id).slice(0, 5).map((t,i) => <p key={i}>{t.playerName} · {t.fromClubName} → {t.toClubName}</p>)}
       {go("archive")}</article>
       <article><h3>Media Desk</h3><p>Review current reporting and press responses in the newsroom.</p>{go("newsroom")}</article></>}
+    {tab === "Evidence Desk" && <EvidenceDesk career={career} setCareer={setCareer} onNavigate={onNavigate} />}
     {tab === "Shared Control" && <><h2>Local Pass And Play</h2><article><p>Share this club’s saved career on one device. Everyone uses the same manager identity and decisions.</p>
       {shared ? <><h3>In Control · {shared.operators[shared.active]}</h3><button onClick={() => setCareer(handoffControl(career))}>Pass To Next Operator</button><button onClick={() => setCareer(setSharedOperators(career, []))}>End Shared Control</button>
       {shared.handoffs.slice().reverse().slice(0, 10).map((h, i) => <p key={i}>{h.date} · Passed to {h.to}</p>)}</> : <><label>Operator Names, Separated By Commas<input value={names} onChange={e => setNames(e.target.value)} /></label><button disabled={new Set(names.split(",").map(n => n.trim()).filter(Boolean)).size < 2} onClick={() => setCareer(setSharedOperators(career, names.split(",")))}>Enable Local Control</button></>}</article></>}

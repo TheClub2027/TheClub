@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./ownership-office.css";
 import "./experience.css";
 import "./matchday-polish.css";
 import "./training.css";
@@ -37,6 +38,10 @@ import "./manager-studio.css";
 import "./legal.css";
 import "./help-desk.css";
 import "./new-ground-builder.css";
+import "./broadcast-workspace.css";
+import "./readability-finish.css";
+import "./evidence-desk.css";
+import "./tactics-responsive-review.css";
 
 export const metadata: Metadata = {
   title: "The Club · Football Management",

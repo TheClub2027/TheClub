@@ -26,7 +26,7 @@ export async function POST(request: Request) {
     "line_items[0][price_data][currency]": "gbp",
     "line_items[0][price_data][unit_amount]": String(item.amount),
     "line_items[0][price_data][product_data][name]": item.name,
-    return_url: origin + "/?purchase=success",
+    return_url: origin + "/?purchase=success&product=" + product,
     client_reference_id: userId, "metadata[user_id]": userId, "metadata[product]": product,
     "metadata[legal_version]": LEGAL_VERSION, "metadata[immediate_supply]": "true", "metadata[cancellation_acknowledged]": "true",
     "payment_intent_data[metadata][user_id]": userId, "payment_intent_data[metadata][product]": product,

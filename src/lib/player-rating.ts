@@ -7,6 +7,6 @@ export function playerRatingBase(reputation: number, tier: number) {
   if (tier === 5) return 50 + (reputation - 40) * 0.22;
   // Historic standing should shape income and expectations, not current ability
   // across the entire squad of a fallen giant at this level.
-  if (tier === 6) return 47 + (reputation - 35) * 0.06;
+  if (tier === 6) return 47 + (reputation - 35) * 0.08;
   return 44 + (reputation - 32) * 0.18;
 }

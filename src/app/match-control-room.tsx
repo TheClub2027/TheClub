@@ -157,18 +157,18 @@ export function MatchDeskRail({ homeName, awayName, ratings, table, clubName, us
 }) {
   const [side, setSide] = useState<"home" | "away">("home");
   return <aside className="desk-rail">
-    <section className="desk-card"><span className="desk-kicker"><Star size={14} /> Player performance</span><h3>Live Ratings</h3>
+    <section className="desk-card desk-rail-table"><span className="desk-kicker"><Trophy size={14} /> {isCup ? "League standings" : "Live standings"}</span><h3>League Table</h3>
+      <div className="desk-table"><div className="desk-table-head"><small>Pos</small><span>Club</span><b>GD</b><b>Pts</b></div>
+        {table.slice(0, 10).map((row, index) => <div key={row.clubId} className={row.clubId === userClubId ? "is-user" : ""}>
+          <small>{index + 1}</small><span>{clubName(row.clubId)}</span><b>{row.goalsFor - row.goalsAgainst > 0 ? "+" : ""}{row.goalsFor - row.goalsAgainst}</b><b>{row.points}</b>
+        </div>)}</div><p className="desk-note">{isCup ? "League standings remain unchanged during the cup tie." : "Provisional standings include the current scores."}</p>
+    </section>
+    <section className="desk-card desk-rail-ratings"><span className="desk-kicker"><Star size={14} /> Player performance</span><h3>Live Ratings</h3>
       <div className="desk-side-switch"><button type="button" aria-pressed={side === "home"} onClick={() => setSide("home")}>{homeName}</button>
         <button type="button" aria-pressed={side === "away"} onClick={() => setSide("away")}>{awayName}</button></div>
       <div className="desk-rating-list">{(ratings?.[side] ?? []).map((player) => <div key={player.id}>
         <small>{player.position}</small><span>{player.name}</span><b>{player.rating.toFixed(1)}</b>
       </div>)}</div>
-    </section>
-    <section className="desk-card"><span className="desk-kicker"><Trophy size={14} /> {isCup ? "League standings" : "Live standings"}</span><h3>League Table</h3>
-      <div className="desk-table"><div className="desk-table-head"><small>Pos</small><span>Club</span><b>GD</b><b>Pts</b></div>
-        {table.slice(0, 10).map((row, index) => <div key={row.clubId} className={row.clubId === userClubId ? "is-user" : ""}>
-          <small>{index + 1}</small><span>{clubName(row.clubId)}</span><b>{row.goalsFor - row.goalsAgainst > 0 ? "+" : ""}{row.goalsFor - row.goalsAgainst}</b><b>{row.points}</b>
-        </div>)}</div><p className="desk-note">{isCup ? "League standings remain unchanged during the cup tie." : "Provisional standings include the current scores."}</p>
     </section>
   </aside>;
 }

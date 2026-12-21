@@ -1,4 +1,5 @@
 import test from "node:test";
+import { compareTacticalStyles } from "./manager-studio";
 import assert from "node:assert/strict";
 import { createCareer, getClub, getTeamTacticalExecution } from "./game";
 import { evaluateTacticalExecution, type ExecutionInput } from "./tactical-execution";
@@ -39,6 +40,10 @@ test("scoreline calibration is deterministic and leaves the career untouched", (
   const sample = runMatchCalibration(c, next.homeClubId, next.awayClubId, 1000);
   assert.deepEqual(sample, runMatchCalibration(c, next.homeClubId, next.awayClubId, 1000));
   assert.equal(sample.home + sample.away + sample.draws, 1000);
+  const styles = compareTacticalStyles(c,next.homeClubId,next.awayClubId,100);
+  assert.equal(styles.length,3);
+  assert.ok(styles.every(s => s.wins+s.draws+s.losses === 100));
+  assert.deepEqual(styles,compareTacticalStyles(c,next.homeClubId,next.awayClubId,100));
   assert.ok(Math.abs(sample.homeGoals - sample.expectedHome) < .25);
   assert.equal(getTeamTacticalExecution(c).individuals.length, 11);
   assert.equal(JSON.stringify(c), before);

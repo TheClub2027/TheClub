@@ -1,8 +1,5 @@
 import { HELP_TOPICS, localHelpAnswer } from "@/lib/help-assistant";
-import { billingUser } from "@/lib/billing-server";
-
-// Limit paid model calls per signed-in account within this server instance.
-const usage = new Map<string, { start: number; count: number }>();
+import { billingUser, consumeHelpRequest } from "@/lib/billing-server";
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null) as { question?: unknown; previous?: unknown } | null;
@@ -17,12 +14,10 @@ export async function POST(request: Request) {
   if (!key) return Response.json({ answer: fallback, mode: "guide" });
   const user = await billingUser(request).catch(() => null);
   if (!user) return Response.json({ answer: fallback, mode: "guide" });
-  const now = Date.now();
-  const window = usage.get(user);
-  const counter = window && now - window.start < 60000 ? window : { start: now, count: 0 };
-  if (counter.count >= 10) return Response.json({ error: "Please wait a minute before asking again.", answer: fallback, mode: "guide" }, { status: 429 });
-  if (usage.size > 10000) for (const [id, item] of usage) if (now - item.start >= 60000) usage.delete(id);
-  counter.count++; usage.set(user, counter);
+  // Fall back to the guide if shared usage accounting is unavailable.
+  const allowed = await consumeHelpRequest(user).catch(() => null);
+  if (allowed === null) return Response.json({ answer: fallback, mode: "guide" });
+  if (!allowed) return Response.json({ error: "Please wait a minute before asking again.", answer: fallback, mode: "guide" }, { status: 429 });
   try {
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST", signal: AbortSignal.timeout(12000), headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },

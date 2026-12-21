@@ -3,10 +3,15 @@ import { useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { LEGAL_VERSION } from "@/lib/legal-policy";
 
+export function hasPurchasedAccess(products: string[], product: "editor" | "full") {
+  return products.includes(product);
+}
+
 export function usePurchaseAccess(session: Session | null) {
   const [access, setAccess] = useState<{ enabled: boolean; products: string[] } | null>(null);
   const [error, setError] = useState("");
   const [clientSecret, setClientSecret] = useState("");
+  const [checkoutProduct, setCheckoutProduct] = useState<"editor" | "full">("full");
   useEffect(() => {
     let cancelled = false;
     setAccess(null);
@@ -20,10 +25,14 @@ export function usePurchaseAccess(session: Session | null) {
     void check();
     // Checkout can return before the signed webhook has been delivered.
     let attempts = 0;
-    const timer = session && new URLSearchParams(window.location.search).get("purchase") === "success"
+    const params = new URLSearchParams(window.location.search);
+    const purchasedProduct = params.get("product");
+    const timer = session && params.get("purchase") === "success"
       ? window.setInterval(() => {
           if (++attempts > 15) { window.clearInterval(timer); return; }
-          void check().then(result => { if (result?.products.length) window.clearInterval(timer); });
+          void check().then(result => {
+            if (result && (purchasedProduct === "editor" || purchasedProduct === "full") && hasPurchasedAccess(result.products, purchasedProduct)) window.clearInterval(timer);
+          });
         }, 2000) : undefined;
     return () => { cancelled = true; if (timer !== undefined) window.clearInterval(timer); };
   }, [session]);
@@ -37,10 +46,11 @@ export function usePurchaseAccess(session: Session | null) {
       const result = await response.json() as { client_secret?: string; error?: string };
       if (!response.ok || !result.client_secret) throw new Error(result.error ?? "Checkout unavailable.");
       setClientSecret(result.client_secret);
+      setCheckoutProduct(product);
       setError("");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Checkout unavailable."); }
   };
-  return { access, error, checkout, clientSecret, closeCheckout: () => setClientSecret("") };
+  return { access, error, checkout, clientSecret, checkoutProduct, closeCheckout: () => setClientSecret("") };
 }
 
 type CheckoutForm = {
@@ -54,7 +64,7 @@ type CheckoutSdk = {
 };
 type StripeFactory = (key: string) => { initCheckoutFormSdk: (options: { clientSecret: string; appearance: object }) => CheckoutSdk };
 
-export function EmbeddedCheckout({ clientSecret, onClose }: { clientSecret: string; onClose: () => void }) {
+export function EmbeddedCheckout({ clientSecret, product, onClose }: { clientSecret: string; product: "editor" | "full"; onClose: () => void }) {
   const container = useRef<HTMLDivElement>(null);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -82,7 +92,7 @@ export function EmbeddedCheckout({ clientSecret, onClose }: { clientSecret: stri
           try {
             const confirmation = await result.actions.confirm({ formConfirmEvent: event });
             if (confirmation.type === "error" && !cancelled) setError(confirmation.error?.message ?? "Payment could not be completed.");
-            else if (confirmation.type === "success" && !cancelled) window.location.assign("/?purchase=success");
+            else if (confirmation.type === "success" && !cancelled) window.location.assign("/?purchase=success&product=" + product);
           } catch { if (!cancelled) setError("Payment could not be completed. Please try again."); }
         });
       } catch (cause) { if (!cancelled) setError(cause instanceof Error ? cause.message : "Checkout could not load."); }
@@ -98,7 +108,7 @@ export function EmbeddedCheckout({ clientSecret, onClose }: { clientSecret: stri
       if (!existing) { script.src = "https://js.stripe.com/dahlia/stripe.js"; script.async = true; document.head.appendChild(script); }
     }
     return () => { cancelled = true; script.removeEventListener("load", onLoad); script.removeEventListener("error", onError); form?.destroy(); };
-  }, [clientSecret]);
+  }, [clientSecret, product]);
   return <section className="welcome-card"><h2>Secure Checkout</h2><div ref={container} />
     {error && <p role="alert">{error}</p>}<button className="button button-secondary" onClick={onClose}>Back</button></section>;
 }

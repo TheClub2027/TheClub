@@ -1,6 +1,7 @@
 import "server-only";
 import type { EntitlementChange } from "./billing";
 import { getTraderDetails, legalSalesReady, LEGAL_VERSION } from "./legal-policy";
+import { requiresPurchaseVerification } from "./purchase-policy";
 
 export function billingConfigured() {
   return Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET
@@ -10,7 +11,7 @@ export function billingConfigured() {
 }
 
 export function purchasesRequired() {
-  return process.env.CLUB_REQUIRE_PURCHASES === "1" || billingConfigured();
+  return requiresPurchaseVerification(process.env, billingConfigured());
 }
 
 export function liveBilling() {
@@ -51,6 +52,13 @@ async function serviceRequest(path: string, init: RequestInit = {}) {
   });
   if (!response.ok) throw new Error("Billing storage unavailable");
   return response;
+}
+
+export async function consumeHelpRequest(userId: string): Promise<boolean> {
+  const response = await serviceRequest("rpc/consume_club_help_request", {
+    method: "POST", body: JSON.stringify({ p_user: userId }),
+  });
+  return (await response.json()) === true;
 }
 
 export async function recordPurchase(change: EntitlementChange) {

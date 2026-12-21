@@ -1,4 +1,4 @@
-import { getCalendarDate, getClub, getQuickMatchInputs, getTable, expectedMatchGoalsPer90, simulateGoalsFromMatchPower, type Career } from "./game";
+import { getCalendarDate, getClub, getQuickMatchInputs, getTable, expectedMatchGoalsPer90, simulateGoalsFromMatchPower, type Career, type FootballStyle } from "./game";
 import { getRecruitmentDesk, getGroundOutlook, getDevelopmentDesk } from "./career-development";
 import { getSquadNeeds, getSeasonPlan, forecastCash, type CashScenario } from "./season-planning";
 
@@ -60,6 +60,29 @@ export function runMatchCalibration(c: Career, homeId: string, awayId: string, c
   return { samples, home, away, draws, blanks, homeGoals: homeGoals / samples, awayGoals: awayGoals / samples,
     expectedHome: expectedMatchGoalsPer90(input.homePower, input.awayPower, input.homeAdvantage, input.homeSetPieceXg),
     expectedAway: expectedMatchGoalsPer90(input.awayPower, input.homePower, 0, input.awaySetPieceXg) };
+}
+
+/** Compare the same random seed sequence across styles without changing the career. */
+export function compareTacticalStyles(c: Career, homeId: string, awayId: string, count = 500) {
+  const samples = Math.max(1, Math.min(2000, Math.floor(count)));
+  const baseline = getQuickMatchInputs(c,homeId,awayId);
+  const managedHome = homeId === c.clubId;
+  return (["Possession","High press","Counter attack"] as FootballStyle[]).map(style => {
+    const input = getQuickMatchInputs(c,homeId,awayId,{ styles:{
+      home:managedHome ? style : baseline.homeStyle, away:managedHome ? baseline.awayStyle : style
+    } });
+    let wins = 0, draws = 0, losses = 0, goalsFor = 0, goalsAgainst = 0;
+    for (let i = 0; i < samples; i++) {
+      let state = (0x6d2b79f5 + Math.imul(i, 2654435761)) >>> 0;
+      const random = () => { state = (Math.imul(state,1664525)+1013904223) >>> 0; return state / 4294967296; };
+      const h = simulateGoalsFromMatchPower(input.homePower,input.awayPower,input.homeAdvantage,random,90,input.homeSetPieceXg);
+      const a = simulateGoalsFromMatchPower(input.awayPower,input.homePower,0,random,90,input.awaySetPieceXg);
+      const scored = managedHome ? h : a, conceded = managedHome ? a : h;
+      goalsFor += scored; goalsAgainst += conceded;
+      if (scored > conceded) wins++; else if (scored === conceded) draws++; else losses++;
+    }
+    return { style, samples, wins, draws, losses, goalsFor:goalsFor/samples, goalsAgainst:goalsAgainst/samples };
+  });
 }
 export function saveStudioWidgets(c: Career, widgets: StudioWidget[]): Career {
   return { ...c, managerStudio: { ...c.managerStudio, widgets: [...new Set(widgets.filter(w => STUDIO_WIDGETS.includes(w)))] } };

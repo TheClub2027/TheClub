@@ -4,6 +4,10 @@
   text-transform: capitalize;
 }
 .app-shell .finance-workspace-tabs {
+  position: static !important;
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr));
   align-items: stretch;
@@ -16,6 +20,28 @@
   justify-content: center;
   text-align: center;
   min-height: 44px;
+}
+.app-shell .finance-workspace-tabs button {
+  height: auto !important;
+  min-height: 44px !important;
+  padding: 8px 10px !important;
+  white-space: normal !important;
+  line-height: 1.3 !important;
+}
+.app-shell .finance-workspace {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+  min-width: 0;
+}
+.app-shell .finance-workspace-panel {
+  position: static !important;
+  margin: 0 !important;
+  min-width: 0;
+}
+.app-shell .finance-workspace-panel > .section-heading {
+  position: static !important;
+  margin: 0 0 14px !important;
 }
 .season-desk-tabs {
   display: grid;

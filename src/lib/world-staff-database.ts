@@ -152,7 +152,8 @@ export function staffStartIndexForClub(clubId: string) {
 
 export type StaffSearchRole = StaffRole | "All roles";
 export type StaffSearchStatus = "Available" | "At a club" | "All";
-export function searchWorldStaff(query: string, role: StaffSearchRole, status: StaffSearchStatus, offset: number, limit: number, careerOverrides: Record<string, string | null> = {}, additionalStaff: StaffMember[] = []) {
+export type StaffSort = "name" | "age" | "role" | "clubName" | "ability" | "experience" | "wage" | "coaching" | "tacticalKnowledge" | "scouting" | "manManagement";
+export function searchWorldStaff(query: string, role: StaffSearchRole, status: StaffSearchStatus, offset: number, limit: number, careerOverrides: Record<string, string | null> = {}, additionalStaff: StaffMember[] = [], sort?: StaffSort, descending = false) {
   const term = query.trim().toLowerCase();
   const filtered = [...WORLD_STAFF, ...additionalStaff].filter((person) => {
     const clubId = Object.prototype.hasOwnProperty.call(careerOverrides, person.id) ? careerOverrides[person.id] : person.clubId;
@@ -161,6 +162,13 @@ export function searchWorldStaff(query: string, role: StaffSearchRole, status: S
     if (status === "At a club" && clubId === null) return false;
     if (!term) return true;
     return `${person.name} ${person.role} ${person.nationality} ${person.region} ${person.clubName ?? ""}`.toLowerCase().includes(term);
+  });
+  if (sort) filtered.sort((a, b) => {
+    const attribute = (person: StaffMember) => sort === "coaching" || sort === "tacticalKnowledge" || sort === "scouting" || sort === "manManagement";
+    const value = (person: StaffMember) => attribute(person) ? person.attributes?.[sort as keyof StaffAttributes] ?? person.ability : person[sort as Exclude<StaffSort, keyof StaffAttributes>];
+    const first = value(a) ?? "", second = value(b) ?? "";
+    const comparison = typeof first === "number" && typeof second === "number" ? first - second : String(first).localeCompare(String(second), "en");
+    return (descending ? -comparison : comparison) || a.name.localeCompare(b.name, "en");
   });
   return { total: filtered.length, people: filtered.slice(offset, offset + limit).map((person) => ({
     ...person,
