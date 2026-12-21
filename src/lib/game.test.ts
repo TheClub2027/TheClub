@@ -4705,16 +4705,16 @@ test("a live match can be saved at half-time, managed, and resolved from its exa
   const moraleAfterShout = live.players.find((player) => player.id === shoutedPlayer.id)?.morale ?? moraleBeforeShout;
   assert.ok(moraleAfterShout > moraleBeforeShout && moraleAfterShout <= Math.min(100, moraleBeforeShout + 4), "encouragement changes morale by an amount shaped by personality and rapport");
   assert.ok(live.activeMatch?.events.some((event) => event.type === "shout"), "touchline instructions enter the live commentary timeline");
-  assert.ok(live.activeMatch?.events.some((event) => event.description.includes("possession plan to counter counter attack")), "an experienced opponent shows its scouting adjustment in the live timeline");
+  assert.ok(live.activeMatch?.events.some((event) => event.description.includes("switch to possession in response to your counter attack approach")), "an experienced opponent shows its scouting adjustment in the live timeline");
   assert.equal(live.round, before.round);
   assert.equal(live.fixtures.find((fixture) => fixture.id === fixtureBefore.id)?.played, false);
   assert.equal(playMatchday(live, 22), live, "a live match cannot be skipped by quick-sim");
 
   live = advanceManagedMatch(live);
   assert.equal(live.activeMatch?.playHistory?.[0]?.from, 0);
-  assert.equal(live.activeMatch?.playHistory?.[0]?.to, 15);
-  assert.equal(live.activeMatch?.playHistory?.[0]?.actions.length, live.activeMatch?.playSequence?.length, "the saved replay segment matches the actions shown in the live scene");
-  const firstLiveSequence = live.activeMatch?.playSequence ?? [];
+  assert.equal(live.activeMatch?.playHistory?.[0]?.to, 5, "playback records five-minute passages");
+  assert.deepEqual(live.activeMatch?.playHistory?.at(-1)?.actions, live.activeMatch?.playSequence, "the latest saved replay segment matches the actions shown in the live scene");
+  const firstLiveSequence = live.activeMatch?.playHistory?.[0]?.actions ?? [];
   assert.ok(firstLiveSequence.every((action, index) => index === 0 || firstLiveSequence[index - 1].minute <= action.minute), "the broadcast action timeline never runs backwards across the two possessions");
   assert.equal(firstLiveSequence[0]?.clubId, fixtureBefore.homeClubId, "the home side opens the match");
   assert.equal(firstLiveSequence[0]?.type, "kickoff", "the opening action is a kick-off");
@@ -4757,7 +4757,8 @@ test("a live match can be saved at half-time, managed, and resolved from its exa
   for (const interception of interceptions) {
     const interceptor = live.players.find((player) => player.id === interception.targetPlayerId);
     assert.ok(interceptor && interceptor.clubId !== interception.clubId, "the intercepted pass names a defender from the opposing team");
-    assert.ok(savedShotActions.some((action) => action.id.includes("-press-carry-") && action.playerId === interception.targetPlayerId), "the defender who reads the pass carries the recovered ball into transition");
+    const interceptionSuffix = interception.id.split("-intercepted-pass-")[1];
+    assert.ok(savedShotActions.some((action) => action.playerId === interception.targetPlayerId && (action.id.endsWith(`-press-carry-${interceptionSuffix}`) || action.sourceActionId === interception.id || action.id === `${interception.id}-recovery`)), `the defender who reads ${interception.id} carries the recovered ball into transition (${interception.targetPlayerId})`);
   }
   assert.ok(savedShots.length + parriedShots.length > 0, "the seeded live fixture includes an on-target non-goal shot for the keeper to handle");
   assert.equal(goalkeeperSaves.length, savedShots.length + parriedShots.length, "each on-target live shot has a matching recorded goalkeeper save or parry");
@@ -4809,7 +4810,7 @@ test("a live match can be saved at half-time, managed, and resolved from its exa
     assert.equal(getManagedGoalReplayActions(restored.activeMatch!, restoredGoal!).at(-1)?.id, goal.shotActionId, "a loaded replay still ends on the goal's linked shot");
   }
   assert.ok((restored.activeMatch?.playSequence?.length ?? 0) >= 2, "the animated play route survives a match save/load round trip");
-  assert.equal(restored.activeMatch?.playHistory?.length, 3, "all first-half action segments survive a match save/load round trip");
+  assert.equal(restored.activeMatch?.playHistory?.length, 9, "all first-half five-minute passages survive a match save/load round trip");
   live = setManagedMatchDirective(restored, "Keep possession");
   assert.equal(live.activeMatch?.plan.secondHalfDirective, "Keep possession");
 
@@ -4865,7 +4866,7 @@ test("a live match can be saved at half-time, managed, and resolved from its exa
     assert.equal(playedOtherFixture.homeGoals, lockedResult.homeGoals, "score ticker results remain identical after the round is committed");
     assert.equal(playedOtherFixture.awayGoals, lockedResult.awayGoals, "score ticker results remain identical after the round is committed");
   }
-  assert.equal(played.events?.filter((event) => event.description.includes("possession plan to counter counter attack")).length, 1, "the scouting change is recorded once across the live save and full-time resolution");
+  assert.equal(played.events?.filter((event) => event.description.includes("switch to possession in response to your counter attack approach")).length, 1, "the scouting change is recorded once across the live save and full-time resolution");
   assert.equal(played.stats?.home.shots, live.activeMatch!.stats.home.shots);
   assert.equal(played.stats?.away.expectedGoals, live.activeMatch!.stats.away.expectedGoals);
   assert.equal(played.events?.filter((event) => event.type === "goal" && event.clubId === played.homeClubId).length, played.homeGoals);

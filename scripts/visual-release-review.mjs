@@ -119,6 +119,63 @@ try {
     const headerBounds = JSON.parse(header.result.value);
     console.log("header", name, headerBounds);
     if (headerBounds.some(button => button.left < 0 || button.right > viewportWidth + 1)) throw new Error(`Header overflow on ${name}`);
+    if (process.env.CLUB_VISUAL_LIVE_MATCH) {
+      // Prepare an isolated matchday save in this temporary browser profile.
+      const seeded = await send("Runtime.evaluate", { awaitPromise: true, returnByValue: true, expression: `new Promise((resolve, reject) => {
+        const open = indexedDB.open('the-club-careers', 1);
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result, tx = db.transaction('careers', 'readwrite'), store = tx.objectStore('careers');
+          const read = store.getAll();
+          read.onsuccess = () => {
+            const record = read.result.find(r => !r.id.startsWith('backup:'));
+            if (!record) { tx.abort(); return; }
+            const c = record.payload;
+            const fixture = [...c.fixtures, ...(c.domesticCupFixtures ?? []), ...(c.continentalFixtures ?? [])]
+              .filter(f => f.season === c.season && !f.played && (f.homeClubId === c.clubId || f.awayClubId === c.clubId))
+              .sort((a,b) => a.date.localeCompare(b.date))[0];
+            if (!fixture) { tx.abort(); return; }
+            c.calendarDate = fixture.date;
+            c.pressConferenceResponses = { ...c.pressConferenceResponses, [fixture.id]: 'Back the players' };
+            c.players.forEach(p => { if (p.clubId === c.clubId && p.contractYears <= 1) p.contractYears = 2; });
+            store.put(record);
+          };
+          tx.oncomplete = () => { db.close(); resolve(true); };
+          tx.onabort = () => reject(tx.error ?? new Error('Matchday fixture unavailable'));
+        };
+      })` });
+      if (seeded.exceptionDetails) throw new Error(seeded.exceptionDetails.text);
+      await send("Page.reload");
+      await waitForText("Continue career");
+      await clickText("Continue career");
+      await waitForText("Match Day");
+      await clickText("Match Day");
+      await waitForText("Live Match");
+      await clickText("Live Match");
+      await waitForText("Deliver pre-match talk");
+      await clickText("Deliver pre-match talk");
+      await clickText("Confirm plan & kick off");
+      await waitForText("Live Commentary");
+      await inspectWorkspace("Live Commentary", name);
+      await clickText("Kick Off · First Half");
+      await clickText("Pause");
+      await clickText("Substitutions & Instructions");
+      await waitForText("Substitution");
+      await send("Runtime.evaluate", { expression: `document.querySelector('#live-match-tab-tactics').click()` });
+      await waitForText("Apply touchline changes");
+      await inspectWorkspace("Live Match Controls", name);
+      const rail = await send("Runtime.evaluate", { returnByValue: true, expression: `(() => {
+        const rail = document.querySelector('.single-broadcast-right');
+        const bounds = rail.getBoundingClientRect();
+        return [...rail.children].map(el => { const r = el.getBoundingClientRect(); return { left: r.left, width: r.width, railWidth: bounds.width }; });
+      })()` });
+      console.log("Match rail bounds", name, rail.result.value);
+      if (rail.result.value.some(r => r.width < r.railWidth - 20)) throw new Error(`Match rail panels are squeezed on ${name}`);
+      const shot = await send("Page.captureScreenshot", { format: "png" });
+      await writeFile(join(directory, `${name}-live-match.png`), Buffer.from(shot.data, "base64"));
+      console.log("Browser live match passed", name);
+      continue;
+    }
     if (process.env.CLUB_VISUAL_SAVE_RECOVERY) {
       // Exercise the real browser database and the recovery UI in a fresh
       // temporary Chrome profile. No account or external service is used.

@@ -323,3 +323,14 @@ html body .app-shell .content-area:not(.content-area-stadium) .tactics-screen .t
   .live-match-dialog:has(.single-broadcast-view) .matchday-score-card { min-height: 42px !important; }
   .single-broadcast-view .desk-commentary { min-height: 260px; }
 }
+
+/* Keep the touchline, analysis and controls stacked within the right rail. */
+.live-match-dialog .single-broadcast-view > .single-broadcast-right {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-auto-flow: row !important;
+  align-content: start !important;
+}
+.single-broadcast-right > * { min-width: 0; }

@@ -13564,7 +13564,7 @@ export function startManagedMatch(career: Career, plan: MatchdayManagementPlan, 
   const opponentStyle = selectAIManagerStyle(opponent, safeFootballStyle(next.style), next.season, next.round);
   const tacticalEvents: MatchEvent[] = opponentStyle !== (opponent.dna?.tacticalIdentity ?? "Possession") ? [{
     id: `${fixture.id}-${opponent.id}-scouting-plan`, minute: 1, type: "tactical-change", clubId: opponent.id,
-    description: `${opponent.name} use a ${opponentStyle.toLowerCase()} plan to counter ${safeFootballStyle(next.style).toLowerCase()} football.`,
+    description: `${opponent.name} switch to ${opponentStyle.toLowerCase()} in response to your ${safeFootballStyle(next.style).toLowerCase()} approach.`,
   }] : [];
   const matchSeed = seed ?? (Date.now() ^ Math.floor(Math.random() * 0xffffffff));
   const startingXIs = {
@@ -15153,7 +15153,12 @@ function advanceManagedMatchPassage(career: Career, segmentMinutes: number, owne
       const lostBallIndex = findMatchAdvantageReturnIndex(playSequence, advantageIncident, club.id);
       if (lostBallIndex >= 0) {
         const lostBallAction = playSequence[lostBallIndex];
-        const removedActions = playSequence.splice(lostBallIndex);
+        // An interception and its recovery form one touch sequence. If the
+        // referee returns to the foul, discard the intercepted pass as well.
+        const previous = playSequence[lostBallIndex - 1];
+        const rollbackIndex = previous?.id.includes("-intercepted-pass-") && previous.targetPlayerId === lostBallAction.playerId
+          ? lostBallIndex - 1 : lostBallIndex;
+        const removedActions = playSequence.splice(rollbackIndex);
         const removedActionIds = new Set(removedActions.map((action) => action.id));
         for (let index = events.length - 1; index >= 0; index -= 1) {
           const event = events[index];
@@ -15482,9 +15487,9 @@ function advanceManagedMatchPassage(career: Career, segmentMinutes: number, owne
   state.events.push(...periodEvents);
   state.playSequence = [...firstPeriod.playSequence, ...secondPeriod.playSequence]
     .sort((first, second) => first.minute - second.minute);
-  // Seven intervals can be needed when a match reaches the maximum stoppage time.
-  // Keep one extra segment so every goal in a full match remains replayable.
-  state.playHistory = [...(state.playHistory ?? []), { from, to, actions: state.playSequence.map((action) => ({ ...action })) }].slice(-8);
+  // Retain the whole match so first-half goals remain replayable at full time.
+  // Each passage advances at least one minute and the match duration is bounded.
+  state.playHistory = [...(state.playHistory ?? []), { from, to, actions: state.playSequence.map((action) => ({ ...action })) }];
   for (const [id, change] of getMatchRatingChanges(periodEvents)) {
     const raw = Math.max(4, Math.min(10, (state.playerRatingRaw[id] ?? 6.2) + change));
     state.playerRatingRaw[id] = raw;
@@ -16963,7 +16968,7 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
     for (const [team, style, opponentStyle] of [[home, homeStyle, awayStyle], [away, awayStyle, homeStyle]] as const) {
       const identity = team.dna?.tacticalIdentity ?? "Possession";
       if (!isAIControlledClub(next, team.id) || style === identity || liveResult?.events.some((event) => event.id === `${fixture.id}-${team.id}-scouting-plan`)) continue;
-      tacticalEvents.push({ id: `${fixture.id}-${team.id}-scouting-plan`, minute: 1, type: "tactical-change", clubId: team.id, description: `${team.name} use a ${style.toLowerCase()} plan to counter ${opponentStyle.toLowerCase()} football.` });
+      tacticalEvents.push({ id: `${fixture.id}-${team.id}-scouting-plan`, minute: 1, type: "tactical-change", clubId: team.id, description: `${team.name} switch to ${style.toLowerCase()} in response to ${opponentStyle.toLowerCase()} football.` });
     }
     fixture.events = [...details.events, ...injuryEvents, ...tacticalEvents].sort((first, second) => first.minute - second.minute);
     fixture.stats = details.stats;

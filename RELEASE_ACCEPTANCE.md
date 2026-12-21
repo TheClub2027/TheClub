@@ -120,6 +120,12 @@ reserve call-up eligibility and exceptional amendments remain open.
 
 ### Staff, Board and Live Match Review
 
+- Live commentary rails now stack at full width. Browser checks confirmed the
+  match entry, kickoff and controls at 1440, 1024 and 390 pixels.
+- Full-match replay history retains every passage, and advantage rollbacks
+  remove the intercepted pass together with its recovery. The seeded
+  half-time/save/full-time regression passed.
+
 - TypeScript and 16 focused staff, board, substitution, concussion and touchline
   tests passed against the current local worktree.
 - Browser checks passed at 1440, 1024 and 390 pixels for staff positions,
