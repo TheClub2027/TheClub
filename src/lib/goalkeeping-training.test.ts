@@ -25,4 +25,12 @@ test("managed and AI goalkeeping sessions develop the full keeper skill set", ()
   }
   assert.equal(managed.overall, playerFootballQuality(managed));
   assert.equal(ai.overall, playerFootballQuality(ai));
+  for (const player of [managed, ai]) {
+    player.trainingFocus = "Rest";
+    player.overallProgress = 42;
+  }
+  runManagedTrainingWeek(career, "2026-07-15");
+  runAIPlayerTrainingWeek(career, rival.id, [ai], [], undefined, "2026-07-15");
+  assert.equal(managed.overallProgress, 42);
+  assert.equal(ai.overallProgress, 42);
 });

@@ -334,3 +334,39 @@ html body .app-shell .content-area:not(.content-area-stadium) .tactics-screen .t
   align-content: start !important;
 }
 .single-broadcast-right > * { min-width: 0; }
+
+/* Keep the two sides and their values readable in the narrow match rail. */
+.single-broadcast-view .desk-stat-teams {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  color: #c7d5df;
+  font-size: 12px;
+  font-weight: 600;
+}
+.single-broadcast-view .desk-stat-teams span:first-child { color: #77d7c6; }
+.single-broadcast-view .desk-stat-teams span:last-child { color: #efd080; }
+.single-broadcast-view .desk-metric > div:first-child {
+  display: grid;
+  grid-template-columns: minmax(32px,1fr) minmax(0,2fr) minmax(32px,1fr);
+  align-items: center;
+  gap: 4px;
+}
+.single-broadcast-view .desk-metric > div:first-child span { text-align: center; color: #c7d5df; }
+.single-broadcast-view .desk-metric > div:first-child b:last-child { text-align: right; }
+.live-match-dialog:has(.single-broadcast-view) .matchday-score-strip-heading {
+  justify-content: flex-start;
+  align-items: center;
+  gap: 6px 14px;
+  padding-right: 88px;
+  line-height: 1.4;
+}
+.live-match-dialog:has(.single-broadcast-view) .score-page-controls {
+  position: absolute;
+  top: 5px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}

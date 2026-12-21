@@ -16501,7 +16501,7 @@ export function runAIPlayerTrainingWeek(career: Career, clubId: string, roster =
         * standards.trainingMultiplier * professionalismFactor;
     const ageTrainingFactor = player.age < 13 ? 0.65 : player.age < 18 ? 1.15 : player.age < 24 ? 1 : player.age < 29 ? 0.62 : 0;
     const canGainOverall = player.age < 29 && player.overall < player.potential && trainingBoost > 0;
-    if (!canGainOverall) player.overallProgress = 0;
+    if (player.age >= 29 || player.overall >= player.potential) player.overallProgress = 0;
     const facilityWork = player.trainingFocus !== "Rest" && ageTrainingFactor > 0 && (TRAINING_ATTRIBUTE_TARGETS[player.trainingFocus]?.length ?? 0) > 0;
     if (!started && !canGainOverall && !facilityWork) continue;
     const facilityFactor = 1 + Math.min(0.4, (club.stadium.trainingCentreLevel ?? 0) * 0.025 + (club.stadium.trainingPitchesLevel ?? 0) * 0.02 + club.trainingLevel * 0.015);
@@ -16625,7 +16625,7 @@ export function runManagedTrainingWeek(next: Career, trainingDate = getCalendarD
     if (player.age < 29 && player.overall < player.potential && trainingBoost > 0) {
       advanceOverallProgress(player, trainingBoost * youthGrowthResponse(player.id, player.age, player.seasonStats?.appearances ?? 0, player.injuryWeeksRemaining ?? 0, player.professionalism ?? professionalismForPlayer(player.id, player.personality))
         * youthMentoringResponse(userYouthMentors.get(player.id) ?? 0, isPlayerOnCompassionateLeave(player, trainingDate)));
-    } else player.overallProgress = 0;
+    } else if (player.age >= 29 || player.overall >= player.potential) player.overallProgress = 0;
     player.attributes = developedPlayerAttributes(player);
     if (player.position === "GK") player.overall = playerFootballQuality(player);
     player.value = calculatePlayerMarketValue(player.overall, player.potential, player.age, userClub.country, userClub.reputation, playerPublicRecognition(player));
