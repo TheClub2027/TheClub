@@ -3016,7 +3016,7 @@ function advanceStaffMentorship(career: Career) {
       apprentice.experience = Math.min(50, apprentice.experience + 1);
       if (completedCycle) {
         const developmentRoll = stableSeed(`${career.id}:${career.season}:coaching-mentorship:${apprentice.id}`) % 100;
-        if (mentor.ability >= apprentice.ability + 5 && developmentRoll < 78) apprentice.ability = Math.min(95, apprentice.ability + 1);
+        if (mentor.ability >= apprentice.ability + 5 && developmentRoll < 78) apprentice.ability = Math.min(99, apprentice.ability + 1);
         apprentice.wage = Math.max(apprentice.wage, Math.round((250 + apprentice.ability * 12 + club.reputation * 4) / 50) * 50);
         const idea = apprentice.mentorshipIdea && FOOTBALL_STYLES.includes(apprentice.mentorshipIdea as FootballStyle)
           ? apprentice.mentorshipIdea as FootballStyle
@@ -20507,7 +20507,7 @@ function progressStaffCourses(career: Career, throughDate: string) {
       } else {
         staff.professionalQualifications ??= [];
         staff.professionalQualifications.push(qualification);
-        staff.ability = Math.min(100, staff.ability + course.abilityGain);
+        staff.ability = Math.min(99, staff.ability + (staff.ability >= 95 ? 1 : course.abilityGain));
         staff.wage = Math.max(staff.wage, Math.round((250 + staff.ability * 12 + club.reputation * 4) / 50) * 50);
       }
       application.status = "Passed";
