@@ -45,7 +45,7 @@ import { academyLegacyRecord, academyPotential, shouldReleaseDevelopmentPlayer, 
 import { getPlayerNameParts, isLegacyGeneratedPlayerName, isPlayerNameCompatible } from "./player-names";
 import { BASE_CLUB_STAFF_COUNT, createClubPersonnel, getWorldStaffById, searchWorldStaff, staffStartIndexForClub, STAFF_ROLES } from "./world-staff-database";
 import { ownerCandidateFit, ownerSourceReputation } from "./ownership-shortlist";
-import { initialClubAmbition, type ClubAmbition } from "./club-ambition";
+import { initialClubAmbition, movedClubAmbition, type ClubAmbition } from "./club-ambition";
 import type { StaffMember, StaffProfessionalQualification, StaffRole } from "./world-staff-database";
 import { ENGLISH_CLUB_SEEDS, ENGLISH_LEAGUES, ENGLISH_REGIONAL_FEEDERS, isKnownRealEnglishClubName, leagueDefinition } from "./league-pyramid";
 import type { LeagueId } from "./league-pyramid";
@@ -5254,8 +5254,8 @@ export function createCareer(manager: string, chosenClubId: string, initialiseDa
       country: club.country ?? "England",
       colors: club.colors,
       reputation: club.reputation,
-      targetPosition: initialClubAmbition(club.short, club.reputation, league.clubs, league.automaticPromotion || league.promotionPlaces).target,
-      ambition: initialClubAmbition(club.short, club.reputation, league.clubs, league.automaticPromotion || league.promotionPlaces).title,
+      targetPosition: initialClubAmbition(club.short, club.reputation, league.clubs, league.automaticPromotion || league.promotionPlaces, league.playoffPlaces).target,
+      ambition: initialClubAmbition(club.short, club.reputation, league.clubs, league.automaticPromotion || league.promotionPlaces, league.playoffPlaces).title,
       stadium: {
         name: stadiumName,
         openedYear: generatedGroundOpeningYear(club.short, groundStature),
@@ -5344,7 +5344,7 @@ export function createCareer(manager: string, chosenClubId: string, initialiseDa
     const impact = historicalImpactByClub.get(team.id);
     if (impact) team.reputation = Math.max(20, Math.min(95, team.reputation + impact.reputationChange));
     const league = leagueDefinition(team.leagueId);
-    const ambition = initialClubAmbition(team.id, team.reputation, league.clubs, league.automaticPromotion || league.promotionPlaces);
+    const ambition = initialClubAmbition(team.id, team.reputation, league.clubs, league.automaticPromotion || league.promotionPlaces, league.playoffPlaces);
     team.targetPosition = ambition.target;
     team.ambition = ambition.title;
     if (!impact) continue;
@@ -8578,8 +8578,8 @@ export function getClubArchiveProfile(career: Career, clubId: string): Club {
     bio: `${directory.name} represent ${directory.city} and the surrounding ${directory.region} community. Founded in ${foundedYear}, the club compete in ${league.name}, shaped by the football culture of ${directory.country}.`,
     colors: directory.colors,
     reputation: directory.reputation,
-    targetPosition: initialClubAmbition(directory.id, directory.reputation, league.clubs, league.automaticPromotion || league.promotionPlaces).target,
-    ambition: initialClubAmbition(directory.id, directory.reputation, league.clubs, league.automaticPromotion || league.promotionPlaces).title,
+    targetPosition: initialClubAmbition(directory.id, directory.reputation, league.clubs, league.automaticPromotion || league.promotionPlaces, league.playoffPlaces).target,
+    ambition: initialClubAmbition(directory.id, directory.reputation, league.clubs, league.automaticPromotion || league.promotionPlaces, league.playoffPlaces).title,
     badge: directory.badge,
     staff: stableSeed(`opening-vacancy:${directory.id}`) % 35 === 0 && !Object.prototype.hasOwnProperty.call(career.staffChanges ?? {}, personnel.staff[7].id) ? personnel.staff.filter(p => p.role !== "First-Team Manager") : personnel.staff,
     board: personnel.board,
@@ -18490,6 +18490,20 @@ export function beginNextSeason(career: Career): Career {
   const projectReviewIds = new Set(projectReviewNotices.map(item => item.id));
   const pathwayAlerts = next.news.filter((item) => item.id === `pathways-paused-s${next.season}`);
   next.news = [...pathwayAlerts, ...projectReviewNotices, ...seasonRecordNotices, ...ownershipNotices.filter((item) => !seasonRecordNoticeIds.has(item.id) && !projectReviewIds.has(item.id)), ...next.news.filter((item) => !pathwayAlerts.some((alert) => alert.id === item.id) && !ownershipNoticeIds.has(item.id) && !seasonRecordNoticeIds.has(item.id) && !projectReviewIds.has(item.id))].slice(0, 28);
+  // Season reviews above use the outgoing objective. Set next year's target
+  // only after those reviews and the promotion/relegation decisions are complete.
+  for (const team of next.clubs) {
+    const previousTier = previousLeagueTierByClub.get(team.id);
+    const division = leagueDefinition(team.leagueId);
+    if (previousTier === undefined || previousTier === division.tier) continue;
+    const ambition = movedClubAmbition(team.id, team.reputation, division.clubs,
+      division.automaticPromotion || division.promotionPlaces, division.playoffPlaces,
+      division.tier < previousTier ? "promoted" : "relegated");
+    team.ambition = ambition.title;
+    team.targetPosition = ambition.target;
+    if (next.ownershipCareer?.ownedClubIds.includes(team.id)) next.ownershipCareer.mandates[team.id] = ambition.target;
+    if (next.managerContract?.clubId === team.id) next.managerContract.targetPosition = ambition.target;
+  }
   return normalizeCareer(next);
 }
 
@@ -21530,7 +21544,7 @@ function jobMarketClubDetails(career: Career, directory: (typeof CLUB_OPTIONS)[n
     : unassigned ? undefined : getWorldStaffById("staff-" + String(staffStartIndexForClub(directory.id) + 7).padStart(5, "0"));
   const games = form.get(directory.id) ?? "";
   const league = leagueDefinition(record?.leagueId ?? directory.leagueId);
-  const target = record?.targetPosition ?? initialClubAmbition(directory.id, directory.reputation, league.clubs, league.automaticPromotion || league.promotionPlaces).target;
+  const target = record?.targetPosition ?? initialClubAmbition(directory.id, directory.reputation, league.clubs, league.automaticPromotion || league.promotionPlaces, league.playoffPlaces).target;
   const position = positions.get(directory.id) ?? null;
   const basePressure = record?.aiTactics?.managerPressure ??
     Math.max(4, Math.min(94, 8 + stableSeed(career.id + ":pressure:" + directory.id) % 74 + (games ? (games.match(/L/g)?.length ?? 0) * 3 : 0)));
@@ -21550,8 +21564,8 @@ export function getManagerJobVacancies(career: Career, worldwide = false): Manag
     const league = leagueDefinition(record?.leagueId ?? c.leagueId);
     return { club: { id: c.id, name: record?.name ?? c.name, shortName: c.shortName, city: c.city,
       country: c.country, leagueId: record?.leagueId ?? c.leagueId, leagueName: league.name,
-      reputation: record?.reputation ?? c.reputation, targetPosition: record?.targetPosition ?? initialClubAmbition(c.id, c.reputation, league.clubs, league.automaticPromotion || league.promotionPlaces).target,
-      ambition: record?.ambition ?? initialClubAmbition(c.id, c.reputation, league.clubs, league.automaticPromotion || league.promotionPlaces).title,
+      reputation: record?.reputation ?? c.reputation, targetPosition: record?.targetPosition ?? initialClubAmbition(c.id, c.reputation, league.clubs, league.automaticPromotion || league.promotionPlaces, league.playoffPlaces).target,
+      ambition: record?.ambition ?? initialClubAmbition(c.id, c.reputation, league.clubs, league.automaticPromotion || league.promotionPlaces, league.playoffPlaces).title,
       boardTrust: record?.boardTrust ?? 60, colors: c.colors, badge: c.badge, foundedYear: c.foundedYear },
       priority: detail.pressure + stableSeed(career.id + ":vacancy:" + Math.floor(career.round / 5) + ":" + c.id) % 40,
       recruiting: detail.managerName === "Position vacant" };

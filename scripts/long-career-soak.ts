@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync, renameSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
+import { readSoakCheckpoint, writeSoakCheckpoint } from "./soak-checkpoint";
 import {
   acceptSponsor,
   advanceCareerCalendarDay,
@@ -114,21 +115,12 @@ const resumeCheckpoint = checkpointPath && process.env.THE_CLUB_SOAK_RESUME === 
 const eventLimit = Number(process.env.THE_CLUB_SOAK_EVENT_LIMIT ?? 0);
 assert.ok(Number.isInteger(eventLimit) && eventLimit >= 0, "event limit must be a non-negative integer");
 let eventsThisRun = 0;
-const restored = resumeCheckpoint ? JSON.parse(readFileSync(checkpointPath, "utf8")) as Career & { __soakCalendarEvents?: number } : null;
+const restored = resumeCheckpoint ? readSoakCheckpoint<Career & { __soakCalendarEvents?: number }>(checkpointPath) : null;
 let career = restored ? normalizeCareer(restored) : createCareer("Career Durability Soak", chosenClubId);
 let resumedEvents = restored?.__soakCalendarEvents ?? 0;
 function saveCheckpoint(calendarEvents: number) {
   if (!checkpointPath) return;
-  const temporary = checkpointPath + ".tmp";
-  writeFileSync(temporary, JSON.stringify({ ...career, __soakCalendarEvents: calendarEvents }));
-  const pause = new Int32Array(new SharedArrayBuffer(4));
-  for (let attempt = 0; ; attempt++) {
-    try { renameSync(temporary, checkpointPath); return; }
-    catch (error) {
-      if (attempt >= 60 || !["EPERM", "EACCES", "EBUSY"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
-      Atomics.wait(pause, 0, 0, 250);
-    }
-  }
+  writeSoakCheckpoint(checkpointPath, { ...career, __soakCalendarEvents: calendarEvents });
 }
 career.id = `career-durability-soak-${chosenClubId}`;
 career.managerContract = { ...career.managerContract!, endSeason: 10_000 };

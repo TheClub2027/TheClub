@@ -1,0 +1,23 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { initialClubAmbition, movedClubAmbition } from "./club-ambition";
+import { ownerCandidateFit } from "./ownership-shortlist";
+import type { StaffMember } from "./world-staff-database";
+
+test("ambitions vary by stature and reflect actual promotion places", () => {
+  const ambitions = [25, 42, 51, 58, 65, 72, 90].map(r => initialClubAmbition("club", r, 24, 2, 7));
+  assert.equal(ambitions[0].title, "Avoid Relegation");
+  assert.equal(ambitions.at(-1)?.title, "Win the League");
+  assert.ok(new Set(ambitions.map(a => a.title)).size >= 5);
+  const playoff = Array.from({length: 100}, (_, i) => initialClubAmbition("club" + i, 65, 24, 2, 7)).find(a => a.title === "Reach the Play-Offs");
+  assert.deepEqual(playoff, { title: "Reach the Play-Offs", target: 7 });
+  assert.equal(movedClubAmbition("club", 50, 20, 0, 0, "promoted").title, "Avoid Relegation");
+  assert.equal(movedClubAmbition("club", 75, 24, 2, 6, "relegated").title, "Win the League");
+});
+
+test("owner recruitment rejects elite candidates for small clubs and distant moves", () => {
+  const candidate = { ability: 88 } as StaffMember;
+  assert.equal(ownerCandidateFit({ reputation: 30, balance: 100000 }, candidate).eligible, false);
+  assert.equal(ownerCandidateFit({ reputation: 85, balance: 100000000 }, candidate).eligible, true);
+  assert.equal(ownerCandidateFit({ reputation: 35, balance: 100000 }, { ability: 50 } as StaffMember, 85).eligible, false);
+});

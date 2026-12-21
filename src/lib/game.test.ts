@@ -1870,6 +1870,8 @@ test("world season rollover promotes two clubs and relegates two across the acti
   assert.equal(getClub(next, secondChampion.id).leagueId, top.id);
   assert.equal(getClub(next, secondRunnerUp.id).leagueId, top.id);
   assert.equal(getClub(next, topBottom.id).leagueId, second.id);
+  assert.ok(["Mid-Table", "Avoid Relegation"].includes(getClub(next, secondChampion.id).ambition ?? ""), "promoted clubs receive a fresh, achievable objective");
+  assert.ok(getClub(next, topBottom.id).targetPosition >= 1 && getClub(next, topBottom.id).targetPosition <= second.clubs, "relegated clubs receive a valid target");
   assert.equal(next.clubs.filter((club) => club.leagueId === top.id).length, top.clubs);
   assert.equal(next.clubs.filter((club) => club.leagueId === second.id).length, second.clubs);
   assert.ok(getClub(next, secondChampion.id).history?.some((entry) => entry.title === "Promotion won"));
