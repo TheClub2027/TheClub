@@ -1,3 +1,4 @@
+import { allocateRatingBands, ratingHash } from "./rating-bands";
 import { ENGLISH_CLUB_SEEDS } from "./league-pyramid";
 import { WORLD_CLUB_SEEDS } from "./world-leagues";
 
@@ -88,6 +89,11 @@ const FOCUSES: Record<StaffRole, string[]> = {
   "Supporter Director": ["Fan engagement", "Community trust", "Matchday experience"],
 };
 
+const staffBands = allocateRatingBands(Array.from({ length: WORLD_STAFF_COUNT }, (_, index) => {
+  const club = STAFF_CLUB_SEEDS[Math.floor(index / STAFF_ROLES.length)];
+  return { index, priority: ratingHash(index, 811) / 4294967296 + ((club?.reputation ?? 45) - 60) * .014 };
+}), 813);
+
 function makeWorldStaff(index: number): StaffMember {
   const roleIndex = index % STAFF_ROLES.length;
   const role = STAFF_ROLES[roleIndex];
@@ -95,11 +101,11 @@ function makeWorldStaff(index: number): StaffMember {
   const seed = STAFF_CLUB_SEEDS[clubIndex];
   const employed = index < BASE_CLUB_STAFF_COUNT && Boolean(seed);
   const age = 25 + ((index * 17 + Math.floor(index / 8)) % 43);
-  const baseAbility = 39 + ((index * 29 + Math.floor(index / 17) * 7) % 58);
+  const baseAbility = 38 + ratingHash(index, 815) % 43;
   const reputation = employed ? seed!.reputation : 24 + ((index * 23 + 11) % 68);
   // Staff at established, well-resourced clubs tend to have stronger records;
   // the seed variation still leaves room for exceptional small-club staff.
-  const ability = Math.max(30, Math.min(99, baseAbility + (employed ? Math.round((reputation - 55) * 0.28) : 0)));
+  const ability = staffBands.get(index) ?? Math.max(30, Math.min(85, baseAbility + (employed ? Math.round((reputation - 55) * 0.22) : 0)));
   const seniorityPay = role === "Chairperson" ? 1_150 : role === "Sporting Director" || role === "Finance Director" ? 690 : role === "Head Scout" || role === "Academy Director" ? 340 : 210;
   const wage = Math.round((180 + ability * 6.2 + reputation * 4.8 + seniorityPay) / 50) * 50;
   const specialist: Partial<Record<StaffRole, keyof StaffAttributes>> = {
@@ -111,7 +117,7 @@ function makeWorldStaff(index: number): StaffMember {
   const attributeKeys: (keyof StaffAttributes)[] = ["coaching", "tacticalKnowledge", "manManagement", "judgingAbility", "judgingPotential", "fitness", "physiotherapy", "scouting", "negotiation", "youthDevelopment"];
   const attributes = Object.fromEntries(attributeKeys.map((key, position) => {
     const variation = ((index * (position * 2 + 7) + position * 13) % 25) - 12;
-    return [key, Math.max(15, Math.min(99, ability + variation + (specialist[role] === key ? 10 : 0)))];
+    return [key, Math.max(15, Math.min(99, ability + 8, ability + variation + (specialist[role] === key ? 10 : 0)))];
   })) as StaffAttributes;
   return {
     id: `staff-${String(index).padStart(5, "0")}`,

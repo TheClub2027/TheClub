@@ -20,7 +20,7 @@ test("academy intake has reproducible low ceilings and rare breakthroughs", () =
   const ceilings = Array.from({ length: 2000 }, (_, index) => academyPotential("academy-" + index, 40, 28));
   assert.ok(ceilings.every(value => value >= 40 && value <= 99));
   assert.ok(ceilings.filter(value => value < 60).length > 250);
-  assert.ok(ceilings.filter(value => value >= 90).length > 30);
+  assert.ok(ceilings.filter(value => value >= 90).length < 5);
   assert.equal(academyPotential("academy-42", 40, 28), ceilings[42]);
   assert.ok(academyPotential("academy-42", 40, 28, 4) >= ceilings[42]);
 });

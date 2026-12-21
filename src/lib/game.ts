@@ -1,3 +1,4 @@
+import { careerExceptionalRating } from "./rating-bands";
 import { reviewBusinessCredit, getOwnerBusiness, reviewOwnerBusiness, reviewBusinessQuarter, getBusinessOwnedPercent } from "./owner-business";
 import { assessJobFit, pressureExplanation } from "./manager-job-market";
 import { competitionDefinition, activateCompetitionRules, type CompetitionRules } from "./competition-rules";
@@ -3213,7 +3214,7 @@ function profileAttributes(id: string, overall: number, position: Position, grow
   const keeper = position === "GK" ? 30 : -27;
   const attributes: PlayerAttributes = { pace: rating(position === "FWD" ? 5 : position === "DEF" ? 0 : -2), shooting: rating(attacking), passing: rating(position === "MID" ? 8 : position === "DEF" ? -3 : 0), dribbling: rating(position === "FWD" ? 7 : position === "MID" ? 5 : -4), defending: rating(defending), physical: rating(position === "DEF" ? 5 : position === "MID" ? 1 : -1), vision: rating(position === "MID" ? 9 : position === "FWD" ? 1 : -4), crossing: rating(position === "MID" || position === "DEF" ? 4 : -3), finishing: rating(attacking + 2), tackling: rating(defending + 2), strength: rating(position === "DEF" ? 8 : position === "FWD" ? 3 : 0), stamina: rating(position === "MID" ? 6 : 1), reactions: rating(keeper + (position === "FWD" ? 2 : 0)), handling: rating(keeper + 3), positioning: rating(position === "GK" ? 19 : position === "DEF" ? 7 : position === "FWD" ? 5 : 0), composure: rating(position === "MID" ? 4 : 1) };
   if (position === "GK") {
-    const keeperRating = (bias: number) => Math.max(5, Math.min(95, Math.round(overall + bias + Math.floor(random() * 15) - 7)));
+    const keeperRating = (bias: number) => Math.max(5, Math.min(99, Math.round(overall + bias + Math.floor(random() * 15) - 7)));
     attributes.handling = keeperRating(1); attributes.reactions = keeperRating(2); attributes.positioning = keeperRating(0);
     attributes.kicking = keeperRating(-2); attributes.jumping = keeperRating(-1); attributes.commandOfArea = keeperRating(-3);
     attributes.shotStopping = keeperRating(1); attributes.reflexes = keeperRating(2); attributes.communication = keeperRating(-2);
@@ -3334,9 +3335,9 @@ function createPlayer(id: string, clubId: string, position: Position, base: numb
     const leagueId = clubSeed?.leagueId;
     return leagueId ? leagueDefinition(leagueId).tier : 7;
   })();
-  const rareElite = tier <= 2 && reputation >= 70 && stableSeed(`${id}:rare-elite`) % 2_500 === 0 ? 8 + stableSeed(`${id}:elite-rating`) % 5 : 0;
-  const overall = Math.max(34, Math.min(99, Math.round(base + Math.floor(random() * 9) - 4 + rareElite)));
-  const potential = Math.min(99, Math.max(overall, overall + Math.floor(random() * Math.max(2, 20 - Math.max(0, age - 20)))));
+  const rareElite = tier <= 2 && reputation >= 70 ? careerExceptionalRating(id) : 0;
+  const overall = rareElite || Math.max(34, Math.min(85, Math.round(base + Math.floor(random() * 9) - 4)));
+  const potential = Math.max(overall, Math.min(85, overall + Math.floor(random() * Math.max(2, 20 - Math.max(0, age - 20)))));
   const nationality = generatedNationality(country, randomFrom(stableSeed(`${id}:nationality`)), domesticShare);
   const { first, last } = getPlayerNameParts(nationality, random(), random());
   const player: Player = {
@@ -6837,7 +6838,7 @@ function linkYouthFootballFamily(career: Career, club: Club, youth: Player, cach
   youth.familyClubId = club.id;
   youth.familyJoinedSeason = career.season;
   const inheritedPotential = Math.max(0, Math.min(3, Math.round((parent.potential - 65) / 12)));
-  youth.potential = Math.min(91, youth.potential + inheritedPotential);
+  youth.potential = Math.min(99, youth.potential + inheritedPotential);
   parent.childrenPlayerIds = [...new Set([...(parent.childrenPlayerIds ?? []), youth.id])];
 
   if (isManagedClub(career, club.id)) {

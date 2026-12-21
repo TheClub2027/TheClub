@@ -505,12 +505,14 @@ const TRANSFER_VALUE_BANDS = [
 ];
 const PLAYER_RATING_BANDS = [
   { label: "Any rating", min: 0, max: 101 },
-  { label: "Below 40", min: 0, max: 40 },
-  { label: "40–49", min: 40, max: 50 },
-  { label: "50–59", min: 50, max: 60 },
-  { label: "60–69", min: 60, max: 70 },
-  { label: "70–79", min: 70, max: 80 },
-  { label: "80+", min: 80, max: 101 },
+  { label: "Below 40 · Developing", min: 0, max: 40 },
+  { label: "40–69 · Average", min: 40, max: 70 },
+  { label: "70–79 · Good", min: 70, max: 80 },
+  { label: "80–85 · Quality", min: 80, max: 86 },
+  { label: "86–90 · World Class", min: 86, max: 91 },
+  { label: "91–95 · Elite", min: 91, max: 96 },
+  { label: "96–99 · Rare", min: 96, max: 100 },
+
 ];
 
 const MONEY = (amount: number) => formatMoney(amount, true);

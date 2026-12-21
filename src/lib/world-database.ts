@@ -4,6 +4,7 @@ import { WORLD_CLUB_COUNT, WORLD_CLUB_SEEDS, WORLD_COUNTRIES, WORLD_LEAGUES, typ
 import { calculatePlayerMarketValue } from "./player-economy";
 import { getWorldPlayerName as makeWorldPlayerName } from "./player-names";
 import { playerRatingBase } from "./player-rating";
+import { allocateRatingBands, ratingHash } from "./rating-bands";
 
 export const WORLD_FIRST_TEAM_COUNT = 115_000;
 export const WORLD_ACADEMY_COUNT = 70_000;
@@ -139,12 +140,61 @@ function firstTeamOverall(index: number, group: WorldPlayerGroup, reputation: nu
 
   const baseByTier = playerRatingBase(reputation, tier);
   const bell = ((hash(index, 41) % 100) + (hash(index, 43) % 100)) / 100 - 0.99;
-  const rareElite = tier <= 2 && reputation >= 70 && hash(index, 79) % 2_500 === 0 ? 8 + hash(index, 83) % 5 : 0;
+  const rareElite = 0;
   if (group === "Reserve team") {
     const breakthrough = hash(index, 181) % 35 === 0;
     return Math.max(30, Math.min(96, Math.round(baseByTier + bell * 5.5 - (breakthrough ? 2 : 13 + hash(index, 183) % 7))));
   }
-  return Math.max(34, Math.min(99, Math.round(baseByTier + bell * 5.5 + rareElite)));
+  return worldRatingBands().current.get(index) ?? Math.max(34, Math.min(85, Math.round(baseByTier + bell * 5.5 + rareElite)));
+}
+
+let worldBands: { current: Map<number, number>; potential: Map<number, number> } | undefined;
+function worldRatingBands() {
+  if (worldBands) return worldBands;
+  const senior: { index: number; priority: number }[] = [];
+  const prospects: { index: number; priority: number }[] = [];
+  for (let index = 0; index < WORLD_PLAYER_COUNT; index++) {
+    const group = groupFor(index);
+    const rosterIndex = index >= LEGACY_WORLD_PLAYER_COUNT ? index - LEGACY_WORLD_PLAYER_COUNT : group === "Academy" ? index - WORLD_FIRST_TEAM_COUNT : group === "Reserve team" ? index - WORLD_FIRST_TEAM_COUNT - WORLD_ACADEMY_COUNT - WORLD_FREE_AGENT_COUNT : index;
+    const club = GLOBAL_CLUBS[rosterIndex % GLOBAL_CLUBS.length];
+    if (!club || group === "Free agent") continue;
+    const reputation = club.reputation;
+    const priority = ratingHash(index, 701) / 4294967296 + (reputation - 65) * .012;
+    if (group === "First team" && reputation >= 65) senior.push({ index, priority });
+    if ((group === "Academy" || group === "Reserve team" || group === "First team") && ageFor(index, group) <= 23 && ratingHash(index, 709) % 12 === 0)
+      prospects.push({ index, priority: ratingHash(index, 703) / 4294967296 + (reputation - 60) * .006 });
+  }
+  const current = allocateRatingBands(senior, 705);
+  // Give current world-class players their minimum potential before allocating future stars.
+  const potential = new Map(current);
+  const counts = [0, 0, 0];
+  for (const value of current.values()) counts[value >= 96 ? 0 : value >= 91 ? 1 : 2]++;
+  const ranked = prospects.filter(p => !current.has(p.index)).sort((a,b) => b.priority-a.priority || a.index-b.index);
+  let cursor = 0;
+  for (const [band, limit] of [[0, 2], [1, 8], [2, 100]] as const) {
+    const min = [96, 91, 86][band], max = [99, 95, 90][band];
+    while (counts[band] < limit && cursor < ranked.length) {
+      const index = ranked[cursor++].index;
+      potential.set(index, min + ratingHash(index, 707) % (max - min + 1));
+      counts[band]++;
+    }
+  }
+  return worldBands = { current, potential };
+}
+
+/** Counts the explicitly allocated exceptional ratings in the world database. */
+export function getWorldExceptionalRatingCounts() {
+  const bands = worldRatingBands();
+  const count = (values: Iterable<number>) => {
+    const counts = { rare: 0, elite: 0, worldClass: 0 };
+    for (const value of values) {
+      if (value >= 96) counts.rare++;
+      else if (value >= 91) counts.elite++;
+      else if (value >= 86) counts.worldClass++;
+    }
+    return counts;
+  };
+  return { current: count(bands.current.values()), potential: count(bands.potential.values()) };
 }
 
 function positionProfile(index: number, natural: Position, overall: number): Partial<Record<Position, number>> {
@@ -211,7 +261,7 @@ function worldPlayer(index: number): WorldPlayerDetail {
   const agePotentialBonus = Math.max(0, Math.min(20, 26 - age));
   const overall = firstTeamOverall(index, group, club.reputation, club.tier);
   const prospectUpside = (group === "Academy" || group === "Reserve team") && hash(index, 193) % 12 === 0 ? 12 : 0;
-  const potential = Math.max(overall, Math.min(94, overall + agePotentialBonus + (hash(index, 43) % 18) + prospectUpside));
+  const potential = Math.max(overall, worldRatingBands().potential.get(index) ?? 0, Math.min(85, overall + agePotentialBonus + (hash(index, 43) % 18) + prospectUpside));
   const value = calculatePlayerMarketValue(overall, potential, age, club.country);
   const wage = age < 16 ? 0 : Math.round((overall * (age < 18 ? 6 : 42) + (age > 30 ? 450 : 0)) / 100) * 100;
   const position = POSITIONS[hash(index, 47) % POSITIONS.length];
@@ -294,7 +344,7 @@ export function getWorldPlayerDetails(playerId: string): WorldPlayerDetail | nul
     academyHistory,
     careerStats: stats,
     seasonStats: { appearances: Math.min(31, appearances), goals: Math.round(goals / 5), assists: Math.round(assists / 5), cleanSheets: Math.min(12, Math.round(stats.cleanSheets / 5)), minutes: Math.min(2_790, appearances * 73) },
-    attributes: { pace: rating(player.position === "FWD" ? 5 : 0, 83), shooting: rating(attackBias, 89), passing: rating(player.position === "MID" ? 8 : 0, 97), dribbling: rating(player.position === "FWD" ? 6 : player.position === "MID" ? 4 : -4, 101), defending: rating(defendBias, 103), physical: rating(player.position === "DEF" ? 5 : 0, 107), vision: rating(player.position === "MID" ? 9 : 0, 109), crossing: rating(player.position === "MID" || player.position === "DEF" ? 4 : -3, 113), finishing: rating(attackBias + 2, 127), tackling: rating(defendBias + 2, 131), strength: rating(player.position === "DEF" ? 8 : 2, 137), stamina: rating(player.position === "MID" ? 6 : 1, 139), reactions: player.position === "GK" ? Math.min(95, rating(2, 149)) : rating(keeperBias + (player.position === "FWD" ? 2 : 0), 149), handling: player.position === "GK" ? Math.min(95, rating(1, 151)) : rating(keeperBias + 3, 151), ...(player.position === "GK" ? { kicking: Math.min(95, rating(-2, 167)), jumping: Math.min(95, rating(-1, 173)), commandOfArea: Math.min(95, rating(-3, 179)), shotStopping: Math.min(95, rating(1, 181)), reflexes: Math.min(95, rating(2, 191)), communication: Math.min(95, rating(-2, 193)) } : {}), positioning: rating(player.position === "GK" ? 0 : player.position === "DEF" ? 7 : player.position === "FWD" ? 5 : 0, 157), composure: rating(player.position === "MID" ? 4 : 1, 163) },
+    attributes: { pace: rating(player.position === "FWD" ? 5 : 0, 83), shooting: rating(attackBias, 89), passing: rating(player.position === "MID" ? 8 : 0, 97), dribbling: rating(player.position === "FWD" ? 6 : player.position === "MID" ? 4 : -4, 101), defending: rating(defendBias, 103), physical: rating(player.position === "DEF" ? 5 : 0, 107), vision: rating(player.position === "MID" ? 9 : 0, 109), crossing: rating(player.position === "MID" || player.position === "DEF" ? 4 : -3, 113), finishing: rating(attackBias + 2, 127), tackling: rating(defendBias + 2, 131), strength: rating(player.position === "DEF" ? 8 : 2, 137), stamina: rating(player.position === "MID" ? 6 : 1, 139), reactions: player.position === "GK" ? Math.min(99, rating(2, 149)) : rating(keeperBias + (player.position === "FWD" ? 2 : 0), 149), handling: player.position === "GK" ? Math.min(99, rating(1, 151)) : rating(keeperBias + 3, 151), ...(player.position === "GK" ? { kicking: Math.min(99, rating(-2, 167)), jumping: Math.min(99, rating(-1, 173)), commandOfArea: Math.min(99, rating(-3, 179)), shotStopping: Math.min(99, rating(1, 181)), reflexes: Math.min(99, rating(2, 191)), communication: Math.min(99, rating(-2, 193)) } : {}), positioning: rating(player.position === "GK" ? 0 : player.position === "DEF" ? 7 : player.position === "FWD" ? 5 : 0, 157), composure: rating(player.position === "MID" ? 4 : 1, 163) },
   };
 }
 
