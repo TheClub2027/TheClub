@@ -135,8 +135,8 @@ export default function TransferNegotiation({ career, playerId, initialMode = "t
         <p id="transfer-demand-copy">{scouted ? demand.reason : preContract ? expired || !player.clubId ? "Agree personal terms with the free agent. No transfer fee is payable." : "The player is in the final year of their deal. Agree personal terms now and the move takes effect after the contract expires." : "No scouting report is required to make an approach. The seller or representative may counter or reject your offer."}</p>
       </div> : <p className="transfer-demand-missing">The player is not currently available for formal talks.</p>}
       {interest && <p className="contract-budget-note">Initial interest · {interest} · {interest === "Interested" ? "The player is open to talks." : interest === "Possible" ? "Improved terms may help." : interest === "Doubtful" ? "The player will require a substantial wage increase to consider the move." : "The player is very unlikely to accept."}</p>}
-      {representative && <p className="contract-budget-note">Representative · {representative.name} · {representative.personality} · relationship {representative.relationship.trust}/100 · {representative.portfolio.clientCount} known clients</p>
-      <details className="contract-budget-note"><summary>View known agency clients</summary>
+      {representative && <p className="contract-budget-note">Representative · {representative.name} · {representative.personality} · relationship {representative.relationship.trust}/100 · {representative.portfolio.clientCount} known clients</p>}
+      {representative && <details className="contract-budget-note"><summary>View known agency clients</summary>
         <p>{representative.portfolio.contracted} contracted · {representative.portfolio.freeAgents} free agents</p>
         <ul>{representative.portfolio.clients.slice(0, 8).map(client => <li key={client.id}>{client.name} · {client.age} · {client.clubId ?? "Free agent"}</li>)}</ul>
       </details>}

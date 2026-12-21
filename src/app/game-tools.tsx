@@ -18,6 +18,7 @@ import { EditorGroundFields } from "./editor-ground-fields";
 import { EditorContractFields } from "./editor-contract-fields";
 import { EditorClubStrategy } from "./editor-club-strategy";
 import "./editor-workspace.css";
+import { StorageHealthPanel } from "./storage-health-panel";
 
 type EditorTab = "Clubs" | "Players" | "Finances" | "Competitions" | "Identity" | "Staff";
 const EDITOR_PLAYER_ATTRIBUTES: { key: PlayerAttributeKey; label: string }[] = [
@@ -54,6 +55,7 @@ export function SettingsPanel({ settings, onChange, onBack, inCareer = false }: 
       <label className="game-setting-card"><span><strong>Career difficulty</strong><small>Sets opening budgets and board confidence in a new career.</small></span><select value={settings.difficulty} onChange={(event) => set("difficulty", event.target.value as GameSettings["difficulty"])}><option>Relaxed</option><option>Standard</option><option>Challenging</option></select></label>
       <label className="game-setting-toggle"><span><strong>Automatic saving</strong><small>Save changes to this browser as you play.</small></span><input type="checkbox" checked={settings.autosave} onChange={(event) => set("autosave", event.target.checked)} /><i /></label>
     </div>
+    <StorageHealthPanel />
     <div className="game-tools-foot"><Save size={15} /> Settings save automatically on this device{inCareer ? " and apply to the current career" : ""}.</div>
   </section>;
 }
