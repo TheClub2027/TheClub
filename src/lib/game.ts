@@ -20740,6 +20740,7 @@ export function negotiateStaffAppointment(career: Career, staffId: string, weekl
       oldClub.staff = (oldClub.staff ?? []).filter(person => person.id !== staffId);
       oldClub.board = (oldClub.board ?? []).filter(person => person.id !== staffId);
       oldClub.balance += compensation;
+      ensureClubResponsibilities(oldClub);
     }
   }
   const roster = isBoardRole(candidate.role) ? (target.board ??= []) : (target.staff ??= []);
@@ -20747,12 +20748,17 @@ export function negotiateStaffAppointment(career: Career, staffId: string, weekl
     const index = roster.findIndex(person => person.id === outgoing.id);
     if (index >= 0) roster.splice(index, 1);
     next.staffChanges[outgoing.id] = null;
+    next.formerPlayerCareers = next.formerPlayerCareers?.map(record => record.staffId === outgoing.id
+      ? { ...record, status: "Available", employerId: undefined, history: [...record.history, { season: next.season, event: "Left club staff" }] } : record);
   }
   const elapsed = Math.max(0, next.season - (candidate.lastAgedSeason ?? 1));
   roster.push({ ...candidate, age: candidate.age + elapsed, experience: candidate.experience + elapsed, clubId: target.id, clubName: target.name, wage: Math.round(weeklyWage), contractYears: years, contractExpirySeason: next.season + years, lastAgedSeason: next.season });
   (next.staffProfiles ??= {})[staffId] = { ...roster.at(-1)! };
   if (outgoing) (next.staffProfiles ??= {})[outgoing.id] = { ...outgoing, clubId: null, clubName: null, contractYears: 0 };
   next.staffChanges[staffId] = target.id;
+  const former = next.formerPlayerCareers?.find(record => record.staffId === staffId);
+  if (former) next.formerPlayerCareers = next.formerPlayerCareers?.map(record => record.playerId === former.playerId
+    ? employFormerPlayer(record, next.season, target.id) : record);
   target.balance -= compensation + signing + settlement;
   ensureClubResponsibilities(target);
   next.finance.unshift({ date: getCalendarDate(next), label: `Staff appointment · ${candidate.name}`, amount: -(compensation + signing + settlement) });

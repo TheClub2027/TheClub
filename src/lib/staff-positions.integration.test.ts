@@ -51,3 +51,24 @@ test("staff club search follows appointments and releases", () => {
   const released = searchWorldStaff(candidate.name, "Scout", "Available", 0, 20, { [candidate.id]: null });
   assert.ok(released.people.some(person => person.id === candidate.id && person.clubId === null));
 });
+
+test("approaching employed staff repairs responsibilities at both clubs", () => {
+  const career = createCareer("Staff movement QA", "WPR");
+  const destination = getClub(career);
+  destination.reputation = 99;
+  destination.balance = 100_000_000;
+  destination.wageBudget = 10_000_000;
+  const source = career.clubs.find(club => club.id !== destination.id && club.staff?.some(person => person.role === "Head Scout"))!;
+  const candidate = source.staff!.find(person => person.role === "Head Scout")!;
+  source.responsibilities!.scouting = candidate.id;
+  const replaced = destination.staff!.find(person => person.role === "Head Scout")!;
+  destination.responsibilities!.scouting = replaced.id;
+  const result = negotiateStaffAppointment(career, candidate.id, 1_000_000, 2, true, replaced.id);
+  assert.equal(result.status, "Accepted");
+  const formerClub = getClub(result.career, source.id);
+  const newClub = getClub(result.career);
+  assert.ok(!formerClub.staff!.some(person => person.id === candidate.id));
+  assert.notEqual(formerClub.responsibilities?.scouting, candidate.id);
+  assert.equal(newClub.responsibilities?.scouting, candidate.id);
+  assert.equal(result.career.staffChanges?.[replaced.id], null);
+});
