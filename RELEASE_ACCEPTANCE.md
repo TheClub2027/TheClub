@@ -1,5 +1,14 @@
 # Release acceptance
 
+## Staff, Board And Live Match Review
+
+- [x] Focused tests cover staffing allocations, board approval checks, duplicate requests and live substitution windows.
+- [x] Live substitutions permit outfield role changes and prevent player re-entry. Concussion replacement checks pass.
+- [x] Staff contract lifecycle tests cover renewal, expiry, ageing, legacy migration and directory history.
+- [x] AI staff retention and replacement respect club resources. Board and staff focused tests pass.
+- [ ] Verify the staff directory, board forms and live substitution controls interactively on desktop and mobile.
+- [ ] Publish and verify the review deployment after approval to upload the private source to the linked repository.
+
 This checklist records the evidence available for the critical programme in
 [issue 1](https://github.com/TheClub2027/TheClub/issues/1). A checked item means
 the narrow statement is verified. It does not close the corresponding issue.
@@ -40,7 +49,17 @@ eligibility check. Existing saves use their recorded history.
 
 Sources include [Premier League squad guidance](https://www.premierleague.com/en/news/4706140/)
 and [EFL regulation 44.9](https://images.gc.eflservices.co.uk/85c28e90-daa3-11f0-83d9-834d55a9075a.pdf).
-Match-sheet homegrown and club-developed requirements remain a separate check.
+English Championship and lower EFL league sheets now check the seven-player
+homegrown minimum and reduce the bench by one when no club-developed player
+is nominated. The match preview offers automatic balancing and retains the
+nominated bench for live substitutions. The same rules inform AI selection.
+See EFL regulations 34.4 and 34.8–34.13. Whole-season history approximates
+the twelve-month club-development test. Regulation 34.12 qualifying transfers
+can restore the full bench using recorded fees and destination tiers. Exact
+registration dates and historic scholar status remain approximations. The EFL concussion protocol
+provides a permanent replacement and an additional opposition substitution,
+with separate allowances in live and AI-managed matches.
+Premier Division match-sheet requirements outside the EFL remain a separate check.
 
 The planner also shows a German licensing audit based on [DFL §5b](https://media.dfl.de/sites/2/2026/04/Lizenzordnung-Spieler-LOS-2026-04-21-Stand.pdf)
 and suggested continental A/B lists based on [UEFA Article 31](https://documents.uefa.com/r/Regulations-of-the-UEFA-Champions-League-2026/27/Article-31-Player-lists-Online).
@@ -48,8 +67,13 @@ The continental model uses whole-season service records and suggests eligible
 players. Managers can save a validated List A for each club and season. Eligible
 academy and reserve players can appear on List B. Two keepers are required on
 List A and three across both lists. Domestic league cups do not use this rule.
-Submission deadlines and
-exceptional replacements remain open.
+The game locks the initial list the day before its opening cup fixture, permits
+three cumulative additions in the knockout window, and checks recorded European
+appearances for cup ties. Temporary medical replacements require a documented
+30-day goalkeeper or 60-day outfield absence, with formal reinstatement.
+Focused tests cover these paths. The game's knockout schedule uses its own
+dates and phase structure. UEFA's exact calendar, qualifying-phase amendments,
+summer-league exceptions and independent medical approval remain open.
 
 The Italian top-tier game policy uses the 25-player list, a maximum of 17
 non-homegrown players, four reserved club-trained places, four other Italy-trained

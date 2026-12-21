@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createOwnershipCareer, startOwnershipDueDiligence, submitOwnershipTakeoverOffer, reviewOwnershipTakeover, acquireOwnershipClub, sellMinorityHolding, getOwnershipNetWorth, getClubMarketValue } from "./game";
+import { createOwnershipCareer, loadOwnershipMarketCountry, startOwnershipDueDiligence, submitOwnershipTakeoverOffer, reviewOwnershipTakeover, acquireOwnershipClub, sellMinorityHolding, getOwnershipNetWorth, getClubMarketValue } from "./game";
 
 test("minority purchase retains financial interest without control and can be sold", () => {
   let career = createOwnershipCareer("Minority Test", "WPR");
@@ -10,8 +10,8 @@ test("minority purchase retains financial interest without control and can be so
   owner.lastReviewedSeason = 3;
   owner.reputation = 75;
   owner.capital = 1_000_000_000_000;
-  const league = career.clubs.find(club => club.id === career.clubId)!.leagueId;
-  const club = career.clubs.find(club => club.leagueId !== league)!;
+  career = loadOwnershipMarketCountry(career, "Spain");
+  const club = career.clubs.find(club => club.country === "Spain")!;
   career = startOwnershipDueDiligence(career, club.id, 20);
   const asking = career.ownershipCareer!.takeoverProposal!.askingPrice;
   career = submitOwnershipTakeoverOffer(career, Math.ceil(asking * 1.3 / 100_000) * 100_000);

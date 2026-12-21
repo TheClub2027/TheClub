@@ -4,8 +4,28 @@ import { useState } from "react";
 import MatchHeatPitch from "./match-heat-pitch";
 import { Activity, BarChart3, Flag, Radio, Star, Trophy } from "lucide-react";
 import type { MatchEvent, MatchStats } from "@/lib/game";
-import { buildMatchCommentary, getCommentaryScores, getLatestCommentaryEvent } from "@/lib/match-commentary";
-import { getAnalystSummary, getMatchTerritoryCells, getPassingNetwork, getPlayerContributions, getShotBreakdown, getPressingAnalysis, getShapeAnalysis } from "@/lib/match-analysis";
+import { buildMatchCommentary, getCommentaryScores, getGoalDetail, getLatestCommentaryEvent, orderCommentaryEvents } from "@/lib/match-commentary";
+import { getAnalystSummary, getMatchTerritoryCells, getPassingNetwork, getPlayerContributions, getShotBreakdown, getPressingAnalysis, getShapeAnalysis, getChanceQuality } from "@/lib/match-analysis";
+import { getLiveTacticalReviews, type LiveTacticalReview } from "@/lib/live-tactical-review";
+import type { TacticalPhasePlan } from "@/lib/game";
+
+export function MatchDeskTouchlineReview({ events, clubId, opponentId, isHome, minute, goalDifference, plan, pressing, line, disabled, pending, onApply, staffName, analystName }: {
+  events: MatchEvent[]; clubId: string; opponentId: string; isHome: boolean; minute: number; goalDifference: number;
+  plan: TacticalPhasePlan; pressing: number; line: number; disabled: boolean; pending?: boolean; onApply: (review: LiveTacticalReview) => void; staffName?: string; analystName?: string;
+}) {
+  const reviews = getLiveTacticalReviews({ events, clubId, opponentId, isHome, minute, goalDifference, plan, pressing, line });
+  const [applied, setApplied] = useState<{ title: string; queued: boolean } | null>(null);
+  return <section className="desk-touchline-review" aria-label="Live tactical advice">
+    <span className="desk-kicker"><Activity size={13} /> Assistant Manager</span><h3>{staffName ?? "Touchline Staff"}</h3>
+    <p>Staff advice based on the last 15 minutes of recorded play.</p>
+    {analystName && <small>Analysis support · {analystName}</small>}
+    {applied && <p role="status">{applied.queued ? "Instruction queued for next passage" : "Instruction applied"} · {applied.title}</p>}
+    {reviews.length ? reviews.map(review => <article key={review.title}><strong>{review.title}</strong>
+      <p>{review.evidence}</p><small>{review.caution}</small>
+      <button type="button" disabled={disabled || Boolean(pending && applied?.queued && applied.title === review.title)} onClick={() => { onApply(review); setApplied({ title: review.title, queued: Boolean(pending) }); }}>Implement Advice</button>
+    </article>) : <p>No clear adjustment suggested from the available evidence.</p>}
+  </section>;
+}
 
 const labels: Record<MatchEvent["type"], string> = {
   goal: "Goal", save: "Save", "yellow-card": "Yellow card", "red-card": "Red card",
@@ -21,11 +41,12 @@ export function MatchDeskCommentary({ events, minute, homeId, awayId, teamName, 
   formatMinute: (minute: number) => string;
 }) {
   const [filter, setFilter] = useState<"All" | "Key events" | "Goals">("All");
-  const narration = buildMatchCommentary(events, teamName);
-  const scores = getCommentaryScores(events, homeId, awayId);
-  const visible = [...events].reverse().filter((event) => filter === "All"
+  const ordered = orderCommentaryEvents(events);
+  const narration = buildMatchCommentary(ordered, teamName);
+  const scores = getCommentaryScores(ordered, homeId, awayId);
+  const visible = [...ordered].reverse().filter((event) => filter === "All"
     || (filter === "Goals" ? event.type === "goal" : !["pass", "carry"].includes(event.type)));
-  const featured = getLatestCommentaryEvent(events);
+  const featured = getLatestCommentaryEvent(ordered);
   return <section className="desk-commentary" aria-label="Live match commentary">
     <header className="desk-section-head"><div><span className="desk-kicker"><Radio size={13} /> Match transcript</span><h3>Live Commentary</h3></div>
       <div className="desk-filter" aria-label="Commentary filter">{(["All", "Key events", "Goals"] as const).map((item) =>
@@ -40,12 +61,13 @@ export function MatchDeskCommentary({ events, minute, homeId, awayId, teamName, 
       </div>
     </div>
     <div className="desk-feed" aria-live="polite" aria-relevant="additions">
-      {visible.length ? <ol>{visible.map((event) => <li key={event.id} className={`desk-event desk-event-${event.type}`}>
+      {visible.length ? <ol>{visible.map((event) => { const goal = getGoalDetail(event, ordered); return <li key={event.id} className={`desk-event desk-event-${event.type}`}>
         <time>{formatMinute(event.minute)}</time><span className="desk-event-label">{event.isPenalty ? "Penalty" : labels[event.type]}</span>
         <div><p>{narration.get(event.id)}</p><small>{teamName(event.clubId)}</small>
-          {event.type === "goal" && <strong className="desk-event-score" aria-label="Score after goal">{scores.get(event.id)?.home} – {scores.get(event.id)?.away}</strong>}
+          {goal && <div className="desk-goal-detail"><strong className="desk-event-score" aria-label="Score after goal">{scores.get(event.id)?.home} – {scores.get(event.id)?.away}</strong>
+            {goal.assist && <small>Assist · {goal.assist}</small>}{goal.penalty && <small>Penalty</small>}{goal.xg !== null && <small>xG · {goal.xg.toFixed(2)}</small>}</div>}
         </div>
-      </li>)}</ol> : <p className="desk-empty">{minute === 0 ? "Kick-off is approaching. Commentary will appear as play begins." : "No events match this filter yet."}</p>}
+      </li>; })}</ol> : <p className="desk-empty">{minute === 0 ? "Kick-off is approaching. Commentary will appear as play begins." : "No events match this filter yet."}</p>}
     </div>
   </section>;
 }
@@ -83,9 +105,39 @@ export function MatchDeskStats({ stats, stadium, attendance, capacity, competiti
 }
 
 type DeskPlayer = { id: string; name: string; position: string; rating: number };
+
+export function MatchDeskMiniHeat({ events, clubId, isHome, name, onOpen }: {
+  events: MatchEvent[]; clubId: string; isHome: boolean; name: string; onOpen: () => void;
+}) {
+  const { cells, count } = getMatchTerritoryCells(events, clubId, isHome);
+  return <section className="desk-card desk-mini-heat"><span className="desk-kicker"><Activity size={13}/> Territory</span>
+    <h3>Home Heat Map</h3><MatchHeatPitch cells={cells} count={count} label={name} />
+    <button type="button" onClick={onOpen}>Open Match Analysis</button>
+  </section>;
+}
+
+/** Short, live evidence for the scoreboard control desk. */
+export function MatchDeskSnapshot({ events, homeId, awayId, homeName, awayName }: {
+  events: MatchEvent[]; homeId: string; awayId: string; homeName: string; awayName: string;
+}) {
+  const home = getAnalystSummary(events, homeId, true);
+  const away = getAnalystSummary(events, awayId, false);
+  const recent = events.length ? Math.max(...events.map(event => event.minute)) : 0;
+  const recentHome = getAnalystSummary(events.filter(event => event.minute > recent - 15), homeId, true);
+  const recentAway = getAnalystSummary(events.filter(event => event.minute > recent - 15), awayId, false);
+  const leader = recentHome.recentActions === recentAway.recentActions ? "Even activity"
+    : recentHome.recentActions > recentAway.recentActions ? homeName : awayName;
+  return <section className="desk-card desk-snapshot"><span className="desk-kicker"><Activity size={13}/> Analyst Summary</span><h3>Match Analysis</h3>
+    <dl><div><dt>Recent Activity</dt><dd>{leader}</dd></div>
+      <div><dt>Expected Goals</dt><dd>{home.expectedGoals.toFixed(2)} – {away.expectedGoals.toFixed(2)}</dd></div>
+      <div><dt>Pass Accuracy</dt><dd>{home.passAccuracy === null ? "—" : `${home.passAccuracy}%`} – {away.passAccuracy === null ? "—" : `${away.passAccuracy}%`}</dd></div>
+      <div><dt>Final Third</dt><dd>{home.finalThirdShare === null ? "—" : `${home.finalThirdShare}%`} – {away.finalThirdShare === null ? "—" : `${away.finalThirdShare}%`}</dd></div></dl>
+    <small>Figures follow the recorded match events.</small>
+  </section>;
+}
 /** Compact analyst view alongside the transcript, using recorded action locations. */
-export function MatchDeskAnalystPreview({ events, homeId, awayId, homeName, awayName, onOpen }: {
-  events: MatchEvent[]; homeId: string; awayId: string; homeName: string; awayName: string; onOpen: () => void;
+export function MatchDeskAnalystPreview({ events, homeId, awayId, homeName, awayName, minute, onOpen }: {
+  events: MatchEvent[]; homeId: string; awayId: string; homeName: string; awayName: string; minute: number; onOpen?: () => void;
 }) {
   const [side, setSide] = useState<"home" | "away">("home");
   const [period, setPeriod] = useState<"All" | "First half" | "Second half">("All");
@@ -107,17 +159,17 @@ export function MatchDeskAnalystPreview({ events, homeId, awayId, homeName, away
     let value = 0;
     const points = ["0,88"];
     for (const event of shotEvents.filter(item => item.clubId === id)) {
-      const x = Math.min(100, Math.max(0, event.minute / 95 * 100));
+      const x = Math.min(100, Math.max(0, event.minute / Math.max(90, minute) * 100));
       points.push(`${x},${88 - value / xgScale * 76}`);
       value += event.expectedGoals ?? 0;
       points.push(`${x},${88 - value / xgScale * 76}`);
     }
-    points.push(`100,${88 - value / xgScale * 76}`);
+    points.push(`${Math.min(100, minute / Math.max(90, minute) * 100)},${88 - value / xgScale * 76}`);
     return points.join(" ");
   };
   return <section className="desk-analyst-preview" aria-label="Live analyst preview">
     <header><div><span className="desk-kicker"><Activity size={13} /> Analyst desk</span><h3>Territory Heat Map</h3></div>
-      <button type="button" className="desk-analyst-open" onClick={onOpen}>Full analysis</button></header>
+      {onOpen && <button type="button" className="desk-analyst-open" onClick={onOpen}>Full analysis</button>}</header>
     <div className="desk-side-switch"><button type="button" aria-pressed={side === "home"} onClick={() => setSide("home")}>{homeName}</button><button type="button" aria-pressed={side === "away"} onClick={() => setSide("away")}>{awayName}</button></div>
     <div className="desk-heat-period" aria-label="Analysis period">{(["All", "First half", "Second half"] as const).map(item => <button type="button" key={item} aria-pressed={period === item} onClick={() => setPeriod(item)}>{item}</button>)}</div>
     <MatchHeatPitch cells={cells} count={count} label={side === "home" ? homeName : awayName} />
@@ -134,25 +186,25 @@ export function MatchDeskAnalystPreview({ events, homeId, awayId, homeName, away
   </section>;
 }
 type DeskTableRow = { clubId: string; points: number; goalsFor: number; goalsAgainst: number };
-export function MatchDeskRail({ homeName, awayName, ratings, table, clubName, userClubId, isCup }: {
+export function MatchDeskRail({ homeName, awayName, ratings, table, clubName, userClubId, isCup, showTable = true, showRatings = true }: {
   homeName: string; awayName: string; ratings: { home: DeskPlayer[]; away: DeskPlayer[] } | null;
-  table: DeskTableRow[]; clubName: (id: string) => string; userClubId: string; isCup: boolean;
+  table: DeskTableRow[]; clubName: (id: string) => string; userClubId: string; isCup: boolean; showTable?: boolean; showRatings?: boolean;
 }) {
   const [side, setSide] = useState<"home" | "away">("home");
   return <aside className="desk-rail">
-    <section className="desk-card"><span className="desk-kicker"><Star size={14} /> Player performance</span><h3>Live Ratings</h3>
+    {showTable && <section className="desk-card desk-rail-table"><span className="desk-kicker"><Trophy size={14} /> {isCup ? "League standings" : "Live standings"}</span><h3>League Table</h3>
+      <div className="desk-table"><div className="desk-table-head"><small>Pos</small><span>Club</span><b>GD</b><b>Pts</b></div>
+        {table.slice(0, 10).map((row, index) => <div key={row.clubId} className={row.clubId === userClubId ? "is-user" : ""}>
+          <small>{index + 1}</small><span>{clubName(row.clubId)}</span><b>{row.goalsFor - row.goalsAgainst > 0 ? "+" : ""}{row.goalsFor - row.goalsAgainst}</b><b>{row.points}</b>
+        </div>)}</div><p className="desk-note">{isCup ? "League standings remain unchanged during the cup tie." : "Provisional standings include the current scores."}</p>
+    </section>}
+    {showRatings && <section className="desk-card desk-rail-ratings"><span className="desk-kicker"><Star size={14} /> Player performance</span><h3>Live Ratings</h3>
       <div className="desk-side-switch"><button type="button" aria-pressed={side === "home"} onClick={() => setSide("home")}>{homeName}</button>
         <button type="button" aria-pressed={side === "away"} onClick={() => setSide("away")}>{awayName}</button></div>
       <div className="desk-rating-list">{(ratings?.[side] ?? []).map((player) => <div key={player.id}>
         <small>{player.position}</small><span>{player.name}</span><b>{player.rating.toFixed(1)}</b>
       </div>)}</div>
-    </section>
-    <section className="desk-card"><span className="desk-kicker"><Trophy size={14} /> {isCup ? "League standings" : "Live standings"}</span><h3>League Table</h3>
-      <div className="desk-table"><div className="desk-table-head"><small>Pos</small><span>Club</span><b>GD</b><b>Pts</b></div>
-        {table.slice(0, 10).map((row, index) => <div key={row.clubId} className={row.clubId === userClubId ? "is-user" : ""}>
-          <small>{index + 1}</small><span>{clubName(row.clubId)}</span><b>{row.goalsFor - row.goalsAgainst > 0 ? "+" : ""}{row.goalsFor - row.goalsAgainst}</b><b>{row.points}</b>
-        </div>)}</div><p className="desk-note">{isCup ? "League standings remain unchanged during the cup tie." : "Provisional standings include the current scores."}</p>
-    </section>
+    </section>}
   </aside>;
 }
 
@@ -172,6 +224,7 @@ export function MatchDeskTrends({ events, homeId, awayId, homeName, awayName, mi
   const network = getPassingNetwork(heatEvents, clubId, heatSide === "home");
   const contributions = getPlayerContributions(heatEvents, clubId).filter(p => p.passes || p.carries || p.shots || p.goals || p.assists);
   const shotBreakdown = getShotBreakdown(heatEvents, clubId);
+  const chanceQuality = getChanceQuality(heatEvents, clubId);
   const networkNodes = new Map(network.nodes.map(node => [node.id, node]));
   const intervals = Array.from({ length: Math.max(1, Math.ceil(minute / 15)) }, (_, index) => {
     const shots = events.filter((event) => event.minute > index * 15 && event.minute <= (index + 1) * 15
@@ -207,7 +260,7 @@ export function MatchDeskTrends({ events, homeId, awayId, homeName, awayName, mi
       total += event.expectedGoals ?? 0;
       points.push(`${x},${92 - total / scale * 80}`);
     }
-    points.push(`100,${92 - total / scale * 80}`);
+    points.push(`${Math.min(100, minute / Math.max(90, minute) * 100)},${92 - total / scale * 80}`);
     return points.join(" ");
   };
   return <section className="desk-card desk-trends"><span className="desk-kicker"><Activity size={14} /> Match analysis</span>
@@ -232,6 +285,9 @@ export function MatchDeskTrends({ events, homeId, awayId, homeName, awayName, mi
       </div>)}
     </div><div className="desk-trend-legend"><span>{homeName}</span><span>{awayName}</span></div>
     <div className="desk-analysis-numbers"><span>Passes <b>{passing(homeId)} – {passing(awayId)}</b></span><span>Shots <b>{homeSummary.shots} – {awaySummary.shots}</b></span></div>
+    <h3>Chance Quality</h3><p className="desk-note">{heatSide === "home" ? homeName : awayName} · Non-penalty attempts grouped by expected goals. Penalties are shown separately.</p>
+    <div className="desk-shot-outcomes">{chanceQuality.buckets.map(bucket => <div key={bucket.label}><span>{bucket.label}</span><b>{bucket.attempts} · {bucket.xg.toFixed(2)} xG</b></div>)}</div>
+    {chanceQuality.unclassified > 0 && <p className="desk-note">{chanceQuality.unclassified} attempts have no valid xG value.</p>}
     <h3>Shot Locations</h3><p className="desk-note">Recorded attempts. Hover or focus a marker for details.</p>
     <div className="desk-shot-map" aria-label="Shot locations on pitch">
       {events.filter(event => event.type === "shot" && typeof event.x === "number" && typeof event.y === "number" && event.x >= 0 && event.x <= 100 && event.y >= 0 && event.y <= 100).map(event => <span key={event.id} tabIndex={0} role="img" className={"desk-shot-marker " + (event.clubId === homeId ? "home" : "away") + (event.shotOutcome === "goal" ? " goal" : "")} style={{ left: event.x + "%", top: event.y + "%" }} title={event.minute + "′ · " + (event.playerName ?? "Player") + " · " + (event.shotOutcome ?? "shot") + " · xG " + (event.expectedGoals ?? 0).toFixed(2)} aria-label={event.minute + " minute, " + (event.playerName ?? "Player") + ", " + (event.shotOutcome ?? "shot")} />)}

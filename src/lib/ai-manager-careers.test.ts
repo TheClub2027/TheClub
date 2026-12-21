@@ -66,3 +66,12 @@ test("manager results and hiring decisions remain consistent across repeated spe
   assert.equal(assessAIManagerApproach({ ...approach, clubReputation: 95 }).willing, false);
   assert.equal(assessAIManagerApproach({ ...approach, offeredWage: 1500 }).willing, false);
 });
+
+import { aiVacancySearchReady } from "./ai-manager-careers";
+test("vacancy searches take time and remain deterministic", () => {
+  for (const id of ["A", "B", "C"]) {
+    assert.equal(aiVacancySearchReady(id, 1, 1), false);
+    assert.equal(aiVacancySearchReady(id, 1, 5), true);
+    assert.equal(aiVacancySearchReady(id, 1, 3), aiVacancySearchReady(id, 1, 3));
+  }
+});

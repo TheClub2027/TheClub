@@ -1,6 +1,13 @@
 import type { Career, NewsItem } from "./game";
 import { listWorldPlayersForClub } from "./world-database";
 
+/** Old saves can contain standings stories generated before kickoff. */
+export function isUnplayedTableStory(story: { id: string; headline: string; body: string }) {
+  return story.id.startsWith("weekly-desk-") && /After 0 of \d+ rounds/i.test(story.body)
+    || /\b(?:after|played)\s+0\s+(?:games|matches|rounds)\b/i.test(story.headline + " " + story.body)
+      && /\b(?:top|lead|leads|leader|leaders|sit|sits)\b/i.test(story.headline + " " + story.body);
+}
+
 /** Keep the opening edition varied while retaining every story in the archive. */
 export function balanceNewsEdition<T extends { id: string; relatedClubIds?: string[]; type: string }>(stories: readonly T[]): T[] {
   const remaining = [...new Map(stories.map(story => [story.id, story])).values()];
@@ -48,7 +55,9 @@ export function getRegionalNewsDesk(career: Pick<Career, "clubs" | "fixtures" | 
       type: "match" as const, source: scope === "local" ? "The Local Touchline" : scope === "national" ? "The National Ledger" : "World Football Desk",
       reliability: 100, relatedClubIds: [a.id, b.id],
       headline: scope === "local" ? `Local spotlight: ${a.name} host ${b.name}` : `${a.name} prepare to face ${b.name}`,
-      body: `The ${scope} desk looks ahead to ${a.name} against ${b.name} on ${fixture.date}. ${a.name} bring a ${a.reputation}/100 club reputation into the fixture at ${a.stadium.name}. Both sides will be looking for points in their league campaign.` }];
+      body: scope === "local"
+        ? `The local desk looks ahead to ${a.name} against ${b.name} on ${fixture.date}. ${a.name} will host the fixture at ${a.stadium.name}, with both sides looking for league points.`
+        : `${a.name} prepare to host ${b.name} at ${a.stadium.name} on ${fixture.date}. The meeting is on the ${scope} fixture calendar; team news will follow closer to kick-off.` }];
   });
 }
 

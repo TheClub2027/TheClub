@@ -285,6 +285,17 @@
 .desk-analyst-comparison b:last-child { color:#efd080; }
 .desk-analyst-comparison span { color:#c6d4df; font-size:13px; }
 
+.desk-touchline-review { display:grid; gap:8px; min-width:0; padding:14px; border:1px solid #34485a; border-radius:10px; background:#172533; color:#eef3f6; }
+.desk-touchline-review h3, .desk-touchline-review p { margin:0; }
+.desk-touchline-review p, .desk-touchline-review small { color:#c1cfd9; line-height:1.5; }
+.desk-touchline-review article { display:grid; gap:7px; padding:10px; border:1px solid #40566a; border-radius:8px; background:#10202c; }
+.desk-touchline-review button { justify-self:start; border:1px solid #eac365; border-radius:6px; background:#eac365; color:#17212b; padding:8px 12px; font-weight:600; cursor:pointer; }
+.desk-touchline-review button:disabled { opacity:.55; cursor:default; }
+.desk-touchline-review button:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+.desk-goal-detail { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; margin-top:5px; }
+.desk-goal-detail small { color:#b8cbd7; font-size:12px; }
+.desk-goal-detail .desk-event-score { margin:0; }
+
 /* The camera projection uses a centred, contained image on every screen. */
 .desk-layout .match-broadcast-photo-image { object-fit:contain !important; object-position:center !important; }
 .desk-layout .match-broadcast-photo { background:#101a25; }

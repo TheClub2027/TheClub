@@ -1,5 +1,25 @@
 import type { MatchEvent } from "./game";
 
+/** Count observed changes of possession and the next recorded action.
+ * Event timestamps have minute precision, so these are not second-by-second timings.
+ */
+export function getTransitionEvidence(events: readonly MatchEvent[], clubId: string, isHome: boolean) {
+  const actions = events.filter(e => e.clubId && ["pass", "carry", "shot"].includes(e.type))
+    .slice().sort((a, b) => a.minute - b.minute);
+  let regains = 0, forwardReleases = 0, retained = 0;
+  for (let i = 1; i < actions.length; i++) {
+    const previous = actions[i - 1], current = actions[i];
+    if (current.clubId !== clubId || previous.clubId === clubId || current.minute - previous.minute > 2) continue;
+    regains++;
+    const next = actions[i + 1];
+    if (next?.clubId === clubId && next.minute - current.minute <= 2) retained++;
+    if (current.type === "shot" || (current.type === "pass" && current.passOutcome === "completed"
+      && Number.isFinite(current.passStartX) && Number.isFinite(current.x)
+      && (current.x! - current.passStartX!) * (isHome !== (current.minute > 45) ? 1 : -1) >= 10)) forwardReleases++;
+  }
+  return { regains, retained, forwardReleases };
+}
+
 /** Match event coordinates are percentages of the pitch. */
 export function getMatchTerritoryCells(events: readonly MatchEvent[], clubId: string, isHome?: boolean) {
   const cells = Array<number>(48).fill(0);
@@ -85,6 +105,26 @@ export function getShotBreakdown(events: readonly MatchEvent[], clubId: string) 
     if (shot.isPenalty) outcomes.penalties++;
   }
   return outcomes;
+}
+
+/** Compare chance quality using recorded xG only, keeping penalties separate. */
+export function getChanceQuality(events: readonly MatchEvent[], clubId: string) {
+  const buckets = [
+    { label: "Low quality", attempts: 0, xg: 0 },
+    { label: "Medium quality", attempts: 0, xg: 0 },
+    { label: "High quality", attempts: 0, xg: 0 },
+    { label: "Penalties", attempts: 0, xg: 0 },
+  ];
+  let unclassified = 0;
+  for (const event of events) {
+    if (event.clubId !== clubId || event.type !== "shot") continue;
+    const xg = event.expectedGoals;
+    if (typeof xg !== "number" || !Number.isFinite(xg) || xg < 0 || xg > 1) { unclassified++; continue; }
+    const bucket = buckets[event.isPenalty ? 3 : xg < .1 ? 0 : xg < .3 ? 1 : 2];
+    bucket.attempts++;
+    bucket.xg += xg;
+  }
+  return { buckets, unclassified };
 }
 
 /** Pressure attempts are attached to the attacking incident, so count them for the defender. */

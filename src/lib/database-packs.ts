@@ -41,7 +41,9 @@ export function parseDatabasePack(input: unknown): DatabasePack {
     for (const [id, rule] of Object.entries(p.competitions as Record<string, unknown>)) {
       if (!/^[a-zA-Z0-9_-]{1,100}$/.test(id) || !rule || typeof rule !== "object" || Array.isArray(rule)) throw new Error("Invalid competition record.");
       const value = rule as Record<string, unknown>;
-      if (!string(value.name, 60) || (value.name as string).trim().length < 3 || (value.legs !== 1 && value.legs !== 2)) throw new Error("Invalid competition record.");
+      if (!string(value.name, 60) || (value.name as string).trim().length < 3 || (value.legs !== 1 && value.legs !== 2)
+        || (value.winPoints !== undefined && (!number(value.winPoints, 1, 10) || !Number.isInteger(value.winPoints)))
+        || (value.drawPoints !== undefined && (!number(value.drawPoints, 0, (value.winPoints as number | undefined) ?? 3) || !Number.isInteger(value.drawPoints)))) throw new Error("Invalid competition record.");
     }
   }
   if (p.staff !== undefined) {

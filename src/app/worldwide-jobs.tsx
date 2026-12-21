@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { getManagerJobVacancies, applyForManagerJob, getWorldwideManagerPressure, getManagerJobFit, selectJobApplication } from "@/lib/game";
 import type { Career } from "@/lib/game";
 
-export default function WorldwideJobs({ career, setCareer }: { career: Career; setCareer: (career: Career) => void }) {
+export default function WorldwideJobs({ career, setCareer, onClub, onLeague }: { career: Career; setCareer: (career: Career) => void; onClub: (id:string) => void; onLeague: (id:string) => void }) {
   const [country, setCountry] = useState("");
   const [league, setLeague] = useState("");
   const [tab, setTab] = useState<"vacancies" | "pressure" | "applications">("vacancies");
@@ -33,9 +33,10 @@ export default function WorldwideJobs({ career, setCareer }: { career: Career; s
         const fit = opening && tab === "vacancies" ? getManagerJobFit(career, opening) : null;
         const applied = applications.findLast(a => a.clubId === c.id && a.season === career.season && career.round - a.round < 5);
         return <article key={c.id} className="job-market-row">
-          <div><strong>{c.name}</strong><small>{c.country} · {c.leagueName}</small></div>
-          <div><small>Current manager</small><span>{detail?.managerName ?? "Caretaker manager"}</span></div>
-          <div><small>Manager pressure</small><strong>{detail?.pressure ?? 0}/100 · {detail?.level}</strong><div className="pressure-meter"><i style={{width:(detail?.pressure ?? 0) + "%"}}/></div></div>
+          <div><button type="button" className="text-button" onClick={()=>onClub(c.id)}>{c.name}</button><small>{c.country} · <button type="button" className="text-button" onClick={()=>onLeague(c.leagueId)}>{c.leagueName}</button></small><small>Ambition · {career.clubs.find(x=>x.id===c.id)?.ambition ?? (opening?.ambition ?? "See club profile")}</small></div>
+          {tab === "vacancies" ? <div><small>Role status</small><strong>Vacant</strong><small>First-Team Manager</small></div> :
+            <div><small>Current manager</small><span>{detail?.managerName ?? "Position vacant"}</span></div>}
+          <div><small>{tab === "vacancies" ? "Starting pressure" : "Manager pressure"}</small><strong>{detail?.pressure ?? 0}/100 · {detail?.level}</strong><div className="pressure-meter"><i style={{width:(detail?.pressure ?? 0) + "%"}}/></div><details><summary>Pressure explained</summary><p>{detail?.explanation}</p></details></div>
           {tab === "vacancies" && fit ? <div><small>Application fit</small><strong>{fit.band}</strong><details><summary>Why this rating?</summary>{fit.reasons.map(r => <p key={r}>{r}</p>)}</details></div>
             : <div><small>{detail?.estimated ? "Estimated assessment" : "Assessment"}</small><span>{detail?.explanation}</span></div>}
           {tab === "vacancies" && <button className="button button-secondary" disabled={Boolean(applied)} onClick={() => setCareer(applyForManagerJob(career,c.id))}>{applied ? "Applied" : "Apply for job"}</button>}

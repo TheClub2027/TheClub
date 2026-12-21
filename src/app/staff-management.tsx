@@ -2,41 +2,66 @@
 
 import { useDeferredValue, useMemo, useState } from "react";
 import { BriefcaseBusiness, Check, Crown, Search, Shield, Users } from "lucide-react";
-import { CLUB_PROJECT_BLUEPRINTS, commissionStaffCourse, formatMoney, getClub, getClubBoardCapability, getClubProjectProgress, getClubResponsibilities, getCurrentBoardAgenda, getManagerProfessionalDevelopmentId, getReadableClubLabel, getStaffCourseOptions, hireStaff, proposeClubProject, releaseStaff, requestStaffCourse, resolveBoardAgenda, resolveStaffCareerRequest, setClubResponsibility, STAFF_DEVELOPMENT_COURSES } from "@/lib/game";
+import { CLUB_PROJECT_BLUEPRINTS, commissionStaffCourse, formatMoney, getClub, getClubBoardCapability, getClubProjectProgress, getClubResponsibilities, getCurrentBoardAgenda, getManagerProfessionalDevelopmentId, getReadableClubLabel, getStaffCourseOptions, getStaffCapacity, requestManagerBoardSupport, hasNewStadiumApproval, negotiateStaffAppointment, proposeClubProject, releaseStaff, requestStaffCourse, resolveBoardAgenda, resolveStaffCareerRequest, setClubResponsibility, STAFF_DEVELOPMENT_COURSES } from "@/lib/game";
 import type { Career } from "@/lib/game";
 import { getFormerPlayerStaff } from "@/lib/game";
+import { getStaffPayrollCapacity } from "@/lib/game";
 import type { BoardAgendaChoiceId, ClubProjectKind, ResponsibilityArea } from "@/lib/game";
-import { countWorldStaff, searchWorldStaff, STAFF_ROLES } from "@/lib/world-staff-database";
+import { countWorldStaff, searchWorldStaff, STAFF_ROLES, type StaffSort } from "@/lib/world-staff-database";
 import { StaffPortrait } from "./player-portrait";
 import type { StaffMember, StaffRole } from "@/lib/world-staff-database";
+import { assessManagerBoardRequest, renewStaffContract } from "@/lib/game";
 
 type Workspace = "responsibilities" | "projects" | "agenda" | "board" | "football" | "development" | "career" | "directory";
 type Props = { career: Career; setCareer: (career: Career) => void; mode: "staff" | "board"; startInDirectory?: boolean };
 
 const STAFF_TABS: readonly [Workspace, string][] = [
-  ["responsibilities", "Responsibilities"], ["football", "Club staff"], ["development", "Professional development"], ["career", "Career requests"],
+  ["football", "Club Staff"], ["responsibilities", "Responsibilities"], ["agenda", "Board Requests"], ["development", "Professional development"], ["career", "Career requests"],
 ];
 const BOARD_TABS: readonly [Workspace, string][] = [["agenda", "Board requests"], ["projects", "Projects"], ["board", "Directors"]];
 
 export default function StaffManagement({ career, setCareer, mode, startInDirectory = false }: Props) {
-  const [workspace, setWorkspace] = useState<Workspace>(startInDirectory ? "directory" : mode === "board" ? "agenda" : "responsibilities");
+  const [workspace, setWorkspace] = useState<Workspace>(startInDirectory ? "directory" : mode === "board" ? "agenda" : "football");
   const [developmentStaffId, setDevelopmentStaffId] = useState("");
   const [courseConsentStaffId, setCourseConsentStaffId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [role, setRole] = useState<StaffRole | "All roles">("All roles");
-  const [status, setStatus] = useState<"Available" | "At a club" | "All">("Available");
+  const [positionSearch, setPositionSearch] = useState<StaffRole | null>(null);
+  const [replacingSearch, setReplacingSearch] = useState(false);
+  const [boardRequestKind, setBoardRequestKind] = useState<"staff" | "transfer" | "stadium">("staff");
+  const [boardRequestRole, setBoardRequestRole] = useState<StaffRole>("Scout");
+  const [boardRequestAmount, setBoardRequestAmount] = useState("1");
+  const [negotiatingStaff, setNegotiatingStaff] = useState<StaffMember | null>(null);
+  const [staffWage, setStaffWage] = useState("");
+  const [staffYears, setStaffYears] = useState(2);
+  const [staffTermsReply, setStaffTermsReply] = useState("");
+  const [renewingStaff, setRenewingStaff] = useState<StaffMember | null>(null);
+  const [renewalWage, setRenewalWage] = useState("");
+  const [renewalYears, setRenewalYears] = useState(2);
+  const [renewalNotice, setRenewalNotice] = useState("");
+  const [replacePosition, setReplacePosition] = useState(false);
+  const [replacementId, setReplacementId] = useState("");
+  const [status, setStatus] = useState<"Available" | "At a club" | "All">("All");
   const [page, setPage] = useState(0);
+  const [sort, setSort] = useState<StaffSort>("ability");
+  const [descending, setDescending] = useState(true);
   const [profileStaffId, setProfileStaffId] = useState<string | null>(null);
   const [projectDuration, setProjectDuration] = useState<3 | 4 | 5>(5);
   const [notice, setNotice] = useState("");
   const deferredQuery = useDeferredValue(query);
   const club = getClub(career);
+  const requestAssessment = assessManagerBoardRequest(club, boardRequestKind, boardRequestKind === "stadium" ? 1 : Number(boardRequestAmount), boardRequestKind === "staff" ? boardRequestRole : undefined);
   const overrides = career.staffChanges ?? {};
   const formerStaff = useMemo(() => getFormerPlayerStaff(career), [career]);
   const worldCounts = useMemo(() => countWorldStaff(overrides), [overrides]);
-  const pageSize = 8;
-  const results = useMemo(() => searchWorldStaff(deferredQuery, role, status, page * pageSize, pageSize, overrides, formerStaff), [deferredQuery, role, status, page, overrides, formerStaff]);
+  const pageSize = 30;
+  const results = useMemo(() => searchWorldStaff(deferredQuery, role, status, page * pageSize, pageSize, overrides, formerStaff, sort, descending, career.staffProfiles, career.season), [deferredQuery, role, status, page, overrides, formerStaff, sort, descending, career.staffProfiles, career.season]);
   const clubStaff = club.staff ?? [];
+  const staffingRoles = STAFF_ROLES.filter(role => !["First-Team Manager", "Chairperson", "Finance Director", "Supporter Director"].includes(role));
+  const roleLabel = (role: StaffRole) => role === "Sporting Director" ? "Director of Football" : role;
+  const findCandidates = (role: StaffRole, replacing = false) => {
+    setReplacingSearch(replacing); setPositionSearch(role); setProfileStaffId(null); setRole(role); setStatus("All"); setPage(0); setQuery(""); setWorkspace("directory");
+  };
   const selectedProfile = results.people.find((person) => person.id === profileStaffId) ?? null;
   const managerCourseId = getManagerProfessionalDevelopmentId(career);
   const managerCourseParticipant: StaffMember = { id: managerCourseId, name: career.manager, role: "First-Team Manager", age: 38, nationality: "English", region: "Manager career", experience: Math.max(1, (career.managerCareerHistory?.length ?? 1) + Math.max(0, career.season - 1)), ability: career.managerReputation, wage: 0, focus: "Management and tactical leadership", professionalQualifications: career.managerQualifications ?? [], clubId: career.clubId, clubName: club.name };
@@ -57,10 +82,19 @@ export default function StaffManagement({ career, setCareer, mode, startInDirect
   ].map((section) => ({ ...section, items: responsibilities.filter((item) => section.ids.includes(item.id)) }));
   const boardAgenda = getCurrentBoardAgenda(career);
   const workspaceTabs = mode === "board" ? BOARD_TABS : STAFF_TABS;
-  const appointed = (staffId: string) => {
-    const next = hireStaff(career, staffId);
-    if (next === career) setNotice("The appointment needs more available funds or the person is already employed.");
-    else { setCareer(next); setNotice("Appointment confirmed. The club’s staffing record has been updated."); }
+  const appointed = () => {
+    if (!negotiatingStaff) return;
+    const result = negotiateStaffAppointment(career, negotiatingStaff.id, Number(staffWage), staffYears, replacePosition, replacementId || undefined);
+    setStaffTermsReply(result.message);
+    if (result.status === "Accepted") {
+      setCareer(result.career); setNotice(result.message); setNegotiatingStaff(null);
+      if (positionSearch) { setPositionSearch(null); setWorkspace("football"); }
+    } else if (result.status === "Countered" && result.demand) setStaffWage(String(result.demand));
+  };
+  const openStaffTerms = (person: StaffMember) => {
+    setNegotiatingStaff(person); setStaffWage(String(person.wage)); setStaffYears(2); setStaffTermsReply("");
+    setReplacementId([...clubStaff, ...(club.board ?? [])].find(member => member.role === person.role)?.id ?? "");
+    setReplacePosition(positionSearch ? replacingSearch : getStaffCapacity(club, person.role).vacant === 0);
   };
   const release = (staffId: string, name: string) => {
     setCareer(releaseStaff(career, staffId));
@@ -134,10 +168,10 @@ export default function StaffManagement({ career, setCareer, mode, startInDirect
     <button className="button button-secondary button-small" onClick={() => release(person.id, person.name)} aria-label={"Release " + person.name}>Release</button>
   </article>})}{!people.length && <p className="people-empty">No appointments in this group.</p>}</div>;
   return <>
-    <div className="section-heading"><div><p className="eyebrow">{mode === "board" ? "CLUB GOVERNANCE" : "PEOPLE & CLUB OPERATIONS"}</p><h1>{mode === "board" ? "Board" : "Club Staff"}</h1><p className="muted section-detail">{mode === "board" ? `Review requests, direct club projects and see who represents ${club.name}.` : `Recruit club expertise, manage development and assign operational leads at ${club.name}.`}</p></div><span className="people-club-tag"><Shield size={15} /> {club.name}</span></div>
+    <div className="section-heading"><div><p className="eyebrow">{mode === "board" ? "CLUB GOVERNANCE" : "PEOPLE & CLUB OPERATIONS"}</p><h1>{mode === "board" ? "Board" : startInDirectory ? "Staff Database" : "Club Staff"}</h1><p className="muted section-detail">{mode === "board" ? `Review requests, direct club projects and see who represents ${club.name}.` : startInDirectory ? "Search worldwide staff, compare attributes and appoint available candidates." : `Manage appointments, development and responsibilities at ${club.name}.`}</p></div><span className="people-club-tag"><Shield size={15} /> {club.name}</span></div>
     {mode === "board" ? <div className="people-metrics people-metrics-board"><article><Crown size={17} /><span><strong>{board.length}</strong><small>DIRECTORS</small></span></article><article><BriefcaseBusiness size={17} /><span><strong>{boardAgenda.filter((agenda) => agenda.status === "Open").length}</strong><small>OPEN REQUESTS</small></span></article><article><Shield size={17} /><span><strong>{club.boardTrust}%</strong><small>BOARD TRUST</small></span></article><article><Check size={17} /><span><strong>{boardCapability.rating}<small className="board-capability-denominator"> / 20</small></strong><small>BOARD CAPABILITY</small><small className="board-capability-record">{boardCapability.completedProjects} completed · {boardCapability.missedProjects} missed</small></span></article><article><BriefcaseBusiness size={17} /><span><strong>{club.project?.status === "Active" ? "Active" : "None"}</strong><small>CLUB PROJECT</small></span></article></div> : <div className="people-metrics people-metrics-staff"><article><Users size={17} /><span><strong>{worldCounts.total.toLocaleString("en-GB")}</strong><small>FICTIONAL STAFF DATABASE</small></span></article><article><BriefcaseBusiness size={17} /><span><strong>{worldCounts.atClub.toLocaleString("en-GB")}</strong><small>EMPLOYED WORLDWIDE</small></span></article><article><Search size={17} /><span><strong>{worldCounts.available.toLocaleString("en-GB")}</strong><small>AVAILABLE TO APPROACH</small></span></article></div>}
     {notice && <div className="inline-notice"><Check size={15} />{notice}<button onClick={() => setNotice("")}>Dismiss</button></div>}
-    <nav className="compact-workspace-tabs people-workspace-tabs" aria-label={`${mode === "board" ? "Board" : "Staff"} workspaces`}>{workspaceTabs.map(([id, label]) => <button key={id} type="button" className={workspace === id ? "active" : ""} aria-pressed={workspace === id} onClick={() => setWorkspace(id)}>{label}</button>)}</nav>
+    {!startInDirectory && <nav className="compact-workspace-tabs people-workspace-tabs" aria-label={`${mode === "board" ? "Board" : "Staff"} workspaces`}>{workspaceTabs.map(([id, label]) => <button key={id} type="button" className={workspace === id ? "active" : ""} aria-pressed={workspace === id} onClick={() => setWorkspace(id)}>{label}</button>)}</nav>}
     <div className={`people-workspace-panel people-workspace-${workspace}`}>
     {workspace === "responsibilities" && <>
     <section className="panel people-panel responsibilities-panel"><div className="people-section-heading"><div><p className="eyebrow">DELEGATION & AUTHORITY</p><h2>Club responsibilities</h2></div><span>Staff ability improves their area · extra duties reduce focus</span></div><p className="responsibilities-intro">Assign an operational lead for match day, training, recruitment, contracts, media, commercial work and supporter relations. Additional duties affect staff focus.</p>{responsibilitySections.map((section) => <section className="responsibility-subsection" key={section.title}><div className="responsibility-subsection-heading"><h3>{section.title}</h3><span>{section.items.length} responsibilities</span></div><div className="responsibility-grid">{section.items.map((item) => <article className="responsibility-card" key={item.id}>
@@ -161,6 +195,27 @@ export default function StaffManagement({ career, setCareer, mode, startInDirect
     </section>
     </>}
     {workspace === "agenda" && <>
+    <section className="panel people-panel staff-board-request">
+      <div className="people-section-heading"><div><p className="eyebrow">MANAGER REQUESTS</p><h2>Request Board Approval</h2></div></div>
+      <form onSubmit={event => {
+        event.preventDefault();
+        const next = requestManagerBoardSupport(career, boardRequestKind, boardRequestKind === "stadium" ? 1 : Number(boardRequestAmount), boardRequestKind === "staff" ? boardRequestRole : undefined);
+        if (next === career) { setNotice("This request cannot be submitted again today or is outside the permitted range."); return; }
+        setCareer(next);
+        setNotice(getClub(next).managerBoardRequests?.[0]?.reason ?? "Request recorded.");
+      }}>
+        <label>Request Type<select value={boardRequestKind} onChange={event => { setBoardRequestKind(event.target.value as typeof boardRequestKind); setBoardRequestAmount("1"); }}><option value="staff">Additional Staff Places</option><option value="transfer">Increase Transfer Budget</option><option value="stadium">Build New Stadium</option></select></label>
+        {boardRequestKind === "staff" && <label>Staff Role<select value={boardRequestRole} onChange={event => setBoardRequestRole(event.target.value as StaffRole)}>{staffingRoles.filter(role => role !== "Sporting Director").map(role => <option key={role} value={role}>{roleLabel(role)}</option>)}</select></label>}
+        {boardRequestKind !== "stadium" && <label>{boardRequestKind === "staff" ? "Additional Places" : "Additional Budget (£)"}<input type="number" min={1} max={boardRequestKind === "staff" ? 5 : undefined} step={1} required value={boardRequestAmount} onChange={event => setBoardRequestAmount(event.target.value)} /></label>}
+        <button type="submit" className="button button-primary" disabled={boardRequestKind === "stadium" && hasNewStadiumApproval(club)}>Submit Request</button>
+      </form>
+      <div className="staff-board-assessment" aria-label="Request assessment">
+        <strong>Board Assessment</strong>
+        {requestAssessment.checks.map(check => <div key={check.label}><span className={check.passed ? "assessment-pass" : "assessment-fail"}>{check.passed ? "Met" : "Not met"}</span><span><b>{check.label}</b><small>{check.detail}</small></span></div>)}
+      </div>
+      {notice && <p role="status" className="staff-board-notice">{notice}</p>}
+      {(club.managerBoardRequests ?? []).map(request => <article className="staff-board-record" key={request.id}><strong>{request.kind === "staff" && request.role ? roleLabel(request.role) + " Places" : request.kind === "transfer" ? "Transfer Budget" : "New Stadium"} · {request.status}</strong><span>{request.date} · {request.reason}</span></article>)}
+    </section>
     <section className="panel people-panel board-agenda-panel"><div className="people-section-heading"><div><p className="eyebrow">LIVE CLUB GOVERNANCE</p><h2>Board agenda</h2></div><span>Decisions are saved to this club's history</span></div><p className="project-planner-intro">Meetings are called when club conditions need a response. Directors record their preference, and your choice changes the club's position.</p>
       {boardAgenda.map((agenda) => <article className={`board-agenda-card board-agenda-${agenda.status.toLowerCase()}`} key={agenda.id}>
         <div className="board-agenda-head"><div><span className={`club-project-status status-${agenda.status === "Open" ? "active" : "completed"}`}>{agenda.status}</span><h3>{agenda.title}</h3></div><small>SEASON {agenda.season} · ROUND {agenda.round}</small></div>
@@ -171,7 +226,25 @@ export default function StaffManagement({ career, setCareer, mode, startInDirect
     </section>
     </>}
     {workspace === "board" && <section className="panel people-panel people-list-workspace"><div className="people-section-heading"><div><p className="eyebrow">CLUB LEADERSHIP</p><h2>Board members</h2></div><span>{board.length} appointments · board capability {boardCapability.rating}/20 · completed club projects improve the score</span></div>{list(board)}</section>}
-    {workspace === "football" && <section className="panel people-panel people-list-workspace"><div className="people-section-heading"><div><p className="eyebrow">FIRST TEAM & RECRUITMENT</p><h2>Club staff</h2></div><span>{clubStaff.length} appointments · weekly wages are recorded</span></div>{list(clubStaff)}</section>}
+    {workspace === "football" && <section className="panel people-panel people-list-workspace">
+      <div className="people-section-heading"><div><p className="eyebrow">CLUB ORGANISATION</p><h2>Staff Positions</h2></div><span>Allocated places depend on club resources</span></div>
+      <p className="staff-payroll-summary">Weekly Staff Payroll · {formatMoney(getStaffPayrollCapacity(club).committed)} of {formatMoney(getStaffPayrollCapacity(club).allowance)} allocated · {formatMoney(getStaffPayrollCapacity(club).remaining)} available</p>
+      <div className="staff-position-grid">{staffingRoles.map(role => {
+        const people = [...clubStaff, ...board].filter(p => p.role === role);
+        const person = people[0];
+        const capacity = getStaffCapacity(club, role);
+        return <article className="staff-position-card" key={role}>
+          {person ? <StaffPortrait className="people-person-avatar" id={person.id} name={person.name} sourcePlayerId={person.formerPlayerId} /> : <span className="responsibility-mark"><BriefcaseBusiness size={18} /></span>}
+          <div className="staff-position-info"><strong>{roleLabel(role)}</strong><span>{capacity.filled} / {capacity.limit} places filled</span>
+            <small>{capacity.extra ? `Includes ${capacity.extra} board-approved places` : capacity.limit ? "Allocated by club stature" : "No places allocated"}</small></div>
+          <div className="staff-position-members">{people.map(member => <div key={member.id}><span>{member.name} · {member.ability}{member.contractExpirySeason ? ` · Exp. S${member.contractExpirySeason}` : ""}</span><span className="staff-member-actions">{role !== "Sporting Director" && <button type="button" onClick={() => { setRenewingStaff(member); setRenewalWage(String(Math.ceil(member.wage * 1.05))); setRenewalYears(2); setRenewalNotice(""); }}>Renew</button>}<button type="button" onClick={() => release(member.id, member.name)}>Release</button></span></div>)}</div>
+          <div className="staff-position-actions">{capacity.vacant > 0 && <button type="button" className="button button-primary button-small" onClick={() => findCandidates(role)}>Fill Position ({capacity.vacant})</button>}
+          {capacity.filled > 0 && <button type="button" className="button button-secondary button-small" onClick={() => findCandidates(role, true)}>Find Replacement</button>}
+          {role !== "Sporting Director" && <button type="button" className="button button-secondary button-small" onClick={() => { setBoardRequestKind("staff"); setBoardRequestRole(role); setBoardRequestAmount("1"); setNotice(""); setWorkspace("agenda"); }}>Request Places</button>}</div>
+        </article>;
+      })}</div>
+      {clubStaff.some(p => !staffingRoles.includes(p.role)) && <div><h3>Other Appointments</h3>{list(clubStaff.filter(p => !staffingRoles.includes(p.role)))}</div>}
+    </section>}
     {workspace === "development" && <section className="panel people-panel staff-development-workspace">
       <div className="people-section-heading"><div><p className="eyebrow">STAFF EDUCATION · BOARD FUNDED</p><h2>Professional development</h2></div><span>Courses improve staff ability and club training standards</span></div>
       <div className="staff-development-intro"><p>Submit a course for board approval. Staff nominations need the member's agreement on dates and workload; staff requests first go to the manager. No fee is charged until the board approves.</p><label>DEVELOPMENT PLAN<select value={developmentStaff.id} onChange={(event) => { setDevelopmentStaffId(event.target.value); setCourseConsentStaffId(null); }} aria-label="Select a professional development participant"><option value={managerCourseId}>{career.manager} · Manager · reputation {career.managerReputation}</option>{clubStaff.map((person) => <option key={person.id} value={person.id}>{person.name} · {person.role} · ability {person.ability}</option>)}</select></label></div>
@@ -201,13 +274,36 @@ export default function StaffManagement({ career, setCareer, mode, startInDirect
       })}{!staffCareerRequests.length && <p className="people-empty">No staff career requests are open. Staff can request a course from Professional development or raise a contract and promotion discussion as their careers progress.</p>}</div>
     </section>}
     {workspace === "directory" && <>
+    {positionSearch && <div className="staff-position-search"><button type="button" className="button button-secondary button-small" onClick={() => { setPositionSearch(null); setWorkspace("football"); }}>Back to Staff Positions</button><span>Recruiting for <strong>{roleLabel(positionSearch)}</strong>. Appointing a candidate replaces the current holder if the position is filled.</span></div>}
     <section className="panel people-panel people-database"><div className="people-section-heading"><div><p className="eyebrow">WORLD STAFF DIRECTORY</p><h2>Find your next appointment</h2></div><span>{results.total.toLocaleString("en-GB")} matches</span></div>
-      <div className="people-filters"><label className="people-search"><Search size={15} /><input aria-label="Search staff database" placeholder="Name, specialty, nationality or region" value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} /></label><label>ROLE<select value={role} onChange={(event) => { setRole(event.target.value as StaffRole | "All roles"); setPage(0); }}><option>All roles</option>{STAFF_ROLES.map((entry) => <option key={entry}>{entry}</option>)}</select></label><label>EMPLOYMENT<select value={status} onChange={(event) => { setStatus(event.target.value as typeof status); setPage(0); }}><option>Available</option><option>At a club</option><option>All</option></select></label></div>
-      <div className="staff-directory-list">{results.people.map((person) => { const atThisClub = person.clubId === club.id; const available = person.clubId === null; const employer = person.clubId ? getReadableClubLabel(career, person.clubId, person.clubName) : person.clubName ?? `${person.region} network`; return <article className="staff-directory-row" key={person.id}><StaffPortrait className="people-person-avatar" id={person.id} name={person.name} /><div className="staff-directory-copy"><strong>{person.name}</strong><span>{person.role} · {person.focus}</span><small>{person.nationality} · {person.region} · {person.experience} years</small></div><span className="staff-directory-age">{person.age}</span><span className="staff-directory-ability">{person.ability}<small>ABILITY</small></span><div className="staff-directory-status"><span className={available ? "staff-available" : atThisClub ? "staff-current" : "staff-employed"}>{available ? "AVAILABLE" : atThisClub ? "YOUR CLUB" : "AT A CLUB"}</span><small>{employer}</small></div><button type="button" className="button button-secondary button-small" aria-expanded={profileStaffId === person.id} onClick={() => setProfileStaffId((current) => current === person.id ? null : person.id)}>Profile</button>{available ? <button className="button button-primary button-small" disabled={club.balance < person.wage * 8} onClick={() => appointed(person.id)}>Appoint · {formatMoney(person.wage * 8, true)}</button> : atThisClub ? <span className="staff-current-action">On your roster</span> : <span className="staff-current-action">Not available</span>}</article>; })}{!results.people.length && <div className="people-empty">No staff matched those filters. Try another role or region.</div>}</div>
-      {selectedProfile && <section className="staff-database-profile" aria-label={`${selectedProfile.name} staff profile`}><div className="staff-database-profile-heading"><div><p className="eyebrow">STAFF PROFILE</p><h3>{selectedProfile.name}</h3><span>{selectedProfile.role} · {selectedProfile.age} · {selectedProfile.nationality} · {selectedProfile.experience} years in football</span></div><strong>{selectedProfile.ability}<small>OVERALL</small></strong></div><p>Focus: {selectedProfile.focus}. Weekly wage expectation: {formatMoney(selectedProfile.wage, true)}.</p><div className="staff-attribute-grid">{([['Coaching', 'coaching'], ['Tactical knowledge', 'tacticalKnowledge'], ['Man management', 'manManagement'], ['Judging ability', 'judgingAbility'], ['Judging potential', 'judgingPotential'], ['Fitness', 'fitness'], ['Physiotherapy', 'physiotherapy'], ['Scouting', 'scouting'], ['Negotiation', 'negotiation'], ['Youth development', 'youthDevelopment']] as const).map(([label, key]) => { const value = selectedProfile.attributes?.[key] ?? selectedProfile.ability; return <div key={key}><span>{label}</span><strong>{value}</strong><i><b style={{ width: `${value}%` }} /></i></div>; })}</div></section>}
+      <div className="people-filters"><label className="people-search"><Search size={15} /><input aria-label="Search staff database" placeholder="Name, specialty, nationality or region" value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} /></label><label>ROLE<select value={role} onChange={(event) => { setRole(event.target.value as StaffRole | "All roles"); setPage(0); }}><option>All roles</option>{STAFF_ROLES.map((entry) => <option key={entry} value={entry}>{roleLabel(entry)}</option>)}</select></label><label>EMPLOYMENT<select value={status} onChange={(event) => { setStatus(event.target.value as typeof status); setPage(0); }}><option>Available</option><option>At a club</option><option>All</option></select></label></div>
+      <div className="staff-table-scroll"><table className="staff-results-table"><thead><tr>{([["name","Name"],["role","Role"],["age","Age"],["clubName","Club"],["ability","Ability"],["experience","Experience"],["wage","Weekly Wage"],["coaching","Coaching"],["tacticalKnowledge","Tactics"],["scouting","Scouting"],["manManagement","Management"]] as [StaffSort,string][]).map(([key,label]) => <th key={key} scope="col" aria-sort={sort === key ? descending ? "descending" : "ascending" : "none"}><button type="button" onClick={() => { setDescending(sort === key ? !descending : key === "ability" || key === "age" || key === "wage" || key === "experience"); setSort(key); setPage(0); }}>{label} {sort === key ? descending ? "↓" : "↑" : "↕"}</button></th>)}<th scope="col">Nationality</th><th scope="col">Actions</th></tr></thead><tbody>{results.people.map(person => {
+const atThisClub = person.clubId === club.id, available = person.clubId === null;
+const employer = person.clubId ? getReadableClubLabel(career, person.clubId, person.clubName) : "Free agent";
+return <tr key={person.id}><td><button type="button" className="staff-name-link" aria-expanded={profileStaffId === person.id} onClick={() => setProfileStaffId(current => current === person.id ? null : person.id)}><StaffPortrait className="people-person-avatar" id={person.id} name={person.name} /><strong>{person.name}</strong></button></td><td>{roleLabel(person.role)}</td><td>{person.age}</td><td>{employer}</td><td><b>{person.ability}</b></td><td>{person.experience} yrs</td><td>{formatMoney(person.wage, true)}</td>{(["coaching","tacticalKnowledge","scouting","manManagement"] as const).map(key=><td key={key}>{person.attributes?.[key] ?? person.ability}</td>)}<td>{person.nationality}</td><td>{atThisClub ? <span>Your club</span> : <button className="button button-primary button-small" onClick={() => openStaffTerms(person)}>{available ? "Negotiate" : "Approach"}</button>}</td></tr>;
+})}</tbody></table></div>{!results.people.length && <div className="people-empty">No staff matched those filters.</div>}
+{selectedProfile && <section className="staff-database-profile" aria-label={`${selectedProfile.name} staff profile`}><div className="staff-database-profile-heading"><div><p className="eyebrow">STAFF PROFILE</p><h3>{selectedProfile.name}</h3><span>{roleLabel(selectedProfile.role)} · {selectedProfile.age} · {selectedProfile.nationality} · {selectedProfile.experience} years in football</span></div><strong>{selectedProfile.ability}<small>OVERALL</small></strong></div><p>Focus: {selectedProfile.focus}. Weekly wage expectation: {formatMoney(selectedProfile.wage, true)}.</p><div className="staff-attribute-grid">{([['Coaching', 'coaching'], ['Tactical knowledge', 'tacticalKnowledge'], ['Man management', 'manManagement'], ['Judging ability', 'judgingAbility'], ['Judging potential', 'judgingPotential'], ['Fitness', 'fitness'], ['Physiotherapy', 'physiotherapy'], ['Scouting', 'scouting'], ['Negotiation', 'negotiation'], ['Youth development', 'youthDevelopment']] as const).map(([label, key]) => { const value = selectedProfile.attributes?.[key] ?? selectedProfile.ability; return <div key={key}><span>{label}</span><strong>{value}</strong><i><b style={{ width: `${value}%` }} /></i></div>; })}</div></section>}
       <div className="database-pagination"><span>Showing {results.people.length} of {results.total.toLocaleString("en-GB")}</span><div><button className="button button-secondary button-small" disabled={page === 0} onClick={() => setPage((current) => Math.max(0, current - 1))}>Previous</button><button className="button button-secondary button-small" disabled={(page + 1) * pageSize >= results.total} onClick={() => setPage((current) => current + 1)}>Next staff</button></div></div>
     </section>
     </>}
     </div>
+    {renewingStaff && <div className="staff-terms-overlay"><section role="dialog" aria-modal="true" aria-label="Renew staff contract" className="panel staff-terms-dialog">
+      <h2>Renew Staff Contract</h2><p>{renewingStaff.name} · {roleLabel(renewingStaff.role)} · Current wage {formatMoney(renewingStaff.wage)}/week</p>
+      <label>Weekly Wage (£)<input type="number" min={1} value={renewalWage} onChange={event => setRenewalWage(event.target.value)} /></label>
+      <label>Contract Length<select value={renewalYears} onChange={event => setRenewalYears(Number(event.target.value))}>{[1, 2, 3, 4].map(year => <option key={year} value={year}>{year} years</option>)}</select></label>
+      <p>Staff expect at least a 5% increase. Renewal costs two weeks of the agreed wage.</p>
+      {renewalNotice && <p role="status">{renewalNotice}</p>}
+      <div className="staff-position-actions"><button type="button" className="button button-primary" onClick={() => { const next = renewStaffContract(career, renewingStaff.id, Number(renewalWage), renewalYears); if (next === career) { setRenewalNotice("Terms declined. Check the wage increase, payroll allowance and available cash."); return; } setCareer(next); setNotice(`${renewingStaff.name} has renewed their contract.`); setRenewingStaff(null); }}>Agree Renewal</button><button type="button" className="button button-secondary" onClick={() => setRenewingStaff(null)}>Cancel</button></div>
+    </section></div>}
+    {negotiatingStaff && <div className="staff-terms-overlay"><section role="dialog" aria-modal="true" aria-label="Staff contract negotiation" className="panel staff-terms-dialog">
+      <h2>Negotiate Staff Contract</h2><p>{negotiatingStaff.name} · {roleLabel(negotiatingStaff.role)} · Ability {negotiatingStaff.ability}</p>
+      <p>{negotiatingStaff.clubId ? "An employed candidate may require compensation and can decline the approach." : "Out of contract. The candidate may counter or decline."}</p>
+      {replacePosition && <label>Replace Staff Member<select value={replacementId} onChange={event => setReplacementId(event.target.value)}>{[...clubStaff, ...(club.board ?? [])].filter(member => member.role === negotiatingStaff.role).map(member => <option key={member.id} value={member.id}>{member.name} · Ability {member.ability}</option>)}</select></label>}
+      <label>Weekly Wage (£)<input type="number" min="1" value={staffWage} onChange={event => setStaffWage(event.target.value)} /></label>
+      <label>Contract Length<select value={staffYears} onChange={event => setStaffYears(Number(event.target.value))}>{[1,2,3,4].map(year => <option key={year} value={year}>{year} year{year > 1 ? "s" : ""}</option>)}</select></label>
+      <p>Signing fee: four weeks of agreed wages. Employed staff also require compensation.</p>
+      {staffTermsReply && <p role="status">{staffTermsReply}</p>}
+      <div className="staff-position-actions"><button type="button" className="button button-primary" onClick={appointed}>Submit Terms</button><button type="button" className="button button-secondary" onClick={() => setNegotiatingStaff(null)}>Cancel</button></div>
+    </section></div>}
   </>;
 }

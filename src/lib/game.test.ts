@@ -1,3 +1,4 @@
+import { getOwnerStaffShortlist } from "./ownership-shortlist";
 import { getBackgroundPlayerProfile } from "./game";
 import { playerFootballQuality } from "./squad-quality";
 import assert from "node:assert/strict";
@@ -37,6 +38,7 @@ import {
   CLUB_BADGE_EMBLEMS,
   CLUB_BADGE_FIELDS,
   CLUB_OPTIONS,
+  CLUB_RESPONSIBILITY_DEFINITIONS,
   createMatchRandom,
   chooseAIManagerTeamTalk,
   CLUB_BADGE_SHAPES,
@@ -54,6 +56,7 @@ import {
   getDomesticCupPlayerHistory,
   createCareerId,
   createOwnershipCareer,
+  loadOwnershipMarketCountry,
   dismissOwnerManager,
   getAreaScoutingCost,
   getAreaScoutingCrew,
@@ -636,8 +639,8 @@ test("new careers include a working league, editable squad and believable funds"
   assert.deepEqual(normalizeCareer(customSave).clubs.find((club) => club.id === customClub.id)?.badge, approvedCustomBadge, "board-approved custom crests are not overwritten by the default-design migration");
   const profile = career.players.find((player) => player.clubId === career.clubId)!;
   const isSeniorSquadPlayer = (player: (typeof career.players)[number]) => !player.id.startsWith("academy-") && !player.id.startsWith("ai-y") && !player.id.startsWith("scout-") && !/^y\d+-/.test(player.id);
-  const premierSquad = career.players.filter((player) => player.clubId === "NPA" && player.age >= 16 && isSeniorSquadPlayer(player));
-  const lowerTierSquad = career.players.filter((player) => player.clubId === "ASH118" && player.age >= 16 && isSeniorSquadPlayer(player));
+  const premierSquad = career.players.filter((player) => player.clubId === "NPA" && player.age >= 16 && isSeniorSquadPlayer(player) && player.squadLevel === "First team");
+  const lowerTierSquad = career.players.filter((player) => player.clubId === "ASH118" && player.age >= 16 && isSeniorSquadPlayer(player) && player.squadLevel === "First team");
   const squadAverage = (players: typeof premierSquad) => players.reduce((sum, player) => sum + player.overall, 0) / Math.max(1, players.length);
   assert.ok(squadAverage(premierSquad) >= 75 && premierSquad.some((player) => player.overall >= 80), "top-flight clubs contain quality and world-class players");
   assert.ok(squadAverage(premierSquad) > squadAverage(lowerTierSquad) + 15, "the squad ability gap between a leading club and the lower pyramid is visible");
@@ -763,10 +766,10 @@ test("National South reputation keeps a fallen giant distinctive without overrat
   assert.ok(worldDocklandsStrength <= worldLeagueMedian + 3, `world-database ratings should match the career balance (${worldDocklandsStrength.toFixed(2)} vs ${worldLeagueMedian.toFixed(2)})`);
 });
 
-test("new careers assign eligible leaders to all six operating responsibilities", () => {
+test("new careers assign eligible leaders to all operating responsibilities", () => {
   const career = createCareer("Jamie Taylor", "WPR");
   const assignments = getClubResponsibilities(career);
-  assert.equal(assignments.length, 6);
+  assert.deepEqual(assignments.map((item) => item.id), CLUB_RESPONSIBILITY_DEFINITIONS.map((item) => item.id));
   for (const responsibility of assignments) {
     assert.ok(responsibility.options.length > 0, `${responsibility.title} has eligible staff`);
     assert.ok(responsibility.assigned, `${responsibility.title} has a named lead`);
@@ -1274,7 +1277,12 @@ test("manager inbox delivers match briefings, press decisions and actionable tra
   }
   const resumed = advanceCareerCalendarDay(cleared);
   assert.ok(!getRequiredManagerInboxActions(cleared).some(message => message.id === `transfer-bid:${windowOffer.id}`), "the resolved bid no longer blocks the calendar");
-  assert.ok(resumed.advancedDays === 1 || resumed.event === "inbox" || resumed.event === "preseason", resumed.message);
+  // Other competitions may settle on the current date before the clock moves.
+  // This is a valid calendar step when the saved fixture results change.
+  const settledWorldFixture = resumed.event === "day" && resumed.advancedDays === 0
+    && (resumed.career.continentalFixtures ?? []).some(fixture => fixture.played
+      && !cleared.continentalFixtures?.find(previous => previous.id === fixture.id)?.played);
+  assert.ok(resumed.advancedDays === 1 || resumed.event === "inbox" || resumed.event === "preseason" || settledWorldFixture, resumed.message);
 });
 
 test("the tactical laboratory reads the opponent, rehearses a counter and uses it once", () => {
@@ -1862,6 +1870,8 @@ test("world season rollover promotes two clubs and relegates two across the acti
   assert.equal(getClub(next, secondChampion.id).leagueId, top.id);
   assert.equal(getClub(next, secondRunnerUp.id).leagueId, top.id);
   assert.equal(getClub(next, topBottom.id).leagueId, second.id);
+  assert.ok(["Mid-Table", "Avoid Relegation"].includes(getClub(next, secondChampion.id).ambition ?? ""), "promoted clubs receive a fresh, achievable objective");
+  assert.ok(getClub(next, topBottom.id).targetPosition >= 1 && getClub(next, topBottom.id).targetPosition <= second.clubs, "relegated clubs receive a valid target");
   assert.equal(next.clubs.filter((club) => club.leagueId === top.id).length, top.clubs);
   assert.equal(next.clubs.filter((club) => club.leagueId === second.id).length, second.clubs);
   assert.ok(getClub(next, secondChampion.id).history?.some((entry) => entry.title === "Promotion won"));
@@ -2350,10 +2360,13 @@ test("TC-001 foundation: matched pre-match inputs and deterministic replays have
     1_442_001, 1_442_002, 1_442_003, 1_442_004, 1_442_005,
     1_442_006, 1_442_007, 1_442_008, 1_442_009, 1_442_010,
   ]) {
-    const managedResult = playMatchday(structuredClone(managed), seed);
-    const managedReplay = playMatchday(structuredClone(managed), seed);
-    const aiResult = playMatchday(structuredClone(aiManaged), seed);
-    const aiReplay = playMatchday(structuredClone(aiManaged), seed);
+    // Compare the same aggregate simulation path for both control modes.
+    // The watched-match engine has its own event stream and is covered by
+    // the separate watched/quick parity tests.
+    const managedResult = playMatchday(structuredClone(managed), seed, undefined, undefined, undefined, true);
+    const managedReplay = playMatchday(structuredClone(managed), seed, undefined, undefined, undefined, true);
+    const aiResult = playMatchday(structuredClone(aiManaged), seed, undefined, undefined, undefined, true);
+    const aiReplay = playMatchday(structuredClone(aiManaged), seed, undefined, undefined, undefined, true);
     const managedFixture: Career["fixtures"][number] = managedResult.fixtures.find((fixture) => fixture.id === parityFixtureId)!;
     const managedReplayFixture: Career["fixtures"][number] = managedReplay.fixtures.find((fixture) => fixture.id === parityFixtureId)!;
     const aiFixture: Career["fixtures"][number] = aiResult.fixtures.find((fixture) => fixture.id === parityFixtureId)!;
@@ -2942,7 +2955,7 @@ test("elite AI clubs keep first-team squads at a believable size across summer w
   }
   const topSix = career.clubs.filter((club) => club.leagueId === "premier").sort((first, second) => second.reputation - first.reputation || first.id.localeCompare(second.id)).slice(0, 6);
   for (const club of topSix) {
-    const seniorPlayers = career.players.filter((player) => player.clubId === club.id && player.age >= 18);
+    const seniorPlayers = career.players.filter((player) => player.clubId === club.id && player.squadLevel === "First team" && player.age >= 18);
     assert.ok(seniorPlayers.length >= 18, `${club.name} should keep enough senior cover`);
     assert.ok(seniorPlayers.length <= 24, `${club.name} should release fringe players before overfilling its squad`);
   }
@@ -3483,14 +3496,16 @@ test("a qualified first-team coach can request an affordable promotion and the d
     const qualificationPremium = Math.min(360, (person.professionalQualifications?.length ?? 0) * 90);
     return Math.round((250 + person.ability * 8.2 + person.experience * 2 + club.reputation * 1.7 + rolePremium + qualificationPremium) / 50) * 50;
   };
-  for (const person of club.staff ?? []) person.wage = Math.round(marketWage(person) * 0.8 / 50) * 50;
+  for (const person of club.staff ?? []) person.wage = marketWage(person);
   const candidate = club.staff!.find((person) => person.role === "First-Team Coach")!;
   candidate.ability = 90;
   candidate.experience = 12;
   candidate.professionalQualifications = [{ courseId: "leadership", title: "Football Leadership Programme", focus: "Leadership and tactical preparation", completedDate: "01 Jul", attempt: 1 }];
   candidate.wage = Math.round(marketWage(candidate) * 0.82 / 50) * 50;
   const hash = (value: string) => [...value].reduce((seed, character) => Math.imul(seed ^ character.charCodeAt(0), 16777619), 2166136261) >>> 0;
-  career.id = Array.from({ length: 100 }, (_, index) => `staff-promotion-regression-${index}`).find((id) => hash(`${id}:${candidate.id}:2026-08-01:staff-promotion`) % 100 < 24)!;
+  const promotionSeed = Array.from({ length: 1000 }, (_, index) => `staff-promotion-regression-${index}`).find((id) => hash(`${id}:${candidate.id}:2026-08-01:staff-promotion`) % 100 < 24 && hash(`${id}:${candidate.id}:2026-08-01:staff-pay-review`) % 100 >= 18);
+  assert.ok(promotionSeed, "a deterministic seed isolates promotion from a competing pay review");
+  career.id = promotionSeed;
 
   const advanced = advanceCareerDays(career, 10);
   const request = advanced.staffCareerRequests?.find((item) => item.staffId === candidate.id && item.kind === "Promotion" && item.status === "Awaiting manager");
@@ -5428,12 +5443,11 @@ test("owners can acquire clubs, invest capital, set manager mandates and sell ho
   const primaryClubId = career.clubId;
   const primaryLeagueId = getClub(career).leagueId;
   const sameCompetitionCandidate = career.clubs.filter((club) => club.leagueId === primaryLeagueId && !career.ownershipCareer!.ownedClubIds.includes(club.id)).sort((a, b) => getClubAcquisitionPrice(career, a.id) - getClubAcquisitionPrice(career, b.id))[0];
-  const candidate = career.clubs.filter((club) => club.leagueId !== primaryLeagueId && !career.ownershipCareer!.ownedClubIds.includes(club.id)).sort((a, b) => getClubAcquisitionPrice(career, a.id) - getClubAcquisitionPrice(career, b.id))[0];
   assert.ok(sameCompetitionCandidate, "the active league has another club for the ownership-conflict check");
-  assert.ok(candidate, "the active world has a different competition for the approved takeover");
-  const askingPrice = getClubAcquisitionPrice(career, candidate.id);
+
+
   assert.equal(getOwnershipTakeoverReadiness(career).ready, false, "a new owner must first prove their stewardship");
-  assert.strictEqual(startOwnershipDueDiligence(career, candidate.id), career, "an immediate second-club purchase is blocked before due diligence");
+  assert.strictEqual(startOwnershipDueDiligence(career, sameCompetitionCandidate.id), career, "an immediate second-club purchase is blocked before due diligence");
   career = structuredClone(career);
   career.season = 4;
   career.ownershipCareer!.lastAcquisitionSeason = 1;
@@ -5442,21 +5456,19 @@ test("owners can acquire clubs, invest capital, set manager mandates and sell ho
   career.ownershipCareer!.capital = 1_000_000_000_000; // Represents committed consortium backing after the stewardship period.
   const ownership = career.ownershipCareer!;
   assert.equal(getOwnershipTakeoverReadiness(career).ready, true, "three reviewed seasons and a good owner record unlock expansion");
-  assert.ok(!acquireOwnershipClub(career, candidate.id).ownershipCareer!.ownedClubIds.includes(candidate.id), "a direct takeover cannot bypass the offer process");
+  assert.ok(!acquireOwnershipClub(career, sameCompetitionCandidate.id).ownershipCareer!.ownedClubIds.includes(sameCompetitionCandidate.id), "a direct takeover cannot bypass the offer process");
 
-  career = startOwnershipDueDiligence(career, sameCompetitionCandidate.id);
-  career = submitOwnershipTakeoverOffer(career, Math.ceil(getClubAcquisitionPrice(career, sameCompetitionCandidate.id) * 1.3 / 100_000) * 100_000);
-  assert.equal(career.ownershipCareer!.takeoverProposal?.status, "accepted", "a serious offer can be accepted by the seller");
-  career = reviewOwnershipTakeover(career);
-  assert.equal(career.ownershipCareer!.takeoverProposal?.approval?.status, "rejected", "league review rejects ownership of a second club in the same competition");
-  assert.ok(!career.ownershipCareer!.ownedClubIds.includes(sameCompetitionCandidate.id), "a seller's acceptance alone cannot complete the takeover");
-
+  assert.strictEqual(startOwnershipDueDiligence(career, sameCompetitionCandidate.id), career, "a second domestic club is blocked");
+  career = loadOwnershipMarketCountry(career, "Spain");
+  const candidate = career.clubs.find(c => c.country === "Spain")!;
+  assert.ok(candidate, "a foreign club can be loaded for acquisition");
+  const askingPriceForeign = getClubAcquisitionPrice(career, candidate.id);
   career = startOwnershipDueDiligence(career, candidate.id);
   const beforeDueDiligence = ownership.capital;
   assert.equal(career.ownershipCareer!.takeoverProposal?.status, "review");
   assert.ok(career.ownershipCareer!.capital < beforeDueDiligence, "due diligence is funded before any bid is submitted");
   const proposal = career.ownershipCareer!.takeoverProposal!;
-  const purchasePrice = Math.ceil(askingPrice * 1.3 / 100_000) * 100_000;
+  const purchasePrice = Math.ceil(askingPriceForeign * 1.3 / 100_000) * 100_000;
   const loanAmount = Math.floor(Math.min(purchasePrice * 0.2, getOwnershipBorrowingLimit(career, purchasePrice)) / 100_000) * 100_000;
   assert.ok(loanAmount > 0, "an established, reputable owner receives a secured lending offer");
   career = submitOwnershipTakeoverOffer(career, purchasePrice, loanAmount);
@@ -8633,7 +8645,7 @@ test("scouting shortlist is capped, toggleable and retained by career normalizat
 test("owner careers control manager appointments and dismissals without becoming a manager career", () => {
   let ownerCareer = createOwnershipCareer("Jordan Ellis", "WPR");
   const club = getClub(ownerCareer);
-  const available = searchWorldStaff("", "First-Team Manager", "Available", 0, 3, ownerCareer.staffChanges ?? {}).people;
+  const available = getOwnerStaffShortlist(ownerCareer, club.id, "First-Team Manager", true);
   assert.ok(available.length > 1);
   assert.equal(appointOwnerManager(ownerCareer, club.id, available[0].id), ownerCareer, "appointment cannot bypass the interview");
   ownerCareer = startOwnerManagerInterview(ownerCareer, club.id, available[0].id);

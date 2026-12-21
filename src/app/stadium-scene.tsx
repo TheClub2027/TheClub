@@ -1196,6 +1196,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       }
     }
 
+    const groundObjectsStart = scene.children.length;
     const pitchTexture = buildPitchTexture(draft);
     const matchPitchGlow = mode === "match" ? "#285b25" : "#000000";
     const pitch = new THREE.Mesh(new THREE.PlaneGeometry(105, 68), new THREE.MeshStandardMaterial({
@@ -2974,6 +2975,14 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       }
     }
 
+    // Keep the completed bowl and its pitch together at the selected plot position.
+    if (draft.groundLayout?.pitch) {
+      const { x, z } = draft.groundLayout.pitch;
+      for (const object of scene.children.slice(groundObjectsStart)) {
+        object.position.x += x;
+        object.position.z += z;
+      }
+    }
     addStadiumContext(scene, club, siteSetting, siteInnerX, siteInnerZ, addTree);
     for (const side of acquiredLand) {
       const { width, depth, centerX, centerZ } = getStadiumLandParcel(siteInnerX, siteInnerZ, side);

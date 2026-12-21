@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowRightLeft, Check, Handshake, TrendingUp, X } from "lucide-react";
-import { addCalendarDays, formatMoney, getCalendarDate, getClub, getPlayerRepresentative, getRecruitmentInterest, getRegistrationDecision, getTransferDemand, getTransferPlayer, negotiateTransferOffer } from "@/lib/game";
+import { addCalendarDays, canRequestPlayerMinorClearance, formatMoney, getCalendarDate, getClub, getMinorRegistrationDecision, getPlayerMinorApplicationBasis, getPlayerRepresentative, getRecruitmentInterest, getRegistrationDecision, getTransferDemand, getTransferPlayer, negotiateTransferOffer, requestMinorClearance } from "@/lib/game";
 import type { Career, ContractSquadRole, PlayerTransferOffer } from "@/lib/game";
 import { nextRegistrationOpening } from "@/lib/registration-calendar";
 import { PlayerPortrait } from "./player-portrait";
@@ -22,6 +22,9 @@ export default function TransferNegotiation({ career, playerId, initialMode = "t
   const demand = getTransferDemand(career, playerId, preContract ? "pre-contract" : "transfer");
   const club = getClub(career);
   const registration = player ? getRegistrationDecision(career, player) : null;
+  const minor = player && player.age < 18 ? getMinorRegistrationDecision(career, player) : null;
+  const clearanceRequest = career.minorClearanceRequests?.find(r => r.playerId === playerId && r.destinationClubId === club.id && r.status === "Pending");
+  const canRequestClearance = player && player.age < 18 && canRequestPlayerMinorClearance(career, player);
   const today = getCalendarDate(career);
   const deadline = career.deadlineDay?.date === today ? career.deadlineDay : null;
   const nextOpening = nextRegistrationOpening(club.country, deadline?.closed ? addCalendarDays(today, 1) : today, deadline?.minute);
@@ -46,7 +49,7 @@ export default function TransferNegotiation({ career, playerId, initialMode = "t
   const playerWages = career.players.filter((item) => item.clubId === club.id).reduce((sum, item) => sum + item.wage, 0);
   const proposedWages = playerWages + (Number(weeklyWage) || 0);
   const fundsAvailableForBonus = Math.max(0, club.balance - Math.max(0, upfrontValue));
-  const canSubmit = Boolean(demand && player && feeValue <= club.transferBudget && upfrontValue + bonusValue + Number(agentFee) <= club.balance
+  const canSubmit = Boolean(demand && player && (!minor || minor.allowed) && feeValue <= club.transferBudget && upfrontValue + bonusValue + Number(agentFee) <= club.balance
     && (deferredValue === 0 ? Number(installments) === 0 : (Number(installments) >= 1 && Math.floor(deferredValue / Number(installments)) >= 1)));
 
   useEffect(() => {
@@ -135,8 +138,14 @@ export default function TransferNegotiation({ career, playerId, initialMode = "t
         <p id="transfer-demand-copy">{scouted ? demand.reason : preContract ? expired || !player.clubId ? "Agree personal terms with the free agent. No transfer fee is payable." : "The player is in the final year of their deal. Agree personal terms now and the move takes effect after the contract expires." : "No scouting report is required to make an approach. The seller or representative may counter or reject your offer."}</p>
       </div> : <p className="transfer-demand-missing">The player is not currently available for formal talks.</p>}
       {interest && <p className="contract-budget-note">Initial interest · {interest} · {interest === "Interested" ? "The player is open to talks." : interest === "Possible" ? "Improved terms may help." : interest === "Doubtful" ? "The player will require a substantial wage increase to consider the move." : "The player is very unlikely to accept."}</p>}
-      {representative && <p className="contract-budget-note">Representative · {representative.name} · {representative.personality} · relationship {representative.relationship.trust}/100</p>}
-      {!preContract && attached && registration && !registration.allowed && <p className="contract-budget-warning" role="status">The window is closed. An agreed transfer will take effect when registration reopens on {nextOpening}. Funds are reserved now.</p>}
+      {representative && <p className="contract-budget-note">Representative · {representative.name} · {representative.personality} · relationship {representative.relationship.trust}/100 · {representative.portfolio.clientCount} known clients</p>}
+      {representative && <details className="contract-budget-note"><summary>View known agency clients</summary>
+        <p>{representative.portfolio.contracted} contracted · {representative.portfolio.freeAgents} free agents</p>
+        <ul>{representative.portfolio.clients.slice(0, 8).map(client => <li key={client.id}>{client.name} · {client.age} · {client.clubId ?? "Free agent"}</li>)}</ul>
+      </details>}
+      {minor && !minor.allowed && <div className="contract-budget-warning" role="status"><p>{minor.reason}</p>{canRequestClearance && <><p>Available route · {getPlayerMinorApplicationBasis(career, player)}. Review takes 14 days.</p><button type="button" className="button button-secondary" disabled={Boolean(clearanceRequest)} onClick={() => setCareer(requestMinorClearance(career, playerId))}>{clearanceRequest ? `Clearance pending until ${clearanceRequest.decisionDate}` : "Request Youth Clearance"}</button></>}</div>}
+      {minor?.allowed && player.minorClearance?.destinationClubId === club.id && <p className="contract-budget-note" role="status">Youth clearance approved · {player.minorClearance.basis} · {player.minorClearance.decisionDate}</p>}
+      {!preContract && attached && registration && !registration.allowed && (!minor || minor.allowed) && <p className="contract-budget-warning" role="status">The window is closed. An agreed transfer will take effect when registration reopens on {nextOpening}. Funds are reserved now.</p>}
       <form className="contract-offer-form" onSubmit={submit}>
         {attached && !preContract && <label>Transfer fee<span className="contract-input-wrap"><b>{formatMoney(0).replace(/[\d.,\s]/g, "")}</b><input type="number" min="0" max={club.transferBudget} step="1" required value={fee} onChange={(event) => setFee(event.target.value)} aria-label="Transfer fee offer" /></span></label>}
         <label>Weekly wage <span className="contract-input-wrap"><b>{formatMoney(0).replace(/[\d.,\s]/g, "")}</b><input type="number" min="100" step="100" required value={weeklyWage} onChange={(event) => setWeeklyWage(event.target.value)} aria-label="Weekly wage offer" /></span></label>

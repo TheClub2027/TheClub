@@ -14,6 +14,6 @@ export function assessOwnershipSuitability(input: {
     { label: "Secured borrowing", passed: input.loanWithinLimit,
       detail: input.loanWithinLimit ? "Borrowing is within the secured lending limit." : "Borrowing exceeds the secured lending limit." },
     { label: "Competition integrity", passed: !input.competingHolding,
-      detail: input.competingHolding ? "The group already controls " + input.competingHolding + " in this competition." : "No conflicting holding in the same competition." },
+      detail: input.competingHolding ? "The group already controls " + input.competingHolding + " in this country." : "No conflicting holding in the same country." },
   ];
 }
