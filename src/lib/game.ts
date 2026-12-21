@@ -2844,6 +2844,7 @@ export type Career = {
   squadNumbers?: Record<string, number>;
   confirmedSquadNumbersSeason?: number;
   schemaVersion?: number;
+  clubAmbitionModelVersion?: number;
   id: string;
   saveName?: string | null;
   timelineOrigin?: CareerTimelineOrigin | null;
@@ -5711,6 +5712,7 @@ export function createCareer(manager: string, chosenClubId: string, initialiseDa
   const continental = createContinentalCompetitions(1, clubs, [], [], openingShield ? { winnerClubId: openingShield.final.homeClubId, runnerUpClubId: openingShield.final.awayClubId } : undefined, openingCoefficients);
   const career: Career = {
     schemaVersion: 56,
+    clubAmbitionModelVersion: 1,
     ownershipCareer: null,
     id,
     saveName: null,
@@ -6070,6 +6072,28 @@ function initialLeader(clubId: string, players: Player[], excludedId?: string) {
 
 export function normalizeCareer(career: Career): Career {
   let next = structuredClone(career);
+  if (!next.clubAmbitionModelVersion) {
+    const divisions = new Map<string, Club[]>();
+    for (const club of next.clubs) {
+      const group = divisions.get(club.leagueId) ?? [];
+      group.push(club);
+      divisions.set(club.leagueId, group);
+    }
+    for (const [leagueId, clubs] of divisions) {
+      const mandates = leagueClubAmbitions(clubs, leagueDefinition(leagueId));
+      for (const club of clubs) {
+        // Preserve explicit ownership mandates and negotiated manager objectives.
+        if (next.ownershipCareer?.ownedClubIds.includes(club.id)) continue;
+        const previousTarget = club.targetPosition;
+        const mandate = mandates.get(club.id)!;
+        club.targetPosition = mandate.target;
+        club.ambition = mandate.title;
+        if (next.managerContract?.clubId === club.id && next.managerContract.targetPosition === previousTarget)
+          next.managerContract.targetPosition = mandate.target;
+      }
+    }
+    next.clubAmbitionModelVersion = 1;
+  }
   for (const club of next.clubs) {
     if (next.ownershipCareer && !next.ownershipCareer.leadershipRatingsReviewed && next.ownershipCareer.ownedClubIds.includes(club.id)) {
       for (const person of [...(club.staff ?? []), ...(club.board ?? [])]) {

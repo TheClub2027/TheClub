@@ -1,5 +1,13 @@
 # Release acceptance
 
+## Club Ambitions And Match Desk
+
+- [x] New and legacy careers assign club ambitions relative to division strength and promotion/relegation places. Explicit owner mandates are preserved. Focused tests passed.
+- [x] The match desk places the ground above the score, shows both clubs' ratings and offers seven tactical approaches. Desktop, laptop and mobile browser checks passed.
+- [x] The completed 30-season checkpoint contains 268 league archives and 142,776 results. The independent archive audit passed. See [audit](reports/release-candidate-soak-audit.json).
+- [x] Production build and TypeScript checks passed for the current local revision.
+- [ ] Publish the reviewed source and verify production access. Private-source upload needs explicit approval and Stripe production configuration remains outstanding.
+
 ## Staff, Board And Live Match Review
 
 - [x] Focused tests cover staffing allocations, board approval checks, duplicate requests and live substitution windows.
