@@ -28,9 +28,10 @@ import { earnsLiveCleanSheet } from "./clean-sheet";
 import { normalizeOppositionInstructions, getManMarkingPoint, getOppositionInstructionPressure, type OppositionInstructionsByClub } from "./opposition-instructions";
 import { summarizeOppositionEvidence, type OppositionEvidence } from "./opposition-evidence";
 import { selectPressJournalist, updateMediaRelationship, getMediaPerson, mediaHash, JOURNALIST_COUNT, type MediaRelationship } from "./media-personalities";
-import { appendMediaEvent, delegatedMediaEvent, mediaAttention, mediaSentiment, selectAvailableJournalist, type MediaCareer, type MediaEvent } from "./media-career";
+import { delegatedMediaEvent, mediaAttention, mediaSentiment, mediaForClub, updateClubMedia, selectAvailableJournalist, type MediaCareer, type MediaEvent } from "./media-career";
 import { overdueCommitments, recordConnection, resolveCommitment, type CareerCommitment, type CareerConnection } from "./career-accountability";
 import { assessChairmanFit, chairmanPriorities } from "./manager-recruitment";
+import { recordStakeholderSnapshot, stakeholderTrend, type StakeholderSnapshot } from "./stakeholder-history";
 import { expectedGoalsPer90, sampleMatchPoisson } from "./match-scoring";
 import { getRecordedPossession } from "./match-possession";
 import { getMatchRatingChanges } from "./match-ratings";
@@ -1276,7 +1277,7 @@ export type OwnerCapitalProject = { id: string; clubId: string; facility: "acade
 export type OwnerSponsorNegotiation = { offerId: string; annual: number; years: number; status: "Accepted" | "Declined"; season: number };
 export type OwnershipCareer = { leadershipRatingsReviewed?: boolean; business?: import("./owner-business").OwnerBusiness; wageCeilings?: Record<string, number>; sponsorNegotiations?: Record<string, OwnerSponsorNegotiation>; capitalProjects?: OwnerCapitalProject[]; clubPolicies?: Record<string, OwnerClubPolicy>; minorityHoldings?: MinorityHolding[]; ownerName: string; capital: number; reputation: number; ownedClubIds: string[]; mandates: Record<string, number>; history: OwnershipEvent[]; loans?: OwnershipLoan[]; managerTerms?: Record<string, OwnerManagerTerms>; lastReviewedSeason: number; lastAcquisitionSeason?: number; takeoverProposal?: OwnershipTakeoverProposal | null; managerInterview?: OwnershipManagerInterview | null };
 
-export type ManagerJobInterview = { clubId: string; questionIndex: number; answers: number[]; status: "under-review" | "shortlisted" | "not-shortlisted" | "in-progress" | "offered" | "unsuccessful" | "declined" | "appointed"; score?: number; applicationScore?: number; applicationSeason?: number; applicationRound?: number; reviewDate?: string };
+export type ManagerJobInterview = { clubId: string; questionIndex: number; answers: number[]; status: "under-review" | "shortlisted" | "not-shortlisted" | "in-progress" | "offered" | "unsuccessful" | "declined" | "appointed"; score?: number; applicationScore?: number; applicationSeason?: number; applicationRound?: number; reviewDate?: string; offer?: { weeklyWage: number; years: number; compensation: number; attempts: number; response?: string } };
 export type JobInterviewQuestion = { prompt: string; options: { label: string; score: number }[] };
 export type AreaScoutingScope = "academy" | "programme" | "region" | "continent" | "nation" | "league";
 export type AreaScoutingAgeBand = "Any age" | "Foundation · 5–8" | "Academy · 9–11" | "U16 · 12–15" | "U18 · 16–17" | "Senior · 18+";
@@ -2984,6 +2985,9 @@ export type Career = {
   pressConferenceSessions?: Record<string, PressConferenceSession>;
   mediaRelationships?: Record<string, MediaRelationship>;
   mediaCareer?: MediaCareer;
+  stakeholderHistory?: StakeholderSnapshot[];
+  managerApproaches?: { id: string; clubId: string; date: string; expires: string; score: number; status: "Pending" | "Accepted" | "Declined" | "Expired" }[];
+  managerYouthEvidence?: { id: string; clubId: string; appointmentId: string; playerId: string; date: string; minutes: number; debut: boolean }[];
   careerCommitments?: CareerCommitment[];
   careerConnections?: CareerConnection[];
   savedPlayerSearches?: { name: string; filters: Record<string, string> }[];
@@ -6204,7 +6208,7 @@ export function normalizeCareer(career: Career): Career {
     qualification && typeof qualification.courseId === "string" && typeof qualification.title === "string"
     && typeof qualification.focus === "string" && typeof qualification.completedDate === "string"
     && Number.isInteger(qualification.attempt) && qualification.attempt > 0);
-  if (!next.managerCareerHistory?.length) next.managerCareerHistory = migrateManagerCareerHistory(next);
+  if (!next.managerCareerHistory?.length) next.managerCareerHistory = next.unemployed && !next.history.length ? [] : migrateManagerCareerHistory(next);
   else if (!next.unemployed && !next.ownershipCareer && !activeManagerCareerAppointment(next)) {
     next.managerCareerHistory.push(createManagerCareerAppointment(next.id, getClub(next), next.season, next.round, next.managerCareerHistory.length));
   }
@@ -6972,6 +6976,10 @@ export function normalizeCareer(career: Career): Career {
   next.pressConferenceResponses ??= {};
   next.pressConferenceSessions ??= {};
   next.mediaCareer ??= { events: [], bannedIds: [], delegated: 0 };
+  if (!next.mediaCareer.clubs) {
+    next.mediaCareer = { ...next.mediaCareer, events: next.mediaCareer.events.map(e => ({ ...e, clubId: e.clubId ?? next.clubId })),
+      clubs: { [next.clubId]: { bannedIds: next.mediaCareer.bannedIds, delegated: next.mediaCareer.delegated } } };
+  }
   next.careerCommitments ??= [];
   next.careerConnections ??= [];
   next.incomingTransferOffers ??= [];
@@ -7456,6 +7464,7 @@ function prepareCalendarArrival(career: Career, targetDate: string, fromDate = g
   settleMinorClearances(next);
   if (next.ownershipCareer) { next.ownershipCareer = structuredClone(next.ownershipCareer); reviewBusinessQuarter(next, landingDate); }
   Object.assign(next, reviewManagerApplications(next, landingDate));
+  reviewManagerApproaches(next, landingDate);
   settleManagerEarnings(next, previousDate, landingDate);
   trainCalendarWeeks(next, previousDate, landingDate);
   processPlayerWelfare(next, previousDate);
@@ -10842,6 +10851,7 @@ export function advanceCareerDays(career: Career, days = 1) {
   addScoutingCompletionNews(next, previousDate, next.calendarDate);
   addRegularNewsroomUpdates(next, previousDate, next.calendarDate);
   recordManagedSupporterHistory(next, next.calendarDate);
+  captureStakeholders(next, `day:${next.calendarDate}`, "Calendar review");
   return next;
 }
 
@@ -10981,6 +10991,8 @@ export function advanceCareerCalendarDay(career: Career): DailyAdvanceResult {
   reviewCareerCommitments(next, nextDate);
   next.continentalListsByClub = freezeContinentalLists(next, nextDate).continentalListsByClub;
   Object.assign(next, reviewManagerApplications(next, nextDate));
+  reviewManagerApproaches(next, nextDate);
+  reviewManagerApproaches(next, nextDate);
   settleManagerEarnings(next, currentDate, nextDate);
   trainCalendarWeeks(next, currentDate, nextDate);
   processPlayerWelfare(next, currentDate);
@@ -10991,6 +11003,7 @@ export function advanceCareerCalendarDay(career: Career): DailyAdvanceResult {
   addScoutingCompletionNews(next, currentDate, nextDate);
   addRegularNewsroomUpdates(next, currentDate, nextDate);
   recordManagedSupporterHistory(next, nextDate);
+  captureStakeholders(next, `day:${nextDate}`, "Daily club review");
   if (getRequiredManagerInboxActions(next).length) return { career: next, event: "inbox", advancedDays: 1, message: "Resolve new required inbox decisions before continuing." };
   const oppositionReportFiled = (next.oppositionScoutingReports ?? []).some((report) => report.completedDate === nextDate && (report.managerId === career.id || report.clubId === career.clubId));
   const event = leagueFixture && nextDate === leagueFixture.date || userCupFixture && nextDate === cupDate || userFriendlyFixture && nextDate === friendlyDate ? "matchday" : oppositionReportFiled || (next.scoutingReports ?? []).some((report) => report.availableDate === nextDate && (report.managerId === career.id || report.clubId === career.clubId)) || (next.areaScoutingAssignments ?? []).some((assignment) => assignment.status === "Complete" && assignment.availableDate === nextDate && assignment.managerId === career.id) ? "scouting" : "day";
@@ -11692,7 +11705,7 @@ export function getNewsroomArchive(career: Pick<Career, "news" | "managerDailyBr
 }
 
 export function activePressJournalist(career: Career, fixtureId: string) {
-  return selectAvailableJournalist(selectPressJournalist(career.clubId, fixtureId), career.mediaCareer?.bannedIds ?? [], fixtureId,
+  return selectAvailableJournalist(selectPressJournalist(career.clubId, fixtureId), mediaForClub(career.mediaCareer, career.clubId).bannedIds, fixtureId,
     index => getMediaPerson("Journalist", index), JOURNALIST_COUNT);
 }
 
@@ -11705,8 +11718,25 @@ export function getMediaOffice(career: Career) {
     });
   const attention = mediaAttention(club.reputation, 100 - club.targetPosition * 3, recent,
     (career.domesticCupFixtures ?? []).some(f => !f.played && (f.competitionRound ?? 0) >= 4 && [f.homeClubId, f.awayClubId].includes(club.id)));
-  return { attention, ...mediaSentiment(career.mediaCareer, getCalendarDate(career), 75),
-    banned: career.mediaCareer?.bannedIds ?? [], delegated: career.mediaCareer?.delegated ?? 0 };
+  const media = mediaForClub(career.mediaCareer, career.clubId);
+  return { attention, ...mediaSentiment(media, getCalendarDate(career), 75),
+    banned: media.bannedIds, delegated: media.delegated };
+}
+
+function captureStakeholders(career: Career, id: string, reason: string) {
+  if (career.unemployed || career.ownershipCareer) return;
+  const club = getClub(career);
+  const squad = career.players.filter(p => p.clubId === club.id && p.age >= 16 && (!p.squadLevel || p.squadLevel === "First team"));
+  const support = squad.length ? squad.reduce((n, p) => n + (p.managerRapport ?? 58), 0) / squad.length : 50;
+  career.stakeholderHistory = recordStakeholderSnapshot(career.stakeholderHistory ?? [], {
+    id, clubId: club.id, date: getCalendarDate(career), reason, board: Math.round(club.boardTrust),
+    supporters: Math.round(club.supporterConfidence), squad: Math.round(support),
+    media: getMediaOffice(career).score, pressure: Math.round(career.pressure ?? 18),
+  });
+}
+
+export function getStakeholderHistory(career: Career) {
+  return stakeholderTrend(career.stakeholderHistory ?? [], career.clubId, getCalendarDate(career));
 }
 
 /** The opening briefing is guaranteed. Later invitations reflect current attention. */
@@ -11722,31 +11752,41 @@ export function isPressBriefingScheduled(career: Career, fixtureId: string) {
 export function delegatePressConference(career: Career, fixtureId: string) {
   if (!getPressConferenceQuestion(career, fixtureId)) return career;
   const next = structuredClone(career);
-  const state = delegatedMediaEvent(next.mediaCareer, fixtureId, getCalendarDate(next));
+  const state = delegatedMediaEvent(mediaForClub(next.mediaCareer, next.clubId), fixtureId, getCalendarDate(next));
   const event = state.events.find(e => e.id === `delegation:${fixtureId}`)!;
-  next.mediaCareer = state;
+  next.mediaCareer = updateClubMedia(next.mediaCareer, next.clubId, event);
+  next.mediaCareer.clubs![next.clubId].delegated = state.delegated;
   next.pressPressure = Math.max(0, Math.min(100, (next.pressPressure ?? 12) + event.scrutiny));
   next.pressConferenceResponses ??= {};
   next.pressConferenceResponses[fixtureId] = "Keep expectations measured";
   next.inboxReadIds = [...new Set([...(next.inboxReadIds ?? []), `press-conference:${fixtureId}`])];
   next.news.unshift({ id: `delegated:${fixtureId}`, date: dateLabel(getCalendarDate(next)), type: "press", source: "Club press office",
     headline: "Assistant handles the press briefing", body: event.detail, relatedClubIds: [next.clubId] });
+  captureStakeholders(next, `delegation:${fixtureId}`, event.detail);
   return next;
 }
 
-export function recordMediaOfficeAction(career: Career, action: "Statement" | "Apology" | "Ban", message: string, personId?: string) {
+export function recordMediaOfficeAction(career: Career, action: "Statement" | "Apology" | "Ban" | "Reply", message: string, personId?: string, articleId?: string) {
   const detail = message.trim().slice(0, 280);
-  if (!detail || (action === "Ban" && !/^journalist-\d+$/.test(personId ?? ""))) return career;
+  if (career.unemployed || career.ownershipCareer || !detail || (action === "Ban" && (!/^journalist-\d+$/.test(personId ?? "") || !getMediaPerson("Journalist", Number(personId!.split("-")[1])) || mediaForClub(career.mediaCareer, career.clubId).bannedIds.includes(personId!)))) return career;
+  const article = action === "Reply" ? getNewsroomArchive(career).find(item => item.id === articleId) : undefined;
+  if (action === "Reply" && !article) return career;
+  const date = getCalendarDate(career);
+  const today = mediaForClub(career.mediaCareer, career.clubId).events.filter(e => e.date === date);
+  const publishedDetail = article ? `Reply to “${article.headline}” · ${detail}` : detail;
+  if (today.some(e => e.kind === action && e.detail === publishedDetail)) return career;
   const next = structuredClone(career);
-  const date = getCalendarDate(next);
-  const event: MediaEvent = { id: `office:${date}:${(next.mediaCareer?.events.length ?? 0)}:${action}`, date, kind: action, detail,
-    sentiment: action === "Apology" ? 2 : action === "Ban" ? -3 : 0,
-    board: action === "Apology" ? .4 : action === "Ban" ? -.3 : 0, supporters: 0, squad: 0, scrutiny: action === "Ban" ? 3 : 0 };
-  next.mediaCareer = appendMediaEvent(next.mediaCareer, event);
-  if (action === "Ban") next.mediaCareer.bannedIds = [...new Set([...next.mediaCareer.bannedIds, personId!])];
+  let sequence = 0;
+  while (next.mediaCareer?.events.some(e => e.id === `office:${next.clubId}:${date}:${sequence}`)) sequence++;
+  const firstApology = !today.some(e => e.kind === "Apology");
+  const event: MediaEvent = { id: `office:${next.clubId}:${date}:${sequence}`, date, kind: action, detail: publishedDetail,
+    sentiment: action === "Apology" && firstApology ? 2 : action === "Ban" ? -3 : 0,
+    board: action === "Apology" && firstApology ? .4 : action === "Ban" ? -.3 : 0, supporters: 0, squad: 0, scrutiny: action === "Ban" ? 3 : 0 };
+  next.mediaCareer = updateClubMedia(next.mediaCareer, next.clubId, event, action === "Ban" ? personId : undefined);
   next.pressPressure = Math.max(0, Math.min(100, (next.pressPressure ?? 12) + event.scrutiny));
   getClub(next).boardTrust = Math.max(0, Math.min(100, getClub(next).boardTrust + event.board));
-  next.news.unshift({ id: event.id, date: dateLabel(date), type: "press", source: "Club press office", headline: `${next.manager} issues a ${action.toLowerCase()}`, body: detail, relatedClubIds: [next.clubId] });
+  next.news.unshift({ id: event.id, date: dateLabel(date), type: "press", source: "Club press office", headline: action === "Reply" ? `${next.manager} responds to ${article!.headline}` : `${next.manager} issues a ${action.toLowerCase()}`, body: publishedDetail, relatedClubIds: [next.clubId] });
+  captureStakeholders(next, event.id, `${action}: ${detail}`);
   return next;
 }
 
@@ -11760,16 +11800,23 @@ export function addCareerCommitment(career: Career, owner: CareerCommitment["own
 }
 
 export function settleCareerCommitment(career: Career, id: string, status: "Kept" | "Broken" | "Renegotiated", detail: string) {
+  if (career.unemployed || career.ownershipCareer) return career;
   const entry = career.careerCommitments?.find(c => c.id === id && c.clubId === career.clubId && c.status === "Active");
   if (!entry || !detail.trim()) return career;
   const next = structuredClone(career);
   next.careerCommitments = resolveCommitment(next.careerCommitments ?? [], id, status, detail.trim().slice(0, 280));
-  const delta = status === "Kept" ? 3 : status === "Broken" ? -5 : 0;
+  const delta = status === "Kept" ? (entry.owner === "Manager" ? 3 : 1) : status === "Broken" ? (entry.owner === "Manager" ? -5 : -1) : 0;
   getClub(next).boardTrust = Math.max(0, Math.min(100, getClub(next).boardTrust + delta));
+  if (entry.owner === "Board" && status === "Broken") {
+    const club = getClub(next);
+    club.supporterConfidence = Math.max(0, club.supporterConfidence - 3);
+    changeSupporterApproval(club, "ownership", -3);
+  }
   next.careerConnections = recordConnection(next.careerConnections ?? [], { clubId: entry.clubId, subjectId: "board", name: "Club Board",
     trust: delta, lastDate: getCalendarDate(next), reason: `${status}: ${entry.detail}` });
   next.news.unshift({ id: `${id}:${status}`, date: getCalendarDate(next), type: status === "Broken" ? "press" : "club",
     headline: `${getClub(next).name} reviews a ${entry.subject.toLowerCase()} commitment`, body: detail.trim().slice(0, 280), relatedClubIds: [entry.clubId] });
+  captureStakeholders(next, `${id}:${status}`, `${entry.owner} commitment ${status.toLowerCase()}`);
   return next;
 }
 
@@ -11924,7 +11971,7 @@ export function answerPressConferenceQuestion(career: Career, fixtureId: string,
   const club = getClub(next);
   const selectedLineup = new Set(next.lineup);
   const tone = replyToneForAnswer(selected.id);
-  next.mediaCareer = appendMediaEvent(next.mediaCareer, { id: `answer:${fixtureId}:${question.id}`, date: getCalendarDate(next), kind: "Interview",
+  next.mediaCareer = updateClubMedia(next.mediaCareer, next.clubId, { id: `answer:${fixtureId}:${question.id}`, date: getCalendarDate(next), kind: "Interview",
     detail: `${question.topic}: ${selected.label}`, sentiment: tone === "angry" ? -1.5 : tone === "humorous" ? -.25 : selected.effect === "support" ? .5 : 0,
     board: 0, supporters: 0, squad: 0, scrutiny: 0 });
   if (tone) {
@@ -11974,7 +12021,7 @@ export function answerPressConferenceQuestion(career: Career, fixtureId: string,
     const opponent = getClub(next, fixture.homeClubId === next.clubId ? fixture.awayClubId : fixture.homeClubId);
     const summary = session.answers.map((answer, index) => `${index + 1}. ${answer.label}`).join(" · ");
     const journalist = activePressJournalist(next, fixtureId);
-    next.mediaCareer = appendMediaEvent(next.mediaCareer, { id: `interview:${fixtureId}`, date: getCalendarDate(next), kind: "Interview",
+    next.mediaCareer = updateClubMedia(next.mediaCareer, next.clubId, { id: `interview:${fixtureId}`, date: getCalendarDate(next), kind: "Interview",
       detail: `${journalist.name} interviewed the manager.`, sentiment: 0,
       board: 0, supporters: 0, squad: 0, scrutiny: 0 });
     const finalAnswer = session.answers.find(answer => answer.questionId === "transfers") ?? session.answers.at(-1)!;
@@ -11992,6 +12039,7 @@ export function answerPressConferenceQuestion(career: Career, fixtureId: string,
     next.news = next.news.slice(0, 28);
   }
   next.pressConferenceSessions[fixtureId] = session;
+  captureStakeholders(next, `answer:${fixtureId}:${question.id}`, `${question.topic}: ${selected.label}`);
   return next;
 }
 
@@ -17189,6 +17237,28 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
     if (fixture.id === userFixture?.id) {
       userGoals = fixture.homeClubId === next.clubId ? fixture.homeGoals : fixture.awayGoals;
       opponentGoals = fixture.homeClubId === next.clubId ? fixture.awayGoals : fixture.homeGoals;
+      if (!next.ownershipCareer && fixture.competition !== "friendly") {
+        const appointment = activeManagerCareerAppointment(next);
+        if (appointment) {
+          next.managerYouthEvidence ??= [];
+          const minutes = new Map(userStartingXI.map(p => [p.id, 90]));
+          for (const event of details.events.filter(e => e.type === "substitution" && e.clubId === next.clubId && e.playerId && e.playerOffId)) {
+            if (event.playerOffId) minutes.set(event.playerOffId, event.minute);
+            if (event.playerId) minutes.set(event.playerId, 90 - event.minute);
+          }
+          for (const event of details.events.filter(e => e.type === "red-card" && e.clubId === next.clubId && e.playerId)) {
+            if (event.playerId) minutes.set(event.playerId, Math.min(minutes.get(event.playerId) ?? 90, event.minute));
+          }
+          for (const [playerId, played] of minutes) {
+            const player = playersById.get(playerId);
+            const id = `${fixture.id}:${playerId}`;
+            if (player && player.age <= 21 && played > 0 && !next.managerYouthEvidence.some(e => e.id === id))
+              next.managerYouthEvidence.push({ id, clubId: next.clubId, appointmentId: appointment.id, playerId,
+                date: fixture.date, minutes: played, debut: (player.careerStats?.appearances ?? 0) <= 1 });
+          }
+          next.managerYouthEvidence = next.managerYouthEvidence.slice(-5000);
+        }
+      }
       if (next.round === getCurrentLeague(next).rounds - 8) {
         const expiringContracts = next.players.filter((player) => player.clubId === next.clubId && player.age >= 16 && player.contractYears === 1);
         if (expiringContracts.length) {
@@ -17356,7 +17426,7 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
   const position = table.findIndex((row) => row.clubId === next.clubId) + 1;
   const expectationMultiplier = 0.86 + userClub.reputation / 250;
   const pressChange = outcome === "win" ? -8 : outcome === "draw" ? 4 : 12;
-  next.mediaCareer = appendMediaEvent(next.mediaCareer, { id: `result:${userFixture.id}`, date: getCalendarDate(next), kind: "Result",
+  next.mediaCareer = updateClubMedia(next.mediaCareer, next.clubId, { id: `result:${userFixture.id}`, date: getCalendarDate(next), kind: "Result",
     detail: `${userClub.name} ${outcome === "win" ? "won" : outcome === "draw" ? "drew" : "lost"} against ${getClub(next, userFixture.homeClubId === next.clubId ? userFixture.awayClubId : userFixture.homeClubId).name}.`,
     sentiment: outcome === "win" ? 3 : outcome === "draw" ? 0 : -4, board: 0, supporters: 0, squad: 0, scrutiny: pressChange * expectationMultiplier });
   next.pressPressure = Math.max(0, Math.min(100, (next.pressPressure ?? 12) + pressChange * expectationMultiplier));
@@ -17368,6 +17438,7 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
   const previousPressure = next.pressure ?? 18;
   const recovery = Math.max(0, previousPressure - 18) * (outcome === "win" ? 0.18 : 0.08);
   next.pressure = Math.max(0, Math.min(100, previousPressure + resultPressure + supportingPressure * 0.35 - recovery));
+  captureStakeholders(next, `result:${userFixture.id}`, `${userClub.name} match result`);
   if (signals.players >= 3) notes.push("Senior players' rapport with the manager is low, reducing the team's belief and increasing board concern.");
   if (outcome !== "win" && (next.pressPressure ?? 0) >= 54) {
       next.news.unshift({ id: `press-${Date.now()}`, date: dateLabel(userFixture.date), headline: `Results bring sharper scrutiny at ${userClub.name}`, body: "Supporters and local reporters are asking whether the current plan can deliver the club's season target.", type: "press", urgent: (next.pressPressure ?? 0) >= 70 });
@@ -19553,6 +19624,19 @@ export function buyPlayer(career: Career, playerId: string, offer: number, terms
   };
   next.transferHistory ??= [];
   next.transferHistory.push(transfer);
+  if (!next.unemployed && !next.ownershipCareer) {
+    if (previousClub?.id === next.clubId) {
+      const impact = player.id === previousClub.captainId || player.overall >= previousClub.reputation + 8 ? -3 : -0.5;
+      changeSupporterApproval(previousClub, "manager", impact);
+      previousClub.supporterConfidence = Math.max(0, previousClub.supporterConfidence + impact);
+      captureStakeholders(next, `transfer:${transfer.id}`, `${player.name} sold`);
+    } else if (club.id === next.clubId) {
+      const impact = player.overall >= club.reputation ? 1.5 : 0.3;
+      changeSupporterApproval(club, "manager", impact);
+      club.supporterConfidence = Math.min(100, club.supporterConfidence + impact);
+      captureStakeholders(next, `transfer:${transfer.id}`, `${player.name} signed`);
+    }
+  }
   if (previousClub && terms && ((terms.sellOnPercent ?? 0) > 0 || (terms.milestoneFee ?? 0) > 0)) {
     next.transferContingencies ??= [];
     next.transferContingencies.push({
@@ -22518,10 +22602,10 @@ export function getManagerMarketRumours(career: Career): NewsItem[] {
 export function getManagerJobFit(career: Career, club: ManagerJobVacancy) {
   const history = career.managerCareerHistory ?? [];
   const last = history.at(-1);
-  const current = career.clubs.find(c => c.id === last?.clubId) ?? career.clubs.find(c => c.id === career.clubId);
+  const current = career.clubs.find(c => c.id === last?.clubId) ?? (career.unemployed ? undefined : career.clubs.find(c => c.id === career.clubId));
   return assessJobFit({ reputation: career.managerReputation, clubReputation: club.reputation,
     currentClubReputation: current?.reputation ?? career.managerReputation,
-    currentTier: leagueDefinition(last?.leagueId ?? current?.leagueId).tier,
+    currentTier: last || current ? leagueDefinition(last?.leagueId ?? current?.leagueId).tier : leagueDefinition(club.leagueId).tier,
     targetTier: leagueDefinition(club.leagueId).tier,
     matches: history.reduce((n,a) => n+a.matches,0), wins: history.reduce((n,a) => n+a.wins,0),
     draws: history.reduce((n,a) => n+a.draws,0),
@@ -22536,14 +22620,15 @@ export function getManagerJobFit(career: Career, club: ManagerJobVacancy) {
 export function getChairmanAssessment(career: Career, club: ManagerJobVacancy) {
   const history = career.managerCareerHistory ?? [];
   const current = history.at(-1);
-  const transfers = (career.transferHistory ?? []).filter(t => history.some(h => h.clubId === t.fromClubId || h.clubId === t.toClubId));
-  const profit = transfers.reduce((n, t) => n + (history.some(h => h.clubId === t.fromClubId) ? t.fee : 0)
-    - (history.some(h => h.clubId === t.toClubId) ? t.fee : 0), 0);
-  const tierJump = Math.max(0, leagueDefinition(current?.leagueId ?? getClub(career).leagueId).tier - leagueDefinition(club.leagueId).tier);
+  const duringAppointment = (clubId: string | null, season: number) => history.some(h => h.clubId === clubId && h.startSeason <= season && (h.endSeason === null || h.endSeason >= season));
+  const transfers = career.transferHistory ?? [];
+  const profit = transfers.reduce((n, t) => n + (duringAppointment(t.fromClubId, t.season) ? t.fee : 0)
+    - (duringAppointment(t.toClubId, t.season) ? t.fee : 0), 0);
+  const tierJump = current ? Math.max(0, leagueDefinition(current.leagueId).tier - leagueDefinition(club.leagueId).tier) : 0;
   return assessChairmanFit({ matches: history.reduce((n, h) => n + h.matches, 0), wins: history.reduce((n, h) => n + h.wins, 0),
     draws: history.reduce((n, h) => n + h.draws, 0), titles: history.flatMap(h => h.seasons).filter(s => s.champion).length,
     promotions: history.flatMap(h => h.seasons).filter(s => s.promoted).length,
-    youthDebuts: (career.relationshipMemory ?? []).filter(e => e.interaction === "Selection" && e.outcome === "Supported").length,
+    youthDebuts: new Set((career.managerYouthEvidence ?? []).filter(e => e.debut && e.minutes >= 15).map(e => e.playerId)).size,
     transferProfit: profit, qualifications: (career.managerQualifications ?? []).length, reputation: career.managerReputation },
     chairmanPriorities(club.id), club.reputation, tierJump, career.style === (career.clubs.find(c => c.id === club.id)?.aiTactics?.style ?? "Possession"));
 }
@@ -22640,6 +22725,43 @@ export function reviewManagerApplications(career: Career, date: string): Career 
   return next;
 }
 
+/** A private approach is only made where a vacancy and the manager's record align. */
+function reviewManagerApproaches(career: Career, date: string) {
+  career.managerApproaches = (career.managerApproaches ?? []).map(a => a.status === "Pending" && a.expires < date ? { ...a, status: "Expired" as const } : a);
+  if (career.unemployed || career.ownershipCareer || !date.endsWith("-01") || (activeManagerCareerAppointment(career)?.matches ?? 0) < 12) return;
+  if (career.managerApproaches.some(a => a.status === "Pending")) return;
+  if (stableSeed(`${career.id}:${date}:approach`) % 100 >= 35) return;
+  const candidates = getManagerJobVacancies(career, true).filter(c => Math.abs(c.reputation - career.managerReputation) <= 18)
+    .map(c => ({ club: c, fit: getManagerJobFit(career, c).score, chairman: getChairmanAssessment(career, c) }))
+    .filter(c => !c.chairman.experienceGate && !c.chairman.licenceGate && c.fit >= 68)
+    .sort((a, b) => (b.fit + b.chairman.score) - (a.fit + a.chairman.score));
+  const candidate = candidates[0];
+  if (!candidate) return;
+  const id = `approach:${date}:${candidate.club.id}`;
+  if (career.managerApproaches.some(a => a.id === id)) return;
+  career.managerApproaches.push({ id, clubId: candidate.club.id, date, expires: addCalendarDays(date, 14), score: candidate.fit, status: "Pending" });
+  career.news.unshift({ id, date: dateLabel(date), headline: "Confidential board approach", body: `${candidate.club.name} would like to discuss its vacant manager position privately.`, type: "club", relatedClubIds: [candidate.club.id] });
+}
+
+export function respondToManagerApproach(career: Career, id: string, accept: boolean) {
+  const approach = career.managerApproaches?.find(a => a.id === id && a.status === "Pending" && a.expires >= getCalendarDate(career));
+  if (!approach) return career;
+  const stillVacant = !getClubDirectoryProfile(career, approach.clubId) ? false :
+    getManagerJobVacancies(career, true).some(c => c.id === approach.clubId);
+  const next = accept && stillVacant ? applyForManagerJob(career, approach.clubId) : structuredClone(career);
+  if (accept && next === career) return career;
+  if (accept && !stillVacant) {
+    next.managerApproaches = (next.managerApproaches ?? []).map(a => a.id === id ? { ...a, status: "Expired" } : a);
+    return next;
+  }
+  next.managerApproaches = (next.managerApproaches ?? []).map(a => a.id === id ? { ...a, status: accept ? "Accepted" : "Declined" } : a);
+  if (accept && next.pendingJobInterview?.clubId === approach.clubId) {
+    next.pendingJobInterview.status = "shortlisted";
+    recordJobApplication(next, next.pendingJobInterview);
+  }
+  return next;
+}
+
 export function selectJobApplication(career: Career, clubId: string) {
   const interview = career.jobInterviews?.[clubId];
   return interview ? { ...career, pendingJobInterview: structuredClone(interview) } : career;
@@ -22668,6 +22790,13 @@ export function answerJobInterviewQuestion(career: Career, optionIndex: number) 
   if (next.pendingJobInterview.questionIndex >= getJobInterviewQuestions(career).length) {
     const score = next.pendingJobInterview.score ?? 0;
     next.pendingJobInterview.status = score >= 66 && score * .65 + (interview.applicationScore ?? 50) * .35 >= 61 ? "offered" : "unsuccessful";
+    if (next.pendingJobInterview.status === "offered") {
+      const club = getClubDirectoryProfile(next, interview.clubId);
+      if (club) {
+        const wage = Math.round((500 + club.reputation ** 2 * 8 + next.managerReputation * 25) / 250) * 250;
+        next.pendingJobInterview.offer = { weeklyWage: wage, years: 2, compensation: next.unemployed ? 0 : Math.round((next.managerContract?.weeklyWage ?? 0) * 12), attempts: 0 };
+      }
+    }
   }
   recordJobApplication(next, next.pendingJobInterview);
   return next;
@@ -22679,6 +22808,20 @@ export function declineJobInterviewOffer(career: Career) {
   const next = structuredClone(career);
   next.pendingJobInterview = { ...interview, status: "declined" };
   recordJobApplication(next, next.pendingJobInterview);
+  return next;
+}
+
+export function negotiateManagerOffer(career: Career, weeklyWage: number, years: number) {
+  const interview = career.pendingJobInterview;
+  if (interview?.status !== "offered" || !interview.offer || !Number.isFinite(weeklyWage) || weeklyWage < 250 || ![1, 2, 3].includes(years)) return career;
+  const next = structuredClone(career);
+  const offer = next.pendingJobInterview!.offer!;
+  const base = Math.round((500 + (getClubDirectoryProfile(next, interview.clubId)?.reputation ?? 50) ** 2 * 8 + next.managerReputation * 25) / 250) * 250;
+  const accepted = weeklyWage >= base * .65 && weeklyWage <= base * (1 + Math.max(0, 0.12 - offer.attempts * .04)) && years <= 2;
+  offer.attempts++;
+  if (accepted) { offer.weeklyWage = Math.round(weeklyWage / 250) * 250; offer.years = years; offer.response = "The board accepted your proposed terms."; }
+  else { offer.response = "The board declined your proposal and reaffirmed its offer."; }
+  recordJobApplication(next, next.pendingJobInterview!);
   return next;
 }
 
@@ -22769,6 +22912,12 @@ function completeManagerAppointment(career: Career, clubId: string) {
   next.clubId = clubId;
   next.unemployed = false;
   const appointedClub = getClub(next);
+  const compensation = next.pendingJobInterview?.offer?.compensation ?? 0;
+  if (compensation > 0 && oldClubId !== clubId && !career.unemployed) {
+    const formerClub = next.clubs.find(c => c.id === oldClubId);
+    appointedClub.balance -= compensation;
+    if (formerClub) formerClub.balance += compensation;
+  }
   const outgoing = appointedClub.staff?.find(p => p.role === "First-Team Manager");
   if (outgoing) {
     appointedClub.staff = appointedClub.staff!.filter(p => p.id !== outgoing.id);
@@ -22780,6 +22929,10 @@ function completeManagerAppointment(career: Career, clubId: string) {
   appointedClub.supporterConfidence = Math.max(appointedClub.supporterConfidence, 40);
   next.managerCareerHistory ??= [];
   next.managerContract = createManagerContract(appointedClub, next.managerReputation, next.season);
+  if (next.pendingJobInterview?.offer) {
+    next.managerContract.weeklyWage = next.pendingJobInterview.offer.weeklyWage;
+    next.managerContract.endSeason = next.season + next.pendingJobInterview.offer.years - 1;
+  }
   next.managerCareerHistory.push(createManagerCareerAppointment(next.id, appointedClub, next.season, next.round, next.managerCareerHistory.length, next.managerContract));
   next.pressure = Math.max(8, Math.min(40, 20 + (appointedClub.reputation - next.managerReputation) * 0.25 + (62 - appointedClub.boardTrust) * 0.18));
   next.pressPressure = 12;
@@ -22801,6 +22954,8 @@ function completeManagerAppointment(career: Career, clubId: string) {
 export function applyForJob(career: Career, clubId: string) {
   const interview = career.pendingJobInterview;
   if (!interview || interview.clubId !== clubId || interview.status !== "offered" || !getClubDirectoryProfile(career, clubId) || career.clubId === clubId && !career.unemployed) return career;
+  const target = career.clubs.find(c => c.id === clubId);
+  if (target && target.balance < (interview.offer?.compensation ?? 0)) return career;
   return completeManagerAppointment(career, clubId);
 }
 

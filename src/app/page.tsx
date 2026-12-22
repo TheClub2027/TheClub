@@ -139,6 +139,7 @@ import {
   answerJobInterviewQuestion,
   appointOwnerManager,
   applyForJob,
+  negotiateManagerOffer,
   branchCareerTimeline,
   beginNextSeason,
   CLUB_BADGE_EMBLEMS,
@@ -4321,6 +4322,7 @@ function Transfers({ career, setCareer, onPlayerProfile, onClubProfile, initialW
       if (sortKey === "potential") return report?.potential ?? null;
       if (sortKey === "reputation") {
         const player = career.players.find((entry) => entry.id === listing.id) ?? getWorldPlayerDetails(listing.id);
+        if (!report && !hasInitialPlayerKnowledge(managedCountry, listing)) return null;
         const clubReputation = listing.clubReputation ?? career.clubs.find((club) => club.id === listing.clubId)?.reputation ?? 36;
         return Math.round((player?.overall ?? 45) * 0.72 + clubReputation * 0.28);
       }
@@ -4541,7 +4543,8 @@ function Transfers({ career, setCareer, onPlayerProfile, onClubProfile, initialW
         const alreadyLoaned = (career.playerLoans ?? []).some((loan) => loan.playerId === listing.id && loan.status === "Active");
         const canLoan = Boolean(listing.clubId && listing.age >= 16 && !alreadyLoaned);
         const clubReputation = listing.clubReputation ?? career.clubs.find((item) => item.id === listing.clubId)?.reputation ?? 36;
-        const playerReputation = Math.round((availablePlayer?.overall ?? getWorldPlayerDetails(listing.id)?.overall ?? 45) * 0.72 + clubReputation * 0.28);
+        const playerReputation = reportByPlayerId.has(listing.id) || hasInitialPlayerKnowledge(managedCountry, listing)
+          ? Math.round((reportByPlayerId.get(listing.id)?.currentAbility ?? availablePlayer?.overall ?? getWorldPlayerDetails(listing.id)?.overall ?? 45) * 0.72 + clubReputation * 0.28) : null;
         return <tr className="transfer-table-row" key={listing.id}>
           <td className="transfer-table-cell transfer-table-name" data-label="Name"><button className="player-profile-link" onClick={() => onPlayerProfile(listing.id, !known)}>{listing.name}</button><small>{listing.nationality} · {listing.group}</small><span className={`database-market-status status-${listing.marketStatus.toLowerCase().replaceAll(" ", "-")}`}>{listing.marketStatus}</span></td>
           <td className="transfer-table-cell" data-label="Age"><strong>{listing.age}</strong><small>years</small></td>
@@ -4550,7 +4553,7 @@ function Transfers({ career, setCareer, onPlayerProfile, onClubProfile, initialW
           <td className="transfer-table-cell transfer-table-position" data-label="Pos"><strong>{detailedPositions[0]?.position || listing.position}</strong>{includeSecondaryPositions && positionFilter !== "Any" && detailedPositions[0]?.position !== positionFilter && <small>{positionFilter} · {selectedPositionFit}% fit</small>}</td>
           <td className="transfer-table-cell" data-label="Ability">{knownOverall !== undefined ? <><strong>{knownOverall}</strong><small>{report ? "Scouted rating" : "Initial knowledge"}</small></> : <span className="transfer-unscouted">{assignment ? `Scouting · ${scoutingDays}d` : "Unknown"}</span>}</td>
           <td className="transfer-table-cell" data-label="Potential Ability">{report ? <><strong>{report.potential}</strong><small>Scouted estimate</small></> : <span className="transfer-unscouted">Scout to reveal</span>}</td>
-          <td className="transfer-table-cell" data-label="Player reputation"><strong>{playerReputation}</strong><small>world standing</small><span className="recruitment-interest-tag">{interest}</span></td>
+          <td className="transfer-table-cell" data-label="Player reputation">{playerReputation === null ? <span className="transfer-unscouted">Unknown</span> : <><strong>{playerReputation}</strong><small>world standing</small></>}<span className="recruitment-interest-tag">{interest}</span></td>
           <td className="transfer-table-cell transfer-table-value" data-label="Transfer Value"><strong>{isFree ? "No fee" : report ? formatPlayerValue(report.marketValue) : estimatedFee}</strong><small>{report ? "Scouted estimate" : "Indicative range"}</small></td>
           <td className="transfer-table-cell" data-label="Also">{detailedPositions.slice(1).map(({ position }) => position).join(" / ") || "—"}</td><td className="database-player-action transfer-table-actions" data-label="Recruitment"><div className="transfer-action-stack">
             {!inClub && !alreadyLoaned && listing.age >= 16 && <select aria-label={`Recruitment actions for ${listing.name}`} defaultValue="" onChange={event => {
@@ -5194,6 +5197,8 @@ function FacilityOverviewRow({ icon: Icon, name, detail, level, maximum = 20 }: 
 
 function InterviewFlow({ career, setCareer, onAppointed }: { career: Career; setCareer: (career: Career) => void; onAppointed?: () => void }) {
   const interview = career.pendingJobInterview;
+  const [offerWage, setOfferWage] = useState(0);
+  const [offerYears, setOfferYears] = useState(2);
   useEffect(() => {
     if (interview) document.getElementById("manager-interview")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [interview?.clubId, interview?.status]);
@@ -5211,6 +5216,7 @@ function InterviewFlow({ career, setCareer, onAppointed }: { career: Career; set
     {interview.status === "in-progress" && question && <><div className="job-interview-progress"><span style={{ width: `${Math.min(100, interview.questionIndex * 10)}%` }} /></div><p className="job-interview-question">{interview.questionIndex + 1}. {question.prompt}</p><div className="job-interview-answers">{question.options.map((option, index) => <button type="button" key={option.label} onClick={() => setCareer(answerJobInterviewQuestion(career, index))}>{option.label}<ChevronRight size={15} /></button>)}</div></>}
     {interview.status === "shortlisted" && <div className="job-interview-result"><BadgeCheck size={20} /><div><strong>Your application has been shortlisted.</strong><span>The club reviewed your record and would like to interview you before making a decision.</span></div><button type="button" className="button button-primary" onClick={() => setCareer(startJobInterview(career, interview.clubId))}>Begin interview</button></div>}
     {interview.status === "not-shortlisted" && <div className="job-interview-result is-unsuccessful"><AlertTriangle size={19} /><div><strong>The club has not shortlisted this application.</strong><span>The board selected other candidates after reviewing your experience and the club’s expectations.</span></div><button type="button" className="button button-secondary" onClick={() => setCareer({ ...career, pendingJobInterview: null })}>Return to vacancies</button></div>}
+    {interview.status === "offered" && interview.offer && <div className="job-interview-result"><div><strong>Contract Negotiation</strong><span>Offer · £{interview.offer.weeklyWage.toLocaleString()}/week · {interview.offer.years} years</span><span>Club compensation · £{interview.offer.compensation.toLocaleString()}</span><label>Weekly Wage<input type="number" min={250} step={250} value={offerWage || interview.offer.weeklyWage} onChange={e => setOfferWage(Number(e.target.value))} /></label><label>Term<select value={offerYears} onChange={e => setOfferYears(Number(e.target.value))}>{[1,2,3].map(y => <option key={y} value={y}>{y} years</option>)}</select></label>{interview.offer.response && <span role="status">{interview.offer.response}</span>}</div><button className="button button-secondary" onClick={() => setCareer(negotiateManagerOffer(career, offerWage || interview.offer!.weeklyWage, offerYears))}>Propose Terms</button></div>}
     {interview.status === "offered" && <div className="job-interview-result"><BadgeCheck size={20} /><div><strong>The board would like to offer you the role.</strong><span>Your interview score was {interview.score}/100. Accepting will create a contract and a new career appointment.</span></div><button type="button" className="button button-primary" onClick={finishAppointment}>Accept contract</button><button type="button" className="button button-secondary" onClick={() => setCareer(declineJobInterviewOffer(career))}>Decline</button></div>}
     {interview.status === "unsuccessful" && <div className="job-interview-result is-unsuccessful"><AlertTriangle size={19} /><div><strong>The club has decided not to offer a contract.</strong><span>Interview score: {interview.score}/100. You can apply to another suitable opening.</span></div><button type="button" className="button button-secondary" onClick={() => setCareer({ ...career, pendingJobInterview: null })}>Return to vacancies</button></div>}
     {interview.status === "declined" && <div className="job-interview-result"><div><strong>You declined the offer.</strong><span>Your application remains in your career record; you can approach another club.</span></div><button type="button" className="button button-secondary" onClick={() => setCareer({ ...career, pendingJobInterview: null })}>Return to vacancies</button></div>}

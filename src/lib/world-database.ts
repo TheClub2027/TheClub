@@ -434,7 +434,7 @@ export function searchWorldDatabase(query: string, group: WorldPlayerFilter, pag
       case "competent": return positions().slice(1).filter(([,fit]) => fit >= 58).map(([position]) => position).join(", ");
       case "ability": return report?.currentAbility ?? (known ? player.overall : null);
       case "potential": return report?.potential ?? null;
-      case "reputation": return Math.round((report?.currentAbility ?? player.overall) * .72 + (player.clubReputation ?? 36) * .28);
+      case "reputation": return known ? Math.round((report?.currentAbility ?? player.overall) * .72 + (player.clubReputation ?? 36) * .28) : null;
       case "value": return !player.clubId || player.marketStatus === "Expired contract" ? 0 : report?.marketValue ?? directoryFeeRange(player.value).low;
       default: return null;
     }

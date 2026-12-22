@@ -1,16 +1,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { assessChairmanFit, chairmanPriorities, managerAdvert } from "./manager-recruitment";
-import { createUnemployedCareer, advanceCareerCalendarDay, getCalendarDate, normalizeCareer } from "./game";
+import { createUnemployedCareer, advanceCareerCalendarDay, getCalendarDate, normalizeCareer, negotiateManagerOffer } from "./game";
 
 test("unemployed careers can advance and survive a reload", () => {
   const career = createUnemployedCareer("Unemployed QA", "WPR");
   assert.equal(career.unemployed, true);
   assert.equal(career.managerContract, null);
   assert.deepEqual(career.managerCareerHistory, []);
-  const next = advanceCareerCalendarDay(normalizeCareer(JSON.parse(JSON.stringify(career))));
+  const restored = normalizeCareer(JSON.parse(JSON.stringify(career)));
+  assert.deepEqual(restored.managerCareerHistory, []);
+  const next = advanceCareerCalendarDay(restored);
   assert.ok(getCalendarDate(next.career) > getCalendarDate(career));
   assert.equal(next.career.unemployed, true);
+  const clubId = career.clubId;
+  const offered = { ...career, pendingJobInterview: { clubId, status: "offered" as const, questionIndex: 10, answers: [],
+    offer: { weeklyWage: 20000, years: 2, compensation: 0, attempts: 0 } } };
+  const rejected = negotiateManagerOffer(offered, 1000000, 3);
+  assert.equal(rejected.pendingJobInterview?.offer?.attempts, 1);
+  assert.equal(rejected.pendingJobInterview?.offer?.weeklyWage, 20000);
+  assert.match(rejected.pendingJobInterview?.offer?.response ?? "", /declined/);
 });
 
 test("chairman priorities vary and experience gates prevent unearned jumps", () => {

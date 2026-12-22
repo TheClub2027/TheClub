@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { getManagerJobVacancies, applyForManagerJob, getWorldwideManagerPressure, getManagerJobFit, getChairmanAssessment, selectJobApplication, advanceToNextCalendarEvent } from "@/lib/game";
+import { getManagerJobVacancies, applyForManagerJob, getWorldwideManagerPressure, getManagerJobFit, getChairmanAssessment, selectJobApplication, advanceToNextCalendarEvent, respondToManagerApproach } from "@/lib/game";
 import type { Career } from "@/lib/game";
 import { managerAdvert } from "@/lib/manager-recruitment";
 import { getCalendarDate } from "@/lib/game";
@@ -22,6 +22,7 @@ export default function WorldwideJobs({ career, setCareer, onClub, onLeague }: {
   const rows = (tab === "pressure" ? pressure : openings).filter(matches);
   return <section className="world-jobs panel">
     <header><div><p className="eyebrow">MANAGER MARKET</p><h2>Worldwide Jobs</h2><p>Explore vacancies, monitor managers and track your applications.</p></div></header>
+    {(career.managerApproaches ?? []).filter(a => a.status === "Pending").map(a => <article className="jobs-note" key={a.id}><strong>Confidential Approach · {pressureById.get(a.clubId)?.name ?? a.clubId}</strong><p>The board would like to interview you. Respond by {a.expires}.</p><button className="button button-secondary" onClick={() => { const next = respondToManagerApproach(career, a.id, true); setCareer(next); setTab("applications"); }}>Accept Interview</button> <button className="button button-secondary" onClick={() => setCareer(respondToManagerApproach(career, a.id, false))}>Decline</button></article>)}
     {career.unemployed && <div className="jobs-note"><button type="button" className="button button-secondary" onClick={() => { const result = advanceToNextCalendarEvent(career); setCareer(result.career); setWorldNotice(result.message); }}>Advance to Next World Event</button> <span>{worldNotice}</span></div>}
     <nav className="planning-tabs" aria-label="Job market">
       {(["vacancies","pressure","applications"] as const).map(t => <button key={t} className={tab === t ? "active" : ""} onClick={() => {setTab(t); setLimit(30);}}>{t === "vacancies" ? "Vacancies" : t === "pressure" ? "Manager Pressure" : "My Applications"}</button>)}

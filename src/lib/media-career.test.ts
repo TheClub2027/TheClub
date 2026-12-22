@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { appendMediaEvent, delegatedMediaEvent, mediaAttention, mediaSentiment } from "./media-career";
+import { appendMediaEvent, delegatedMediaEvent, mediaAttention, mediaSentiment, mediaForClub, updateClubMedia } from "./media-career";
 import { activePressJournalist, answerPressConferenceQuestion, createCareer, delegatePressConference, getMediaOffice, getNextFixture, getPressConferenceQuestion, normalizeCareer, recordMediaOfficeAction } from "./game";
 
 test("attention rises with stature, losses and cup runs", () => {
@@ -16,6 +16,17 @@ test("delegation escalates and events are idempotent", () => {
   assert.deepEqual(delegatedMediaEvent(state, "c", "2026-07-03"), state);
   assert.deepEqual(appendMediaEvent(state, state.events[2]), state);
   assert.ok(mediaSentiment(state, "2026-07-03", 75).score < 75);
+  const later = delegatedMediaEvent(state, "d", "2026-09-01");
+  assert.equal(later.events.at(-1)?.scrutiny, 0);
+});
+
+test("media history and bans stay with the club after a move", () => {
+  const event = { id: "ban", date: "2026-07-01", kind: "Ban" as const, detail: "Boundary", sentiment: -3, board: 0, supporters: 0, squad: 0, scrutiny: 3 };
+  let state = updateClubMedia(undefined, "first", event, "journalist-12");
+  state = updateClubMedia(state, "second", { ...event, id: "statement", kind: "Statement", sentiment: 0 });
+  assert.deepEqual(mediaForClub(state, "first").bannedIds, ["journalist-12"]);
+  assert.deepEqual(mediaForClub(state, "second").bannedIds, []);
+  assert.equal(mediaSentiment(mediaForClub(state, "second"), "2026-07-01", 75).score, 75);
 });
 test("interviews, bans and apologies survive save migration", () => {
   let career = createCareer("Media office QA", "WPR");

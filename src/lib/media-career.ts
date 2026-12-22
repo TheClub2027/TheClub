@@ -1,12 +1,28 @@
 import { mediaHash, type MediaPerson } from "./media-personalities";
 
 export type MediaEvent = {
-  id: string; date: string; kind: "Interview" | "Result" | "Delegation" | "Statement" | "Apology" | "Ban";
+  id: string; date: string; clubId?: string; kind: "Interview" | "Result" | "Delegation" | "Statement" | "Apology" | "Ban" | "Reply";
   detail: string; sentiment: number; board: number; supporters: number; squad: number; scrutiny: number;
 };
-export type MediaCareer = { events: MediaEvent[]; bannedIds: string[]; delegated: number };
+export type MediaCareer = { events: MediaEvent[]; bannedIds: string[]; delegated: number; clubs?: Record<string, { bannedIds: string[]; delegated: number }> };
 const clamp = (n: number) => Math.max(0, Math.min(100, n));
 export const emptyMediaCareer = (): MediaCareer => ({ events: [], bannedIds: [], delegated: 0 });
+
+export function mediaForClub(state: MediaCareer | undefined, clubId: string): MediaCareer {
+  const current = state ?? emptyMediaCareer();
+  const scoped = current.clubs?.[clubId];
+  return { ...current, events: current.events.filter(e => !e.clubId || e.clubId === clubId),
+    bannedIds: scoped?.bannedIds ?? (current.clubs ? [] : current.bannedIds), delegated: scoped?.delegated ?? (current.clubs ? 0 : current.delegated) };
+}
+
+export function updateClubMedia(state: MediaCareer | undefined, clubId: string, event: MediaEvent, banId?: string): MediaCareer {
+  const original = state ?? emptyMediaCareer();
+  const current = original.clubs ? original : { ...original, events: original.events.map(e => ({ ...e, clubId: e.clubId ?? clubId })),
+    clubs: { [clubId]: { bannedIds: original.bannedIds, delegated: original.delegated } } };
+  const scoped = mediaForClub(current, clubId);
+  const updated = appendMediaEvent(current, { ...event, clubId });
+  return { ...updated, clubs: { ...current.clubs, [clubId]: { bannedIds: banId ? [...new Set([...scoped.bannedIds, banId])] : scoped.bannedIds, delegated: scoped.delegated } } };
+}
 
 /** One event per decision or result. Replaying a calendar arrival cannot apply it twice. */
 export function appendMediaEvent(state: MediaCareer | undefined, event: MediaEvent): MediaCareer {
@@ -24,9 +40,12 @@ export function delegatedMediaEvent(state: MediaCareer | undefined, fixtureId: s
   const current = state ?? emptyMediaCareer();
   if (current.events.some(e => e.id === `delegation:${fixtureId}`)) return current;
   const count = current.delegated + 1;
+  const cutoff = new Date(Date.parse(date + "T12:00:00Z") - 30 * 86400000).toISOString().slice(0, 10);
+  const recent = current.events.filter(e => e.kind === "Delegation" && e.date >= cutoff && e.date <= date).length;
+  const repeated = recent >= 2;
   return { ...appendMediaEvent(current, { id: `delegation:${fixtureId}`, date, kind: "Delegation",
-    detail: count > 2 ? "Repeated delegation has increased press scrutiny." : "The assistant handled the briefing.",
-    sentiment: count > 2 ? -2 : 0, board: 0, supporters: 0, squad: 0, scrutiny: count > 2 ? 3 : 0 }), delegated: count };
+    detail: repeated ? "Repeated delegation has increased press scrutiny." : "The assistant handled the briefing.",
+    sentiment: repeated ? -2 : 0, board: 0, supporters: 0, squad: 0, scrutiny: repeated ? 3 : 0 }), delegated: count };
 }
 
 export function mediaSentiment(state: MediaCareer | undefined, date: string, baseline: number) {

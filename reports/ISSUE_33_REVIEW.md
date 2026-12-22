@@ -8,6 +8,9 @@
 - Chairman-weighted job assessment, experience and qualification gates, and advert details.
 - Unemployed career start and world advancement.
 - Saved player searches and scouted-only potential in directory filtering and display.
+- Club-scoped media history and bans, duplicate statement protection and article replies.
+- Manager contract negotiations, compensation transfers and occasional confidential interview approaches.
+- Recorded youth minutes and dated stakeholder snapshots for results, press, transfers and calendar reviews.
 
 ## Verification
 
@@ -17,10 +20,10 @@
 
 ## Remaining work
 
-- Full recruitment salary, term and compensation negotiations, confidential approaches and private chairman succession lists.
+- Private chairman succession lists, competing candidates and more detailed compensation negotiations.
 - Year-long unemployed simulation and dismissal/reappointment regression coverage.
-- Detailed CV evidence for expectations, academy minutes, financial performance and appointment-specific transfer profit.
+- Detailed CV evidence for expectations and financial performance. Transfer profit is currently attributed by appointment season.
 - Complete homecoming, ownership-change and reciprocal promise simulation, with dedicated regression scenarios.
-- Shared daily stakeholder event processing, dated metric histories and contextual reactions across all actions.
+- Shared stakeholder processing and contextual reactions across all remaining actions. Snapshots cover selected events.
 - Full player-search tactical comparisons, historical position-specific trends and server-side protection of hidden potential. The game currently runs its simulation in the browser, so source data remains inspectable.
 - Pull request and playable hosted preview require authorization to publish private source to the repository.

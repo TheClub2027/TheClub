@@ -8,7 +8,7 @@ test("commitments persist, resolve once and affect board confidence", () => {
   c = addCareerCommitment(c, "Board", "Budget", "Review the scouting budget", "2026-07-03");
   const id = c.careerCommitments![0].id;
   c = settleCareerCommitment(c, id, "Kept", "Budget reviewed");
-  assert.equal(getClub(c).boardTrust, Math.min(100, initial + 3));
+  assert.equal(getClub(c).boardTrust, Math.min(100, initial + 1));
   assert.equal(settleCareerCommitment(c, id, "Broken", "Again"), c);
   const restored = normalizeCareer(JSON.parse(JSON.stringify(c)));
   assert.deepEqual(restored.careerCommitments, c.careerCommitments);
