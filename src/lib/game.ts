@@ -2993,6 +2993,8 @@ export type Career = {
   managerYouthEvidence?: { id: string; clubId: string; appointmentId: string; playerId: string; date: string; minutes: number; debut: boolean }[];
   careerCommitments?: CareerCommitment[];
   careerConnections?: CareerConnection[];
+  savedNewsIds?: string[];
+  savedNewsItems?: NewsItem[];
   savedPlayerSearches?: { name: string; filters: Record<string, string> }[];
   incomingTransferOffers?: ClubTransferBid[];
   /** Saved, deterministic market activity for the currently processed transfer deadline. */
