@@ -12,6 +12,8 @@ export type ScoutingEstimate = {
   estimatedWeeklyWage?: number;
   developmentAdvice: string;
   attributeOffset: number;
+  recommendation?: "Consider" | "Monitor" | "Pass";
+  characterAssessment?: string;
   estimatedAttributes: Record<string, number>;
 };
 
@@ -30,6 +32,7 @@ export function estimateScoutingReport(input: {
   playerId: string; clubId: string; scoutId?: string | null; assignment: number; ability: number; potential: number;
   wage?: number; value: number; scoutQuality: number; age: number; position: string;
   attributes?: Record<string, number>; personality?: string; injuryWeeks?: number; careerInjuryWeeks?: number; detail?: ScoutingDetail;
+  character?: { professionalism: number; adaptability: number; consistency?: number };
 }): ScoutingEstimate {
   const confidence = Math.min(97, Math.round(40 + input.scoutQuality * .38 + Math.min(4, input.assignment) * 7 + (input.detail === "Comprehensive" ? 8 : 0)));
   const seed = input.clubId + "|" + (input.scoutId ?? "club-scout") + "|" + input.playerId + "|" + input.assignment;
@@ -52,6 +55,12 @@ export function estimateScoutingReport(input: {
     : roleAverage >= 60 ? "Can cover " + input.position + " duties; review " + roleEvidence.sort((a,b) => a.value-b.value)[0].key + " against the tactical demands."
     : "May struggle with " + input.position + " duties. Review " + roleEvidence.sort((a,b) => a.value-b.value)[0].key + " before committing.";
   return {
+    recommendation: roleAverage === null ? "Monitor" : roleAverage < 52 || (input.careerInjuryWeeks ?? 0) >= 30 ? "Pass" : roleAverage >= 72 && confidence >= 75 ? "Consider" : "Monitor",
+    characterAssessment: input.character ? [
+      "Professionalism " + bound(input.character.professionalism + offset("professionalism")),
+      "Adaptability " + bound(input.character.adaptability + offset("adaptability")),
+      input.character.consistency === undefined ? "Consistency unverified" : "Consistency " + bound(input.character.consistency + offset("consistency"))
+    ].join(" · ") : "Character assessment requires further observation.",
     currentAbility: bound(input.ability + offset("ability")),
     potential: bound(Math.max(input.ability - 3, input.potential + offset("potential", error + (input.age < 21 ? 3 : 1)))),
     marketValue: Math.max(0, Math.round(input.value * (1 + (noise(seed + "|value") * 2 - 1) * (100 - confidence) / 180) / 1000) * 1000),
@@ -101,7 +110,7 @@ export function rankScoutingLeads<T extends { id: string }>(candidates: T[], inp
   assignmentId: string; ability: number; expertise: number; limit: number;
   priority?: "Balanced" | "Current ability" | "Development potential";
   observationDays?: number;
-  evaluate: (candidate: T) => { ability: number; potential: number; age: number } | null;
+  evaluate: (candidate: T) => { ability: number; potential: number; age: number; geographicFit?: number } | null;
 }) {
   const quality = Math.max(20, Math.min(100, input.ability + input.expertise + Math.min(20, Math.max(0, input.observationDays ?? 0) * .65)));
   return candidates.map(candidate => {
@@ -110,7 +119,7 @@ export function rankScoutingLeads<T extends { id: string }>(candidates: T[], inp
     const uncertainty = (100 - quality) / 2;
     const potentialWeight = input.priority === "Development potential" ? .75 : input.priority === "Current ability" ? .1 : profile.age < 23 ? .32 : .12;
     const observed = profile.ability * (1 - potentialWeight) + profile.potential * potentialWeight
-      + (noise(input.assignmentId + "|" + candidate.id) * 2 - 1) * uncertainty;
+      + (profile.geographicFit ?? 0) + (noise(input.assignmentId + "|" + candidate.id) * 2 - 1) * uncertainty;
     return { candidate, observed };
   }).filter((entry): entry is { candidate: T; observed: number } => Boolean(entry))
     .sort((a, b) => b.observed - a.observed || a.candidate.id.localeCompare(b.candidate.id))

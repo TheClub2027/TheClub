@@ -1,4 +1,4 @@
-export type MediaEventContext = "Post-match" | "New appointment" | "New signing" | "Deadline day" | "Cup final" | "Promotion" | "Relegation" | "Managerial crisis" | "Exclusive interview" | "Television" | "Local radio" | "Financial review" | "Ownership" | "Disciplinary";
+export type MediaEventContext = "Post-match" | "New appointment" | "New signing" | "Deadline day" | "Cup final" | "Promotion" | "Relegation" | "Managerial crisis" | "Exclusive interview" | "Television" | "Local radio" | "Financial review" | "Ownership" | "Disciplinary" | "Retirement" | "Emergency";
 export type MediaQuestion = { prompt: string; options: string[] };
 export function contextualAnswerEffects(kind: MediaEventContext, answerIndex: number, questionIndex: number) {
   const effects = [{ sentiment: 2, board: 1, squad: 2, scrutiny: 0 }, { sentiment: 0, board: 1, squad: 0, scrutiny: 1 },
@@ -27,6 +27,8 @@ export function contextualMediaQuestions(kind: MediaEventContext, subject: strin
     "Financial review": ["How do finances affect the sporting plan?", "Which costs need attention?", "How will you protect long-term development?"],
     Ownership: ["What has changed in the club's direction?", "How will you work with the board?", "What can supporters expect?"],
     Disciplinary: ["How do you assess the incident?", "What will you tell the player?", "How will you prepare for any suspension?"],
+    Retirement: ["What has this player contributed to the club?", "How will you replace their experience?", "What legacy will they leave for younger players?"],
+    Emergency: ["What can you confirm about the situation?", "How are you supporting those affected?", "What happens before the next fixture?"],
   };
   const answers: Record<MediaEventContext, string[]> = {
     "Post-match": ["Our execution in key moments decided it.", "We need to review the chances we allowed.", "The players deserve credit for their effort."],
@@ -43,8 +45,21 @@ export function contextualMediaQuestions(kind: MediaEventContext, subject: strin
     "Financial review": ["Our plans must fit the available budget.", "We will review recurring costs carefully.", "Youth development remains important."],
     Ownership: ["We will clarify the sporting priorities with the board.", "I will continue to focus on football operations.", "Supporters deserve a clear direction."],
     Disciplinary: ["We will review the incident before judging it.", "I will speak privately with the player.", "We must prepare for any suspension."],
+    Retirement: ["Their contribution deserves recognition.", "We have to plan for the change.", "The younger players can learn from their example."],
+    Emergency: ["We will share verified information when appropriate.", "The welfare of those affected comes first.", "We are working with the relevant staff on a plan."],
   };
-  return topics[kind].map((prompt, i) => ({
+  const followUps: Record<MediaEventContext, string[]> = {
+    "Post-match": ["What will you change in training?"], "New appointment": ["How will you communicate progress to supporters?"],
+    "New signing": ["How will you help the player settle?"], "Deadline day": ["Which positions remain a priority?"],
+    "Cup final": ["How will you manage the pressure?"], Promotion: ["What is your priority in the new division?"],
+    Relegation: ["How will you restore confidence?"], "Managerial crisis": ["What evidence should the board judge you on?"],
+    "Exclusive interview": ["How do you balance immediate results with development?", "What would cause you to revise your plan?"],
+    Television: ["Where might the game turn?"], "Local radio": ["What would you say to the travelling support?"],
+    "Financial review": ["How will you measure the impact of those decisions?"], Ownership: ["How will responsibilities be divided?"],
+    Disciplinary: ["How will you reinforce discipline?"], Retirement: ["How will the squad honour the contribution?"],
+    Emergency: ["When will you be able to provide an update?"],
+  };
+  return [...topics[kind], ...followUps[kind]].map((prompt, i) => ({
     prompt: i === 0 ? subject + " — " + prompt : i === 1 && previous[0] ? 'You said “' + previous[0] + '”. ' + prompt : prompt,
     options: [
       ...answers[kind],

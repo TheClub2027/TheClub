@@ -27,16 +27,26 @@ export default function ContextualInterviews({ career, setCareer }: { career: Ca
   if (previousSeason?.relegated) available.push({ kind: "Relegation", subject: club.name, id: "relegation-" + career.season });
   const disciplinary = (career.matchArchive ?? []).filter(f => [f.homeClubId,f.awayClubId].includes(club.id)).flatMap(f => (f.events ?? []).filter(e => e.clubId === club.id && e.type === "red-card")).at(-1);
   if (disciplinary) available.push({ kind: "Disciplinary", subject: disciplinary.playerName ?? "Red card", id: disciplinary.id });
+  const retired = career.players.filter(p => p.retired && p.retiredFromClubId === club.id).at(-1);
+  if (retired) available.push({ kind: "Retirement", subject: retired.name, id: retired.id });
+  const emergency = (career.matchArchive ?? []).filter(f => [f.homeClubId, f.awayClubId].includes(club.id))
+    .flatMap(f => (f.events ?? []).filter(e => e.clubId === club.id && e.type === "injury" && e.injuryKind === "head")).at(-1);
+  if (emergency) available.push({ kind: "Emergency", subject: emergency.playerName ?? "Player welfare", id: emergency.id });
+  const acquisition = career.ownershipCareer?.history.find(e => e.clubId === club.id && e.kind === "Acquisition");
+  if (acquisition) available.push({ kind: "Ownership", subject: club.name, id: acquisition.id });
+  const ownershipAnnouncement = career.news.find(n => n.relatedClubIds?.includes(club.id)
+    && n.source === "Ownership statement" && /ownership|takeover|acquir/i.test(n.headline));
+  if (ownershipAnnouncement && !acquisition) available.push({ kind: "Ownership", subject: club.name, id: ownershipAnnouncement.id });
   const choices = available.filter(a => a.kind === kind);
   const current = (career.contextualInterviews ?? []).find(i => i.clubId === club.id && !i.completed);
   const question = current ? contextualMediaQuestions(current.kind, current.subject, current.answers)[current.answers.length] : null;
   return <section className="media-office-drivers"><h3>Interview Desk</h3>
-    {current && question ? <><p>{current.kind} · Question {current.answers.length + 1} of 3</p><h4>{question.prompt}</h4>
+    {current && question ? <><p>{current.kind} · Question {current.answers.length + 1} of {contextualMediaQuestions(current.kind, current.subject, current.answers).length}</p><h4>{question.prompt}</h4>
       {question.options.map(a => <button className="button button-secondary" key={a} onClick={() => setCareer(answerContextualInterview(career, current.id, a))}>{a}</button>)}</>
       : <><label>Interview Type <select value={kind} onChange={e => setKind(e.target.value as MediaEventContext)}>
         {[...new Set(available.map(a => a.kind))].map(k => <option key={k}>{k}</option>)}</select></label>
         {choices.map(a => <button className="button button-secondary" key={a.id} disabled={Boolean(career.contextualInterviews?.some(i => i.id === club.id + ":" + a.kind + ":" + a.id))}
           onClick={() => setCareer(openContextualInterview(career, a.kind, a.subject, a.id))}>Interview · {a.subject}</button>)}</>}
-    {(career.contextualInterviews ?? []).filter(i => i.clubId === club.id && i.completed).slice(-5).reverse().map(i => <details key={i.id}><summary>{i.kind} · {i.subject}</summary><ol>{i.answers.map((a,n) => <li key={n}>{a}</li>)}</ol></details>)}
+    {(career.contextualInterviews ?? []).filter(i => i.clubId === club.id && i.completed).slice(-5).reverse().map(i => <details key={i.id}><summary>{i.kind} · {i.subject}</summary><p>Interview summary · {i.date}</p><ol>{i.answers.map((a,n) => <li key={n}>{a}</li>)}</ol></details>)}
   </section>;
 }

@@ -1,5 +1,5 @@
 import type { Career } from "./game";
-import { getPlayerDetailedPositions } from "./game";
+import { getPlayerDetailedPositions, getClub } from "./game";
 import { getWorldPlayerDetails } from "./world-database";
 import { developmentOpinion } from "./development-opinion";
 import { playerPerformanceHistory } from "./player-performance-history";
@@ -18,13 +18,31 @@ export function getRecruitmentComparison(career: Career, ids: string[]) {
     const ability = own ? player.overall : report?.currentAbility ?? null;
     const strengths = attributes ? Object.entries(attributes).filter(([,v]) => typeof v === "number").sort((a,b) => b[1]! - a[1]!).slice(0, 3).map(([k]) => k) : [];
     const weaknesses = attributes ? Object.entries(attributes).filter(([,v]) => typeof v === "number").sort((a,b) => a[1]! - b[1]!).slice(0, 3).map(([k]) => k) : [];
-    const history = own ? playerPerformanceHistory(career, id, "Last 5", "All", "All") : [];
-    const role = player.position === "GK" ? ["handling","reflexes","positioning"] : player.position === "DEF" ? ["tackling","positioning","strength"] : player.position === "MID" ? ["passing","vision","stamina"] : ["finishing","composure","pace"];
+    const history = own || report ? playerPerformanceHistory(career, id, "Last 5", "All", "All") : [];
+    const recorded = history.filter(r => r.minutes !== null && r.minutes >= 30);
+    const comparable = recorded.filter(r => r.opponentReputation !== null);
+    const oppositionAverage = comparable.length ? Math.round(comparable.reduce((n,r) => n + (r.opponentReputation ?? 0),0) / comparable.length) : null;
+    const injuryMatches = own || report ? [...career.fixtures, ...(career.matchArchive ?? [])].filter(f => f.played && f.events?.some(e => e.type === "injury" && e.playerId === id)) : [];
+    const ageing = squad.filter(p => p.age >= 30).sort((a,b) => b.overall-a.overall)[0];
+    const tacticalStyle = getClub(career).dna?.tacticalIdentity;
+    const roleName = player.role ?? (player.position === "GK" ? "Goalkeeper" : player.position === "DEF" ? "Centre-back" : player.position === "MID" ? "Midfielder" : "Forward");
+    const role = /sweeper keeper/i.test(roleName) ? ["kicking","reflexes","positioning","reactions"] : player.position === "GK" ? ["handling","reflexes","positioning"]
+      : /ball-playing/i.test(roleName) ? ["passing","vision","tackling"] : /wing-back|full-back/i.test(roleName) ? ["crossing","pace","tackling","stamina"]
+      : /playmaker/i.test(roleName) ? ["passing","vision","composure"] : /pressing/i.test(roleName) ? ["stamina","workRate","tackling"]
+      : /inside forward/i.test(roleName) ? ["dribbling","finishing","pace"] : player.position === "DEF" ? ["tackling","positioning","strength"]
+      : player.position === "MID" ? ["passing","vision","stamina"] : ["finishing","composure","pace"];
     const roleValues = role.map(k => (attributes as Record<string, number | undefined> | undefined)?.[k]).filter((v): v is number => typeof v === "number");
     return [{ id, name: player.name, age: player.age, position: positions.map(p => p.position).join(" / "), ability,
       outlook: own ? "Own squad" : developmentOpinion(report?.potential, report?.confidence ?? 0),
       confidence: own ? 100 : report?.confidence ?? null, value: own ? player.value : report?.marketValue ?? null,
-      wage: own ? player.wage : report?.estimatedWeeklyWage ?? null, strengths, weaknesses, attributes, history, role: role.join(" / "), roleFit: roleValues.length ? Math.round(roleValues.reduce((a,b)=>a+b,0)/roleValues.length) : null,
+      wage: own ? player.wage : report?.estimatedWeeklyWage ?? null, strengths, weaknesses, attributes, history, role: roleName + " · " + role.join(" / "), roleFit: roleValues.length ? Math.round(roleValues.reduce((a,b)=>a+b,0)/roleValues.length) : null,
+      fitAdvice: roleValues.length ? (Math.min(...roleValues) < 55 ? "A key role attribute needs development."
+        : average !== null && ability !== null && ability > average ? "Could improve the current positional group; assess adaptation."
+        : "Attributes support this role; compare with existing options and match evidence.") : "Scout to assess role suitability.",
+      oppositionAverage, sample: recorded.length, goalsPer90: recorded.length ? (recorded.reduce((n,r) => n + (r.goals ?? 0),0) * 90 / recorded.reduce((n,r) => n + (r.minutes ?? 0),0)).toFixed(2) : null,
+      injuryMatches: own || report ? new Set(injuryMatches.map(f => f.id)).size : null,
+      succession: ageing ? "Potential cover for " + ageing.name + " (age " + ageing.age + ")" : "No ageing positional leader identified",
+      tacticalStyle: tacticalStyle ?? "Unspecified",
       squadDifference: ability !== null && average !== null ? ability-average : null,
       injury: own ? career.players.find(p => p.id === id)?.injuryWeeksRemaining ? "Currently injured" : "Available" : report?.injuryConcerns ?? "Unknown",
       stats: own || report ? player.seasonStats : undefined }];

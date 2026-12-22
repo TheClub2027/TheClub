@@ -14,7 +14,7 @@ test("interviews reference context and previous answers", () => {
   const questions = contextualMediaQuestions("New signing", "Alex Smith", ["We needed a left back."]);
   assert.match(questions[0].prompt, /Alex Smith/);
   assert.match(questions[1].prompt, /We needed a left back/);
-  assert.equal(questions.length, 3);
+  assert.ok(questions.length >= 4);
   assert.ok(questions.every(q => q.options.length >= 3));
 });
 

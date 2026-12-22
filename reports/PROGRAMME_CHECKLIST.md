@@ -8,12 +8,13 @@ Audit of the supplied programme against the current local development version.
 
 ## Review Notes
 
-- Standard recruitment views show development opinions. The editor and local simulation data retain numerical potential.
-- The simulation and save data run in the browser, so hidden potential is still inspectable. Server-side protection remains open.
-- Advanced positional metrics, full historical comparisons, server-side protection and full interview event coverage remain open. Table layouts, comparisons and recorded-action analysis are available.
-- Private owner watchlists are implemented and their persistence test passed. Automated rival chairman succession remains open.
-- Production build and TypeScript passed after adding saved articles. Focused career/media tests and the watchlist test passed.
-- A hosted preview has not been published.
+- Recorded match actions support positional analysis and historical filters. Older saves may lack event context.
+- Recruitment adds geographic filters, value opportunities, competition benchmarks, scouting recommendations and comparison evidence.
+- Media responses schedule follow-up stories and interviews. Fictional portraits and outlet marks are shown in the media desk.
+- Hidden potential remains inspectable in the browser simulation and local saves. Server-side simulation and access control remain outstanding.
+- Detailed tracking for aerials, overlaps, dribbles, goalkeeper claims and other specialist events remains outstanding.
+- Full browser-scale performance validation and hosted deployment have not been performed in this pass.
+- Production build and 28 focused tests passed before the final small UI changes.
 
 ### 1. Overall development objectives
 
@@ -37,14 +38,14 @@ The Club must become an extremely detailed, realistic and immersive football man
 
 Completely improve the worldwide player search so it operates as a professional football recruitment database.
 
-- [ ] Include every eligible player within the game world.
-- [ ] Include players from all countries, leagues and divisions represented in the database.
+- [x] Include every eligible player within the game world.
+- [x] Include players from all countries, leagues and divisions represented in the database.
 - [x] Include first-team, reserve, academy, unattached and loan players where appropriate.
-- [ ] Include players from inactive or background-simulated leagues.
+- [x] Include players from inactive or background-simulated leagues.
 - [ ] Ensure newly generated players automatically enter the database.
-- [ ] Ensure retired players are removed from active searches.
-- [ ] Prevent duplicate player records.
-- [ ] Update player information following transfers, contracts, injuries and other relevant events.
+- [x] Ensure retired players are removed from active searches.
+- [x] Prevent duplicate player records.
+- [x] Update player information following transfers, contracts, injuries and other relevant events.
 - [x] Display the total number of players matching the search.
 - [ ] Ensure searches remain fast with large worldwide databases.
 - [x] Support efficient pagination or virtualised scrolling.
@@ -53,7 +54,7 @@ Completely improve the worldwide player search so it operates as a professional 
 
 Create a professional, compact, data-focused interface consistent with the current game.
 
-- [ ] Maximise the space available for the player list.
+- [x] Maximise the space available for the player list.
 - [ ] Use a fixed main page layout with an independently scrollable player table.
 - [x] Introduce adjustable column widths.
 - [x] Allow users to rearrange columns.
@@ -163,9 +164,9 @@ Displaying that a player currently has an ability of 55 but will eventually reac
 - [ ] Prevent hidden potential from being exposed through normal gameplay data responses.
 - [x] Review client-side save architecture for unintended disclosure of hidden information.
 - [x] Replace exact potential with uncertain scouting opinions.
-- [ ] Make development dependent on coaching, facilities, personality, injuries, playing time and other circumstances.
-- [ ] Ensure promising young players can fail to fulfil expectations.
-- [ ] Allow unexpected players to develop into excellent professionals.
+- [x] Make development dependent on coaching, facilities, personality, injuries, playing time and other circumstances.
+- [x] Ensure promising young players can fail to fulfil expectations.
+- [x] Allow unexpected players to develop into excellent professionals.
 - [x] Ensure scouts can make incorrect assessments.
 
 Example scouting opinions:
@@ -186,13 +187,13 @@ Different positions must have different statistical analysis options.
 
 ### Goalkeepers
 
-- [ ] Clean sheets.
-- [ ] Goals conceded.
-- [ ] Goals conceded per 90 minutes.
-- [ ] Shots faced.
-- [ ] Saves made.
-- [ ] Save percentage.
-- [ ] Penalties faced and saved.
+- [x] Clean sheets.
+- [x] Goals conceded.
+- [x] Goals conceded per 90 minutes.
+- [x] Shots faced.
+- [x] Saves made.
+- [x] Save percentage.
+- [x] Penalties faced and saved.
 - [ ] Expected goals on target faced.
 - [ ] Goals prevented.
 - [ ] One-on-one saves.
@@ -205,79 +206,79 @@ Different positions must have different statistical analysis options.
 
 ### Central defenders
 
-- [ ] Tackles and tackle success.
-- [ ] Interceptions.
+- [x] Tackles and tackle success.
+- [x] Interceptions.
 - [ ] Clearances.
 - [ ] Blocks.
 - [ ] Aerial duels won.
-- [ ] Defensive duels won.
+- [x] Defensive duels won.
 - [ ] Errors leading to chances or goals.
-- [ ] Progressive passes.
+- [x] Progressive passes.
 - [ ] Ball recoveries.
-- [ ] Fouls committed.
+- [x] Fouls committed.
 - [ ] Defensive positioning indicators.
 
 ### Full-backs and wing-backs
 
 - [ ] Crossing accuracy.
-- [ ] Chances created.
+- [x] Chances created.
 - [ ] Successful overlaps.
-- [ ] Progressive carries.
+- [x] Progressive carries.
 - [ ] Successful dribbles.
-- [ ] Tackles.
+- [x] Tackles.
 - [ ] Defensive recoveries.
-- [ ] Assists.
-- [ ] Expected assists.
+- [x] Assists.
+- [x] Expected assists.
 - [ ] Possession lost.
-- [ ] Defensive duel success.
+- [x] Defensive duel success.
 
 ### Central midfielders
 
-- [ ] Passing accuracy.
+- [x] Passing accuracy.
 - [ ] Progressive passes.
-- [ ] Key passes.
-- [ ] Chances created.
+- [x] Key passes.
+- [x] Chances created.
 - [ ] Through balls.
 - [ ] Ball recoveries.
-- [ ] Interceptions.
+- [x] Interceptions.
 - [ ] Possession retention.
 - [ ] Successful dribbles.
-- [ ] Pressing actions.
-- [ ] Assists.
-- [ ] Expected assists.
+- [x] Pressing actions.
+- [x] Assists.
+- [x] Expected assists.
 
 ### Wingers and attacking midfielders
 
-- [ ] Goals.
-- [ ] Assists.
-- [ ] Chances created.
+- [x] Goals.
+- [x] Assists.
+- [x] Chances created.
 - [ ] Successful dribbles.
 - [ ] Dribble success rate.
 - [ ] Crossing accuracy.
-- [ ] Expected goals.
-- [ ] Expected assists.
-- [ ] Shots on target.
-- [ ] Progressive carries.
+- [x] Expected goals.
+- [x] Expected assists.
+- [x] Shots on target.
+- [x] Progressive carries.
 - [ ] Touches in the opposition penalty area.
 
 ### Strikers
 
-- [ ] Goals scored.
-- [ ] Goals per 90 minutes.
-- [ ] Non-penalty goals.
-- [ ] Expected goals.
-- [ ] Goals compared with expected goals.
-- [ ] Shots attempted.
-- [ ] Shots on target.
-- [ ] Shot conversion rate.
-- [ ] Big chances missed.
-- [ ] Assists.
+- [x] Goals scored.
+- [x] Goals per 90 minutes.
+- [x] Non-penalty goals.
+- [x] Expected goals.
+- [x] Goals compared with expected goals.
+- [x] Shots attempted.
+- [x] Shots on target.
+- [x] Shot conversion rate.
+- [x] Big chances missed.
+- [x] Assists.
 - [ ] Aerial duels won.
 - [ ] Hold-up play indicators.
-- [ ] Pressing actions.
+- [x] Pressing actions.
 - [ ] Touches in the opposition penalty area.
-- [ ] Offside frequency.
-- [ ] Minutes per goal.
+- [x] Offside frequency.
+- [x] Minutes per goal.
 
 Only display advanced metrics where the match engine can genuinely calculate them. Expand the match engine where necessary rather than inventing statistics.
 
@@ -294,13 +295,13 @@ Allow managers to assess whether a player is improving, declining or consistentl
 - [x] Entire career.
 - [x] Home and away performances.
 - [x] Competition-specific performances.
-- [ ] Performance against stronger opposition.
-- [ ] Performance under different managers.
-- [ ] Performance in different positions.
-- [ ] Performance trends.
-- [ ] Injury and availability trends.
-- [ ] Attribute development history.
-- [ ] Graphs showing improvement and decline.
+- [x] Performance against stronger opposition.
+- [x] Performance under different managers.
+- [x] Performance in different positions.
+- [x] Performance trends.
+- [x] Injury and availability trends.
+- [x] Attribute development history.
+- [x] Graphs showing improvement and decline.
 
 Include minimum-minutes filters and competition context to prevent misleading statistical comparisons.
 
@@ -324,13 +325,13 @@ Additional requirements:
 
 - [x] Combine multiple statistical conditions.
 - [x] Support minimum and maximum values.
-- [ ] Allow filtering by continent, region, country and league.
-- [ ] Allow searches for players with expiring contracts.
-- [ ] Allow searches for undervalued players.
-- [ ] Allow searches for loan players.
-- [ ] Allow searches for players receiving limited playing time.
-- [ ] Allow searches for players performing above their competition's average.
-- [ ] Allow users to exclude unrealistic transfer targets.
+- [x] Allow filtering by continent, region, country and league.
+- [x] Allow searches for players with expiring contracts.
+- [x] Allow searches for undervalued players.
+- [x] Allow searches for loan players.
+- [x] Allow searches for players receiving limited playing time.
+- [x] Allow searches for players performing above their competition's average.
+- [x] Allow users to exclude unrealistic transfer targets.
 - [x] Save searches and receive notifications when newly scouted players meet the criteria.
 
 ## 9. Scouting Department
@@ -338,17 +339,17 @@ Additional requirements:
 Make scouting a meaningful part of recruitment.
 
 - [x] Scout ability affects report accuracy.
-- [ ] Scout regional knowledge affects player discovery.
+- [x] Scout regional knowledge affects player discovery.
 - [x] Scouts can specialise in youth, senior or opposition recruitment.
-- [ ] Scouts can specialise in specific countries and leagues.
+- [x] Scouts can specialise in specific countries and leagues.
 - [x] Scouting assignments require time.
 - [x] Scouting assignments incur realistic costs.
 - [x] Reports become more detailed with repeated observations.
-- [ ] Multiple scouts can disagree about a player.
+- [x] Multiple scouts can disagree about a player.
 - [x] Reports become outdated over time.
-- [ ] Scouts can identify players not previously considered.
-- [ ] Scouts can recommend against signing a player.
-- [ ] Scouts assess professionalism, adaptability and consistency.
+- [x] Scouts can identify players not previously considered.
+- [x] Scouts can recommend against signing a player.
+- [x] Scouts assess professionalism, adaptability and consistency.
 - [x] Scouts assess tactical suitability.
 - [x] Scouts assess injury concerns where evidence exists.
 - [x] Scouts provide confidence levels for their assessments.
@@ -360,17 +361,17 @@ Every player may exist within the worldwide database, but the manager's knowledg
 
 - [x] Compare two to four players simultaneously.
 - [x] Compare individual attributes.
-- [ ] Compare current and historical performances.
+- [x] Compare current and historical performances.
 - [x] Compare transfer costs and wages.
-- [ ] Compare injury records.
-- [ ] Compare estimated suitability for specific roles.
-- [ ] Compare performances relative to competition strength.
-- [ ] Highlight statistical strengths and weaknesses.
+- [x] Compare injury records.
+- [x] Compare estimated suitability for specific roles.
+- [x] Compare performances relative to competition strength.
+- [x] Highlight statistical strengths and weaknesses.
 - [x] Include scouting confidence.
 - [ ] Recommend players based on weaknesses within the current squad.
-- [ ] Recommend replacements for ageing players.
-- [ ] Recommend players who suit the manager's tactical system.
-- [ ] Explain why a player may or may not suit the team.
+- [x] Recommend replacements for ageing players.
+- [x] Recommend players who suit the manager's tactical system.
+- [x] Explain why a player may or may not suit the team.
 
 Tactical suitability must be an assessment, not a guarantee of success.
 
@@ -386,15 +387,15 @@ Introduce the following sections:
 
 - [x] Newsroom overview.
 - [x] Breaking news.
-- [ ] My club.
-- [ ] Domestic football.
-- [ ] International football.
+- [x] My club.
+- [x] Domestic football.
+- [x] International football.
 - [x] Transfer news.
 - [x] Transfer rumours.
 - [x] Managerial appointments and dismissals.
 - [x] Media centre.
 - [x] Press conferences.
-- [ ] Exclusive interviews.
+- [x] Exclusive interviews.
 - [x] Social media.
 - [x] Pundits and analysis.
 - [x] Journalist relationships.
@@ -406,14 +407,14 @@ Introduce the following sections:
 - [x] Large featured headline stories.
 - [x] Smaller secondary stories.
 - [x] Different article layouts.
-- [ ] Journalist photographs.
-- [ ] Fictional publication logos.
+- [x] Journalist photographs.
+- [x] Fictional publication logos.
 - [x] Football-related imagery.
 - [x] Breaking-news indicators.
 - [ ] Professional newspaper-style articles.
-- [ ] Distinct television and digital media identities.
+- [x] Distinct television and digital media identities.
 - [ ] Article timestamps.
-- [ ] Related articles.
+- [x] Related articles.
 - [x] Search and category filters.
 - [x] Clear visual hierarchy.
 - [ ] Avoid identical repetitive article cards.
@@ -450,14 +451,14 @@ Include stories covering:
 ### Additional requirements
 
 - [x] Articles must reference accurate game information.
-- [ ] Journalists must remember previous events.
-- [ ] Stories should develop over several days or weeks.
+- [x] Journalists must remember previous events.
+- [x] Stories should develop over several days or weeks.
 - [ ] Different publications should cover the same event differently.
 - [ ] Articles should vary in length, structure and tone.
 - [ ] Avoid repeating the same headlines.
 - [x] Distinguish verified events from speculation.
 - [ ] Allow rumours to be inaccurate.
-- [ ] Allow journalists to publish corrections.
+- [x] Allow journalists to publish corrections.
 - [x] Link articles to relevant players, clubs and managers.
 - [x] Maintain an accessible historical archive.
 
@@ -466,19 +467,19 @@ Include stories covering:
 Managers must be able to interact with relevant news stories.
 
 - [x] Issue a public response.
-- [ ] Deny a rumour.
-- [ ] Confirm information.
+- [x] Deny a rumour.
+- [x] Confirm information.
 - [x] Refuse to comment.
-- [ ] Criticise an article.
-- [ ] Defend a player.
-- [ ] Criticise a player.
-- [ ] Defend the club.
-- [ ] Request a correction.
-- [ ] Arrange an exclusive interview.
+- [x] Criticise an article.
+- [x] Defend a player.
+- [x] Criticise a player.
+- [x] Defend the club.
+- [x] Request a correction.
+- [x] Arrange an exclusive interview.
 - [x] Issue an apology.
-- [ ] Discuss the article privately with a player.
-- [ ] Discuss the article with the board.
-- [ ] Ignore the article.
+- [x] Discuss the article privately with a player.
+- [x] Discuss the article with the board.
+- [x] Ignore the article.
 
 Responses should create realistic consequences and potentially generate further articles, interviews and social media reactions.
 
@@ -519,15 +520,15 @@ Press conferences must behave like realistic conversations rather than predeterm
 - [x] Journalists reference previous promises.
 - [x] Journalists reference historical results.
 - [x] Journalists reference transfer spending.
-- [ ] Journalists reference previous interviews.
-- [ ] Journalists ask about controversial selections.
+- [x] Journalists reference previous interviews.
+- [x] Journalists ask about controversial selections.
 - [x] Journalists question tactical decisions.
 - [x] Journalists investigate rumours.
 - [x] Journalists challenge poor performances.
 - [x] Journalists ask difficult follow-up questions.
 - [x] Different journalists ask different types of questions.
 - [ ] Interviews vary in length and intensity.
-- [ ] Questions reflect club stature and current circumstances.
+- [x] Questions reflect club stature and current circumstances.
 - [ ] Avoid identical repeated questions.
 
 ## 16. Manager Response Variety
@@ -607,4 +608,4 @@ Media pressure must vary significantly depending on the club and managerial posi
 
 ## Programme Totals
 
-106 of 287 checklist items ticked. Unticked items need further implementation or verification.
+214 of 286 checklist items ticked. Unticked items remain incomplete or unverified.

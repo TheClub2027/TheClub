@@ -1,10 +1,10 @@
 "use client";
 import { positionMatchEvidence } from "@/lib/position-match-evidence";
-import { playerPerformanceHistory, type PerformanceScope } from "@/lib/player-performance-history";
+import { playerPerformanceHistory, playerAvailabilityHistory, filterPerformanceEvidence, type PerformanceScope } from "@/lib/player-performance-history";
 
 import { useMemo, useState } from "react";
 import { BarChart3, ClipboardList, Search, SlidersHorizontal } from "lucide-react";
-import { getMatchPreparation, getOppositionTacticalAdvice, applyOppositionTacticalAdvice, getNextFixture } from "@/lib/game";
+import { getMatchPreparation, getOppositionTacticalAdvice, applyOppositionTacticalAdvice, getNextFixture, getClub } from "@/lib/game";
 import type { Career, Position } from "@/lib/game";
 import { applyReviewFocus, getReviewActions } from "@/lib/season-planning";
 import { analyseFixture, compareOppositionReport, getAnalyticsFixtures, getDevelopmentEvidence, getSquadAnalytics, getTrainingTrend, rankBriefCandidates, updateAnalyticsBriefs, type AnalyticsBrief } from "@/lib/analytics-centre";
@@ -18,6 +18,10 @@ export default function AnalyticsCentre({ career, setCareer, onPlayerProfile, on
   const [historyScope, setHistoryScope] = useState<PerformanceScope>("Last 5");
   const [historyVenue, setHistoryVenue] = useState<"All" | "Home" | "Away">("All");
   const [historyCompetition, setHistoryCompetition] = useState<"All" | "League" | "Cup" | "Friendly">("All");
+  const [minimumMinutes, setMinimumMinutes] = useState(0);
+  const [historyPosition, setHistoryPosition] = useState("All");
+  const [historyManager, setHistoryManager] = useState("All");
+  const [strongerOnly, setStrongerOnly] = useState(false);
   const [playerId, setPlayerId] = useState("");
   const [fixtureId, setFixtureId] = useState("");
   const [position, setPosition] = useState<Position>("DEF");
@@ -59,19 +63,28 @@ export default function AnalyticsCentre({ career, setCareer, onPlayerProfile, on
             {development.changes.length ? <ul>{development.changes.slice(0, 8).map(c => <li key={c.key}>{label(c.key)} <b>{c.value > 0 ? "+" : ""}{c.value}</b></li>)}</ul> : <p>No recorded attribute changes.</p>}</> : <p>No completed season development record yet.</p>}
           <h3>Recent training</h3>{training.length ? <ul>{training.map((t,i) => <li key={t.date + i}><span>{t.date} · {t.focus}</span><b>{t.startOverall} → {t.endOverall}</b></li>)}</ul> : <p>No weekly training records yet.</p>}
           <h3>Position Analysis</h3>
-          {(() => { const latest = playerPerformanceHistory(career, selected.id, "Last 5", "All", "All");
-            const ids = new Set(latest.map(f => f.id));
-            const events = fixtures.filter(f => ids.has(f.id)).flatMap(f => f.events ?? []);
-            const rows = positionMatchEvidence(events, selected.id, selected.position);
-            return rows.length ? <><p>Last five recorded appearances · {selected.position}</p><ul>{rows.map(([label,value]) => <li key={label}><span>{label}</span><b>{value}</b></li>)}</ul></> : <p>No detailed actions recorded for this player yet.</p>; })()}
+          {development?.seasons.length ? <><h3>Ability by Season</h3><div className="analytics-bars" aria-label="Recorded seasonal ability">{development.seasons.slice().reverse().map(s => <div key={s.season}><span>{s.season}</span><b>{s.endOverall}</b><i><em style={{width: s.endOverall + "%"}}/></i></div>)}</div></> : null}
+          <details><summary>Availability Incidents</summary>{playerAvailabilityHistory(career, selected.id).slice(0, 12).map(r => <p key={r.id}>{r.date} · {r.reason}</p>)}{!playerAvailabilityHistory(career, selected.id).length && <p>No recorded match incidents.</p>}</details>
+          {(() => { const latest = playerPerformanceHistory(career, selected.id, "Last 5", "All", "All")[0];
+            const match = latest ? fixtures.find(f => f.id === latest.id) : undefined;
+            const rows = match?.events ? positionMatchEvidence(match.events, selected.id, selected.position, {
+              isHome: latest.home, minutes: latest.minutes ?? undefined,
+              cleanSheet: (latest.home ? match.awayGoals : match.homeGoals) === 0
+            }) : [];
+            return rows.length ? <><p>Latest recorded appearance · {latest.date} · {selected.position}</p><ul>{rows.map(([label,value]) => <li key={label}><span>{label}</span><b>{value}</b></li>)}</ul></> : <p>No detailed actions recorded for this player yet.</p>; })()}
           <h3>Match History</h3>
           <div className="transfer-column-setting">
+            <label>Minimum Minutes <input type="number" min={0} max={90} value={minimumMinutes} onChange={e => setMinimumMinutes(Math.max(0, Math.min(90, Number(e.target.value))))}/></label>
+            <label>Position <select value={historyPosition} onChange={e => setHistoryPosition(e.target.value)}>{["All","GK","DEF","MID","FWD"].map(v => <option key={v}>{v}</option>)}</select></label>
+            <label>Manager <select value={historyManager} onChange={e => setHistoryManager(e.target.value)}><option>All</option>{[...new Set(playerPerformanceHistory(career, selected.id, "All Recorded", "All", "All").map(r => r.managerId).filter((id): id is string => Boolean(id)))].map(id => <option key={id} value={id}>{career.clubs.flatMap(c => c.staff ?? []).find(p => p.id === id)?.name ?? id}</option>)}</select></label>
+            <label><input type="checkbox" checked={strongerOnly} onChange={e => setStrongerOnly(e.target.checked)}/> Stronger Opposition</label>
             <select aria-label="History period" value={historyScope} onChange={e => setHistoryScope(e.target.value as PerformanceScope)}>{(["Last 5","Last 10","Last 20","Current Season","Previous Season","Previous 3 Seasons","All Recorded"] as const).map(v => <option key={v}>{v}</option>)}</select>
             <select aria-label="Venue" value={historyVenue} onChange={e => setHistoryVenue(e.target.value as typeof historyVenue)}>{["All","Home","Away"].map(v => <option key={v}>{v}</option>)}</select>
             <select aria-label="Competition" value={historyCompetition} onChange={e => setHistoryCompetition(e.target.value as typeof historyCompetition)}>{["All","League","Cup","Friendly"].map(v => <option key={v}>{v}</option>)}</select>
           </div>
-          {(() => { const rows = playerPerformanceHistory(career, selected.id, historyScope, historyVenue, historyCompetition);
+          {(() => { const rows = filterPerformanceEvidence(playerPerformanceHistory(career, selected.id, historyScope, historyVenue, historyCompetition), { minimumMinutes, position: historyPosition, manager: historyManager, strongerThan: strongerOnly ? getClub(career).reputation : null });
             return rows.length ? <><p>{rows.length} recorded appearances · {rows.reduce((n,r) => n + (r.goals ?? 0),0)} recorded goals</p>
+              <div className="analytics-bars" aria-label="Recorded playing minutes by match">{rows.slice(0,20).reverse().map(r => <div key={r.id}><span>{r.date}</span><b>{r.minutes ?? "—"} min</b><i><em style={{width: `${r.minutes ?? 0}%`}}/></i></div>)}</div>
               <ul>{rows.map(r => <li key={r.id}><span>{r.date} · {r.competition} · {r.home ? "H" : "A"} vs {clubName(r.opponentId)}</span><b>{r.started === null ? "—" : r.started ? "Start" : "Sub"} · {r.goals ?? "—"} G</b></li>)}</ul></> : <p>No matching appearances recorded.</p>; })()}
           <button onClick={() => onPlayerProfile(selected.id)}>Open player profile</button></>}
       </article>

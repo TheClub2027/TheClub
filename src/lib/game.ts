@@ -1,6 +1,7 @@
 import { scoutSpecialismBonus } from "./scout-specialism";
 import { contextualMediaQuestions, contextualAnswerEffects, type MediaEventContext } from "./contextual-media";
 import { updateRecruitmentAlerts } from "./recruitment-alerts";
+import { storyFollowUp, followUpDate, publishDueMediaStories } from "./media-storylines";
 import { ARTICLE_RESPONSES, articleResponseEffects, type ArticleResponse } from "./article-responses";
 import { careerExceptionalRating } from "./rating-bands";
 import { associationCoefficients, europeanQualificationSlots, type CoefficientCompetition } from "./continental-coefficients";
@@ -1880,6 +1881,9 @@ export type MatchEvent = {
   passOutcome?: "completed" | "intercepted" | "out" | "loose";
   passStartX?: number;
   passStartY?: number;
+  actionStartX?: number;
+  actionStartY?: number;
+  keyPassId?: string;
   recipientId?: string;
   /** Defender contest recorded on the attacking action, including unsuccessful pressure. */
   defensiveContest?: { clubId: string; playerId: string; playerName?: string; kind: "press" | "tackle" | "interception"; won: boolean; x: number; y: number };
@@ -2576,6 +2580,8 @@ export type Fixture = {
   /** Starting XIs at kickoff, kept to give later opposition reports dated personnel evidence. */
   homeStartingPlayerIds?: string[];
   awayStartingPlayerIds?: string[];
+  /** Match-time context retained for historical player analysis. */
+  playerAnalysisContext?: Record<string, { position: Position; managerId?: string; opponentReputation: number }>;
   /** Pre-match shapes recorded for later opposition analysis. */
   homeTacticalSnapshot?: MatchTacticalSnapshot;
   awayTacticalSnapshot?: MatchTacticalSnapshot;
@@ -2668,7 +2674,7 @@ export type InternationalGroupTable = { confederation: string; group: string; st
 
 export type FinanceLineItem = { category: "Income" | "Expenditure"; label: string; amount: number };
 export type FinanceEntry = { date: string; label: string; amount: number; breakdown?: FinanceLineItem[] };
-export type NewsItem = { id: string; date: string; headline: string; body: string; type: "match" | "club" | "transfer" | "stadium" | "press" | "award"; urgent?: boolean; editorial?: "rumour"; source?: string; reliability?: number; inboxCategory?: ManagerInboxCategory; inboxRoute?: ManagerInboxRoute; inboxPriority?: ManagerInboxPriority; relatedPlayerIds?: string[]; relatedClubIds?: string[] };
+export type NewsItem = { id: string; date: string; publishedAt?: string; headline: string; body: string; type: "match" | "club" | "transfer" | "stadium" | "press" | "award"; urgent?: boolean; editorial?: "rumour"; source?: string; reliability?: number; inboxCategory?: ManagerInboxCategory; inboxRoute?: ManagerInboxRoute; inboxPriority?: ManagerInboxPriority; relatedPlayerIds?: string[]; relatedClubIds?: string[] };
 export type ManagerInboxRoute = "overview" | "newsroom" | "tactics" | "fixtures" | "transfers" | "finance" | "academy" | "commercial" | "people" | "stadium" | "squad" | "manager-career" | "ownership" | "calendar";
 export type ManagerInboxCategory = "Club news" | "Match analysis" | "Press conference" | "Transfer offer" | "Contracts" | "Scouting" | "Commercial" | "Training" | "Player welfare" | "Boardroom" | "Agent";
 export type ManagerInboxPriority = "Urgent" | "Action needed" | "Update";
@@ -2970,6 +2976,7 @@ export type Career = {
   analyticsTrainingHistory?: import("./analytics-centre").TrainingEvidence[];
   scoutingAssignments?: ScoutingAssignment[];
   areaScoutingAssignments?: AreaScoutingAssignment[];
+  scoutGeographicSpecialisms?: Record<string, { country?: string; leagueId?: string }>;
   scoutingShortlistPlayerIds?: string[];
   oppositionScoutingAssignments?: OppositionScoutingAssignment[];
   oppositionScoutingReports?: OppositionScoutingReport[];
@@ -3000,6 +3007,7 @@ export type Career = {
   savedNewsIds?: string[];
   savedNewsItems?: NewsItem[];
   contextualInterviews?: { id: string; kind: MediaEventContext; subject: string; answers: string[]; completed: boolean; clubId: string; date: string }[];
+  scheduledMediaStories?: { dueDate: string; article: NewsItem }[];
   recruitmentAlertMatches?: string[];
   recruitmentLists?: import("./recruitment-lists").RecruitmentList[];
   savedTransferLayouts?: { name: string; columns: import("./transfer-columns").TransferColumnSetting[] }[];
@@ -10854,6 +10862,7 @@ function cloneCareerForCalendarUpdate(career: Career): Career {
     youthGuardianConsents: career.youthGuardianConsents?.map(item => ({ ...item })),
     youthScoutingObservations: career.youthScoutingObservations?.map(item => ({ ...item })),
     areaScoutingAssignments: career.areaScoutingAssignments?.map((assignment) => ({ ...assignment })),
+    scoutGeographicSpecialisms: career.scoutGeographicSpecialisms ? Object.fromEntries(Object.entries(career.scoutGeographicSpecialisms).map(([key, value]) => [key, { ...value }])) : undefined,
     staffCourseApplications: career.staffCourseApplications?.map((application) => ({ ...application })),
     formerPlayerCareers: career.formerPlayerCareers?.map(record => ({ ...record, history: record.history.map(event => ({ ...event })) })),
     staffCareerRequests: career.staffCareerRequests?.map((request) => ({ ...request })),
@@ -11856,6 +11865,17 @@ export function respondToArticle(career: Career, articleId: string, response: Ar
   }
   if (!privateAction) next.news.unshift({ id, date: dateLabel(date), type: "press", source: "Club press office",
     headline: `${next.manager} responds to the press`, body: detail, relatedClubIds: [next.clubId] });
+  const followUp = storyFollowUp(article, response, dateLabel(date), next.clubId);
+  if (followUp) {
+    const dueDate = followUpDate(date, response === "Request correction" ? 3 : 7);
+    next.scheduledMediaStories = [...(next.scheduledMediaStories ?? []), {
+      dueDate, article: { ...followUp, date: dateLabel(dueDate), publishedAt: dueDate + "T12:00:00Z" }
+    }];
+  }
+  if (response === "Arrange interview") {
+    const opened = openContextualInterview(next, "Exclusive interview", article.headline, article.id);
+    next.contextualInterviews = opened.contextualInterviews;
+  }
   if (response === "Arrange interview" || response === "Request correction") {
     next.news.unshift({ id: id + ":follow-up", date: dateLabel(date), type: "press", source: article.source ?? "The Club Newsroom",
       headline: response === "Arrange interview" ? "Interview requested following coverage" : "Publication reviews correction request",
@@ -12045,6 +12065,14 @@ export function getPressConferenceQuestion(career: Career, fixtureId: string): P
       : "What evidence is there behind the current transfer speculation, and what remains unconfirmed?";
   } else if (index === 5 && !previousTone && journalist.personality === "Critical") {
     question.prompt = "What measurable progress should supporters expect, and when should the board judge you?";
+  }
+  if (index === 2 && !previousTone && career.lineup.length) {
+    const omitted = career.players.filter(p => p.clubId === career.clubId && p.squadLevel === "First team"
+      && !career.lineup.includes(p.id) && !p.injuryWeeksRemaining && !p.suspensionMatchesRemaining)
+      .sort((a,b) => b.overall - a.overall)[0];
+    if (omitted && star && omitted.overall >= star.overall - 3) {
+      question.prompt = `You have left ${omitted.name} out of the starting side. What informed that decision?`;
+    }
   }
   const statements: Record<string, Record<MediaReplyTone, string>> = {
     form: { angry: "Our standards have slipped and I expect a response on the pitch.", frustrated: "The results are frustrating, but the work this week has been good.", happy: "I am pleased with the effort. We want to build on it.", calm: "We will review the performances and take the next match as it comes.", humorous: "I would love a crystal ball, but we have to earn the result.", honest: "There are things to improve, particularly how we manage difficult spells.", confident: "I believe this group can improve with consistent work.", "no-comment": "I will leave that assessment until we have reviewed the match." },
@@ -15367,7 +15395,10 @@ function advanceManagedMatchPassage(career: Career, segmentMinutes: number, owne
         }
       }
       playSequence.push(action);
-      events.push({ id: action.id, minute, type, clubId: club.id, playerId: passer.id, playerName: passer.name, ...(defensiveContest ? { defensiveContest } : {}), ...(type === "pass" && receiver ? { passOutcome: "completed" as const, passStartX: sourceX, passStartY: Math.round(sourceY * 100 / 64), recipientId: receiver.id } : {}), ...(action.sourceEventId ? { sourceEventId: action.sourceEventId } : {}), ...(type === "shot" ? { ...(goalkeeper ? { goalkeeperId: goalkeeper.id } : {}), shotOutcome, expectedGoals: shotExpectedGoals } : {}), x: targetX, y: Math.round(actionTargetY * 100 / 64), description });
+      events.push({ id: action.id, minute, type, clubId: club.id, playerId: passer.id, playerName: passer.name,
+        actionStartX: sourceX, actionStartY: Math.round(sourceY * 100 / 64),
+        ...(type === "shot" && previousAction?.type === "pass" && previousAction.targetPlayerId === passer.id ? { keyPassId: previousAction.id } : {}),
+        ...(defensiveContest ? { defensiveContest } : {}), ...(type === "pass" && receiver ? { passOutcome: "completed" as const, passStartX: sourceX, passStartY: Math.round(sourceY * 100 / 64), recipientId: receiver.id } : {}), ...(action.sourceEventId ? { sourceEventId: action.sourceEventId } : {}), ...(type === "shot" ? { ...(goalkeeper ? { goalkeeperId: goalkeeper.id } : {}), shotOutcome, expectedGoals: shotExpectedGoals } : {}), x: targetX, y: Math.round(actionTargetY * 100 / 64), description });
       if (type === "shot") expected += shotExpectedGoals;
       if (type === "shot" && shotOutcome === "goal") {
         const setupPlayerId = previousAction?.type === "pass" ? previousAction.playerId : undefined;
@@ -17338,6 +17369,15 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
     fixture.stats = details.stats;
     fixture.homeStartingPlayerIds = [...new Set(homeStartingPlayerIds)].slice(0, 11);
     fixture.awayStartingPlayerIds = [...new Set(awayStartingPlayerIds)].slice(0, 11);
+    fixture.playerAnalysisContext = {};
+    for (const [team, opponent, starters] of [[home, away, homeXI], [away, home, awayXI]] as const) {
+      const managerId = team.staff?.find(person => person.role === "First-Team Manager")?.id;
+      for (const player of starters) fixture.playerAnalysisContext[player.id] = { position: player.position, managerId, opponentReputation: opponent.reputation };
+      for (const event of fixture.events.filter(e => e.clubId === team.id && e.type === "substitution")) {
+        const player = event.playerId ? playersById.get(event.playerId) : undefined;
+        if (player) fixture.playerAnalysisContext[player.id] = { position: player.position, managerId, opponentReputation: opponent.reputation };
+      }
+    }
     {
       const participantsFor = (clubId: string, starters: string[]) => [...new Set([
         ...starters,
@@ -21919,7 +21959,7 @@ function completeDueScoutingAssignments(career: Career, throughDate: string) {
       playerId: player.id,
       managerId: assignment.managerId,
       clubId: assignment.clubId,
-      ...estimateScoutingReport({ playerId: player.id, clubId: assignment.clubId, scoutId: assignment.scoutId, assignment: assignment.reportNumber ?? 1, ability: player.overall, potential: player.potential, value: valuation, wage: player.wage, scoutQuality: assignment.scoutQuality ?? 60, detail: assignment.detail, age: player.age, position: player.position, attributes: player.attributes, personality: "personality" in player ? player.personality : undefined, careerInjuryWeeks: "careerInjuryWeeks" in player ? player.careerInjuryWeeks ?? 0 : undefined, injuryWeeks: "injuryWeeksRemaining" in player ? player.injuryWeeksRemaining : undefined }),
+      ...estimateScoutingReport({ playerId: player.id, clubId: assignment.clubId, scoutId: assignment.scoutId, assignment: assignment.reportNumber ?? 1, ability: player.overall, potential: player.potential, value: valuation, wage: player.wage, scoutQuality: assignment.scoutQuality ?? 60, detail: assignment.detail, age: player.age, position: player.position, attributes: player.attributes, personality: "personality" in player ? player.personality : undefined, character: "personalityTraits" in player ? player.personalityTraits : undefined, careerInjuryWeeks: "careerInjuryWeeks" in player ? player.careerInjuryWeeks ?? 0 : undefined, injuryWeeks: "injuryWeeksRemaining" in player ? player.injuryWeeksRemaining : undefined }),
       season: assignment.season,
       round: assignment.round,
       availableDate: assignment.availableDate,
@@ -21951,7 +21991,7 @@ function completeDueScoutingAssignments(career: Career, throughDate: string) {
         playerId: player.id,
         managerId: trial.managerId,
         clubId: trial.clubId,
-        ...estimateScoutingReport({ playerId: player.id, clubId: trial.clubId, assignment: 1, ability: player.overall, potential: player.potential, value: player.value, wage: player.wage, scoutQuality: 65, age: player.age, position: player.position, attributes: player.attributes, personality: player.personality, careerInjuryWeeks: player.careerInjuryWeeks ?? 0, injuryWeeks: player.injuryWeeksRemaining }),
+        ...estimateScoutingReport({ playerId: player.id, clubId: trial.clubId, assignment: 1, ability: player.overall, potential: player.potential, value: player.value, wage: player.wage, scoutQuality: 65, age: player.age, position: player.position, attributes: player.attributes, personality: player.personality, character: player.personalityTraits, careerInjuryWeeks: player.careerInjuryWeeks ?? 0, injuryWeeks: player.injuryWeeksRemaining }),
         season: career.season,
         round: career.round,
         availableDate: trial.availableDate,
@@ -22008,12 +22048,16 @@ function completeDueScoutingAssignments(career: Career, throughDate: string) {
     // the same observations, while stronger scouts make fewer selection errors.
     const poolSize = leadLimit * 4;
     const candidates = searchWorldDatabase("", group, 0, poolSize * 2, { ...searchCriteria, sampleSeed: stableSeed(assignment.id) }).players;
+    const geographicFit = new Map<string, number>();
+    for (const candidate of candidates) {
+      if (!geographicFit.has(candidate.country)) geographicFit.set(candidate.country, getAreaScoutingRegionalExpertise(career, "nation", candidate.country, assignment.scoutId) / 4);
+    }
     const findings = rankScoutingLeads(candidates, {
       assignmentId: assignment.id, ability: assignment.scoutAbility ?? 50,
       expertise: assignment.scoutRegionalExpertise ?? 0, limit: leadLimit,
       priority: assignment.priority,
       observationDays: assignment.observationDays,
-      evaluate: candidate => { const player = getWorldPlayerDetails(candidate.id); return player ? { ability: player.overall, potential: player.potential, age: player.age } : null; },
+      evaluate: candidate => { const player = getWorldPlayerDetails(candidate.id); return player ? { ability: player.overall, potential: player.potential, age: player.age, geographicFit: geographicFit.get(candidate.country) } : null; },
     });
     assignment.resultPlayerIds = findings.map((player) => player.id);
     assignment.status = "Complete";
@@ -22068,6 +22112,11 @@ function completeDueOppositionScouting(career: Career, throughDate: string) {
 }
 
 function addScoutingCompletionNews(career: Career, _fromDate: string, throughDate: string) {
+  if (career.scheduledMediaStories?.length) {
+    const { due, remaining } = publishDueMediaStories(career.scheduledMediaStories, throughDate, career.news);
+    career.news.unshift(...due);
+    career.scheduledMediaStories = remaining;
+  }
   completeDueScoutingAssignments(career, throughDate);
   if (career.savedPlayerSearches?.some(s => s.filters.alerts === "on")) {
     const alerts = updateRecruitmentAlerts(career, throughDate);
@@ -22232,6 +22281,9 @@ export function getAreaScoutingRegionalExpertise(career: Career, scope: AreaScou
   if ("region" in target && target.region && scout.region.toLocaleLowerCase() === target.region.toLocaleLowerCase()) expertise += 14;
   if (targetCountry && scoutCountry === targetCountry) expertise += 10;
   if (targetContinent && scoutContinent === targetContinent) expertise += 6;
+  const specialization = career.scoutGeographicSpecialisms?.[club.id + ":" + scout.id];
+  if (targetCountry && specialization?.country === targetCountry) expertise += 8;
+  if (scope === "league" && specialization?.leagueId === targetId) expertise += 8;
   if ((scope === "nation" || scope === "continent" || scope === "league") && scout.focus.toLocaleLowerCase().includes("international")) expertise += 3;
   return Math.max(0, Math.min(24, expertise));
 }

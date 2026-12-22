@@ -1,6 +1,7 @@
 import { EMPTY_STATISTICS_FILTER, matchesRecruitmentStatistics } from "./recruitment-statistics";
 import type { Career, NewsItem } from "./game";
 import { getWorldPlayerDetails } from "./world-database";
+import { WORLD_COUNTRIES } from "./world-leagues";
 
 export function updateRecruitmentAlerts(career: Career, date: string): NewsItem[] {
   const notices: NewsItem[] = [];
@@ -16,6 +17,8 @@ export function updateRecruitmentAlerts(career: Career, date: string): NewsItem[
       if (f.query && !player.name.toLowerCase().includes(f.query.toLowerCase())) continue;
       if (f.clubNameFilter && !("clubName" in player && String(player.clubName).toLowerCase().includes(f.clubNameFilter.toLowerCase()))) continue;
       if (f.countryFilter && f.countryFilter !== "All countries" && (!("country" in player) || player.country !== f.countryFilter)) continue;
+      if (f.continentFilter && f.continentFilter !== "All continents" && (!("country" in player) || WORLD_COUNTRIES.find(c => c.country === player.country)?.continent !== f.continentFilter)) continue;
+      if (f.regionFilter && f.regionFilter !== "All regions" && (!("region" in player) || player.region !== f.regionFilter)) continue;
       if (f.positionFilter && f.positionFilter !== "Any" && !(player.detailedPositionProficiency?.[f.positionFilter as keyof typeof player.detailedPositionProficiency] ?? 0)) continue;
       if (f.competentFilter && f.competentFilter !== "Any" && !(player.detailedPositionProficiency?.[f.competentFilter as keyof typeof player.detailedPositionProficiency] ?? 0)) continue;
       if (f.exactAge && player.age !== Number(f.exactAge)) continue;
@@ -32,7 +35,7 @@ export function updateRecruitmentAlerts(career: Career, date: string): NewsItem[
       }
       let stats = EMPTY_STATISTICS_FILTER;
       try { stats = { ...stats, ...JSON.parse(f.statistics || "{}") }; } catch { continue; }
-      if (!matchesRecruitmentStatistics(player, stats, true, report.estimatedWeeklyWage)) continue;
+      if (!matchesRecruitmentStatistics(player, stats, true, report.estimatedWeeklyWage, report.marketValue)) continue;
       const key = search.name + ":" + id;
       if (seen.has(key)) continue;
       seen.add(key);
