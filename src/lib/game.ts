@@ -1,3 +1,4 @@
+import { appendOutcome, reviewOutcomes, type DecisionOutcome, type OutcomeKind } from "./decision-outcomes";
 import { scoutSpecialismBonus } from "./scout-specialism";
 import { contextualMediaQuestions, contextualAnswerEffects, type MediaEventContext } from "./contextual-media";
 import { estimatePostShotXg, specialistPassEvidence, specialistMovementEvidence, type SpecialistEvidence } from "./match-specialist-evidence";
@@ -1763,6 +1764,7 @@ export function setHomeTicketPrice(career: Career, price: number) {
     ["regulars", "season-tickets", "organised", "casuals", "trust", "families", "under-25s", "heritage", "global"]);
   recordSupporterSnapshot(club, getCalendarDate(next), next.season);
   refreshSupporterConcerns(next, club, getCalendarDate(next));
+  if (previousPrice !== club.ticketPrice) recordDecisionOutcome(next, "Ticket price", "Home tickets", `Ticket price changed from £${previousPrice} to £${club.ticketPrice}.`, career);
   return next;
 }
 
@@ -2847,6 +2849,7 @@ export type StaffCareerRequest = {
 };
 
 export type Career = {
+  decisionOutcomes?: DecisionOutcome[];
   minorClearanceRequests?: { playerId: string; destinationClubId: string; decisionDate: string; basis?: MinorClearance["basis"]; status: "Pending" | "Approved" | "Declined" }[];
   managerStudio?: import("./manager-studio").ManagerStudioState;
   managementConversations?: import("./management-desk").ManagementConversation[];
@@ -7504,6 +7507,7 @@ function prepareCalendarArrival(career: Career, targetDate: string, fromDate = g
   addScoutingCompletionNews(next, previousDate, landingDate);
   addRegularNewsroomUpdates(next, previousDate, landingDate);
   recordManagedSupporterHistory(next, landingDate);
+  reviewDecisionOutcomesForCareer(next, landingDate);
   return next;
 }
 
@@ -10128,6 +10132,7 @@ export function setClubTrainingCulture(career: Career, trainingCulture: ClubTrai
   if (club.trainingCulture === trainingCulture) return career;
   const next = structuredClone(career);
   getClub(next).trainingCulture = trainingCulture;
+  recordDecisionOutcome(next, "Training culture", trainingCulture, "Training workload and recovery settings updated.", career);
   return next;
 }
 
@@ -10897,6 +10902,7 @@ export function advanceCareerDays(career: Career, days = 1) {
   addScoutingCompletionNews(next, previousDate, next.calendarDate);
   addRegularNewsroomUpdates(next, previousDate, next.calendarDate);
   recordManagedSupporterHistory(next, next.calendarDate);
+  reviewDecisionOutcomesForCareer(next, next.calendarDate);
   captureStakeholders(next, `day:${next.calendarDate}`, "Calendar review");
   return next;
 }
@@ -11049,6 +11055,7 @@ export function advanceCareerCalendarDay(career: Career): DailyAdvanceResult {
   addScoutingCompletionNews(next, currentDate, nextDate);
   addRegularNewsroomUpdates(next, currentDate, nextDate);
   recordManagedSupporterHistory(next, nextDate);
+  reviewDecisionOutcomesForCareer(next, nextDate);
   captureStakeholders(next, `day:${nextDate}`, "Daily club review");
   if (getRequiredManagerInboxActions(next).length) return { career: next, event: "inbox", advancedDays: 1, message: "Resolve new required inbox decisions before continuing." };
   const oppositionReportFiled = (next.oppositionScoutingReports ?? []).some((report) => report.completedDate === nextDate && (report.managerId === career.id || report.clubId === career.clubId));
@@ -11257,6 +11264,22 @@ export function getScoutingBudget(career: Career) {
   return club.scoutingBudget ?? Math.min(club.transferBudget, Math.round(club.transferBudget * .1));
 }
 
+function reviewDecisionOutcomesForCareer(career: Career, date: string) {
+  if (!career.decisionOutcomes?.some(item => !item.reviewed && item.reviewDate <= date)) return;
+  const club = getClub(career);
+  const relevant = career.decisionOutcomes.map(item => item.clubId !== career.clubId && !item.reviewed
+    ? { ...item, reviewed: "Club appointment changed before review." } : item);
+  career.decisionOutcomes = reviewOutcomes(relevant, date, club);
+}
+function recordDecisionOutcome(career: Career, kind: OutcomeKind, subject: string, immediate: string, before: Career = career) {
+  career.decisionOutcomes = appendOutcome(career.decisionOutcomes ?? [], {
+    clubId: career.clubId, date: getCalendarDate(career), kind, subject, immediate,
+    baseline: { balance: getClub(before).balance, boardTrust: getClub(before).boardTrust,
+      supporterConfidence: getClub(before).supporterConfidence, scoutingBudget: getScoutingBudget(before),
+      transferBudget: getClub(before).transferBudget, trainingCulture: getClub(before).trainingCulture },
+  });
+}
+
 export function setScoutingBudget(career: Career, amount: number) {
   const club = getClub(career);
   if (!Number.isFinite(amount) || amount < 0) return career;
@@ -11267,6 +11290,7 @@ export function setScoutingBudget(career: Career, amount: number) {
   const nextClub = getClub(next);
   nextClub.transferBudget = available - target;
   nextClub.scoutingBudget = target;
+  if (previous !== target) recordDecisionOutcome(next, "Scouting budget", "Recruitment allocation", `Scouting £${target}; transfers £${nextClub.transferBudget}.`, career);
   return next;
 }
 

@@ -616,3 +616,10 @@ Media pressure must vary significantly depending on the club and managerial posi
 - TypeScript and the production build passed.
 - Named search over the full world database took approximately 1.2 seconds cold and 36 ms cached on this machine.
 - Remaining items include six programme-wide quality guarantees and server-side protection of hidden potential. These require broader validation and an authoritative server simulation architecture.
+
+## Final Programme Review
+
+- Decision Journal records scouting allocations, ticket prices and training culture. Reviews run after calendar processing and retain baseline evidence. Other decisions still require individual coverage.
+- Public player API responses use an explicit allowlist and omit exact potential. The local simulation and cloud save payload still contain underlying potential, so this is not a server-authoritative privacy boundary.
+- Existing contextual team talks, match simulation, recruitment filters and stakeholder systems provide variation and linked data. Focused tests cover selected paths; they cannot establish universal uniqueness, consistency or functionality across every screen.
+- Production build completed with the new public player route. See programme-verified-tests.log for the final focused test result.
