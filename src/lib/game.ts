@@ -1276,7 +1276,7 @@ export type MinorityHolding = { clubId: string; percent: number; purchaseCost: n
 export type OwnerClubPolicy = { priority: "Balanced" | "Sporting development" | "Financial stability" | "Commercial growth"; reserveMonths: number; dividendPercent: number; reviewSeason?: number };
 export type OwnerCapitalProject = { id: string; clubId: string; facility: "academyLevel" | "trainingLevel" | "scoutLevel"; targetLevel: number; cost: number; completionSeason: number; status: "Funded" | "Completed" | "Cancelled" };
 export type OwnerSponsorNegotiation = { offerId: string; annual: number; years: number; status: "Accepted" | "Declined"; season: number };
-export type OwnershipCareer = { leadershipRatingsReviewed?: boolean; business?: import("./owner-business").OwnerBusiness; wageCeilings?: Record<string, number>; sponsorNegotiations?: Record<string, OwnerSponsorNegotiation>; capitalProjects?: OwnerCapitalProject[]; clubPolicies?: Record<string, OwnerClubPolicy>; minorityHoldings?: MinorityHolding[]; ownerName: string; capital: number; reputation: number; ownedClubIds: string[]; mandates: Record<string, number>; history: OwnershipEvent[]; loans?: OwnershipLoan[]; managerTerms?: Record<string, OwnerManagerTerms>; lastReviewedSeason: number; lastAcquisitionSeason?: number; takeoverProposal?: OwnershipTakeoverProposal | null; managerInterview?: OwnershipManagerInterview | null };
+export type OwnershipCareer = { managerWatchlists?: Record<string, string[]>; leadershipRatingsReviewed?: boolean; business?: import("./owner-business").OwnerBusiness; wageCeilings?: Record<string, number>; sponsorNegotiations?: Record<string, OwnerSponsorNegotiation>; capitalProjects?: OwnerCapitalProject[]; clubPolicies?: Record<string, OwnerClubPolicy>; minorityHoldings?: MinorityHolding[]; ownerName: string; capital: number; reputation: number; ownedClubIds: string[]; mandates: Record<string, number>; history: OwnershipEvent[]; loans?: OwnershipLoan[]; managerTerms?: Record<string, OwnerManagerTerms>; lastReviewedSeason: number; lastAcquisitionSeason?: number; takeoverProposal?: OwnershipTakeoverProposal | null; managerInterview?: OwnershipManagerInterview | null };
 
 export type ManagerJobInterview = { clubId: string; questionIndex: number; answers: number[]; status: "under-review" | "shortlisted" | "not-shortlisted" | "in-progress" | "offered" | "unsuccessful" | "declined" | "appointed"; score?: number; applicationScore?: number; applicationSeason?: number; applicationRound?: number; reviewDate?: string; offer?: { weeklyWage: number; years: number; compensation: number; attempts: number; response?: string } };
 export type JobInterviewQuestion = { prompt: string; options: { label: string; score: number }[] };
@@ -7984,6 +7984,23 @@ export function createOwnershipCareer(ownerName: string, chosenClubId: string, i
   });
   next.news.unshift({ id: `ownership-start-${next.id}`, date: getCalendarDate(next), headline: `${club.name} welcome new owner ${next.ownershipCareer.ownerName}`, body: `A new ownership group has acquired the club with a valuation of ${formatGameCurrency(acquisitionPrice)}. The owner begins with ${formatGameCurrency(next.ownershipCareer.capital)} in separate investment capital.`, type: "club", source: "Club statement", reliability: 100, relatedClubIds: [club.id] });
   return next;
+}
+
+/** Private to the owning group. Candidate eligibility is checked again when approached. */
+export function setOwnerManagerWatchlist(career: Career, clubId: string, managerId: string, saved: boolean): Career {
+  const owner = career.ownershipCareer;
+  if (!owner?.ownedClubIds.includes(clubId)) return career;
+  const ids = owner.managerWatchlists?.[clubId] ?? [];
+  if (saved === ids.includes(managerId)) return career;
+  if (saved) {
+    const person = getWorldStaffById(managerId);
+    const club = career.clubs.find(c => c.id === clubId);
+    const source = Object.prototype.hasOwnProperty.call(career.staffChanges ?? {}, managerId) ? career.staffChanges![managerId] : person?.clubId;
+    if (!person || !club || person.role !== "First-Team Manager" || source === clubId ||
+      (source && owner.ownedClubIds.includes(source)) || !ownerCandidateFit(club, person, ownerSourceReputation(career, source)).eligible || ids.length >= 12) return career;
+  }
+  return { ...career, ownershipCareer: { ...owner, managerWatchlists: { ...owner.managerWatchlists,
+    [clubId]: saved ? [...ids, managerId] : ids.filter(id => id !== managerId) } } };
 }
 
 export const OWNER_MANAGER_INTERVIEW_TOPICS = [

@@ -1,5 +1,6 @@
 "use client";
 import { getOwnerStaffShortlist } from "@/lib/ownership-shortlist";
+import { setOwnerManagerWatchlist } from "@/lib/game";
 import { describeClubTarget, leagueClubAmbitions } from "@/lib/club-ambition";
 import { initialPlayerKnowledge, exactAgeRange, type KnowledgeProfile } from "@/lib/player-knowledge";
 import { compareDirectoryValues, directoryFeeRange } from "@/lib/directory-sort";
@@ -427,7 +428,7 @@ import { applyPreGamePatch, readPreGamePatch, preGameClubDirectory } from "@/lib
 import { getWorldPlayerDetails, listWorldPlayersForClub, searchWorldDatabase, worldGroupCount, WORLD_PLAYER_COUNT, WORLD_PLAYER_COUNTRIES } from "@/lib/world-database";
 import type { WorldMarketStatus } from "@/lib/world-database";
 import type { WorldPlayerFilter, WorldPlayerListing } from "@/lib/world-database";
-import { searchWorldStaff } from "@/lib/world-staff-database";
+import { searchWorldStaff, getWorldStaffById } from "@/lib/world-staff-database";
 
 const ALPHABETICAL_WORLD_PLAYER_COUNTRIES = [...WORLD_PLAYER_COUNTRIES].sort((first, second) => first.localeCompare(second, "en"));
 
@@ -4911,9 +4912,12 @@ function OwnershipOffice({ career, setCareer }: { career: Career; setCareer: (ca
       const manager = club.staff?.find((person) => person.role === "First-Team Manager");
       const review = getOwnerLeadershipReview(career, club.id);
       const candidates = getOwnerStaffShortlist(career, club.id, "First-Team Manager").filter((person) => person.id !== manager?.id);
-      const selectedManager = managerSelections[club.id] && candidates.some((person) => person.id === managerSelections[club.id]) ? managerSelections[club.id] : candidates[0]?.id ?? "";
+      const watchlist = ownership.managerWatchlists?.[club.id] ?? [];
+      const savedCandidates = watchlist.map(id => getWorldStaffById(id)).filter((p): p is NonNullable<typeof p> => Boolean(p));
+      const candidatePool = [...candidates, ...savedCandidates.filter(p => !candidates.some(c => c.id === p.id) && p.id !== manager?.id)];
+      const selectedManager = managerSelections[club.id] && candidatePool.some((person) => person.id === managerSelections[club.id]) ? managerSelections[club.id] : candidatePool[0]?.id ?? "";
       const interview = ownership.managerInterview?.clubId === club.id ? ownership.managerInterview : null;
-      const interviewManager = candidates.find((person) => person.id === interview?.managerId);
+      const interviewManager = candidatePool.find((person) => person.id === interview?.managerId);
       const compensation = interview?.compensation ?? (interviewManager ? getOwnerManagerCompensation(career, club.id, interviewManager.id) : 0);
       const severance = getOwnerManagerSettlement(career, club.id);
       const totalAppointmentCost = compensation + severance;
@@ -4922,8 +4926,16 @@ function OwnershipOffice({ career, setCareer }: { career: Career; setCareer: (ca
       return <article className="owner-manager-card" key={club.id}>
         <div><small>{club.city} · {club.leagueId.replaceAll("-", " ")}</small><strong>{club.name}</strong><span>{manager ? `${manager.name} · ${manager.experience} years · ${manager.focus}` : "Manager position vacant"}</span></div>
         {review && <div className="owner-leadership-review"><strong>{review.recommendation}</strong><span>{review.played ? `Position ${review.position} · Target ${review.target} · ${review.pointsPerGame.toFixed(2)} points/game` : "Season not started"}</span><span>Review pressure {review.pressure}/100 · {review.contractEnd ? `Contract ends season ${review.contractEnd}` : "Existing terms"}</span><div className="progress-track"><span style={{width: review.pressure + "%"}} /></div></div>}
-        <label>Manager candidate<select className="compact-select" aria-label={`Choose a manager candidate for ${club.name}`} value={selectedManager} onChange={(event) => setManagerSelections({ ...managerSelections, [club.id]: event.target.value })}><option value="">Select a candidate</option>{candidates.map((person) => <option key={person.id} value={person.id}>{person.name} · {person.clubName ?? "Available"} · {person.ability} ability</option>)}</select></label>
-        {(() => { const candidate = candidates.find(person => person.id === selectedManager); return candidate && <div className="owner-candidate-evidence"><strong>{candidate.name} · {candidate.ability}/100</strong><span>{candidate.experience} years’ experience · {candidate.focus}</span><span>{MONEY(candidate.wage)} per week · {candidate.clubId ? "Approach requires club compensation" : "Available to interview"}</span><div>{(["tacticalKnowledge", "manManagement", "judgingAbility", "youthDevelopment"] as const).map(key => <small key={key}>{({ tacticalKnowledge: "Tactics", manManagement: "Leadership", judgingAbility: "Talent assessment", youthDevelopment: "Development" })[key]} <b>{candidate.attributes?.[key] ?? candidate.ability}</b></small>)}</div></div>; })()}
+        <label>Manager candidate<select className="compact-select" aria-label={`Choose a manager candidate for ${club.name}`} value={selectedManager} onChange={(event) => setManagerSelections({ ...managerSelections, [club.id]: event.target.value })}><option value="">Select a candidate</option>{candidatePool.map((person) => <option key={person.id} value={person.id}>{person.name} · {person.clubName ?? "Available"} · {person.ability} ability</option>)}</select></label>
+        {(() => { const candidate = candidatePool.find(person => person.id === selectedManager); return candidate && <div className="owner-candidate-evidence"><strong>{candidate.name} · {candidate.ability}/100</strong><span>{candidate.experience} years’ experience · {candidate.focus}</span><span>{MONEY(candidate.wage)} per week · {candidate.clubId ? "Approach requires club compensation" : "Available to interview"}</span><div>{(["tacticalKnowledge", "manManagement", "judgingAbility", "youthDevelopment"] as const).map(key => <small key={key}>{({ tacticalKnowledge: "Tactics", manManagement: "Leadership", judgingAbility: "Talent assessment", youthDevelopment: "Development" })[key]} <b>{candidate.attributes?.[key] ?? candidate.ability}</b></small>)}</div></div>; })()}
+        <div className="owner-manager-actions">
+          <button type="button" className="button button-secondary button-small" disabled={!selectedManager || (!watchlist.includes(selectedManager) && watchlist.length >= 12)} onClick={() => setCareer(setOwnerManagerWatchlist(career, club.id, selectedManager, !watchlist.includes(selectedManager)))}>{watchlist.includes(selectedManager) ? "Remove from watchlist" : "Save to private watchlist"}</button>
+        </div>
+        <details className="owner-manager-interview"><summary>Private succession watchlist · {savedCandidates.length}/12</summary>
+          {savedCandidates.length ? savedCandidates.map(person => <div className="owner-manager-actions" key={person.id}><span>{person.name} · {person.ability} ability · {person.focus}</span>
+            {candidatePool.some(c => c.id === person.id) && <button className="button button-secondary button-small" onClick={() => setManagerSelections({ ...managerSelections, [club.id]: person.id })}>Review candidate</button>}
+            <button className="button button-quiet button-small" onClick={() => setCareer(setOwnerManagerWatchlist(career, club.id, person.id, false))}>Remove</button></div>) : <p>Save candidates to monitor them before a vacancy opens.</p>}
+        </details>
         <div className="owner-manager-actions"><button type="button" className="button button-secondary button-small" disabled={!selectedManager || Boolean(interview && interview.status !== "declined")} onClick={() => setCareer(startOwnerManagerInterview(career, club.id, selectedManager))}>Arrange interview</button><button type="button" className="button button-quiet button-small" disabled={!manager} onClick={() => setCareer(dismissOwnerManager(career, club.id))}>Dismiss manager</button></div>
         {manager && <details className="owner-manager-interview"><summary>Renew current manager’s contract</summary>
           <label>Weekly wage<input className="text-input" type="number" min={0} step={250} value={renewalOffers[club.id]?.weeklyWage ?? Math.ceil(manager.wage * 1.05 / 250) * 250} onChange={event => setRenewalOffers({ ...renewalOffers, [club.id]: { years: renewalOffers[club.id]?.years ?? 2, weeklyWage: Number(event.target.value) } })} /></label>
