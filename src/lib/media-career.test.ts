@@ -41,7 +41,8 @@ test("interviews, bans and apologies survive save migration", () => {
   assert.notEqual(delegatePressConference(restored, fixture.id), restored);
   let interview = restored;
   for (let i = 0; i < 7; i++) {
-    const q = getPressConferenceQuestion(interview, fixture.id)!;
+    const q = getPressConferenceQuestion(interview, fixture.id);
+    if (!q) break;
     interview = answerPressConferenceQuestion(interview, fixture.id, q.options[0].id);
   }
   assert.ok(interview.mediaCareer?.events.some(e => e.id === `interview:${fixture.id}`));

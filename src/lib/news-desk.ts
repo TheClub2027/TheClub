@@ -32,6 +32,19 @@ export function balanceNewsEdition<T extends { id: string; relatedClubIds?: stri
   return selected;
 }
 
+/** Avoid repeated headlines across sources while keeping distinct events. */
+export function distinctHeadlines<T extends { id: string; headline: string; relatedClubIds?: string[]; relatedPlayerIds?: string[] }>(stories: readonly T[]): T[] {
+  const used = new Map<string, number>();
+  return stories.map(story => {
+    const key = story.headline.trim().toLocaleLowerCase().replace(/\s+/g, " ");
+    const count = used.get(key) ?? 0;
+    used.set(key, count + 1);
+    if (!count) return story;
+    const angle = ["Analysis", "Further details", "Reaction", "Latest update"][count % 4];
+    return { ...story, headline: angle + " · " + story.headline + (count >= 4 ? " (" + (count + 1) + ")" : "") };
+  });
+}
+
 /** Editorial previews are derived from the current career and clearly labelled. */
 export function getRegionalNewsDesk(career: Pick<Career, "clubs" | "fixtures" | "clubId" | "season" | "round">): (NewsItem & { scope: "local" | "national" | "world" })[] {
   const home = career.clubs.find(club => club.id === career.clubId);

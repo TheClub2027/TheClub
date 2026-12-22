@@ -18594,3 +18594,16 @@ body { background: #07111e; }
 .transfer-column-setting input[type=range] { width: 100px; }
 .transfer-column-settings button { border: 1px solid #40586d; border-radius: 5px; background: #203446; color: #e2ecf5; padding: 5px 9px; }
 .transfer-column-settings button:disabled { opacity: .45; }
+
+/* Keep long recruitment results independently scrollable, including on touch. */
+.app-shell .content-area .transfer-table-scroll {
+  max-height: min(68vh, 760px);
+  overflow: auto !important;
+  overscroll-behavior: auto;
+}
+.app-shell .content-area .transfer-table-scroll thead {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #162536;
+}

@@ -1,5 +1,10 @@
 export type MediaEventContext = "Post-match" | "New appointment" | "New signing" | "Deadline day" | "Cup final" | "Promotion" | "Relegation" | "Managerial crisis" | "Exclusive interview" | "Television" | "Local radio" | "Financial review" | "Ownership" | "Disciplinary" | "Retirement" | "Emergency";
 export type MediaQuestion = { prompt: string; options: string[] };
+export function interviewLength(kind: MediaEventContext, subject: string) {
+  let hash = 0;
+  for (const char of kind + subject) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
+  return 4 + hash % 2;
+}
 export function contextualAnswerEffects(kind: MediaEventContext, answerIndex: number, questionIndex: number) {
   const effects = [{ sentiment: 2, board: 1, squad: 2, scrutiny: 0 }, { sentiment: 0, board: 1, squad: 0, scrutiny: 1 },
     { sentiment: -1, board: 0, squad: -1, scrutiny: 2 }, { sentiment: 0, board: 0, squad: 0, scrutiny: 1 }];
@@ -59,7 +64,19 @@ export function contextualMediaQuestions(kind: MediaEventContext, subject: strin
     Disciplinary: ["How will you reinforce discipline?"], Retirement: ["How will the squad honour the contribution?"],
     Emergency: ["When will you be able to provide an update?"],
   };
-  return [...topics[kind], ...followUps[kind]].map((prompt, i) => ({
+  const extra = ["What would change your assessment?", "What evidence will you use to judge progress?"];
+  const alternateOpenings: Record<MediaEventContext, string> = {
+    "Post-match": "Which moment had the biggest influence on the result?", "New appointment": "What drew you to this project?",
+    "New signing": "What convinced you this was the right signing?", "Deadline day": "How close are you to completing your business?",
+    "Cup final": "How important is this final to the club?", Promotion: "When did you believe promotion was possible?",
+    Relegation: "Where did the season begin to unravel?", "Managerial crisis": "What is your response to the scrutiny?",
+    "Exclusive interview": "What are you trying to build at the club?", Television: "Which match-up could decide the game?",
+    "Local radio": "What is the mood around the club?", "Financial review": "How are financial constraints affecting your plans?",
+    Ownership: "What does the change of ownership mean for your work?", Disciplinary: "How did you see the incident?",
+    Retirement: "How should the club remember this player?", Emergency: "What information can you share with supporters?"
+  };
+  const opening = [...subject].reduce((n,c) => (n + c.charCodeAt(0)) % 2, 0) ? alternateOpenings[kind] : topics[kind][0];
+  return [opening, ...topics[kind].slice(1), ...followUps[kind], ...extra].slice(0, interviewLength(kind, subject)).map((prompt, i) => ({
     prompt: i === 0 ? subject + " — " + prompt : i === 1 && previous[0] ? 'You said “' + previous[0] + '”. ' + prompt : prompt,
     options: [
       ...answers[kind],

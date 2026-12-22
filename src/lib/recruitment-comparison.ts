@@ -48,3 +48,19 @@ export function getRecruitmentComparison(career: Career, ids: string[]) {
       stats: own || report ? player.seasonStats : undefined }];
   });
 }
+
+/** Rank assessed candidates against actual first-team positional depth. */
+export function squadWeaknessRecommendations(career: Career, ids: string[]) {
+  const squad = career.players.filter(p => p.clubId === career.clubId && !p.retired && p.squadLevel === "First team");
+  return [...new Set(ids)].flatMap(id => {
+    const player = career.players.find(p => p.id === id) ?? getWorldPlayerDetails(id);
+    const report = (career.scoutingReports ?? []).findLast(r => r.playerId === id && (r.managerId === career.id || r.clubId === career.clubId));
+    if (!player || !report || player.clubId === career.clubId) return [];
+    const group = squad.filter(p => p.position === player.position);
+    const average = group.length ? group.reduce((n,p) => n + p.overall, 0) / group.length : 0;
+    const improvement = Math.round(report.currentAbility - average);
+    return [{ id, name: player.name, position: player.position, improvement, depth: group.length,
+      reason: group.length < 3 ? "Thin positional depth" : "Potential improvement on group average" }];
+  }).filter(p => p.depth < 3 || p.improvement > 0)
+    .sort((a,b) => a.depth - b.depth || b.improvement - a.improvement).slice(0, 8);
+}

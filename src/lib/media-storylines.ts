@@ -1,6 +1,29 @@
 import { mediaHash } from "./media-personalities";
 import type { NewsItem } from "./game";
 
+/** Separate editorial treatments of the same facts. Keep the original source
+ * attached and label alternate coverage as analysis. */
+export function alternateCoverage(article: NewsItem): NewsItem[] {
+  if (!article.source || article.type === "stadium" || article.id.startsWith("coverage:")) return [];
+  const outlets = [
+    { name: "The Tactical Review", angle: "Analysis", headline: "The tactical context", note: "The tactical implications will depend on the decisions taken next." },
+    { name: "The Supporters' Ledger", angle: "Supporter perspective", headline: "What it means for supporters", note: "Supporters will be watching for evidence of progress." },
+    { name: "The Football Business Desk", angle: "Club perspective", headline: "The club implications", note: "The club will need to weigh its sporting priorities against its resources." },
+  ];
+  const offset = mediaHash(article.id) % outlets.length;
+  return [outlets[offset], outlets[(offset + 1) % outlets.length]].filter(o => o.name !== article.source).map(o => ({
+    ...article, id: "coverage:" + article.id + ":" + o.angle, source: o.name,
+    headline: o.headline + " · " + article.headline, body: editorialLength({ ...article, id: article.id + o.angle }) + "\n\n" + o.note,
+  }));
+}
+
+export function editorialLength(article: NewsItem) {
+  const paragraphs = article.body.split(/(?<=[.!?])\s+/).filter(Boolean);
+  const variant = mediaHash(article.id + ":length") % 3;
+  return variant === 0 ? paragraphs.slice(0, 1).join(" ")
+    : variant === 1 ? paragraphs.slice(0, 3).join(" ") : article.body;
+}
+
 /** Follow an actual published story without inventing a transfer or match result. */
 export function storyFollowUp(article: NewsItem, response: string, date: string, clubId: string): NewsItem | null {
   if (response.startsWith("Discuss") || response === "No comment") return null;
@@ -51,4 +74,26 @@ export function publishDueMediaStories(
     }
   }
   return { due, remaining: queue.filter(entry => entry.dueDate > date) };
+}
+
+/** Resolve a reported transfer link against the subsequent transfer ledger. */
+export function resolveTransferRumours(stories: NewsItem[], transfers: readonly { playerId: string; toClubId: string; date: string }[], date: string): NewsItem[] {
+  const existing = new Set(stories.map(s => s.id));
+  return stories.flatMap(story => {
+    if (story.editorial !== "rumour" || !story.relatedPlayerIds?.length || (story.relatedClubIds?.length ?? 0) < 2) return [];
+    const dateLabel = new Date(date + "T12:00:00Z").toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "UTC" });
+    const move = [...transfers].reverse().find(t => t.playerId === story.relatedPlayerIds![0]
+      && (t.date === date || t.date === dateLabel)
+      && (!story.publishedAt || story.publishedAt.slice(0, 10) <= date));
+    if (!move) return [];
+    const id = "rumour-resolution:" + story.id;
+    if (existing.has(id)) return [];
+    if (move.toClubId === story.relatedClubIds![0]) return [];
+    const linked = story.relatedClubIds![1] === move.toClubId;
+    return [{ id, date, publishedAt: date + "T12:00:00Z", type: "press" as const, source: story.source,
+      headline: linked ? "Transfer link confirmed" : "Transfer report needs correction",
+      body: linked ? "The transfer register confirms a move involving the reported clubs. " + story.headline
+        : "The player moved to a different club. The earlier link did not result in the reported move. " + story.headline,
+      relatedPlayerIds: story.relatedPlayerIds, relatedClubIds: [...new Set([...(story.relatedClubIds ?? []), move.toClubId])] }];
+  });
 }

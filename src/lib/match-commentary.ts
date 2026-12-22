@@ -53,7 +53,7 @@ export function buildMatchCommentary(events: readonly MatchEvent[], clubName: (i
           + (setup ? ` The final pass came from ${setup}.` : "");
     } else if (event.type === "shot" && event.playerName && event.shotOutcome) {
       const outcome = { goal: "The shot finds the net", saved: "The goalkeeper saves", rebound: "The goalkeeper parries it back into play",
-        deflected: "The effort is deflected", missed: "The effort misses the target" }[event.shotOutcome];
+        deflected: "The effort is deflected", blocked: "A defender blocks the effort", missed: "The effort misses the target" }[event.shotOutcome];
       description = `${event.playerName}${event.isPenalty ? " takes the penalty" : " shoots"}. ${outcome}.`;
     } else if (event.type === "shot" && event.playerName && !description) {
       description = `${event.playerName} takes a shot for ${clubName(event.clubId)}.`;

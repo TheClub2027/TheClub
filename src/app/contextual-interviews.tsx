@@ -2,6 +2,8 @@
 import { useState } from "react";
 import { answerContextualInterview, openContextualInterview, getClub, getCalendarDate, getNextTransferDeadline, type Career } from "@/lib/game";
 import { contextualMediaQuestions, type MediaEventContext } from "@/lib/contextual-media";
+import { selectPressJournalist } from "@/lib/media-personalities";
+import { MediaIdentity } from "./media-identity";
 
 export default function ContextualInterviews({ career, setCareer }: { career: Career; setCareer: (c: Career) => void }) {
   const [kind, setKind] = useState<MediaEventContext>("Exclusive interview");
@@ -40,8 +42,9 @@ export default function ContextualInterviews({ career, setCareer }: { career: Ca
   const choices = available.filter(a => a.kind === kind);
   const current = (career.contextualInterviews ?? []).find(i => i.clubId === club.id && !i.completed);
   const question = current ? contextualMediaQuestions(current.kind, current.subject, current.answers)[current.answers.length] : null;
+  const journalist = current ? selectPressJournalist(club.id, current.id) : null;
   return <section className="media-office-drivers"><h3>Interview Desk</h3>
-    {current && question ? <><p>{current.kind} · Question {current.answers.length + 1} of {contextualMediaQuestions(current.kind, current.subject, current.answers).length}</p><h4>{question.prompt}</h4>
+    {current && question ? <>{journalist && <MediaIdentity person={journalist} outlet={journalist.outlet}/>}<p>{current.kind} · Question {current.answers.length + 1} of {contextualMediaQuestions(current.kind, current.subject, current.answers).length}</p><h4>{question.prompt}</h4>
       {question.options.map(a => <button className="button button-secondary" key={a} onClick={() => setCareer(answerContextualInterview(career, current.id, a))}>{a}</button>)}</>
       : <><label>Interview Type <select value={kind} onChange={e => setKind(e.target.value as MediaEventContext)}>
         {[...new Set(available.map(a => a.kind))].map(k => <option key={k}>{k}</option>)}</select></label>

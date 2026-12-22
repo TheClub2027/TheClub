@@ -405,6 +405,25 @@ export function listWorldPlayersForClub(clubId: string, group: WorldPlayerGroup,
   return { players, hasMore: offset + players.length < matched, total: matched };
 }
 
+const directoryTextMatches = new Map<string, number[]>();
+function matchingDirectoryText(name: string, clubName: string): number[] | null {
+  if (!name && !clubName) return null;
+  const key = JSON.stringify([name, clubName]);
+  const cached = directoryTextMatches.get(key);
+  if (cached) return cached;
+  const indices: number[] = [];
+  for (let index = 0; index < WORLD_PLAYER_COUNT; index++) {
+    const group = groupFor(index), club = clubFor(index, group);
+    if (clubName && !club.name.toLocaleLowerCase().includes(clubName)) continue;
+    const nationality = group === "Free agent" ? pick(NATIONALITIES, index, 9) : club.country;
+    if (name && !getWorldPlayerName(index, nationality).toLocaleLowerCase().includes(name)) continue;
+    indices.push(index);
+  }
+  if (directoryTextMatches.size >= 12) directoryTextMatches.delete(directoryTextMatches.keys().next().value!);
+  directoryTextMatches.set(key, indices);
+  return indices;
+}
+
 export function searchWorldDatabase(query: string, group: WorldPlayerFilter, page: number, pageSize = 20, criteria: WorldPlayerCriteria & {
   sort?: WorldDirectorySort; direction?: 1 | -1; secondarySort?: WorldDirectorySort; secondaryDirection?: 1 | -1;
 } = {}): WorldSearchPage {
@@ -439,7 +458,9 @@ export function searchWorldDatabase(query: string, group: WorldPlayerFilter, pag
       default: return null;
     }
   }
-  for (let index = 0; index < WORLD_PLAYER_COUNT; index += 1) {
+  const textMatches = matchingDirectoryText(cleanNameQuery, cleanClubNameQuery);
+  for (let cursor = 0; cursor < (textMatches?.length ?? WORLD_PLAYER_COUNT); cursor += 1) {
+    const index = textMatches ? textMatches[cursor] : cursor;
     const playerGroup = groupFor(index);
     if (group !== "All players" && playerGroup !== group) continue;
     if (criteria.regionalProgramme && (playerGroup !== "Academy" || !isRegionalProgrammePlayer(`world-${String(index + 1).padStart(5, "0")}`))) continue;

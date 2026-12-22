@@ -1,11 +1,13 @@
 "use client";
-import { getRecruitmentComparison } from "@/lib/recruitment-comparison";
+import { getRecruitmentComparison, squadWeaknessRecommendations } from "@/lib/recruitment-comparison";
 import type { Career } from "@/lib/game";
 
 export default function RecruitmentCompare({ career, ids, remove, open }: { career: Career; ids: string[]; remove: (id: string) => void; open: (id: string) => void }) {
   const players = getRecruitmentComparison(career, ids);
+  const recommendations = squadWeaknessRecommendations(career, ids);
   if (!players.length) return null;
   return <section className="panel card-pad" aria-label="Player comparison"><h2>Player Comparison</h2><p>Compare up to four players using your available evidence. Unknown information stays blank.</p>
+    {recommendations.length > 0 && <aside><h3>Squad Needs</h3>{recommendations.map(r => <p key={r.id}><button className="text-button" onClick={() => open(r.id)}>{r.name}</button> · {r.position} · {r.reason} · {r.depth} squad options</p>)}</aside>}
     <div style={{overflowX:"auto"}}><table className="transfer-table"><thead><tr><th>Evidence</th>{players.map(p => <th key={p.id}><button className="text-button" onClick={() => open(p.id)}>{p.name}</button><br/><button className="text-button" onClick={() => remove(p.id)}>Remove</button></th>)}</tr></thead>
     <tbody>{([
       ["Position", (p: typeof players[number]) => p.position], ["Age", p => p.age], ["Ability", p => p.ability ?? "Unknown"],

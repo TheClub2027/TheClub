@@ -1,7 +1,8 @@
 import { scoutSpecialismBonus } from "./scout-specialism";
 import { contextualMediaQuestions, contextualAnswerEffects, type MediaEventContext } from "./contextual-media";
+import { estimatePostShotXg, specialistPassEvidence, specialistMovementEvidence, type SpecialistEvidence } from "./match-specialist-evidence";
 import { updateRecruitmentAlerts } from "./recruitment-alerts";
-import { storyFollowUp, followUpDate, publishDueMediaStories } from "./media-storylines";
+import { storyFollowUp, followUpDate, publishDueMediaStories, resolveTransferRumours } from "./media-storylines";
 import { ARTICLE_RESPONSES, articleResponseEffects, type ArticleResponse } from "./article-responses";
 import { careerExceptionalRating } from "./rating-bands";
 import { associationCoefficients, europeanQualificationSlots, type CoefficientCompetition } from "./continental-coefficients";
@@ -1863,6 +1864,7 @@ function recordClubStyleResult(club: Club, style: string, outcome: "win" | "draw
 
 export type MatchEventType = "goal" | "save" | "yellow-card" | "red-card" | "injury" | "substitution" | "tactical-change" | "pass" | "carry" | "shot" | "foul" | "advantage" | "offside" | "corner" | "throw-in" | "free-kick" | "goal-kick" | "shout" | "half-time" | "full-time";
 export type MatchEvent = {
+  specialist?: SpecialistEvidence;
   id: string;
   minute: number;
   type: MatchEventType;
@@ -1876,7 +1878,7 @@ export type MatchEvent = {
   assistPlayerName?: string;
   x?: number;
   y?: number;
-  shotOutcome?: "goal" | "saved" | "rebound" | "deflected" | "missed";
+  shotOutcome?: "goal" | "saved" | "rebound" | "deflected" | "missed" | "blocked";
   /** Recorded pass outcome and origin, when available in the match engine. */
   passOutcome?: "completed" | "intercepted" | "out" | "loose";
   passStartX?: number;
@@ -1908,7 +1910,7 @@ export type MatchEvent = {
 };
 export type MatchTeamStats = { shots: number; shotsOnTarget: number; possession: number; corners: number; expectedGoals: number };
 export type MatchStats = { home: MatchTeamStats; away: MatchTeamStats };
-export type LiveMatchAction = { id: string; minute: number; clubId: string; type: "kickoff" | "pass" | "carry" | "shot" | "corner" | "throw-in" | "free-kick" | "goal-kick"; playerId: string; playerName: string; targetPlayerId?: string; targetPlayerName?: string; goalkeeperId?: string; shotOutcome?: "goal" | "saved" | "rebound" | "deflected" | "missed"; isPenalty?: boolean; expectedGoals?: number; reboundPlayerId?: string; reboundX?: number; reboundY?: number; sourceActionId?: string; sourceEventId?: string; x: number; y: number; targetX: number; targetY: number; description: string };
+export type LiveMatchAction = { id: string; minute: number; clubId: string; type: "kickoff" | "pass" | "carry" | "shot" | "corner" | "throw-in" | "free-kick" | "goal-kick"; playerId: string; playerName: string; targetPlayerId?: string; targetPlayerName?: string; goalkeeperId?: string; shotOutcome?: "goal" | "saved" | "rebound" | "deflected" | "missed" | "blocked"; isPenalty?: boolean; expectedGoals?: number; reboundPlayerId?: string; reboundX?: number; reboundY?: number; sourceActionId?: string; sourceEventId?: string; x: number; y: number; targetX: number; targetY: number; description: string };
 
 /** A change of possession must have an on-pitch touch at the previous
  * action's endpoint. Keep the recovery linked for commentary and replays. */
@@ -2582,6 +2584,8 @@ export type Fixture = {
   awayStartingPlayerIds?: string[];
   /** Match-time context retained for historical player analysis. */
   playerAnalysisContext?: Record<string, { position: Position; managerId?: string; opponentReputation: number }>;
+  /** Action-derived ratings recorded at full time for later scouting. */
+  playerMatchRatings?: Record<string, number>;
   /** Pre-match shapes recorded for later opposition analysis. */
   homeTacticalSnapshot?: MatchTacticalSnapshot;
   awayTacticalSnapshot?: MatchTacticalSnapshot;
@@ -2707,7 +2711,7 @@ export type DeadlineDayEvent = { id: string; minute: number; status: "Completed"
 export type DeadlineDayState = { date: string; minute: number; closed: boolean; delegated?: boolean; events: DeadlineDayEvent[] };
 export type PressConferenceChoice = "Back the players" | "Keep expectations measured" | "Demand a response";
 export type PressConferenceAnswer = { questionId: string; answerId: string; label: string };
-export type PressConferenceSession = { questionIndex: number; answers: PressConferenceAnswer[]; completed?: boolean };
+export type PressConferenceSession = { questionIndex: number; answers: PressConferenceAnswer[]; completed?: boolean; totalQuestions?: number };
 export type PressConferenceEffect = "support" | "measured" | "demand" | "transparent" | "ambition" | "deflect";
 export type PressConferenceOption = { id: string; label: string; effect: PressConferenceEffect };
 export type PressConferenceQuestion = { id: string; topic: string; prompt: string; options: PressConferenceOption[] };
@@ -7437,6 +7441,7 @@ function addRegularNewsroomUpdates(career: Career, fromDate: string, toDate: str
     if (userRow && userRow.played > 0 && !career.news.some((item) => item.id === weeklyId)) career.news.unshift({
       id: weeklyId,
       date: dateLabel(reportDate),
+      publishedAt: reportDate + "T09:00:00Z",
       headline,
       body,
       type: "club",
@@ -7463,6 +7468,7 @@ function addRegularNewsroomUpdates(career: Career, fromDate: string, toDate: str
     career.news.unshift({
       id: rumourId,
       date: dateLabel(reportDate),
+      publishedAt: reportDate + "T10:30:00Z",
       headline: `${player.name} linked with ${destination.name}`,
       body: `${outlet} claim ${destination.name} are monitoring ${player.name}. The story is unconfirmed: neither club has announced talks and no formal bid has been made. Treat this as transfer speculation, not a completed deal.`,
       type: "transfer",
@@ -11834,6 +11840,7 @@ export function answerContextualInterview(career: Career, id: string, answer: st
     next.mediaCareer = updateClubMedia(next.mediaCareer, next.clubId, { id: "context-interview:" + id, date, kind: "Interview",
       detail: entry.kind + " · " + entry.subject, sentiment: 0, board: 0, supporters: 0, squad: 0, scrutiny: 0 });
     next.news.unshift({ id: "context-interview:" + id, date: dateLabel(date), type: "press", source: "Club press office",
+      publishedAt: date + "T12:00:00Z",
       headline: next.manager + " discusses " + entry.subject, body: entry.answers.join(" · "), relatedClubIds: [next.clubId] });
   }
   return next;
@@ -11954,6 +11961,14 @@ function reviewCareerCommitments(career: Career, date: string) {
 }
 
 /** Collects saved club news and time-sensitive decisions into one manager inbox. */
+export function pressConferenceLength(career: Career, fixtureId: string) {
+  const saved = career.pressConferenceSessions?.[fixtureId]?.totalQuestions;
+  if (saved) return saved;
+  if (career.pressConferenceSessions?.[fixtureId]) return 7;
+  const seed = stableSeed(career.id + fixtureId);
+  return Math.min(7, 5 + (seed % 2) + ((career.pressPressure ?? 12) >= 55 ? 1 : 0));
+}
+
 export function getPressConferenceQuestion(career: Career, fixtureId: string): PressConferenceQuestion | null {
   const fixture = getNextFixture(career);
   if (!fixture || fixture.id !== fixtureId || career.pressConferenceResponses?.[fixtureId]) return null;
@@ -12118,7 +12133,8 @@ export function answerPressConferenceQuestion(career: Career, fixtureId: string,
   if (!fixture || fixture.id !== fixtureId) return career;
   next.pressConferenceSessions ??= {};
   next.inboxReadIds ??= [];
-  const session = next.pressConferenceSessions[fixtureId] ?? { questionIndex: 0, answers: [] };
+  const session = next.pressConferenceSessions[fixtureId] ?? { questionIndex: 0, answers: [], totalQuestions: pressConferenceLength(career, fixtureId) };
+  session.totalQuestions ??= pressConferenceLength(career, fixtureId);
   session.answers.push({ questionId: question.id, answerId: selected.id, label: selected.label });
   session.questionIndex += 1;
   const club = getClub(next);
@@ -12164,7 +12180,7 @@ export function answerPressConferenceQuestion(career: Career, fixtureId: string,
     next.pressPressure = Math.min(100, (next.pressPressure ?? 12) + 0.5);
     changeSupporterApproval(club, "manager", 0.15);
   }
-  if (session.questionIndex >= 7) {
+  if (session.questionIndex >= session.totalQuestions) {
     session.completed = true;
     next.pressConferenceResponses ??= {};
     const lastAnswer = session.answers.at(-1)?.answerId;
@@ -12188,7 +12204,7 @@ export function answerPressConferenceQuestion(career: Career, fixtureId: string,
         ? "The manager publicly backed the players ahead of the match."
         : "The manager kept expectations measured ahead of the match.";
     next.inboxReadIds.push(`press-conference:${fixtureId}`);
-    next.news.unshift({ id: `conference-response:${fixtureId}`, date: dateLabel(getCalendarDate(next)), headline: `${next.manager} sets the tone ahead of ${opponent.name}`, body: `${angle} ${journalist.name} covered recent form, the tactical plan, player selection, transfer speculation, the manager's future and club expectations. Interview responses · ${summary}`, type: "press", source: journalist.outlet, reliability: journalist.credibility, relatedClubIds: [next.clubId, opponent.id] });
+    next.news.unshift({ id: `conference-response:${fixtureId}`, date: dateLabel(getCalendarDate(next)), publishedAt: getCalendarDate(next) + "T12:00:00Z", headline: `${next.manager} sets the tone ahead of ${opponent.name}`, body: `${angle} ${journalist.name} covered the interview topics. Interview responses · ${summary}`, type: "press", source: journalist.outlet, reliability: journalist.credibility, relatedClubIds: [next.clubId, opponent.id] });
     next.news = next.news.slice(0, 28);
   }
   next.pressConferenceSessions[fixtureId] = session;
@@ -12293,11 +12309,11 @@ export function getManagerInbox(career: Career): ManagerInboxMessage[] {
         date: dateLabel(today),
         category: "Press conference",
         subject: `${journalist.name} · ${journalist.outlet}`,
-        body: `A seven-question interview ahead of ${opponent.name}. ${journalist.name} is a ${journalist.personality.toLowerCase()} journalist for ${journalist.outlet}. Your answers shape the follow-up questions.`,
+        body: `A ${pressConferenceLength(career, fixture.id)}-question interview ahead of ${opponent.name}. ${journalist.name} is a ${journalist.personality.toLowerCase()} journalist for ${journalist.outlet}. Your answers shape the follow-up questions.`,
         priority: "Action needed",
         route: "newsroom",
         choices: question.options.map(({ id, label }) => ({ id, label })),
-        pressConferenceProgress: { current: questionNumber, total: 7, topic: question.topic },
+        pressConferenceProgress: { current: questionNumber, total: pressConferenceLength(career, fixture.id), topic: question.topic },
         pressConferenceQuestion: question.prompt,
       });
     }
@@ -14963,12 +14979,19 @@ function advanceManagedMatchPassage(career: Career, segmentMinutes: number, owne
         : phasePlan.onBall === "Quick combinations" ? Math.floor(random() * 13) - 6
           : phasePlan.onBall === "Direct play" ? Math.floor(random() * 21) - 10
             : Math.floor(random() * 17) - 8;
-      const targetX = type === "shot" ? (shotOutcome === "deflected" ? (direction > 0 ? 99 : 1) : shotOutcome === "missed" ? (direction > 0 ? 100 : 0) : sequenceGoal?.x ?? (direction > 0 ? 97 : 3))
+      const shotBlocker = type === "shot" && shotOutcome === "deflected"
+        ? opponentsAtPass(sourceX + ((direction > 0 ? 100 : 0) - sourceX) * .35, sourceY + (32 - sourceY) * .35)
+          .filter(o => o.player.position !== "GK")
+          .map(o => ({ ...o, distance: Math.hypot((o.x - (sourceX + ((direction > 0 ? 100 : 0) - sourceX) * .35)) * 1.05, (o.y - (sourceY + (32 - sourceY) * .35)) * 1.0625) }))
+          .sort((a,b) => a.distance-b.distance).find(o => o.distance <= 3)
+        : undefined;
+      const effectiveShotOutcome = shotBlocker ? "blocked" : shotOutcome;
+      const targetX = type === "shot" ? (shotBlocker ? Math.round(shotBlocker.x) : shotOutcome === "deflected" ? (direction > 0 ? 99 : 1) : shotOutcome === "missed" ? (direction > 0 ? 100 : 0) : sequenceGoal?.x ?? (direction > 0 ? 97 : 3))
         : type === "carry" ? Math.max(3, Math.min(97, Math.round(sourceX + direction * (lineBreak + Math.floor(random() * 6) + instructionDepth))))
           : Math.max(3, Math.min(97, Math.round((receiverAtPassX ?? sourceX + direction * 8) + direction * (lineBreak * 0.45 + instructionDepth))));
       const switchedLane = passerInstruction === "Switch play" || phasePlan.onBall === "Switch play early" ? (sourceY < 32 ? 17 : -17) : 0;
       const flankLane = phasePlan.onBall === "Overload the flanks" ? (sourceY < 32 ? -13 : 13) : 0;
-      const baseTargetY = type === "shot" && sequenceGoal ? Math.round((sequenceGoal.y ?? 50) * 64 / 100)
+      const baseTargetY = shotBlocker ? Math.round(shotBlocker.y) : type === "shot" && sequenceGoal ? Math.round((sequenceGoal.y ?? 50) * 64 / 100)
         : type === "shot" && shotOutcome === "saved" ? 32 + Math.max(-3, Math.min(3, laneDrift))
           : type === "shot" && shotOutcome === "deflected" ? laneDrift < 0 ? 0 : 64
           : type === "shot" && shotOutcome === "missed" ? (laneDrift < 0 ? 17 : 41) + Math.min(7, Math.abs(laneDrift) * 2)
@@ -15039,6 +15062,30 @@ function advanceManagedMatchPassage(career: Career, segmentMinutes: number, owne
           ballY = restart.targetY;
         }
         break;
+      }
+      // A keeper may claim a dangerous delivery before the intended receiver.
+      // Keep the claim, interrupted pass and subsequent distribution connected.
+      if (type === "pass" && receiver && goalkeeper) {
+        const delivery = specialistPassEvidence(sourceX, sourceY * 100 / 64, targetX, targetY * 100 / 64, direction);
+        const claimRoll = (stableSeed(`${state.seed}:${fixture.id}:claim:${passageKey}:${step}`) >>> 0) % 1000;
+        const keeping = goalkeeper.attributes?.commandOfArea ?? goalkeeper.overall;
+        if (delivery.cross && claimRoll < Math.max(10, (keeping - 30) * 3)) {
+          const claimed: LiveMatchAction = { id: `${fixture.id}-claim-${passageKey}-${step}`, minute,
+            clubId: club.id, type: "pass", playerId: passer.id, playerName: passer.name,
+            targetPlayerId: goalkeeper.id, targetPlayerName: goalkeeper.name, x: sourceX, y: sourceY,
+            targetX, targetY, description: `${goalkeeper.name} comes off the line to claim ${passer.name}'s delivery.` };
+          const collection: LiveMatchAction = { id: claimed.id + "-collection", minute, clubId: defendingClub.id,
+            type: "carry", playerId: goalkeeper.id, playerName: goalkeeper.name, sourceActionId: claimed.id,
+            x: targetX, y: targetY, targetX: Math.max(3, Math.min(97, targetX - direction * 3)), targetY: 32,
+            description: `${goalkeeper.name} gathers the cross securely.` };
+          playSequence.push(claimed, collection);
+          events.push({ ...claimed, type: "pass", passOutcome: "intercepted", passStartX: sourceX,
+            passStartY: sourceY * 100 / 64, x: targetX, y: targetY * 100 / 64, specialist: delivery },
+            { ...collection, type: "carry", x: collection.targetX, y: collection.targetY * 100 / 64, specialist: { claim: true, recovery: true } });
+          previousPasser = goalkeeper; previousReceiver = undefined; previousAction = collection;
+          ballX = collection.targetX; ballY = collection.targetY; turnoverStoppedMove = true;
+          break;
+        }
       }
       let defensiveContest: MatchEvent["defensiveContest"];
       // Pressure is a real action in the broadcast: a defender closes the
@@ -15319,6 +15366,7 @@ function advanceManagedMatchPassage(career: Career, segmentMinutes: number, owne
         : undefined;
       const description = type === "shot" && shotOutcome === "saved" ? `${passer.name} shoots on target; ${goalkeeper?.name ?? "the goalkeeper"} gathers the ball.`
         : type === "shot" && shotOutcome === "rebound" ? `${passer.name} forces a parry from ${goalkeeper?.name ?? "the goalkeeper"}; ${rebound?.player.name ?? "players"} race for the loose ball.`
+        : type === "shot" && shotBlocker ? `${passer.name} shoots; ${shotBlocker.player.name} blocks the effort.`
         : type === "shot" && shotOutcome === "deflected" ? `${passer.name} shoots; ${goalkeeper?.name ?? "the goalkeeper"} gets a touch and turns it behind for a corner.`
         : type === "shot" && shotOutcome === "missed" ? `${passer.name} shoots, but the effort goes wide.`
           : type === "shot" ? `${passer.name} drives a shot towards goal.`
@@ -15345,7 +15393,7 @@ function advanceManagedMatchPassage(career: Career, segmentMinutes: number, owne
         })
         : null;
       const actionTargetY = throwIn?.touchlineY ?? targetY;
-      const action: LiveMatchAction = { id: `${fixture.id}-${club.id}-action-${passageKey}-${step}`, minute, clubId: club.id, type, playerId: passer.id, playerName: passer.name, ...(advantageIncident ? { sourceEventId: advantageIncident.id } : {}), ...(receiver && !throwIn ? { targetPlayerId: receiver.id, targetPlayerName: receiver.name } : {}), ...(type === "shot" ? { ...(goalkeeper ? { goalkeeperId: goalkeeper.id } : {}), shotOutcome, expectedGoals: shotExpectedGoals } : {}), ...(rebound ? { reboundPlayerId: rebound.player.id, reboundX: rebound.x, reboundY: rebound.y } : {}), x: sourceX, y: sourceY, targetX, targetY: actionTargetY, description };
+      const action: LiveMatchAction = { id: `${fixture.id}-${club.id}-action-${passageKey}-${step}`, minute, clubId: club.id, type, playerId: passer.id, playerName: passer.name, ...(advantageIncident ? { sourceEventId: advantageIncident.id } : {}), ...(receiver && !throwIn ? { targetPlayerId: receiver.id, targetPlayerName: receiver.name } : {}), ...(type === "shot" ? { ...(goalkeeper ? { goalkeeperId: goalkeeper.id } : {}), shotOutcome: effectiveShotOutcome, expectedGoals: shotExpectedGoals } : {}), ...(rebound ? { reboundPlayerId: rebound.player.id, reboundX: rebound.x, reboundY: rebound.y } : {}), x: sourceX, y: sourceY, targetX, targetY: actionTargetY, description };
       const actionWithReceiver: LiveMatchAction = {
         ...action,
         ...(receiver ? { targetPlayerId: receiver.id, targetPlayerName: receiver.name } : {}),
@@ -15398,7 +15446,7 @@ function advanceManagedMatchPassage(career: Career, segmentMinutes: number, owne
       events.push({ id: action.id, minute, type, clubId: club.id, playerId: passer.id, playerName: passer.name,
         actionStartX: sourceX, actionStartY: Math.round(sourceY * 100 / 64),
         ...(type === "shot" && previousAction?.type === "pass" && previousAction.targetPlayerId === passer.id ? { keyPassId: previousAction.id } : {}),
-        ...(defensiveContest ? { defensiveContest } : {}), ...(type === "pass" && receiver ? { passOutcome: "completed" as const, passStartX: sourceX, passStartY: Math.round(sourceY * 100 / 64), recipientId: receiver.id } : {}), ...(action.sourceEventId ? { sourceEventId: action.sourceEventId } : {}), ...(type === "shot" ? { ...(goalkeeper ? { goalkeeperId: goalkeeper.id } : {}), shotOutcome, expectedGoals: shotExpectedGoals } : {}), x: targetX, y: Math.round(actionTargetY * 100 / 64), description });
+        ...(defensiveContest ? { defensiveContest } : {}), ...(type === "pass" && receiver ? { passOutcome: "completed" as const, passStartX: sourceX, passStartY: Math.round(sourceY * 100 / 64), recipientId: receiver.id } : {}), ...(action.sourceEventId ? { sourceEventId: action.sourceEventId } : {}), ...(type === "shot" ? { ...(goalkeeper ? { goalkeeperId: goalkeeper.id } : {}), shotOutcome: effectiveShotOutcome, expectedGoals: shotExpectedGoals, ...(shotBlocker ? { specialist: { block: { playerId: shotBlocker.player.id } } } : {}) } : {}), x: targetX, y: Math.round(actionTargetY * 100 / 64), description });
       if (type === "shot") expected += shotExpectedGoals;
       if (type === "shot" && shotOutcome === "goal") {
         const setupPlayerId = previousAction?.type === "pass" ? previousAction.playerId : undefined;
@@ -15415,6 +15463,16 @@ function advanceManagedMatchPassage(career: Career, segmentMinutes: number, owne
         events.push(goal);
       }
       let reboundRecovery: LiveMatchAction | undefined;
+      if (type === "shot" && shotBlocker) {
+        const recovery: LiveMatchAction = { id: action.id + "-block-recovery", minute, clubId: defendingClub.id,
+          type: "carry", playerId: shotBlocker.player.id, playerName: shotBlocker.player.name,
+          x: targetX, y: actionTargetY, targetX: Math.max(3, Math.min(97, targetX - direction * 5)),
+          targetY: Math.max(5, Math.min(59, actionTargetY)), description: `${shotBlocker.player.name} collects the blocked shot.` };
+        playSequence.push(recovery);
+        events.push({ ...recovery, type: "carry", y: Math.round(recovery.y * 100 / 64), specialist: { recovery: true } });
+        reboundRecovery = recovery;
+        turnoverStoppedMove = true;
+      }
       if (type === "shot" && (shotOutcome === "saved" || shotOutcome === "rebound") && goalkeeper) {
         const gathers = shotOutcome === "saved";
         events.push({ id: `${action.id}-save`, minute, type: "save", clubId: defendingClub.id, playerId: goalkeeper.id, playerName: goalkeeper.name, goalkeeperId: goalkeeper.id, sourceActionId: action.id, x: targetX, y: Math.round(targetY * 100 / 64), description: gathers
@@ -15444,7 +15502,7 @@ function advanceManagedMatchPassage(career: Career, segmentMinutes: number, owne
         turnoverStoppedMove ||= reboundClubId !== club.id;
       }
       let cornerRestart: LiveMatchAction | undefined;
-      if (type === "shot" && shotOutcome === "deflected" && goalkeeper && foulIncidents.length === 0) {
+      if (type === "shot" && shotOutcome === "deflected" && !shotBlocker && goalkeeper && foulIncidents.length === 0) {
         const cornerY = targetY < 32 ? 0 : 64;
         const duty: SetPieceDuty = cornerY === 0 ? "leftCorner" : "rightCorner";
         const assignment = setPiecePlan.duties[duty];
@@ -15536,7 +15594,7 @@ function advanceManagedMatchPassage(career: Career, segmentMinutes: number, owne
       // as the next possession's starting point instead of resetting the ball
       // to the shot's original goal-line target.
       if (!cornerRestart && !goalKickRestart) {
-        previousPasser = reboundRecovery ? rebound!.player : passer;
+        previousPasser = reboundRecovery ? (shotBlocker?.player ?? rebound?.player ?? passer) : passer;
         previousReceiver = reboundRecovery ? undefined : receiver;
         previousAction = reboundRecovery ?? action;
         ballX = previousAction.targetX;
@@ -15588,6 +15646,56 @@ function advanceManagedMatchPassage(career: Career, segmentMinutes: number, owne
     const shotEvents = events.filter((event) => event.type === "shot");
     const shots = shotEvents.length;
     const shotsOnTarget = shotEvents.filter((event) => event.shotOutcome === "goal" || event.shotOutcome === "saved" || event.shotOutcome === "rebound").length;
+    // Annotate the actual recorded actions after advantage rollbacks. Spatial
+    // classifications use the same pitch coordinates as the live engine.
+    for (let i = 0; i < events.length; i++) {
+      const event = events[i];
+      const eventDirection = event.clubId === club.id ? direction : -direction;
+      if (event.type === "pass" && event.passOutcome && event.passStartX !== undefined && event.passStartY !== undefined && event.x !== undefined && event.y !== undefined) {
+        const evidence = specialistPassEvidence(event.passStartX, event.passStartY, event.x, event.y, eventDirection);
+        event.specialist = { ...event.specialist, ...evidence };
+        const ownHalf = direction > 0 ? event.passStartX < 30 : event.passStartX > 70;
+        if (ownHalf && event.passOutcome === "completed" && event.playerId) {
+          const actor = players.find(p => p.id === event.playerId);
+          if (actor?.position === "DEF" && evidence.longPass && (direction > 0 ? event.passStartX < 25 : event.passStartX > 75))
+            event.specialist.clearance = true;
+          if (actor?.position === "GK" && (direction > 0 ? event.passStartX > 17 : event.passStartX < 83))
+            event.specialist.sweep = true;
+        }
+        const distance = Math.hypot((event.x - event.passStartX) * 1.05, (event.y - event.passStartY) * .64);
+        if (distance >= 32 && event.passOutcome !== "out" && (stableSeed(event.id + ":loft") >>> 0) % 3 === 0) {
+          const winner = event.passOutcome === "completed" ? event.recipientId : event.defensiveContest?.playerId;
+          const challenger = event.passOutcome === "completed" ? event.defensiveContest?.playerId : event.recipientId;
+          if (winner && challenger && winner !== challenger)
+            event.specialist.aerial = [{ playerId: winner, won: true }, { playerId: challenger, won: false }];
+        }
+        if (event.passOutcome !== "completed" && (direction > 0 ? event.passStartX < 28 : event.passStartX > 72)) {
+          const chance = events.slice(i + 1).find(e => e.clubId === defendingClub.id && e.type === "shot" && e.minute <= event.minute + 2);
+          if (chance) {
+            event.specialist.error = true;
+            if (chance.shotOutcome === "goal") event.specialist.goalError = true;
+          }
+        }
+      }
+      if (event.type === "shot" && event.goalkeeperId && event.expectedGoals !== undefined && event.y !== undefined) {
+        const nearby = Math.abs((event.actionStartX ?? 50) - (direction > 0 ? 100 : 0));
+        event.specialist = { ...event.specialist, oneOnOne: nearby <= 19 && Math.abs((event.actionStartY ?? 50) - 50) < 28,
+          ...(["goal", "saved", "rebound"].includes(event.shotOutcome ?? "") ? { postShotXg: estimatePostShotXg(event.expectedGoals, event.y) } : {}) };
+      }
+      if (event.type === "carry") {
+        const contest = event.defensiveContest;
+        const actor = players.find(p => p.id === event.playerId);
+        if (actor && event.actionStartX !== undefined && event.actionStartY !== undefined && event.x !== undefined && event.y !== undefined)
+          event.specialist = { ...event.specialist, ...specialistMovementEvidence({
+            startX: event.actionStartX, startY: event.actionStartY, endX: event.x, endY: event.y,
+            direction: eventDirection, position: actor.position, contested: contest?.kind === "tackle", won: contest?.won ?? false, type: "carry"
+          }) };
+        if (contest?.won) {
+          const recovery = events.slice(i + 1).find(e => e.playerId === contest.playerId && e.type === "carry" && e.minute <= event.minute + 1);
+          if (recovery) recovery.specialist = { ...recovery.specialist, recovery: true };
+        }
+      }
+    }
     random(); // Preserve the seeded transition stream after the former possession estimate.
     if (events.length) {
       const ownShape = measureMatchShape(club.id, "In possession", players.map((player, index) => ({
@@ -17366,6 +17474,8 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
       tacticalEvents.push({ id: `${fixture.id}-${team.id}-scouting-plan`, minute: 1, type: "tactical-change", clubId: team.id, description: `${team.name} switch to ${style.toLowerCase()} in response to ${opponentStyle.toLowerCase()} football.` });
     }
     fixture.events = [...details.events, ...injuryEvents, ...tacticalEvents].sort((first, second) => first.minute - second.minute);
+    fixture.playerMatchRatings = Object.fromEntries([...getMatchRatingChanges(fixture.events)]
+      .map(([id, change]) => [id, Math.round(Math.max(4, Math.min(10, 6.2 + change)) * 10) / 10]));
     fixture.stats = details.stats;
     fixture.homeStartingPlayerIds = [...new Set(homeStartingPlayerIds)].slice(0, 11);
     fixture.awayStartingPlayerIds = [...new Set(awayStartingPlayerIds)].slice(0, 11);
@@ -21942,6 +22052,19 @@ export function startPlayerTrial(career: Career, playerId: string) {
   return next;
 }
 
+/** Consistency is estimated from recorded full-time action ratings when enough
+ * matches exist. Older fixtures without ratings cannot establish it. */
+export function observedPlayerConsistency(career: Career, playerId: string): number | undefined {
+  const fixtures = new Map<string, Fixture>();
+  for (const fixture of [...career.fixtures, ...(career.matchArchive ?? []), ...(career.domesticCupFixtures ?? []), ...(career.continentalFixtures ?? [])])
+    if (fixture.played && fixture.playerMatchRatings?.[playerId] !== undefined) fixtures.set(fixture.id, fixture);
+  const ratings = [...fixtures.values()].sort((a,b) => b.date.localeCompare(a.date)).slice(0, 10).map(f => f.playerMatchRatings![playerId]);
+  if (ratings.length < 3) return undefined;
+  const mean = ratings.reduce((a,b) => a+b, 0) / ratings.length;
+  const deviation = Math.sqrt(ratings.reduce((n,r) => n + (r-mean) ** 2, 0) / ratings.length);
+  return Math.max(20, Math.min(95, Math.round(90 - deviation * 35)));
+}
+
 function completeDueScoutingAssignments(career: Career, throughDate: string) {
   const pending = career.scoutingAssignments ?? [];
   const completed: ScoutingAssignment[] = [];
@@ -21959,7 +22082,7 @@ function completeDueScoutingAssignments(career: Career, throughDate: string) {
       playerId: player.id,
       managerId: assignment.managerId,
       clubId: assignment.clubId,
-      ...estimateScoutingReport({ playerId: player.id, clubId: assignment.clubId, scoutId: assignment.scoutId, assignment: assignment.reportNumber ?? 1, ability: player.overall, potential: player.potential, value: valuation, wage: player.wage, scoutQuality: assignment.scoutQuality ?? 60, detail: assignment.detail, age: player.age, position: player.position, attributes: player.attributes, personality: "personality" in player ? player.personality : undefined, character: "personalityTraits" in player ? player.personalityTraits : undefined, careerInjuryWeeks: "careerInjuryWeeks" in player ? player.careerInjuryWeeks ?? 0 : undefined, injuryWeeks: "injuryWeeksRemaining" in player ? player.injuryWeeksRemaining : undefined }),
+      ...estimateScoutingReport({ playerId: player.id, clubId: assignment.clubId, scoutId: assignment.scoutId, assignment: assignment.reportNumber ?? 1, ability: player.overall, potential: player.potential, value: valuation, wage: player.wage, scoutQuality: assignment.scoutQuality ?? 60, detail: assignment.detail, age: player.age, position: player.position, attributes: player.attributes, personality: "personality" in player ? player.personality : undefined, character: { ...("personalityTraits" in player && player.personalityTraits ? player.personalityTraits : { professionalism: 60, adaptability: 60 }), consistency: observedPlayerConsistency(career, player.id) }, careerInjuryWeeks: "careerInjuryWeeks" in player ? player.careerInjuryWeeks ?? 0 : undefined, injuryWeeks: "injuryWeeksRemaining" in player ? player.injuryWeeksRemaining : undefined }),
       season: assignment.season,
       round: assignment.round,
       availableDate: assignment.availableDate,
@@ -21991,7 +22114,7 @@ function completeDueScoutingAssignments(career: Career, throughDate: string) {
         playerId: player.id,
         managerId: trial.managerId,
         clubId: trial.clubId,
-        ...estimateScoutingReport({ playerId: player.id, clubId: trial.clubId, assignment: 1, ability: player.overall, potential: player.potential, value: player.value, wage: player.wage, scoutQuality: 65, age: player.age, position: player.position, attributes: player.attributes, personality: player.personality, character: player.personalityTraits, careerInjuryWeeks: player.careerInjuryWeeks ?? 0, injuryWeeks: player.injuryWeeksRemaining }),
+        ...estimateScoutingReport({ playerId: player.id, clubId: trial.clubId, assignment: 1, ability: player.overall, potential: player.potential, value: player.value, wage: player.wage, scoutQuality: 65, age: player.age, position: player.position, attributes: player.attributes, personality: player.personality, character: { ...getPlayerPersonalityTraits(player), consistency: observedPlayerConsistency(career, player.id) }, careerInjuryWeeks: player.careerInjuryWeeks ?? 0, injuryWeeks: player.injuryWeeksRemaining }),
         season: career.season,
         round: career.round,
         availableDate: trial.availableDate,
@@ -22117,6 +22240,8 @@ function addScoutingCompletionNews(career: Career, _fromDate: string, throughDat
     career.news.unshift(...due);
     career.scheduledMediaStories = remaining;
   }
+  const resolutions = resolveTransferRumours(career.news, career.transferHistory ?? [], throughDate);
+  if (resolutions.length) career.news.unshift(...resolutions);
   completeDueScoutingAssignments(career, throughDate);
   if (career.savedPlayerSearches?.some(s => s.filters.alerts === "on")) {
     const alerts = updateRecruitmentAlerts(career, throughDate);

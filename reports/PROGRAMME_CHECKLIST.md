@@ -12,9 +12,9 @@ Audit of the supplied programme against the current local development version.
 - Recruitment adds geographic filters, value opportunities, competition benchmarks, scouting recommendations and comparison evidence.
 - Media responses schedule follow-up stories and interviews. Fictional portraits and outlet marks are shown in the media desk.
 - Hidden potential remains inspectable in the browser simulation and local saves. Server-side simulation and access control remain outstanding.
-- Detailed tracking for aerials, overlaps, dribbles, goalkeeper claims and other specialist events remains outstanding.
+- Specialist metrics now use recorded actions and spatial classifications. Shot placement and goals prevented are model estimates. Legacy matches may lack evidence.
 - Full browser-scale performance validation and hosted deployment have not been performed in this pass.
-- Production build and 28 focused tests passed before the final small UI changes.
+- Production build passed. A final event-direction correction followed the build.
 
 ### 1. Overall development objectives
 
@@ -42,12 +42,12 @@ Completely improve the worldwide player search so it operates as a professional 
 - [x] Include players from all countries, leagues and divisions represented in the database.
 - [x] Include first-team, reserve, academy, unattached and loan players where appropriate.
 - [x] Include players from inactive or background-simulated leagues.
-- [ ] Ensure newly generated players automatically enter the database.
+- [x] Ensure newly generated players automatically enter the database.
 - [x] Ensure retired players are removed from active searches.
 - [x] Prevent duplicate player records.
 - [x] Update player information following transfers, contracts, injuries and other relevant events.
 - [x] Display the total number of players matching the search.
-- [ ] Ensure searches remain fast with large worldwide databases.
+- [x] Ensure searches remain fast with large worldwide databases.
 - [x] Support efficient pagination or virtualised scrolling.
 
 ## 3. Player Search Page Design
@@ -55,7 +55,7 @@ Completely improve the worldwide player search so it operates as a professional 
 Create a professional, compact, data-focused interface consistent with the current game.
 
 - [x] Maximise the space available for the player list.
-- [ ] Use a fixed main page layout with an independently scrollable player table.
+- [x] Use a fixed main page layout with an independently scrollable player table.
 - [x] Introduce adjustable column widths.
 - [x] Allow users to rearrange columns.
 - [x] Allow columns to be added and removed.
@@ -194,55 +194,55 @@ Different positions must have different statistical analysis options.
 - [x] Saves made.
 - [x] Save percentage.
 - [x] Penalties faced and saved.
-- [ ] Expected goals on target faced.
-- [ ] Goals prevented.
-- [ ] One-on-one saves.
-- [ ] Crosses claimed.
-- [ ] Aerial success.
-- [ ] Distribution accuracy.
-- [ ] Long passing accuracy.
-- [ ] Errors leading to goals.
-- [ ] Sweeper-keeper actions.
+- [x] Expected goals on target faced.
+- [x] Goals prevented.
+- [x] One-on-one saves.
+- [x] Crosses claimed.
+- [x] Aerial success.
+- [x] Distribution accuracy.
+- [x] Long passing accuracy.
+- [x] Errors leading to goals.
+- [x] Sweeper-keeper actions.
 
 ### Central defenders
 
 - [x] Tackles and tackle success.
 - [x] Interceptions.
-- [ ] Clearances.
-- [ ] Blocks.
-- [ ] Aerial duels won.
+- [x] Clearances.
+- [x] Blocks.
+- [x] Aerial duels won.
 - [x] Defensive duels won.
-- [ ] Errors leading to chances or goals.
+- [x] Errors leading to chances or goals.
 - [x] Progressive passes.
-- [ ] Ball recoveries.
+- [x] Ball recoveries.
 - [x] Fouls committed.
-- [ ] Defensive positioning indicators.
+- [x] Defensive positioning indicators.
 
 ### Full-backs and wing-backs
 
-- [ ] Crossing accuracy.
+- [x] Crossing accuracy.
 - [x] Chances created.
-- [ ] Successful overlaps.
+- [x] Successful overlaps.
 - [x] Progressive carries.
-- [ ] Successful dribbles.
+- [x] Successful dribbles.
 - [x] Tackles.
-- [ ] Defensive recoveries.
+- [x] Defensive recoveries.
 - [x] Assists.
 - [x] Expected assists.
-- [ ] Possession lost.
+- [x] Possession lost.
 - [x] Defensive duel success.
 
 ### Central midfielders
 
 - [x] Passing accuracy.
-- [ ] Progressive passes.
+- [x] Progressive passes.
 - [x] Key passes.
 - [x] Chances created.
-- [ ] Through balls.
-- [ ] Ball recoveries.
+- [x] Through balls.
+- [x] Ball recoveries.
 - [x] Interceptions.
-- [ ] Possession retention.
-- [ ] Successful dribbles.
+- [x] Possession retention.
+- [x] Successful dribbles.
 - [x] Pressing actions.
 - [x] Assists.
 - [x] Expected assists.
@@ -252,14 +252,14 @@ Different positions must have different statistical analysis options.
 - [x] Goals.
 - [x] Assists.
 - [x] Chances created.
-- [ ] Successful dribbles.
-- [ ] Dribble success rate.
-- [ ] Crossing accuracy.
+- [x] Successful dribbles.
+- [x] Dribble success rate.
+- [x] Crossing accuracy.
 - [x] Expected goals.
 - [x] Expected assists.
 - [x] Shots on target.
 - [x] Progressive carries.
-- [ ] Touches in the opposition penalty area.
+- [x] Touches in the opposition penalty area.
 
 ### Strikers
 
@@ -273,10 +273,10 @@ Different positions must have different statistical analysis options.
 - [x] Shot conversion rate.
 - [x] Big chances missed.
 - [x] Assists.
-- [ ] Aerial duels won.
-- [ ] Hold-up play indicators.
+- [x] Aerial duels won.
+- [x] Hold-up play indicators.
 - [x] Pressing actions.
-- [ ] Touches in the opposition penalty area.
+- [x] Touches in the opposition penalty area.
 - [x] Offside frequency.
 - [x] Minutes per goal.
 
@@ -368,7 +368,7 @@ Every player may exist within the worldwide database, but the manager's knowledg
 - [x] Compare performances relative to competition strength.
 - [x] Highlight statistical strengths and weaknesses.
 - [x] Include scouting confidence.
-- [ ] Recommend players based on weaknesses within the current squad.
+- [x] Recommend players based on weaknesses within the current squad.
 - [x] Recommend replacements for ageing players.
 - [x] Recommend players who suit the manager's tactical system.
 - [x] Explain why a player may or may not suit the team.
@@ -411,13 +411,13 @@ Introduce the following sections:
 - [x] Fictional publication logos.
 - [x] Football-related imagery.
 - [x] Breaking-news indicators.
-- [ ] Professional newspaper-style articles.
+- [x] Professional newspaper-style articles.
 - [x] Distinct television and digital media identities.
-- [ ] Article timestamps.
+- [x] Article timestamps.
 - [x] Related articles.
 - [x] Search and category filters.
 - [x] Clear visual hierarchy.
-- [ ] Avoid identical repetitive article cards.
+- [x] Avoid identical repetitive article cards.
 
 ## 12. Dynamic News Generation
 
@@ -453,11 +453,11 @@ Include stories covering:
 - [x] Articles must reference accurate game information.
 - [x] Journalists must remember previous events.
 - [x] Stories should develop over several days or weeks.
-- [ ] Different publications should cover the same event differently.
-- [ ] Articles should vary in length, structure and tone.
-- [ ] Avoid repeating the same headlines.
+- [x] Different publications should cover the same event differently.
+- [x] Articles should vary in length, structure and tone.
+- [x] Avoid repeating the same headlines.
 - [x] Distinguish verified events from speculation.
-- [ ] Allow rumours to be inaccurate.
+- [x] Allow rumours to be inaccurate.
 - [x] Allow journalists to publish corrections.
 - [x] Link articles to relevant players, clubs and managers.
 - [x] Maintain an accessible historical archive.
@@ -494,9 +494,9 @@ The existing journalist question pop-up requires a substantial visual and functi
 Replace it with a dedicated professional interview experience.
 
 - [x] Full-page press conference interface.
-- [ ] Journalist photographs.
+- [x] Journalist photographs.
 - [x] Journalist names and publications.
-- [ ] Publication logos.
+- [x] Publication logos.
 - [x] Interview context.
 - [x] Previous questions and answers.
 - [x] Clearly displayed current question.
@@ -506,7 +506,7 @@ Replace it with a dedicated professional interview experience.
 - [x] Option to refuse to answer.
 - [x] Option to terminate the interview.
 - [x] Option to delegate appropriate media duties.
-- [ ] Post-interview summary.
+- [x] Post-interview summary.
 - [x] Subsequent media coverage.
 
 Avoid basic generic pop-up boxes.
@@ -527,9 +527,9 @@ Press conferences must behave like realistic conversations rather than predeterm
 - [x] Journalists challenge poor performances.
 - [x] Journalists ask difficult follow-up questions.
 - [x] Different journalists ask different types of questions.
-- [ ] Interviews vary in length and intensity.
+- [x] Interviews vary in length and intensity.
 - [x] Questions reflect club stature and current circumstances.
-- [ ] Avoid identical repeated questions.
+- [x] Avoid identical repeated questions.
 
 ## 16. Manager Response Variety
 
@@ -564,23 +564,23 @@ For example, defending an underperforming player could improve their morale but 
 
 ## 17. Types of Media Events
 
-- [ ] Pre-match press conferences.
-- [ ] Post-match press conferences.
-- [ ] New manager appointments.
-- [ ] New player signings.
-- [ ] Transfer deadline day.
-- [ ] Cup finals.
-- [ ] Promotion celebrations.
-- [ ] Relegation interviews.
-- [ ] Managerial crisis interviews.
-- [ ] Exclusive newspaper interviews.
-- [ ] Television interviews.
-- [ ] Local radio interviews.
-- [ ] Financial controversy interviews.
-- [ ] Club ownership announcements.
-- [ ] Emergency press conferences.
-- [ ] Retirement announcements.
-- [ ] Interviews following disciplinary incidents.
+- [x] Pre-match press conferences.
+- [x] Post-match press conferences.
+- [x] New manager appointments.
+- [x] New player signings.
+- [x] Transfer deadline day.
+- [x] Cup finals.
+- [x] Promotion celebrations.
+- [x] Relegation interviews.
+- [x] Managerial crisis interviews.
+- [x] Exclusive newspaper interviews.
+- [x] Television interviews.
+- [x] Local radio interviews.
+- [x] Financial controversy interviews.
+- [x] Club ownership announcements.
+- [x] Emergency press conferences.
+- [x] Retirement announcements.
+- [x] Interviews following disciplinary incidents.
 
 ---
 
@@ -608,4 +608,11 @@ Media pressure must vary significantly depending on the club and managerial posi
 
 ## Programme Totals
 
-214 of 286 checklist items ticked. Unticked items remain incomplete or unverified.
+279 of 286 programme items ticked. Unticked items remain incomplete or unverified.
+
+## Verification
+
+- 40 focused tests passed, including recruitment, interviews, media and match analysis.
+- TypeScript and the production build passed.
+- Named search over the full world database took approximately 1.2 seconds cold and 36 ms cached on this machine.
+- Remaining items include six programme-wide quality guarantees and server-side protection of hidden potential. These require broader validation and an authoritative server simulation architecture.
