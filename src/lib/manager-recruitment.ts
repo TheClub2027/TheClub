@@ -1,0 +1,37 @@
+import { mediaHash } from "./media-personalities";
+export type ManagerEvidence = { matches: number; wins: number; draws: number; titles: number; promotions: number; youthDebuts: number; transferProfit: number; qualifications: number; reputation: number };
+export type ChairmanPriorities = { youth: number; results: number; finances: number; identity: number; licence: number; reputation: number };
+export function chairmanPriorities(clubId: string): ChairmanPriorities {
+  const seed = mediaHash(clubId);
+  return { youth: 10 + seed % 25, results: 25 + (seed >>> 5) % 25, finances: 10 + (seed >>> 10) % 25,
+    identity: 10 + (seed >>> 15) % 25, licence: 1, reputation: 15 + (seed >>> 20) % 20 };
+}
+export function assessChairmanFit(input: ManagerEvidence, priorities: ChairmanPriorities, clubReputation: number, tierJump: number, identityMatch: boolean) {
+  const rate = (input.wins * 3 + input.draws + 6) / (3 * (input.matches + 5));
+  const evidence = [
+    { label: "Results", value: Math.min(100, rate * 100 + input.titles * 4 + input.promotions * 3), weight: priorities.results },
+    { label: "Youth Development", value: Math.min(100, 40 + input.youthDebuts * 6), weight: priorities.youth },
+    { label: "Financial Record", value: Math.max(10, Math.min(100, 55 + input.transferProfit / 1e6 * 2)), weight: priorities.finances },
+    { label: "Tactical Identity", value: identityMatch ? 85 : 48, weight: priorities.identity },
+    { label: "Reputation", value: Math.max(0, Math.min(100, 60 + (input.reputation - clubReputation) * 1.5)), weight: priorities.reputation },
+  ];
+  const weighted = evidence.reduce((n, e) => n + e.value * e.weight, 0) / evidence.reduce((n, e) => n + e.weight, 0);
+  const experienceGate = tierJump >= 2 && (input.matches < 100 || input.promotions + input.titles < 2);
+  const licenceGate = clubReputation >= 80 && input.qualifications < 1;
+  const score = Math.round(Math.max(0, Math.min(experienceGate ? 35 : licenceGate ? 49 : 95, weighted - Math.max(0, tierJump) * 5)));
+  return { score, experienceGate, licenceGate, evidence };
+}
+
+export function managerAdvert(club: { id: string; reputation: number; targetPosition: number; balance?: number; transferBudget?: number; wageBudget?: number }, date: string) {
+  const priorities = chairmanPriorities(club.id);
+  const seed = mediaHash(club.id + date.slice(0, 7));
+  const deadline = new Date(Date.parse(date.slice(0, 7) + "-01T12:00:00Z") + (20 + seed % 9) * 86400000).toISOString().slice(0, 10);
+  const wage = Math.round((600 + club.reputation ** 2 * 1.1) / 100) * 100;
+  return { deadline, salary: [Math.round(wage * .8 / 100) * 100, Math.round(wage * 1.2 / 100) * 100],
+    essential: club.reputation >= 80 ? "Senior coaching qualification and comparable experience" : "A credible coaching and results record",
+    desirable: priorities.youth > priorities.results ? "Academy development" : priorities.finances > 25 ? "Financial management" : "Tactical adaptability",
+    philosophy: ["Youth development", "Results and promotion", "Financial sustainability", "Tactical identity"]
+      .map((label, i) => ({ label, weight: [priorities.youth, priorities.results, priorities.finances, priorities.identity][i] }))
+      .sort((a,b) => b.weight - a.weight).slice(0, 2).map(p => p.label),
+    budget: club.transferBudget ?? null, balance: club.balance ?? null, target: club.targetPosition };
+}

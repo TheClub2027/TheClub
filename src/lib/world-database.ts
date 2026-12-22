@@ -433,7 +433,7 @@ export function searchWorldDatabase(query: string, group: WorldPlayerFilter, pag
       case "position": return positions()[0]?.[0] ?? player.position;
       case "competent": return positions().slice(1).filter(([,fit]) => fit >= 58).map(([position]) => position).join(", ");
       case "ability": return report?.currentAbility ?? (known ? player.overall : null);
-      case "potential": return report?.potential ?? (known ? player.potential : null);
+      case "potential": return report?.potential ?? null;
       case "reputation": return Math.round((report?.currentAbility ?? player.overall) * .72 + (player.clubReputation ?? 36) * .28);
       case "value": return !player.clubId || player.marketStatus === "Expired contract" ? 0 : report?.marketValue ?? directoryFeeRange(player.value).low;
       default: return null;
@@ -448,9 +448,9 @@ export function searchWorldDatabase(query: string, group: WorldPlayerFilter, pag
       const report = criteria.knownRatings?.get(player.id);
       if (!report && !criteria.initialKnowledge?.(player)) continue;
       const ability = report?.currentAbility ?? player.overall;
-      const potential = report?.potential ?? player.potential;
+      const potential = report?.potential;
       if (criteria.abilityRange && !(ability >= criteria.abilityRange.min && ability < criteria.abilityRange.max)) continue;
-      if (criteria.potentialRange && !(potential >= criteria.potentialRange.min && potential < criteria.potentialRange.max)) continue;
+      if (criteria.potentialRange && (potential === undefined || !(potential >= criteria.potentialRange.min && potential < criteria.potentialRange.max))) continue;
     }
     if (cleanNameQuery && !player.name.toLocaleLowerCase().includes(cleanNameQuery)) continue;
     if (cleanClubNameQuery && !player.clubName.toLocaleLowerCase().includes(cleanClubNameQuery)) continue;
