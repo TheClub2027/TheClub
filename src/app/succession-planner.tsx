@@ -1,4 +1,5 @@
 "use client";
+import { developmentOpinion } from "@/lib/development-opinion";
 
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
@@ -84,7 +85,7 @@ export function FinanceSquadForecast({ career, onPlayerProfile }: { career: Care
     <div className="succession-detail-grid">
       <SuccessionList title="Decisions due" eyebrow="CONTRACTS ENDING WITHIN THE SEASON" icon={<CalendarClock size={15} />} empty="No current contracts end in this season." items={selected.expiringContracts.map((item) => ({ playerId: item.playerId, playerName: nameFor(item.playerId), detail: `${item.position} · age ${item.age} · ${item.overall} OVR`, flag: playersById.get(item.playerId)?.contractYears === selectedOffset ? "Needs a deal" : "Expires this season" }))} onPlayerProfile={onPlayerProfile} />
       <SuccessionList title="Ageing core" eyebrow="SUCCESSION RISK" icon={<ShieldAlert size={15} />} empty="No contracted first-team players reach 32 in this season." items={selected.ageingCore.map((item) => ({ playerId: item.playerId, playerName: nameFor(item.playerId), detail: `${item.position} · age ${item.age} · ${item.overall} OVR`, flag: `${item.age >= 35 ? "Retirement watch · " : ""}${item.contractYearsRemaining} season${item.contractYearsRemaining === 1 ? "" : "s"} left` }))} onPlayerProfile={onPlayerProfile} />
-      <SuccessionList title="Academy arrivals" eyebrow="FIRST-TEAM AGE WINDOW" icon={<GraduationCap size={15} />} empty="No current academy players enter the senior age band this season." items={selected.academyArrivals.map((item) => ({ playerId: item.playerId, playerName: nameFor(item.playerId), detail: `${item.position} · age ${item.age} · ${item.overall} OVR`, flag: `Potential ${item.potential}` }))} onPlayerProfile={onPlayerProfile} />
+      <SuccessionList title="Academy arrivals" eyebrow="FIRST-TEAM AGE WINDOW" icon={<GraduationCap size={15} />} empty="No current academy players enter the senior age band this season." items={selected.academyArrivals.map((item) => ({ playerId: item.playerId, playerName: nameFor(item.playerId), detail: `${item.position} · age ${item.age} · ${item.overall} OVR`, flag: developmentOpinion(item.potential, 75) }))} onPlayerProfile={onPlayerProfile} />
     </div>
 
     <section className="panel succession-cash-panel">

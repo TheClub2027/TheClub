@@ -1,4 +1,5 @@
 "use client";
+import { developmentOpinion } from "@/lib/development-opinion";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowRightLeft, Check, Handshake, TrendingUp, X } from "lucide-react";
@@ -127,7 +128,7 @@ export default function TransferNegotiation({ career, playerId, initialMode = "t
     <section ref={dialogRef} className="contract-modal transfer-modal" role="dialog" aria-modal="true" aria-labelledby="transfer-modal-title" aria-describedby={demand ? "transfer-demand-copy" : undefined} tabIndex={-1}>
       <header className="contract-modal-heading">
         <PlayerPortrait id={player.id} name={player.name} age={player.age} />
-        <div><p className="eyebrow">{preContract ? expired ? "CONTRACT DESK · FREE AGENT" : "CONTRACT DESK · PRE-CONTRACT" : `TRANSFER DESK · ${attached ? "CLUB + REPRESENTATIVE" : "FREE AGENT"}`}</p><h2 id="transfer-modal-title">Negotiate with {player.name}</h2><span>{player.position} · {player.age} · {scouted ? `${player.overall} OVR · ${player.potential} POT` : knownOverall ? `${knownOverall} OVR · potential unknown` : "Ability report not available"} · {preContract ? player.contractYears <= 0 ? "Contract expired" : "Joins when current deal expires" : attached ? demand?.sellerClubName : "Available without a transfer fee"}</span></div>
+        <div><p className="eyebrow">{preContract ? expired ? "CONTRACT DESK · FREE AGENT" : "CONTRACT DESK · PRE-CONTRACT" : `TRANSFER DESK · ${attached ? "CLUB + REPRESENTATIVE" : "FREE AGENT"}`}</p><h2 id="transfer-modal-title">Negotiate with {player.name}</h2><span>{player.position} · {player.age} · {scouted ? `${player.overall} OVR · ${developmentOpinion(career.scoutingReports?.findLast(r => r.playerId === player.id)?.potential, career.scoutingReports?.findLast(r => r.playerId === player.id)?.confidence ?? 0)}` : knownOverall ? `${knownOverall} OVR · potential unknown` : "Ability report not available"} · {preContract ? player.contractYears <= 0 ? "Contract expired" : "Joins when current deal expires" : attached ? demand?.sellerClubName : "Available without a transfer fee"}</span></div>
         <button type="button" className="contract-modal-close" onClick={onClose} aria-label="Close transfer negotiation"><X size={18} /></button>
       </header>
       {demand ? <div className="transfer-demand-card">

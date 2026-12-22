@@ -1,4 +1,5 @@
 "use client";
+import { developmentOpinion } from "@/lib/development-opinion";
 import { useMemo, useState } from "react";
 import EvidenceDesk from "./evidence-desk";
 import type { DecisionDestination } from "@/lib/decision-intelligence";
@@ -83,7 +84,7 @@ export default function ManagerStudio({ career, setCareer, onNavigate, onOpenDec
       <p>Projected annual net change {money(projection?.netChange ?? 0)} · Planning estimate</p>
       <button onClick={() => { setNote(`Plan fees ${money(spend)}; weekly wage change ${money(wageChange)}.`); setNotice("Transfer scenario copied into the meeting note. Save the decision to keep it."); }}>Copy To Meeting Note</button></article></>}
     {tab === "Development" && <><h2>Player Development Plans</h2><article><label>Player<select value={playerId} onChange={e => { setPlayerId(e.target.value); setFocus(""); }}><option value="">Select player</option>{squad.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-      {player && <><p>{player.name} · Ability {player.overall} · Potential {player.potential}</p><label>Training Focus<select value={focus || player.trainingFocus} onChange={e => setFocus(e.target.value)}>{getPlayerTrainingOptions(player).map(f => <option key={f}>{f}</option>)}</select></label>
+      {player && <><p>{player.name} · Ability {player.overall} · {developmentOpinion(player.potential, 75)}</p><label>Training Focus<select value={focus || player.trainingFocus} onChange={e => setFocus(e.target.value)}>{getPlayerTrainingOptions(player).map(f => <option key={f}>{f}</option>)}</select></label>
       <button disabled={!!career.activeMatch} onClick={() => { const chosen = focus || player.trainingFocus; setCareer(saveDevelopmentPlan(setPlayerTraining(career, player.id, chosen), player.id, chosen)); setNotice("Training focus and 28-day review saved."); }}>Save Development Plan</button>
       {career.managerStudio?.developmentPlans?.[player.id] && <><p>Review due {career.managerStudio.developmentPlans[player.id].reviewDate} · Ability change {player.overall - career.managerStudio.developmentPlans[player.id].startingAbility}</p>
         {career.managerStudio.developmentPlans[player.id].reviewed ? <p>Reviewed {career.managerStudio.developmentPlans[player.id].reviewed}</p> : <button onClick={() => { setCareer(reviewDevelopmentPlan(career, player.id)); setNotice("Development review recorded."); }}>Record Review</button>}</>}</>}</article>

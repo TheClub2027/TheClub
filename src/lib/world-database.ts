@@ -406,7 +406,7 @@ export function listWorldPlayersForClub(clubId: string, group: WorldPlayerGroup,
 }
 
 export function searchWorldDatabase(query: string, group: WorldPlayerFilter, page: number, pageSize = 20, criteria: WorldPlayerCriteria & {
-  sort?: WorldDirectorySort; direction?: 1 | -1;
+  sort?: WorldDirectorySort; direction?: 1 | -1; secondarySort?: WorldDirectorySort; secondaryDirection?: 1 | -1;
 } = {}): WorldSearchPage {
   const cleanQuery = query.trim().toLocaleLowerCase();
   const cleanNameQuery = criteria.nameQuery?.trim().toLocaleLowerCase() ?? "";
@@ -419,13 +419,13 @@ export function searchWorldDatabase(query: string, group: WorldPlayerFilter, pag
   const sort = criteria.sort;
   const direction = criteria.direction ?? 1;
   const top = sort && !sample ? new DirectoryTopResults<{ player: WorldPlayerDetail; value: DirectorySortValue }>(
-    offset + pageSize, (a, b) => compareDirectoryValues(a.value, b.value, direction) || a.player.id.localeCompare(b.player.id)
+    offset + pageSize, (a, b) => compareDirectoryValues(a.value, b.value, direction) || (criteria.secondarySort ? compareDirectoryValues(sortValue(a.player, criteria.secondarySort), sortValue(b.player, criteria.secondarySort), criteria.secondaryDirection ?? 1) : 0) || a.player.id.localeCompare(b.player.id)
   ) : null;
-  function sortValue(player: WorldPlayerDetail): DirectorySortValue {
+  function sortValue(player: WorldPlayerDetail, key: WorldDirectorySort | undefined = sort): DirectorySortValue {
     const report = criteria.knownRatings?.get(player.id);
     const known = Boolean(report || criteria.initialKnowledge?.(player));
     const positions = () => Object.entries(player.detailedPositionProficiency).sort((a,b) => b[1] - a[1]);
-    switch (sort) {
+    switch (key) {
       case "name": return player.name;
       case "age": return player.age;
       case "club": return player.clubName;
@@ -433,7 +433,7 @@ export function searchWorldDatabase(query: string, group: WorldPlayerFilter, pag
       case "position": return positions()[0]?.[0] ?? player.position;
       case "competent": return positions().slice(1).filter(([,fit]) => fit >= 58).map(([position]) => position).join(", ");
       case "ability": return report?.currentAbility ?? (known ? player.overall : null);
-      case "potential": return report?.potential ?? null;
+      case "potential": return null;
       case "reputation": return known ? Math.round((report?.currentAbility ?? player.overall) * .72 + (player.clubReputation ?? 36) * .28) : null;
       case "value": return !player.clubId || player.marketStatus === "Expired contract" ? 0 : report?.marketValue ?? directoryFeeRange(player.value).low;
       default: return null;
@@ -444,7 +444,7 @@ export function searchWorldDatabase(query: string, group: WorldPlayerFilter, pag
     if (group !== "All players" && playerGroup !== group) continue;
     if (criteria.regionalProgramme && (playerGroup !== "Academy" || !isRegionalProgrammePlayer(`world-${String(index + 1).padStart(5, "0")}`))) continue;
     const player = worldPlayer(index);
-    if (criteria.abilityRange || criteria.potentialRange) {
+    if (criteria.abilityRange) {
       const report = criteria.knownRatings?.get(player.id);
       if (!report && !criteria.initialKnowledge?.(player)) continue;
       const ability = report?.currentAbility ?? player.overall;

@@ -1,6 +1,6 @@
 # The Club Programme Checklist
 
-Audit of the supplied programme against the current local development version. **67 of 285 items ticked.**
+Audit of the supplied programme against the current local development version.
 
 - [x] means the feature is present in the current implementation; some items cover a basic implementation.
 - [ ] means incomplete, unverified, or requiring broader coverage.
@@ -8,9 +8,9 @@ Audit of the supplied programme against the current local development version. *
 
 ## Review Notes
 
-- Player search currently exposes scouted numerical potential in some views and filters. Removing exact values everywhere remains open.
+- Standard recruitment views show development opinions. The editor and local simulation data retain numerical potential.
 - The simulation and save data run in the browser, so hidden potential is still inspectable. Server-side protection remains open.
-- Advanced positional metrics, historical comparisons, saved articles, custom table layouts and full interview event coverage remain open.
+- Advanced positional metrics, full historical comparisons, server-side protection and full interview event coverage remain open. Table layouts, comparisons and recorded-action analysis are available.
 - Private owner watchlists are implemented and their persistence test passed. Automated rival chairman succession remains open.
 - Production build and TypeScript passed after adding saved articles. Focused career/media tests and the watchlist test passed.
 - A hosted preview has not been published.
@@ -55,24 +55,24 @@ Create a professional, compact, data-focused interface consistent with the curre
 
 - [ ] Maximise the space available for the player list.
 - [ ] Use a fixed main page layout with an independently scrollable player table.
-- [ ] Introduce adjustable column widths.
-- [ ] Allow users to rearrange columns.
-- [ ] Allow columns to be added and removed.
+- [x] Introduce adjustable column widths.
+- [x] Allow users to rearrange columns.
+- [x] Allow columns to be added and removed.
 - [x] Allow ascending and descending sorting.
-- [ ] Support sorting by multiple columns.
-- [ ] Freeze player names when scrolling horizontally.
+- [x] Support sorting by multiple columns.
+- [x] Freeze player names when scrolling horizontally.
 - [x] Introduce quick filters across the top.
 - [x] Introduce an expandable advanced filter panel.
 - [x] Allow users to save custom searches.
-- [ ] Allow users to save custom table layouts.
+- [x] Allow users to save custom table layouts.
 - [ ] Introduce right-click player actions.
-- [ ] Allow multiple players to be selected simultaneously.
+- [x] Allow multiple players to be selected simultaneously.
 - [ ] Introduce an optional player preview panel.
-- [ ] Allow users to compare selected players.
+- [x] Allow users to compare selected players.
 - [x] Allow users to request scouting reports directly from the list.
-- [ ] Allow users to add players to multiple shortlists.
+- [x] Allow users to add players to multiple shortlists.
 - [x] Allow users to reset filters easily.
-- [ ] Remember individual user preferences.
+- [x] Remember individual user preferences.
 
 ## 4. Searchable Player Information
 
@@ -156,10 +156,10 @@ Exact potential ability must become hidden information.
 
 Displaying that a player currently has an ability of 55 but will eventually reach 80 provides an unrealistic advantage and removes the challenge of recruitment.
 
-- [ ] Remove exact potential ability from player search.
-- [ ] Remove potential ability sorting.
-- [ ] Remove potential ability filters.
-- [ ] Remove exact potential from standard player profiles.
+- [x] Remove exact potential ability from player search.
+- [x] Remove potential ability sorting.
+- [x] Remove potential ability filters.
+- [x] Remove exact potential from standard player profiles.
 - [ ] Prevent hidden potential from being exposed through normal gameplay data responses.
 - [x] Review client-side save architecture for unintended disclosure of hidden information.
 - [x] Replace exact potential with uncertain scouting opinions.
@@ -285,15 +285,15 @@ Only display advanced metrics where the match engine can genuinely calculate the
 
 Allow managers to assess whether a player is improving, declining or consistently performing.
 
-- [ ] Last five matches.
-- [ ] Last ten matches.
-- [ ] Last twenty matches.
-- [ ] Current season.
-- [ ] Previous season.
-- [ ] Previous three seasons.
-- [ ] Entire career.
-- [ ] Home and away performances.
-- [ ] Competition-specific performances.
+- [x] Last five matches.
+- [x] Last ten matches.
+- [x] Last twenty matches.
+- [x] Current season.
+- [x] Previous season.
+- [x] Previous three seasons.
+- [x] Entire career.
+- [x] Home and away performances.
+- [x] Competition-specific performances.
 - [ ] Performance against stronger opposition.
 - [ ] Performance under different managers.
 - [ ] Performance in different positions.
@@ -322,8 +322,8 @@ Example search:
 
 Additional requirements:
 
-- [ ] Combine multiple statistical conditions.
-- [ ] Support minimum and maximum values.
+- [x] Combine multiple statistical conditions.
+- [x] Support minimum and maximum values.
 - [ ] Allow filtering by continent, region, country and league.
 - [ ] Allow searches for players with expiring contracts.
 - [ ] Allow searches for undervalued players.
@@ -331,7 +331,7 @@ Additional requirements:
 - [ ] Allow searches for players receiving limited playing time.
 - [ ] Allow searches for players performing above their competition's average.
 - [ ] Allow users to exclude unrealistic transfer targets.
-- [ ] Save searches and receive notifications when new players meet the criteria.
+- [x] Save searches and receive notifications when newly scouted players meet the criteria.
 
 ## 9. Scouting Department
 
@@ -345,11 +345,11 @@ Make scouting a meaningful part of recruitment.
 - [x] Scouting assignments incur realistic costs.
 - [x] Reports become more detailed with repeated observations.
 - [ ] Multiple scouts can disagree about a player.
-- [ ] Reports become outdated over time.
+- [x] Reports become outdated over time.
 - [ ] Scouts can identify players not previously considered.
 - [ ] Scouts can recommend against signing a player.
 - [ ] Scouts assess professionalism, adaptability and consistency.
-- [ ] Scouts assess tactical suitability.
+- [x] Scouts assess tactical suitability.
 - [x] Scouts assess injury concerns where evidence exists.
 - [x] Scouts provide confidence levels for their assessments.
 - [x] Maintain a persistent scouting history.
@@ -358,15 +358,15 @@ Every player may exist within the worldwide database, but the manager's knowledg
 
 ## 10. Player Comparison and Tactical Suitability
 
-- [ ] Compare two to four players simultaneously.
-- [ ] Compare individual attributes.
+- [x] Compare two to four players simultaneously.
+- [x] Compare individual attributes.
 - [ ] Compare current and historical performances.
-- [ ] Compare transfer costs and wages.
+- [x] Compare transfer costs and wages.
 - [ ] Compare injury records.
 - [ ] Compare estimated suitability for specific roles.
 - [ ] Compare performances relative to competition strength.
 - [ ] Highlight statistical strengths and weaknesses.
-- [ ] Include scouting confidence.
+- [x] Include scouting confidence.
 - [ ] Recommend players based on weaknesses within the current squad.
 - [ ] Recommend replacements for ageing players.
 - [ ] Recommend players who suit the manager's tactical system.
@@ -503,7 +503,7 @@ Replace it with a dedicated professional interview experience.
 - [x] Response tone indicators.
 - [x] Follow-up questions.
 - [x] Option to refuse to answer.
-- [ ] Option to terminate the interview.
+- [x] Option to terminate the interview.
 - [x] Option to delegate appropriate media duties.
 - [ ] Post-interview summary.
 - [x] Subsequent media coverage.
@@ -516,9 +516,9 @@ Press conferences must behave like realistic conversations rather than predeterm
 
 - [x] Questions adapt to previous answers.
 - [x] Journalists challenge contradictions.
-- [ ] Journalists reference previous promises.
+- [x] Journalists reference previous promises.
 - [x] Journalists reference historical results.
-- [ ] Journalists reference transfer spending.
+- [x] Journalists reference transfer spending.
 - [ ] Journalists reference previous interviews.
 - [ ] Journalists ask about controversial selections.
 - [x] Journalists question tactical decisions.
@@ -604,3 +604,7 @@ Media pressure must vary significantly depending on the club and managerial posi
 - More frequent transfer speculation.
 - Greater scrutiny during poor results.
 - Occasional national coverage
+
+## Programme Totals
+
+103 of 287 checklist items ticked. Unticked items need further implementation or verification.

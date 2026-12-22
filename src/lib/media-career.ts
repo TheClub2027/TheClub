@@ -36,6 +36,13 @@ export function mediaAttention(reputation: number, expectations: number, recentR
   return Math.round(clamp(12 + reputation * .52 + expectations * .12 + losses * 4 + (cupRun ? 12 : 0)));
 }
 
+export function mediaCoverage(reputation: number, expectations: number, recentResults: string[], cupRun = false) {
+  const attention = mediaAttention(reputation, expectations, recentResults, cupRun);
+  const tier = attention >= 75 ? "National" : attention >= 48 ? "Regional" : "Local";
+  return { attention, tier, frequency: tier === "National" ? "Frequent coverage" : tier === "Regional" ? "Regular coverage" : "Occasional coverage",
+    drivers: [reputation >= 70 ? "High club profile" : "Club profile", ...(recentResults.filter(r => r === "L").length >= 3 ? ["Recent defeats"] : []), ...(cupRun ? ["Cup run"] : []), ...(expectations >= 65 ? ["High expectations"] : [])] };
+}
+
 export function delegatedMediaEvent(state: MediaCareer | undefined, fixtureId: string, date: string): MediaCareer {
   const current = state ?? emptyMediaCareer();
   if (current.events.some(e => e.id === `delegation:${fixtureId}`)) return current;

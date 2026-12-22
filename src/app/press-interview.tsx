@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { activePressJournalist, answerPressConferenceQuestion, delegatePressConference, getPressConferenceQuestion, type Career, type ManagerInboxMessage } from "@/lib/game";
+import { activePressJournalist, endPressConference, answerPressConferenceQuestion, delegatePressConference, getPressConferenceQuestion, type Career, type ManagerInboxMessage } from "@/lib/game";
 
 export default function PressInterview({ career, setCareer, message, onClose }: { career: Career; setCareer: (c: Career) => void; message: ManagerInboxMessage; onClose: () => void }) {
   const [toneOpen, setToneOpen] = useState(false);
@@ -20,6 +20,6 @@ export default function PressInterview({ career, setCareer, message, onClose }: 
       <h3>{question.prompt}</h3><div className="press-interview-answers">{question.options.filter(o => toneOpen || !o.id.startsWith("tone-")).map(o => <button key={o.id} className="button button-secondary" onClick={() => respond(o.id)}>{o.label}</button>)}</div>
       <button className="button button-secondary" onClick={() => setToneOpen(!toneOpen)}>{toneOpen ? "Show fewer responses" : "More response styles"}</button></> : <p>This interview has ended.</p>}</main>
       <aside><h3>Conversation</h3>{session?.answers.length ? <ol>{session.answers.map(a => <li key={a.questionId}>{a.label}</li>)}</ol> : <p>Answers will appear here as the interview progresses.</p>}</aside></div>
-    {question && <footer><button className="button button-secondary" onClick={() => { setCareer(delegatePressConference(career, fixtureId)); onClose(); }}>Delegate to Assistant</button></footer>}
+    {question && <footer>{session && <button className="button button-secondary" onClick={() => { setCareer(endPressConference(career, fixtureId)); onClose(); }}>End Interview</button>}<button className="button button-secondary" onClick={() => { setCareer(delegatePressConference(career, fixtureId)); onClose(); }}>Delegate to Assistant</button></footer>}
   </div>;
 }

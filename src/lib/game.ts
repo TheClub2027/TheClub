@@ -1,3 +1,7 @@
+import { scoutSpecialismBonus } from "./scout-specialism";
+import { contextualMediaQuestions, contextualAnswerEffects, type MediaEventContext } from "./contextual-media";
+import { updateRecruitmentAlerts } from "./recruitment-alerts";
+import { ARTICLE_RESPONSES, articleResponseEffects, type ArticleResponse } from "./article-responses";
 import { careerExceptionalRating } from "./rating-bands";
 import { associationCoefficients, europeanQualificationSlots, type CoefficientCompetition } from "./continental-coefficients";
 import { reviewBusinessCredit, getOwnerBusiness, reviewOwnerBusiness, reviewBusinessQuarter, getBusinessOwnedPercent } from "./owner-business";
@@ -28,7 +32,7 @@ import { earnsLiveCleanSheet } from "./clean-sheet";
 import { normalizeOppositionInstructions, getManMarkingPoint, getOppositionInstructionPressure, type OppositionInstructionsByClub } from "./opposition-instructions";
 import { summarizeOppositionEvidence, type OppositionEvidence } from "./opposition-evidence";
 import { selectPressJournalist, updateMediaRelationship, getMediaPerson, mediaHash, JOURNALIST_COUNT, type MediaRelationship } from "./media-personalities";
-import { delegatedMediaEvent, mediaAttention, mediaSentiment, mediaForClub, updateClubMedia, selectAvailableJournalist, type MediaCareer, type MediaEvent } from "./media-career";
+import { delegatedMediaEvent, mediaCoverage, mediaSentiment, mediaForClub, updateClubMedia, selectAvailableJournalist, type MediaCareer, type MediaEvent } from "./media-career";
 import { overdueCommitments, recordConnection, resolveCommitment, type CareerCommitment, type CareerConnection } from "./career-accountability";
 import { assessChairmanFit, chairmanPriorities } from "./manager-recruitment";
 import { appointmentTransferEvidence, homecomingEvidence } from "./career-evidence";
@@ -2995,6 +2999,11 @@ export type Career = {
   careerConnections?: CareerConnection[];
   savedNewsIds?: string[];
   savedNewsItems?: NewsItem[];
+  contextualInterviews?: { id: string; kind: MediaEventContext; subject: string; answers: string[]; completed: boolean; clubId: string; date: string }[];
+  recruitmentAlertMatches?: string[];
+  recruitmentLists?: import("./recruitment-lists").RecruitmentList[];
+  savedTransferLayouts?: { name: string; columns: import("./transfer-columns").TransferColumnSetting[] }[];
+  transferTableColumns?: import("./transfer-columns").TransferColumnSetting[];
   savedPlayerSearches?: { name: string; filters: Record<string, string> }[];
   incomingTransferOffers?: ClubTransferBid[];
   /** Saved, deterministic market activity for the currently processed transfer deadline. */
@@ -11738,10 +11747,10 @@ export function getMediaOffice(career: Career) {
       const difference = f.homeClubId === club.id ? f.homeGoals! - f.awayGoals! : f.awayGoals! - f.homeGoals!;
       return difference > 0 ? "W" : difference < 0 ? "L" : "D";
     });
-  const attention = mediaAttention(club.reputation, 100 - club.targetPosition * 3, recent,
+  const coverage = mediaCoverage(club.reputation, 100 - club.targetPosition * 3, recent,
     (career.domesticCupFixtures ?? []).some(f => !f.played && (f.competitionRound ?? 0) >= 4 && [f.homeClubId, f.awayClubId].includes(club.id)));
   const media = mediaForClub(career.mediaCareer, career.clubId);
-  return { attention, ...mediaSentiment(media, getCalendarDate(career), 75),
+  return { attention: coverage.attention, coverage, ...mediaSentiment(media, getCalendarDate(career), 75),
     banned: media.bannedIds, delegated: media.delegated };
 }
 
@@ -11785,6 +11794,76 @@ export function delegatePressConference(career: Career, fixtureId: string) {
   next.news.unshift({ id: `delegated:${fixtureId}`, date: dateLabel(getCalendarDate(next)), type: "press", source: "Club press office",
     headline: "Assistant handles the press briefing", body: event.detail, relatedClubIds: [next.clubId] });
   captureStakeholders(next, `delegation:${fixtureId}`, event.detail);
+  return next;
+}
+
+export function openContextualInterview(career: Career, kind: MediaEventContext, subject: string, eventId: string) {
+  if (career.unemployed || career.ownershipCareer || !subject.trim()) return career;
+  const id = career.clubId + ":" + kind + ":" + eventId;
+  if (career.contextualInterviews?.some(i => i.id === id)) return career;
+  return { ...career, contextualInterviews: [...(career.contextualInterviews ?? []), { id, kind, subject, answers: [], completed: false, clubId: career.clubId, date: getCalendarDate(career) }] };
+}
+
+export function answerContextualInterview(career: Career, id: string, answer: string) {
+  const interview = career.contextualInterviews?.find(i => i.id === id && i.clubId === career.clubId && !i.completed);
+  if (!interview || career.unemployed || career.ownershipCareer) return career;
+  const questions = contextualMediaQuestions(interview.kind, interview.subject, interview.answers);
+  if (!questions[interview.answers.length]?.options.includes(answer)) return career;
+  const next = structuredClone(career);
+  const entry = next.contextualInterviews!.find(i => i.id === id)!;
+  const effects = contextualAnswerEffects(entry.kind, questions[entry.answers.length].options.indexOf(answer), entry.answers.length);
+  entry.answers.push(answer);
+  const club = getClub(next);
+  club.boardTrust = Math.max(0, Math.min(100, club.boardTrust + effects.board));
+  club.supporterConfidence = Math.max(0, Math.min(100, club.supporterConfidence + effects.sentiment));
+  next.pressPressure = Math.max(0, Math.min(100, (next.pressPressure ?? 12) + effects.scrutiny));
+  for (const player of next.players.filter(p => p.clubId === next.clubId && p.squadLevel === "First team"))
+    player.morale = Math.max(0, Math.min(100, player.morale + effects.squad));
+  if (entry.answers.length === questions.length) {
+    entry.completed = true;
+    const date = getCalendarDate(next);
+    next.mediaCareer = updateClubMedia(next.mediaCareer, next.clubId, { id: "context-interview:" + id, date, kind: "Interview",
+      detail: entry.kind + " · " + entry.subject, sentiment: 0, board: 0, supporters: 0, squad: 0, scrutiny: 0 });
+    next.news.unshift({ id: "context-interview:" + id, date: dateLabel(date), type: "press", source: "Club press office",
+      headline: next.manager + " discusses " + entry.subject, body: entry.answers.join(" · "), relatedClubIds: [next.clubId] });
+  }
+  return next;
+}
+
+export function respondToArticle(career: Career, articleId: string, response: ArticleResponse, displayedArticle?: NewsItem) {
+  if (career.unemployed || career.ownershipCareer || !ARTICLE_RESPONSES.includes(response)) return career;
+  const article = getNewsroomArchive(career).find(item => item.id === articleId)
+    ?? (career.savedNewsItems ?? []).find(item => item.id === articleId)
+    ?? (displayedArticle?.id === articleId ? displayedArticle : undefined);
+  if (!article || response === "Deny rumour" && article.editorial !== "rumour") return career;
+  const playerId = article.relatedPlayerIds?.find(id => career.players.some(p => p.id === id && p.clubId === career.clubId));
+  if (["Defend player", "Criticise player", "Discuss with player"].includes(response) && !playerId) return career;
+  const id = `article-response:${career.clubId}:${articleId}`;
+  if (career.mediaCareer?.events.some(e => e.id === id)) return career;
+  const next = structuredClone(career);
+  const effects = articleResponseEffects(response, article.editorial === "rumour");
+  const date = getCalendarDate(next);
+  const privateAction = response.startsWith("Discuss with");
+  const detail = `${response} · ${article.headline}`;
+  next.mediaCareer = updateClubMedia(next.mediaCareer, next.clubId, { id, date, kind: "Reply", detail, supporters: 0, ...effects });
+  const club = getClub(next);
+  club.boardTrust = Math.max(0, Math.min(100, club.boardTrust + effects.board));
+  next.pressPressure = Math.max(0, Math.min(100, (next.pressPressure ?? 12) + effects.scrutiny));
+  if (playerId) {
+    const player = next.players.find(p => p.id === playerId)!;
+    player.morale = Math.max(20, Math.min(100, player.morale + effects.squad));
+    player.managerRapport = Math.max(0, Math.min(100, (player.managerRapport ?? 58) + effects.squad));
+  }
+  if (!privateAction) next.news.unshift({ id, date: dateLabel(date), type: "press", source: "Club press office",
+    headline: `${next.manager} responds to the press`, body: detail, relatedClubIds: [next.clubId] });
+  if (response === "Arrange interview" || response === "Request correction") {
+    next.news.unshift({ id: id + ":follow-up", date: dateLabel(date), type: "press", source: article.source ?? "The Club Newsroom",
+      headline: response === "Arrange interview" ? "Interview requested following coverage" : "Publication reviews correction request",
+      body: response === "Arrange interview" ? "The press office has received a request for a follow-up interview about “" + article.headline + "”."
+        : "The press office has challenged details in “" + article.headline + "”. The publication will review the request.",
+      relatedClubIds: [next.clubId] });
+  }
+  captureStakeholders(next, id, detail);
   return next;
 }
 
@@ -11869,6 +11948,7 @@ export function getPressConferenceQuestion(career: Career, fixtureId: string): P
     .map(item => { const goals = item.homeClubId === career.clubId ? item.homeGoals! : item.awayGoals!; const conceded = item.homeClubId === career.clubId ? item.awayGoals! : item.homeGoals!; return goals > conceded ? "W" : goals < conceded ? "L" : "D"; });
   const bid = career.incomingTransferOffers?.find(item => item.status === "Pending");
   const bidPlayer = bid && career.players.find(item => item.id === bid.playerId);
+  const recentTransfers = (career.transferHistory ?? []).filter(t => t.toClubId === career.clubId && t.season === career.season).slice(-3);
   const questions: PressConferenceQuestion[] = [
     { id: "form", topic: "Recent form", prompt: (career.winlessRun ?? 0) >= 3 ? `Your side have gone ${career.winlessRun} matches without a win. What needs to change?` : form.length ? `Your last ${form.length} league results read ${form.join(" · ")}. How satisfied are you with those performances?` : "How satisfied are you with the team's preparation for the new campaign?", options: [
       { id: "back-players", label: "The players have worked hard. I believe in what we are building.", effect: "support" }, { id: "measured-form", label: "There is progress, but we need to judge it over several matches.", effect: "measured" }, { id: "demand-more", label: "Our standards must be higher and I expect a response.", effect: "demand" },
@@ -11879,7 +11959,7 @@ export function getPressConferenceQuestion(career: Career, fixtureId: string): P
     { id: "selection", topic: "Players & selection", prompt: star ? `There is attention on ${star.name} after recent performances. What is your message to them?` : "How do you keep competition for places healthy in the squad?", options: [
       { id: "back-player", label: "They have my full support and I trust their ability.", effect: "support" }, { id: "earn-place", label: "Everyone must earn their place through performances.", effect: "demand" }, { id: "protect-focus", label: "I would rather talk about the contribution of the whole squad.", effect: "deflect" },
     ] },
-    { id: "transfers", topic: "Transfer speculation", prompt: bidPlayer ? `A formal offer has arrived for ${bidPlayer.name}. How much can you say about the situation?` : "There is transfer speculation around the club. How much should supporters read into it?", options: [
+    { id: "transfers", topic: "Transfer speculation", prompt: bidPlayer ? `A formal offer has arrived for ${bidPlayer.name}. How much can you say about the situation?` : recentTransfers.length ? `You have brought in ${recentTransfers.length} player(s), including ${recentTransfers.at(-1)!.playerName}. How does that affect your plans?` : "Are there areas of the squad you still want to strengthen before the window closes?", options: [
       { id: "no-comment", label: "I cannot discuss individual conversations or speculation.", effect: "deflect" }, { id: "honest-market", label: "We review any genuine approach with the club and the player.", effect: "transparent" }, { id: "ambitious-market", label: "We are always looking for the right players to improve the squad.", effect: "ambition" },
     ] },
     { id: "job", topic: "Manager & job rumours", prompt: "Reports can link managers with other jobs. How settled are you at this club?", options: [
@@ -11950,10 +12030,16 @@ export function getPressConferenceQuestion(career: Career, fixtureId: string): P
     };
     question.prompt = followUps[index]?.[previousTone] ?? question.prompt;
   }
-  if (index === 0 && relationship?.lastStatement) {
+  const previousPromise = (career.careerCommitments ?? []).filter(c => c.clubId === career.clubId && c.owner === "Manager").at(-1);
+  if (index === 0 && previousPromise) {
+    question.prompt = `You made a ${previousPromise.subject.toLowerCase()} commitment to the club: “${previousPromise.detail}”. How is that progressing?`;
+  } else if (index === 0 && relationship?.lastStatement) {
     question.prompt = relationship.trust < 48
       ? `You previously said “${relationship.lastStatement}”. Can you clarify that position after your recent results?`
       : `Last time you told the press, “${relationship.lastStatement}”. How does that stand after your recent results?`;
+  } else if (index === 3 && !previousTone && recentTransfers.length) {
+    const spending = recentTransfers.reduce((sum, transfer) => sum + transfer.fee, 0);
+    question.prompt = `Your recent arrivals include ${recentTransfers.at(-1)!.playerName}. What has driven the investment of ${formatMoney(spending)} across these deals?`;
   } else if (index === 3 && !previousTone && journalist.personality === "Investigative") {
     question.prompt = bidPlayer ? `We understand a formal bid has arrived for ${bidPlayer.name}. Can you confirm the situation?`
       : "What evidence is there behind the current transfer speculation, and what remains unconfirmed?";
@@ -11975,6 +12061,22 @@ export function getPressConferenceQuestion(career: Career, fixtureId: string): P
     for (const tone of Object.keys(lines) as MediaReplyTone[]) question.options.push({ id: "tone-" + tone, label: lines[tone], effect: effects[tone] });
   }
   return question;
+}
+
+export function endPressConference(career: Career, fixtureId: string) {
+  if (!getPressConferenceQuestion(career, fixtureId)) return career;
+  const next = structuredClone(career), date = getCalendarDate(next);
+  const session = next.pressConferenceSessions?.[fixtureId];
+  if (!session) return career;
+  session.completed = true;
+  next.pressConferenceResponses ??= {};
+  next.pressConferenceResponses[fixtureId] = "Keep expectations measured";
+  next.pressPressure = Math.min(100, (next.pressPressure ?? 12) + (session.answers.length < 3 ? 3 : 1));
+  next.mediaCareer = updateClubMedia(next.mediaCareer, next.clubId, { id: "ended-interview:" + fixtureId, date, kind: "Interview",
+    detail: "The manager ended the interview early after " + session.answers.length + " answers.", sentiment: -2, board: 0, supporters: 0, squad: 0, scrutiny: 2 });
+  next.news.unshift({ id: "ended-interview:" + fixtureId, date: dateLabel(date), type: "press",
+    headline: next.manager + " ends press interview early", body: "The manager declined further questions after " + session.answers.length + " answers.", relatedClubIds: [next.clubId] });
+  return next;
 }
 
 export function answerPressConferenceQuestion(career: Career, fixtureId: string, answerId: string) {
@@ -21816,7 +21918,7 @@ function completeDueScoutingAssignments(career: Career, throughDate: string) {
       playerId: player.id,
       managerId: assignment.managerId,
       clubId: assignment.clubId,
-      ...estimateScoutingReport({ playerId: player.id, clubId: assignment.clubId, scoutId: assignment.scoutId, assignment: assignment.reportNumber ?? 1, ability: player.overall, potential: player.potential, value: valuation, scoutQuality: assignment.scoutQuality ?? 60, detail: assignment.detail, age: player.age, position: player.position, attributes: player.attributes, personality: "personality" in player ? player.personality : undefined, careerInjuryWeeks: "careerInjuryWeeks" in player ? player.careerInjuryWeeks ?? 0 : undefined, injuryWeeks: "injuryWeeksRemaining" in player ? player.injuryWeeksRemaining : undefined }),
+      ...estimateScoutingReport({ playerId: player.id, clubId: assignment.clubId, scoutId: assignment.scoutId, assignment: assignment.reportNumber ?? 1, ability: player.overall, potential: player.potential, value: valuation, wage: player.wage, scoutQuality: assignment.scoutQuality ?? 60, detail: assignment.detail, age: player.age, position: player.position, attributes: player.attributes, personality: "personality" in player ? player.personality : undefined, careerInjuryWeeks: "careerInjuryWeeks" in player ? player.careerInjuryWeeks ?? 0 : undefined, injuryWeeks: "injuryWeeksRemaining" in player ? player.injuryWeeksRemaining : undefined }),
       season: assignment.season,
       round: assignment.round,
       availableDate: assignment.availableDate,
@@ -21848,7 +21950,7 @@ function completeDueScoutingAssignments(career: Career, throughDate: string) {
         playerId: player.id,
         managerId: trial.managerId,
         clubId: trial.clubId,
-        ...estimateScoutingReport({ playerId: player.id, clubId: trial.clubId, assignment: 1, ability: player.overall, potential: player.potential, value: player.value, scoutQuality: 65, age: player.age, position: player.position, attributes: player.attributes, personality: player.personality, careerInjuryWeeks: player.careerInjuryWeeks ?? 0, injuryWeeks: player.injuryWeeksRemaining }),
+        ...estimateScoutingReport({ playerId: player.id, clubId: trial.clubId, assignment: 1, ability: player.overall, potential: player.potential, value: player.value, wage: player.wage, scoutQuality: 65, age: player.age, position: player.position, attributes: player.attributes, personality: player.personality, careerInjuryWeeks: player.careerInjuryWeeks ?? 0, injuryWeeks: player.injuryWeeksRemaining }),
         season: career.season,
         round: career.round,
         availableDate: trial.availableDate,
@@ -21966,6 +22068,10 @@ function completeDueOppositionScouting(career: Career, throughDate: string) {
 
 function addScoutingCompletionNews(career: Career, _fromDate: string, throughDate: string) {
   completeDueScoutingAssignments(career, throughDate);
+  if (career.savedPlayerSearches?.some(s => s.filters.alerts === "on")) {
+    const alerts = updateRecruitmentAlerts(career, throughDate);
+    career.news.unshift(...alerts);
+  }
   completeYouthGuardianConsents(career, throughDate);
   recordYouthScoutingObservations(career, throughDate);
   completeDueOppositionScouting(career, throughDate);
@@ -22015,7 +22121,7 @@ export function scoutPlayer(career: Career, playerId: string, repeat = false, de
   const country = "country" in player ? String(player.country ?? "") : "";
   const region = "region" in player ? String(player.region ?? "") : "";
   const regionalExpertise = country ? getAreaScoutingRegionalExpertise(career, region ? "region" : "nation", region ? country + "::" + region : country, chosen.id) : 0;
-  const scoutQuality = Math.min(95, Math.round(judging * .42 + scouting * .38 + club.scoutLevel * 1.2 + regionalExpertise * .6 + getResponsibilityEffects(career).scoutingDiscount * 40));
+  const scoutQuality = Math.min(95, Math.round(judging * .42 + scouting * .38 + club.scoutLevel * 1.2 + regionalExpertise * .6 + (chosen.id ? scoutSpecialismBonus(chosen.id, player.age) : 0) + getResponsibilityEffects(career).scoutingDiscount * 40));
   const nearby = player.clubId === null || player.clubId === club.id;
   const travel = nearby ? "Local" : country && country !== club.country ? "International" : "Domestic";
   const matchAvailable = Boolean(player.clubId && [...next.fixtures, ...(next.domesticCupFixtures ?? []), ...(next.continentalFixtures ?? [])]

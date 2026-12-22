@@ -1,4 +1,5 @@
 "use client";
+import ContextualInterviews from "./contextual-interviews";
 import { useState } from "react";
 import { getMediaOffice, getNewsroomArchive, recordMediaOfficeAction, type Career } from "@/lib/game";
 import { getMediaPerson } from "@/lib/media-personalities";
@@ -16,7 +17,8 @@ export default function MediaOffice({ career, setCareer }: { career: Career; set
     <div className="media-office-summary"><div><p className="eyebrow">Media Office</p><h2>Press Sentiment</h2><strong>{office.score} / 100</strong><p>Attention {office.attention} / 100 · 7-day change {office.change > 0 ? "+" : ""}{office.change}</p></div>
       <div className="media-sentiment-track" role="meter" aria-label="Media sentiment" aria-valuemin={0} aria-valuemax={100} aria-valuenow={office.score}><i style={{ left: `${office.score}%` }} /></div>
       <div className="media-trend" aria-label="Seven day sentiment trend">{office.trend.map(d => <span key={d.date} title={`${d.date}: ${d.score}`} style={{ height: `${Math.max(8, d.score)}%` }} />)}</div></div>
-    <div className="media-office-drivers"><h3>Recent Drivers</h3>{office.drivers.length ? office.drivers.map(e => <details key={e.id}><summary>{e.date} · {e.kind}</summary><p>{e.detail}</p><small>Sentiment {e.sentiment > 0 ? "+" : ""}{e.sentiment}</small></details>) : <p>No recorded media events yet.</p>}</div>
+    <div className="media-office-drivers"><h3>{office.coverage.tier} Coverage</h3><p>{office.coverage.frequency} · {office.coverage.drivers.join(" · ")}</p><h3>Recent Drivers</h3>{office.drivers.length ? office.drivers.map(e => <details key={e.id}><summary>{e.date} · {e.kind}</summary><p>{e.detail}</p><small>Sentiment {e.sentiment > 0 ? "+" : ""}{e.sentiment}</small></details>) : <p>No recorded media events yet.</p>}</div>
+    <ContextualInterviews career={career} setCareer={setCareer} />
     <form onSubmit={e => { e.preventDefault(); const next = recordMediaOfficeAction(career, action, message, person, article); if (next !== career) { setCareer(next); setMessage(""); setNotice("Press office update published."); } }}>
       <h3>Press Office Actions</h3><label>Action<select value={action} onChange={e => setAction(e.target.value as typeof action)}><option>Statement</option><option>Apology</option><option>Ban</option><option>Reply</option></select></label>
       {action === "Reply" && <label>Article<select required value={article} onChange={e => setArticle(e.target.value)}><option value="">Select an article</option>{getNewsroomArchive(career).slice(0, 40).map(item => <option key={item.id} value={item.id}>{item.headline}</option>)}</select></label>}

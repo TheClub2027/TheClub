@@ -9,6 +9,7 @@ export type ScoutingEstimate = {
   tacticalSuitability: string;
   injuryConcerns: string;
   financialDemand: number;
+  estimatedWeeklyWage?: number;
   developmentAdvice: string;
   attributeOffset: number;
   estimatedAttributes: Record<string, number>;
@@ -27,7 +28,7 @@ function noise(seed: string) {
 
 export function estimateScoutingReport(input: {
   playerId: string; clubId: string; scoutId?: string | null; assignment: number; ability: number; potential: number;
-  value: number; scoutQuality: number; age: number; position: string;
+  wage?: number; value: number; scoutQuality: number; age: number; position: string;
   attributes?: Record<string, number>; personality?: string; injuryWeeks?: number; careerInjuryWeeks?: number; detail?: ScoutingDetail;
 }): ScoutingEstimate {
   const confidence = Math.min(97, Math.round(40 + input.scoutQuality * .38 + Math.min(4, input.assignment) * 7 + (input.detail === "Comprehensive" ? 8 : 0)));
@@ -37,6 +38,19 @@ export function estimateScoutingReport(input: {
   const bound = (n: number) => Math.max(1, Math.min(99, Math.round(n)));
   const attributes = Object.entries(input.attributes ?? {}).filter(([, value]) => Number.isFinite(value))
     .map(([key, value]) => ({ key, value: bound(value + offset(key)) })).sort((a, b) => b.value - a.value);
+  const roleKeys: Record<string, string[]> = {
+    GK: ["handling", "reflexes", "commandOfArea"], DEF: ["tackling", "positioning", "strength"],
+    MID: ["passing", "vision", "stamina"], FWD: ["finishing", "composure", "pace"],
+  };
+  const roleEvidence = (roleKeys[input.position] ?? []).flatMap(key => {
+    const value = attributes.find(a => a.key === key);
+    return value ? [value] : [];
+  });
+  const roleAverage = roleEvidence.length ? roleEvidence.reduce((n, a) => n + a.value, 0) / roleEvidence.length : null;
+  const suitability = roleAverage === null ? "Further observation required for tactical suitability."
+    : roleAverage >= 75 ? "Strong evidence for " + input.position + " duties, particularly " + roleEvidence.sort((a,b) => b.value-a.value)[0].key + "."
+    : roleAverage >= 60 ? "Can cover " + input.position + " duties; review " + roleEvidence.sort((a,b) => a.value-b.value)[0].key + " against the tactical demands."
+    : "May struggle with " + input.position + " duties. Review " + roleEvidence.sort((a,b) => a.value-b.value)[0].key + " before committing.";
   return {
     currentAbility: bound(input.ability + offset("ability")),
     potential: bound(Math.max(input.ability - 3, input.potential + offset("potential", error + (input.age < 21 ? 3 : 1)))),
@@ -45,12 +59,13 @@ export function estimateScoutingReport(input: {
     strengths: attributes.slice(0, 3).map(item => item.key),
     weaknesses: attributes.slice(-3).reverse().map(item => item.key),
     personalityObservation: input.personality ? "Observed temperament: " + input.personality : "Further observation required",
-    tacticalSuitability: input.position + " roles are the starting point for tactical assessment",
+    tacticalSuitability: suitability,
     injuryConcerns: [
       (input.injuryWeeks ?? 0) > 0 ? "Currently recovering from injury" : "No current injury observed",
       input.careerInjuryWeeks === undefined ? "History unverified" : input.careerInjuryWeeks >= 20 ? "Elevated injury risk" : input.careerInjuryWeeks >= 8 ? "Moderate injury risk" : "Low recorded injury burden",
       input.careerInjuryWeeks === undefined ? "" : input.careerInjuryWeeks + " career weeks missed",
     ].filter(Boolean).join(" · "),
+    estimatedWeeklyWage: input.wage === undefined ? undefined : Math.max(0, Math.round(input.wage * (1 + offset("wage") / 70) / 100) * 100),
     financialDemand: Math.max(0, Math.round(input.value * .035 / 100) * 100),
     developmentAdvice: input.age < 23 ? "Prioritise suitable playing time and individual development." : "Maintain match fitness and review role suitability.",
     attributeOffset: error,
