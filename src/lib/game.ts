@@ -31,6 +31,7 @@ import { selectPressJournalist, updateMediaRelationship, getMediaPerson, mediaHa
 import { delegatedMediaEvent, mediaAttention, mediaSentiment, mediaForClub, updateClubMedia, selectAvailableJournalist, type MediaCareer, type MediaEvent } from "./media-career";
 import { overdueCommitments, recordConnection, resolveCommitment, type CareerCommitment, type CareerConnection } from "./career-accountability";
 import { assessChairmanFit, chairmanPriorities } from "./manager-recruitment";
+import { appointmentTransferEvidence, homecomingEvidence } from "./career-evidence";
 import { recordStakeholderSnapshot, stakeholderTrend, type StakeholderSnapshot } from "./stakeholder-history";
 import { expectedGoalsPer90, sampleMatchPoisson } from "./match-scoring";
 import { getRecordedPossession } from "./match-possession";
@@ -2724,6 +2725,8 @@ export type ManagerCareerSeason = {
   promoted: boolean;
   relegated: boolean;
   recordTracked: boolean;
+  targetPosition?: number;
+  closingBalance?: number;
 };
 export type ManagerContract = {
   clubId: string;
@@ -2751,7 +2754,7 @@ export type ManagerCareerAppointment = {
   contract?: ManagerContract;
   seasons: ManagerCareerSeason[];
 };
-export type TransferRecord = { id: string; season: number; playerId: string; playerName: string; fromClubId: string | null; fromClubName: string; toClubId: string; toClubName: string; fee: number; upfrontFee?: number; deferredFee?: number; installments?: number; date: string };
+export type TransferRecord = { id: string; appointmentId?: string; season: number; playerId: string; playerName: string; fromClubId: string | null; fromClubName: string; toClubId: string; toClubName: string; fee: number; upfrontFee?: number; deferredFee?: number; installments?: number; date: string };
 export type TransferInstallmentPlan = { id: string; playerId: string; playerName: string; buyerClubId: string; sellerClubId: string; installmentAmount: number; finalInstallmentAmount: number; installmentsRemaining: number; nextDueDate: string };
 export type ClubArchiveLeader = { playerId: string; playerName: string; appearances: number; goals: number; assists: number; cleanSheets: number };
 export type ClubArchiveSeason = { season: number; club: string; clubId?: string; leagueId?: LeagueId; leagueName?: string; position: number; points: number; pointsDeducted?: number; wins: number; draws?: number; losses?: number; played?: number; goalsFor?: number; goalsAgainst?: number; promoted?: boolean; relegated?: boolean };
@@ -12374,7 +12377,7 @@ export function resolveClubTransferBid(career: Career, offerId: string, decision
   nextOffer.status = "Accepted";
   resolveDeadlineOfferEvent(next, offerId, "Completed", `${nextPlayer.name} completes a move to ${buyingClub.name}`, `${sellingClub.name} accept ${acceptedByClause ? "the release clause" : "the bid"} of ${formatMoney(offer.fee)}. The transfer is recorded in both clubs' finances and the career archive.`);
   next.transferHistory ??= [];
-  next.transferHistory.push({ id: offer.id, season: next.season, playerId: nextPlayer.id, playerName: nextPlayer.name, fromClubId: sellingClub.id, fromClubName: sellingClub.name, toClubId: buyingClub.id, toClubName: buyingClub.name, fee: offer.fee, date: dateLabel(today) });
+  next.transferHistory.push({ id: offer.id, appointmentId: activeManagerCareerAppointment(next)?.id, season: next.season, playerId: nextPlayer.id, playerName: nextPlayer.name, fromClubId: sellingClub.id, fromClubName: sellingClub.name, toClubId: buyingClub.id, toClubName: buyingClub.name, fee: offer.fee, date: dateLabel(today) });
   next.finance.unshift({ date: dateLabel(today), label: `Transfer fee · ${nextPlayer.name}`, amount: offer.fee });
   next.news.unshift({ id: `incoming-bid-accepted:${offer.id}`, date: dateLabel(today), headline: `${nextPlayer.name} joins ${buyingClub.name}`, body: `${sellingClub.name} ${acceptedByClause ? "must accept the release clause" : "accept a bid"} of ${formatMoney(offer.fee)}. The fee is added to the club balance and transfer allocation.`, type: "transfer" });
   next.news = next.news.slice(0, 28);
@@ -18630,6 +18633,8 @@ export function beginNextSeason(career: Career): Career {
     promoted: false,
     relegated: false,
     recordTracked: true,
+    targetPosition: next.managerContract?.targetPosition ?? getClub(next).targetPosition,
+    closingBalance: getClub(next).balance,
   });
   const previousLeagueByClub = new Map(next.clubs.map((club) => [club.id, club.leagueId]));
   const previousLeagueTierByClub = new Map(next.clubs.map((club) => [club.id, leagueDefinition(club.leagueId).tier]));
@@ -19609,6 +19614,7 @@ export function buyPlayer(career: Career, playerId: string, offer: number, terms
   if (agentFee > 0) next.finance.unshift({ date: "Today", label: `Agent fee · ${player.name}`, amount: -agentFee });
   const transfer: TransferRecord = {
     id: `manager-transfer-s${next.season}-r${next.round}-${player.id}`,
+    appointmentId: activeManagerCareerAppointment(next)?.id,
     season: next.season,
     playerId: player.id,
     playerName: player.name,
@@ -20003,6 +20009,7 @@ export function exercisePlayerLoanPurchaseOption(career: Career, loanId: string)
   next.transferHistory ??= [];
   next.transferHistory.push({
     id: `loan-option-${nextLoan.id}`,
+    appointmentId: activeManagerCareerAppointment(next)?.id,
     season: next.season,
     playerId: nextPlayer.id,
     playerName: nextPlayer.name,
@@ -22620,17 +22627,29 @@ export function getManagerJobFit(career: Career, club: ManagerJobVacancy) {
 export function getChairmanAssessment(career: Career, club: ManagerJobVacancy) {
   const history = career.managerCareerHistory ?? [];
   const current = history.at(-1);
-  const duringAppointment = (clubId: string | null, season: number) => history.some(h => h.clubId === clubId && h.startSeason <= season && (h.endSeason === null || h.endSeason >= season));
-  const transfers = career.transferHistory ?? [];
-  const profit = transfers.reduce((n, t) => n + (duringAppointment(t.fromClubId, t.season) ? t.fee : 0)
-    - (duringAppointment(t.toClubId, t.season) ? t.fee : 0), 0);
+  const financial = appointmentTransferEvidence(history, career.transferHistory ?? []);
+  const homecoming = homecomingEvidence(history, club.id);
   const tierJump = current ? Math.max(0, leagueDefinition(current.leagueId).tier - leagueDefinition(club.leagueId).tier) : 0;
-  return assessChairmanFit({ matches: history.reduce((n, h) => n + h.matches, 0), wins: history.reduce((n, h) => n + h.wins, 0),
+  const assessment = assessChairmanFit({ matches: history.reduce((n, h) => n + h.matches, 0), wins: history.reduce((n, h) => n + h.wins, 0),
     draws: history.reduce((n, h) => n + h.draws, 0), titles: history.flatMap(h => h.seasons).filter(s => s.champion).length,
     promotions: history.flatMap(h => h.seasons).filter(s => s.promoted).length,
     youthDebuts: new Set((career.managerYouthEvidence ?? []).filter(e => e.debut && e.minutes >= 15).map(e => e.playerId)).size,
-    transferProfit: profit, qualifications: (career.managerQualifications ?? []).length, reputation: career.managerReputation },
+    transferProfit: financial.profit, qualifications: (career.managerQualifications ?? []).length, reputation: career.managerReputation },
     chairmanPriorities(club.id), club.reputation, tierJump, career.style === (career.clubs.find(c => c.id === club.id)?.aiTactics?.style ?? "Possession"));
+  const trackedSeasons = history.flatMap(h => h.seasons).filter(s => s.recordTracked && s.targetPosition !== undefined);
+  const seasonsMeetingTarget = trackedSeasons.filter(s => s.position <= s.targetPosition!).length;
+  if (trackedSeasons.length) {
+    const value = Math.round((seasonsMeetingTarget + 1) / (trackedSeasons.length + 2) * 100);
+    assessment.evidence.push({ label: "Board Objectives", value, weight: 10 });
+    if (!assessment.experienceGate && !assessment.licenceGate) {
+      assessment.score = Math.max(0, Math.min(95, Math.round(assessment.score + (value - 50) * .12)));
+    }
+  }
+  if (homecoming) {
+    assessment.evidence.push(homecoming);
+    if (!assessment.experienceGate && !assessment.licenceGate) assessment.score = Math.max(0, Math.min(95, Math.round(assessment.score + (homecoming.value - 55) * .12)));
+  }
+  return { ...assessment, financial, homecoming, seasonsMeetingTarget, trackedSeasonCount: trackedSeasons.length };
 }
 
 function recordJobApplication(career: Career, interview: ManagerJobInterview) {
@@ -22895,6 +22914,7 @@ export function loadOwnershipMarketCountry(career: Career, country: string): Car
 
 function completeManagerAppointment(career: Career, clubId: string) {
   const next = normalizeCareer(prepareCareerForInternationalAppointment(career, clubId));
+  const returnEvidence = homecomingEvidence(next.managerCareerHistory ?? [], clubId);
   const previousAppointment = activeManagerCareerAppointment(next);
   if (previousAppointment) endManagerCareerAppointment(next, "Moved", next.round);
   const oldClubId = next.clubId;
@@ -22947,7 +22967,12 @@ function completeManagerAppointment(career: Career, clubId: string) {
   next.lineup = createStartingXI(next.players, clubId, next.formation);
   if (next.pendingJobInterview) recordJobApplication(next, { ...next.pendingJobInterview, status: "appointed" });
   next.pendingJobInterview = null;
-  next.news.unshift({ id: `job-${next.id}-${clubId}-s${next.season}-r${next.round}`, date: dateLabel(getCalendarDate(next)), headline: `${next.manager} takes charge at ${getClub(next).name}`, body: `The board agree a contract through season ${next.managerContract.endSeason}, worth ${formatMoney(next.managerContract.weeklyWage)} per week, with a top-${next.managerContract.targetPosition} target.`, type: "club", relatedClubIds: [clubId] });
+  if (returnEvidence) {
+    const reaction = returnEvidence.value >= 75 ? 8 : returnEvidence.value < 50 ? -7 : 2;
+    appointedClub.supporterConfidence = Math.max(0, Math.min(100, appointedClub.supporterConfidence + reaction));
+    changeSupporterApproval(appointedClub, "manager", reaction);
+  }
+  next.news.unshift({ id: `job-${next.id}-${clubId}-s${next.season}-r${next.round}`, date: dateLabel(getCalendarDate(next)), headline: returnEvidence ? `${next.manager} returns to ${getClub(next).name}` : `${next.manager} takes charge at ${getClub(next).name}`, body: (returnEvidence ? returnEvidence.description + ". " : "") + `The board agree a contract through season ${next.managerContract.endSeason}, worth ${formatMoney(next.managerContract.weeklyWage)} per week, with a top-${next.managerContract.targetPosition} target.`, type: "club", relatedClubIds: [clubId] });
   return next;
 }
 

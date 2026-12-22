@@ -11,6 +11,7 @@
 - Club-scoped media history and bans, duplicate statement protection and article replies.
 - Manager contract negotiations, compensation transfers and occasional confidential interview approaches.
 - Recorded youth minutes and dated stakeholder snapshots for results, press, transfers and calendar reviews.
+- Appointment-specific transfer evidence, recorded season targets and homecoming assessments with supporter reactions. Ambiguous legacy transfers are flagged.
 
 ## Verification
 
@@ -22,8 +23,8 @@
 
 - Private chairman succession lists, competing candidates and more detailed compensation negotiations.
 - Year-long unemployed simulation and dismissal/reappointment regression coverage.
-- Detailed CV evidence for expectations and financial performance. Transfer profit is currently attributed by appointment season.
-- Complete homecoming, ownership-change and reciprocal promise simulation, with dedicated regression scenarios.
+- Further CV evidence for financial performance beyond transfer income and spending, including historical wage and operating costs.
+- Complete ownership-change and reciprocal promise simulation, with dedicated regression scenarios. Homecoming assessment is implemented and still needs end-to-end appointment coverage.
 - Shared stakeholder processing and contextual reactions across all remaining actions. Snapshots cover selected events.
 - Full player-search tactical comparisons, historical position-specific trends and server-side protection of hidden potential. The game currently runs its simulation in the browser, so source data remains inspectable.
 - Pull request and playable hosted preview require authorization to publish private source to the repository.
