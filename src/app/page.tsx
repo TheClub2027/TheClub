@@ -5,6 +5,7 @@ import { ARTICLE_RESPONSES, type ArticleResponse } from "@/lib/article-responses
 import { respondToArticle } from "@/lib/game";
 import { createRecruitmentList, updateRecruitmentList } from "@/lib/recruitment-lists";
 import { TRANSFER_COLUMNS, transferColumns, type TransferColumnKey, type TransferColumnSetting } from "@/lib/transfer-columns";
+import { scoutSpecialism } from "@/lib/scout-specialism";
 import RecruitmentCompare from "./recruitment-compare";
 import { developmentOpinion } from "@/lib/development-opinion";
 import { getOwnerStaffShortlist } from "@/lib/ownership-shortlist";
@@ -4192,6 +4193,8 @@ function Transfers({ career, setCareer, onPlayerProfile, onClubProfile, initialW
   const [listName, setListName] = useState("");
   const [activeList, setActiveList] = useState("");
   const [comparisonIds, setComparisonIds] = useState<string[]>([]);
+  const [previewPlayerId, setPreviewPlayerId] = useState<string | null>(null);
+  const [playerMenu, setPlayerMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const toggleComparison = (id: string) => setComparisonIds(ids => ids.includes(id) ? ids.filter(x => x !== id) : ids.length < 4 ? [...ids, id] : ids);
   const [sortDirection, setSortDirection] = useState<1 | -1>(1);
   const deferredQuery = useDeferredValue(query);
@@ -4472,7 +4475,7 @@ function Transfers({ career, setCareer, onPlayerProfile, onClubProfile, initialW
       <div className="area-scouting-heading"><div><p className="eyebrow">RECRUITMENT NETWORK</p><h2>Scout an area</h2><span>Choose where to scout and what tactical profile to find. Scout ability and regional knowledge change the report time and reach; player ratings still require an individual assessment.</span></div><Globe size={20} /></div>
       <div className="area-scouting-crew"><span>LEAD SCOUT · {activeAreaTarget?.label ?? "CHOOSE A TARGET"}</span><strong>{areaScout.name}</strong><small>{areaScout.ability} ability · {activeAreaExpertise}/24 regional fit · up to {getAreaScoutingLeadLimit(career, areaScout.ability, activeAreaExpertise)} player leads · {areaScout.id ? "Staff & Board assignment" : "manager-led network"}</small></div>
       <div className="area-scouting-controls">
-        <label>ASSIGNED SCOUT<select className="field-select" aria-label="Choose the scout for this assignment" value={areaScout.id ?? ""} onChange={event => setAreaScoutId(event.target.value)}>{areaScouts.length ? areaScouts.map(scout => <option key={scout.id} value={scout.id ?? ""}>{scout.name} · {scout.ability} ability</option>) : <option value="">Manager-led network</option>}</select></label>
+        <label>ASSIGNED SCOUT<select className="field-select" aria-label="Choose the scout for this assignment" value={areaScout.id ?? ""} onChange={event => setAreaScoutId(event.target.value)}>{areaScouts.length ? areaScouts.map(scout => <option key={scout.id} value={scout.id ?? ""}>{scout.name} · {scout.ability} ability · {scout.id ? scoutSpecialism(scout.id) : "General"}</option>) : <option value="">Manager-led network</option>}</select></label>
         <label>ASSIGNMENT<select className="field-select" aria-label="Choose a scouting assignment type" value={areaScope} onChange={(event) => { setAreaScope(event.target.value as AreaScoutingScope); setAreaTargetId(""); setAreaExactAge(""); }}><option value="academy">Club academy · {getAreaScoutingDuration(career, "academy", areaScope === "academy" ? activeAreaExpertise : 0)} days</option><option value="programme">Regional development programme · {getAreaScoutingDuration(career, "programme", areaScope === "programme" ? activeAreaExpertise : 0)} days</option><option value="region">Region · {getAreaScoutingDuration(career, "region", areaScope === "region" ? activeAreaExpertise : 0)} days</option><option value="continent">Continent · {getAreaScoutingDuration(career, "continent", areaScope === "continent" ? activeAreaExpertise : 0)} days</option><option value="nation">Nation · {getAreaScoutingDuration(career, "nation", areaScope === "nation" ? activeAreaExpertise : 0)} days</option><option value="league">League · {getAreaScoutingDuration(career, "league", areaScope === "league" ? activeAreaExpertise : 0)} days</option></select></label>
         <label>TARGET<select className="field-select" aria-label="Choose a scouting target" value={activeAreaTarget?.id ?? ""} onChange={(event) => setAreaTargetId(event.target.value)}>{areaTargets.map((item) => <option key={item.id} value={item.id}>{areaScope === "programme" ? item.label + " · Regional programme" : item.label}</option>)}</select></label>
         <label>AGE BAND<select className="field-select" aria-label="Choose a scouting age band" value={areaAgeBand} onChange={(event) => { setAreaAgeBand(event.target.value as AreaScoutingAgeBand); setAreaExactAge(""); }}>{(Object.keys(AREA_SCOUTING_AGE_BANDS) as AreaScoutingAgeBand[]).map((band) => <option key={band} value={band}>{band}</option>)}</select></label>
@@ -4571,6 +4574,12 @@ function Transfers({ career, setCareer, onPlayerProfile, onClubProfile, initialW
         {activeList && <button onClick={() => { setCareer({ ...career, recruitmentLists: career.recruitmentLists?.filter(l => l.id !== activeList) }); setActiveList(""); }}>Delete List</button>}
       </details>
       <RecruitmentCompare career={career} ids={comparisonIds} remove={toggleComparison} open={id => onPlayerProfile(id, true)} />
+      {previewPlayerId && (() => { const p = career.players.find(item => item.id === previewPlayerId) ?? getWorldPlayerDetails(previewPlayerId); const r = getScoutingReport(career, previewPlayerId); return p && <section className="panel card-pad" aria-label="Player preview"><h3>{p.name}</h3><p>Age {p.age} · {p.position} · {r ? `Ability ${r.currentAbility}` : "Ability unverified"}</p><p>{developmentOpinion(r?.potential, r?.confidence ?? 0)}</p><button onClick={() => onPlayerProfile(p.id, true)}>Full Profile</button> <button onClick={() => setPreviewPlayerId(null)}>Close Preview</button></section>; })()}
+      {playerMenu && <div role="menu" className="transfer-column-settings" style={{position:"fixed", left:Math.max(8, Math.min(playerMenu.x, window.innerWidth-200)), top:Math.max(8, Math.min(playerMenu.y, window.innerHeight-160)), zIndex:50}}>
+        <button role="menuitem" onClick={() => { setPreviewPlayerId(playerMenu.id); setPlayerMenu(null); }}>Preview Player</button>
+        <button role="menuitem" onClick={() => { onPlayerProfile(playerMenu.id, true); setPlayerMenu(null); }}>Full Profile</button>
+        <button role="menuitem" onClick={() => { commissionReport(playerMenu.id); setPlayerMenu(null); }}>Scout Player</button>
+        <button role="menuitem" onClick={() => setPlayerMenu(null)}>Close</button></div>}
       <details className="transfer-column-settings"><summary>Table Layout &amp; Sorting</summary>
         <p>Choose visible columns, adjust widths and move columns. Name and recruitment stay visible.</p>
         {columns.map((column, index) => <div className="transfer-column-setting" key={column.key}>
@@ -4648,7 +4657,7 @@ function Transfers({ career, setCareer, onPlayerProfile, onClubProfile, initialW
           </div>
           </td>
         };
-        return <tr className="transfer-table-row" key={listing.id}>{columns.filter(c => c.visible).map(c => <Fragment key={c.key}>{cells[c.key]}</Fragment>)}
+        return <tr className="transfer-table-row" key={listing.id} onContextMenu={event => { event.preventDefault(); setPlayerMenu({ id: listing.id, x: event.clientX, y: event.clientY }); }}>{columns.filter(c => c.visible).map(c => <Fragment key={c.key}>{cells[c.key]}</Fragment>)}
         </tr>;
       })}</tbody></table>{!listings.length && <div className="database-empty"><Search size={20} /><strong>No players match that search</strong><span>Try a name, position, club or country.</span></div>}</div>
       {interestNotice && <div className="recruitment-interest-notice" role="status">{interestNotice}<button type="button" onClick={() => setInterestNotice("")}>Dismiss</button></div>}<div className="database-pagination"><span>Showing {Math.min(loadedPlayerCount, resultCount).toLocaleString("en-GB")} of {resultCount.toLocaleString("en-GB")} players · scroll the list to compare names, clubs, ability and market value</span><div>{hasMore && <button className="button button-secondary button-small" onClick={() => setPage((current) => current + 1)}>Load 40 more players</button>}</div></div>
@@ -4697,7 +4706,7 @@ function Academy({ career, setCareer, onPlayerProfile, setView }: { career: Care
   const trialProspect = (player: Player) => {
     const result = startPlayerTrial(career, player.id);
     if (result === career) setNotice(`${player.name} is unavailable for a trial, or the club cannot cover its costs.`);
-    else { setCareer(result); setNotice(`${player.name} begins a timed trial. The staff report will unlock their ability and potential.`); }
+    else { setCareer(result); setNotice(`${player.name} begins a timed trial. The staff report will provide an ability assessment and development outlook.`); }
   };
   const investInLocalPathway = (id: (typeof LOCAL_FOOTBALL_PROGRAMMES)[number]["id"]) => {
     const fee = getLocalFootballProgrammeInvestmentCost(club, id, career.season);

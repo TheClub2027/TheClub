@@ -13,7 +13,7 @@ import { substitutionAllowance, usesConcussionProtocol } from "./concussion-subs
 import { seedInitialTrainingHistory } from "./initial-training-history";
 import { continentalRegistration, freezeContinentalLists, freezeAIContinentalLists } from "./continental-registration";
 import { showRoutineBriefing, type InboxCadence } from "./inbox-cadence";
-import { evaluateMediaReply, replyToneForAnswer, type MediaReplyTone } from "./media-replies";
+import { additionalMediaReplies, evaluateMediaReply, replyToneForAnswer, type MediaReplyTone } from "./media-replies";
 import { minorityStakePrice, validMinorityPercent, minorityDividend } from "./minority-stakes";
 import { assessOwnershipSuitability, type OwnershipSuitabilityCheck } from "./ownership-suitability";
 import { assessOfferedInterest, assessRecruitmentInterest } from "./recruitment-interest";
@@ -12059,6 +12059,7 @@ export function getPressConferenceQuestion(career: Career, fixtureId: string): P
   if (lines) {
     const effects: Record<MediaReplyTone, PressConferenceEffect> = { angry: "demand", frustrated: "demand", happy: "support", calm: "measured", humorous: "deflect", honest: "transparent", confident: "ambition", "no-comment": "deflect" };
     for (const tone of Object.keys(lines) as MediaReplyTone[]) question.options.push({ id: "tone-" + tone, label: lines[tone], effect: effects[tone] });
+    for (const reply of additionalMediaReplies) question.options.push({ id: reply.id, label: reply.label, effect: effects[reply.tone] });
   }
   return question;
 }

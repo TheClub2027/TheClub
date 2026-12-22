@@ -65,9 +65,9 @@ Create a professional, compact, data-focused interface consistent with the curre
 - [x] Introduce an expandable advanced filter panel.
 - [x] Allow users to save custom searches.
 - [x] Allow users to save custom table layouts.
-- [ ] Introduce right-click player actions.
+- [x] Introduce right-click player actions.
 - [x] Allow multiple players to be selected simultaneously.
-- [ ] Introduce an optional player preview panel.
+- [x] Introduce an optional player preview panel.
 - [x] Allow users to compare selected players.
 - [x] Allow users to request scouting reports directly from the list.
 - [x] Allow users to add players to multiple shortlists.
@@ -339,7 +339,7 @@ Make scouting a meaningful part of recruitment.
 
 - [x] Scout ability affects report accuracy.
 - [ ] Scout regional knowledge affects player discovery.
-- [ ] Scouts can specialise in youth, senior or opposition recruitment.
+- [x] Scouts can specialise in youth, senior or opposition recruitment.
 - [ ] Scouts can specialise in specific countries and leagues.
 - [x] Scouting assignments require time.
 - [x] Scouting assignments incur realistic costs.
@@ -607,4 +607,4 @@ Media pressure must vary significantly depending on the club and managerial posi
 
 ## Programme Totals
 
-103 of 287 checklist items ticked. Unticked items need further implementation or verification.
+106 of 287 checklist items ticked. Unticked items need further implementation or verification.

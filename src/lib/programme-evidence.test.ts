@@ -5,7 +5,8 @@ import { scoutingReportAge } from "./scouting-report-age";
 import { articleResponseEffects, ARTICLE_RESPONSES } from "./article-responses";
 import { positionMatchEvidence } from "./position-match-evidence";
 import type { MatchEvent } from "./game";
-import { contextualMediaQuestions } from "./contextual-media";
+import { contextualMediaQuestions, contextualAnswerEffects } from "./contextual-media";
+import { additionalMediaReplies, replyToneForAnswer } from "./media-replies";
 import { mediaCoverage } from "./media-career";
 import { scoutSpecialism, scoutSpecialismBonus } from "./scout-specialism";
 
@@ -15,6 +16,11 @@ test("interviews reference context and previous answers", () => {
   assert.match(questions[1].prompt, /We needed a left back/);
   assert.equal(questions.length, 3);
   assert.ok(questions.every(q => q.options.length >= 3));
+});
+
+test("interview responses have consequences and recognise additional tones", () => {
+  assert.ok(contextualAnswerEffects("Managerial crisis", 0, 0).board > contextualAnswerEffects("Managerial crisis", 2, 0).board);
+  for (const reply of additionalMediaReplies) assert.equal(replyToneForAnswer(reply.id), reply.tone);
 });
 
 test("coverage rises with club profile and exceptional cup runs", () => {
