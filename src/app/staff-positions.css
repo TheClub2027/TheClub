@@ -1,0 +1,49 @@
+.compact-theme .people-workspace-football > .people-list-workspace {
+  display: block;
+  overflow: auto;
+}
+.staff-position-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 10px;
+  align-items: start;
+}
+.staff-position-card {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 13px;
+  border: 1px solid #354b5e;
+  border-radius: 9px;
+  background: #142331;
+  color: #e7eef4;
+}
+.staff-position-members { grid-column: 1 / -1; max-height: 180px; overflow: auto; display: grid; gap: 4px; }
+.staff-position-members > div { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px; color: #dbe7ef; font-size: 12px; border-bottom: 1px solid #354b5e; }
+.staff-position-members button { color: #b9cfdf; background: transparent; border: 0; cursor: pointer; text-decoration: underline; }
+.staff-board-request form { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
+.staff-board-request label,.staff-terms-dialog label { display: grid; gap: 5px; color: #c8d7e2; font-size: 13px; }
+.staff-board-request input,.staff-board-request select,.staff-terms-dialog input,.staff-terms-dialog select { min-height: 36px; padding: 7px; color: #e7eef4; background: #142331; border: 1px solid #405a70; border-radius: 6px; }
+.staff-board-record { display: grid; gap: 3px; padding: 10px; margin-top: 8px; color: #d9e5ed; background: #192c3b; border-radius: 7px; }
+.staff-board-assessment { display: grid; gap: 8px; margin-top: 16px; padding: 12px; border: 1px solid #40576a; border-radius: 8px; color: #e0eaf1; }
+.staff-board-assessment > div { display: flex; align-items: start; gap: 10px; }
+.staff-board-assessment > div > span:last-child { display: grid; gap: 2px; }
+.staff-board-assessment small { color: #b9cbd8; }
+.staff-board-assessment .assessment-pass,.staff-board-assessment .assessment-fail { min-width: 64px; padding: 3px 5px; border-radius: 5px; text-align: center; font-size: 11px; font-weight: 600; }
+.staff-board-assessment .assessment-pass { color: #a6ebce; background: #173c32; }
+.staff-board-assessment .assessment-fail { color: #ffd0a5; background: #493324; }
+.staff-board-notice { color: #dbe9f2; }
+.staff-terms-overlay { position: fixed; inset: 0; display: grid; place-items: center; background: #07111cbb; z-index: 1000; padding: 12px; }
+.staff-terms-dialog { width: min(100%, 430px); padding: 20px; display: grid; gap: 12px; color: #e7eef4; background: #142331; }
+.staff-position-info { display: grid; gap: 3px; min-width: 0; }
+.staff-position-info strong { font-size: 15px; color: #f0f4f7; }
+.staff-position-info span { font-size: 13px; color: #d2dce5; }
+.staff-position-info small { font-size: 12px; color: #aebfcd; line-height: 1.4; }
+.staff-position-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 7px; }
+.staff-position-actions .button { min-height: 34px; font-size: 12px; }
+.staff-position-search { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px; color: #d7e3ed; font-size: 13px; }
+@media (max-width: 600px) {
+  .staff-position-card { padding: 10px; }
+  .staff-position-actions .button { flex: 1; }
+}

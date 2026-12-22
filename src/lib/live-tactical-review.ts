@@ -8,6 +8,23 @@ export type LiveTacticalReview = {
   changes: LiveMatchTacticalChanges;
 };
 
+/** Combine independently suggested changes without restoring another phase's old instruction. */
+export function mergeLiveTacticalAdvice(
+  previous: LiveMatchTacticalChanges | null, incoming: LiveMatchTacticalChanges, baseline: TacticalPhasePlan,
+): LiveMatchTacticalChanges {
+  const merged = { ...previous, ...incoming };
+  if (incoming.tacticalPhasePlan && previous?.tacticalPhasePlan) {
+    const plan = { ...previous.tacticalPhasePlan };
+    for (const phase of ["onBall", "transition", "offBall"] as const) {
+      if (incoming.tacticalPhasePlan[phase] !== baseline[phase]) {
+        Object.assign(plan, { [phase]: incoming.tacticalPhasePlan[phase] });
+      }
+    }
+    merged.tacticalPhasePlan = plan;
+  }
+  return merged;
+}
+
 /** Suggestions are deliberately small, evidence-gated and never applied automatically. */
 export function getLiveTacticalReviews(input: {
   events: readonly MatchEvent[]; clubId: string; opponentId: string; isHome: boolean;
@@ -35,6 +52,19 @@ export function getLiveTacticalReviews(input: {
     && goalDifference < 0 && ours.shots < 2 && plan.transition !== "Release quickly") {
     suggestions.push({ title: "Release the ball earlier", evidence: `Your side has ${ours.shots} shots in the last 15 minutes and trails by ${Math.abs(goalDifference)}.`,
       caution: "Earlier releases can increase turnovers.", changes: { tacticalPhasePlan: { ...plan, transition: "Release quickly" } } });
+  }
+  if (minute >= 55 && goalDifference > 0 && theirs.shots === 0 && ours.classifiedPasses >= 6 && plan.transition !== "Secure possession") {
+    suggestions.push({ title: "Manage the lead", evidence: `Your side leads by ${goalDifference} and has allowed no shots in the last 15 minutes.`,
+      caution: "Securing possession can reduce the threat of a quick break.", changes: { tacticalPhasePlan: { ...plan, transition: "Secure possession" } } });
+  }
+  if (ours.classifiedPasses >= 8 && ours.passAccuracy !== null && ours.passAccuracy >= 75 && ours.shots === 0
+    && plan.onBall !== "Overload the flanks") {
+    suggestions.push({ title: "Find a route into the box", evidence: `${ours.classifiedPasses} classified passes at ${ours.passAccuracy}% accuracy have produced no shots in the last 15 minutes.`,
+      caution: "Wider attacking support can leave space through the middle on turnovers.", changes: { tacticalPhasePlan: { ...plan, onBall: "Overload the flanks" } } });
+  }
+  if (theirs.classifiedPasses >= 8 && theirs.passAccuracy !== null && theirs.passAccuracy >= 85 && pressing < 65 && line >= 40) {
+    suggestions.push({ title: "Close down their build-up", evidence: `The opposition has completed ${theirs.passAccuracy}% of ${theirs.classifiedPasses} classified passes in the last 15 minutes.`,
+      caution: "A stronger press costs energy and can open space behind the line.", changes: { pressingIntensity: Math.min(75, pressing + 15), tacticalPhasePlan: { ...plan, offBall: "High press" } } });
   }
   return suggestions;
 }

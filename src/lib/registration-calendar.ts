@@ -22,13 +22,20 @@ const published: Record<string, Record<number, [string, string][]>> = {
   Brazil: { 2026: [["01-05", "03-03"], ["07-06", "09-11"]] },
 };
 
+// KNVB international men's registration dates and the Belgian Pro League's
+// split summer window. Closing dates are inclusive through 23:59 local time.
+const specialPeriods: Record<string, Record<number, [string, string][]>> = {
+  Netherlands: { 2026: [["06-22", "09-02"]], 2027: [["01-04", "02-02"]] },
+  Belgium: { 2026: [["07-07", "08-31"], ["09-08", "10-05"]] },
+};
+
 // Published local deadline times, expressed as the first closed minute.
 // Sources: Premier League and EFL 2026/27 window announcements, LaLiga transfer
 // page, FIGC amended registration notice 24, LFP announcement and DFL regulations.
 // Unannounced periods use the provisional game calendar.
 const closingMinutes: Record<string, number> = {
   England: 23 * 60, France: 20 * 60, Spain: 24 * 60, Italy: 20 * 60,
-  Germany: 20 * 60, Portugal: 24 * 60, Turkey: 24 * 60,
+  Germany: 20 * 60, Portugal: 24 * 60, Turkey: 24 * 60, Netherlands: 24 * 60, Belgium: 24 * 60,
   Mexico: 19 * 60, "Saudi Arabia": 24 * 60, Japan: 24 * 60,
 };
 
@@ -45,6 +52,16 @@ function weekdayClose(date: string) {
 }
 
 export function registrationPeriods(country: string, year: number): RegistrationPeriod[] {
+  const specialCountry = Object.keys(specialPeriods).find(key => key.toLowerCase() === country.toLowerCase());
+  const special = specialCountry ? specialPeriods[specialCountry][year] : undefined;
+  if (special) {
+    const known = special.map(([opens, closes]): RegistrationPeriod => ({ opens: `${year}-${opens}`, closes: `${year}-${closes}`,
+      window: opens < "05-01" ? "Winter" : "Summer", confirmed: true }));
+    // Supply the other season's provisional window when it has not been published.
+    if (!known.some(period => period.window === "Winter")) known.unshift({ opens: `${year}-01-01`, closes: weekdayClose(`${year}-01-31`), window: "Winter", confirmed: false });
+    if (!known.some(period => period.window === "Summer")) known.push({ opens: `${year}-06-15`, closes: weekdayClose(`${year}-08-31`), window: "Summer", confirmed: false });
+    return known;
+  }
   const canonical = Object.keys(published).find(key => key.toLowerCase() === country.toLowerCase());
   // FIGC's amended 2026/27 dates open the winter window on 28 December.
   if (canonical === "Italy" && (year === 2026 || year === 2027)) {

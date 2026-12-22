@@ -42,6 +42,8 @@ import "./broadcast-workspace.css";
 import "./readability-finish.css";
 import "./evidence-desk.css";
 import "./tactics-responsive-review.css";
+import "./staff-positions.css";
+import "./workspace-readability.css";
 
 export const metadata: Metadata = {
   title: "The Club · Football Management",

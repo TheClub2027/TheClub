@@ -1,13 +1,16 @@
 "use client";
 import { useMemo, useState } from "react";
-import { getManagerJobVacancies, applyForManagerJob, getWorldwideManagerPressure, getManagerJobFit, selectJobApplication } from "@/lib/game";
+import { getManagerJobVacancies, applyForManagerJob, getWorldwideManagerPressure, getManagerJobFit, getChairmanAssessment, selectJobApplication, advanceToNextCalendarEvent, respondToManagerApproach } from "@/lib/game";
 import type { Career } from "@/lib/game";
+import { managerAdvert } from "@/lib/manager-recruitment";
+import { getCalendarDate } from "@/lib/game";
 
 export default function WorldwideJobs({ career, setCareer, onClub, onLeague }: { career: Career; setCareer: (career: Career) => void; onClub: (id:string) => void; onLeague: (id:string) => void }) {
   const [country, setCountry] = useState("");
   const [league, setLeague] = useState("");
   const [tab, setTab] = useState<"vacancies" | "pressure" | "applications">("vacancies");
   const [limit, setLimit] = useState(30);
+  const [worldNotice, setWorldNotice] = useState("");
   const openings = useMemo(() => getManagerJobVacancies(career, true), [career]);
   const pressure = useMemo(() => getWorldwideManagerPressure(career), [career]);
   const pressureById = useMemo(() => new Map(pressure.map(c => [c.id,c])), [pressure]);
@@ -19,6 +22,8 @@ export default function WorldwideJobs({ career, setCareer, onClub, onLeague }: {
   const rows = (tab === "pressure" ? pressure : openings).filter(matches);
   return <section className="world-jobs panel">
     <header><div><p className="eyebrow">MANAGER MARKET</p><h2>Worldwide Jobs</h2><p>Explore vacancies, monitor managers and track your applications.</p></div></header>
+    {(career.managerApproaches ?? []).filter(a => a.status === "Pending").map(a => <article className="jobs-note" key={a.id}><strong>Confidential Approach · {pressureById.get(a.clubId)?.name ?? a.clubId}</strong><p>The board would like to interview you. Respond by {a.expires}.</p><button className="button button-secondary" onClick={() => { const next = respondToManagerApproach(career, a.id, true); setCareer(next); setTab("applications"); }}>Accept Interview</button> <button className="button button-secondary" onClick={() => setCareer(respondToManagerApproach(career, a.id, false))}>Decline</button></article>)}
+    {career.unemployed && <div className="jobs-note"><button type="button" className="button button-secondary" onClick={() => { const result = advanceToNextCalendarEvent(career); setCareer(result.career); setWorldNotice(result.message); }}>Advance to Next World Event</button> <span>{worldNotice}</span></div>}
     <nav className="planning-tabs" aria-label="Job market">
       {(["vacancies","pressure","applications"] as const).map(t => <button key={t} className={tab === t ? "active" : ""} onClick={() => {setTab(t); setLimit(30);}}>{t === "vacancies" ? "Vacancies" : t === "pressure" ? "Manager Pressure" : "My Applications"}</button>)}
     </nav>
@@ -31,13 +36,15 @@ export default function WorldwideJobs({ career, setCareer, onClub, onLeague }: {
         const detail = pressureById.get(c.id);
         const opening = openingsById.get(c.id);
         const fit = opening && tab === "vacancies" ? getManagerJobFit(career, opening) : null;
+        const chairman = opening && tab === "vacancies" ? getChairmanAssessment(career, opening) : null;
+        const advert = opening && tab === "vacancies" ? managerAdvert({ ...career.clubs.find(x => x.id === c.id), ...opening }, getCalendarDate(career)) : null;
         const applied = applications.findLast(a => a.clubId === c.id && a.season === career.season && career.round - a.round < 5);
         return <article key={c.id} className="job-market-row">
           <div><button type="button" className="text-button" onClick={()=>onClub(c.id)}>{c.name}</button><small>{c.country} · <button type="button" className="text-button" onClick={()=>onLeague(c.leagueId)}>{c.leagueName}</button></small><small>Ambition · {career.clubs.find(x=>x.id===c.id)?.ambition ?? (opening?.ambition ?? "See club profile")}</small></div>
-          {tab === "vacancies" ? <div><small>Role status</small><strong>Vacant</strong><small>First-Team Manager</small></div> :
+          {tab === "vacancies" ? <div><small>Role status</small><strong>Vacant</strong><small>First-Team Manager</small>{advert && <details><summary>Job Advert</summary><p>Apply by {advert.deadline}</p><p>£{advert.salary[0].toLocaleString()}–£{advert.salary[1].toLocaleString()} / week</p><p>{advert.essential}. Desirable · {advert.desirable}</p><p>Priorities · {advert.philosophy.join(", ")}</p><p>Transfer budget · {advert.budget === null ? "Undisclosed" : `£${advert.budget.toLocaleString()}`}</p></details>}</div> :
             <div><small>Current manager</small><span>{detail?.managerName ?? "Position vacant"}</span></div>}
           <div><small>{tab === "vacancies" ? "Starting pressure" : "Manager pressure"}</small><strong>{detail?.pressure ?? 0}/100 · {detail?.level}</strong><div className="pressure-meter"><i style={{width:(detail?.pressure ?? 0) + "%"}}/></div><details><summary>Pressure explained</summary><p>{detail?.explanation}</p></details></div>
-          {tab === "vacancies" && fit ? <div><small>Application fit</small><strong>{fit.band}</strong><details><summary>Why this rating?</summary>{fit.reasons.map(r => <p key={r}>{r}</p>)}</details></div>
+          {tab === "vacancies" && fit ? <div><small>Application fit</small><strong>{fit.band}</strong><details><summary>Why this rating?</summary>{fit.reasons.map(r => <p key={r}>{r}</p>)}{chairman?.evidence.map(e => <p key={e.label}>{e.label} · {Math.round(e.value)}/100 · priority {e.weight}</p>)}{chairman && <><p>Recorded transfer income · £{chairman.financial.income.toLocaleString()}</p><p>Recorded transfer spending · £{chairman.financial.spending.toLocaleString()}</p><p>Season targets met · {chairman.seasonsMeetingTarget} / {chairman.trackedSeasonCount}</p>{chairman.financial.uncertain > 0 && <p>{chairman.financial.uncertain} legacy transfers could not be assigned to a specific spell.</p>}{chairman.homecoming && <p>{chairman.homecoming.description}.</p>}</>}{chairman?.experienceGate && <p>Comparable-level experience is required.</p>}{chairman?.licenceGate && <p>Senior coaching qualification required.</p>}</details></div>
             : <div><small>{detail?.estimated ? "Estimated assessment" : "Assessment"}</small><span>{detail?.explanation}</span></div>}
           {tab === "vacancies" && <button className="button button-secondary" disabled={Boolean(applied)} onClick={() => setCareer(applyForManagerJob(career,c.id))}>{applied ? "Applied" : "Apply for job"}</button>}
         </article>;

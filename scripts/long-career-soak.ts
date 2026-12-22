@@ -132,13 +132,14 @@ for (let iteration = career.season - 1; iteration < requestedSeasons; iteration 
   const seasonStart = Date.now();
   const activeLeagueIds = [...new Set(career.fixtures.filter((fixture) => fixture.competition !== "national-cup").map((fixture) => fixture.leagueId).filter((leagueId): leagueId is string => Boolean(leagueId)))];
   let eventCount = resumedEvents;
+  const resumedEventCount = resumedEvents;
   resumedEvents = 0;
 
   while (!isSeasonComplete(career)) {
     eventCount += 1;
     // International windows and additional cup rounds can share match dates.
     // Allow their separate calendar events while retaining a runaway guard.
-    assert.ok(eventCount <= 300, `season ${finishedSeason} did not make progress through the calendar`);
+    assert.ok(eventCount - resumedEventCount <= 300, `season ${finishedSeason} exceeded 300 calendar events since resuming`);
     career = resolveSoakInboxDecisions(career);
     assert.equal(getRequiredManagerInboxActions(career).length, 0, `season ${finishedSeason} resolves every currently visible required inbox decision before advancing`);
     const seed = 8_440_000 + finishedSeason * 10_000 + eventCount;
@@ -153,6 +154,10 @@ for (let iteration = career.season - 1; iteration < requestedSeasons; iteration 
       : advanceToNextCalendarEvent(career, seed);
     assert.notEqual(advance.event, "unavailable", `season ${finishedSeason} stopped at ${advance.message}`);
     assert.notEqual(advance.career, career, `season ${finishedSeason} calendar event made no progress`);
+    if (advance.event === "matchday" && advance.career.round === career.round) {
+      const fixtureCount = (c: Career) => [...c.fixtures, ...(c.domesticCupFixtures ?? []), ...(c.continentalFixtures ?? [])].filter(f => f.played).length;
+      assert.ok(fixtureCount(advance.career) > fixtureCount(career), `season ${finishedSeason} matchday did not settle a fixture: ${advance.message}`);
+    }
     career = advance.career;
     eventsThisRun += 1;
     if (eventLimit && eventsThisRun >= eventLimit) {

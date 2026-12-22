@@ -78,7 +78,7 @@ export function rankBriefCandidates(career: Career, brief: AnalyticsBrief) {
   return career.players.flatMap(p => {
     if (p.retired || p.clubId === career.clubId || p.position !== brief.position) return [];
     const report = reports.get(p.id);
-    if (!report || report.currentAbility < brief.minimumAbility || report.potential < brief.minimumPotential || report.marketValue > brief.maxValue) return [];
+    if (!report || report.currentAbility < brief.minimumAbility || report.marketValue > brief.maxValue) return [];
     return [{ player: p, ability: report.currentAbility, potential: report.potential, value: report.marketValue }];
-  }).sort((a, b) => b.ability - a.ability || b.potential - a.potential || a.value - b.value).slice(0, 25);
+  }).sort((a, b) => b.ability - a.ability || a.value - b.value).slice(0, 25);
 }

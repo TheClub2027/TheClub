@@ -23,7 +23,7 @@ These features are a playable prototype, not a claim that every system in the ma
 
 ## Supabase cloud saves
 
-Without Supabase credentials, careers stay in this browser. For account-backed saves, set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local` and apply `supabase/migrations/20261121172753_create_career_saves.sql` to the project. The migration enables row-level security for career ownership. Never put a Supabase secret key in browser code.
+Without Supabase credentials, careers stay in this browser. For account-backed saves, set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local` and apply the SQL migrations in `supabase/migrations` in filename order before deploying. The career summary migration backfills existing saves and keeps the cloud library lightweight. Row-level security protects career ownership. Never put a Supabase secret key in browser code.
 
 ## Checks
 

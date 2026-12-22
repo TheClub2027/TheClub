@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { MatchEvent, TacticalPhasePlan } from "./game";
-import { getLiveTacticalReviews } from "./live-tactical-review";
+import { getLiveTacticalReviews, mergeLiveTacticalAdvice } from "./live-tactical-review";
 
 const plan: TacticalPhasePlan = { onBall: "Direct play", transition: "Regroup", offBall: "High press" };
 const input = { clubId: "home", opponentId: "away", isHome: true, minute: 75, goalDifference: -1, plan, pressing: 75, line: 65 };
@@ -32,4 +32,13 @@ test("press advice counts only the managed team's recorded contests", () => {
   }));
   assert.equal(getLiveTacticalReviews({ ...input, events }).find(a => a.title === "Reduce the press")?.changes.pressingIntensity, 60);
   assert.ok(!getLiveTacticalReviews({ ...input, events, pressing: 40 }).some(a => a.title === "Reduce the press"));
+});
+
+test("queued advice combines independent phases without reverting prior advice", () => {
+  const passing = { tacticalPhasePlan: { ...plan, onBall: "Patient build-up" as const } };
+  const defending = { defensiveLine: 35, tacticalPhasePlan: { ...plan, offBall: "Low block" as const } };
+  const combined = mergeLiveTacticalAdvice(passing, defending, plan);
+  assert.deepEqual(combined, { defensiveLine: 35, tacticalPhasePlan: { ...plan, onBall: "Patient build-up", offBall: "Low block" } });
+  assert.deepEqual(mergeLiveTacticalAdvice(combined, { pressingIntensity: 60 }, plan), { ...combined, pressingIntensity: 60 });
+  assert.equal(passing.tacticalPhasePlan.offBall, plan.offBall);
 });

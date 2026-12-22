@@ -1,16 +1,16 @@
 "use client";
 
-import { useState } from "react";
-import { Activity, BarChart3, ChevronLeft, Radio, RotateCcw, Settings2, Trophy } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Activity, ChevronLeft, Pause, Play, Radio, RotateCcw, Settings2, Trophy } from "lucide-react";
 
 const panels = ["Match Stats", "Live Scores", "League Table", "Player Ratings", "Tactics", "Analysis", "Commentary"] as const;
 type Panel = typeof panels[number];
 const presets = [
-  { name: "Broadcast Centre", description: "Wide stadium with match stats left, league and scores right.", slots: ["Match Stats", "League Table", "Commentary", "Live Scores"] },
-  { name: "Final Score", description: "A prominent match and a dedicated live results column.", slots: ["Player Ratings", "Live Scores", "Commentary", "League Table"] },
-  { name: "Studio Desk", description: "Balanced side panels with analysis and a results strip.", slots: ["Live Scores", "Analysis", "Player Ratings", "Commentary"] },
-  { name: "Tactical Hub", description: "Team shape and analysis flank the match view.", slots: ["Tactics", "Analysis", "Commentary", "Live Scores"] },
-  { name: "Matchday Wire", description: "An immersive centre with a full-width league and scores desk.", slots: ["Match Stats", "Player Ratings", "Commentary", "League Table"] },
+  { name: "Broadcast Centre", description: "A central stadium view with match statistics, league position and a rolling results strip.", slots: ["Match Stats", "League Table", "Commentary", "Live Scores"] },
+  { name: "Final Score", description: "A large match picture with a dedicated live results column and commentary underneath.", slots: ["Player Ratings", "Live Scores", "Commentary", "League Table"] },
+  { name: "Studio Desk", description: "An analyst-led split screen with expected goals and player ratings beside the match.", slots: ["Analysis", "Player Ratings", "Commentary", "Live Scores"] },
+  { name: "Tactical Hub", description: "Team shape and tactical analysis take priority alongside the stadium.", slots: ["Tactics", "Analysis", "Commentary", "Match Stats"] },
+  { name: "Matchday Wire", description: "An immersive stadium with a full-width commentary and results desk below.", slots: ["Match Stats", "Player Ratings", "Commentary", "Live Scores"] },
 ] as const;
 type Slots = [Panel, Panel, Panel, Panel];
 const slotNames = ["Left Panel", "Right Panel", "Below Match", "Bottom Strip"];
@@ -40,6 +40,14 @@ export default function LayoutStudio() {
   const [selected,setSelected] = useState(0);
   const [slots,setSlots] = useState<Slots>([...presets[0].slots]);
   const [custom,setCustom] = useState(false);
+  const [playing,setPlaying] = useState(false);
+  const [minute,setMinute] = useState(67);
+  useEffect(() => {
+    if (!playing) return;
+    const timer = window.setInterval(() => setMinute(value => Math.min(90, value + 1)), 1500);
+    return () => window.clearInterval(timer);
+  }, [playing]);
+  useEffect(() => { if (minute >= 90) setPlaying(false); }, [minute]);
   function choose(index: number) { setSelected(index); setSlots([...presets[index].slots]); }
   function changeSlot(index: number, value: Panel) {
     const next = [...slots] as Slots;
@@ -53,12 +61,12 @@ export default function LayoutStudio() {
     <div className="studio-presets" role="group" aria-label="Layout examples">{presets.map((p,i)=><button key={p.name} type="button" aria-pressed={selected === i} onClick={()=>choose(i)}><span className={`studio-mini mini-${i}`}><i/><i/><i/><i/></span><b>{i+1}. {p.name}</b></button>)}</div>
     <div className="studio-preview-heading"><div><h2>{presets[selected].name}</h2><p>{presets[selected].description}</p></div><button type="button" onClick={()=>setCustom(!custom)} aria-expanded={custom}><Settings2 size={16}/> Customize Panels</button></div>
     {custom && <div className="studio-custom">{slotNames.map((name,i)=><label key={name}>{name}<select value={slots[i]} onChange={e=>changeSlot(i,e.target.value as Panel)}>{panels.map(p=><option key={p}>{p}</option>)}</select></label>)}<button type="button" onClick={()=>choose(selected)}><RotateCcw size={15}/> Reset</button></div>}
-    <div className={`studio-board studio-layout-${selected}`}>
-      <div className="studio-scoreboard"><span><Trophy size={17}/> Matchday 8</span><strong>Northbridge Vale</strong><b>2 – 1</b><strong>Harbour Athletic</strong><span>67′ · LIVE</span></div>
-      <div className="studio-match"><div className="studio-stadium"><div><b>Northbridge Ground</b><span>Home Ground · 12,400</span></div></div><div className="studio-playbar"><span><i/> Live Commentary</span><span>Second Half · 67′</span></div></div>
+    <div className={`studio-board studio-layout-${selected}`} style={{ "--studio-scene": `url("/scenes/${["match-broadcast-modern-v2.webp", "match-stand-camera-grand-v1.webp", "match-stand-camera-civic-v1.webp", "match-stand-camera-local-v1.webp", "match-broadcast-terrace-v2.webp"][selected]}")` } as React.CSSProperties}>
+      <div className="studio-scoreboard"><span><Trophy size={17}/> Matchday 8</span><strong>Northbridge Vale</strong><b>2 – 1</b><strong>Harbour Athletic</strong><span>{minute}′ · {minute === 90 ? "FT" : "LIVE"}</span></div>
+      <div className="studio-match"><div className="studio-stadium"><div><b>Northbridge Ground</b><span>Home Ground · 12,400</span></div></div><div className="studio-playbar"><button type="button" onClick={() => { if (minute === 90) setMinute(67); setPlaying(value => !value); }}>{playing ? <Pause size={15}/> : <Play size={15}/>} {playing ? "Pause" : minute === 90 ? "Replay Preview" : "Run Preview"}</button><span className="studio-timeline"><i style={{ width: `${minute / 90 * 100}%` }}/></span><span>Second Half · {minute}′</span></div></div>
       {slots.map((p,i)=><div key={i} className={`studio-slot studio-slot-${i}`}><PanelContent panel={p}/></div>)}
     </div>
-    <footer className="studio-foot"><Activity size={15}/> Illustrative match data · Select a layout number to compare designs.</footer>
+    <footer className="studio-foot"><Activity size={15}/> Design previews use example match data. Choose a layout above to compare the screens.</footer>
   </main>;
 }
 

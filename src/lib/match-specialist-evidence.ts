@@ -1,0 +1,66 @@
+import type { MatchEvent } from "./game";
+
+export type SpecialistEvidence = {
+  oneOnOne?: boolean;
+  postShotXg?: number;
+  longPass?: boolean;
+  throughBall?: boolean;
+  cross?: boolean;
+  overlap?: boolean;
+  dribbleWon?: boolean;
+  holdUp?: boolean;
+  recovery?: boolean;
+  sweep?: boolean;
+  error?: boolean;
+  goalError?: boolean;
+  aerial?: { playerId: string; won: boolean }[];
+  block?: { playerId: string };
+  clearance?: boolean;
+  claim?: boolean;
+};
+
+/** Approximate shot placement quality using the recorded goal-mouth location.
+ * This is a model estimate, independent of the eventual save or goal. */
+export function estimatePostShotXg(xg: number, goalY: number) {
+  const placement = Math.min(1, Math.abs(goalY - 50) / 6);
+  return Math.max(.01, Math.min(.95, xg * (.75 + placement * 1.1)));
+}
+
+export function specialistPassEvidence(startX: number, startY: number, endX: number, endY: number, direction: number): SpecialistEvidence {
+  const forward = (endX - startX) * direction;
+  const distance = Math.hypot((endX - startX) * 1.05, (endY - startY) * .64);
+  return {
+    longPass: distance >= 30,
+    cross: (startY <= 15 || startY >= 85) && (direction > 0 ? endX >= 82 : endX <= 18) && endY >= 20 && endY <= 80,
+    throughBall: forward >= 12 && distance >= 16 && endY > 15 && endY < 85,
+  };
+}
+
+export function specialistMovementEvidence(input: {
+  startX: number; startY: number; endX: number; endY: number; direction: number;
+  position: string; contested: boolean; won: boolean; type: "carry" | "pass";
+}): SpecialistEvidence {
+  const { startX, startY, endX, endY, direction, position, contested, won, type } = input;
+  const forward = (endX - startX) * direction;
+  const wide = startY < 20 || startY > 80;
+  return {
+    ...(type === "carry" && contested ? { dribbleWon: !won } : {}),
+    ...(type === "carry" && position === "DEF" && wide && forward >= 10 && Math.abs(endY - startY) < 18 ? { overlap: true } : {}),
+    ...(type === "carry" && position === "FWD" && contested && won === false && forward < 5 ? { holdUp: true } : {}),
+  };
+}
+
+export function specialistTotals(events: readonly MatchEvent[], playerId: string) {
+  const own = events.filter(e => e.playerId === playerId);
+  const passes = own.filter(e => e.type === "pass" && e.passOutcome);
+  const count = (key: keyof SpecialistEvidence) => own.filter(e => Boolean(e.specialist?.[key])).length;
+  const passRatio = (key: "longPass" | "cross" | "throughBall") => {
+    const relevant = passes.filter(e => e.specialist?.[key]);
+    return relevant.length ? relevant.filter(e => e.passOutcome === "completed").length + " / " + relevant.length : null;
+  };
+  const keeperShots = events.filter(e => e.type === "shot" && e.goalkeeperId === playerId && e.shotOutcome !== "blocked");
+  const onTarget = keeperShots.filter(e => ["goal", "saved", "rebound"].includes(e.shotOutcome ?? ""));
+  const contests = events.flatMap(e => (e.specialist?.aerial ?? []).filter(a => a.playerId === playerId));
+  const blocks = events.filter(e => e.specialist?.block?.playerId === playerId).length;
+  return { count, passRatio, keeperShots, onTarget, contests, blocks };
+}

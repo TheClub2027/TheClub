@@ -37,15 +37,7 @@
     ".next-facilities/types/**/*.ts",
     ".next-facilities/dev/types/**/*.ts",
     ".next-ui-polish-2026-12-06/types/**/*.ts",
-    ".next-ui-polish-2026-12-06/dev/types/**/*.ts",
-    ".next-release-review/types/**/*.ts",
-    ".next-release-review/dev/types/**/*.ts",
-    ".next-review-final/types/**/*.ts",
-    ".next-review-final/dev/types/**/*.ts",
-    ".next-review-delivery/types/**/*.ts",
-    ".next-review-delivery/dev/types/**/*.ts",
-    ".next-review-continuation/types/**/*.ts",
-    ".next-review-continuation/dev/types/**/*.ts"
+    ".next-ui-polish-2026-12-06/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

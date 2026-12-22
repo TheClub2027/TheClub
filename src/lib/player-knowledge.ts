@@ -6,7 +6,11 @@ export type KnowledgeProfile = {
 export function isPublicSeniorProfile(player: KnowledgeProfile) {
   const senior = player.age !== undefined && player.age >= 21
     && !["Academy", "Youth team", "Under 18", "Under 21"].includes(player.group ?? player.squadLevel ?? "");
-  return Boolean(player.publicProfile || (senior && ((player.overall ?? 0) >= 85 || ((player.clubReputation ?? 0) >= 78 && (player.overall ?? 0) >= 75))));
+  const clubReputation = player.clubReputation;
+  return Boolean(player.publicProfile || (senior && (
+    ((player.overall ?? 0) >= 85 && (clubReputation === undefined || clubReputation >= 65))
+    || ((clubReputation ?? 0) >= 78 && (player.overall ?? 0) >= 75)
+  )));
 }
 
 /** Public senior performances make established players widely known. */

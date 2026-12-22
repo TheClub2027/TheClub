@@ -99,7 +99,7 @@ export function getPlayerContributions(events: readonly MatchEvent[], clubId: st
 
 export function getShotBreakdown(events: readonly MatchEvent[], clubId: string) {
   const shots = events.filter(event => event.clubId === clubId && event.type === "shot");
-  const outcomes = { goal: 0, saved: 0, rebound: 0, deflected: 0, missed: 0, unknown: 0, penalties: 0 };
+  const outcomes = { goal: 0, saved: 0, rebound: 0, deflected: 0, missed: 0, blocked: 0, unknown: 0, penalties: 0 };
   for (const shot of shots) {
     outcomes[shot.shotOutcome ?? "unknown"]++;
     if (shot.isPenalty) outcomes.penalties++;
