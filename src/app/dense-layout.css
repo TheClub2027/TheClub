@@ -1,0 +1,567 @@
+/* The header owns the calendar. Keeping it in normal flow prevents it covering titles. */
+html body .app-shell.compact-theme .main-shell > .topbar {
+  position: relative !important; inset: auto !important; display: flex !important;
+  align-items: center; gap: 7px !important; padding: 3px 8px !important;
+  height: auto !important; min-height: 38px !important; flex: 0 0 auto !important;
+  background: #101e2a; border-bottom: 1px solid #354b5e;
+}
+html body .app-shell.compact-theme .topbar-left { flex: 0 0 auto; gap: 0 !important; }
+html body .app-shell.compact-theme .topbar-right { flex: 0 0 auto; gap: 5px !important; }
+html body .app-shell.compact-theme .topbar .calendar-ribbon {
+  position: static !important; inset: auto !important; z-index: auto !important;
+  display: flex !important; flex: 1 1 0; min-width: 0; width: auto !important;
+  align-items: center !important; gap: 5px !important; padding: 0 !important;
+  height: auto !important; min-height: 0 !important; background: transparent !important;
+  border: 0 !important; backdrop-filter: none !important;
+}
+html body .app-shell.compact-theme .topbar .calendar-ribbon-days {
+  display: grid !important; grid-template-columns: repeat(7,minmax(0,1fr)) !important;
+  grid-auto-flow: row !important; gap: 3px !important; min-width: 0; flex: 1 1 0;
+}
+html body .app-shell.compact-theme .topbar .calendar-ribbon-day {
+  display: grid !important; grid-template-columns: minmax(0,1fr) auto !important;
+  align-items: center; gap: 0 3px !important; height: 29px !important;
+  min-height: 0 !important; padding: 2px 4px !important; min-width: 0 !important;
+}
+html body .app-shell.compact-theme .topbar .calendar-ribbon-day > small { font-size: 8px !important; }
+html body .app-shell.compact-theme .topbar .calendar-ribbon-day > strong { font-size: 14px !important; }
+html body .app-shell.compact-theme .topbar .calendar-ribbon-day > span { display: none !important; }
+html body .app-shell.compact-theme .topbar .calendar-ribbon-meta {
+  display: flex !important; align-items: center; gap: 5px !important; padding: 0 !important;
+  min-width: 0 !important; border: 0 !important;
+}
+html body .app-shell.compact-theme .topbar .calendar-ribbon-meta > :is(span,strong) { display: none !important; }
+html body .app-shell.compact-theme .topbar .calendar-ribbon-meta > button {
+  min-height: 27px; font-size: 10px; white-space: nowrap; padding: 3px 5px !important;
+}
+html body .app-shell.compact-theme .topbar-right :is(.button,.advance-button) {
+  min-height: 28px !important; height: auto !important; padding: 3px 7px !important; font-size: 11px !important;
+}
+@media (min-width: 1300px) {
+  html body .app-shell.compact-theme .topbar .calendar-ribbon-meta > strong {
+    display: block !important; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+}
+@media (min-width: 901px) and (max-width: 1150px) {
+  html body .app-shell.compact-theme .topbar .save-indicator > span:not(.save-dot) { display: none; }
+  html body .app-shell.compact-theme .topbar .calendar-ribbon-meta > button { font-size: 0; gap: 0; }
+}
+html body .app-shell.compact-theme .content-area:not(.content-area-stadium) {
+  padding: 4px 7px 8px !important; gap: 4px !important; max-width: none !important;
+}
+html body .app-shell.compact-theme .content-area :is(.section-heading,.newsroom-heading,.facilities-heading) {
+  margin: 0 0 3px !important; padding: 0 0 3px !important; min-height: 0 !important;
+}
+/* News desk */
+html body .app-shell.compact-theme .newsroom-page { gap: 4px !important; min-width: 0; }
+html body .app-shell.compact-theme .newsroom-page .newsroom-top-grid {
+  grid-template-columns: minmax(0,1.7fr) minmax(0,1fr) !important; gap: 5px !important;
+}
+html body .app-shell.compact-theme .newsroom-page .news-lead {
+  display: grid !important; grid-template-columns: 74px minmax(0,1fr) !important;
+  min-height: 0 !important; border-radius: 6px; align-items: stretch;
+}
+html body .app-shell.compact-theme .newsroom-page .news-lead-art {
+  min-height: 0 !important; width: auto !important; overflow: hidden; position: relative;
+}
+html body .app-shell.compact-theme .newsroom-page .news-art-word { font-size: 16px !important; }
+html body .app-shell.compact-theme .newsroom-page .news-lead-copy {
+  min-width: 0; padding: 5px 8px !important; display: block !important;
+}
+html body .app-shell.compact-theme .newsroom-page .news-lead-copy h2 {
+  font-size: 16px !important; line-height: 1.2 !important; margin: 2px 0 !important;
+}
+html body .app-shell.compact-theme .newsroom-page .news-lead-copy > p {
+  font-size: 12px !important; line-height: 1.3 !important; margin: 2px 0 !important;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+html body .app-shell.compact-theme .newsroom-page .news-lead-footer {
+  display: flex; align-items: center; justify-content: space-between; gap: 4px; margin: 2px 0 0 !important;
+}
+html body .app-shell.compact-theme .newsroom-page :is(.news-lead-footer,.news-lead-copy) .button {
+  min-height: 22px !important; padding: 2px 6px !important; font-size: 11px !important;
+}
+html body .app-shell.compact-theme .newsroom-page .news-breaking-card {
+  padding: 5px 7px !important; gap: 3px !important; min-height: 0 !important;
+  max-height: 150px; overflow: auto; align-content: start; border-radius: 6px;
+}
+html body .app-shell.compact-theme .newsroom-page .news-breaking-item {
+  padding: 3px 5px !important; margin: 0 !important; min-height: 0 !important; border-radius: 4px;
+}
+html body .app-shell.compact-theme .newsroom-page .news-breaking-item h3 { font-size: 13px !important; margin: 1px 0 !important; }
+html body .app-shell.compact-theme .newsroom-page .news-breaking-item p {
+  font-size: 11px !important; margin: 1px 0 !important; line-height: 1.25 !important;
+}
+html body .app-shell.compact-theme .newsroom-page .newsroom-lower-grid {
+  display: block !important; min-width: 0; min-height: 0;
+}
+html body .app-shell.compact-theme .newsroom-page .news-feed-panel { padding: 5px !important; min-width: 0; }
+html body .app-shell.compact-theme .newsroom-page .news-story-list {
+  display: grid !important; grid-template-columns: repeat(3,minmax(0,1fr)) !important;
+  gap: 4px !important; align-items: start; max-height: max(250px, 49dvh);
+  overflow: auto; padding: 2px !important; scrollbar-width: thin;
+}
+html body .app-shell.compact-theme .newsroom-page .news-story-row {
+  display: grid !important; grid-template-columns: 26px minmax(0,1fr) !important;
+  grid-template-areas: "mark content" ". action" !important; gap: 2px 5px !important;
+  padding: 4px 5px !important; margin: 0 !important; min-height: 0 !important;
+  border: 1px solid #30465a; border-radius: 5px;
+}
+html body .app-shell.compact-theme .newsroom-page .news-story-row .news-story-portrait {
+  width: 25px !important; height: 30px !important; max-width: 25px; overflow: hidden;
+}
+html body .app-shell.compact-theme .newsroom-page .news-story-row h3 { font-size: 13px !important; line-height: 1.2 !important; margin: 1px 0 !important; }
+html body .app-shell.compact-theme .newsroom-page .news-story-row p { font-size: 11px !important; line-height: 1.25 !important; margin: 1px 0 !important; }
+html body .app-shell.compact-theme .newsroom-page .news-story-row:not(:has(.news-story-action[aria-pressed="true"])) .news-story-content > p {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+html body .app-shell.compact-theme .newsroom-page .news-story-action { font-size: 10px !important; padding: 2px 4px !important; min-height: 20px !important; }
+/* Recruitment: keep the directory immediately below its controls. */
+html body .app-shell.compact-theme .world-market-panel {
+  display: flex !important; flex-direction: column; gap: 3px !important; min-height: 0 !important; padding: 5px !important;
+}
+html body .app-shell.compact-theme .world-market-panel > :is(.database-filters,.transfer-list-shortcuts) {
+  display: flex !important; flex-wrap: wrap; gap: 3px !important; margin: 0 !important;
+}
+html body .app-shell.compact-theme .world-market-panel > :is(.database-filters,.transfer-list-shortcuts) button {
+  min-height: 22px !important; padding: 2px 6px !important; font-size: 11px !important;
+}
+html body .app-shell.compact-theme .world-market-panel > :is(.transfer-main-filters,.transfer-saved-searches,details.transfer-column-settings) {
+  border: 1px solid #344b5e; border-radius: 4px; padding: 0 5px !important; margin: 0 !important;
+}
+html body .app-shell.compact-theme .world-market-panel > details > summary,
+html body .app-shell.compact-theme .world-market-panel .transfer-performance-filters > summary {
+  cursor: pointer; padding: 3px 1px !important; font-size: 12px !important; line-height: 1.3;
+}
+html body .app-shell.compact-theme .world-market-panel > .transfer-main-filters[open] {
+  max-height: min(48dvh, 420px); overflow: auto; padding-bottom: 5px !important;
+}
+html body .app-shell.compact-theme .world-market-panel .transfer-column-filters,
+html body .app-shell.compact-theme .world-market-panel .player-directory-filters,
+html body .app-shell.compact-theme .world-market-panel .transfer-performance-filters .transfer-column-setting {
+  display: grid !important; grid-template-columns: repeat(4,minmax(0,1fr)) !important; gap: 4px !important;
+}
+html body .app-shell.compact-theme .world-market-panel :is(.transfer-column-filters,.player-directory-filters) label {
+  min-width: 0; font-size: 11px !important; gap: 2px !important;
+}
+html body .app-shell.compact-theme .world-market-panel :is(.transfer-column-filters,.player-directory-filters) :is(input,select) {
+  min-width: 0; width: 100%; min-height: 25px !important; height: 25px !important; padding: 2px 4px !important;
+}
+html body .app-shell.compact-theme .world-market-panel .transfer-table-scroll {
+  display: block !important; overflow: auto !important; max-height: max(240px, 55dvh) !important;
+  min-height: 180px; scrollbar-width: thin; overscroll-behavior: contain;
+}
+html body .app-shell.compact-theme .world-market-panel .transfer-table thead th {
+  position: sticky !important; top: 0; z-index: 2; background: #172b3a;
+}
+html body .app-shell.compact-theme .world-market-panel .transfer-table-scroll-note { margin: 0 !important; font-size: 10px !important; }
+/* Stadium controls and preview */
+html body .app-shell.compact-theme .content-area-stadium {
+  display: block !important; overflow: auto !important; padding: 5px 7px !important; min-height: 0;
+}
+html body .app-shell.compact-theme .content-area-stadium .ground-start-banner {
+  display: flex !important; align-items: center; gap: 5px !important; padding: 3px 6px !important; margin: 2px 0 !important;
+}
+html body .app-shell.compact-theme .content-area-stadium .ground-start-banner > div { flex: 1; min-width: 0; }
+html body .app-shell.compact-theme .content-area-stadium .ground-start-banner :is(strong,small) { font-size: 11px !important; }
+html body .app-shell.compact-theme .content-area-stadium .stadium-layout.stadium-layout-rich:not(.new-ground-layout) {
+  display: grid !important; grid-template-columns: minmax(0,1.8fr) minmax(250px,.9fr) !important;
+  gap: 5px !important; align-items: start !important; width: 100%;
+}
+html body .app-shell.compact-theme .content-area-stadium .stadium-preview-panel,
+html body .app-shell.compact-theme .content-area-stadium .architect-controls {
+  position: static !important; width: 100% !important; min-width: 0 !important; margin: 0 !important;
+}
+html body .app-shell.compact-theme .content-area-stadium .stadium-preview-header { padding: 4px 6px !important; }
+html body .app-shell.compact-theme .content-area-stadium .stadium-preview-header h2 { font-size: 16px !important; margin: 0 !important; }
+html body .app-shell.compact-theme .content-area-stadium .rich-stadium-canvas {
+  height: clamp(230px, 43dvh, 480px) !important; min-height: 0 !important; padding: 0 !important;
+}
+html body .app-shell.compact-theme .content-area-stadium .stadium-stand-quick-select {
+  display: grid !important; grid-template-columns: repeat(4,minmax(0,1fr)) !important; gap: 3px !important; padding: 3px !important;
+}
+html body .app-shell.compact-theme .content-area-stadium .stadium-stand-quick-select button {
+  padding: 3px 5px !important; min-height: 0 !important; min-width: 0; border-radius: 4px;
+}
+html body .app-shell.compact-theme .content-area-stadium .stadium-stand-quick-select button :is(strong,small) {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px !important;
+}
+html body .app-shell.compact-theme .content-area-stadium .architect-controls {
+  max-height: max(300px, 72dvh); overflow: auto !important; padding: 4px !important; scrollbar-width: thin;
+}
+html body .app-shell.compact-theme .content-area-stadium .facility-upgrade-toolbar {
+  display: grid !important; grid-template-columns: repeat(3,minmax(0,1fr)) !important; gap: 3px !important; padding: 3px !important;
+}
+html body .app-shell.compact-theme .content-area-stadium .facility-upgrade-toolbar > span { grid-column: 1 / -1; font-size: 9px; }
+html body .app-shell.compact-theme .content-area-stadium .facility-upgrade-toolbar button {
+  min-height: 28px !important; padding: 2px !important; font-size: 10px !important;
+}
+html body .app-shell.compact-theme .content-area-stadium :is(.control-card-head,.stand-library-actions,.ground-stand-card,.stand-design-card) {
+  padding: 4px !important; margin: 0 !important; gap: 3px !important;
+}
+/* Dense staff, training, board and XI surfaces */
+html body .app-shell.compact-theme .staff-position-grid {
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr)) !important; gap: 4px !important;
+}
+html body .app-shell.compact-theme .staff-position-card {
+  grid-template-columns: 26px minmax(0,1fr) !important; padding: 5px !important; gap: 3px !important; border-radius: 5px;
+}
+html body .app-shell.compact-theme .staff-position-info { gap: 1px !important; }
+html body .app-shell.compact-theme .staff-position-info :is(strong,span,small) { font-size: 11px !important; line-height: 1.2 !important; }
+html body .app-shell.compact-theme .staff-position-members { gap: 1px !important; max-height: 90px; }
+html body .app-shell.compact-theme .staff-position-members > div { padding: 2px !important; font-size: 11px !important; }
+html body .app-shell.compact-theme .staff-position-actions { gap: 3px !important; }
+html body .app-shell.compact-theme .staff-position-actions .button { min-height: 23px !important; padding: 2px 5px !important; font-size: 10px !important; }
+html body .app-shell.compact-theme .staff-board-assessment {
+  grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px !important; padding: 5px !important; margin-top: 4px !important;
+}
+html body .app-shell.compact-theme .staff-board-assessment > :first-child { grid-column: 1 / -1; }
+html body .app-shell.compact-theme .training-programme-grid { gap: 4px !important; }
+html body .app-shell.compact-theme .training-panel-heading { margin: 0 0 3px !important; gap: 4px !important; align-items: center; }
+html body .app-shell.compact-theme .training-panel-heading p:not(.eyebrow) { font-size: 11px !important; line-height: 1.25 !important; }
+html body .app-shell.compact-theme .training-culture-options { gap: 4px !important; }
+html body .app-shell.compact-theme .training-culture-option {
+  min-height: 0 !important; padding: 4px 6px !important; gap: 1px !important; border-radius: 5px;
+}
+html body .app-shell.compact-theme .training-culture-option :is(strong,span,small) { font-size: 11px !important; line-height: 1.25 !important; }
+html body .app-shell.compact-theme .training-snapshot-grid { grid-template-columns: repeat(4,minmax(0,1fr)) !important; gap: 4px !important; }
+html body .app-shell.compact-theme :is(.training-snapshot,.training-focus-summary > div,.training-effect-card > div) {
+  padding: 4px 6px !important; gap: 2px !important; border-radius: 4px;
+}
+html body .app-shell.compact-theme .training-snapshot > strong { font-size: 16px !important; }
+html body .app-shell.compact-theme .training-effect-card { padding: 4px !important; gap: 3px !important; }
+html body .app-shell.compact-theme .matchday-selection-head {
+  display: flex !important; align-items: center; justify-content: space-between;
+  min-height: 0 !important; padding: 3px 5px !important; margin: 0 !important; gap: 4px !important;
+}
+html body .app-shell.compact-theme .matchday-selection-head > div:first-child > span { font-size: 11px !important; }
+html body .app-shell.compact-theme .matchday-shape-preview {
+  display: flex !important; align-items: center; gap: 4px !important; padding: 3px !important;
+  min-height: 0 !important; width: auto !important;
+}
+html body .app-shell.compact-theme .matchday-shape-preview svg { width: 23px !important; height: 29px !important; }
+html body .app-shell.compact-theme .starting-xi-slots {
+  display: grid !important; grid-template-columns: repeat(3,minmax(0,1fr)) !important; gap: 4px !important;
+}
+html body .app-shell.compact-theme .starting-xi-slot {
+  display: grid !important; grid-template-columns: 27px minmax(0,1fr) !important;
+  padding: 4px !important; gap: 2px 4px !important; min-height: 0 !important; border-radius: 5px;
+}
+html body .app-shell.compact-theme .starting-xi-slot select {
+  grid-column: 1 / -1 !important; min-height: 25px !important; height: 25px !important; padding: 2px 4px !important; font-size: 11px !important;
+}
+html body .app-shell.compact-theme .starting-xi-slot .starting-role-detail { grid-column: 1 / -1 !important; font-size: 11px !important; }
+html body .app-shell.compact-theme .world-directory-layout { gap: 5px !important; align-items: start; }
+html body .app-shell.compact-theme .world-club-list { max-height: max(250px, 62dvh); overflow: auto !important; scrollbar-width: thin; }
+html body .app-shell.compact-theme .world-club-row { min-height: 0 !important; padding: 3px 5px !important; gap: 4px !important; }
+html body .app-shell.compact-theme .world-club-row .club-crest { width: 22px !important; height: 25px !important; }
+html body .app-shell.compact-theme .world-club-profile :is(.world-club-story,.world-club-detail-card,.world-club-facts) {
+  padding: 5px !important; gap: 4px !important;
+}
+html body .app-shell.compact-theme .club-archive-page :is(.metric-card,.archive-documentary-heading,.club-archive-card) {
+  padding: 5px 7px !important; min-height: 0 !important;
+}
+@media (min-width: 901px) and (max-width: 1200px) {
+  html body .app-shell.compact-theme .newsroom-page .news-story-list { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+  html body .app-shell.compact-theme .starting-xi-slots { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+}
+@media (max-width: 900px) {
+  html body .app-shell.compact-theme .topbar { flex-wrap: wrap; justify-content: space-between; }
+  html body .app-shell.compact-theme .topbar .calendar-ribbon { order: 3; flex: 1 1 100%; }
+  html body .app-shell.compact-theme .topbar .calendar-ribbon-day { height: 25px !important; padding: 1px 3px !important; }
+  html body .app-shell.compact-theme .content-area-stadium .stadium-layout.stadium-layout-rich:not(.new-ground-layout) {
+    grid-template-columns: minmax(0,1fr) !important;
+  }
+  html body .app-shell.compact-theme .content-area-stadium .architect-controls { max-height: none; }
+  html body .app-shell.compact-theme .newsroom-page .news-story-list { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+  html body .app-shell.compact-theme .starting-xi-slots { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+}
+@media (max-width: 600px) {
+  html body .app-shell.compact-theme .topbar .calendar-ribbon-day > small { font-size: 7px !important; }
+  html body .app-shell.compact-theme .topbar .calendar-ribbon-day > strong { font-size: 11px !important; }
+  html body .app-shell.compact-theme .topbar .calendar-ribbon-day { grid-template-columns: 1fr !important; justify-items: center; height: 29px !important; }
+  html body .app-shell.compact-theme .topbar .calendar-ribbon-day > strong { grid-row: auto; grid-column: 1; }
+  html body .app-shell.compact-theme .topbar .calendar-ribbon-meta > button { font-size: 0; gap: 0; }
+  html body .app-shell.compact-theme .topbar .save-indicator { display: none !important; }
+  html body .app-shell.compact-theme .newsroom-page .newsroom-top-grid,
+  html body .app-shell.compact-theme .newsroom-page .news-story-list { grid-template-columns: minmax(0,1fr) !important; }
+  html body .app-shell.compact-theme .world-market-panel :is(.transfer-column-filters,.player-directory-filters,.transfer-performance-filters .transfer-column-setting) {
+    grid-template-columns: repeat(2,minmax(0,1fr)) !important;
+  }
+  html body .app-shell.compact-theme .starting-xi-slots { grid-template-columns: minmax(0,1fr) !important; }
+  html body .app-shell.compact-theme .training-snapshot-grid { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+  html body .app-shell.compact-theme .training-culture-options { grid-template-columns: minmax(0,1fr) !important; }
+  html body .app-shell.compact-theme .staff-board-assessment { grid-template-columns: minmax(0,1fr); }
+}
+
+/* Override legacy page-specific sizing on the dense desk surfaces. */
+html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .news-lead.news-lead {
+  min-height: 0 !important; height: auto !important; align-self: stretch !important;
+  grid-template-columns: 56px minmax(0,1fr) !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .news-lead-copy.news-lead-copy {
+  padding: 5px 7px !important; min-width: 0 !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .news-lead-copy :is(h2,p) {
+  max-width: none !important; width: auto !important; overflow-wrap: anywhere;
+}
+html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .newsroom-top-grid {
+  align-items: stretch !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .news-story-list {
+  grid-template-columns: repeat(3,minmax(0,1fr)) !important;
+  gap: 4px !important; padding: 2px !important; align-items: start !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .news-story-list .news-story-row {
+  display: grid !important; grid-template-columns: 23px minmax(0,1fr) !important;
+  grid-template-areas: "mark content" ". action" !important; align-items: start !important;
+  flex-direction: row !important; gap: 2px 4px !important; padding: 4px !important;
+  min-height: 0 !important; height: auto !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .news-story-row:has(> .news-story-portrait) > .news-story-mark { display: none !important; }
+html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .news-story-row > .news-story-portrait {
+  width: 22px !important; height: 27px !important; min-width: 0 !important; grid-area: mark !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .news-story-row .news-story-content {
+  grid-area: content !important; min-width: 0 !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .news-story-row .news-read-button {
+  grid-area: action !important; min-height: 19px !important; padding: 1px 4px !important; justify-self: start;
+}
+html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .news-story-row .news-story-entities {
+  gap: 2px !important; margin: 1px 0 !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .news-story-row .news-entity-link {
+  padding: 1px 3px !important; min-height: 0 !important; gap: 2px !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .news-story-row:has(.news-read-button[aria-expanded="true"]) {
+  grid-column: 1 / -1 !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .world-market-panel.world-market-panel table.transfer-table td {
+  padding: 3px 5px !important; line-height: 1.2 !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .world-market-panel.world-market-panel table.transfer-table td :is(small,.database-market-status,.recruitment-interest-tag) {
+  margin: 0 !important; font-size: 10px !important; line-height: 1.15 !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .world-market-panel.world-market-panel .transfer-action-stack {
+  gap: 2px !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .world-market-panel.world-market-panel .transfer-table-actions :is(select,button) {
+  min-height: 22px !important; padding: 1px 4px !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .world-directory-layout.world-directory-layout {
+  grid-template-columns: minmax(170px, 24%) minmax(0,1fr) !important; min-height: 0 !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .world-directory-layout.world-directory-layout > * {
+  min-width: 0 !important; max-width: 100%;
+}
+html body .app-shell.compact-theme .content-area.content-area .stadium-layout.stadium-layout-rich .ground-stand-card .ground-stand-select {
+  grid-template-columns: minmax(0,1fr) !important; padding: 4px 6px !important; gap: 2px !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .stadium-layout.stadium-layout-rich .ground-stand-select-art {
+  display: none !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .stadium-layout.stadium-layout-rich .ground-stand-select-copy {
+  display: flex !important; flex-wrap: wrap; align-items: baseline; gap: 2px 5px !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .stadium-layout.stadium-layout-rich .ground-stand-select-copy strong {
+  font-size: 13px !important; line-height: 1.25 !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .stadium-layout.stadium-layout-rich .architect-controls .stand-tier-list {
+  grid-template-columns: repeat(2,minmax(0,1fr)) !important; gap: 3px !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .training-programme-grid.training-programme-grid {
+  grid-template-columns: minmax(0,1fr) !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .training-snapshot-grid.training-snapshot-grid,
+html body .app-shell.compact-theme .content-area.content-area .training-effect-card.training-effect-card {
+  grid-template-columns: repeat(4,minmax(0,1fr)) !important;
+}
+@media (min-width: 901px) {
+  html body .app-shell.compact-theme .content-area.content-area .world-market-panel.world-market-panel .transfer-table-scroll {
+    max-height: max(220px, calc(100dvh / .83 - 245px)) !important;
+  }
+}
+@media (max-width: 1200px) {
+  html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .news-story-list {
+    grid-template-columns: repeat(2,minmax(0,1fr)) !important;
+  }
+}
+@media (max-width: 600px) {
+  html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .news-story-list,
+  html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .newsroom-top-grid,
+  html body .app-shell.compact-theme .content-area.content-area .world-directory-layout.world-directory-layout {
+    grid-template-columns: minmax(0,1fr) !important;
+  }
+  html body .app-shell.compact-theme .content-area.content-area .training-snapshot-grid.training-snapshot-grid,
+  html body .app-shell.compact-theme .content-area.content-area .training-effect-card.training-effect-card {
+    grid-template-columns: repeat(2,minmax(0,1fr)) !important;
+  }
+}
+
+html body .app-shell.compact-theme .content-area.content-area .transfer-tool-bar {
+  display: flex !important; flex-wrap: wrap; gap: 4px; align-items: start; min-width: 0;
+}
+html body .app-shell.compact-theme .content-area.content-area .transfer-tool-bar > details {
+  flex: 0 0 auto; min-width: 0; border: 1px solid #344b5e; border-radius: 4px;
+  padding: 2px 6px !important; margin: 0 !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .transfer-tool-bar > details[open] {
+  flex: 1 1 100%; max-height: min(48dvh, 420px); overflow: auto; scrollbar-width: thin;
+}
+html body .app-shell.compact-theme .content-area.content-area .transfer-tool-bar summary {
+  cursor: pointer; font-size: 12px; color: #dce7ef; padding: 1px 0 !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .world-market-panel .transfer-table-scroll {
+  min-height: 140px; overflow: auto !important;
+}
+html body .app-shell.app-shell.compact-theme .content-area.content-area .world-market-panel table.transfer-table td {
+  padding: 3px 5px !important; line-height: 1.15 !important; height: auto !important;
+}
+html body .app-shell.app-shell.compact-theme .content-area.content-area .world-market-panel table.transfer-table td :is(small,.database-market-status,.recruitment-interest-tag) {
+  margin: 0 !important; line-height: 1.1 !important; font-size: 10px !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .world-directory-layout.world-directory-layout {
+  height: auto !important; min-height: 0 !important; align-items: start !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .world-club-list {
+  min-height: 0 !important; max-height: max(220px, 65dvh) !important; overflow: auto !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .stadium-layout.stadium-layout-rich .ground-stand-card {
+  padding: 4px !important; min-width: 0; border-radius: 5px;
+}
+html body .app-shell.compact-theme .content-area.content-area .stadium-layout.stadium-layout-rich .ground-stand-select-copy strong {
+  font-size: 12px !important; line-height: 1.2 !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .stadium-layout.stadium-layout-rich .stand-library-actions {
+  padding: 4px !important; gap: 3px !important;
+}
+@media (min-width: 901px) {
+  html body .app-shell.compact-theme .content-area-stadium.content-area-stadium .stadium-layout.stadium-layout-rich:not(.new-ground-layout) {
+    grid-template-columns: minmax(0, 2.25fr) minmax(230px, .85fr) !important;
+  }
+  html body .app-shell.compact-theme .content-area-stadium.content-area-stadium .architect-controls {
+    max-height: max(250px, calc(100dvh / .83 - 200px)) !important; overflow: auto !important;
+  }
+  html body .app-shell.compact-theme .content-area.content-area:has(.world-market-panel) {
+    display: flex !important; flex-direction: column !important; overflow: hidden !important;
+  }
+  html body .app-shell.compact-theme .content-area.content-area .transfer-workspace:has(.world-market-panel),
+  html body .app-shell.compact-theme .content-area.content-area .transfer-workspace:has(.world-market-panel) .transfer-workspace-panel,
+  html body .app-shell.compact-theme .content-area.content-area .world-market-panel {
+    display: flex !important; flex-direction: column !important; min-height: 0 !important;
+    flex: 1 1 0 !important; overflow: visible !important;
+  }
+  html body .app-shell.compact-theme .content-area.content-area .world-market-panel > :not(.transfer-table-scroll) {
+    flex-shrink: 0 !important;
+  }
+  html body .app-shell.compact-theme .content-area.content-area .world-market-panel .transfer-table-scroll {
+    flex: 1 1 0 !important; max-height: none !important; min-height: 100px !important;
+  }
+}
+@media (max-width: 600px) {
+  html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .news-story-list,
+  html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .newsroom-top-grid {
+    grid-template-columns: minmax(0,1fr) !important;
+  }
+  html body .app-shell.compact-theme .content-area.content-area .world-directory-layout.world-directory-layout {
+    grid-template-columns: minmax(0,1fr) !important;
+  }
+  html body .app-shell.compact-theme .content-area.content-area .world-club-list { max-height: 32dvh !important; }
+  html body .app-shell.compact-theme .topbar .calendar-ribbon-meta > button { font-size: 10px !important; }
+}
+
+html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .news-breaking-card {
+  display: flex !important; flex-direction: column !important; align-items: stretch !important;
+  justify-content: flex-start !important; gap: 3px !important; max-height: 155px !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .news-breaking-item {
+  position: relative !important; display: block !important; flex: 0 0 auto !important;
+  height: auto !important; min-height: 0 !important; overflow: hidden; padding: 4px 6px !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .news-breaking-item :is(h3,p,button) {
+  position: static !important; margin: 1px 0 !important; line-height: 1.25 !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .news-breaking-item p {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .news-lead-copy {
+  display: flex !important; flex-direction: column !important; justify-content: center !important; gap: 2px !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .news-story-row:not(:has(.news-read-button[aria-expanded="true"])) :is(h3,p) {
+  font-size: 13px !important; line-height: 1.25 !important; margin: 2px 0 !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .news-story-row:not(:has(.news-read-button[aria-expanded="true"])) p {
+  font-size: 11px !important; display: -webkit-box !important; -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical; overflow: hidden;
+}
+html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .news-story-row:not(:has(.news-read-button[aria-expanded="true"])) {
+  grid-column: auto !important; align-self: start !important;
+}
+
+@media (max-width: 900px) {
+  html body .app-shell.compact-theme .main-shell.main-shell > .topbar.topbar {
+    position: static !important; display: flex !important; flex-wrap: wrap !important;
+    height: auto !important; min-height: 0 !important; max-height: none !important;
+    flex: 0 0 auto !important; padding: 4px 6px !important; gap: 3px 5px !important;
+    align-content: start !important;
+  }
+  html body .app-shell.compact-theme .main-shell.main-shell > .topbar.topbar > .calendar-ribbon {
+    order: 3; flex: 1 1 100% !important; min-width: 0 !important; width: 100% !important;
+  }
+  html body .app-shell.compact-theme .content-area.content-area .ground-start-banner.ground-start-banner {
+    display: flex !important; flex-wrap: wrap !important; gap: 4px !important; padding: 5px 7px !important;
+  }
+  html body .app-shell.compact-theme .content-area.content-area .ground-start-banner.ground-start-banner > div {
+    flex: 1 1 100% !important; min-width: 0 !important;
+  }
+  html body .app-shell.compact-theme .content-area.content-area .ground-start-banner.ground-start-banner > button {
+    flex: 1 1 120px !important; min-height: 30px !important; padding: 3px 6px !important;
+    font-size: 12px !important;
+  }
+  html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .news-lead.news-lead {
+    min-height: 0 !important; grid-template-columns: 44px minmax(0,1fr) !important;
+  }
+}
+@media (max-width: 600px) {
+  html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .news-lead-footer {
+    flex-wrap: wrap; justify-content: flex-start !important;
+  }
+  html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .news-breaking-card {
+    max-height: 120px !important;
+  }
+  html body .app-shell.compact-theme .content-area.content-area .world-market-panel.world-market-panel .transfer-table-scroll {
+    max-height: 55dvh !important; min-height: 160px !important;
+  }
+}
+
+html body .app-shell.compact-theme .staff-position-members > div {
+  display: grid !important; grid-template-columns: minmax(0,1fr) auto !important;
+  align-items: center; gap: 3px !important;
+}
+html body .app-shell.compact-theme .staff-member-actions {
+  display: inline-flex !important; align-items: center; gap: 3px !important; white-space: nowrap;
+}
+html body .app-shell.compact-theme .staff-member-actions button {
+  padding: 2px 3px !important; min-height: 20px !important; font-size: 10px !important;
+}
+@media (max-width: 600px) {
+  html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .news-lead.news-lead {
+    grid-template-columns: minmax(0,1fr) !important;
+  }
+  html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .news-lead-art {
+    display: none !important;
+  }
+  html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .news-lead-copy {
+    padding: 5px 7px !important; gap: 2px !important;
+  }
+  html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .news-lead-copy .news-story-entities {
+    display: flex !important; gap: 2px !important; margin: 0 !important;
+  }
+  html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .news-lead-footer {
+    display: flex !important; align-items: center; justify-content: space-between !important; gap: 3px !important;
+  }
+  html body .app-shell.compact-theme .content-area.content-area .newsroom-page.newsroom-page .news-lead-footer button {
+    width: auto !important; min-height: 24px !important;
+  }
+}
