@@ -3723,7 +3723,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     }
   }, [zoomCommand, mode]);
 
-  return <div className={`stadium-scene-shell ${placementFacility ? "facility-placement-mode" : ""} ${mode === "match" ? "stadium-scene-match-mode" : ""}`}>
+  return <div className={`stadium-scene-shell ${externalFacilitiesFallback && !sceneReady ? "is-scene-loading" : ""} ${placementFacility ? "facility-placement-mode" : ""} ${mode === "match" ? "stadium-scene-match-mode" : ""}`}>
     <div className="stadium-scene-stage" ref={stageRef}>
       {mode === "match" && <>
         <div className="stadium-match-ground-label" style={{ "--stadium-home-color": club.colors[0], "--stadium-accent-color": club.colors[1] } as CSSProperties}><strong>{club.stadium.name}</strong><span>{club.name} · {club.stadium.capacity.toLocaleString("en-GB")} seats</span></div>

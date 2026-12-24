@@ -235,15 +235,18 @@ export default function StaffManagement({ career, setCareer, mode, startInDirect
         const people = [...clubStaff, ...board].filter(p => p.role === role);
         const person = people[0];
         const capacity = getStaffCapacity(club, role);
-        return <article className="staff-position-card" key={role}>
-          {person ? <StaffPortrait className="people-person-avatar" id={person.id} name={person.name} sourcePlayerId={person.formerPlayerId} /> : <span className="responsibility-mark"><BriefcaseBusiness size={18} /></span>}
-          <div className="staff-position-info"><strong>{roleLabel(role)}</strong><span>{capacity.filled} / {capacity.limit} places filled</span>
-            <small>{capacity.extra ? `Includes ${capacity.extra} board-approved places` : capacity.limit ? "Allocated by club stature" : "No places allocated"}</small></div>
+        return <details className="staff-position-card" key={role}>
+          <summary className="staff-position-summary">
+          {person ? <StaffPortrait className="people-person-avatar" id={person.id} name={person.name} sourcePlayerId={person.formerPlayerId} /> : <span className="responsibility-mark"><BriefcaseBusiness size={15} /></span>}
+          <span className="staff-position-info"><strong>{roleLabel(role)}</strong><small>{person?.name ?? "Vacant"}</small></span>
+          <b>{capacity.filled}/{capacity.limit}</b><span aria-hidden="true">⌄</span></summary>
+          <div className="staff-position-expanded"><small>{capacity.extra ? `Includes ${capacity.extra} board-approved places` : capacity.limit ? "Allocated by club stature" : "No places allocated"}</small>
           <div className="staff-position-members">{people.map(member => <div key={member.id}><span>{member.name} · {member.ability}{member.contractExpirySeason ? ` · Exp. S${member.contractExpirySeason}` : ""}</span><span className="staff-member-actions">{role !== "Sporting Director" && <button type="button" onClick={() => { setRenewingStaff(member); setRenewalWage(String(Math.ceil(member.wage * 1.05))); setRenewalYears(2); setRenewalNotice(""); }}>Renew</button>}<button type="button" onClick={() => release(member.id, member.name)}>Release</button></span></div>)}</div>
           <div className="staff-position-actions">{capacity.vacant > 0 && <button type="button" className="button button-primary button-small" onClick={() => findCandidates(role)}>Fill Position ({capacity.vacant})</button>}
           {capacity.filled > 0 && <button type="button" className="button button-secondary button-small" onClick={() => findCandidates(role, true)}>Find Replacement</button>}
           {role !== "Sporting Director" && <button type="button" className="button button-secondary button-small" onClick={() => { setBoardRequestKind("staff"); setBoardRequestRole(role); setBoardRequestAmount("1"); setNotice(""); setWorkspace("agenda"); }}>Request Places</button>}</div>
-        </article>;
+          </div>
+        </details>;
       })}</div>
       {clubStaff.some(p => !staffingRoles.includes(p.role)) && <div><h3>Other Appointments</h3>{list(clubStaff.filter(p => !staffingRoles.includes(p.role)))}</div>}
     </section>}

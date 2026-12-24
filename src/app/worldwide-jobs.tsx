@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { getManagerJobVacancies, applyForManagerJob, getWorldwideManagerPressure, getManagerJobFit, getChairmanAssessment, getCareerFinancialEvidence, selectJobApplication, advanceToNextCalendarEvent, respondToManagerApproach } from "@/lib/game";
+import { CLUB_OPTIONS, getManagerJobVacancies, applyForManagerJob, getWorldwideManagerPressure, getManagerJobFit, getChairmanAssessment, getCareerFinancialEvidence, selectJobApplication, advanceToNextCalendarEvent, respondToManagerApproach } from "@/lib/game";
 import type { Career } from "@/lib/game";
 import { managerAdvert } from "@/lib/manager-recruitment";
 import { getCalendarDate } from "@/lib/game";
@@ -16,6 +16,7 @@ export default function WorldwideJobs({ career, setCareer, onClub, onLeague }: {
   const financialEvidence = useMemo(() => getCareerFinancialEvidence(career), [career]);
   const pressureById = useMemo(() => new Map(pressure.map(c => [c.id,c])), [pressure]);
   const openingsById = useMemo(() => new Map(openings.map(c => [c.id,c])), [openings]);
+  const badges = useMemo(() => new Map(CLUB_OPTIONS.map(c => [c.id, c])), []);
   const countries = [...new Set(pressure.map(c => c.country))].sort();
   const leagues = [...new Map(pressure.filter(c => !country || c.country === country).map(c => [c.leagueId, c.leagueName])).entries()].sort((a,b) => a[1].localeCompare(b[1]));
   const matches = (c: {country: string; leagueId: string}) => (!country || c.country === country) && (!league || c.leagueId === league);
@@ -41,7 +42,7 @@ export default function WorldwideJobs({ career, setCareer, onClub, onLeague }: {
         const advert = opening && tab === "vacancies" ? managerAdvert({ ...career.clubs.find(x => x.id === c.id), ...opening }, getCalendarDate(career)) : null;
         const applied = applications.findLast(a => a.clubId === c.id && a.season === career.season && career.round - a.round < 5);
         return <article key={c.id} className="job-market-row">
-          <div><button type="button" className="text-button" onClick={()=>onClub(c.id)}>{c.name}</button><small>{c.country} · <button type="button" className="text-button" onClick={()=>onLeague(c.leagueId)}>{c.leagueName}</button></small><small>Ambition · {career.clubs.find(x=>x.id===c.id)?.ambition ?? (opening?.ambition ?? "See club profile")}</small></div>
+          <div className="job-club"><svg className="job-club-badge" viewBox="0 0 32 38" aria-hidden="true"><path d="M2 2h28v17c0 8-7 14-14 17C9 33 2 27 2 19Z" fill={badges.get(c.id)?.colors[0] ?? "#35566a"} stroke="#d6b85e" strokeWidth="2"/><path d="M6 8h20v4H6zm0 8h20v4H6z" fill={badges.get(c.id)?.colors[1] ?? "#b8c9d0"}/><text x="16" y="28" textAnchor="middle" fill="#fff5d6" fontSize="7" fontWeight="bold">{(badges.get(c.id)?.shortName ?? c.name).slice(0,3).toUpperCase()}</text></svg><div><button type="button" className="text-button" onClick={()=>onClub(c.id)}>{c.name}</button><small>{c.country} · <button type="button" className="text-button" onClick={()=>onLeague(c.leagueId)}>{c.leagueName}</button></small><small>Ambition · {career.clubs.find(x=>x.id===c.id)?.ambition ?? (opening?.ambition ?? "See club profile")}</small></div></div>
           {tab === "vacancies" ? <div><small>Role status</small><strong>Vacant</strong><small>First-Team Manager</small>{advert && <details><summary>Job Advert</summary><p>Apply by {advert.deadline}</p><p>£{advert.salary[0].toLocaleString()}–£{advert.salary[1].toLocaleString()} / week</p><p>{advert.essential}. Desirable · {advert.desirable}</p><p>Priorities · {advert.philosophy.join(", ")}</p><p>Transfer budget · {advert.budget === null ? "Undisclosed" : `£${advert.budget.toLocaleString()}`}</p></details>}</div> :
             <div><small>Current manager</small><span>{detail?.managerName ?? "Position vacant"}</span></div>}
           <div><small>{tab === "vacancies" ? "Starting pressure" : "Manager pressure"}</small><strong>{detail?.pressure ?? 0}/100 · {detail?.level}</strong><div className="pressure-meter"><i style={{width:(detail?.pressure ?? 0) + "%"}}/></div><details><summary>Pressure explained</summary><p>{detail?.explanation}</p></details></div>
