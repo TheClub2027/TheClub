@@ -1360,3 +1360,82 @@ html body .app-shell.compact-theme .content-area .squad-roster-pagination {
     min-width: 75px !important; width: 75px !important;
   }
 }
+/* Career setup keeps the action visible while the club list scrolls independently. */
+html body .start-screen:has(.start-layout-setup) {
+  display: grid !important;
+  grid-template-rows: auto minmax(0, 1fr) !important;
+  height: auto !important;
+  min-height: calc(100dvh - 42px) !important;
+  overflow: visible !important;
+}
+html body .start-screen:has(.start-layout-setup)::before { display: none !important; }
+html body .start-screen .start-layout.start-layout-setup {
+  display: flex !important; align-items: flex-start !important; justify-content: center !important;
+  min-height: 0 !important; padding: 8px clamp(8px, 2vw, 28px) !important; gap: 0 !important;
+}
+html body .start-screen .start-layout-setup .new-career-setup-card {
+  display: flex !important; flex-direction: column !important; box-sizing: border-box !important;
+  width: min(100%, 1180px) !important; max-width: 1180px !important;
+  height: auto !important; max-height: calc(100dvh - 108px) !important;
+  min-height: 0 !important; overflow: hidden !important; padding: 10px 12px !important;
+  gap: 4px !important; border-radius: 10px !important;
+}
+html body .start-layout-setup .setup-heading { flex: 0 0 auto; margin: 0 !important; gap: 7px !important; }
+html body .start-layout-setup .setup-heading h2 { font-size: 19px !important; line-height: 1.2 !important; margin: 0 !important; }
+html body .start-layout-setup .setup-heading .eyebrow { font-size: 10px !important; margin: 0 !important; }
+html body .start-layout-setup .step-count { width: 28px !important; height: 28px !important; font-size: 12px !important; }
+html body .start-layout-setup .setup-field-grid {
+  display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) minmax(0, 1.3fr) !important;
+  flex: 0 0 auto; gap: 6px !important;
+}
+html body .start-layout-setup .field-label { font-size: 11px !important; margin: 1px 0 2px !important; }
+html body .start-layout-setup :is(.text-input,.field-select) {
+  width: 100% !important; min-height: 29px !important; height: 29px !important;
+  padding: 3px 7px !important; font-size: 13px !important; border-radius: 5px !important;
+}
+html body .start-layout-setup .club-picker-heading {
+  flex: 0 0 auto; margin: 3px 0 0 !important; font-size: 11px !important;
+}
+html body .start-layout-setup .club-picker {
+  display: grid !important; grid-template-columns: repeat(5, minmax(0,1fr)) !important;
+  grid-auto-rows: auto !important; align-content: start !important; gap: 3px !important;
+  flex: 0 1 auto !important; min-height: 0 !important; max-height: none !important;
+  overflow-y: auto !important; overflow-x: hidden !important; padding: 1px !important;
+  scrollbar-width: thin; scrollbar-color: #52697c #142330;
+}
+html body .start-layout-setup .club-choice {
+  min-height: 36px !important; height: auto !important; padding: 3px 5px !important;
+  gap: 5px !important; border-radius: 5px !important; min-width: 0 !important;
+}
+html body .start-layout-setup .club-choice > .club-crest { width: 23px !important; height: 27px !important; }
+html body .start-layout-setup .club-choice > span:nth-child(2) { gap: 0 !important; }
+html body .start-layout-setup .club-choice strong { font-size: 12px !important; line-height: 1.2 !important; }
+html body .start-layout-setup .club-choice small { font-size: 10px !important; line-height: 1.15 !important; }
+html body .start-layout-setup .choice-check { width: 12px !important; flex-shrink: 0; }
+html body .start-layout-setup .club-ambition-preview {
+  display: flex !important; align-items: baseline !important; flex-wrap: wrap !important;
+  gap: 3px 8px !important; flex: 0 0 auto; margin: 1px 0 !important;
+  padding: 4px 7px !important; border-radius: 5px !important;
+}
+html body .start-layout-setup .club-ambition-preview :is(strong,small,.eyebrow) {
+  font-size: 11px !important; line-height: 1.25 !important; margin: 0 !important;
+}
+html body .start-layout-setup .new-career-setup-card > .button {
+  flex: 0 0 auto !important; min-height: 30px !important; height: 30px !important;
+  margin: 0 !important; padding: 3px 8px !important; font-size: 13px !important;
+}
+@media (min-width: 1450px) {
+  html body .start-layout-setup .club-picker { grid-template-columns: repeat(6,minmax(0,1fr)) !important; }
+}
+@media (max-width: 1050px) {
+  html body .start-layout-setup .club-picker { grid-template-columns: repeat(4,minmax(0,1fr)) !important; }
+}
+@media (max-width: 760px) {
+  html body .start-screen .start-layout-setup .new-career-setup-card { max-height: calc(100dvh - 100px) !important; padding: 7px !important; }
+  html body .start-layout-setup .setup-field-grid { grid-template-columns: repeat(2,minmax(0,1fr)) !important; gap: 3px !important; }
+  html body .start-layout-setup .setup-field-grid > div:first-child { grid-column: 1 / -1; }
+  html body .start-layout-setup .club-picker { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+  html body .start-layout-setup .club-choice small { display: none !important; }
+  html body .start-layout-setup .club-choice { min-height: 33px !important; }
+  html body .start-layout-setup .club-ambition-preview small { display: none !important; }
+}

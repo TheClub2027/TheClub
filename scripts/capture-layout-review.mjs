@@ -140,7 +140,8 @@ try {
   for (const [name, width, height] of [["desktop", 1440, 900], ["laptop", 1024, 768], ["mobile", 390, 844]]) {
     if (process.env.CLUB_VISUAL_DEVICE && name !== process.env.CLUB_VISUAL_DEVICE) continue;
     const viewportWidth = process.env.CLUB_VISUAL_WIDTH ? Number(process.env.CLUB_VISUAL_WIDTH) : width;
-    await send("Emulation.setDeviceMetricsOverride", { width: viewportWidth, height, deviceScaleFactor: 1, mobile: name === "mobile" });
+    const viewportHeight = process.env.CLUB_VISUAL_HEIGHT ? Number(process.env.CLUB_VISUAL_HEIGHT) : height;
+    await send("Emulation.setDeviceMetricsOverride", { width: viewportWidth, height: viewportHeight, deviceScaleFactor: 1, mobile: name === "mobile" });
     for (const path of ["/", "/help", "/legal/terms"]) {
       await send("Page.navigate", { url: `http://127.0.0.1:${appPort}${path}` });
       await waitForText(path === "/" ? "New manager career" : path === "/help" ? "Get help with your game" : "Terms of Sale");
@@ -158,6 +159,16 @@ try {
     await waitForText("Choose your club");
     const setup = await send("Page.captureScreenshot", { format: "png" });
     await writeFile(join(directory, `${name}-career-setup.png`), Buffer.from(setup.data, "base64"));
+    if (process.env.CLUB_VISUAL_SETUP_CHECK) {
+      await clickText("Brierfield County");
+      const check = await send("Runtime.evaluate", { expression: `(() => {
+        const button = document.querySelector('.start-career'), list = document.querySelector('.club-picker');
+        const rect = button.getBoundingClientRect(), selected = document.querySelector('.club-choice.selected');
+        return { buttonVisible: rect.top >= 0 && rect.bottom <= innerHeight, selected: selected?.innerText, listScrollable: list.scrollHeight > list.clientHeight };
+      })()`, returnByValue: true });
+      console.log("career setup", name, check.result.value);
+      if (!check.result.value.buttonVisible || !check.result.value.selected?.includes("Brierfield County")) throw new Error("Career setup action unavailable");
+    }
     await clickText("Begin your career");
     await waitForText("Overview");
     await new Promise(resolve => setTimeout(resolve, 1500));
