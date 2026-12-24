@@ -1,6 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { assessChairmanFit, chairmanPriorities, managerAdvert } from "./manager-recruitment";
+
+test("operating margins influence financial assessment only when recorded", () => {
+  const evidence = { matches: 30, wins: 15, draws: 5, titles: 0, promotions: 0, youthDebuts: 0,
+    transferProfit: 0, qualifications: 1, reputation: 65 };
+  const priorities = chairmanPriorities("test-club");
+  const financial = (operating?: { income: number; expenditure: number; wages: number; statements: number }) =>
+    assessChairmanFit({ ...evidence, operating }, priorities, 65, 0, true).evidence.find(e => e.label === "Financial Record")!.value;
+  assert.equal(financial(), 55);
+  assert.ok(financial({ income: 100, expenditure: 70, wages: 40, statements: 10 }) > 55);
+  assert.ok(financial({ income: 100, expenditure: 150, wages: 80, statements: 10 }) < 55);
+  assert.ok(financial({ income: 100, expenditure: 70, wages: 40, statements: 1 }) < 65);
+});
 import { createUnemployedCareer, advanceCareerCalendarDay, getCalendarDate, normalizeCareer, negotiateManagerOffer } from "./game";
 
 test("unemployed careers can advance and survive a reload", () => {

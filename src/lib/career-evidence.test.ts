@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { appointmentTransferEvidence, homecomingEvidence } from "./career-evidence";
+import { appointmentOperatingEvidence, appointmentTransferEvidence, homecomingEvidence } from "./career-evidence";
 
 const first = { id: "first", clubId: "a", startSeason: 1, endSeason: 2, endReason: "Dismissed", seasons: [] };
 const second = { id: "second", clubId: "a", startSeason: 2, endSeason: null, endReason: null, seasons: [{ position: 1, champion: true, promoted: true }] };
@@ -20,4 +20,22 @@ test("homecoming considers the last completed spell and its results", () => {
   assert.equal(homecomingEvidence([first, second], "a")?.value, 42);
   const successful = { ...first, endReason: "Moved", seasons: second.seasons };
   assert.equal(homecomingEvidence([successful, second], "a")?.value, 85);
+});
+
+test("operating evidence is attributed to the right spell and excludes debt principal", () => {
+  const breakdown = [
+    { category: "Income" as const, label: "Gate receipts", amount: 1000 },
+    { category: "Expenditure" as const, label: "Club staff wages", amount: 400 },
+    { category: "Expenditure" as const, label: "Utilities", amount: 100 },
+    { category: "Expenditure" as const, label: "Debt repayment", amount: 200 },
+  ];
+  const entries = [
+    { appointmentId: "first", clubId: "a", amount: 300, breakdown },
+    { appointmentId: "second", clubId: "b", amount: 300, breakdown },
+    { amount: 300, breakdown },
+    { appointmentId: "second", clubId: "a", amount: 10 },
+  ];
+  assert.deepEqual(appointmentOperatingEvidence([first, second], entries), {
+    income: 1000, expenditure: 500, wages: 400, net: 500, statements: 1, wageShare: 40,
+  });
 });

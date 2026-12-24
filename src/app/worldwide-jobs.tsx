@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { getManagerJobVacancies, applyForManagerJob, getWorldwideManagerPressure, getManagerJobFit, getChairmanAssessment, selectJobApplication, advanceToNextCalendarEvent, respondToManagerApproach } from "@/lib/game";
+import { getManagerJobVacancies, applyForManagerJob, getWorldwideManagerPressure, getManagerJobFit, getChairmanAssessment, getCareerFinancialEvidence, selectJobApplication, advanceToNextCalendarEvent, respondToManagerApproach } from "@/lib/game";
 import type { Career } from "@/lib/game";
 import { managerAdvert } from "@/lib/manager-recruitment";
 import { getCalendarDate } from "@/lib/game";
@@ -13,6 +13,7 @@ export default function WorldwideJobs({ career, setCareer, onClub, onLeague }: {
   const [worldNotice, setWorldNotice] = useState("");
   const openings = useMemo(() => getManagerJobVacancies(career, true), [career]);
   const pressure = useMemo(() => getWorldwideManagerPressure(career), [career]);
+  const financialEvidence = useMemo(() => getCareerFinancialEvidence(career), [career]);
   const pressureById = useMemo(() => new Map(pressure.map(c => [c.id,c])), [pressure]);
   const openingsById = useMemo(() => new Map(openings.map(c => [c.id,c])), [openings]);
   const countries = [...new Set(pressure.map(c => c.country))].sort();
@@ -36,7 +37,7 @@ export default function WorldwideJobs({ career, setCareer, onClub, onLeague }: {
         const detail = pressureById.get(c.id);
         const opening = openingsById.get(c.id);
         const fit = opening && tab === "vacancies" ? getManagerJobFit(career, opening) : null;
-        const chairman = opening && tab === "vacancies" ? getChairmanAssessment(career, opening) : null;
+        const chairman = opening && tab === "vacancies" ? getChairmanAssessment(career, opening, financialEvidence) : null;
         const advert = opening && tab === "vacancies" ? managerAdvert({ ...career.clubs.find(x => x.id === c.id), ...opening }, getCalendarDate(career)) : null;
         const applied = applications.findLast(a => a.clubId === c.id && a.season === career.season && career.round - a.round < 5);
         return <article key={c.id} className="job-market-row">
@@ -44,7 +45,7 @@ export default function WorldwideJobs({ career, setCareer, onClub, onLeague }: {
           {tab === "vacancies" ? <div><small>Role status</small><strong>Vacant</strong><small>First-Team Manager</small>{advert && <details><summary>Job Advert</summary><p>Apply by {advert.deadline}</p><p>£{advert.salary[0].toLocaleString()}–£{advert.salary[1].toLocaleString()} / week</p><p>{advert.essential}. Desirable · {advert.desirable}</p><p>Priorities · {advert.philosophy.join(", ")}</p><p>Transfer budget · {advert.budget === null ? "Undisclosed" : `£${advert.budget.toLocaleString()}`}</p></details>}</div> :
             <div><small>Current manager</small><span>{detail?.managerName ?? "Position vacant"}</span></div>}
           <div><small>{tab === "vacancies" ? "Starting pressure" : "Manager pressure"}</small><strong>{detail?.pressure ?? 0}/100 · {detail?.level}</strong><div className="pressure-meter"><i style={{width:(detail?.pressure ?? 0) + "%"}}/></div><details><summary>Pressure explained</summary><p>{detail?.explanation}</p></details></div>
-          {tab === "vacancies" && fit ? <div><small>Application fit</small><strong>{fit.band}</strong><details><summary>Why this rating?</summary>{fit.reasons.map(r => <p key={r}>{r}</p>)}{chairman?.evidence.map(e => <p key={e.label}>{e.label} · {Math.round(e.value)}/100 · priority {e.weight}</p>)}{chairman && <><p>Recorded transfer income · £{chairman.financial.income.toLocaleString()}</p><p>Recorded transfer spending · £{chairman.financial.spending.toLocaleString()}</p><p>Season targets met · {chairman.seasonsMeetingTarget} / {chairman.trackedSeasonCount}</p>{chairman.financial.uncertain > 0 && <p>{chairman.financial.uncertain} legacy transfers could not be assigned to a specific spell.</p>}{chairman.homecoming && <p>{chairman.homecoming.description}.</p>}</>}{chairman?.experienceGate && <p>Comparable-level experience is required.</p>}{chairman?.licenceGate && <p>Senior coaching qualification required.</p>}</details></div>
+          {tab === "vacancies" && fit ? <div><small>Application fit</small><strong>{fit.band}</strong><details><summary>Why this rating?</summary>{fit.reasons.map(r => <p key={r}>{r}</p>)}{chairman?.evidence.map(e => <p key={e.label}>{e.label} · {Math.round(e.value)}/100 · priority {e.weight}</p>)}{chairman && <><p>Recorded transfer income · £{chairman.financial.income.toLocaleString()}</p><p>Recorded transfer spending · £{chairman.financial.spending.toLocaleString()}</p>{chairman.operating.statements > 0 ? <><p>Operating income · £{chairman.operating.income.toLocaleString()}</p><p>Operating costs · £{chairman.operating.expenditure.toLocaleString()}</p><p>Payroll · £{chairman.operating.wages.toLocaleString()} · {chairman.operating.wageShare === null ? "No income ratio available" : chairman.operating.wageShare + "% of income"}</p><p>Based on {chairman.operating.statements} attributed statements. Debt principal is excluded.</p></> : <p>No attributed operating statements available.</p>}<p>Season targets met · {chairman.seasonsMeetingTarget} / {chairman.trackedSeasonCount}</p>{chairman.financial.uncertain > 0 && <p>{chairman.financial.uncertain} legacy transfers could not be assigned to a specific spell.</p>}{chairman.homecoming && <p>{chairman.homecoming.description}.</p>}</>}{chairman?.experienceGate && <p>Comparable-level experience is required.</p>}{chairman?.licenceGate && <p>Senior coaching qualification required.</p>}</details></div>
             : <div><small>{detail?.estimated ? "Estimated assessment" : "Assessment"}</small><span>{detail?.explanation}</span></div>}
           {tab === "vacancies" && <button className="button button-secondary" disabled={Boolean(applied)} onClick={() => setCareer(applyForManagerJob(career,c.id))}>{applied ? "Applied" : "Apply for job"}</button>}
         </article>;

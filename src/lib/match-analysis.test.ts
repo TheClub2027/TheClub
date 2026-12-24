@@ -15,6 +15,19 @@ test("transition evidence follows possession changes and attacking direction", (
   assert.deepEqual(getTransitionEvidence(actions, "home", false), { regains: 2, retained: 1, forwardReleases: 0 });
 });
 import type { MatchEvent } from "./game";
+import { getAnalystEventEvidence } from "./match-analysis";
+
+test("evidence filters retain the defending club's pressure and observation window", () => {
+  const events: MatchEvent[] = [
+    { id: "pass", minute: 10, clubId: "home", type: "pass", description: "" },
+    { id: "press", minute: 60, clubId: "away", type: "pass", description: "", defensiveContest: { clubId: "home", playerId: "h1", kind: "press", won: true, x: 50, y: 50 } },
+    { id: "shot", minute: 70, clubId: "home", type: "shot", description: "" },
+  ];
+  assert.deepEqual(getAnalystEventEvidence(events, "home", "Pressure", 46, 90).map(e => e.id), ["press"]);
+  assert.deepEqual(getAnalystEventEvidence(events, "home", "Passing").map(e => e.id), ["pass"]);
+  assert.deepEqual(getAnalystEventEvidence(events, "home", "Chances").map(e => e.id), ["shot"]);
+  assert.deepEqual(getAnalystEventEvidence(events, "home", "All", 46, 90).map(e => e.id), ["press", "shot"]);
+});
 import { getAnalystSummary, getMatchTerritoryCells, getPlayerContributions, getShotBreakdown, getChanceQuality } from "./match-analysis";
 
 test("chance quality separates penalties and excludes unknown xG", () => {

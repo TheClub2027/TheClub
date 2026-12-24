@@ -31,6 +31,6 @@ test("editorial coverage preserves source facts and interviews vary", () => {
   assert.ok(alternateCoverage(article).every(a => a.body.includes("First fact.")));
   assert.ok(editorialLength(article).length <= article.body.length);
   assert.notEqual(distinctHeadlines([article, { ...article, id: "b" }])[1].headline, article.headline);
-  assert.ok([3,4,5].includes(interviewLength("Post-match", "Club")));
+  assert.ok([5,6,7,8].includes(interviewLength("Post-match", "Club")));
   assert.equal(contextualMediaQuestions("Post-match", "Club").length, interviewLength("Post-match", "Club"));
 });

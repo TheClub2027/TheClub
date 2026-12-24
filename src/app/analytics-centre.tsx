@@ -6,6 +6,8 @@ import { useMemo, useState } from "react";
 import { BarChart3, ClipboardList, Search, SlidersHorizontal } from "lucide-react";
 import { getMatchPreparation, getOppositionTacticalAdvice, applyOppositionTacticalAdvice, getNextFixture, getClub } from "@/lib/game";
 import type { Career, Position } from "@/lib/game";
+import type { MatchEvent } from "@/lib/game";
+import { getAnalystEventEvidence, type EvidenceCategory } from "@/lib/match-analysis";
 import { applyReviewFocus, getReviewActions } from "@/lib/season-planning";
 import { analyseFixture, compareOppositionReport, getAnalyticsFixtures, getDevelopmentEvidence, getSquadAnalytics, getTrainingTrend, rankBriefCandidates, updateAnalyticsBriefs, type AnalyticsBrief } from "@/lib/analytics-centre";
 
@@ -115,6 +117,7 @@ export default function AnalyticsCentre({ career, setCareer, onPlayerProfile, on
         {analysis.shape.map(s => <p key={s.phase}>{s.phase} · {s.samples} samples · Width {s.width ?? "—"}</p>)}
       </article>}</div>}
     {tab === "Match review" && analysis && <ReviewActions career={career} setCareer={setCareer} fixtureId={analysis.fixture.id} onNavigate={onNavigate} />}
+    {tab === "Match review" && analysis && <AnalystEventDesk key={analysis.fixture.id} events={analysis.fixture.events ?? []} clubId={career.clubId} />}
     {tab === "Match review" && analysis && <div className="analytics-grid">
       <article className="analytics-panel"><h2>Passing connections</h2><p>Completed passes between teammates. Locations are average recorded pass endpoints.</p>
         {analysis.passingNetwork.nodes.length ? <><svg viewBox="0 0 240 150" role="img" aria-label="Passing network" className="analytics-network">
@@ -139,6 +142,33 @@ export default function AnalyticsCentre({ career, setCareer, onPlayerProfile, on
       </article><article className="analytics-panel"><h2>Saved briefs</h2>{!briefs.length && <p>No briefs saved.</p>}{briefs.map(b => <div key={b.id}><h3>{b.title}</h3><p>Ability {b.minimumAbility}+ · £{b.maxValue.toLocaleString()}</p>{b.notes && <p>{b.notes}</p>}
       {rankBriefCandidates(career,b).map(r => <button key={r.player.id} className="analytics-link" onClick={() => onPlayerProfile(r.player.id, true)}>{r.player.name} · Ability {r.ability}</button>)}
       <button onClick={() => setCareer(updateAnalyticsBriefs(career, briefs.filter(x => x.id !== b.id)))}>Remove brief</button></div>)}</article></div>}
+  </section>;
+}
+
+function AnalystEventDesk({ events, clubId }: { events: readonly MatchEvent[]; clubId: string }) {
+  const [category, setCategory] = useState<EvidenceCategory>("All");
+  const [period, setPeriod] = useState("Full match");
+  const [visible, setVisible] = useState(12);
+  const [selectedId, setSelectedId] = useState("");
+  const ranges: Record<string, [number, number]> = { "Full match": [0, 120], "First half": [0, 45], "Second half": [46, 120] };
+  const [from, to] = ranges[period];
+  const evidence = getAnalystEventEvidence(events, clubId, category, from, to);
+  const selected = evidence.find(event => event.id === selectedId);
+  return <section className="analytics-panel" aria-label="Recorded match evidence">
+    <h2>Recorded Match Evidence</h2>
+    <p>Inspect the incidents behind the analysis. The selected period applies to the event list.</p>
+    <div className="analytics-tabs" aria-label="Evidence category">{(["All", "Passing", "Pressure", "Chances"] as const).map(item =>
+      <button key={item} aria-pressed={category === item} onClick={() => { setCategory(item); setVisible(12); setSelectedId(""); }}>{item}</button>)}</div>
+    <label>Observation period<select value={period} onChange={event => { setPeriod(event.target.value); setVisible(12); setSelectedId(""); }}>
+      {Object.keys(ranges).map(item => <option key={item}>{item}</option>)}</select></label>
+    <p>{evidence.length} recorded incidents</p>
+    {selected && <p role="status"><strong>{selected.minute}′ · {label(selected.type)}</strong> · {selected.description || "No commentary recorded."}
+      {selected.expectedGoals !== undefined && ` · xG ${selected.expectedGoals.toFixed(2)}`}</p>}
+    {evidence.length ? <ul>{evidence.slice(0, visible).map(event => <li key={event.id}>
+      <button className="analytics-link" aria-pressed={selectedId === event.id} onClick={() => setSelectedId(event.id)}>{event.minute}′ · {label(event.type)}</button>
+      <span>{event.defensiveContest?.clubId === clubId && category === "Pressure" ? event.defensiveContest.playerName ?? event.defensiveContest.playerId : event.playerName ?? event.description}</span>
+    </li>)}</ul> : <p>No matching incidents were recorded for this period.</p>}
+    {visible < evidence.length && <button onClick={() => setVisible(count => count + 24)}>Show More Incidents</button>}
   </section>;
 }
 

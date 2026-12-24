@@ -76,11 +76,61 @@ try {
         const rect = el.getBoundingClientRect();
         return rect.width > 0 && rect.height > 0 && getComputedStyle(el).visibility !== 'hidden';
       });
+      const accessibleName = el => {
+        const labelledBy = (el.getAttribute('aria-labelledby') || '').split(/\\s+/).filter(Boolean)
+          .map(id => document.getElementById(id)?.innerText || '').join(' ');
+        const labels = el.labels ? [...el.labels].map(label => label.innerText).join(' ') : '';
+        return (el.getAttribute('aria-label') || labelledBy || el.getAttribute('title') || labels || el.value || el.innerText || '').trim();
+      };
+      const unnamed = controls.filter(el => !accessibleName(el)).slice(0, 12)
+        .map(el => ({ tag: el.tagName, type: el.type || '', className: el.className?.toString().slice(0, 65) || '' }));
+      const undersized = controls.filter(el => {
+        const rect = el.getBoundingClientRect();
+        return rect.width < 24 || rect.height < 24;
+      }).slice(0, 12).map(el => ({ name: accessibleName(el).slice(0, 50), width: Math.round(el.getBoundingClientRect().width), height: Math.round(el.getBoundingClientRect().height) }));
       const clipped = controls.filter(el => {
         const rect = el.getBoundingClientRect();
         return rect.left < -2 || rect.right > innerWidth + 2;
       }).slice(0, 5).map(el => (el.getAttribute('aria-label') || el.innerText || el.tagName).slice(0, 70));
-      return JSON.stringify({ width: document.documentElement.scrollWidth, viewport: innerWidth, controls: controls.length, clipped });
+      const findings = [];
+      if (${Boolean(process.env.CLUB_LAYOUT_AUDIT)} && main) {
+        const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+        const fragments = [];
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const el = node.parentElement, value = node.textContent.trim();
+          if (!value || !el || el.closest('svg,canvas,script,style,option,textarea,[hidden],.sr-only,[aria-hidden="true"]')) continue;
+          const style = getComputedStyle(el);
+          if (style.visibility !== 'visible' || style.display === 'none') continue;
+          let closed = false;
+          for (let p = el.parentElement; p && p !== main; p = p.parentElement) {
+            if (p.tagName === 'DETAILS' && !p.open && !p.querySelector(':scope > summary')?.contains(el)) closed = true;
+          }
+          if (closed) continue;
+          const range = document.createRange(); range.selectNodeContents(node);
+          for (const rect of range.getClientRects()) {
+            if (rect.width < 3 || rect.height < 4 || rect.bottom < 0 || rect.top > innerHeight || rect.right < 0 || rect.left > innerWidth) continue;
+            let visible = true;
+            for (let p = el; p && p !== main; p = p.parentElement) {
+              const s = getComputedStyle(p), r = p.getBoundingClientRect();
+              if (/(hidden|auto|scroll|clip)/.test(s.overflowX) && (rect.right < r.left || rect.left > r.right)) visible = false;
+              if (/(hidden|auto|scroll|clip)/.test(s.overflowY) && (rect.bottom < r.top || rect.top > r.bottom)) visible = false;
+            }
+            if (visible) fragments.push({ el, rect, value: value.slice(0, 45) });
+          }
+        }
+        for (let i = 0; i < fragments.length && findings.length < 15; i++) {
+          const a = fragments[i];
+          for (let j = i + 1; j < fragments.length && findings.length < 15; j++) {
+            const b = fragments[j];
+            if (a.el === b.el || a.el.contains(b.el) || b.el.contains(a.el)) continue;
+            const w = Math.min(a.rect.right,b.rect.right)-Math.max(a.rect.left,b.rect.left);
+            const h = Math.min(a.rect.bottom,b.rect.bottom)-Math.max(a.rect.top,b.rect.top);
+            if (w > 5 && h > 4 && w*h > Math.min(a.rect.width*a.rect.height,b.rect.width*b.rect.height)*.18)
+              findings.push([a.value,b.value, Math.round(w), Math.round(h), a.el.className?.toString().slice(0,50), b.el.className?.toString().slice(0,50)]);
+          }
+        }
+      }
+      return JSON.stringify({ width: document.documentElement.scrollWidth, viewport: innerWidth, controls: controls.length, unnamed, undersized, clipped, findings });
     })()`, returnByValue: true });
     const measurement = JSON.parse(result.result.value);
     console.log("workspace", device, label, measurement);
@@ -119,6 +169,27 @@ try {
     const headerBounds = JSON.parse(header.result.value);
     console.log("header", name, headerBounds);
     if (headerBounds.some(button => button.left < 0 || button.right > viewportWidth + 1)) throw new Error(`Header overflow on ${name}`);
+    if (process.env.CLUB_VISUAL_PLAYER_TRADING) {
+      await openWorkspace("Finances");
+      await clickText("Player Trading");
+      await waitForText("Player Profit, Loss & Valuation");
+      await inspectWorkspace("Manager Player Trading", name);
+      await clickText("Sold Players");
+      await waitForText("Sold Price");
+      await clickText("Exit Game");
+      await waitForText("New ownership career");
+      await clickText("New ownership career");
+      await waitForText("Buy your first club");
+      await clickText("Acquire this club");
+      await waitForText("Ownership Office");
+      await clickText("Player Trading");
+      await waitForText("Player Profit, Loss & Valuation");
+      await inspectWorkspace("Owner Player Trading", name);
+      const shot = await send("Page.captureScreenshot", { format: "png" });
+      await writeFile(join(directory, `${name}-owner-player-trading.png`), Buffer.from(shot.data, "base64"));
+      console.log("Player trading modes passed", name);
+      continue;
+    }
     if (process.env.CLUB_VISUAL_LIVE_MATCH) {
       // Prepare an isolated matchday save in this temporary browser profile.
       const seeded = await send("Runtime.evaluate", { awaitPromise: true, returnByValue: true, expression: `new Promise((resolve, reject) => {
@@ -264,7 +335,7 @@ try {
       continue;
     }
     {
-      for (const section of ["Inbox", "Newsroom", "Finances", "Squad", "Tactics", "Training", "Transfers", "Scouting", "Club Staff", "Fixtures"]) {
+      for (const section of (process.env.CLUB_VISUAL_SECTIONS ? process.env.CLUB_VISUAL_SECTIONS.split("|") : process.env.CLUB_LAYOUT_AUDIT ? ["Inbox", "Newsroom", "Club Archive", "Worldwide Clubs", "Squad", "Tactics", "Training", "Medical", "Data Analytics Centre", "Season Planner", "Fixtures", "International Football", "Calendar & Leave", "League Table", "Transfers", "Scouting", "Staff Database", "Club Staff", "Board", "Club Facilities", "Squad Succession", "Finances", "Kit Designer", "Youth Academy", "Worldwide Jobs", "Manager Career", "Manager Workspace", "In-Game Editor", "Settings"] : ["Inbox", "Newsroom", "Finances", "Squad", "Tactics", "Training", "Transfers", "Scouting", "Club Staff", "Fixtures"])) {
         await openWorkspace(section);
         await new Promise(resolve => setTimeout(resolve, 1200));
         await inspectWorkspace(section, name);

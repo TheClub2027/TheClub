@@ -44,6 +44,9 @@ import "./evidence-desk.css";
 import "./tactics-responsive-review.css";
 import "./staff-positions.css";
 import "./workspace-readability.css";
+import "./layout-review.css";
+import "./player-trading-desk.css";
+import "./compact-workspaces.css";
 
 export const metadata: Metadata = {
   title: "The Club · Football Management",

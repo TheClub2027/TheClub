@@ -6,6 +6,33 @@ export type TransferEvidence = {
   season: number; fromClubId: string | null; toClubId: string; fee: number; appointmentId?: string;
 };
 
+export type OperatingEvidence = {
+  appointmentId?: string; clubId?: string; amount: number;
+  breakdown?: { category: "Income" | "Expenditure"; label: string; amount: number }[];
+};
+
+/** Only explicitly attributed operating statements count. Legacy cash movements
+ * and statements from other clubs cannot establish a manager's financial record. */
+export function appointmentOperatingEvidence(history: AppointmentEvidence[], entries: readonly OperatingEvidence[]) {
+  const appointments = new Map(history.map(a => [a.id, a.clubId]));
+  let income = 0, expenditure = 0, wages = 0, statements = 0;
+  for (const entry of entries) {
+    if (!entry.appointmentId || !entry.clubId || appointments.get(entry.appointmentId) !== entry.clubId || !entry.breakdown?.length) continue;
+    const lines = entry.breakdown.filter(line => Number.isFinite(line.amount) && line.amount > 0 && line.label !== "Debt repayment");
+    if (!lines.length) continue;
+    statements++;
+    for (const line of lines) {
+      if (line.category === "Income") income += line.amount;
+      else {
+        expenditure += line.amount;
+        if (/wages|compensation|remuneration/i.test(line.label)) wages += line.amount;
+      }
+    }
+  }
+  return { income, expenditure, wages, net: income - expenditure, statements,
+    wageShare: income > 0 ? Math.round(wages / income * 100) : null };
+}
+
 /** Legacy records are credited only when exactly one appointment covers that season. */
 export function appointmentTransferEvidence(history: AppointmentEvidence[], transfers: TransferEvidence[]) {
   let income = 0, spending = 0, uncertain = 0;

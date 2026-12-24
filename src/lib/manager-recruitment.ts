@@ -1,5 +1,5 @@
 import { mediaHash } from "./media-personalities";
-export type ManagerEvidence = { matches: number; wins: number; draws: number; titles: number; promotions: number; youthDebuts: number; transferProfit: number; qualifications: number; reputation: number };
+export type ManagerEvidence = { matches: number; wins: number; draws: number; titles: number; promotions: number; youthDebuts: number; transferProfit: number; qualifications: number; reputation: number; operating?: { income: number; expenditure: number; wages: number; statements: number } };
 export type ChairmanPriorities = { youth: number; results: number; finances: number; identity: number; licence: number; reputation: number };
 export function chairmanPriorities(clubId: string): ChairmanPriorities {
   const seed = mediaHash(clubId);
@@ -8,10 +8,14 @@ export function chairmanPriorities(clubId: string): ChairmanPriorities {
 }
 export function assessChairmanFit(input: ManagerEvidence, priorities: ChairmanPriorities, clubReputation: number, tierJump: number, identityMatch: boolean) {
   const rate = (input.wins * 3 + input.draws + 6) / (3 * (input.matches + 5));
+  const operating = input.operating;
+  // Limit the influence of short records and avoid rewarding raw club wealth.
+  const margin = operating && operating.income > 0 ? (operating.income - operating.expenditure) / operating.income : null;
+  const operatingAdjustment = margin === null ? 0 : Math.max(-15, Math.min(15, margin * 30)) * Math.min(1, operating!.statements / 10);
   const evidence = [
     { label: "Results", value: Math.min(100, rate * 100 + input.titles * 4 + input.promotions * 3), weight: priorities.results },
     { label: "Youth Development", value: Math.min(100, 40 + input.youthDebuts * 6), weight: priorities.youth },
-    { label: "Financial Record", value: Math.max(10, Math.min(100, 55 + input.transferProfit / 1e6 * 2)), weight: priorities.finances },
+    { label: "Financial Record", value: Math.max(10, Math.min(100, 55 + input.transferProfit / 1e6 * 2 + operatingAdjustment)), weight: priorities.finances },
     { label: "Tactical Identity", value: identityMatch ? 85 : 48, weight: priorities.identity },
     { label: "Reputation", value: Math.max(0, Math.min(100, 60 + (input.reputation - clubReputation) * 1.5)), weight: priorities.reputation },
   ];

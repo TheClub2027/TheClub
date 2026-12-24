@@ -4,6 +4,7 @@ import { answerContextualInterview, openContextualInterview, getClub, getCalenda
 import { contextualMediaQuestions, type MediaEventContext } from "@/lib/contextual-media";
 import { selectPressJournalist } from "@/lib/media-personalities";
 import { MediaIdentity } from "./media-identity";
+import WrittenConversation from "./written-conversation";
 
 export default function ContextualInterviews({ career, setCareer }: { career: Career; setCareer: (c: Career) => void }) {
   const [kind, setKind] = useState<MediaEventContext>("Exclusive interview");
@@ -44,8 +45,10 @@ export default function ContextualInterviews({ career, setCareer }: { career: Ca
   const question = current ? contextualMediaQuestions(current.kind, current.subject, current.answers)[current.answers.length] : null;
   const journalist = current ? selectPressJournalist(club.id, current.id) : null;
   return <section className="media-office-drivers"><h3>Interview Desk</h3>
-    {current && question ? <>{journalist && <MediaIdentity person={journalist} outlet={journalist.outlet}/>}<p>{current.kind} · Question {current.answers.length + 1} of {contextualMediaQuestions(current.kind, current.subject, current.answers).length}</p><h4>{question.prompt}</h4>
-      {question.options.map(a => <button className="button button-secondary" key={a} onClick={() => setCareer(answerContextualInterview(career, current.id, a))}>{a}</button>)}</>
+    {current && question ? <>{journalist && <MediaIdentity person={journalist} outlet={journalist.outlet}/>}<p>{current.kind} · Question {current.answers.length + 1} of {contextualMediaQuestions(current.kind, current.subject, current.answers).length}</p><h4>{current.followUp || question.prompt}</h4>
+      {question.options.map(a => <button className="button button-secondary" key={a} onClick={() => setCareer(answerContextualInterview(career, current.id, a))}>{a}</button>)}
+      <WrittenConversation key={current.id + current.answers.length} context="media" question={current.followUp || question.prompt}
+        onSubmit={(text, followUp) => setCareer(answerContextualInterview(career, current.id, text, followUp))} /></>
       : <><label>Interview Type <select value={kind} onChange={e => setKind(e.target.value as MediaEventContext)}>
         {[...new Set(available.map(a => a.kind))].map(k => <option key={k}>{k}</option>)}</select></label>
         {choices.map(a => <button className="button button-secondary" key={a.id} disabled={Boolean(career.contextualInterviews?.some(i => i.id === club.id + ":" + a.kind + ":" + a.id))}

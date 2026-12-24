@@ -1,5 +1,18 @@
 import type { MatchEvent } from "./game";
 
+export type EvidenceCategory = "All" | "Passing" | "Pressure" | "Chances";
+
+/** Return the underlying recorded incidents for an analyst claim. Pressure
+ * belongs to the defending club even when attached to an opponent's action. */
+export function getAnalystEventEvidence(events: readonly MatchEvent[], clubId: string, category: EvidenceCategory, fromMinute = 0, toMinute = 120) {
+  return events.filter(event => event.minute >= fromMinute && event.minute <= toMinute && (
+    category === "Pressure" ? event.defensiveContest?.clubId === clubId
+      : category === "Passing" ? event.clubId === clubId && event.type === "pass"
+        : category === "Chances" ? event.clubId === clubId && event.type === "shot"
+          : (event.clubId === clubId && ["pass", "carry", "shot", "goal", "foul", "offside"].includes(event.type)) || event.defensiveContest?.clubId === clubId
+  )).slice().sort((a, b) => a.minute - b.minute || a.id.localeCompare(b.id));
+}
+
 /** Count observed changes of possession and the next recorded action.
  * Event timestamps have minute precision, so these are not second-by-second timings.
  */

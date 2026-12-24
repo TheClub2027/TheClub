@@ -3,7 +3,7 @@ export type MediaQuestion = { prompt: string; options: string[] };
 export function interviewLength(kind: MediaEventContext, subject: string) {
   let hash = 0;
   for (const char of kind + subject) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
-  return 4 + hash % 2;
+  return 5 + hash % 4;
 }
 export function contextualAnswerEffects(kind: MediaEventContext, answerIndex: number, questionIndex: number) {
   const effects = [{ sentiment: 2, board: 1, squad: 2, scrutiny: 0 }, { sentiment: 0, board: 1, squad: 0, scrutiny: 1 },
@@ -64,7 +64,9 @@ export function contextualMediaQuestions(kind: MediaEventContext, subject: strin
     Disciplinary: ["How will you reinforce discipline?"], Retirement: ["How will the squad honour the contribution?"],
     Emergency: ["When will you be able to provide an update?"],
   };
-  const extra = ["What would change your assessment?", "What evidence will you use to judge progress?"];
+  const extra = ["What would change your assessment?", "What evidence will you use to judge progress?",
+    "How will you explain the next decision to the players?", "What risks are you prepared to take?",
+    "What should supporters look for in the next few weeks?"];
   const alternateOpenings: Record<MediaEventContext, string> = {
     "Post-match": "Which moment had the biggest influence on the result?", "New appointment": "What drew you to this project?",
     "New signing": "What convinced you this was the right signing?", "Deadline day": "How close are you to completing your business?",

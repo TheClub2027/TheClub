@@ -108,8 +108,11 @@ export function SeasonDesk({ career, setCareer, onNavigate }: DeskProps) {
 export function CashForecast({ career }: { career: Career }) {
   const [scenario, setScenario] = useState<CashScenario>("Expected");
   const months = forecastCash(career, scenario);
-  return <section className="season-desk-panel cash-forecast"><h2>12-month cash forecast</h2><p>Illustrative projection using recent recorded income and costs plus current player wages. Future transfers and prize changes are excluded.</p>
-    <div className="season-desk-tabs">{(["Conservative", "Expected", "Optimistic"] as const).map(s => <button key={s} aria-pressed={scenario === s} onClick={() => setScenario(s)}>{s}</button>)}</div>
-    <div className="season-fixture-list">{months.map(m => <div key={m.month}><strong>Month {m.month}</strong><span>Income {formatMoney(m.income, true)}</span><span>Costs {formatMoney(m.costs, true)}</span><b>{formatMoney(m.balance, true)}</b></div>)}</div>
+  const forecastRows = (items: typeof months) => items.map(m => <tr key={m.month}><th scope="row">Month {m.month}</th><td>{formatMoney(m.income, true)}</td><td>{formatMoney(m.costs, true)}</td><td>{formatMoney(m.balance, true)}</td></tr>);
+  return <section className="season-desk-panel cash-forecast">
+    <header className="forecast-heading"><div><h2>12-Month Cash Forecast</h2><p>Projection based on recorded income, costs and current wages. Future transfers and prize changes are excluded.</p></div>
+      <div className="season-desk-tabs">{(["Conservative", "Expected", "Optimistic"] as const).map(s => <button key={s} aria-pressed={scenario === s} onClick={() => setScenario(s)}>{s}</button>)}</div></header>
+    <table className="cash-forecast-table"><caption className="sr-only">Monthly cash forecast</caption><thead><tr><th scope="col">Month</th><th scope="col">Income</th><th scope="col">Costs</th><th scope="col">Closing Balance</th></tr></thead><tbody>{forecastRows(months.slice(0, 3))}</tbody></table>
+    <details className="forecast-full-year"><summary>Show Months 4–12</summary><table className="cash-forecast-table"><caption className="sr-only">Remaining monthly cash forecast</caption><thead><tr><th scope="col">Month</th><th scope="col">Income</th><th scope="col">Costs</th><th scope="col">Closing Balance</th></tr></thead><tbody>{forecastRows(months.slice(3))}</tbody></table></details>
   </section>;
 }
