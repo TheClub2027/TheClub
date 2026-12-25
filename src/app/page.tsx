@@ -3344,6 +3344,7 @@ function Tactics({ career, setCareer, isMatchday, onPlayerProfile }: { career: C
   const oppositionCost = preparation?.scoutingCost ?? getOppositionScoutingCost(career);
   const oppositionDaysRemaining = oppositionAssignment ? getOppositionScoutingDaysRemaining(career, oppositionAssignment) : 0;
   const [phase, setPhase] = useState<"In possession" | "In transition" | "Out of possession">("In possession");
+  const [showMovement, setShowMovement] = useState(true);
   const [dragging, setDragging] = useState<string | null>(null);
   const [dragPoint, setDragPoint] = useState<{ x: number; y: number } | null>(null);
   const [pitchZoneNotice, setPitchZoneNotice] = useState("");
@@ -3586,7 +3587,7 @@ function Tactics({ career, setCareer, isMatchday, onPlayerProfile }: { career: C
         <small className="tactics-roster-help">Drag a player onto a slot or use its arrow to swap.</small>
       </section>
       <section className="pitch-panel">
-        <div className="pitch-title"><span>TEAM SHAPE · DRAG PLAYERS TO POSITION</span><strong>{career.formation}</strong></div>
+        <div className="pitch-title"><span>TEAM SHAPE · DRAG PLAYERS TO POSITION</span><label className="pitch-movement-toggle"><input type="checkbox" checked={showMovement} onChange={event => setShowMovement(event.target.checked)} /> Movement</label><strong>{career.formation}</strong></div>
         <div className="tactics-phase-tabs" role="tablist" aria-label="Tactical shape by phase"><button type="button" role="tab" aria-selected={phase === "In possession"} className={phase === "In possession" ? "selected" : ""} onClick={() => setPhase("In possession")}>IN POSSESSION</button><button type="button" role="tab" aria-selected={phase === "In transition"} className={phase === "In transition" ? "selected" : ""} onClick={() => setPhase("In transition")}>TRANSITION</button><button type="button" role="tab" aria-selected={phase === "Out of possession"} className={phase === "Out of possession" ? "selected" : ""} onClick={() => setPhase("Out of possession")}>OUT OF POSSESSION</button></div>
         <svg ref={pitchRef} className="tactics-pitch draggable-pitch" viewBox="0 0 440 680" role="img" aria-label={phase + " shape: " + career.formation + ", showing draggable starting players"} onDragOver={event => event.preventDefault()} onDrop={event => {
           event.preventDefault();
@@ -3600,10 +3601,23 @@ function Tactics({ career, setCareer, isMatchday, onPlayerProfile }: { career: C
           const index = nearest?.slot.player ? career.lineup.indexOf(nearest.slot.player.id) : -1;
           if (index >= 0) selectForSlot(index, id);
         }} onPointerMove={(event) => { if (!dragging) return; const point = pitchPoint(event); if (point) setDragPoint(boundedPitchPoint(point.x, point.y)); }} onPointerUp={finishPlayerDrag} onPointerCancel={() => { setDragging(null); setDragPoint(null); dragOriginRef.current = null; }}>
-          <defs><linearGradient id="pitchGradient" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#194f3f" /><stop offset="1" stopColor="#0f382d" /></linearGradient><pattern id="pitchStripes" width="80" height="80" patternUnits="userSpaceOnUse"><path d="M0 0h40v80H0z" fill="#a8d27d" opacity=".06" /></pattern></defs>
+          <defs><linearGradient id="pitchGradient" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#194f3f" /><stop offset="1" stopColor="#0f382d" /></linearGradient><pattern id="pitchStripes" width="80" height="80" patternUnits="userSpaceOnUse"><path d="M0 0h40v80H0z" fill="#a8d27d" opacity=".06" /></pattern><marker id="tacticsMovementArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#a8ebc8" /></marker></defs>
           <rect x="8" y="8" width="424" height="664" rx="10" fill="url(#pitchGradient)" stroke="#8ebd72" strokeOpacity=".55" strokeWidth="1.5" /><rect x="8" y="8" width="424" height="664" rx="10" fill="url(#pitchStripes)" />
           <path d="M8 340H432M130 8V138H310V8M130 672V542H310V672" fill="none" stroke="#d0ddb0" strokeOpacity=".55" strokeWidth="2" /><circle cx="220" cy="340" r="56" fill="none" stroke="#d0ddb0" strokeOpacity=".55" strokeWidth="2" /><circle cx="220" cy="340" r="4" fill="#d0ddb0" />
           <rect x="180" y="8" width="80" height="32" fill="none" stroke="#d0ddb0" strokeOpacity=".6" strokeWidth="2" /><rect x="180" y="640" width="80" height="32" fill="none" stroke="#d0ddb0" strokeOpacity=".6" strokeWidth="2" /><circle cx="220" cy="78" r="4" fill="#d0ddb0" /><circle cx="220" cy="602" r="4" fill="#d0ddb0" />
+          {showMovement && tacticsTab !== "partnerships" && <g className="pitch-movement-layer" aria-hidden="true" pointerEvents="none">
+            {assignments.filter(slot => slot.player && slot.position !== "GK").map(slot => {
+              const point = defaultPoint(slot);
+              const inward = point.x < 175 ? 1 : point.x > 265 ? -1 : 0;
+              const dx = phase === "Out of possession" ? inward * 25 : phase === "In transition" ? -inward * 22 : inward * -13;
+              const dy = phase === "Out of possession" ? 42 : phase === "In transition" ? -43 : -48;
+              const length = Math.hypot(dx, dy);
+              const endX = Math.max(18, Math.min(422, point.x + dx));
+              const endY = Math.max(19, Math.min(660, point.y + dy));
+              if (Math.hypot(endX - point.x, endY - point.y) < 28) return null;
+              return <line key={slot.player!.id} x1={point.x + dx / length * 23} y1={point.y + dy / length * 23} x2={endX} y2={endY} stroke="#a8ebc8" strokeWidth="3" strokeOpacity=".8" strokeLinecap="round" strokeDasharray={phase === "In transition" ? "6 5" : undefined} markerEnd="url(#tacticsMovementArrow)" />;
+            })}
+          </g>}
           {tacticsTab === "partnerships" && chemistryLineLinks.map((link) => {
             const firstSlot = assignments.find((slot) => slot.player?.id === link.playerId);
             const secondSlot = assignments.find((slot) => slot.player?.id === link.linkedPlayerId);

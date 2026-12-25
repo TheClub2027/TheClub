@@ -1,0 +1,138 @@
+/* The Club · Forest newsroom and tactical studio */
+html body .app-shell.club-shell {
+  --club-ui-font: "DM Sans", "Segoe UI", system-ui, sans-serif;
+  --club-editorial-font: Georgia, "Times New Roman", serif;
+  --club-forest: #122a29;
+  --club-surface: #172e30;
+  --club-border: #38534f;
+  --club-soft-text: #b5c9c2;
+  --club-mint: #9cdec0;
+  font-family: var(--club-ui-font);
+}
+html body .app-shell.club-shell .content-area :is(button, input, select, textarea) {
+  font-family: var(--club-ui-font);
+}
+html body .app-shell.club-shell .content-area :is(.section-heading h1,.card-heading h2) {
+  letter-spacing: -.025em;
+}
+html body .app-shell.club-shell .content-area .newsroom-page {
+  color: #e4eee7;
+}
+html body .app-shell.club-shell .content-area .newsroom-page .newsroom-top-grid {
+  display: grid !important; grid-template-columns: minmax(0,1.85fr) minmax(230px,.8fr) !important;
+  gap: 10px !important; align-items: stretch !important;
+}
+html body .app-shell.club-shell .content-area .newsroom-page .news-lead {
+  display: grid !important; grid-template-columns: minmax(110px,.7fr) minmax(0,1.3fr) !important;
+  min-height: 0 !important; height: auto !important; background: #172e30 !important;
+  border: 1px solid #3c5953 !important; border-radius: 5px !important; overflow: hidden;
+}
+html body .app-shell.club-shell .content-area .newsroom-page .news-lead-art {
+  min-height: 190px !important; max-height: none !important; position: relative; overflow: hidden;
+  background: linear-gradient(0deg,#0d2524aa,transparent 65%), url("/scenes/club-night-arena-v2.webp") center / cover !important;
+}
+html body .app-shell.club-shell .content-area .newsroom-page .news-lead-art:has(.player-portrait) {
+  background: radial-gradient(ellipse at 50% 45%,#4b7163,#16342e 65%,#102622) !important;
+}
+.club-shell .newsroom-page .news-lead-art .player-portrait {
+  position: absolute !important; bottom: 0; left: 50%; transform: translateX(-50%);
+  width: min(90%,220px) !important; height: auto !important; z-index: 1;
+}
+.club-shell .newsroom-page .news-lead-art :is(.news-art-lines,.news-art-orbit) { display: none !important; }
+.club-shell .newsroom-page .news-art-word {
+  top: 10px; left: 11px; color: #d4efdf; font: 700 12px/1.05 var(--club-ui-font); letter-spacing: .12em;
+}
+html body .app-shell.club-shell .content-area .newsroom-page .news-lead-copy {
+  padding: clamp(12px,1.4vw,22px) !important; gap: 5px; justify-content: center;
+}
+html body .app-shell.club-shell .content-area .newsroom-page .news-lead-copy h2 {
+  font: 700 clamp(21px,2.15vw,36px)/1.12 var(--club-editorial-font) !important;
+  color: #eff3e7 !important; letter-spacing: -.035em; max-width: none !important; margin: 5px 0 !important;
+}
+html body .app-shell.club-shell .content-area .newsroom-page .news-lead-copy > p {
+  font: 400 13px/1.5 var(--club-ui-font) !important; color: var(--club-soft-text) !important;
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+}
+.club-shell .newsroom-page :is(.news-lead-kicker,.news-story-meta,.news-lead-footer) {
+  color: #a6c5b6 !important; font-size: 11px !important; font-weight: 600; letter-spacing: .035em;
+}
+.club-shell .newsroom-page .news-lead-footer { margin-top: 5px; }
+html body .app-shell.club-shell .content-area .newsroom-page .news-breaking-card {
+  background: #202d29 !important; border: 1px solid #4d5b4a !important; border-top: 2px solid #b99a65 !important;
+  border-radius: 5px !important; padding: 10px !important;
+}
+html body .app-shell.club-shell .content-area .newsroom-page .news-breaking-item {
+  background: #192c29 !important; border-color: #4b5a48 !important; border-radius: 3px !important;
+  padding: 9px !important; margin-top: 6px !important;
+}
+.club-shell .newsroom-page .news-breaking-item h3 { font: 700 15px/1.25 var(--club-ui-font); color: #edf0e3; }
+html body .app-shell.club-shell .content-area .newsroom-page .newsroom-lower-grid {
+  display: block !important;
+}
+html body .app-shell.club-shell .content-area .newsroom-page .news-story-list {
+  display: grid !important; grid-template-columns: repeat(3,minmax(0,1fr)) !important; gap: 8px !important;
+}
+html body .app-shell.club-shell .content-area .newsroom-page .news-story-list .news-story-row {
+  grid-column: auto !important; height: auto !important; min-height: 0 !important;
+  background: #172d2c !important; border: 1px solid #38534f !important; border-top: 2px solid #557f6d !important;
+  border-radius: 4px !important; padding: 9px !important; gap: 5px 8px !important;
+}
+html body .app-shell.club-shell .content-area .newsroom-page .news-story-row h3 {
+  font: 700 15px/1.3 var(--club-ui-font) !important; color: #e6efe7 !important; margin: 4px 0 !important;
+}
+html body .app-shell.club-shell .content-area .newsroom-page .news-story-row p {
+  font: 400 12px/1.45 var(--club-ui-font) !important; color: var(--club-soft-text) !important;
+}
+.club-shell .pitch-movement-toggle {
+  display: inline-flex; align-items: center; gap: 4px; color: #b9d5c7; font: 600 10px/1.2 var(--club-ui-font);
+  white-space: nowrap; cursor: pointer; margin-left: auto;
+}
+.club-shell .pitch-movement-toggle input { width: 13px; height: 13px; margin: 0; accent-color: #9cdec0; }
+.club-shell .pitch-movement-layer { pointer-events: none; }
+@media (max-width: 1050px) {
+  html body .app-shell.club-shell .content-area .newsroom-page .news-story-list { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+}
+@media (max-width: 750px) {
+  html body .app-shell.club-shell .content-area .newsroom-page .newsroom-top-grid { grid-template-columns: minmax(0,1fr) !important; }
+  html body .app-shell.club-shell .content-area .newsroom-page .news-lead-art { min-height: 145px !important; }
+}
+@media (max-width: 480px) {
+  html body .app-shell.club-shell .content-area .newsroom-page .news-lead { grid-template-columns: minmax(0,1fr) !important; }
+  html body .app-shell.club-shell .content-area .newsroom-page .news-lead-art { min-height: 110px !important; max-height: 135px !important; }
+  html body .app-shell.club-shell .content-area .newsroom-page .news-story-list { grid-template-columns: minmax(0,1fr) !important; }
+}
+/* The compact workspace rules use repeated selectors. Keep the editorial
+   image and reading column at their intended proportions. */
+html body .app-shell.club-shell .content-area.content-area .newsroom-page.newsroom-page .news-lead.news-lead {
+  grid-template-columns: minmax(145px,.65fr) minmax(0,1.35fr) !important;
+  align-self: stretch !important;
+}
+html body .app-shell.club-shell .content-area.content-area .newsroom-page.newsroom-page .news-lead-art {
+  display: grid !important; min-height: 190px !important; max-height: none !important;
+}
+html body .app-shell.club-shell .content-area.content-area .newsroom-page.newsroom-page .news-breaking-card {
+  max-height: none !important; overflow: visible !important; height: auto !important;
+}
+html body .app-shell.club-shell .content-area.content-area .newsroom-page.newsroom-page .news-story-list .news-story-row {
+  padding: 10px !important; gap: 5px 8px !important;
+}
+html body .app-shell.club-shell .content-area.content-area .newsroom-page.newsroom-page .news-story-row h3 {
+  font: 700 15px/1.3 var(--club-ui-font) !important;
+}
+html body .app-shell.club-shell .content-area.content-area .newsroom-page.newsroom-page .news-story-row p {
+  font: 400 13px/1.45 var(--club-ui-font) !important;
+}
+html body .app-shell.club-shell .content-area.content-area .newsroom-page.newsroom-page .news-lead-copy h2 {
+  font-family: var(--club-editorial-font) !important;
+}
+html body .app-shell.club-shell .content-area .newsroom-page .news-lead-footer .button-primary {
+  background: #9cdec0 !important; color: #163328 !important; border-color: #9cdec0 !important;
+}
+@media (max-width: 600px) {
+  html body .app-shell.club-shell .content-area.content-area .newsroom-page.newsroom-page .news-lead.news-lead {
+    grid-template-columns: minmax(0,1fr) !important;
+  }
+  html body .app-shell.club-shell .content-area.content-area .newsroom-page.newsroom-page .news-lead-art {
+    min-height: 110px !important; max-height: 135px !important;
+  }
+}
