@@ -102,3 +102,14 @@ html body .app-shell.club-shell .content-area :is(.panel,.table-card,.news-card,
 @media (prefers-reduced-motion: reduce) {
   .club-navigation * { transition: none !important; animation: none !important; }
 }
+.club-navigation-mobile-menu { display: none; }
+@media (max-width: 600px) {
+  .club-navigation-sections { display: none; }
+  .club-navigation-mobile-menu {
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+    margin-left: auto; padding: 7px 9px; border: 1px solid #8d7448;
+    border-radius: 4px; background: #20343d; color: #f2d28f !important; font-size: 12px !important;
+  }
+  .club-navigation-context > span { display: none; }
+  .club-navigation-popover { top: 44px; left: 8px; }
+}
