@@ -116,3 +116,22 @@ html body .app-shell.club-shell .content-area .overview-panel-snapshot .metrics-
   html body .app-shell.club-shell .content-area .hq-feature .hq-feature-copy h2 { font-size: 25px !important; }
   .club-shell .overview-panel-snapshot > .metrics-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
+html body .app-shell.club-shell .content-area .hq-feature .hq-feature-copy h2 {
+  font-family: Georgia, "Times New Roman", serif !important;
+}
+html body .app-shell.club-shell .content-area .hq-feature .hq-feature-copy .button-primary {
+  background: #21594a !important; border-color: #21594a !important; color: #fff !important;
+}
+html body .app-shell.club-shell .content-area .hq-feature .hq-feature-copy .button-secondary {
+  background: #e5e7dc !important; border-color: #a1b2a8 !important; color: #244137 !important;
+}
+.club-shell .overview-workspace .overview-pressure-card {
+  display: flex; flex-direction: column; justify-content: center; gap: 9px;
+  padding: 13px 15px !important;
+}
+.club-shell .overview-workspace .overview-pressure-card .overview-desk-heading strong {
+  font-size: 22px !important; font-variant-numeric: tabular-nums;
+}
+.club-shell .overview-workspace .overview-pressure-card > small { font-size: 12px !important; color: #b7cdc7; }
+.club-shell .overview-workspace .overview-inbox-list button strong { font-size: 13px !important; }
+.club-shell .overview-workspace .overview-inbox-list button small { font-size: 11px !important; }
