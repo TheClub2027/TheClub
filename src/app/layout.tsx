@@ -49,6 +49,7 @@ import "./player-trading-desk.css";
 import "./compact-workspaces.css";
 import "./dense-layout.css";
 import "./final-workspaces.css";
+import "./club-identity.css";
 
 export const metadata: Metadata = {
   title: "The Club · Football Management",
