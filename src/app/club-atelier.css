@@ -135,3 +135,26 @@ html body .app-shell.club-shell .content-area .hq-feature .hq-feature-copy .butt
 .club-shell .overview-workspace .overview-pressure-card > small { font-size: 12px !important; color: #b7cdc7; }
 .club-shell .overview-workspace .overview-inbox-list button strong { font-size: 13px !important; }
 .club-shell .overview-workspace .overview-inbox-list button small { font-size: 11px !important; }
+/* Keep the match briefing in the dark club palette. */
+html body .app-shell.club-shell .content-area .hq-feature {
+  background: #10272b !important; border-color: #35544f !important;
+}
+.club-shell .hq-feature .hq-feature-copy {
+  background: repeating-linear-gradient(0deg,transparent 0 27px,#99d5be0b 27px 28px),#142c30 !important;
+}
+html body .app-shell.club-shell .content-area .hq-feature .hq-feature-copy h2 {
+  color: #edf5ec !important;
+}
+html body .app-shell.club-shell .content-area .hq-feature .hq-feature-copy > .eyebrow {
+  color: #9cdec0 !important;
+}
+html body .app-shell.club-shell .content-area .hq-feature .hq-feature-copy > p:not(.eyebrow) {
+  color: #b6ccc5 !important;
+}
+.club-shell .hq-feature .hq-club-label { color: #d6eee1 !important; }
+html body .app-shell.club-shell .content-area .hq-feature .hq-feature-copy .button-primary {
+  background: #8fdbb8 !important; border-color: #8fdbb8 !important; color: #102c23 !important;
+}
+html body .app-shell.club-shell .content-area .hq-feature .hq-feature-copy .button-secondary {
+  background: #203c3b !important; border-color: #45635d !important; color: #e0f2e8 !important;
+}
