@@ -56,9 +56,10 @@ export default function ClubNavigation<T extends string>({ items, active, onNavi
         {!results.length && <p>No matching workspaces.</p>}
       </div> : <div className="club-rail-sections">{sections.map(section => {
         const open = (expanded ?? current) === section;
+        const SectionIcon = items.find(item => item.section === section)?.icon;
         return <div className="club-rail-section" key={section}>
           <button type="button" className={"club-rail-heading" + (current === section ? " current-section" : "")} aria-expanded={open} onClick={() => setExpanded(open ? "" : section)}>
-            {sectionNames[section] ?? section}<ChevronDown size={14} />
+            <span>{SectionIcon && <SectionIcon size={15} />}{sectionNames[section] ?? section}</span><ChevronDown size={14} />
           </button>
           {open && <div className="club-rail-links">{items.filter(item => item.section === section).map(({ id, label, icon: Icon }) =>
             <button type="button" key={id} aria-current={active === id ? "page" : undefined} onClick={() => navigate(id)}><Icon size={16} /><span>{label}</span></button>)}</div>}
