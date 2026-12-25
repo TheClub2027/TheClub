@@ -1707,10 +1707,10 @@ function Overview({ career, setCareer, onAdvance, seasonEnd, onPlayerProfile }: 
     <div className={`overview-panel overview-panel-${workspace}`}>
       {workspace === "snapshot" && <>
         <section className="hq-feature" aria-label="Club Headquarters next fixture">
-          <div className="hq-signal" aria-hidden="true"><span>CLUB SIGNAL</span><i className="hq-signal-bars" /><span>{seasonEnd ? "SEASON END" : `ROUND ${career.round}`}</span></div>
+          <div className="hq-arena-window" aria-hidden="true"><div className="hq-signal"><span>GROUND VIEW</span><i className="hq-signal-bars" /><span>{seasonEnd ? "SEASON END" : `ROUND ${career.round}`}</span></div></div>
           <div className="hq-feature-copy">
             <div className="hq-club-label"><ClubCrest club={club} size="normal" /><span>{club.name} · Club Headquarters</span></div>
-            <p className="eyebrow">CLUB HEADQUARTERS · NEXT FIXTURE</p>
+            <p className="eyebrow">FIXTURE BRIEFING</p>
             <h2>{homeClub && awayClub ? <>{homeClub.name} <span>v</span> {awayClub.name}</> : "Season planning"}</h2>
             <p>{nextFixture ? `${pageDate(nextFixture.date)} · ${formatGameTime(15)} · ${league.name}` : "No upcoming fixture scheduled"}</p>
             <div><button className="button button-primary" onClick={onAdvance}>{seasonEnd ? "Start next season" : "Advance career"} <Flag size={14} /></button>
