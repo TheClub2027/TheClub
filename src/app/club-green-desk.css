@@ -136,3 +136,13 @@ html body .app-shell.club-shell .content-area .newsroom-page .news-lead-footer .
     min-height: 110px !important; max-height: 135px !important;
   }
 }
+/* Shared selection states follow the same forest palette across workspaces. */
+html body .app-shell.club-shell .content-area :is(.button-primary,.tactics-phase-tabs button.selected,.tactics-tab-buttons button[aria-selected="true"]) {
+  background: #9cdec0 !important; border-color: #9cdec0 !important; color: #163328 !important;
+}
+html body .app-shell.club-shell .content-area :is(.newsroom-page,.tactics-screen) :is(button.active,button[aria-selected="true"]) {
+  background: #9cdec0 !important; border-color: #9cdec0 !important; color: #163328 !important;
+}
+html body .app-shell.club-shell .main-shell > .topbar .button-primary {
+  background: #9cdec0 !important; border-color: #9cdec0 !important; color: #163328 !important;
+}
