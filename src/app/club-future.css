@@ -79,3 +79,17 @@ html body .app-shell.club-shell .content-area :is(.panel,.table-card,.news-card,
 @media (prefers-reduced-motion: reduce) {
   .club-shell * { scroll-behavior: auto !important; }
 }
+html body .app-shell.club-shell .content-area .hq-feature .hq-feature-copy h2 {
+  font-size: clamp(25px,3.1vw,46px) !important; line-height: 1.08 !important;
+  font-weight: 800 !important; color: #edf8ff !important; letter-spacing: -.045em !important;
+}
+html body .app-shell.club-shell .content-area .hq-feature .hq-feature-copy > p:not(.eyebrow) {
+  font-size: 14px !important; color: #c2d6e5 !important;
+}
+html body .app-shell.club-shell :is(.content-area .button-primary,.topbar .advance-button,.content-area .overview-tabs button.active) {
+  background: linear-gradient(110deg,#92f2dd,#59cce3) !important;
+  color: #09232b !important; border-color: #72e9e1 !important;
+}
+@media (max-width: 700px) {
+  html body .app-shell.club-shell .content-area .hq-feature .hq-feature-copy h2 { font-size: clamp(20px,5.5vw,28px) !important; }
+}
