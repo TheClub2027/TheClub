@@ -1707,6 +1707,7 @@ function Overview({ career, setCareer, onAdvance, seasonEnd, onPlayerProfile }: 
     <div className={`overview-panel overview-panel-${workspace}`}>
       {workspace === "snapshot" && <>
         <section className="hq-feature" aria-label="Club Headquarters next fixture">
+          <div className="hq-signal" aria-hidden="true"><span>CLUB SIGNAL</span><i className="hq-signal-bars" /><span>{seasonEnd ? "SEASON END" : `ROUND ${career.round}`}</span></div>
           <div className="hq-feature-copy">
             <div className="hq-club-label"><ClubCrest club={club} size="normal" /><span>{club.name} · Club Headquarters</span></div>
             <p className="eyebrow">CLUB HEADQUARTERS · NEXT FIXTURE</p>

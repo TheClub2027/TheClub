@@ -1,0 +1,81 @@
+/* The Club • contemporary broadcast interface */
+html body > .app-shell.club-shell {
+  --club-ink: #eaf4ff;
+  --club-muted: #a8bdd0;
+  --club-gold: #72e9e1;
+  --club-teal: #55e7d5;
+  --club-line: #294453;
+  --club-panel: #102330;
+  background: #07111c !important;
+  color: var(--club-ink);
+}
+.club-shell .club-navigation {
+  background: linear-gradient(105deg,#0c1928,#102737 65%,#122034);
+  border-bottom: 1px solid #3f797e;
+  box-shadow: 0 3px 16px #030a1360;
+}
+.club-shell .club-navigation-brand { border-color: #365668; }
+.club-shell .club-navigation-brand .club-wordmark strong { color: #edf7ff; }
+.club-shell .club-navigation-brand .club-wordmark b { color: #72e9e1; }
+.club-shell .club-navigation-sections button.is-current {
+  color: #08232a;
+  background: linear-gradient(110deg,#8cf6df,#55cce6);
+}
+.club-shell .club-navigation-context { background: #101f30; border-color: #27404f; }
+.club-shell .club-navigation-context button[aria-current="page"] { color: #87f2e5; }
+.club-shell .club-navigation-popover { background: #112737; border-color: #39848a; }
+.club-shell .club-navigation-results button:hover,
+.club-shell .club-navigation-results button[aria-current="page"] { background: #1c4150; color: #9ff9e9; }
+html body .app-shell.club-shell .main-shell > .topbar {
+  background: #0b1a27 !important; border-color: #294453 !important;
+}
+html body .app-shell.club-shell .content-area {
+  background: radial-gradient(ellipse at 100% 0%,#16465565,transparent 40%),
+    linear-gradient(90deg,#58b9ce0b 1px,transparent 1px),
+    linear-gradient(#58b9ce0b 1px,transparent 1px),#091723 !important;
+  background-size: auto, 36px 36px, 36px 36px, auto !important;
+}
+html body .app-shell.club-shell .content-area :is(.panel,.table-card,.news-card,.metric-card,.next-match-card,.club-focus-card) {
+  background-color: #102330 !important; border-color: #294453 !important;
+}
+.club-shell .content-area .eyebrow { color: #76e4da !important; }
+.club-shell .button-primary, .club-shell .overview-tabs button.active {
+  background: linear-gradient(110deg,#92f2dd,#59cce3) !important;
+  border-color: #72e9e1 !important; color: #09232b !important;
+}
+.club-shell .button-secondary { background: #142e3d !important; border-color: #365769 !important; color: #eaf4ff !important; }
+.club-shell .hq-feature {
+  isolation: isolate; align-items: center; min-height: clamp(190px,27vh,310px);
+  border: 1px solid #3c797d; border-radius: 7px;
+  background: linear-gradient(90deg,#071827f5 0%,#0b2234df 29%,#0b22344a 65%,#07182750 100%),
+    url("/scenes/club-night-arena-v2.webp") center 47% / cover;
+}
+.club-shell .hq-feature::after {
+  content: ""; pointer-events: none; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(0deg,#08212a80,transparent 36%);
+  box-shadow: inset 0 -2px 0 #64e1d9;
+}
+.club-shell .hq-feature-copy { padding: clamp(12px,2vw,28px); gap: 7px; }
+.club-shell .hq-feature-copy h2 { font-size: clamp(22px,2.8vw,44px); letter-spacing: -.045em; }
+.club-shell .hq-club-label { color: #b1f6ec; }
+.club-shell .hq-feature-copy > .eyebrow { font-size: 10px; letter-spacing: .19em; }
+.hq-signal {
+  position: absolute; right: 16px; bottom: 13px; display: grid; gap: 5px;
+  min-width: 112px; padding: 8px 11px; color: #b9fff1; background: #0b2233d9;
+  border: 1px solid #4a9b9d; border-radius: 4px; pointer-events: none;
+  font: 700 10px/1.3 ui-monospace,monospace; letter-spacing: .08em;
+}
+.hq-signal-bars { height: 12px; width: 70px; background: repeating-linear-gradient(90deg,#61dfd0 0 3px,transparent 3px 6px); clip-path: polygon(0 70%,14% 40%,28% 75%,42% 0,56% 55%,70% 20%,84% 60%,100% 30%,100% 100%,0 100%); }
+.club-shell .overview-pressure-meter i { background: linear-gradient(90deg,#57dfcd,#56b8e9) !important; }
+.club-shell .live-match-score { border-color: #43888d !important; }
+.club-shell .live-score-number strong { color: #82f0df !important; }
+.club-shell :is(button,input,select,summary):focus-visible { outline-color: #75f4e2 !important; }
+@media (max-width: 700px) {
+  .club-shell .hq-feature { min-height: 175px; background-position: 60% 47%; }
+  .hq-signal { display: none; }
+  .club-shell .hq-feature-copy { padding: 12px; }
+  .club-shell .hq-feature-copy h2 { font-size: clamp(20px,5.5vw,28px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .club-shell * { scroll-behavior: auto !important; }
+}
