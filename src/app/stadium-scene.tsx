@@ -13,6 +13,8 @@ import { campusPlotIsOwned, facilitySiteHasCollision, facilitySizeFactor, getSta
 import type { FacilitySiteFootprint, StadiumFacilityKey, StadiumLandSide } from "@/lib/stadium-facilities";
 import type { Draft } from "./stadium-architect";
 import { addStadiumContext } from "./stadium-context";
+import { addStadiumConstructionDetails } from "./stadium-construction-details";
+import { stadiumCharacterSeed, getStadiumCharacter, stadiumSeatAccent } from "../lib/stadium-character";
 import type { LiveMatchAction, TacticalPhasePlan } from "@/lib/game";
 import { getBroadcastCrowdReaction, getBroadcastFacingAngle, getBroadcastPlayerPose, getBroadcastRefereeTarget, getStadiumBroadcastFrame, stepBroadcastOfficial } from "@/lib/stadium-broadcast";
 import { LIVE_MATCH_ACTION_SECONDS, LIVE_MATCH_SEQUENCE_SECONDS, getLivePlaybackAction, LIVE_SIMULATION_STEP_SECONDS, createLiveSimulationState, getLiveSimulationFrameDelta, interpolateLiveSimulation, resumeLiveSimulationPlaybackClock, stepLiveSimulation } from "@/lib/live-match-simulation";
@@ -120,10 +122,13 @@ function buildPitchTexture(draft: Draft) {
   const green = draft.pitchSurface === "Hybrid 5G" ? [46, 118, 64] : quality > 75 ? [50, 116, 61] : quality > 50 ? [93, 116, 61] : [123, 103, 60];
   ctx.fillStyle = `rgb(${green[0]},${green[1]},${green[2]})`;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  for (let stripe = 0; stripe < 20; stripe += 1) {
+  const pitchIdentity = stadiumCharacterSeed(draft.name + ":pitch-mowing");
+  const stripeCount = [14, 16, 18, 20][pitchIdentity % 4];
+  for (let stripe = 0; stripe < stripeCount; stripe += 1) {
     if (stripe % 2 === 0) {
       ctx.fillStyle = draft.pitchSurface === "Hybrid 5G" ? "rgba(111,177,93,.15)" : "rgba(115,163,89,.15)";
-      ctx.fillRect(stripe * 105, 0, 105, canvas.height);
+      const stripeWidth = canvas.width / stripeCount;
+      ctx.fillRect(stripe * stripeWidth, 0, stripeWidth, canvas.height);
     }
   }
   let grassSeed = 9029 + Math.round(quality * 73) + draft.capacity;
@@ -150,6 +155,14 @@ function buildPitchTexture(draft: Draft) {
   const pitchHeight = 68 * pixelsPerMetre;
   const insetY = (canvas.height - pitchHeight) / 2;
   const centerY = insetY + pitchHeight / 2;
+  // Subtle wear in the goalmouths and central channel, beneath the markings.
+  for (const goalX of [insetX, insetX + pitchWidth]) {
+    const wear = ctx.createRadialGradient(goalX, centerY, 0, goalX, centerY, pixelsPerMetre * 5);
+    wear.addColorStop(0, draft.pitchCondition < 75 ? "rgba(150,112,69,.32)" : "rgba(147,118,72,.13)");
+    wear.addColorStop(1, "rgba(150,112,69,0)");
+    ctx.fillStyle = wear;
+    ctx.fillRect(goalX - pixelsPerMetre * 5, centerY - pixelsPerMetre * 5, pixelsPerMetre * 10, pixelsPerMetre * 10);
+  }
   ctx.strokeStyle = "rgba(244,247,229,.91)";
   ctx.lineWidth = 2;
   ctx.strokeRect(insetX, insetY, pitchWidth, pitchHeight);
@@ -1513,6 +1526,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       group.userData.standSide = side;
       standPickTargets.push(group);
       const design = getStandDesign(draft.standDesigns[side]);
+      const character = getStadiumCharacter(club.id, draft.architecture, side, design.profile);
       const structure = STAND_STRUCTURES[design.profile];
       const giantEnd = design.profile === "giant-end";
       const baseRows = defaultStandRows;
@@ -1572,6 +1586,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       // grey defaults with this club's colours. The helper checks legacy
       // lightness in sRGB so mid-grey saves are not mistaken for charcoal.
       const seatPalette = getStadiumSeatPalette(draft.standSeatColors[side], clubSeatPrimary);
+      seatPalette[2] = seatPalette[1].clone().lerp(new THREE.Color(club.colors[1]), 0.48);
       const seatMatrices: THREE.Matrix4[] = [];
       const seatColorIndices: number[] = [];
       const dummy = new THREE.Object3D();
@@ -1670,14 +1685,13 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
               // Keep individual seats legible from the aerial designer view.
               // Slightly fuller chairs and club-colour emissive below prevent
               // the seating from blending into grey concrete at laptop scale.
-              dummy.scale.set(1.1, 1.24, 1);
+              dummy.scale.set(1, 1.06, 1);
               dummy.updateMatrix();
               seatMatrices.push(dummy.matrix.clone());
               // Keep the selected finish dominant across a stand. Use only
               // occasional lighter blocks as a seating pattern, so a red
               // stand still reads as red from the normal stadium camera.
-              const seatSection = Math.floor(column / 24) + tier;
-              seatColorIndices.push(seatSection % 8 === 7 ? 2 : 1);
+              seatColorIndices.push(stadiumSeatAccent(character, column, row, tier) ? 2 : 1);
             }
           } else {
             for (const aisle of [-0.4, 0, 0.4]) {
@@ -1715,7 +1729,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         const standSeatMaterial = seatMaterial.clone();
         standSeatMaterial.emissive.copy(seatPalette[1]);
         // Seat colour must survive roof shade, distance and mobile rendering.
-        standSeatMaterial.emissiveIntensity = 0.58;
+        standSeatMaterial.emissiveIntensity = 0.16;
         const seats = new THREE.InstancedMesh(seatGeometry, standSeatMaterial, seatMatrices.length);
         seatMatrices.forEach((matrix, index) => { seats.setMatrixAt(index, matrix); seats.setColorAt(index, seatPalette[seatColorIndices[index]]); });
         seats.instanceMatrix.needsUpdate = true;
@@ -2183,6 +2197,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       // Give each stand a forgiving invisible pick surface around its seating
       // bank. Small roof/facade details are difficult ray targets on laptop
       // screens, so users can now click anywhere over the stand to edit it.
+      addStadiumConstructionDetails({ parent: group, id: club.id, architecture: draft.architecture, side, profile: design.profile, span, outerRadius, topY, facadeHeight, roof: roofType, facade: facadeType, primary: club.colors[0], accent: club.colors[1], connected: deckBounds });
       const pickRadialDepth = outerRadius + Math.max(4.5, structure.overhang) - startRadius + 5;
       const pickMaterial = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0, colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
       const standPickSurface = new THREE.Mesh(
@@ -2498,6 +2513,10 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       { title: `${club.stadium.name}`, detail: "Welcome to the ground" },
       { title: "Community Football", detail: "Together in our town" },
       { title: "Season Tickets", detail: "Your place in the stands" },
+      { title: `${club.city} Travel`, detail: "Matchday travel partner" },
+      { title: `${club.city} Electrical`, detail: "Local business partner" },
+      { title: `${club.city} Building Society`, detail: "Community partner" },
+      { title: `${club.city} Sports`, detail: "Supporting local football" },
     ];
     const clubAdSeed = [...club.id].reduce((hash, character) => Math.imul(hash ^ character.charCodeAt(0), 16777619), 2166136261) >>> 0;
     for (const [boardIndex, board] of boards.entries()) {
