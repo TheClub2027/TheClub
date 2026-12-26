@@ -137,3 +137,137 @@ html body .app-shell.club-shell .content-area .overview-table-only .table-card {
  .club-hub-match { grid-template-columns:minmax(0,1fr); }
  .club-hub .hub-pressure { border-left:0; border-top:1px solid #35534e; }
 }
+
+/* Dashboard and workspace refinements */
+html body .app-shell.club-shell .main-shell > .club-navigation {
+  background: linear-gradient(155deg,#17283a,#101a27 72%) !important;
+  border-right-color:#344a60 !important;
+}
+html body .app-shell.club-shell .content-area .club-hub { display:grid; gap:7px; }
+html body .app-shell.club-shell .content-area .club-hub-match {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(290px,36%); border:1px solid #37544f;
+  background:#162e30; border-radius:7px; overflow:hidden;
+}
+.club-hub-match-copy { padding:12px 15px !important; gap:6px !important; }
+html body .app-shell.club-shell .content-area .club-hub-match h2 { font:700 clamp(20px,2vw,29px)/1.15 "Segoe UI",system-ui,sans-serif !important; }
+.hub-fixture-facts { display:grid; grid-template-columns:1.4fr .8fr 1fr 1fr; gap:6px; width:100%; margin:3px 0; }
+.hub-fixture-facts > div { display:grid; align-content:start; gap:2px; border-left:2px solid #4c8173; padding:3px 7px; min-width:0; }
+.hub-fixture-facts small,.hub-pressure-stats small { color:#a9c5bb; font-size:11px; }
+.hub-fixture-facts b { color:#e0eee7; font-size:13px; overflow-wrap:anywhere; }
+.hub-form { display:flex; gap:3px; align-items:center; flex-wrap:wrap; }
+.hub-form i { font-style:normal; font-size:10px; line-height:18px; width:18px; text-align:center; border-radius:3px; background:#526672; color:white; }
+.hub-form .form-w { background:#277455; }.hub-form .form-l { background:#a34e48; }.hub-form .form-d { background:#586b79; }
+html body .app-shell.club-shell .content-area .club-hub .hub-pressure { background:#21302d; padding:10px 12px !important; }
+html body .app-shell.club-shell .content-area .hub-pressure-track {
+  height:9px !important; position:relative; overflow:visible; border-radius:6px;
+  background:linear-gradient(90deg,#47bc87 0%,#9ac966 30%,#dfbf52 50%,#e68a44 73%,#d34d4b 100%) !important;
+}
+html body .app-shell.club-shell .content-area .hub-pressure-track i {
+  display:block; height:100%; background:transparent !important; border-right:3px solid #fff; box-shadow:2px 0 3px #10231f; border-radius:0;
+}
+.hub-dashboard-grid { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(180px,.72fr) minmax(0,1fr); gap:7px; align-items:stretch; }
+.hub-dashboard-grid > section,.club-hub-messages { min-width:0; border:1px solid #38534e; border-radius:6px; padding:8px 10px; }
+.hub-dashboard-grid > section > header,.club-hub-messages > header { display:flex; justify-content:space-between; align-items:center; gap:4px; margin-bottom:5px; color:#e2eee8; font-size:13px; font-weight:700; }
+.hub-dashboard-grid > section > header span,.club-hub-messages > header span { display:flex; align-items:center; gap:5px; }
+.hub-league { background:#162a35; border-color:#37515e !important; }
+.hub-finance { background:#263128; border-color:#425740 !important; }
+.hub-team { background:#252b38; border-color:#474b60 !important; }
+.club-hub-messages { background:#1b2d30; }
+.hub-league-row { display:grid; grid-template-columns:23px minmax(0,1fr) 24px 30px 30px; gap:4px; align-items:center; padding:4px 3px; border-top:1px solid #ffffff13; color:#d8e7e4; font-size:12px; }
+.hub-league-row > :nth-child(n+3) { text-align:right; }
+.hub-league-row b { overflow-wrap:anywhere; }.hub-league-head { color:#9db5bc; font-size:10px; }
+.hub-current { background:#275144; border-left:2px solid #8de2bc; }
+.hub-finance-row { display:flex; justify-content:space-between; gap:5px; padding:8px 0; border-top:1px solid #ffffff17; color:#c4d3c8; font-size:12px; }
+.hub-finance-row strong { color:#e7f0dc; font-variant-numeric:tabular-nums; }
+.hub-team > div { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 5px; padding:5px 0; border-top:1px solid #ffffff17; }
+.hub-team > div b,.hub-team > div small { grid-column:1; }.hub-team > div button { grid-column:2; grid-row:1 / 3; }
+.hub-team b { color:#e2e4ef; font-size:13px; }.hub-team small { color:#b9bfce; font-size:11px; }
+@media(max-width:1050px) { .hub-dashboard-grid { grid-template-columns:1fr 1fr; }.hub-team { grid-column:1 / -1; } }
+@media(max-width:760px) {
+  html body .app-shell.club-shell .content-area .club-hub-match { grid-template-columns:1fr; }
+  .hub-fixture-facts { grid-template-columns:1fr 1fr; }.hub-dashboard-grid { grid-template-columns:1fr; }.hub-team { grid-column:auto; }
+}
+/* Put the editing controls beside the selected collection. */
+html body .app-shell.club-shell .content-area .kit-panel[data-kit-studio] .kit-room-layout {
+  display:grid !important; grid-template-columns:minmax(0,1fr) !important; gap:8px !important; align-items:start !important;
+}
+html body .app-shell.club-shell .content-area .kit-panel[data-kit-studio] .kit-room-layout > .kit-collection-board {
+  order:0 !important; width:100% !important; min-width:0 !important; grid-area:auto !important;
+}
+html body .app-shell.club-shell .content-area .kit-panel[data-kit-studio][data-kit-editor-open="false"] .kit-room-layout > :is(.kit-tool-rail,.kit-detail-rail) { display:none !important; }
+@media(min-width:950px) {
+  html body .app-shell.club-shell .content-area .kit-panel[data-kit-studio][data-kit-editor-open="true"] .kit-room-layout {
+    grid-template-columns:minmax(0,1fr) minmax(240px,26%) !important; grid-template-areas:"collection tools" "collection details" !important;
+  }
+  html body .app-shell.club-shell .content-area .kit-panel[data-kit-studio][data-kit-editor-open="true"] .kit-room-layout > .kit-collection-board { grid-area:collection !important; }
+  html body .app-shell.club-shell .content-area .kit-panel[data-kit-studio][data-kit-editor-open="true"] .kit-room-layout > .kit-tool-rail { grid-area:tools !important; }
+  html body .app-shell.club-shell .content-area .kit-panel[data-kit-studio][data-kit-editor-open="true"] .kit-room-layout > .kit-detail-rail { grid-area:details !important; }
+}
+html body .app-shell.club-shell .content-area .kit-panel[data-kit-studio][data-kit-editor-open="true"] .kit-room-layout > :is(.kit-tool-rail,.kit-detail-rail) {
+  display:block !important; width:100% !important; min-width:0 !important; padding:9px !important;
+}
+/* Use the available workspace height for directory results. */
+@media(min-width:801px) {
+  html body .app-shell.club-shell .content-area .world-directory-layout {
+    align-items:stretch !important; min-height:0 !important;
+  }
+  html body .app-shell.club-shell .content-area .world-directory-layout :is(.world-club-list,.world-club-profile) {
+    height:calc(100dvh - 180px) !important; max-height:calc(100dvh - 180px) !important; overflow:auto !important;
+  }
+}
+html body .app-shell.club-shell .content-area .world-club-profile .world-club-detail-grid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:8px !important; }
+html body .app-shell.club-shell .content-area .world-club-stadium-preview { width:100% !important; max-width:none !important; }
+html body .app-shell.club-shell .content-area .world-club-stadium-preview :is(.world-ground-live,svg,canvas) { max-width:100% !important; }
+@media(max-width:800px) {
+  html body .app-shell.club-shell .content-area .world-club-profile .world-club-detail-grid { grid-template-columns:1fr !important; }
+}
+html body .app-shell.club-shell .content-area .world-market-panel { gap:3px !important; }
+html body .app-shell.club-shell .content-area .world-market-panel .world-market-toolbar { padding:3px 5px !important; }
+html body .app-shell.club-shell .content-area .world-market-panel .transfer-table-scroll {
+  height:calc(100dvh - 195px) !important; max-height:calc(100dvh - 195px) !important; min-height:180px !important;
+}
+html body .app-shell.club-shell .content-area .world-market-panel table.transfer-table tbody td {
+  padding:1px 5px !important; height:24px !important; font-size:12px !important; line-height:1.15 !important;
+}
+html body .app-shell.club-shell .content-area .world-market-panel table.transfer-table thead th {
+  padding:2px 4px !important; height:26px !important;
+}
+html body .app-shell.club-shell .content-area .world-market-panel table.transfer-table th button {
+  min-height:22px !important; height:auto !important; padding:2px 4px !important;
+}
+html body .app-shell.club-shell .content-area .world-market-panel .transfer-table-scroll .transfer-action-stack :is(button,select) {
+  height:19px !important; min-height:19px !important; padding:1px 4px !important;
+}
+html body .app-shell.club-shell .content-area .world-market-panel .transfer-table-scroll td .player-link {
+  padding:1px 3px !important; min-height:0 !important;
+}
+@media(max-width:800px) {
+  html body .app-shell.club-shell .content-area .world-market-panel .transfer-table-scroll { height:60dvh !important; max-height:60dvh !important; }
+}
+
+/* Compact theme scales the workspace to 83%, so account for that in viewport sizing. */
+@media(min-width:901px) {
+  html body .app-shell.club-shell.compact-theme .content-area.content-area:has(.world-directory-layout) .world-directory-layout.world-directory-layout {
+    height:max(280px,calc(100dvh / .83 - 220px)) !important; min-height:0 !important; align-items:stretch !important;
+  }
+  html body .app-shell.club-shell.compact-theme .content-area.content-area .world-directory-layout .world-club-list,
+  html body .app-shell.club-shell.compact-theme .content-area.content-area .world-directory-layout .world-club-profile {
+    height:100% !important; max-height:none !important; min-height:0 !important; overflow:auto !important;
+  }
+}
+html body .app-shell.club-shell .content-area .world-club-profile[data-detail-tab="overview"] .world-club-detail-grid {
+  display:grid !important; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) !important; align-items:start !important;
+}
+html body .app-shell.club-shell .content-area .world-club-profile[data-detail-tab="overview"] .world-club-detail-grid > .world-club-detail-card {
+  display:block !important; min-width:0; padding:8px !important;
+}
+html body .app-shell.club-shell .content-area .world-club-profile[data-detail-tab="overview"] .world-club-detail-grid > :first-child {
+  grid-row:span 3;
+}
+html body .app-shell.club-shell .content-area .world-club-profile[data-detail-tab="overview"] .world-club-stadium-preview {
+  max-height:290px; overflow:hidden;
+}
+@media(max-width:800px) {
+  html body .app-shell.club-shell .content-area .world-club-profile[data-detail-tab="overview"] .world-club-detail-grid { grid-template-columns:1fr !important; }
+  html body .app-shell.club-shell .content-area .world-club-profile[data-detail-tab="overview"] .world-club-detail-grid > :first-child { grid-row:auto; }
+}

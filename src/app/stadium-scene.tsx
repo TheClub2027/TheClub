@@ -1886,6 +1886,14 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           addBox(0.5, 2.75, 0.24, sign * (facadeRadius + 2.52), 1.82, entranceZ + 1.7, "#d0c49b", group, 0.55);
         }
       }
+      // Grounded entrance bollards mark the public access points on each stand.
+      for (const entrance of [-0.32, 0.32]) {
+        for (const offset of [-2.1, 2.1]) {
+          const along = span * entrance + offset;
+          addBox(longSide ? 0.32 : 0.32, 1.15, 0.32, longSide ? along : sign * (facadeRadius + 4.1), 0.575, longSide ? sign * (facadeRadius + 4.1) : along, "#465654", group, 0.5);
+          addBox(0.36, 0.18, 0.36, longSide ? along : sign * (facadeRadius + 4.1), 0.95, longSide ? sign * (facadeRadius + 4.1) : along, club.colors[1], group, 0.4);
+        }
+      }
       const faceX = longSide ? 0 : sign * (facadeRadius + 2.55);
       const faceZ = longSide ? sign * (facadeRadius + 2.55) : 0;
       const faceRotation = longSide ? side === "north" ? Math.PI : 0 : side === "west" ? -Math.PI / 2 : Math.PI / 2;
@@ -1894,14 +1902,14 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         : side === "east" ? "Honouring the club's greats"
           : side === "south" ? `Established ${club.foundedYear ?? "by the community"}`
             : "The home end";
-      const exteriorSignWidth = Math.min(span * 0.82, 76);
-      const exteriorSignHeight = 3;
-      const exteriorSignY = Math.min(facadeHeight - 1.45, Math.max(4.2, facadeHeight * 0.62));
+      const exteriorSignWidth = Math.min(span * 0.48, 38);
+      const exteriorSignHeight = 2.5;
+      const exteriorSignY = Math.max(2.1, Math.min(facadeHeight - 1.7, facadeHeight * 0.62));
       // Mount one compact stand plaque directly onto the outer facade in every
       // facilities view. Keep it within the wall height so it cannot appear to
       // float above the roofline.
       const showExteriorStandName = mode === "facilities";
-      const showPitchStandName = false;
+      const showPitchStandName = mode === "facilities" && preset === "Pitch";
       if (showExteriorStandName && longSide) {
         addBox(exteriorSignWidth + 1.4, exteriorSignHeight + 0.48, 0.54, 0, exteriorSignY, sign * (facadeRadius + 2.52), "#0b1820", group, 0.34);
         addBox(exteriorSignWidth + 0.8, 0.14, 0.59, 0, exteriorSignY + exteriorSignHeight / 2, sign * (facadeRadius + 2.55), club.colors[1], group, 0.34);
@@ -1918,8 +1926,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         group.add(exteriorPlaque);
       }
       const fasciaNameWidth = Math.min(span * 0.67, 74);
-      const fasciaNameY = Math.max(8.2, Math.min(topY - 1.25, topY - 0.6));
-      const fasciaNameRadial = startRadius - 0.9;
+      const fasciaNameY = Math.max(2.4, topY - 1.25);
+      const fasciaNameRadial = startRadius + (tierCount - 1) * tierRun + rows * rowRun - 0.5;
       const fasciaNameX = longSide ? 0 : sign * fasciaNameRadial;
       const fasciaNameZ = longSide ? sign * fasciaNameRadial : 0;
       if (showPitchStandName) {
@@ -3795,7 +3803,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       <div className="match-stadium-live-tag"><span /> LIVE MATCH · {matchMinute >= 90 ? "90′" : `${matchMinute}′`}</div>
     </> : <>
       {placementFacility && <div className="stadium-placement-prompt" role="status"><strong>PLACING {placementFacility.replace(/([A-Z])/g, " $1").toUpperCase()}</strong><span>{placementNotice || "Click an open area around the stadium to set its position"}</span></div>}
-      <div className="stadium-scene-toolbar" role="group" aria-label="Stadium camera views">{(["Aerial", "Campus", "Broadcast", "Pitch", "Stand view"] as const).map((view) => <button type="button" key={view} aria-pressed={preset === view} className={preset === view ? "active" : ""} onClick={() => resetView(view)}>{view}</button>)}<button type="button" className={`stadium-crowd-preview-toggle ${matchdayCrowd ? "active" : ""}`} aria-pressed={matchdayCrowd} onClick={() => setMatchdayCrowd((value) => !value)}>{matchdayCrowd ? "Fans on" : "Fans off"}</button></div>
+      <div className="stadium-scene-toolbar" role="group" aria-label="Stadium camera views">{(["Aerial", "Pitch"] as const).map((view) => <button type="button" key={view} aria-pressed={preset === view} className={preset === view ? "active" : ""} onClick={() => resetView(view)}>{view}</button>)}<button type="button" className={`stadium-crowd-preview-toggle ${matchdayCrowd ? "active" : ""}`} aria-pressed={matchdayCrowd} onClick={() => setMatchdayCrowd((value) => !value)}>{matchdayCrowd ? "Fans on" : "Fans off"}</button></div>
       {sceneReady && !webglUnavailable && <div className="stadium-scene-tip"><span>DRAG TO SPIN 360°</span><i /><button type="button" aria-label="Zoom out" onClick={() => changeZoom(1.2)}>−</button><span aria-live="polite">{zoomPercent}%</span><button type="button" aria-label="Zoom in" onClick={() => changeZoom(1 / 1.2)}>+</button><button type="button" aria-label="Reset stadium view" onClick={() => resetView(preset)}>Reset</button></div>}
     </>}
   </div>;

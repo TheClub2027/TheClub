@@ -30,7 +30,7 @@ export default function ManagerPressure({ career, compact = false }: { career: C
       </div>
       <details><summary>Pressure factors &amp; recent changes</summary>
         <p>Current pressure contributions</p><div className="hub-pressure-factors">{factors.map(([name, value]) => <span key={name}>{name} <b>+{value.toFixed(1)}</b></span>)}</div>
-        <p>Board confidence {club.boardTrust}/100 · Supporters {club.supporterConfidence}/100 · Media {media.score}/100</p>
+        <p>Media sentiment {media.score}/100</p>
         {history.change ? <p>7-day change · Pressure {signed(history.change.pressure)} · Board {signed(history.change.board)} · Squad {signed(history.change.squad)}</p> : <p>Seven-day trend will appear once enough history is recorded.</p>}
         {history.entries.slice(0, 3).map(e => <p key={e.id}>{e.date} · {e.reason} · Pressure {e.pressure}</p>)}
       </details>

@@ -510,7 +510,7 @@ export function searchWorldDatabase(query: string, group: WorldPlayerFilter, pag
     if (group !== "All players" && playerGroup !== group) continue;
     if (criteria.regionalProgramme && (playerGroup !== "Academy" || !isRegionalProgrammePlayer(`world-${String(index + 1).padStart(5, "0")}`))) continue;
     const player = worldPlayer(index);
-    if (criteria.abilityRange) {
+    if (criteria.abilityRange || criteria.potentialRange) {
       const report = criteria.knownRatings?.get(player.id);
       if (!report && !criteria.initialKnowledge?.(player)) continue;
       const ability = report?.currentAbility ?? player.overall;
