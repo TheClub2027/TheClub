@@ -1,9 +1,41 @@
 "use client";
-import { getBoardPressureSignals, getClub, getMediaOffice, getStakeholderHistory, type Career } from "@/lib/game";
+import { getBoardPressureSignals, getClub, getClubSackingPoint, getMediaOffice, getStakeholderHistory, getTable, type Career } from "@/lib/game";
 
-export default function ManagerPressure({ career }: { career: Career }) {
+export default function ManagerPressure({ career, compact = false }: { career: Career; compact?: boolean }) {
   const club = getClub(career), signals = getBoardPressureSignals(career), media = getMediaOffice(career);
   const history = getStakeholderHistory(career);
+
+  if (compact) {
+    const row = getTable(career).find(r => r.clubId === club.id);
+    const pressure = Math.round(career.pressure ?? 18);
+    const threshold = getClubSackingPoint(club);
+    const factors = [
+      ["Results", signals.form], ["Press", signals.press * .62],
+      ["Supporters", signals.supporters * .65], ["Squad", signals.players * .7],
+      ["Dressing room", signals.dressingRoom * .55], ["Board", signals.board * .55],
+      ["Expectations", signals.expectations * .8],
+    ] as const;
+    const signed = (n: number) => n > 0 ? "+" + n : String(n);
+    return <section className="hub-pressure" aria-label="Manager pressure">
+      <header><span>Manager Pressure</span><strong>{pressure}<small> / 100</small></strong></header>
+      <div className="hub-pressure-track" role="meter" aria-label="Manager pressure" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pressure}><i style={{width: pressure + "%"}} /></div>
+      <p>{pressure >= threshold ? "Board review threshold reached" : pressure >= 60 ? "High pressure" : pressure >= 35 ? "Under scrutiny" : "Position stable"} · Review threshold {threshold}</p>
+      <div className="hub-pressure-stats">
+        <div><small>League position</small><b>{row?.played ? "#" + signals.position : "No games"}</b></div>
+        <div><small>Board target</small><b>{club.ambition ?? "Top " + club.targetPosition}</b></div>
+        <div><small>Winless run</small><b>{career.winlessRun ?? 0} matches</b></div>
+        <div><small>Squad rapport</small><b>{signals.averageRapport}/100</b></div>
+        <div><small>Board confidence</small><b>{club.boardTrust}/100</b></div>
+        <div><small>Supporters</small><b>{club.supporterConfidence}/100</b></div>
+      </div>
+      <details><summary>Pressure factors &amp; recent changes</summary>
+        <p>Current pressure contributions</p><div className="hub-pressure-factors">{factors.map(([name, value]) => <span key={name}>{name} <b>+{value.toFixed(1)}</b></span>)}</div>
+        <p>Board confidence {club.boardTrust}/100 · Supporters {club.supporterConfidence}/100 · Media {media.score}/100</p>
+        {history.change ? <p>7-day change · Pressure {signed(history.change.pressure)} · Board {signed(history.change.board)} · Squad {signed(history.change.squad)}</p> : <p>Seven-day trend will appear once enough history is recorded.</p>}
+        {history.entries.slice(0, 3).map(e => <p key={e.id}>{e.date} · {e.reason} · Pressure {e.pressure}</p>)}
+      </details>
+    </section>;
+  }
   const metrics = [
     ["Board Confidence", club.boardTrust, "Board support for the current project."],
     ["Supporter Confidence", club.supporterConfidence, "Support reflects results and club expectations."],

@@ -54,7 +54,7 @@ export default function StaffManagement({ career, setCareer, mode, startInDirect
   const overrides = career.staffChanges ?? {};
   const formerStaff = useMemo(() => getFormerPlayerStaff(career), [career]);
   const worldCounts = useMemo(() => countWorldStaff(overrides), [overrides]);
-  const pageSize = 30;
+  const pageSize = 80;
   const results = useMemo(() => searchWorldStaff(deferredQuery, role, status, page * pageSize, pageSize, overrides, formerStaff, sort, descending, career.staffProfiles, career.season), [deferredQuery, role, status, page, overrides, formerStaff, sort, descending, career.staffProfiles, career.season]);
   const clubStaff = club.staff ?? [];
   const staffingRoles = STAFF_ROLES.filter(role => !["First-Team Manager", "Chairperson", "Finance Director", "Supporter Director"].includes(role));

@@ -14,7 +14,7 @@ function hash(value: string) {
 }
 
 /** A club-specific ground illustration remains available without WebGL. */
-export default function ClubGroundArtwork({ club }: { club: Club }) {
+export default function ClubGroundArtwork({ club, fillFrame = false }: { club: Club; fillFrame?: boolean }) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const seed = hash(club.id);
   const random = (n: number) => (hash(club.id + ":" + n) % 1000) / 1000;
@@ -30,7 +30,7 @@ export default function ClubGroundArtwork({ club }: { club: Club }) {
     return { tiers, depth: 6 + tiers * 4 * structure.rowFactor, height: 2 + tiers * (2.8 + structure.riserHeight) };
   };
   const terrain = club.stadium.siteSetting ?? "Suburban campus";
-  return <svg className="club-ground-artwork" viewBox="0 0 640 345" role="img" aria-label={club.stadium.name + " stadium illustration"}>
+  return <svg className="club-ground-artwork" viewBox="0 0 640 345" preserveAspectRatio={fillFrame ? "xMidYMid slice" : "xMidYMid meet"} role="img" aria-label={club.stadium.name + " stadium illustration"}>
     <defs>
       <linearGradient id={id+"sky"} x2="0" y2="1"><stop stopColor="#779eb5"/><stop offset="1" stopColor="#d6e1db"/></linearGradient>
       <linearGradient id={id+"roof"} x2="0" y2="1"><stop stopColor="#b5c5ce"/><stop offset="1" stopColor="#657783"/></linearGradient>

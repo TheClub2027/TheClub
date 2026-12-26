@@ -23,7 +23,7 @@ import type { LiveSimulationPlaybackClock, LiveSimulationPlayer, LiveSimulationS
 import { getStadiumStandTitle, StadiumDistrictBackdrop, StadiumSignageOverlay } from "./stadium-svg-details";
 
 export type MatchSceneMarker = { id: string; clubId: string; team: "home" | "away"; attacksRight: boolean; position: Position; role?: string; formationRole?: string; instruction?: import("@/lib/game").PlayerTacticalInstruction; markPlayerId?: string; forceFoot?: "Either" | "Left" | "Right"; pressTargetIds?: string[]; pace?: number; stamina?: number; condition?: number; style?: "Possession" | "High press" | "Counter attack"; mentality?: "Attacking" | "Balanced" | "Cautious"; pressingIntensity?: number; defensiveLine?: number; passingTempo?: number; tacticalPhasePlan?: TacticalPhasePlan; attackingWidth?: number; defensiveCompactness?: number; x: number; z: number; color: string; secondaryColor?: string; number: number; name: string };
-type Props = { club: Club; draft: Draft; selectedStand: StandSide | null; onSelectStand: (side: StandSide) => void; placementFacility: StadiumFacilityKey | null; onPlaceFacility: (key: StadiumFacilityKey, position: { x: number; z: number }) => void; mode?: "facilities" | "match"; matchViewpoint?: "broadcast" | "stand"; matchMinute?: number; matchSpeed?: number; matchPlaying?: boolean; matchBreak?: "half-time" | "full-time" | null; matchPlayers?: MatchSceneMarker[]; matchActions?: LiveMatchAction[]; crowdFill?: number; externalFacilitiesFallback?: boolean; onSceneReady?: (ready: boolean) => void; zoomCommand?: { direction: "in" | "out"; sequence: number } };
+type Props = { club: Club; draft: Draft; selectedStand: StandSide | null; onSelectStand: (side: StandSide) => void; placementFacility: StadiumFacilityKey | null; onPlaceFacility: (key: StadiumFacilityKey, position: { x: number; z: number }) => void; mode?: "facilities" | "match"; matchViewpoint?: "broadcast" | "stand"; matchMinute?: number; matchSpeed?: number; matchPlaying?: boolean; matchBreak?: "half-time" | "full-time" | null; matchPlayers?: MatchSceneMarker[]; matchActions?: LiveMatchAction[]; crowdFill?: number; externalFacilitiesFallback?: boolean; onSceneReady?: (ready: boolean) => void; onSceneUnavailable?: () => void; zoomCommand?: { direction: "in" | "out"; sequence: number } };
 type ViewPreset = "Aerial" | "Campus" | "Broadcast" | "Pitch" | "Stand view" | "Matchday";
 
 const CAMERA: Record<ViewPreset, [number, number, number]> = {
@@ -782,7 +782,7 @@ function playerNameTexture(name: string, teamColor = "#e8edf4") {
   return texture;
 }
 
-export default function StadiumScene({ club, draft, selectedStand, onSelectStand, placementFacility, onPlaceFacility, mode = "facilities", matchViewpoint = "broadcast", matchMinute = 0, matchSpeed = 1, matchPlaying = false, matchBreak = null, matchPlayers = [], matchActions = [], crowdFill = 0.8, externalFacilitiesFallback = false, onSceneReady, zoomCommand }: Props) {
+export default function StadiumScene({ club, draft, selectedStand, onSelectStand, placementFacility, onPlaceFacility, mode = "facilities", matchViewpoint = "broadcast", matchMinute = 0, matchSpeed = 1, matchPlaying = false, matchBreak = null, matchPlayers = [], matchActions = [], crowdFill = 0.8, externalFacilitiesFallback = false, onSceneReady, onSceneUnavailable, zoomCommand }: Props) {
   const stageRef = useRef<HTMLDivElement>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
   const cameraPositionRef = useRef<[number, number, number] | null>(null);
@@ -796,6 +796,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
   const [matchdayCrowd, setMatchdayCrowd] = useState(mode === "facilities");
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
+  useEffect(() => { if (webglUnavailable) onSceneUnavailable?.(); }, [webglUnavailable, onSceneUnavailable]);
   const renderedFrameRef = useRef(false);
   const [placementNotice, setPlacementNotice] = useState("");
   const selectedStandRef = useRef<StandSide | null>(selectedStand);
