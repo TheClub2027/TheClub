@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync, renameSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
+import { readSoakCheckpoint, writeSoakCheckpoint } from "./soak-checkpoint";
 import {
   acceptSponsor,
   advanceCareerCalendarDay,
@@ -94,7 +95,7 @@ function assertSeasonInvariants(career: Career, season: number, activeLeagueIds:
   assert.ok(career.players.every((player) => !player.retired || player.clubId === null), "retired players leave active squads");
   const seniorCounts = new Map<string, number>();
   for (const player of career.players) {
-    if (player.clubId && player.age >= 18 && !player.retired) seniorCounts.set(player.clubId, (seniorCounts.get(player.clubId) ?? 0) + 1);
+    if (player.clubId && player.squadLevel === "First team" && !player.retired) seniorCounts.set(player.clubId, (seniorCounts.get(player.clubId) ?? 0) + 1);
   }
   for (const club of career.clubs) {
     // The human manager controls recruitment and may deliberately leave vacancies.
@@ -114,21 +115,12 @@ const resumeCheckpoint = checkpointPath && process.env.THE_CLUB_SOAK_RESUME === 
 const eventLimit = Number(process.env.THE_CLUB_SOAK_EVENT_LIMIT ?? 0);
 assert.ok(Number.isInteger(eventLimit) && eventLimit >= 0, "event limit must be a non-negative integer");
 let eventsThisRun = 0;
-const restored = resumeCheckpoint ? JSON.parse(readFileSync(checkpointPath, "utf8")) as Career & { __soakCalendarEvents?: number } : null;
+const restored = resumeCheckpoint ? readSoakCheckpoint<Career & { __soakCalendarEvents?: number }>(checkpointPath) : null;
 let career = restored ? normalizeCareer(restored) : createCareer("Career Durability Soak", chosenClubId);
 let resumedEvents = restored?.__soakCalendarEvents ?? 0;
 function saveCheckpoint(calendarEvents: number) {
   if (!checkpointPath) return;
-  const temporary = checkpointPath + ".tmp";
-  writeFileSync(temporary, JSON.stringify({ ...career, __soakCalendarEvents: calendarEvents }));
-  const pause = new Int32Array(new SharedArrayBuffer(4));
-  for (let attempt = 0; ; attempt++) {
-    try { renameSync(temporary, checkpointPath); return; }
-    catch (error) {
-      if (attempt >= 60 || !["EPERM", "EACCES", "EBUSY"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
-      Atomics.wait(pause, 0, 0, 250);
-    }
-  }
+  writeSoakCheckpoint(checkpointPath, { ...career, __soakCalendarEvents: calendarEvents });
 }
 career.id = `career-durability-soak-${chosenClubId}`;
 career.managerContract = { ...career.managerContract!, endSeason: 10_000 };
@@ -140,13 +132,14 @@ for (let iteration = career.season - 1; iteration < requestedSeasons; iteration 
   const seasonStart = Date.now();
   const activeLeagueIds = [...new Set(career.fixtures.filter((fixture) => fixture.competition !== "national-cup").map((fixture) => fixture.leagueId).filter((leagueId): leagueId is string => Boolean(leagueId)))];
   let eventCount = resumedEvents;
+  const resumedEventCount = resumedEvents;
   resumedEvents = 0;
 
   while (!isSeasonComplete(career)) {
     eventCount += 1;
     // International windows and additional cup rounds can share match dates.
     // Allow their separate calendar events while retaining a runaway guard.
-    assert.ok(eventCount <= 300, `season ${finishedSeason} did not make progress through the calendar`);
+    assert.ok(eventCount - resumedEventCount <= 300, `season ${finishedSeason} exceeded 300 calendar events since resuming`);
     career = resolveSoakInboxDecisions(career);
     assert.equal(getRequiredManagerInboxActions(career).length, 0, `season ${finishedSeason} resolves every currently visible required inbox decision before advancing`);
     const seed = 8_440_000 + finishedSeason * 10_000 + eventCount;
@@ -161,6 +154,10 @@ for (let iteration = career.season - 1; iteration < requestedSeasons; iteration 
       : advanceToNextCalendarEvent(career, seed);
     assert.notEqual(advance.event, "unavailable", `season ${finishedSeason} stopped at ${advance.message}`);
     assert.notEqual(advance.career, career, `season ${finishedSeason} calendar event made no progress`);
+    if (advance.event === "matchday" && advance.career.round === career.round) {
+      const fixtureCount = (c: Career) => [...c.fixtures, ...(c.domesticCupFixtures ?? []), ...(c.continentalFixtures ?? [])].filter(f => f.played).length;
+      assert.ok(fixtureCount(advance.career) > fixtureCount(career), `season ${finishedSeason} matchday did not settle a fixture: ${advance.message}`);
+    }
     career = advance.career;
     eventsThisRun += 1;
     if (eventLimit && eventsThisRun >= eventLimit) {
