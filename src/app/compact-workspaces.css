@@ -1,0 +1,1441 @@
+/* Keep the working content visible at laptop heights. */
+.start-screen .start-layout.start-layout-setup {
+  display: block !important; width: min(1320px, 100%); min-height: 0 !important;
+  padding: 18px 24px 26px !important; margin: 0 auto !important;
+}
+.start-layout-setup > .start-copy { display: none !important; }
+.start-layout-setup .new-career-setup-card {
+  width: 100% !important; max-width: none !important; height: auto !important;
+  max-height: none !important; overflow: visible !important; padding: 16px 20px !important;
+}
+.start-layout-setup .setup-heading { margin: 0 0 7px !important; gap: 10px; }
+.start-layout-setup .step-count { width: 36px; height: 36px; }
+.start-layout-setup .setup-intro { display: none !important; }
+.start-layout-setup .setup-field-grid { display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 10px; }
+.start-layout-setup .setup-field-grid > div { min-width: 0; }
+.start-layout-setup .field-label { display: block; margin: 5px 0 2px !important; font-size: 12px; }
+.start-layout-setup :is(.text-input,.field-select) { min-height: 34px !important; padding: 5px 10px !important; font-size: 14px; }
+.start-layout-setup .club-picker-heading { margin: 10px 0 6px !important; }
+.start-layout-setup .club-picker {
+  display: grid !important; grid-template-columns: repeat(4,minmax(0,1fr)) !important;
+  gap: 5px !important; max-height: none !important; min-height: 0 !important;
+  overflow: visible !important; padding: 0 !important; flex: 0 0 auto !important; grid-auto-rows: auto !important;
+}
+.start-layout-setup .club-choice { min-width: 0; min-height: 44px !important; padding: 4px 7px; gap: 6px; }
+.start-layout-setup .club-choice > span:nth-child(2) { min-width: 0; gap: 1px; }
+.start-layout-setup .club-choice strong { font-size: 12px; line-height: 1.25; }
+.start-layout-setup .club-choice small { font-size: 10px; line-height: 1.2; overflow-wrap: anywhere; }
+.start-layout-setup .club-choice .club-crest { flex-shrink: 0; }
+.start-layout-setup .club-ambition-preview { margin: 8px 0 !important; padding: 8px 12px !important; }
+.start-layout-setup .start-career { min-height: 36px !important; margin-top: 6px; }
+
+.app-shell .content-area .section-heading:has(+ .inbox-summary-strip) { margin: 0 0 8px !important; padding: 0 !important; }
+.app-shell .content-area .inbox-summary-strip { min-height: 36px !important; padding: 5px 9px !important; gap: 12px !important; }
+.app-shell .content-area .inbox-search-tools { margin: 7px 0 !important; gap: 8px !important; }
+.app-shell .content-area .inbox-search-tools :is(input,button) { min-height: 34px !important; }
+.app-shell .content-area .inbox-filter-row { margin: 5px 0 !important; gap: 4px !important; }
+.app-shell .content-area .inbox-filter-row button { min-height: 30px !important; padding: 4px 8px !important; font-size: 12px; }
+.app-shell .content-area .inbox-workspace { min-height: 360px !important; grid-template-columns: minmax(240px,.8fr) minmax(0,1.2fr); }
+.app-shell .content-area .inbox-workspace > * { min-width: 0; }
+.app-shell .content-area .newsroom-page { gap: 8px !important; }
+.app-shell .content-area .news-workspace-tabs { display: flex; gap: 5px; border-bottom: 1px solid #344b60; padding-bottom: 6px; }
+.news-workspace-tabs button { padding: 6px 13px; border: 1px solid #3c5368; border-radius: 6px; background: #17283a; color: #d9e5ef; cursor: pointer; }
+.news-workspace-tabs button.active { background: #e8c158; color: #18212a; border-color: #e8c158; }
+.app-shell .content-area .newsroom-page .news-follow-tools { margin: 0 !important; gap: 5px !important; }
+.app-shell .content-area .newsroom-page .news-follow-tools button { min-height: 28px !important; padding: 3px 8px !important; font-size: 11px; }
+.app-shell .content-area .newsroom-page .news-lead { align-self: stretch; }
+.app-shell .content-area .newsroom-page .news-lead-copy { padding: 12px !important; }
+.app-shell .content-area .newsroom-page :is(.news-top-ten,.news-feed-panel) { margin-top: 0 !important; }
+
+.app-shell .content-area .squad-workspace {
+  display: flex !important; flex-direction: column; height: auto !important; min-height: 0 !important;
+  overflow: visible !important; gap: 6px !important;
+}
+.app-shell .content-area .squad-workspace :is(.squad-summary,.squad-workspace-tabs,.squad-group-tabs,.squad-sort-tools) { margin: 0 !important; }
+.app-shell .content-area .squad-workspace .squad-summary { min-height: 32px !important; padding: 3px 7px !important; }
+.app-shell .content-area .squad-roster-table-section { padding: 8px !important; min-height: 0 !important; overflow: visible !important; }
+.app-shell .content-area .squad-workspace[data-squad-panel="squad"] > .squad-workspace-tabs { order: -3 !important; }
+.app-shell .content-area .squad-workspace[data-squad-panel="squad"] > .squad-group-tabs { order: -2 !important; }
+.app-shell .content-area .squad-workspace[data-squad-panel="squad"] > .squad-summary { order: -1 !important; }
+.app-shell .content-area .squad-workspace[data-squad-panel="squad"] > .squad-roster-table-section { order: 1 !important; }
+.app-shell .content-area .squad-workspace[data-squad-panel="squad"] > .planning-control { order: 2 !important; }
+.app-shell .content-area .squad-roster-card-heading { padding-bottom: 5px !important; gap: 5px !important; }
+.app-shell .content-area .squad-roster-filters { gap: 3px !important; }
+.app-shell .content-area .squad-roster-filters button { min-height: 25px !important; padding: 2px 6px !important; }
+.app-shell .content-area .squad-sort-tools { padding: 5px 0 !important; gap: 6px !important; }
+.app-shell .content-area .squad-roster-table-wrap { margin: 0 !important; }
+.app-shell .content-area .squad-table :is(th,td) { padding-block: 5px !important; }
+.app-shell .content-area .planning-control { padding: 7px 10px !important; }
+.app-shell .content-area .finance-workspace :is(.section-heading,.finance-pnl-heading) { margin: 0 0 8px !important; }
+.app-shell .content-area .finance-workspace :is(.finance-metrics,.finance-detail-grid,.finance-grid,.finance-pnl-layout) { gap: 8px !important; }
+.app-shell .content-area .finance-workspace .finance-workspace-panel { display: grid; gap: 8px; }
+.app-shell .content-area .finance-workspace :is(.metric-card,.finance-breakdown-card,.finance-pnl-panel,.cash-forecast) { padding: 9px 12px !important; margin-top: 0 !important; }
+.app-shell .content-area .finance-workspace :is(.finance-pnl-table th,.finance-pnl-table td,.finance-pnl-line,.finance-breakdown-row) { padding-block: 5px !important; }
+
+.stadium-layout-rich .stand-design-card { padding: 6px !important; }
+.stadium-layout-rich .stand-design-card .stand-option-main.stand-editor-head { gap: 5px !important; }
+.stadium-layout-rich .ground-stand-select {
+  display: grid !important; grid-template-columns: 44px minmax(0,1fr) !important; align-items: center !important;
+  gap: 7px !important; padding: 5px !important; min-height: 44px !important; width: 100% !important; text-align: left !important;
+}
+.stadium-layout-rich .ground-stand-select-art { width: 44px !important; height: 34px !important; overflow: hidden; }
+.stadium-layout-rich .ground-stand-select-copy { display: grid !important; min-width: 0 !important; gap: 1px !important; }
+.stadium-layout-rich .ground-stand-select-copy :is(strong,small,span) { white-space: normal !important; overflow-wrap: anywhere; line-height: 1.2 !important; }
+.stadium-layout-rich .ground-stand-select-copy strong { font-size: 13px !important; }
+.stadium-layout-rich .ground-stand-select-copy :is(small,span) { font-size: 10px !important; }
+.stadium-layout-rich .stand-tier-list { gap: 5px !important; }
+.stadium-layout-rich .stand-editor-actions { gap: 5px !important; }
+.stadium-layout-rich .stand-editor-buttons button { min-height: 30px !important; }
+.stadium-layout-rich .facility-upgrade-toolbar { position: static !important; }
+@media (min-width: 901px) and (max-width: 1100px) {
+  .app-shell .content-area-stadium .stadium-layout-rich:not(.stadium-controls-collapsed):not(.new-ground-layout) {
+    display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(230px, 35%) !important;
+    align-items: start !important; gap: 9px !important;
+  }
+  .app-shell .content-area-stadium .stadium-layout-rich > :is(.stadium-preview-panel,.architect-controls) {
+    min-width: 0 !important; position: static !important; margin: 0 !important;
+  }
+  .stadium-layout-rich .facility-upgrade-toolbar { grid-template-columns: repeat(3,minmax(0,1fr)) !important; }
+  .stadium-layout-rich .stadium-stand-quick-select { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+  .stadium-layout-rich .rich-stadium-canvas { min-height: 310px !important; }
+}
+
+.media-office { min-width: 0; }
+.media-office :is(form,.media-office-drivers) { min-width: 0; }
+.written-conversation { display: grid; gap: 6px; justify-items: start; margin-top: 8px; min-width: 0; }
+.written-conversation form { display: grid; gap: 7px; width: 100%; }
+.written-conversation label { display: grid; gap: 4px; width: 100%; }
+.written-conversation textarea { width: 100%; min-height: 74px; resize: vertical; }
+.written-conversation small,.conversation-preview { color: #b9cbd9; font-size: 12px; line-height: 1.4; }
+.player-conversation-panel { border: 1px solid #354c61; border-radius: 8px; padding: 10px; margin: 8px 0; }
+.player-conversation-panel :is(h3,p) { margin: 0 0 4px; }
+.player-conversation-panel summary { cursor: pointer; font-weight: 600; }
+.conversation-turn { border-top: 1px solid #354c61; padding: 6px 0; }
+.media-office-drivers :is(button,h4) { white-space: normal !important; overflow-wrap: anywhere; text-align: left; }
+.media-office-drivers button { margin: 3px 0; max-width: 100%; }
+.job-interview-answers button,.press-interview-answers button { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+@media (max-width: 899px) {
+  .start-layout-setup .club-picker { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+}
+@media (max-width: 760px) {
+  .start-screen .start-layout.start-layout-setup { padding: 8px !important; }
+  .start-layout-setup .new-career-setup-card { padding: 10px !important; }
+  .app-shell .content-area .inbox-workspace { grid-template-columns: minmax(0,1fr); }
+  .app-shell .content-area .inbox-summary-strip { flex-wrap: wrap; }
+  .start-layout-setup .setup-field-grid { grid-template-columns: minmax(0,1fr); gap: 2px; }
+}
+@media (max-width: 440px) {
+  .start-layout-setup .club-picker { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+  .start-layout-setup .club-choice { padding: 4px; gap: 4px; }
+  .start-layout-setup .club-choice > .club-crest { width: 24px; height: 28px; }
+  .start-layout-setup .club-choice small { display: none; }
+}
+
+/* Dense desktop workspaces retain normal type sizes and usable controls. */
+@media (min-width: 761px) {
+  .app-shell.compact-theme .sidebar { width: 190px !important; flex-basis: 190px !important; padding: 6px !important; }
+  .app-shell.compact-theme .main-nav .nav-link { min-height: 30px !important; padding: 4px 7px !important; gap: 7px !important; font-size: 12px !important; }
+  .app-shell.compact-theme .main-nav details > summary { min-height: 26px !important; padding: 4px 7px !important; }
+  .app-shell.compact-theme .main-shell > .calendar-ribbon {
+    display: flex !important; align-items: center !important; gap: 5px !important; padding: 3px 10px !important;
+    min-height: 0 !important; height: auto !important;
+  }
+  .app-shell.compact-theme .calendar-ribbon .calendar-ribbon-days {
+    flex: 1 1 0 !important; display: grid !important; grid-auto-flow: column !important;
+    grid-auto-columns: minmax(0,1fr) !important; grid-template-columns: none !important;
+    gap: 3px !important; overflow: hidden !important; padding: 0 !important;
+  }
+  .app-shell.compact-theme .calendar-ribbon .calendar-ribbon-day {
+    min-height: 31px !important; min-width: 0 !important; height: 31px !important; padding: 3px 5px !important;
+  }
+  .app-shell.compact-theme .calendar-ribbon .calendar-ribbon-day strong { font-size: 14px !important; }
+  .app-shell.compact-theme .calendar-ribbon .calendar-ribbon-day :is(span,small) { font-size: 9px !important; }
+  .app-shell.compact-theme .calendar-ribbon .calendar-ribbon-meta { display: grid !important; gap: 2px !important; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) {
+    padding: 8px 12px 18px !important; gap: 5px !important; font-size: 13px;
+  }
+  .app-shell.compact-theme .topbar { height: 44px !important; min-height: 44px !important; flex-basis: 44px !important; padding-inline: 12px !important; }
+  .app-shell.compact-theme .content-area :is(.section-heading,.newsroom-heading,.facilities-heading) {
+    margin: 0 0 5px !important; padding: 0 !important; gap: 6px !important;
+  }
+  .app-shell.compact-theme .content-area :is(.section-heading,.newsroom-heading) h1 {
+    font-size: 22px !important; line-height: 1.15 !important;
+  }
+  .app-shell.compact-theme .content-area :is(.section-detail,.setup-intro) { font-size: 12px; line-height: 1.35; margin: 2px 0 !important; }
+  .app-shell.compact-theme .content-area :is(.compact-workspace-tabs,.season-desk-tabs,.finance-workspace-tabs,.squad-workspace-tabs,.tactics-tab-buttons,.training-tabs,.owner-office-tabs) {
+    display: flex !important; flex-wrap: wrap !important; gap: 3px !important; padding: 3px !important;
+    min-height: 0 !important; height: auto !important; align-items: center !important;
+  }
+  .app-shell.compact-theme .content-area :is(.compact-workspace-tabs,.season-desk-tabs,.finance-workspace-tabs,.squad-workspace-tabs,.tactics-tab-buttons,.training-tabs,.owner-office-tabs) button {
+    flex: 0 1 auto !important; min-height: 28px !important; padding: 4px 9px !important;
+    font-size: 12px !important; line-height: 1.25 !important; white-space: normal !important;
+  }
+  .app-shell.compact-theme .content-area :is(.panel,.metric-card,.finance-breakdown-card,.finance-pnl-panel,.season-desk-panel) {
+    padding: 8px 10px !important; border-radius: 7px !important;
+  }
+  .app-shell.compact-theme .content-area :is(.card-heading,.panel-toolbar,.finance-pnl-heading,.news-feed-heading) {
+    margin: 0 0 5px !important; padding: 0 !important; gap: 5px !important;
+  }
+  .app-shell.compact-theme .content-area :is(.finance-metrics,.finance-grid,.finance-detail-grid,.finance-pnl-layout,.overview-grid,.lower-grid) { gap: 6px !important; }
+  .app-shell.compact-theme .content-area .finance-metrics .metric-card { min-height: 0 !important; }
+  .app-shell.compact-theme .content-area .finance-workspace-panel { gap: 6px !important; }
+  .app-shell.compact-theme .content-area .squad-workspace { gap: 4px !important; }
+  .app-shell.compact-theme .content-area :is(.squad-group-tabs,.squad-summary) { padding: 3px 6px !important; min-height: 0 !important; }
+  .app-shell.compact-theme .content-area .squad-roster-table-section { gap: 4px !important; }
+  .app-shell.compact-theme .content-area .squad-roster-card-heading { align-items: center !important; border-bottom: 0; }
+  .app-shell.compact-theme .content-area .squad-roster-card-heading .eyebrow { display: none; }
+  .app-shell.compact-theme .content-area .squad-roster-card-heading h2 { margin: 0; font-size: 15px !important; }
+  .app-shell.compact-theme .content-area .squad-roster-filters { gap: 2px !important; }
+  .app-shell.compact-theme .content-area .squad-roster-filters button { min-height: 22px !important; padding: 2px 5px !important; font-size: 11px; }
+  .app-shell.compact-theme .content-area .squad-roster-table tbody tr { height: 27px !important; }
+  .app-shell.compact-theme .content-area .squad-roster-table :is(td,th) { padding-block: 3px !important; font-size: 12px !important; }
+  .app-shell.compact-theme .content-area .squad-roster-table-player .player-portrait { width: 24px !important; height: 26px !important; }
+  .app-shell.compact-theme .content-area .squad-sort-tools :is(select,button) { min-height: 27px !important; padding-block: 3px !important; font-size: 12px !important; }
+  .app-shell.compact-theme .content-area .inbox-workspace { height: max(330px, calc(100dvh - 285px)) !important; min-height: 0 !important; }
+  .app-shell.compact-theme .content-area .inbox-message-row { padding: 6px 8px !important; min-height: 0 !important; }
+  .app-shell.compact-theme .content-area .inbox-reading-pane { padding: 10px !important; }
+  .app-shell.compact-theme .content-area .newsroom-page { gap: 5px !important; }
+  .app-shell.compact-theme .content-area .newsroom-page .news-lead { grid-template-columns: minmax(65px,.35fr) minmax(0,1.65fr) !important; }
+  .app-shell.compact-theme .content-area .newsroom-page .news-lead { min-height: 0 !important; height: auto !important; }
+  .app-shell.compact-theme .content-area .newsroom-page .news-lead-art { min-height: 100px !important; }
+  .app-shell.compact-theme .content-area .newsroom-page .news-lead-copy { padding: 8px 10px !important; }
+  .app-shell.compact-theme .content-area .newsroom-page :is(.news-breaking-card,.news-breaking-item,.news-story-row,.news-top-ten-card) { padding: 7px !important; }
+  .app-shell.compact-theme .content-area .newsroom-page :is(.news-story-list,.news-top-ten-grid,.newsroom-top-grid) { gap: 5px !important; }
+  .app-shell.compact-theme .content-area :is(.news-lead-copy,.news-breaking-item,.news-story-row) :is(h2,h3,p) { margin: 3px 0 !important; line-height: 1.35 !important; }
+  .app-shell.compact-theme .content-area :is(.news-breaking-item,.news-story-row,.news-top-ten-card) button { min-height: 25px !important; padding: 3px 6px !important; }
+  .app-shell.compact-theme .content-area .squad-roster-table :is(th,td) { padding-inline: 5px !important; }
+  .app-shell.compact-theme .content-area .squad-roster-table .squad-roster-table-player { min-height: 24px !important; }
+  .app-shell.compact-theme .content-area .squad-roster-table .squad-roster-table-player .player-portrait { width: 20px !important; height: 22px !important; }
+  .app-shell.compact-theme .content-area .tactics-screen :is(.tactics-toolbar,.tactics-squad-rail,.pitch-panel,.tactic-controls) { padding: 6px !important; }
+  .app-shell.compact-theme .content-area .tactics-screen .tactics-layout { gap: 6px !important; }
+  .app-shell.compact-theme .player-profile-modal { padding: 12px !important; }
+  .app-shell.compact-theme .player-profile-modal :is(.player-profile-hero,.profile-data-panel,.profile-section-heading,.profile-attribute-group) {
+    padding: 7px 9px !important; margin-block: 3px !important; gap: 5px !important;
+  }
+  .app-shell.compact-theme .player-profile-modal .profile-attribute-groups { gap: 5px !important; }
+  .app-shell.compact-theme .player-profile-modal .profile-attribute-row { padding-block: 2px !important; }
+}
+@media (max-width: 760px) {
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) { gap: 6px !important; }
+  .app-shell.compact-theme .content-area :is(.squad-roster-table td,.squad-roster-table th) { padding-block: 5px !important; }
+}
+
+/* Compact game density. Keep desktop workspaces readable while fitting more content. */
+@media (min-width: 901px) {
+  html:has(.app-shell.compact-theme) { zoom: .83; }
+  .app-shell.compact-theme .content-area { --workspace-density: 1; }
+  .app-shell.compact-theme .content-area .squad-workspace[data-squad-panel="squad"] > .squad-summary {
+    order: 2 !important;
+  }
+  .app-shell.compact-theme .content-area .squad-workspace[data-squad-panel="squad"] > .squad-roster-table-section { order: 1 !important; }
+  .app-shell.compact-theme .content-area .squad-workspace[data-squad-panel="squad"] > .planning-control { order: 3 !important; }
+  .app-shell.compact-theme .content-area :is(.squad-workspace-tabs,.squad-group-tabs) {
+    padding: 2px 4px !important; gap: 3px !important; margin: 0 !important;
+  }
+  .app-shell.compact-theme .content-area :is(.squad-workspace-tabs,.squad-group-tabs) button {
+    min-height: 23px !important; padding: 2px 7px !important; font-size: 12px !important;
+  }
+  .app-shell.compact-theme .content-area .squad-roster-table-section {
+    padding: 4px 6px !important; gap: 3px !important;
+  }
+  .app-shell.compact-theme .content-area .squad-roster-card-heading {
+    display: flex !important; align-items: center !important; justify-content: flex-start !important;
+    padding: 0 !important; margin: 0 !important; gap: 10px !important;
+  }
+  .app-shell.compact-theme .content-area .squad-roster-card-heading h2 { font-size: 14px !important; line-height: 1.2 !important; }
+  .squad-filter-disclosure { position: relative; font-size: 12px; }
+  .squad-filter-disclosure > summary {
+    cursor: pointer; color: #d8e3ec; padding: 3px 7px; border: 1px solid #40566b; border-radius: 4px;
+  }
+  .squad-filter-disclosure[open] { flex: 1; }
+  .squad-filter-disclosure[open] > summary { width: fit-content; margin-bottom: 4px; }
+  .app-shell.compact-theme .content-area .squad-roster-table :is(td,th) {
+    height: 24px !important; min-height: 0 !important; padding: 1px 5px !important;
+    font-size: 12px !important; line-height: 1.2 !important;
+  }
+  .app-shell.compact-theme .content-area .squad-roster-table thead th button {
+    min-height: 20px !important; height: 20px !important; padding: 1px 3px !important; font-size: 11px !important;
+  }
+  .app-shell.compact-theme .content-area .squad-roster-table .squad-position-group th {
+    height: 21px !important; padding: 2px 5px !important;
+  }
+  .app-shell.compact-theme .content-area .squad-roster-table .squad-roster-table-player {
+    min-height: 20px !important; height: 20px !important; padding: 0 !important; margin: 0 !important;
+  }
+  .app-shell.compact-theme .content-area .squad-roster-number { height: 18px !important; min-width: 20px !important; font-size: 10px !important; }
+  .app-shell.compact-theme .content-area .squad-position-tag { padding: 1px 4px !important; font-size: 10px !important; }
+  .app-shell.compact-theme .content-area .squad-roster-scroll-hint { display: none !important; }
+  .app-shell.compact-theme .content-area .squad-selected-count { margin-left: auto; font-size: 11px; }
+}
+@media (max-width: 900px) {
+  .squad-filter-disclosure > summary { cursor: pointer; padding: 5px 8px; }
+}
+
+
+/* Shared desktop density for the game. Long data sets remain scrollable. */
+@media (min-width: 901px) {
+  html:has(.app-shell.compact-theme) { zoom: .83; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) {
+    padding: 6px 10px 12px !important; font-size: 13px;
+  }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) :is(.section-heading,.newsroom-heading,.facilities-heading) {
+    margin: 0 0 4px !important; padding: 0 !important; gap: 5px !important;
+  }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) :is(h1,h2,h3,h4,p) {
+    margin-block: 0 3px !important;
+  }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) h1 { font-size: 20px !important; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) h2 { font-size: 15px !important; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) h3 { font-size: 13px !important; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) :is(p,li,label,small) { line-height: 1.3 !important; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) :is(.panel,.metric-card,.table-card,.news-card,.profile-panel,.academy-panel,.finance-panel,.calendar-panel,.clubhouse-panel) {
+    padding: 5px 8px !important; border-radius: 5px !important;
+  }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) :is(.button,.button-small) {
+    min-height: 25px !important; padding: 3px 7px !important; font-size: 12px !important;
+  }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) :is(input:not([type=checkbox]):not([type=range]),select) {
+    min-height: 26px !important; padding-block: 3px !important; font-size: 12px !important;
+  }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) table :is(th,td) {
+    padding-block: 3px !important; line-height: 1.2 !important;
+  }
+  .app-shell.compact-theme .content-area .squad-roster-table-section { padding: 4px 6px !important; }
+  .app-shell.compact-theme .content-area .squad-roster-table :is(th,td) { padding-block: 1px !important; height: 23px !important; }
+  .app-shell.compact-theme .content-area .squad-roster-table .squad-position-group th { height: 20px !important; }
+  .app-shell.compact-theme .content-area .squad-filter-disclosure[open] :is(.squad-roster-filters,.squad-sort-tools) { margin: 2px 0 !important; padding: 2px 0 !important; }
+  .app-shell.compact-theme .content-area .squad-filter-disclosure[open] { display: block; }
+  .app-shell.compact-theme .content-area .squad-roster-card-heading:has(.squad-filter-disclosure[open]) { flex-wrap: wrap; }
+  .app-shell.compact-theme .content-area .squad-filter-disclosure[open] { flex-basis: 100%; order: 2; }
+}
+@media (max-width: 900px) {
+  .app-shell.compact-theme .content-area .squad-filter-disclosure { min-width: 0; }
+  .app-shell.compact-theme .content-area .squad-filter-disclosure > summary { color: #d8e3ec; border: 1px solid #40566b; border-radius: 4px; font-size: 12px; }
+  .app-shell.compact-theme .content-area .squad-filter-disclosure[open] { flex-basis: 100%; }
+  .app-shell.compact-theme .content-area .squad-roster-card-heading { flex-wrap: wrap; }
+}
+
+@media (min-width: 901px) {
+  .app-shell.compact-theme .content-area .squad-workspace[data-squad-panel="squad"] > .squad-workspace-tabs { order: -3 !important; }
+  .app-shell.compact-theme .content-area .squad-workspace[data-squad-panel="squad"] > .squad-group-tabs { order: -2 !important; }
+  .app-shell.compact-theme .content-area .squad-workspace[data-squad-panel="squad"] > .squad-roster-table-section { order: 0 !important; }
+  .app-shell.compact-theme .content-area .squad-workspace-tabs .squad-overview-disclosure { margin-left: auto; }
+  .app-shell.compact-theme .content-area .squad-overview-disclosure > summary { padding: 3px 7px; font-size: 12px; cursor: pointer; color: #d6e2eb; }
+  .app-shell.compact-theme .content-area .squad-workspace-tabs:has(.squad-overview-disclosure[open]) { flex-wrap: wrap !important; }
+  .app-shell.compact-theme .content-area .squad-overview-disclosure[open] { flex-basis: 100%; }
+}
+
+/* Narrow screens use compact surfaces without scaling touch targets or form text. */
+@media (max-width: 900px) {
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) {
+    padding: 6px 8px 12px !important; font-size: 13px;
+  }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) :is(.section-heading,.newsroom-heading,.facilities-heading) {
+    margin: 0 0 5px !important; padding: 0 !important; gap: 5px !important;
+  }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) :is(h1,h2,h3,p) { margin-block: 0 3px !important; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) h1 { font-size: 20px !important; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) h2 { font-size: 16px !important; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) h3 { font-size: 14px !important; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) :is(.panel,.metric-card,.table-card,.news-card,.profile-panel,.academy-panel,.finance-panel,.calendar-panel,.clubhouse-panel) {
+    padding: 6px 8px !important; border-radius: 5px !important;
+  }
+  .app-shell.compact-theme .content-area .squad-roster-card-heading { display: flex !important; flex-wrap: wrap; align-items: center; gap: 5px !important; padding: 0 !important; }
+  .app-shell.compact-theme .content-area .squad-roster-card-heading .eyebrow { display: none; }
+  .app-shell.compact-theme .content-area .squad-roster-table :is(th,td) { height: 27px !important; padding: 2px 5px !important; font-size: 12px !important; }
+  .app-shell.compact-theme .content-area .squad-roster-table .squad-roster-table-player { height: 24px !important; min-height: 24px !important; padding: 0 !important; }
+  .app-shell.compact-theme .content-area .squad-roster-scroll-hint { display: none !important; }
+  .app-shell.compact-theme .content-area .squad-overview-disclosure > summary { cursor: pointer; font-size: 12px; padding: 5px; }
+  .app-shell.compact-theme .content-area :is(.metrics-grid,.finance-metrics,.finance-detail-grid,.overview-grid,.newsroom-page,.squad-workspace) { gap: 5px !important; }
+}
+
+/* Dense data views and optional detail panels */
+.app-shell.compact-theme .forecast-full-year > summary {
+  cursor: pointer; color: #d9c273; font-size: 12px; padding: 4px 0;
+}
+@media (min-width: 901px) {
+  .app-shell.compact-theme .content-area .season-desk-panel { padding: 7px 10px !important; border-radius: 5px; }
+  .app-shell.compact-theme .content-area .season-fixture-list { margin: 4px 0 !important; }
+  .app-shell.compact-theme .content-area .season-fixture-list > div { padding: 4px 0 !important; gap: 6px; }
+  .app-shell.compact-theme .content-area .season-desk-panel button { padding: 4px 8px !important; font-size: 12px; }
+  .app-shell.compact-theme .content-area .cash-forecast { margin-top: 5px !important; }
+  .app-shell.compact-theme .content-area .newsroom-top-grid { align-items: start !important; gap: 6px !important; }
+  .app-shell.compact-theme .content-area .newsroom-page .news-breaking-card { padding: 6px !important; gap: 3px !important; }
+  .app-shell.compact-theme .content-area .newsroom-page .news-breaking-item { padding: 4px 6px !important; min-height: 0 !important; }
+  .app-shell.compact-theme .content-area .newsroom-page .news-breaking-item p { margin: 1px 0 !important; font-size: 11px; }
+  .app-shell.compact-theme .content-area .newsroom-page .news-lead { align-self: start !important; }
+  .app-shell.compact-theme .content-area .newsroom-page .news-lead-art { min-height: 80px !important; }
+  .app-shell.compact-theme .content-area .newsroom-page .news-lead-footer { margin-top: 3px !important; padding-top: 3px !important; }
+  .app-shell.compact-theme .content-area .newsroom-page :is(.news-top-ten,.news-feed-panel) { padding: 6px !important; }
+  .app-shell.compact-theme .content-area .finance-metrics .metric-card > strong { margin: 3px 0 1px !important; font-size: 19px !important; }
+  .app-shell.compact-theme .content-area .tactics-screen :is(.tactics-toolbar,.tactics-status,.tactic-controls,.pitch-panel) { margin-block: 3px !important; }
+  .app-shell.compact-theme .content-area .tactics-screen .tactics-squad-rail { gap: 3px !important; }
+  .app-shell.compact-theme .content-area .tactics-screen :is(.selection-slot > button,.selection-pool-row > button) { padding: 3px 5px !important; min-height: 23px !important; font-size: 12px !important; }
+}
+
+@media (min-width: 901px) {
+  .app-shell.compact-theme:not(.app-shell-stadium) { height: 100dvh !important; min-height: 0 !important; overflow: hidden !important; }
+  .app-shell.compact-theme:not(.app-shell-stadium) > .main-shell {
+    height: 100% !important; min-height: 0 !important; overflow: hidden !important;
+  }
+  .app-shell.compact-theme:not(.app-shell-stadium) .content-area:not(.content-area-stadium) {
+    flex: 1 1 0 !important; min-height: 0 !important; overflow: auto !important;
+    overscroll-behavior: contain;
+  }
+  .app-shell.compact-theme .content-area .squad-roster-table-wrap {
+    max-height: max(220px, calc(100dvh - 245px)); overflow: auto !important;
+    scrollbar-width: thin; overscroll-behavior: contain;
+  }
+  .app-shell.compact-theme .content-area .squad-roster-table thead th {
+    position: sticky; top: 0; z-index: 2; background: #15273a;
+  }
+  .app-shell.compact-theme .content-area .squad-roster-table .squad-position-group th {
+    position: static; background: #1b2c3a;
+  }
+}
+
+@media (min-width: 901px) {
+  body:has(.app-shell.compact-theme:not(.app-shell-stadium)) {
+    height: 100dvh; display: flex; flex-direction: column; overflow: hidden;
+  }
+  body:has(.app-shell.compact-theme:not(.app-shell-stadium)) > .app-shell {
+    flex: 1 1 0 !important; height: auto !important; min-height: 0 !important;
+  }
+  body:has(.app-shell.compact-theme:not(.app-shell-stadium)) .sidebar {
+    height: 100% !important; min-height: 0 !important; position: relative !important;
+  }
+  body:has(.app-shell.compact-theme:not(.app-shell-stadium)) > .legal-footer {
+    flex: 0 0 auto; padding: 3px 10px; gap: 12px; font-size: 10px;
+  }
+}
+
+/* Account for desktop zoom when sizing the application to the viewport. */
+@media (min-width: 901px) {
+  body:has(.app-shell.compact-theme:not(.app-shell-stadium)) { height: calc(100dvh / .83); }
+}
+
+@media (max-width: 760px) {
+  .app-shell.compact-theme .content-area :is(.squad-workspace-tabs,.squad-group-tabs) {
+    display: flex !important; flex-wrap: nowrap !important; gap: 3px !important;
+    padding: 2px 3px !important; margin: 0 !important; overflow-x: auto !important;
+  }
+  .app-shell.compact-theme .content-area :is(.squad-workspace-tabs,.squad-group-tabs) button {
+    flex: 0 0 auto !important; padding: 3px 6px !important; min-height: 26px !important; font-size: 11px !important;
+  }
+  .app-shell.compact-theme .content-area .squad-workspace-tabs .squad-overview-disclosure > summary {
+    padding: 4px !important; font-size: 11px !important; white-space: nowrap;
+  }
+  .app-shell.compact-theme .content-area .squad-workspace-tabs:has(.squad-overview-disclosure[open]) { flex-wrap: wrap !important; }
+  .app-shell.compact-theme .content-area .squad-roster-card-heading {
+    justify-content: flex-start !important; flex-wrap: nowrap !important; gap: 5px !important;
+  }
+  .app-shell.compact-theme .content-area .squad-roster-card-heading h2 { font-size: 14px !important; white-space: nowrap; }
+  .app-shell.compact-theme .content-area .squad-selected-count { margin-left: auto; font-size: 10px; white-space: nowrap; }
+  .app-shell.compact-theme .content-area .squad-roster-card-heading:has(.squad-filter-disclosure[open]) { flex-wrap: wrap !important; }
+  .app-shell.compact-theme .content-area .squad-roster-table-section { padding: 4px !important; }
+}
+
+.app-shell.compact-theme .content-area .squad-roster-table .squad-roster-table-player {
+  background: transparent !important; border: 0 !important; box-shadow: none !important;
+  text-align: left; justify-content: flex-start;
+}
+@media (min-width: 901px) {
+  .app-shell.compact-theme .content-area :is(.metric-card > strong,.summary-stat) { font-size: 18px !important; }
+  .app-shell.compact-theme .content-area :is(.metrics-grid,.finance-metrics,.overview-grid,.finance-detail-grid) { gap: 5px !important; }
+  .app-shell.compact-theme .content-area :is(.card-pad,.finance-ledger,.club-focus-card,.news-card) { padding: 6px 8px !important; }
+}
+
+/* Shared density for all game workspaces */
+.app-shell.compact-theme .content-area:not(.content-area-stadium) :is(
+  .overview-workspace,.finance-workspace,.manager-inbox-page,.newsroom-page,
+  .squad-workspace,.tactics-screen,.season-desk,.transfers-page,.people-workspace,
+  .training-workspace,.manager-career-page,.club-archive-page
+) { gap: 4px !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium) :is(
+  .panel,.metric-card,.table-card,.news-card,.profile-panel,.academy-panel,
+  .finance-panel,.calendar-panel,.clubhouse-panel,.season-desk-panel,
+  .finance-breakdown-card,.finance-pnl-panel
+) { padding: 5px 7px !important; border-radius: 5px !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium) :is(
+  .section-heading,.newsroom-heading,.card-heading,.panel-toolbar,.news-feed-heading,
+  .finance-pnl-heading,.facilities-heading
+) { min-height: 0 !important; margin-block: 0 3px !important; padding-block: 0 !important; gap: 4px !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium) :is(
+  .compact-workspace-tabs,.season-desk-tabs,.finance-workspace-tabs,
+  .squad-workspace-tabs,.squad-group-tabs,.tactics-tab-buttons,.training-tabs,.owner-office-tabs
+) { gap: 2px !important; padding: 2px !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium) :is(
+  .metrics-grid,.finance-metrics,.finance-grid,.finance-detail-grid,.finance-pnl-layout,
+  .overview-grid,.lower-grid,.newsroom-top-grid,.news-top-ten-grid,.tactics-layout
+) { gap: 4px !important; }
+@media (min-width: 901px) {
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) { padding: 4px 8px 10px !important; }
+  .app-shell.compact-theme .topbar { height: 39px !important; min-height: 39px !important; flex-basis: 39px !important; }
+  .app-shell.compact-theme .calendar-ribbon .calendar-ribbon-day { height: 27px !important; min-height: 27px !important; padding-block: 2px !important; }
+  .app-shell.compact-theme .calendar-ribbon { padding-block: 2px !important; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) :is(
+    .compact-workspace-tabs,.season-desk-tabs,.finance-workspace-tabs,
+    .squad-workspace-tabs,.squad-group-tabs,.tactics-tab-buttons,.training-tabs,.owner-office-tabs
+  ) button { min-height: 23px !important; padding: 2px 6px !important; font-size: 12px !important; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) table :is(td,th) {
+    padding-block: 2px !important; line-height: 1.2 !important;
+  }
+  .app-shell.compact-theme .content-area .squad-roster-table :is(td,th) { height: 21px !important; padding-block: 0 !important; }
+  .app-shell.compact-theme .content-area .squad-roster-table .squad-position-group th { height: 18px !important; }
+  .app-shell.compact-theme .content-area .squad-roster-table .squad-roster-table-player { height: 18px !important; min-height: 18px !important; }
+  .app-shell.compact-theme .content-area :is(.inbox-message-row,.inbox-reading-pane,.news-breaking-item,.news-story-row) { padding: 4px 6px !important; }
+  .app-shell.compact-theme .content-area .inbox-workspace { height: calc(100dvh - 205px) !important; }
+  .app-shell.compact-theme .content-area .newsroom-page .news-lead-copy { padding: 5px 7px !important; }
+  .app-shell.compact-theme .content-area .tactics-screen :is(.tactics-toolbar,.tactics-squad-rail,.pitch-panel,.tactic-controls) { padding: 4px !important; }
+  .app-shell.compact-theme .content-area .finance-workspace-panel { gap: 4px !important; }
+  .app-shell.compact-theme .content-area .season-fixture-list > div { padding-block: 2px !important; }
+  .app-shell.compact-theme .main-nav .nav-link { min-height: 27px !important; padding-block: 3px !important; }
+}
+@media (max-width: 900px) {
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) { padding: 4px 6px 8px !important; }
+}
+
+/* Final spacing pass for dense working views */
+.app-shell.compact-theme .content-area:not(.content-area-stadium) :is(
+  .training-page,.training-programme-grid,.training-snapshot-grid,.training-culture-options,
+  .training-focus-summary,.training-effect-card,.manager-studio,.succession-planning,
+  .world-jobs,.player-trading-desk,.finance-workspace,.newsroom-page,.overview-workspace
+) { gap: 4px !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium) :is(
+  .training-approach-panel,.training-week-focus,.training-player-panel,.training-coaches-panel,
+  .training-snapshot,.training-effect-card,.training-focus-summary > div,
+  .owner-executive-brief,.owner-governance,.planning-current,.planning-targets,
+  .world-jobs,.planning-count,.owner-risk-stat,.owner-allocation,.desk-analyst-preview
+) { padding: 5px 7px !important; border-radius: 5px !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium) :is(
+  .training-panel-heading,.planning-header,.planning-target-heading,
+  .training-tabs,.planning-tabs,.owner-office-tabs,.manager-studio nav
+) { gap: 3px !important; margin-block: 0 3px !important; padding-block: 2px !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium) :is(
+  .training-culture-option,.training-effect-card > div,.owner-brief-list article,
+  .planning-target-list article,.training-snapshot,.training-focus-summary > div
+) { min-height: 0 !important; padding: 4px 6px !important; gap: 3px !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium) :is(
+  .training-culture-score,.training-coach-rating,.planning-count
+) { min-width: 0 !important; padding: 3px 6px !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium) :is(
+  .training-culture-score,.training-coach-rating
+) strong { font-size: 17px !important; }
+.app-shell.compact-theme .content-area:not(.content-area-stadium) :is(
+  .training-roster td,.training-roster th,.player-trading-desk td,.player-trading-desk th,
+  .planning-target-list article,.season-registration-list label
+) { padding-block: 2px !important; }
+@media (min-width: 901px) {
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) :is(
+    .training-culture-option,.training-snapshot,.training-effect-card > div
+  ) { padding: 3px 5px !important; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) :is(
+    .training-tabs,.planning-tabs,.owner-office-tabs,.manager-studio nav
+  ) button { min-height: 23px !important; padding: 2px 6px !important; font-size: 12px !important; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) .squad-roster-table :is(td,th) {
+    height: 19px !important;
+  }
+  .app-shell.compact-theme .content-area .squad-roster-table .squad-roster-table-player {
+    height: 17px !important; min-height: 17px !important;
+  }
+  .app-shell.compact-theme .content-area .squad-roster-table thead th button {
+    height: 17px !important; min-height: 17px !important;
+  }
+  .app-shell.compact-theme .content-area .squad-roster-table .squad-roster-number {
+    height: 16px !important; min-width: 18px !important;
+  }
+  .app-shell.compact-theme .content-area .squad-roster-table .squad-position-group th {
+    height: 17px !important; padding-block: 1px !important;
+  }
+  .app-shell.compact-theme .content-area .newsroom-page .news-breaking-item p { line-height: 1.2 !important; }
+  .app-shell.compact-theme .content-area .finance-workspace .metric-card > strong { margin-block: 2px !important; }
+}
+
+.app-shell.compact-theme .content-area .transfer-main-filters {
+  border: 1px solid #354c61; border-radius: 5px; padding: 3px 6px; min-width: 0;
+}
+.app-shell.compact-theme .content-area .transfer-main-filters > summary {
+  color: #dce7ef; font-size: 12px; font-weight: 600; cursor: pointer; padding: 2px 0;
+}
+.app-shell.compact-theme .content-area .transfer-main-filters[open] > :is(.transfer-column-filters,.player-directory-filters) {
+  margin: 4px 0 0 !important; padding: 4px 0 !important; gap: 4px !important;
+}
+@media (min-width: 901px) {
+  .app-shell.compact-theme .content-area :is(.transfer-workspace-tabs,.database-filters,.transfer-list-shortcuts) {
+    gap: 3px !important; padding: 2px !important; margin-block: 2px !important;
+  }
+  .app-shell.compact-theme .content-area :is(.database-filters,.transfer-list-shortcuts,.transfer-workspace-tabs) button {
+    min-height: 23px !important; padding: 2px 6px !important; font-size: 12px !important;
+  }
+  .app-shell.compact-theme .content-area .world-market-toolbar { padding: 2px 0 !important; min-height: 0 !important; }
+  .app-shell.compact-theme .content-area .transfer-column-settings { margin: 2px 0 !important; }
+  .app-shell.compact-theme .content-area .tactics-screen .tactics-toolbar { margin: 0 !important; }
+}
+
+/* Tactics toolbar and financial data use the available width. */
+html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .finance-breakdown-table,
+html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .cash-forecast-table {
+  width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+html body .app-shell.compact-theme .content-area:not(.content-area-stadium) :is(.finance-breakdown-table,.cash-forecast-table) :is(th,td) {
+  padding: 3px 6px !important; border-bottom: 1px solid #30465a; line-height: 1.25;
+  text-align: right !important; vertical-align: middle; overflow-wrap: anywhere;
+}
+html body .app-shell.compact-theme .content-area:not(.content-area-stadium) :is(.finance-breakdown-table,.cash-forecast-table) :is(th,td):first-child {
+  text-align: left !important;
+}
+html body .app-shell.compact-theme .content-area:not(.content-area-stadium) :is(.finance-breakdown-table,.cash-forecast-table) thead th {
+  color: #b9cad8; background: #172838; font-size: 11px; font-weight: 600;
+}
+.finance-breakdown-table th:first-child { width: 48%; }
+.finance-breakdown-table th:nth-child(2) { width: 34%; }
+.finance-breakdown-table tbody th, .cash-forecast-table tbody th { font-weight: 500; color: #d8e3eb; }
+html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .finance-breakdown-card > .card-heading {
+  align-items: center; margin: 0 !important; padding: 0 0 4px !important; border: 0;
+}
+.app-shell.compact-theme .content-area .finance-detail-grid { align-items: start; }
+.forecast-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.app-shell.compact-theme .content-area .cash-forecast { padding: 6px 8px !important; }
+.app-shell.compact-theme .content-area .cash-forecast p { font-size: 11px; margin: 0 0 3px !important; }
+.app-shell.compact-theme .content-area .forecast-full-year > summary { padding: 3px 0; }
+@media (min-width: 901px) {
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-screen > .tactics-toolbar {
+    display: grid !important; grid-template-columns: auto minmax(0,1fr) auto auto !important;
+    grid-template-areas: "title tabs formation save" !important; gap: 5px !important; padding: 4px 6px !important;
+    align-items: center !important;
+  }
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-screen .tactics-navigation {
+    display: flex !important; flex-wrap: wrap !important; gap: 3px !important;
+    border: 0 !important; padding: 0 !important; align-items: center;
+  }
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-screen .tactics-tab-buttons {
+    gap: 2px !important; padding: 0 !important; border: 0 !important;
+  }
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-screen .tactics-tab-buttons button {
+    min-height: 23px !important; padding: 2px 5px !important; font-size: 11px !important;
+  }
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-screen .tactics-utility-picker {
+    display: block !important; min-width: 0 !important; width: 105px !important; flex: 0 1 105px !important;
+  }
+  .tactics-utility-picker > span { display: none; }
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-screen .tactics-utility-picker select {
+    min-height: 23px !important; padding: 2px 4px !important; font-size: 11px !important;
+  }
+  .app-shell.compact-theme .content-area .tactics-toolbar-title > span { display: none !important; }
+  .app-shell.compact-theme .content-area .tactics-toolbar-title { gap: 4px !important; padding: 0 !important; }
+  .app-shell.compact-theme .content-area .tactics-toolbar-title .tactical-execution-summary {
+    display: flex !important; align-items: center; gap: 3px; padding: 2px 4px !important; margin: 0 !important;
+  }
+  .app-shell.compact-theme .content-area .tactics-toolbar-title .tactical-execution-summary span { font-size: 10px; }
+  .app-shell.compact-theme .content-area .tactics-screen { gap: 4px !important; min-height: 0 !important; }
+  .app-shell.compact-theme .content-area .selection-bench-summary > summary {
+    cursor: pointer; padding: 3px 0; font-size: 12px; color: #e0c46b;
+  }
+  .app-shell.compact-theme .content-area .tactics-squad-rail .selection-slots { gap: 2px !important; }
+}
+@media (min-width: 901px) and (max-width: 1250px) {
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-screen > .tactics-toolbar {
+    grid-template-columns: auto minmax(0,1fr) auto auto !important;
+    grid-template-areas: "title title formation save" "tabs tabs tabs tabs" !important;
+  }
+}
+@media (max-width: 600px) {
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) :is(.finance-breakdown-table,.cash-forecast-table) :is(th,td) {
+    padding: 3px 3px !important; font-size: 11px;
+  }
+  .forecast-heading { align-items: flex-start; }
+}
+
+/* One-row tactics controls on workstations, with the shape visible immediately. */
+html body .app-shell.compact-theme .content-area:not(.content-area-stadium) :is(.finance-breakdown-table,.cash-forecast-table) caption {
+  position: absolute !important; width: 1px !important; height: 1px !important;
+  padding: 0 !important; margin: -1px !important; overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important; clip-path: inset(50%) !important; white-space: nowrap !important;
+}
+@media (min-width: 901px) {
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-screen > .tactics-toolbar {
+    display: flex !important; flex-wrap: wrap !important; align-items: center !important;
+    gap: 4px !important; padding: 3px 5px !important; min-height: 0 !important; height: auto !important;
+  }
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-screen .tactics-navigation {
+    display: contents !important;
+  }
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-screen .tactics-toolbar-title {
+    display: flex !important; gap: 4px !important; align-items: center !important; padding: 0 !important;
+  }
+  .app-shell.compact-theme .content-area .tactics-toolbar-title > svg { width: 13px; height: 13px; }
+  .app-shell.compact-theme .content-area .tactics-toolbar-title > strong { font-size: 12px !important; }
+  .app-shell.compact-theme .content-area .tactics-toolbar-title .tactical-execution-summary {
+    border: 0 !important; background: transparent !important; padding: 0 2px !important; gap: 2px !important;
+  }
+  .app-shell.compact-theme .content-area .tactics-toolbar-title .tactical-execution-summary > span { display: none !important; }
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-screen .tactics-tab-buttons {
+    flex: 1 1 auto; display: flex !important; flex-wrap: wrap !important; gap: 2px !important;
+  }
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-screen .tactics-tab-buttons button {
+    min-height: 22px !important; padding: 2px 5px !important; font-size: 11px !important;
+  }
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-screen .tactics-utility-picker {
+    width: 95px !important; min-width: 0 !important; flex: 0 0 95px !important;
+  }
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-screen .tactics-formation-picker {
+    width: auto !important; min-width: 0 !important; gap: 3px !important;
+  }
+  .app-shell.compact-theme .content-area :is(.tactics-formation-picker,.tactics-save-menu) :is(select,summary) {
+    min-height: 22px !important; padding: 2px 4px !important; font-size: 11px !important;
+  }
+  .app-shell.compact-theme .content-area .tactics-screen .tactics-pitch {
+    width: 100% !important; height: auto !important;
+    max-height: max(290px, calc(100dvh / .83 - 230px)) !important;
+  }
+  .app-shell.compact-theme .content-area .tactics-screen .tactics-layout { gap: 4px !important; }
+  .app-shell.compact-theme .content-area .tactics-screen .selection-bench-summary > summary {
+    cursor: pointer; color: #e0c46b; padding: 2px 0; font-size: 12px;
+  }
+}
+
+
+/* Tactics workspace: keep the shape, selection and instructions in view. */
+.app-shell.compact-theme .content-area .tactics-mobile-tabs { display: none !important; }
+@media (min-width: 901px) {
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-screen {
+    display: flex !important; flex-direction: column !important; gap: 4px !important;
+  }
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-screen .tactics-layout {
+    display: grid !important; grid-template-columns: minmax(155px, .82fr) minmax(230px, 1.55fr) minmax(190px, 1fr) !important;
+    grid-template-rows: minmax(0, 1fr) !important; align-items: stretch !important;
+    height: clamp(300px, calc(100dvh / .83 - 165px), 900px) !important;
+    min-height: 0 !important; max-height: none !important; overflow: hidden !important; gap: 5px !important;
+  }
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-screen :is(.tactics-squad-rail,.pitch-panel,.tactic-controls) {
+    min-width: 0 !important; min-height: 0 !important; height: 100% !important; max-height: none !important;
+    padding: 5px !important; box-sizing: border-box !important;
+  }
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-screen .tactics-squad-rail {
+    display: flex !important; flex-direction: column !important; overflow: auto !important; gap: 3px !important;
+  }
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-screen .pitch-panel {
+    display: flex !important; flex-direction: column !important; overflow: hidden !important; gap: 3px !important;
+  }
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-screen .tactics-pitch {
+    flex: 1 1 0 !important; width: 100% !important; height: 0 !important; min-height: 0 !important;
+    max-height: none !important; margin: 0 !important; display: block !important;
+  }
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-screen .pitch-legend {
+    flex-wrap: wrap !important; gap: 2px 5px !important; font-size: 9px !important; margin: 0 !important;
+  }
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-screen .tactic-controls {
+    display: flex !important; flex-direction: column !important; overflow: auto !important; gap: 4px !important;
+  }
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-screen .tactic-controls > [hidden] {
+    display: none !important;
+  }
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-screen .tactic-controls .card-pad {
+    padding: 5px !important; margin: 0 !important;
+  }
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-screen :is(.selection-slots,.bench-slot-list) {
+    gap: 2px !important;
+  }
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-screen :is(.selection-slot > button,.selection-undo) {
+    min-height: 22px !important; padding: 2px 4px !important; font-size: 11px !important;
+  }
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .team-area-tabs[data-team-view="tactics"] {
+    display: flex !important; width: fit-content !important; padding: 1px !important; gap: 2px !important; margin: 0 !important;
+  }
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .team-area-tabs[data-team-view="tactics"] button {
+    min-height: 22px !important; padding: 2px 6px !important; font-size: 11px !important;
+  }
+}
+@media (max-width: 900px) {
+  html body .app-shell.compact-theme .content-area .tactics-mobile-tabs {
+    display: flex !important; gap: 3px; padding: 2px; border: 1px solid #354c65; border-radius: 5px;
+  }
+  .tactics-mobile-tabs button { flex: 1; min-width: 0; padding: 5px 3px; font-size: 12px; color: #d9e4ed; background: #182b3d; border: 1px solid #354c65; border-radius: 4px; }
+  .tactics-mobile-tabs button[aria-pressed="true"] { color: #141b22; background: #efc953; }
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-layout {
+    display: block !important; height: auto !important; min-height: 0 !important; overflow: visible !important;
+  }
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-layout > :is(.tactics-squad-rail,.pitch-panel,.tactic-controls) {
+    display: none !important; height: auto !important; min-height: 0 !important; overflow: visible !important; padding: 5px !important;
+  }
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-layout[data-mobile-view="shape"] > .pitch-panel,
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-layout[data-mobile-view="selection"] > .tactics-squad-rail,
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-layout[data-mobile-view="instructions"] > .tactic-controls {
+    display: block !important;
+  }
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-pitch {
+    width: 100% !important; height: min(53dvh, 430px) !important; max-height: none !important; margin: 2px auto !important;
+  }
+}
+
+@media (min-width: 901px) {
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-screen > .tactics-toolbar {
+    display: grid !important; grid-template-columns: minmax(0, 1fr) auto auto !important;
+    grid-template-areas: "title formation save" "tabs tabs tools" !important;
+    gap: 3px 5px !important; padding: 3px 5px !important; align-items: center !important;
+  }
+  .app-shell.compact-theme .content-area .tactics-toolbar-title { grid-area: title !important; }
+  .app-shell.compact-theme .content-area .tactics-screen .tactics-tab-buttons {
+    grid-area: tabs !important; min-width: 0 !important; width: auto !important;
+  }
+  .app-shell.compact-theme .content-area .tactics-screen .tactics-utility-picker {
+    grid-area: tools !important; width: 95px !important;
+  }
+  .app-shell.compact-theme .content-area .tactics-formation-picker { grid-area: formation !important; }
+  .app-shell.compact-theme .content-area .tactics-save-menu { grid-area: save !important; }
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-screen .tactics-layout {
+    height: clamp(280px, calc(100dvh / .83 - 290px), 900px) !important;
+  }
+}
+
+/* Substitute selection is available in the squad rail. */
+.app-shell.compact-theme .content-area .tactics-screen .pitch-panel > .bench-panel { display: none !important; }
+@media (min-width: 901px) {
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-screen .tactic-controls > * {
+    flex: 0 0 auto !important;
+  }
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .tactics-screen .tactics-squad-rail > * {
+    flex-shrink: 0 !important;
+  }
+}
+
+
+/* Screen-height workspaces keep navigation fixed and long records in their own panels. */
+@media (min-width: 901px) {
+  html body .app-shell.compact-theme:not(.app-shell-stadium) .content-area:not(.content-area-stadium):has(> :is(.manager-inbox-page,.newsroom-page,.finance-workspace,.overview-workspace)) {
+    display: flex !important; flex-direction: column !important; overflow: hidden !important;
+    padding: 4px 9px 5px !important; gap: 3px !important;
+  }
+  html body .app-shell.compact-theme .content-area :is(.manager-inbox-page,.finance-workspace,.overview-workspace,.newsroom-page) {
+    min-height: 0 !important; min-width: 0 !important; width: 100% !important;
+  }
+  html body .app-shell.compact-theme .content-area .manager-inbox-page {
+    flex: 1 1 0 !important; display: flex !important; flex-direction: column !important;
+    gap: 3px !important; overflow: hidden !important;
+  }
+  html body .app-shell.compact-theme .content-area .manager-inbox-page > :not(.inbox-workspace) {
+    flex: 0 0 auto !important; margin-block: 0 !important;
+  }
+  html body .app-shell.compact-theme .content-area .manager-inbox-page .inbox-workspace {
+    flex: 1 1 0 !important; height: auto !important; min-height: 0 !important;
+    overflow: hidden !important; grid-template-columns: minmax(190px,.85fr) minmax(0,1.15fr) !important;
+  }
+  html body .app-shell.compact-theme .content-area .manager-inbox-page :is(.inbox-message-list,.inbox-reading-pane) {
+    min-height: 0 !important; overflow: auto !important; scrollbar-width: thin;
+  }
+  html body .app-shell.compact-theme .content-area .inbox-message-row { padding: 4px 7px !important; }
+  html body .app-shell.compact-theme .content-area .inbox-message-copy > span:not(.inbox-message-meta) {
+    display: -webkit-box !important; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  html body .app-shell.compact-theme .content-area .inbox-reading-pane { padding: 8px 10px !important; }
+  html body .app-shell.compact-theme .content-area .inbox-summary-strip { min-height: 25px !important; padding: 3px 6px !important; }
+  html body .app-shell.compact-theme .content-area .inbox-search-tools { margin: 2px 0 !important; }
+  html body .app-shell.compact-theme .content-area .inbox-filter-row { margin: 1px 0 !important; }
+
+  html body .app-shell.compact-theme .content-area .newsroom-page {
+    flex: 1 1 0 !important; display: flex !important; flex-direction: column !important;
+    gap: 4px !important; overflow: hidden !important;
+  }
+  html body .app-shell.compact-theme .content-area .newsroom-page > :not(.newsroom-lower-grid):not(.news-top-ten) {
+    flex: 0 0 auto !important; margin: 0 !important;
+  }
+  html body .app-shell.compact-theme .content-area .newsroom-page .newsroom-top-grid {
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) !important; align-items: stretch !important;
+  }
+  html body .app-shell.compact-theme .content-area .newsroom-page .news-lead-art { min-height: 75px !important; }
+  html body .app-shell.compact-theme .content-area .newsroom-page .news-lead-copy { padding: 5px 7px !important; }
+  html body .app-shell.compact-theme .content-area .newsroom-page .news-breaking-item { padding: 3px 5px !important; }
+  html body .app-shell.compact-theme .content-area .newsroom-page .news-breaking-item:nth-of-type(n+3) { display: none !important; }
+  html body .app-shell.compact-theme .content-area .newsroom-page .newsroom-lower-grid {
+    flex: 1 1 0 !important; min-height: 0 !important; overflow: auto !important; scrollbar-width: thin;
+  }
+  html body .app-shell.compact-theme .content-area .newsroom-page .news-top-ten {
+    flex: 1 1 0 !important; min-height: 0 !important; overflow: auto !important;
+  }
+  html body .app-shell.compact-theme .content-area .newsroom-page .news-story-list {
+    grid-template-columns: repeat(2,minmax(0,1fr)) !important; gap: 4px !important;
+  }
+  html body .app-shell.compact-theme .content-area .newsroom-page .news-story-row {
+    padding: 5px !important; min-height: 0 !important;
+  }
+  html body .app-shell.compact-theme .content-area .newsroom-page .news-story-row:has(.news-read-button[aria-expanded="true"]) {
+    grid-column: 1 / -1 !important;
+  }
+  html body .app-shell.compact-theme .content-area .newsroom-page .newsroom-media-disclosure { flex: 0 0 auto !important; }
+  html body .app-shell.compact-theme .content-area .newsroom-page .newsroom-media-disclosure[open] {
+    max-height: 40% !important; overflow: auto !important;
+  }
+
+  html body .app-shell.compact-theme .content-area .finance-workspace {
+    flex: 1 1 0 !important; display: flex !important; flex-direction: column !important; gap: 3px !important;
+    overflow: hidden !important;
+  }
+  html body .app-shell.compact-theme .content-area .finance-workspace-tabs {
+    flex: 0 0 auto !important; gap: 2px !important; padding: 2px !important;
+  }
+  html body .app-shell.compact-theme .content-area .finance-workspace-tabs button {
+    min-height: 23px !important; padding: 2px 5px !important; font-size: 11px !important;
+  }
+  html body .app-shell.compact-theme .content-area .finance-workspace-panel {
+    flex: 1 1 0 !important; min-height: 0 !important; height: auto !important; display: flex !important;
+    flex-direction: column !important; overflow: auto !important; gap: 4px !important; scrollbar-width: thin;
+  }
+  html body .app-shell.compact-theme .content-area .finance-workspace-panel > * { flex: 0 0 auto !important; }
+  html body .app-shell.compact-theme .content-area .finance-workspace-panel .section-heading .section-detail { display: none !important; }
+  html body .app-shell.compact-theme .content-area .finance-workspace-panel .finance-grid {
+    grid-template-columns: minmax(0,1.55fr) minmax(0,1fr) !important; align-items: start !important;
+  }
+  html body .app-shell.compact-theme .content-area .finance-workspace-panel .finance-side { gap: 4px !important; }
+
+  html body .app-shell.compact-theme .content-area .overview-workspace {
+    flex: 1 1 0 !important; display: flex !important; flex-direction: column !important; gap: 4px !important; overflow: hidden !important;
+  }
+  html body .app-shell.compact-theme .content-area .overview-workspace > :not(.overview-panel) { flex: 0 0 auto !important; }
+  html body .app-shell.compact-theme .content-area .overview-panel {
+    flex: 1 1 0 !important; min-height: 0 !important; height: auto !important; overflow: auto !important; scrollbar-width: thin;
+  }
+  html body .app-shell.compact-theme .content-area .overview-panel-snapshot {
+    display: flex !important; flex-direction: column !important; gap: 5px !important;
+  }
+  html body .app-shell.compact-theme .content-area .overview-daily-desk {
+    display: grid !important; grid-template-columns: minmax(0,.75fr) minmax(0,1.25fr) !important; gap: 5px !important;
+  }
+  html body .app-shell.compact-theme .content-area .overview-grid {
+    grid-template-columns: repeat(2,minmax(0,1fr)) !important; gap: 5px !important;
+  }
+  html body .app-shell.compact-theme .content-area .overview-panel :is(.overview-pressure-card,.overview-inbox-card,.next-match-card,.table-card) {
+    padding: 6px !important; min-height: 0 !important;
+  }
+}
+@media (max-width: 900px) {
+  .app-shell.compact-theme .content-area :is(.overview-workspace,.finance-workspace,.newsroom-page,.manager-inbox-page) {
+    gap: 4px !important; min-height: 0 !important;
+  }
+  .app-shell.compact-theme .content-area .finance-workspace-tabs { display: flex !important; flex-wrap: wrap !important; gap: 2px !important; }
+  .app-shell.compact-theme .content-area .finance-workspace-tabs button { padding: 4px 6px !important; min-height: 27px !important; font-size: 12px !important; }
+}
+
+@media (min-width: 901px) {
+  .app-shell.compact-theme .content-area .finance-account-summaries {
+    display: flex; flex-direction: column; gap: 4px; min-width: 0;
+  }
+  .app-shell.compact-theme .content-area .finance-account-summaries .finance-detail-grid {
+    display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px !important;
+  }
+  html body .app-shell.compact-theme .content-area:not(.content-area-stadium):has(> .team-tab-panel .squad-workspace[data-squad-panel="squad"]) {
+    display: flex !important; flex-direction: column !important; overflow: hidden !important; gap: 3px !important;
+  }
+  html body .app-shell.compact-theme .content-area > .team-tab-panel:has(.squad-workspace[data-squad-panel="squad"]),
+  html body .app-shell.compact-theme .content-area .squad-workspace[data-squad-panel="squad"],
+  html body .app-shell.compact-theme .content-area .squad-workspace[data-squad-panel="squad"] > .squad-roster-table-section {
+    display: flex !important; flex-direction: column !important; flex: 1 1 0 !important;
+    height: auto !important; min-height: 0 !important; overflow: hidden !important; gap: 3px !important;
+  }
+  html body .app-shell.compact-theme .content-area .squad-workspace[data-squad-panel="squad"] > :not(.squad-roster-table-section),
+  html body .app-shell.compact-theme .content-area .squad-roster-table-section > :not(.squad-roster-table-wrap) { flex: 0 0 auto !important; }
+  html body .app-shell.compact-theme .content-area .squad-roster-table-section .squad-roster-table-wrap {
+    flex: 1 1 0 !important; min-height: 0 !important; max-height: none !important; overflow: auto !important;
+  }
+  .app-shell.compact-theme .content-area .squad-roster-scroll-hint { display: none !important; }
+}
+.app-shell.compact-theme .content-area .news-category-select {
+  display: flex; gap: 5px; align-items: center; font-size: 12px; color: #c5d2df;
+}
+.app-shell.compact-theme .content-area .news-category-select select {
+  min-height: 25px !important; padding: 2px 6px !important; border: 1px solid #40566b;
+  border-radius: 4px; background: #17283a; color: #e2eaf1;
+}
+.app-shell.compact-theme .content-area .newsroom-page .news-filters {
+  display: flex !important; flex-wrap: wrap !important; align-items: center !important; gap: 5px !important; padding: 2px 0 !important;
+}
+.app-shell.compact-theme .content-area .newsroom-page .news-filters .news-search { flex: 1 1 120px; min-width: 0; }
+
+@media (min-width: 901px) {
+  .app-shell.compact-theme .content-area .finance-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .app-shell.compact-theme .content-area .finance-main .finance-detail-grid { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+  .app-shell.compact-theme .content-area .finance-main .finance-breakdown-card .card-heading { flex-wrap: wrap; }
+  .app-shell.compact-theme .content-area .finance-main .finance-breakdown-table :is(th,td) { padding: 2px 3px !important; }
+}
+@media (max-width: 900px) {
+  .app-shell.compact-theme .content-area .finance-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+}
+
+@media (min-width: 901px) {
+  .app-shell.compact-theme .content-area .finance-main .cash-forecast { padding: 5px 7px !important; }
+  .app-shell.compact-theme .content-area .finance-grid { align-items: start !important; }
+  html body .app-shell.compact-theme .content-area .newsroom-page .news-filters {
+    display: grid !important; grid-template-columns: auto minmax(110px, 1fr) !important; gap: 5px !important;
+  }
+  html body .app-shell.compact-theme .content-area .newsroom-page .news-filters .news-search {
+    width: 100% !important; min-width: 0 !important; margin: 0 !important;
+  }
+  html body .app-shell.compact-theme .content-area .newsroom-page .news-breaking-item {
+    min-height: 0 !important; margin: 2px 0 !important;
+  }
+}
+
+/* Mobile app shell: navigation stays in place; long records scroll within the workspace. */
+@media (max-width: 760px) {
+  body:has(.app-shell.compact-theme:not(.app-shell-stadium)) {
+    height: 100dvh; display: flex; flex-direction: column; overflow: hidden;
+  }
+  body:has(.app-shell.compact-theme:not(.app-shell-stadium)) > .app-shell {
+    flex: 1 1 0 !important; height: auto !important; min-height: 0 !important; overflow: hidden !important;
+  }
+  body:has(.app-shell.compact-theme:not(.app-shell-stadium)) > .legal-footer { display: none !important; }
+  .app-shell.compact-theme:not(.app-shell-stadium) > .main-shell {
+    display: flex !important; flex-direction: column !important; height: 100% !important;
+    min-height: 0 !important; overflow: hidden !important;
+  }
+  .app-shell.compact-theme:not(.app-shell-stadium) .main-shell > .topbar {
+    flex: 0 0 38px !important; height: 38px !important; min-height: 38px !important;
+    padding: 0 5px !important;
+  }
+  .app-shell.compact-theme:not(.app-shell-stadium) .main-shell > .calendar-ribbon {
+    flex: 0 0 auto !important; display: flex !important; gap: 3px !important; padding: 2px 5px !important;
+    min-height: 0 !important; overflow: hidden !important; align-items: center !important;
+  }
+  .app-shell.compact-theme .calendar-ribbon .calendar-ribbon-days {
+    flex: 1 1 0 !important; display: grid !important; grid-template-columns: repeat(5,minmax(0,1fr)) !important;
+    grid-auto-flow: row !important; grid-auto-columns: auto !important; gap: 2px !important;
+    overflow: hidden !important; padding: 0 !important;
+  }
+  .app-shell.compact-theme .calendar-ribbon .calendar-ribbon-day {
+    display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important;
+    min-height: 29px !important; height: 29px !important; padding: 1px !important; gap: 0 !important;
+  }
+  .app-shell.compact-theme .calendar-ribbon .calendar-ribbon-day:nth-child(n+6) { display: none !important; }
+  .app-shell.compact-theme .calendar-ribbon .calendar-ribbon-day > span { display: none !important; }
+  .app-shell.compact-theme .calendar-ribbon .calendar-ribbon-day > strong { font-size: 13px !important; }
+  .app-shell.compact-theme .calendar-ribbon .calendar-ribbon-day > small { font-size: 8px !important; }
+  .app-shell.compact-theme .calendar-ribbon .calendar-ribbon-meta {
+    min-width: 0 !important; padding: 0 !important; border: 0 !important; display: block !important;
+  }
+  .app-shell.compact-theme .calendar-ribbon-meta :is(span,strong) { display: none !important; }
+  .app-shell.compact-theme .calendar-ribbon-meta button { font-size: 10px !important; padding: 3px !important; }
+  .app-shell.compact-theme:not(.app-shell-stadium) .main-shell > .content-area:not(.content-area-stadium) {
+    flex: 1 1 0 !important; min-height: 0 !important; height: auto !important; display: block !important;
+    overflow: auto !important; padding: 4px 5px 6px !important; overscroll-behavior: contain;
+  }
+  .app-shell.compact-theme .content-area .section-heading .section-detail { display: none !important; }
+  .app-shell.compact-theme .content-area .newsroom-page .news-lead {
+    display: grid !important; grid-template-columns: 54px minmax(0,1fr) !important; min-height: 0 !important;
+  }
+  .app-shell.compact-theme .content-area .newsroom-page .news-lead-art { min-height: 0 !important; }
+  .app-shell.compact-theme .content-area .newsroom-page .news-lead-copy { padding: 5px !important; }
+  .app-shell.compact-theme .content-area .newsroom-page .news-lead-copy :is(h2,p) { margin: 2px 0 !important; }
+  .app-shell.compact-theme .content-area .newsroom-page .news-lead-copy h2 { font-size: 15px !important; }
+  .app-shell.compact-theme .content-area .newsroom-page .newsroom-top-grid { gap: 4px !important; }
+  .app-shell.compact-theme .content-area .finance-metrics .metric-card { min-height: 0 !important; padding: 4px 6px !important; }
+  .app-shell.compact-theme .content-area .finance-workspace-tabs {
+    display: flex !important; flex-wrap: nowrap !important; overflow-x: auto !important; scrollbar-width: thin;
+  }
+  .app-shell.compact-theme .content-area .finance-workspace-tabs button { flex: 0 0 auto !important; white-space: nowrap !important; }
+  .app-shell.compact-theme .content-area:has(.squad-workspace[data-squad-panel="squad"]) {
+    display: flex !important; flex-direction: column !important; overflow: hidden !important; gap: 3px !important;
+  }
+  .app-shell.compact-theme .content-area > .team-tab-panel:has(.squad-workspace[data-squad-panel="squad"]),
+  .app-shell.compact-theme .content-area .squad-workspace[data-squad-panel="squad"],
+  .app-shell.compact-theme .content-area .squad-workspace[data-squad-panel="squad"] > .squad-roster-table-section {
+    display: flex !important; flex-direction: column !important; flex: 1 1 0 !important; min-height: 0 !important;
+    height: auto !important; overflow: hidden !important; gap: 3px !important;
+  }
+  .app-shell.compact-theme .content-area .squad-workspace[data-squad-panel="squad"] > :not(.squad-roster-table-section),
+  .app-shell.compact-theme .content-area .squad-roster-table-section > :not(.squad-roster-table-wrap) { flex: 0 0 auto !important; }
+  .app-shell.compact-theme .content-area .squad-roster-table-section .squad-roster-table-wrap {
+    flex: 1 1 0 !important; min-height: 0 !important; max-height: none !important; overflow: auto !important;
+  }
+  .app-shell.compact-theme .content-area .squad-roster-card-heading {
+    display: flex !important; justify-content: flex-start !important; flex-wrap: wrap !important; gap: 4px !important;
+  }
+  .app-shell.compact-theme .content-area .squad-roster-scroll-hint { display: none !important; }
+  .app-shell.compact-theme .content-area .squad-roster-table :is(th,td) { padding-block: 2px !important; height: 24px !important; }
+  .app-shell.compact-theme .content-area .squad-roster-pagination { min-height: 22px !important; padding: 1px 0 !important; }
+}
+
+@media (max-width: 760px) {
+  body:has(.app-shell.compact-theme:not(.app-shell-stadium)) > .legal-footer {
+    display: flex !important; flex: 0 0 auto; flex-wrap: nowrap; overflow-x: auto;
+    padding: 3px 5px !important; gap: 9px !important; font-size: 10px !important; white-space: nowrap;
+  }
+  .app-shell.compact-theme .content-area .newsroom-page .news-lead-art {
+    height: 100% !important; max-height: 130px !important; overflow: hidden !important;
+  }
+  .app-shell.compact-theme .content-area .newsroom-page .news-lead-footer { gap: 3px !important; margin-top: 2px !important; }
+  .app-shell.compact-theme .content-area .newsroom-page .news-lead-footer button { min-height: 25px !important; padding: 3px 5px !important; }
+  .app-shell.compact-theme .content-area .newsroom-page .news-lead-copy > p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .app-shell.compact-theme .content-area .squad-roster-card-heading :is(h2,summary) { margin: 0 !important; }
+  .app-shell.compact-theme .content-area .squad-roster-card-heading { align-items: center !important; justify-content: flex-start !important; }
+}
+
+.tactics-mobile-section { display: none; }
+@media (max-width: 900px) {
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-toolbar {
+    display: flex !important; flex-wrap: wrap !important; align-items: center !important; gap: 4px !important;
+    padding: 4px !important; height: auto !important; min-height: 0 !important;
+  }
+  .app-shell.compact-theme .content-area .tactics-screen .tactics-navigation { display: contents !important; }
+  .app-shell.compact-theme .content-area .tactics-screen .tactics-tab-buttons { display: none !important; }
+  .app-shell.compact-theme .content-area .tactics-mobile-section {
+    display: flex; align-items: center; gap: 3px; font-size: 11px; color: #b7c9d8;
+  }
+  .app-shell.compact-theme .content-area .tactics-mobile-section select {
+    width: auto !important; min-height: 26px !important; padding: 2px 4px !important; font-size: 12px !important;
+  }
+  .app-shell.compact-theme .content-area .tactics-toolbar-title { gap: 3px !important; }
+  .app-shell.compact-theme .content-area .tactics-toolbar-title :is(.tactical-execution-summary,span) { display: none !important; }
+  .app-shell.compact-theme .content-area .tactics-toolbar-title > strong { font-size: 12px !important; }
+  .app-shell.compact-theme .content-area .tactics-utility-picker { width: auto !important; min-width: 0 !important; }
+  .app-shell.compact-theme .content-area .tactics-utility-picker > span,
+  .app-shell.compact-theme .content-area .tactics-formation-picker > span { display: none !important; }
+  .app-shell.compact-theme .content-area .tactics-screen :is(.tactics-formation-picker,.tactics-save-menu,.tactics-utility-picker) :is(select,summary) {
+    min-height: 26px !important; font-size: 11px !important; padding: 2px 4px !important;
+  }
+  .app-shell.compact-theme .content-area .tactics-mobile-tabs { width: 100%; }
+  .app-shell.compact-theme .content-area .tactics-mobile-tabs button { white-space: nowrap; padding: 4px 2px !important; }
+}
+
+@media (max-width: 760px) {
+  html body .app-shell.compact-theme:not(.app-shell-stadium) .main-shell > .content-area:not(.content-area-stadium):has(.squad-workspace[data-squad-panel="squad"]) {
+    display: flex !important; flex-direction: column !important; gap: 3px !important;
+  }
+  html body .app-shell.compact-theme .content-area:has(.squad-workspace[data-squad-panel="squad"]) > :not(.team-tab-panel) {
+    flex: 0 0 auto !important;
+  }
+  html body .app-shell.compact-theme .content-area > .team-tab-panel:has(.squad-workspace[data-squad-panel="squad"]),
+  html body .app-shell.compact-theme .content-area .squad-workspace[data-squad-panel="squad"],
+  html body .app-shell.compact-theme .content-area .squad-workspace[data-squad-panel="squad"] > .squad-roster-table-section {
+    flex: 1 1 0 !important; min-height: 0 !important; height: auto !important;
+  }
+}
+
+
+/* Compact workspaces: prioritize the working data over repeated chrome. */
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .section-heading {
+  display: flex !important; align-items: center !important; justify-content: space-between !important;
+  gap: 5px !important; padding: 0 !important; margin: 0 0 2px !important; min-height: 0 !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .section-heading > div:first-child {
+  display: flex !important; align-items: baseline !important; flex-wrap: wrap; gap: 5px !important; min-width: 0;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .section-heading :is(h1,.eyebrow,.section-detail) {
+  margin: 0 !important; line-height: 1.2 !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .section-heading h1 {
+  font-size: 19px !important; font-weight: 600 !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .section-heading .eyebrow {
+  font-size: 9px !important; letter-spacing: .06em !important;
+}
+.app-shell.compact-theme .content-area:not(.content-area-stadium) .section-heading .section-detail {
+  display: none !important;
+}
+html body .app-shell.compact-theme .content-area:not(.content-area-stadium) :is(.team-area-tabs,.squad-workspace-tabs,.squad-group-tabs,.finance-workspace-tabs,.news-workspace-tabs,.overview-tabs) {
+  min-height: 0 !important; height: auto !important; padding: 2px !important; margin: 0 !important; gap: 2px !important;
+  align-items: center !important; border-radius: 4px !important;
+}
+html body .app-shell.compact-theme .content-area:not(.content-area-stadium) :is(.team-area-tabs,.squad-workspace-tabs,.squad-group-tabs,.finance-workspace-tabs,.news-workspace-tabs,.overview-tabs) button {
+  min-height: 22px !important; height: auto !important; padding: 2px 6px !important;
+  font-size: 12px !important; line-height: 1.2 !important; border-radius: 4px !important;
+}
+html body .app-shell.compact-theme .content-area .team-area-tabs {
+  display: flex !important; width: fit-content !important; flex: 0 0 auto !important;
+}
+html body .app-shell.compact-theme .content-area .team-area-tabs button {
+  display: flex !important; gap: 4px !important; align-items: center !important;
+}
+.app-shell.compact-theme .content-area .team-area-tabs button :is(svg,small) { display: none !important; }
+.app-shell.compact-theme .content-area .team-xi-status {
+  padding: 2px 5px !important; font-size: 10px !important; min-height: 0 !important;
+}
+.app-shell.compact-theme .content-area :is(.finance-metrics,.metrics-grid) { gap: 3px !important; }
+.app-shell.compact-theme .content-area :is(.finance-metrics,.metrics-grid) .metric-card {
+  min-height: 0 !important; padding: 4px 6px !important; gap: 2px !important;
+}
+.app-shell.compact-theme .content-area :is(.finance-metrics,.metrics-grid) .metric-card > strong {
+  font-size: 17px !important; line-height: 1.15 !important;
+}
+@media (min-width: 901px) {
+  .app-shell.compact-theme .main-shell > .topbar { height: 35px !important; min-height: 35px !important; flex-basis: 35px !important; }
+  .app-shell.compact-theme .main-shell > .calendar-ribbon { padding: 2px 8px !important; }
+  .app-shell.compact-theme .calendar-ribbon .calendar-ribbon-day { height: 24px !important; min-height: 24px !important; padding: 1px 4px !important; }
+  .app-shell.compact-theme .content-area:not(.content-area-stadium) { gap: 3px !important; }
+  .app-shell.compact-theme .content-area .squad-roster-card-heading {
+    min-height: 0 !important; padding: 0 !important; gap: 5px !important; align-items: center !important;
+  }
+  .app-shell.compact-theme .content-area .squad-roster-table :is(th,td) { padding-block: 1px !important; height: 21px !important; }
+  .app-shell.compact-theme .content-area .squad-roster-table .squad-position-group th { height: 18px !important; }
+  .app-shell.compact-theme .content-area .tactics-screen .tactics-layout {
+    height: clamp(280px, calc(100dvh / .83 - 215px), 900px) !important;
+  }
+  .app-shell.compact-theme .content-area .tactics-screen .tactics-toolbar { padding: 2px 4px !important; gap: 2px 4px !important; }
+}
+@media (max-width: 900px) {
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-toolbar .tactics-tab-buttons {
+    display: none !important;
+  }
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-toolbar {
+    display: flex !important; flex-wrap: wrap !important; align-items: center !important;
+    justify-content: flex-start !important; gap: 3px 5px !important; padding: 3px 4px !important;
+  }
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-mobile-section {
+    display: flex !important; align-items: center !important; gap: 3px !important;
+  }
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-utility-picker {
+    display: block !important; width: auto !important; flex: 0 0 auto !important;
+  }
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-toolbar-title {
+    display: flex !important; align-items: center; gap: 3px !important;
+  }
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-toolbar-title .tactical-execution-summary {
+    display: flex !important; padding: 0 2px !important; border: 0 !important; background: transparent !important;
+  }
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-toolbar-title .tactical-execution-summary span { display: none !important; }
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-toolbar-title strong { font-size: 12px !important; }
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-mobile-tabs {
+    display: flex !important; gap: 2px !important; padding: 2px !important; margin: 0 !important;
+  }
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-mobile-tabs button {
+    min-height: 26px !important; padding: 3px 2px !important; font-size: 12px !important;
+  }
+}
+@media (max-width: 760px) {
+  html body .app-shell.compact-theme:not(.app-shell-stadium) .main-shell > :is(.topbar,.calendar-ribbon) {
+    position: static !important; top: auto !important;
+  }
+  html body .app-shell.compact-theme .content-area .squad-roster-card-heading {
+    display: flex !important; flex-wrap: nowrap !important; justify-content: flex-start !important;
+    align-items: center !important; gap: 5px !important; padding: 0 !important;
+  }
+  html body .app-shell.compact-theme .content-area .squad-roster-card-heading .squad-selected-count {
+    margin-left: auto !important; font-size: 10px !important; white-space: nowrap;
+  }
+  html body .app-shell.compact-theme .content-area .squad-roster-card-heading .squad-filter-disclosure[open] {
+    position: relative; flex-basis: 100% !important;
+  }
+  html body .app-shell.compact-theme .content-area .squad-roster-card-heading:has(.squad-filter-disclosure[open]) {
+    flex-wrap: wrap !important;
+  }
+  html body .app-shell.compact-theme .content-area .squad-roster-pagination {
+    display: flex !important; flex-wrap: nowrap !important; align-items: center !important; gap: 3px !important;
+  }
+  html body .app-shell.compact-theme .content-area .squad-roster-pagination > span:first-child {
+    flex: 1; text-align: left; font-size: 10px !important;
+  }
+  html body .app-shell.compact-theme .content-area .squad-roster-pagination button {
+    min-height: 22px !important; padding: 2px 3px !important; font-size: 10px !important;
+  }
+}
+
+
+/* Dense navigation and readable work areas. */
+html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .team-area-tabs[data-team-view] {
+  width: fit-content !important; max-width: 100%; padding: 1px !important; gap: 2px !important;
+}
+html body .app-shell.compact-theme .content-area:not(.content-area-stadium) .team-area-tabs[data-team-view] button {
+  min-height: 21px !important; padding: 2px 7px !important; font-size: 12px !important;
+}
+html body .app-shell.compact-theme .content-area .squad-roster-card-heading {
+  display: flex !important; align-items: center !important; justify-content: flex-start !important;
+  gap: 5px !important; padding: 0 !important; min-height: 0 !important;
+}
+html body .app-shell.compact-theme .content-area .squad-roster-card-heading > div { margin: 0 !important; }
+html body .app-shell.compact-theme .content-area .squad-roster-card-heading .squad-selected-count { margin-left: auto !important; }
+html body .app-shell.compact-theme .content-area .squad-roster-card-heading:has(details[open]) { flex-wrap: wrap !important; }
+html body .app-shell.compact-theme .content-area .squad-roster-table :is(th,td) {
+  padding-block: 1px !important; height: 21px !important; line-height: 1.2 !important;
+}
+html body .app-shell.compact-theme .content-area .squad-roster-table .squad-roster-table-player {
+  min-height: 18px !important; height: 18px !important; padding-block: 0 !important;
+}
+html body .app-shell.compact-theme .content-area .squad-roster-table .squad-position-group th {
+  height: 17px !important; padding-block: 1px !important;
+}
+html body .app-shell.compact-theme .content-area .squad-roster-pagination {
+  min-height: 0 !important; padding: 1px 0 !important; gap: 3px !important;
+}
+@media (min-width: 901px) {
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactic-controls .tactic-slider-list {
+    gap: 3px 6px !important;
+  }
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactic-slider {
+    padding: 2px 0 !important; gap: 2px !important;
+  }
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-toolbar {
+    grid-template-areas: "title tabs formation save" !important;
+    grid-template-columns: auto minmax(0,1fr) auto auto !important;
+  }
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-utility-picker {
+    grid-area: auto !important;
+  }
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-toolbar {
+    grid-template-areas: "title tabs tools formation save" !important;
+    grid-template-columns: auto minmax(0,1fr) auto auto auto !important;
+    display: grid !important;
+  }
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-utility-picker { grid-area: tools !important; width: 88px !important; }
+}
+@media (min-width: 901px) and (max-width: 1200px) {
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-toolbar {
+    grid-template-areas: "title formation save" "tabs tabs tools" !important;
+    grid-template-columns: minmax(0,1fr) auto auto !important;
+  }
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-tab-buttons button {
+    padding: 2px 4px !important; font-size: 11px !important;
+  }
+}
+@media (max-width: 900px) {
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-toolbar .tactics-navigation .tactics-tab-buttons {
+    display: none !important;
+  }
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-toolbar {
+    display: grid !important; grid-template-columns: minmax(0,1fr) auto auto !important;
+    gap: 3px !important; align-items: center !important; padding: 3px !important;
+  }
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-toolbar-title {
+    grid-column: 1 / -1; display: flex !important; align-items: center !important; gap: 4px !important;
+  }
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-navigation { display: contents !important; }
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-mobile-section {
+    display: flex !important; min-width: 0; gap: 2px !important; font-size: 10px !important;
+  }
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-mobile-section select {
+    min-width: 0; width: 100% !important;
+  }
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-utility-picker { display: none !important; }
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-utility-picker:has(select option:checked:not([value=""])) { display: block !important; }
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-pitch {
+    height: min(44dvh, 350px) !important;
+  }
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-mobile-tabs button {
+    min-height: 24px !important; padding: 3px 2px !important; font-size: 12px !important;
+  }
+}
+
+/* The section picker includes every tactics tool on narrow screens. */
+@media (max-width: 900px) {
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-toolbar {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    grid-template-areas: none !important;
+  }
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-toolbar-title {
+    grid-column: auto !important;
+  }
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-toolbar .tactics-utility-picker {
+    display: none !important;
+  }
+  html body .app-shell.compact-theme .calendar-ribbon .calendar-ribbon-days {
+    display: grid !important; grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+    grid-auto-flow: row !important; gap: 2px !important;
+  }
+  html body .app-shell.compact-theme .calendar-ribbon .calendar-ribbon-day:nth-child(n+6) {
+    display: flex !important;
+  }
+}
+
+/* Fit the calendar and formation controls without overlapping on phones. */
+@media (max-width: 900px) {
+  html body .app-shell.compact-theme .main-shell > .calendar-ribbon {
+    display: grid !important; grid-template-columns: minmax(0,1fr) auto !important;
+    align-items: center !important; gap: 4px !important;
+  }
+  html body .app-shell.compact-theme .calendar-ribbon .calendar-ribbon-days {
+    min-width: 0 !important; width: 100% !important; overflow: hidden !important;
+    grid-template-columns: repeat(7,minmax(0,1fr)) !important; grid-auto-columns: unset !important;
+  }
+  html body .app-shell.compact-theme .calendar-ribbon .calendar-ribbon-day {
+    display: grid !important; min-width: 0 !important; width: 100% !important;
+    height: 29px !important; min-height: 0 !important; padding: 1px !important;
+    grid-template-columns: minmax(0,1fr) !important; justify-items: center !important; gap: 0 !important;
+  }
+  html body .app-shell.compact-theme .calendar-ribbon .calendar-ribbon-day > strong { font-size: 12px !important; }
+  html body .app-shell.compact-theme .calendar-ribbon .calendar-ribbon-day > small { font-size: 8px !important; }
+  html body .app-shell.compact-theme .calendar-ribbon .calendar-ribbon-day > span { display: none !important; }
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-toolbar .tactics-formation-picker {
+    display: flex !important; align-items: center !important; justify-self: start !important;
+    min-width: 0 !important; grid-area: auto !important;
+  }
+  html body .app-shell.compact-theme .content-area .tactics-screen .tactics-toolbar .tactics-formation-picker select {
+    min-width: 75px !important; width: 75px !important;
+  }
+}
+/* Career setup keeps the action visible while the club list scrolls independently. */
+html body .start-screen:has(.start-layout-setup) {
+  display: grid !important;
+  grid-template-rows: auto minmax(0, 1fr) !important;
+  height: auto !important;
+  min-height: calc(100dvh - 42px) !important;
+  overflow: visible !important;
+}
+html body .start-screen:has(.start-layout-setup)::before { display: none !important; }
+html body .start-screen .start-layout.start-layout-setup {
+  display: flex !important; align-items: flex-start !important; justify-content: center !important;
+  min-height: 0 !important; padding: 8px clamp(8px, 2vw, 28px) !important; gap: 0 !important;
+}
+html body .start-screen .start-layout-setup .new-career-setup-card {
+  display: flex !important; flex-direction: column !important; box-sizing: border-box !important;
+  width: min(100%, 1180px) !important; max-width: 1180px !important;
+  height: auto !important; max-height: calc(100dvh - 108px) !important;
+  min-height: 0 !important; overflow: hidden !important; padding: 10px 12px !important;
+  gap: 4px !important; border-radius: 10px !important;
+}
+html body .start-layout-setup .setup-heading { flex: 0 0 auto; margin: 0 !important; gap: 7px !important; }
+html body .start-layout-setup .setup-heading h2 { font-size: 19px !important; line-height: 1.2 !important; margin: 0 !important; }
+html body .start-layout-setup .setup-heading .eyebrow { font-size: 10px !important; margin: 0 !important; }
+html body .start-layout-setup .step-count { width: 28px !important; height: 28px !important; font-size: 12px !important; }
+html body .start-layout-setup .setup-field-grid {
+  display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) minmax(0, 1.3fr) !important;
+  flex: 0 0 auto; gap: 6px !important;
+}
+html body .start-layout-setup .field-label { font-size: 11px !important; margin: 1px 0 2px !important; }
+html body .start-layout-setup :is(.text-input,.field-select) {
+  width: 100% !important; min-height: 29px !important; height: 29px !important;
+  padding: 3px 7px !important; font-size: 13px !important; border-radius: 5px !important;
+}
+html body .start-layout-setup .club-picker-heading {
+  flex: 0 0 auto; margin: 3px 0 0 !important; font-size: 11px !important;
+}
+html body .start-layout-setup .club-picker {
+  display: grid !important; grid-template-columns: repeat(5, minmax(0,1fr)) !important;
+  grid-auto-rows: auto !important; align-content: start !important; gap: 3px !important;
+  flex: 0 1 auto !important; min-height: 0 !important; max-height: none !important;
+  overflow-y: auto !important; overflow-x: hidden !important; padding: 1px !important;
+  scrollbar-width: thin; scrollbar-color: #52697c #142330;
+}
+html body .start-layout-setup .club-choice {
+  min-height: 36px !important; height: auto !important; padding: 3px 5px !important;
+  gap: 5px !important; border-radius: 5px !important; min-width: 0 !important;
+}
+html body .start-layout-setup .club-choice > .club-crest { width: 23px !important; height: 27px !important; }
+html body .start-layout-setup .club-choice > span:nth-child(2) { gap: 0 !important; }
+html body .start-layout-setup .club-choice strong { font-size: 12px !important; line-height: 1.2 !important; }
+html body .start-layout-setup .club-choice small { font-size: 10px !important; line-height: 1.15 !important; }
+html body .start-layout-setup .choice-check { width: 12px !important; flex-shrink: 0; }
+html body .start-layout-setup .club-ambition-preview {
+  display: flex !important; align-items: baseline !important; flex-wrap: wrap !important;
+  gap: 3px 8px !important; flex: 0 0 auto; margin: 1px 0 !important;
+  padding: 4px 7px !important; border-radius: 5px !important;
+}
+html body .start-layout-setup .club-ambition-preview :is(strong,small,.eyebrow) {
+  font-size: 11px !important; line-height: 1.25 !important; margin: 0 !important;
+}
+html body .start-layout-setup .new-career-setup-card > .button {
+  flex: 0 0 auto !important; min-height: 30px !important; height: 30px !important;
+  margin: 0 !important; padding: 3px 8px !important; font-size: 13px !important;
+}
+@media (min-width: 1450px) {
+  html body .start-layout-setup .club-picker { grid-template-columns: repeat(6,minmax(0,1fr)) !important; }
+}
+@media (max-width: 1050px) {
+  html body .start-layout-setup .club-picker { grid-template-columns: repeat(4,minmax(0,1fr)) !important; }
+}
+@media (max-width: 760px) {
+  html body .start-screen .start-layout-setup .new-career-setup-card { max-height: calc(100dvh - 100px) !important; padding: 7px !important; }
+  html body .start-layout-setup .setup-field-grid { grid-template-columns: repeat(2,minmax(0,1fr)) !important; gap: 3px !important; }
+  html body .start-layout-setup .setup-field-grid > div:first-child { grid-column: 1 / -1; }
+  html body .start-layout-setup .club-picker { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+  html body .start-layout-setup .club-choice small { display: none !important; }
+  html body .start-layout-setup .club-choice { min-height: 33px !important; }
+  html body .start-layout-setup .club-ambition-preview small { display: none !important; }
+}

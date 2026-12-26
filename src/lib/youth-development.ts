@@ -12,10 +12,14 @@ function developmentSeed(id: string, salt: string) {
 /** Intake assessments and eventual ceilings can diverge substantially. */
 export function academyPotential(id: string, current: number, ordinaryHeadroom: number, investment = 0) {
   const outcome = developmentSeed(id, "ceiling");
-  const adjustment = outcome < .20 ? -ordinaryHeadroom * .7
-    : outcome > .96 ? 22 + developmentSeed(id, "breakthrough") * 10
-      : outcome > .78 ? 7 : 0;
-  return Math.max(current, Math.min(99, Math.round(current + ordinaryHeadroom + investment + adjustment)));
+  const exceptional = developmentSeed(id, "exceptional-ceiling");
+  const normal = Math.max(current, Math.min(85, Math.round(current + ordinaryHeadroom + investment
+    + (outcome < .20 ? -ordinaryHeadroom * .7 : outcome > .78 ? 7 : 0))));
+  // Exceptional prospects are rare even in strong academies.
+  if (exceptional < .00002) return Math.max(current, 96 + Math.floor(developmentSeed(id, "exceptional-rating") * 4));
+  if (exceptional < .0001) return Math.max(current, 91 + Math.floor(developmentSeed(id, "exceptional-rating") * 5));
+  if (exceptional < .0015) return Math.max(current, 86 + Math.floor(developmentSeed(id, "exceptional-rating") * 5));
+  return normal;
 }
 
 export function youthGrowthResponse(id: string, age: number, appearances: number, injuryWeeks: number, professionalism: number) {

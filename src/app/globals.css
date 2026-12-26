@@ -18530,3 +18530,80 @@ body { background: #07111e; }
   padding: 1rem;
   box-shadow: 0 12px 40px #0008;
 }
+
+/* Readable controls and kit library */
+.owner-form-grid select, .owner-manager-card select, .owner-governance select,
+.owner-business-office select, .player-directory-filters select { color: #e8eff5; background-color: #172737; }
+.owner-manager-card button.button-primary, .owner-governance button.button-primary,
+.owner-business-office button.button-primary, .squad-roster-filters button.selected,
+.player-directory-filters button.selected, .selection-slot button[aria-expanded="true"],
+.planning-tabs button.active { color: #101820 !important; }
+.starting-xi-slot { grid-template-columns: 42px minmax(0,1fr) minmax(95px,1fr) minmax(95px,1fr) !important; }
+.starting-xi-slot select, .profile-listing-control select { min-width: 0; color: #e9f0f5; background: #172737; border: 1px solid #42576a; border-radius: 6px; padding: 7px; }
+.profile-listing-control { display: flex; align-items: center; padding: 12px; gap: 12px; }
+.content-area:has(.clubhouse-workspace-tabs[data-workspace="kits"]) .kit-design-ideas {
+  flex: 0 0 auto !important; min-height: 140px !important; overflow: visible !important;
+}
+.content-area:has(.clubhouse-workspace-tabs[data-workspace="kits"]) .kit-design-ideas-heading .eyebrow { display: block !important; font-size: 10px !important; }
+.content-area:has(.clubhouse-workspace-tabs[data-workspace="kits"]) .kit-design-ideas-grid {
+  grid-auto-columns: minmax(90px, 1fr) !important; overflow-x: auto !important; padding: 6px !important;
+}
+.content-area:has(.clubhouse-workspace-tabs[data-workspace="kits"]) .kit-design-idea .kit-shirt-illustration { height: 76px !important; max-height: 76px !important; width: 66px !important; max-width: 66px !important; }
+@media(max-width:700px) {
+ .starting-xi-slot { grid-template-columns: 36px minmax(0,1fr) !important; }
+ .starting-xi-slot select { grid-column: 2; }
+ .header-exit-button { font-size: 11px; padding: 6px !important; }
+}
+
+@media (max-width: 480px) {
+  .app-shell .topbar { padding-inline: 8px; gap: 5px; }
+  .app-shell .topbar-left { min-width: 0; flex: 1 1 0; gap: 4px; }
+  .app-shell .topbar-right { flex: 0 0 auto; gap: 4px; }
+  .app-shell .top-crumb { min-width: 0; overflow: hidden; }
+  .app-shell .top-crumb strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .app-shell .topbar :is(.header-save-button, .header-exit-button, .advance-button) {
+    padding-inline: 6px !important;
+    gap: 4px;
+    white-space: nowrap;
+    font-size: 10px;
+  }
+  .app-shell .topbar :is(.header-save-button, .advance-button) svg { width: 12px; height: 12px; }
+}
+/* The table keeps its own scroll area and the player name stays in view. */
+.app-shell .content-area:not(.content-area-stadium) .transfer-table-custom {
+  overflow: auto !important;
+  max-height: min(68vh, 760px);
+  overscroll-behavior: auto;
+}
+.app-shell .content-area:not(.content-area-stadium) .transfer-table-custom table {
+  min-width: 0 !important;
+  max-width: none !important;
+}
+.app-shell .content-area:not(.content-area-stadium) .transfer-table-custom :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  background: #172535;
+  box-shadow: 2px 0 5px #0a141d55;
+}
+.app-shell .content-area:not(.content-area-stadium) .transfer-table-custom th:first-child { z-index: 7; }
+.transfer-column-settings { margin: 10px 0; border: 1px solid #344b60; border-radius: 8px; padding: 10px 14px; background: #142231; color: #dbe7f0; }
+.transfer-column-settings summary { cursor: pointer; font-weight: 600; }
+.transfer-column-setting { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 5px 0; border-bottom: 1px solid #344454; }
+.transfer-column-setting label:first-child { min-width: 150px; }
+.transfer-column-setting input[type=range] { width: 100px; }
+.transfer-column-settings button { border: 1px solid #40586d; border-radius: 5px; background: #203446; color: #e2ecf5; padding: 5px 9px; }
+.transfer-column-settings button:disabled { opacity: .45; }
+
+/* Keep long recruitment results independently scrollable, including on touch. */
+.app-shell .content-area .transfer-table-scroll {
+  max-height: min(68vh, 760px);
+  overflow: auto !important;
+  overscroll-behavior: auto;
+}
+.app-shell .content-area .transfer-table-scroll thead {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #162536;
+}

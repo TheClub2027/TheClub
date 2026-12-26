@@ -1,3 +1,4 @@
+import { getOwnerStaffShortlist } from "./ownership-shortlist";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { advanceOwnerManagerInterview, appointOwnerManager, createOwnershipCareer, dismissOwnerManager, getClubWeeklyPayroll, getOwnerInterviewAssessment, getOwnerManagerContractDemand, getOwnerManagerSettlement, OWNER_MANAGER_INTERVIEW_QUESTIONS, playMatchday, renewOwnerManagerContract, startOwnerManagerInterview } from "./game";
@@ -13,7 +14,7 @@ test("owner interview scores reflect the candidate's fit with each answer", () =
 
 test("owner negotiates a contract and pays the recorded settlement on dismissal", () => {
   let career = createOwnershipCareer("Owner QA", "WPR");
-  const candidate = searchWorldStaff("", "First-Team Manager", "Available", 0, 1, career.staffChanges ?? {}).people[0];
+  const candidate = getOwnerStaffShortlist(career, career.clubId, "First-Team Manager", true)[0];
   career = startOwnerManagerInterview(career, career.clubId, candidate.id);
   for (const question of OWNER_MANAGER_INTERVIEW_QUESTIONS) career = advanceOwnerManagerInterview(career, question.options[0]);
   const demand = getOwnerManagerContractDemand(career, career.clubId, candidate.id)!;

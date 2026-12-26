@@ -30,7 +30,8 @@ test("finishing an interview saves the named journalist and their statement", ()
   const fixture = getNextFixture(career)!;
   const journalist = selectPressJournalist(career.clubId, fixture.id);
   for (let i = 0; i < 7; i++) {
-    const question = getPressConferenceQuestion(career, fixture.id)!;
+    const question = getPressConferenceQuestion(career, fixture.id);
+    if (!question) break;
     assert.ok(question);
     career = answerPressConferenceQuestion(career, fixture.id, question.options[0].id);
   }

@@ -89,7 +89,7 @@ export type BroadcastActionMotion = {
   playerId: string;
   targetPlayerId?: string;
   goalkeeperId?: string;
-  shotOutcome?: "goal" | "saved" | "rebound" | "deflected" | "missed";
+  shotOutcome?: "goal" | "saved" | "rebound" | "deflected" | "missed" | "blocked";
   isPenalty?: boolean;
   reboundPlayerId?: string;
   reboundX?: number;

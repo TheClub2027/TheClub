@@ -4,6 +4,18 @@ import { getMatchRatingChanges } from "./match-ratings";
 import { projectLivePlayerRatings, type PlaybackStart } from "./live-match-playback";
 import type { MatchEvent } from "./game";
 
+test("defensive contributions and dismissals affect the correct player", () => {
+  const events: MatchEvent[] = [
+    { id: "pass", minute: 20, clubId: "home", type: "pass", playerId: "passer", passOutcome: "intercepted",
+      defensiveContest: { clubId: "away", playerId: "defender", kind: "interception", won: true, x: 50, y: 50 }, description: "" },
+    { id: "red", minute: 30, clubId: "away", type: "red-card", playerId: "sent-off", description: "" },
+  ];
+  const ratings = getMatchRatingChanges(events);
+  assert.ok(ratings.get("defender")! > 0);
+  assert.ok(ratings.get("passer")! < 0);
+  assert.equal(ratings.get("sent-off"), -.7);
+});
+
 test("ratings reward recorded contributions and penalize mistakes", () => {
   const base = { minute: 12, clubId: "home", description: "" };
   const events: MatchEvent[] = [

@@ -3,7 +3,14 @@ const RATING_POINTS = [[1, 10_000], [40, 50_000], [60, 1_000_000], [70, 20_000_0
 const AGE_POINTS = [[16, .24], [18, .72], [20, 1.18], [23, 1.08], [27, 1], [30, .86], [34, .61], [38, .34], [42, .18]];
 
 /** Shared market-value bands for generated and career players. */
-export function calculatePlayerMarketValue(overall: number, potential: number, age: number, marketCountry?: string) {
+/** Recognition from recorded senior and international appearances, capped to avoid runaway prices. */
+export function playerPublicRecognition(player: { internationalCaps?: number; careerStats?: { appearances: number; goals: number } }) {
+  const appearances = player.careerStats?.appearances ?? 0;
+  const goals = player.careerStats?.goals ?? 0;
+  return Math.min(1, Math.max(0, (appearances - 60) / 500) + Math.max(0, player.internationalCaps ?? 0) / 120 + Math.max(0, goals - 30) / 400);
+}
+
+export function calculatePlayerMarketValue(overall: number, potential: number, age: number, marketCountry?: string, clubReputation?: number, publicRecognition = 0) {
   // Children in development programmes have no professional market valuation.
   if (age < 16) return 0;
   const rating = Math.max(1, Math.min(99, Math.round(overall)));
@@ -26,5 +33,8 @@ export function calculatePlayerMarketValue(overall: number, potential: number, a
   const localFactor = marketCountry && emergingMarkets.has(marketCountry.trim().replace(/\b\w/g, letter => letter.toUpperCase()).replace(/\B\w/g, letter => letter.toLowerCase()))
     ? Math.min(.9, .35 + Math.max(0, rating - 65) * .018)
     : 1;
-  return Math.max(1_000, Math.round(base * ageFactor * potentialFactor * localFactor / 1_000) * 1_000);
+  // Visibility creates a premium when a player moves to a prominent club.
+  // Lower-reputation clubs retain the opportunity to discover undervalued talent.
+  const visibility = clubReputation === undefined ? 1 : Math.max(.55, Math.min(1.55, .55 + (clubReputation - 30) * .016));
+  return Math.max(1_000, Math.round(base * ageFactor * potentialFactor * localFactor * visibility * (1 + Math.max(0, Math.min(1, publicRecognition)) * .3) / 1_000) * 1_000);
 }

@@ -1,0 +1,63 @@
+.workspace-briefing {
+  margin: 0 0 8px;
+  border: 1px solid #355648;
+  border-radius: 7px;
+  background: #152a23;
+  color: #e2efe6;
+  min-width: 0;
+}
+.workspace-briefing-toggle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.workspace-briefing-toggle > svg { flex: 0 0 auto; color: #add195; }
+.workspace-briefing-toggle > svg:last-child { margin-left: auto; transition: transform .15s ease; }
+.workspace-briefing-toggle > svg.is-open { transform: rotate(180deg); }
+.workspace-briefing-toggle strong { white-space: nowrap; font-size: 13px; }
+.workspace-briefing-preview { color: #b8cdbf; font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.workspace-briefing-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 0 8px 8px; }
+.workspace-briefing-grid article { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; padding: 8px; border: 1px solid #365445; border-radius: 5px; background: #1b3429; }
+.workspace-briefing-grid article > span { font-size: 11px; color: #a8c9af; }
+.workspace-briefing-grid article > strong { font-size: 17px; overflow-wrap: anywhere; }
+.workspace-briefing-grid p { font-size: 12px; line-height: 1.4; color: #c2d5c8; margin: 0; }
+.workspace-briefing-grid button { display: inline-flex; align-items: center; gap: 3px; border: 1px solid #54745d; border-radius: 4px; padding: 3px 6px; color: #e1f0d6; background: #254334; cursor: pointer; font-size: 12px; margin-top: auto; }
+.workspace-briefing button:focus-visible { outline: 2px solid #c4df9c; outline-offset: 2px; }
+@media (max-width: 700px) {
+  .workspace-briefing-preview { display: none; }
+  .workspace-briefing-grid { grid-template-columns: minmax(0, 1fr); }
+}
+.medical-impact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  border: 1px solid #355648;
+  border-radius: 6px;
+  padding: 8px 10px;
+  background: #152a23;
+  color: #c5d7c9;
+  font-size: 12px;
+}
+.medical-impact strong { color: #e2efe6; font-size: 13px; }
+.workspace-evidence { border-top: 1px solid #355648; padding: 8px; }
+.workspace-evidence h3 { font-size: 13px; margin: 0 0 6px; color: #dcebdd; }
+.workspace-evidence > div { display: grid; gap: 3px; }
+.workspace-evidence article { display: grid; grid-template-columns: minmax(110px, 1fr) minmax(0, 2fr) auto; align-items: center; gap: 8px; padding: 5px 7px; border-radius: 4px; background: #1b3429; font-size: 12px; }
+.workspace-evidence article span, .workspace-evidence > p { color: #b8cdbf; }
+.workspace-evidence article b { color: #d1e5ad; }
+.workspace-evidence-player { color: #c4e2aa; text-align: left; border: 0; padding: 0; background: none; cursor: pointer; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.workspace-evidence-player:focus-visible { outline: 2px solid #c4df9c; outline-offset: 2px; }
+@media (max-width: 700px) {
+  .workspace-evidence article { grid-template-columns: minmax(0, 1fr) auto; }
+  .workspace-evidence article span { grid-column: 1 / -1; grid-row: 2; }
+}

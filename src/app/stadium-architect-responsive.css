@@ -313,3 +313,53 @@
 @media (max-width: 600px) {
   .stadium-layout-rich .stadium-stand-quick-select { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
 }
+
+.ground-inspection {
+  grid-column: 1 / -1;
+  min-width: 0;
+  width: 100%;
+}
+.ground-inspection > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-bottom: 8px;
+}
+.ground-inspection > header small,
+.ground-inspection article small { color: #d7c575; }
+.ground-inspection-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.ground-inspection-grid article {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid #385248;
+  border-radius: 7px;
+  background: #152c25;
+  color: #e6f0e9;
+}
+.ground-inspection-grid article small { font-size: 10px; letter-spacing: .07em; }
+.ground-inspection-grid article span { font-size: 12px; color: #b9cbc2; }
+.ground-inspection-grid article meter { width: 100%; height: 9px; accent-color: #90c883; }
+.ground-inspection-grid article button {
+  margin-top: auto;
+  border: 1px solid #50745e;
+  border-radius: 5px;
+  padding: 4px 8px;
+  background: #223e30;
+  color: #e5f2dc;
+  font-size: 12px;
+  cursor: pointer;
+}
+.ground-inspection-grid article button:hover,
+.ground-inspection-grid article button:focus-visible { background: #32533e; outline: 2px solid #c4df9c; }
+@media (max-width: 950px) { .ground-inspection-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 440px) { .ground-inspection-grid { grid-template-columns: minmax(0, 1fr); } }

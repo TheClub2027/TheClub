@@ -1,3 +1,10 @@
+/** Vary the quality of created chances while preserving their mean. A separate
+ * seeded draw keeps chance quality independent of the shot outcome. */
+export function getCreatedChanceXg(average: number, draw: number) {
+  const factor = draw < .2 ? .3 : draw < .6 ? .7 : draw < .9 ? 1.35 : 2.55;
+  return Math.max(0, Math.min(.9, average * factor));
+}
+
 /** Adjust conversion for the players taking and facing an attempt. The recorded
  * chance value stays independent of the outcome and player finishing skill. */
 export function getShotConversionChance(xg: number, finishing: number, composure: number, keeping: number, condition: number) {

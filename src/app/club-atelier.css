@@ -1,0 +1,160 @@
+/* The Club | Sporting journal */
+html body > .app-shell.club-shell {
+  --journal-paper: #f1eee5;
+  --journal-ink: #182c32;
+  --journal-muted: #526469;
+  --journal-accent: #ffb45e;
+  --club-gold: #87dec9;
+}
+.club-shell .main-shell > .club-navigation {
+  background: linear-gradient(180deg,#142c30,#0d2026 65%);
+  border-right-color: #34514f;
+}
+.club-shell .club-rail-brand {
+  padding: 5px 2px 13px; margin-bottom: 10px; border-bottom: 1px solid #36514e;
+}
+.club-shell .club-rail-brand .club-wordmark strong { letter-spacing: .035em; }
+.club-shell .club-rail-heading > span { display: flex; align-items: center; gap: 8px; }
+.club-shell .club-rail-heading.current-section { color: #b3ecd4; }
+.club-shell .club-rail-heading svg { flex: 0 0 auto; }
+.club-shell .club-rail-links button[aria-current="page"] {
+  background: #244640; border-left-color: #91e5c5; color: #c4ffe9;
+}
+html body .app-shell.club-shell .content-area {
+  background: radial-gradient(ellipse at 100% 0%,#28483f55,transparent 36%),
+    linear-gradient(90deg,#b6dcc509 1px,transparent 1px),
+    linear-gradient(#b6dcc509 1px,transparent 1px),#0b1920 !important;
+  background-size: auto, 42px 42px, 42px 42px, auto !important;
+}
+.club-shell .overview-workspace > .section-heading {
+  padding: 8px 2px 9px !important; border-bottom: 1px solid #3a504e;
+}
+.club-shell .overview-workspace > .section-heading h1 { font-size: clamp(22px,2.2vw,34px) !important; letter-spacing: -.045em; }
+.club-shell .overview-panel-snapshot { gap: 10px !important; }
+.club-shell .hq-feature {
+  background: var(--journal-paper) !important; border: 1px solid #d4d3c5;
+  border-radius: 3px; min-height: clamp(210px,29vh,330px);
+}
+.club-shell .hq-arena-window {
+  inset: 0 0 0 46%;
+  background: url("/scenes/club-night-arena-v2.webp") center 48% / cover;
+  border-left: 4px solid #88b7a4;
+}
+.club-shell .hq-feature .hq-feature-copy {
+  width: 48%; padding: clamp(16px,2.3vw,36px); gap: 9px;
+  background: repeating-linear-gradient(0deg,transparent 0 27px,#20363c08 27px 28px),var(--journal-paper);
+}
+.club-shell .hq-feature .hq-club-label { color: var(--journal-ink); font-size: 13px; }
+html body .app-shell.club-shell .content-area .hq-feature .hq-feature-copy h2 {
+  color: var(--journal-ink) !important; font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(25px,2.7vw,44px) !important; font-weight: 700 !important;
+  line-height: 1.04 !important; letter-spacing: -.045em !important;
+}
+html body .app-shell.club-shell .content-area .hq-feature .hq-feature-copy > .eyebrow {
+  color: #356c5d !important; font: 800 10px/1.4 ui-monospace,monospace; letter-spacing: .16em;
+}
+html body .app-shell.club-shell .content-area .hq-feature .hq-feature-copy > p:not(.eyebrow) {
+  color: var(--journal-muted) !important; font-size: 14px !important;
+}
+.club-shell .hq-feature .hq-feature-copy .button-secondary {
+  background: transparent !important; border-color: #9daea6 !important; color: #213b38 !important;
+}
+html body .app-shell.club-shell .content-area .hq-feature .button-primary {
+  background: #1b5145 !important; border-color: #1b5145 !important; color: #f4f5eb !important;
+}
+.club-shell .hq-signal { background: #14282be8; border-color: #99b6a9; color: #e2f5e9; }
+.club-shell .overview-panel-snapshot > .metrics-grid {
+  gap: 1px !important; background: #3d5556; border: 1px solid #3d5556; border-radius: 3px; overflow: hidden;
+}
+html body .app-shell.club-shell .content-area .overview-panel-snapshot .metrics-grid .metric-card {
+  background: #152a30 !important; border: 0 !important; border-radius: 0 !important;
+  padding: 11px 13px !important;
+}
+.club-shell .overview-panel-snapshot .metric-card :is(.metric-label,small) { color: #b4c9c6; }
+.club-shell .overview-daily-desk { gap: 9px !important; }
+.club-shell .overview-pressure-card, .club-shell .overview-inbox-card {
+  background: #13272b !important; border: 1px solid #36524f !important;
+  border-radius: 3px !important;
+}
+.club-shell .overview-workspace .overview-pressure-card {
+  border-top: 2px solid #8bceb4 !important;
+}
+.club-shell .overview-workspace .overview-inbox-card { border-top: 2px solid #6b9e91 !important; }
+.club-shell .overview-desk-heading { color: #a5d4c0; }
+.club-shell .overview-inbox-list button { background: #192e33 !important; border-color: #36504e !important; }
+.club-shell .overview-grid :is(.next-match-card,.table-card) {
+  border-radius: 3px !important; border-top: 2px solid #5c887c !important;
+}
+.club-shell .content-area .card-heading h2 { letter-spacing: -.035em; }
+.club-shell .content-area :is(.tactics-layout,.tactics-workspace) {
+  --tactics-accent: #8bceb4;
+}
+.club-shell .content-area .tactics-layout > :is(.tactics-squad-rail,.pitch-panel,.tactic-controls) {
+  border: 1px solid #34524f !important; border-radius: 4px !important;
+  background-color: #12262c !important;
+}
+.club-shell .content-area .tactics-rail-heading {
+  padding-bottom: 7px; border-bottom: 1px solid #36514f;
+}
+.club-shell .content-area .tactics-pitch { filter: saturate(.8); }
+.club-shell .content-area .tactics-screen :is(.tactics-tab-buttons button[aria-selected="true"],.tactics-phase-tabs button.active) {
+  background: #a4dec4 !important; border-color: #a4dec4 !important; color: #15352b !important;
+}
+.club-shell .content-area :is(.metric-card,.table-card,.news-card,.panel) {
+  box-shadow: 0 2px 8px #020b101f;
+}
+.club-shell .overview-workspace .overview-pressure-card { min-height: 0 !important; }
+.club-shell .overview-workspace .overview-inbox-list button:hover { background: #24433f !important; }
+@media (max-width: 850px) {
+  .club-shell .hq-feature .hq-feature-copy { width: 55%; }
+  .club-shell .hq-arena-window { left: 53%; }
+}
+@media (max-width: 650px) {
+  .club-shell .hq-feature { display: block; padding-top: 108px; }
+  .club-shell .hq-arena-window { inset: 0 0 auto; height: 108px; opacity: 1; border: 0; background-position: center 47%; }
+  .club-shell .hq-feature .hq-feature-copy { width: 100%; padding: 13px; }
+  html body .app-shell.club-shell .content-area .hq-feature .hq-feature-copy h2 { font-size: 25px !important; }
+  .club-shell .overview-panel-snapshot > .metrics-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+html body .app-shell.club-shell .content-area .hq-feature .hq-feature-copy h2 {
+  font-family: Georgia, "Times New Roman", serif !important;
+}
+html body .app-shell.club-shell .content-area .hq-feature .hq-feature-copy .button-primary {
+  background: #21594a !important; border-color: #21594a !important; color: #fff !important;
+}
+html body .app-shell.club-shell .content-area .hq-feature .hq-feature-copy .button-secondary {
+  background: #e5e7dc !important; border-color: #a1b2a8 !important; color: #244137 !important;
+}
+.club-shell .overview-workspace .overview-pressure-card {
+  display: flex; flex-direction: column; justify-content: center; gap: 9px;
+  padding: 13px 15px !important;
+}
+.club-shell .overview-workspace .overview-pressure-card .overview-desk-heading strong {
+  font-size: 22px !important; font-variant-numeric: tabular-nums;
+}
+.club-shell .overview-workspace .overview-pressure-card > small { font-size: 12px !important; color: #b7cdc7; }
+.club-shell .overview-workspace .overview-inbox-list button strong { font-size: 13px !important; }
+.club-shell .overview-workspace .overview-inbox-list button small { font-size: 11px !important; }
+/* Keep the match briefing in the dark club palette. */
+html body .app-shell.club-shell .content-area .hq-feature {
+  background: #10272b !important; border-color: #35544f !important;
+}
+.club-shell .hq-feature .hq-feature-copy {
+  background: repeating-linear-gradient(0deg,transparent 0 27px,#99d5be0b 27px 28px),#142c30 !important;
+}
+html body .app-shell.club-shell .content-area .hq-feature .hq-feature-copy h2 {
+  color: #edf5ec !important;
+}
+html body .app-shell.club-shell .content-area .hq-feature .hq-feature-copy > .eyebrow {
+  color: #9cdec0 !important;
+}
+html body .app-shell.club-shell .content-area .hq-feature .hq-feature-copy > p:not(.eyebrow) {
+  color: #b6ccc5 !important;
+}
+.club-shell .hq-feature .hq-club-label { color: #d6eee1 !important; }
+html body .app-shell.club-shell .content-area .hq-feature .hq-feature-copy .button-primary {
+  background: #8fdbb8 !important; border-color: #8fdbb8 !important; color: #102c23 !important;
+}
+html body .app-shell.club-shell .content-area .hq-feature .hq-feature-copy .button-secondary {
+  background: #203c3b !important; border-color: #45635d !important; color: #e0f2e8 !important;
+}
