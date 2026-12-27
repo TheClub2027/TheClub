@@ -4,6 +4,8 @@ import { CalendarDays, ChevronLeft, ChevronRight, ClipboardList, Dumbbell, Activ
 import { addCalendarDays, getCalendarDate, getClub, getClubProfessionalStandards, getPlayerTrainingOptions, getPlayerTrainingSummary, getTrainingFocusAttributes, setIndividualTrainingPlan, getSystemFamiliarity, getTrainingSessionForDate, setClubTrainingCulture, setPlayerTraining, setTrainingDay, type Career, type Player } from "@/lib/game";
 import { TRAINING_FOCI, trainingWeekDates, type TrainingDayPlan } from "@/lib/training-planner";
 import { recommendIndividualTraining } from "@/lib/training-advice";
+import { rehearsalExposure } from "@/lib/training-rehearsal";
+import { summarizeTrainingEvidence, trainingEvidenceSummary } from "@/lib/training-briefing";
 import FormationPreview from "./training-formation-preview";
 import { individualSystemScore, systemKey } from "@/lib/training-planner";
 import { getTrainingTrend } from "@/lib/analytics-centre";
@@ -58,10 +60,10 @@ export default function TrainingDesk({ career, setCareer, onPlayerProfile }: { c
   const plan = getTrainingSessionForDate(career, day);
   const updatePlan = (patch: Partial<TrainingDayPlan>) => setCareer(setTrainingDay(career, day, { ...plan, ...patch }));
   const days = trainingWeekDates(week);
+  const exposure = rehearsalExposure(trainingWeekDates(today).map(d => getTrainingSessionForDate(career, d)), career.style);
   const moveWeek = (n: number) => { const next = addCalendarDays(week, n * 7); setWeek(next); setDay(next); };
   const yesterday = addCalendarDays(today, -1);
-  const yesterdayReports = reports.filter(r => r.date === yesterday);
-  const yesterdayChange = yesterdayReports.reduce((n,r) => n + r.endOverall - r.startOverall, 0);
+  const latestAssessment = useMemo(() => summarizeTrainingEvidence(reports, career.clubId, today), [reports, career.clubId, today]);
   const todaysPlan = getTrainingSessionForDate(career,today);
   const tomorrowPlan = getTrainingSessionForDate(career,addCalendarDays(today,1));
   const avg = players.length ? Math.round(players.reduce((n,p) => n + (p.condition ?? 100), 0) / players.length) : 0;
@@ -83,7 +85,7 @@ export default function TrainingDesk({ career, setCareer, onPlayerProfile }: { c
     {tab === "overview" && <div className="td-overview">
       <section className="td-panel td-overview-week"><header><div><small>SESSION PLANNER</small><h2>This week</h2></div><button className="td-action" onClick={() => setTab("calendar")}>Edit calendar <ChevronRight size={14}/></button></header><div className="td-week">{trainingWeekDates(today).map(d => { const p = getTrainingSessionForDate(career,d); return <button key={d} className={"td-day " + (d === today ? "selected" : "")} onClick={() => { setDay(d); setWeek(d); setTab("calendar"); }}><small>{labelDate(d,{weekday:"short"})}{d === today ? " · Today" : ""}</small><strong>{p.focus}</strong><span className="td-session">{p.afternoon}</span><em>{p.load} load</em></button>; })}</div></section>
       <section className="td-panel td-overview-hero"><header><div><small>DAILY TRAINING BRIEF</small><h2>Training overview</h2></div><b>{career.formation} · {career.style}</b></header><div className="td-metrics"><span><small>TEAM FAMILIARITY</small><b>{familiarity.team}%</b></span><span><small>SQUAD CONDITION</small><b>{avg}%</b></span><span><small>COACHING QUALITY</small><b>{standards.coachingQuality}</b></span></div><div className="td-bar"><i style={{width:familiarity.team + "%"}}/></div><p>Team understanding combines the established system with the selected players’ familiarity. Tactical sessions and match minutes build it over time.</p></section>
-      <section className="td-panel"><header><div><small>COACHING REPORT</small><h2>Daily briefing</h2></div><CalendarDays size={18}/></header><div className="td-brief-lines"><div><small>YESTERDAY</small><b>{getTrainingSessionForDate(career,yesterday).focus}</b><Delta value={yesterdayReports.length ? yesterdayChange : null}/></div><div><small>TODAY</small><b>{todaysPlan.focus} / {todaysPlan.afternoon}</b></div><div><small>TOMORROW</small><b>{tomorrowPlan.focus} · {tomorrowPlan.load}</b></div></div><p>Training is delivered automatically{lead ? " by " + lead.name : " by the coaching group"}. Review the inbox for daily reports.</p><button className="td-action" onClick={() => setTab("calendar")}>Open training calendar <ChevronRight size={14}/></button></section>
+      <section className="td-panel"><header><div><small>COACHING REPORT</small><h2>Daily briefing</h2></div><CalendarDays size={18}/></header><div className="td-brief-lines"><div><small>YESTERDAY</small><b>{getTrainingSessionForDate(career,yesterday).focus}</b></div><div><small>TODAY</small><b>{todaysPlan.focus} / {todaysPlan.afternoon}</b></div><div><small>TOMORROW</small><b>{tomorrowPlan.focus} · {tomorrowPlan.load}</b></div></div><p>{trainingEvidenceSummary(latestAssessment)}</p><p>Training is delivered automatically{lead ? " by " + lead.name : " by the coaching group"}. Review the inbox for daily reports.</p><button className="td-action" onClick={() => setTab("calendar")}>Open training calendar <ChevronRight size={14}/></button></section>
       <section className="td-panel"><header><div><small>CURRENT SYSTEM</small><h2>{career.formation} · {career.style}</h2></div></header><FormationPreview career={career}/></section>
       <section className="td-panel"><header><div><small>TEAM PROGRAMME</small><h2>Team training</h2></div><Dumbbell size={18}/></header><p>{standards.trainingCulture} · {career.style} · {career.formation}</p><button className="td-action" onClick={() => setTab("team")}>Review team training <ChevronRight size={14}/></button></section>
       <section className="td-panel"><header><div><small>PLAYER DEVELOPMENT</small><h2>Individual training</h2></div><Activity size={18}/></header><p>{players.length} players in the first-team programme · {recent.filter(r => r.endOverall > r.startOverall).length} recent positive development records.</p><button className="td-action" onClick={() => setTab("individual")}>Review player plans <ChevronRight size={14}/></button>{players.filter(p => change(p) !== null && change(p) !== 0).slice(0,4).map(p => <div className="td-brief-lines" key={p.id}><div><b>{p.name}</b><Delta value={change(p)}/></div></div>)}</section>
@@ -96,7 +98,8 @@ export default function TrainingDesk({ career, setCareer, onPlayerProfile }: { c
       </section>
       <section className="td-panel"><FormationPreview career={career}/><header><div><small>TACTICAL LEARNING</small><h2>Formation familiarity</h2></div><b>{career.formation}</b></header>
         <div className="td-score">{familiarity.team}% <small>TEAM UNDERSTANDING</small></div><div className="td-bar"><i style={{width:familiarity.team + "%"}}/></div>
-        <p>Understanding grows with tactical practice and match minutes. New arrivals bring their own experience.</p>
+        <p>Understanding grows with relevant sessions and match minutes. New arrivals bring their own experience.</p>
+        <div className="td-mini-list">{([["In possession", exposure.phases["In possession"]], ["In transition", exposure.phases["In transition"]], ["Out of possession", exposure.phases["Out of possession"]]] as const).map(([phase, value]) => <div key={phase}><span>{phase} · weekly rehearsal</span><b>{value.toFixed(1)} sessions</b></div>)}</div>
         <div className="td-mini-list">{familiarity.individuals.map(p => <div key={p.id}><span>{p.name}</span><b>{p.score}%</b></div>)}</div>
       </section>
     </div><button className="td-action" onClick={() => setTab("calendar")}>Edit weekly sessions <ChevronRight size={14}/></button><section className="td-panel"><header><div><small>COACHING STAFF</small><h2>Training delivery</h2></div><Users size={18}/></header><div className="td-approaches">{coaches.map(p => <article key={p.id}><StaffPortrait id={p.id} name={p.name} sourcePlayerId={p.formerPlayerId} className="people-person-avatar"/><strong>{p.name}</strong><small>{p.role} · {p.ability}</small></article>)}</div></section></>}

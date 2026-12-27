@@ -40,6 +40,8 @@ import { supporterExpectation, type SupporterAchievement } from "./supporter-exp
 import { generatePersonalityTraits, personalityTransferAdjustment, personalityTrainingFactor, relationshipAffinity, peerMoraleInfluence, type PersonalityTraits } from "./player-personality";
 import { advanceFormerPlayerCareer, createFormerPlayerCareer, employFormerPlayer, formerPlayerPublicRole, formerPlayerStaff, type FormerPlayerCareer } from "./former-player-careers";
 import { tacticalLearningGain } from "./tactical-learning";
+import { rehearsalExposure } from "./training-rehearsal";
+import { summarizeTrainingEvidence, trainingEvidenceSummary } from "./training-briefing";
 import { systemKey, individualSystemScore, teamSystemScore, learnSystemScore, type TrainingDayPlan, defaultTrainingDay, trainingWeekDates } from "./training-planner";
 import { evaluateTacticalExecution } from "./tactical-execution";
 import { measureMatchShape, type ShapeEvidence } from "./match-shape-evidence";
@@ -7482,12 +7484,14 @@ function addDailyManagerMessages(career: Career, fromDate: string, toDate: strin
     if (!career.ownershipCareer && !career.unemployed) {
       const plan = getTrainingSessionForDate(career, date);
       const previous = addCalendarDays(date, -1), upcoming = addCalendarDays(date, 1);
-      const evidence = (career.analyticsTrainingHistory ?? []).filter(item => item.clubId === club.id && item.date === previous);
-      const change = evidence.reduce((sum, item) => sum + item.endOverall - item.startOverall, 0);
+      const assessment = summarizeTrainingEvidence(career.analyticsTrainingHistory ?? [], club.id, date);
+      const familiarity = getSystemFamiliarity(career);
+      const learners = [...familiarity.individuals].sort((a, b) => a.score - b.score).filter(p => p.score < 60).slice(0, 3);
       const report: NewsItem = { id: "training-office-" + career.id + "-" + date, date: dateLabel(date), headline: "Coaching report · " + plan.focus,
-        body: "Today: " + plan.focus + " / " + plan.afternoon + " (" + plan.load + " load). Yesterday: " + getTrainingSessionForDate(career, previous).focus + ". " +
-          (evidence.length ? evidence.length + " player sessions recorded, " + (change >= 0 ? "+" : "") + change + " overall points." : "No individual development changes recorded yesterday.") +
-          " Tomorrow: " + getTrainingSessionForDate(career, upcoming).focus + ". Team system understanding: " + getSystemFamiliarity(career).team + "%.",
+        body: "Today: " + plan.focus + " / " + plan.afternoon + " (" + plan.load + " load). Scheduled yesterday: " + getTrainingSessionForDate(career, previous).focus + ". " +
+          trainingEvidenceSummary(assessment) + " Tomorrow: " + getTrainingSessionForDate(career, upcoming).focus +
+          ". Team system understanding: " + familiarity.team + "%." +
+          (learners.length ? " Extra role rehearsal may help " + learners.map(p => p.name + " (" + p.score + "%)").join(", ") + "." : ""),
         type: "club", source: "First-team coaching staff", inboxCategory: "Training", inboxRoute: "training", inboxPriority: "Update", relatedClubIds: [club.id] };
       career.managerDailyBriefings = [...(career.managerDailyBriefings ?? []), report].slice(-180);
     }
@@ -17391,10 +17395,21 @@ export function runManagedTrainingWeek(next: Career, trainingDate = getCalendarD
   const tacticalAttendees = tacticalSquad.filter(player => player.trainingFocus === "Tactical");
   const coaching = getClubProfessionalStandards(next, userClub.id).coachingQuality;
   const plannedWeek = trainingWeekDates(trainingDate).map(date => getTrainingSessionForDate(next, date));
-  const tacticalSessions = plannedWeek.reduce((n, day) => n + Number(day.focus === "Tactical shape") + Number(day.afternoon === "Tactical shape"), 0);
-  const attendance = Math.max(tacticalAttendees.length, tacticalSquad.length * Math.min(1, tacticalSessions / 5));
+  const rehearsal = rehearsalExposure(plannedWeek, next.style);
+  const attendance = Math.max(tacticalAttendees.length, tacticalSquad.length * Math.min(1, rehearsal.system / 5));
   const gain = tacticalLearningGain(next.tacticalFamiliarity ?? 55, attendance, tacticalSquad.length, coaching, userClub.trainingCulture === "Recovery-first");
   next.tacticalFamiliarity = Math.min(100, (next.tacticalFamiliarity ?? 55) + gain);
+  if (next.phasePlayerPlans) next.phasePlayerPlans = { ...next.phasePlayerPlans };
+  for (const player of tacticalSquad) {
+    if (!next.phasePlayerPlans) break;
+    for (const phase of ["In possession", "In transition", "Out of possession"] as const) {
+      const key = phase + "|" + player.id;
+      const plan = next.phasePlayerPlans[key];
+      if (plan && rehearsal.phases[phase] > 0) {
+        next.phasePlayerPlans[key] = { ...plan, familiarity: learnSystemScore(plan.familiarity, Math.min(2, rehearsal.phases[phase] * .3), coaching) };
+      }
+    }
+  }
   for (const player of tacticalAttendees) {
     const instruction = next.individualInstructions?.[player.id];
     if (instruction && instruction.instruction !== "Balanced") instruction.familiarity = Math.min(100, instruction.familiarity + tacticalLearningGain(instruction.familiarity, 1, 1, coaching, userClub.trainingCulture === "Recovery-first"));
@@ -17411,7 +17426,7 @@ export function runManagedTrainingWeek(next: Career, trainingDate = getCalendarD
     if (player.squadLevel === "First team" || next.lineup.includes(player.id)) {
       player.systemFamiliarity ??= {};
       const current = individualSystemScore(player.systemFamiliarity, system, player.roleFamiliarity ?? 55);
-      player.systemFamiliarity[system] = learnSystemScore(current, 0.5 + weekSessions.filter(day => day.focus === "Tactical shape" || day.afternoon === "Tactical shape").length * 0.85, coaching);
+      player.systemFamiliarity[system] = learnSystemScore(current, Math.min(4, rehearsal.system * .65 + (player.trainingFocus === "Tactical" ? .4 : 0)), coaching);
     }
     const retrainingPosition = positionTrainingTarget(player.trainingFocus);
     if (retrainingPosition && retrainingPosition !== player.position && player.age >= 14 && player.age < 36 && (player.injuryWeeksRemaining ?? 0) <= 0) {

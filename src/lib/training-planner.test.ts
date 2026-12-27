@@ -35,7 +35,12 @@ test("plans persist, guide training and preserve previous systems", () => {
   const trainee = tailored.players.find(p => p.id === player.id)!;
   assert.equal(trainee.individualTrainingPlan?.priority, "passing");
   assert.equal(setIndividualTrainingPlan(tailored, player.id, "handling", "Focused"), tailored);
+  const phaseKey = "In possession|" + player.id;
+  tailored.phasePlayerPlans = { ...tailored.phasePlayerPlans, [phaseKey]: { role: "CM", instruction: "Balanced", familiarity: 40 } };
+  const previousPlans = tailored.phasePlayerPlans;
   runManagedTrainingWeek(tailored,date);
+  assert.ok((tailored.phasePlayerPlans[phaseKey]?.familiarity ?? 0) > 40);
+  assert.equal(previousPlans[phaseKey].familiarity, 40);
   assert.ok((trainee.attributeTrainingProgress?.passing ?? 0) > (trainee.attributeTrainingProgress?.dribbling ?? 0));
   assert.ok(trainee.systemFamiliarity?.[systemKey(tailored.formation,tailored.style)] !== undefined);
   const reset = setPlayerTraining(tailored, player.id, "Rest");
