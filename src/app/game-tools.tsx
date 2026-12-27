@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { getEditorChanges, validateEditorChanges } from "@/lib/editor-review";
+import { getCalendarDate } from "@/lib/game";
 import { ArrowLeft, Database, Download, Save, Settings2, Users, Wallet } from "lucide-react";
 import type { Career, Club, Player, PlayerAttributeKey, Position } from "@/lib/game";
 import { CLUB_OPTIONS, editPlayerAttribute, formatMoney, getClubArchiveProfile, getClubFinancialForecast, getClubSackingPoint, getReadableClubLabel, getTransferPlayer } from "@/lib/game";
@@ -53,6 +55,10 @@ export function SettingsPanel({ settings, onChange, onBack, inCareer = false }: 
       <label className="game-setting-card"><span><strong>Time format</strong><small>Kick-off times in the match centre.</small></span><select value={settings.timeFormat} onChange={(event) => set("timeFormat", event.target.value as GameSettings["timeFormat"])}><option>24-hour</option><option>12-hour</option></select></label>
       <label className="game-setting-card"><span><strong>Measurement units</strong><small>Pitch dimensions and ground measurements.</small></span><select value={settings.units} onChange={(event) => set("units", event.target.value as GameSettings["units"])}><option>Metric</option><option>Imperial</option></select></label>
       <label className="game-setting-card"><span><strong>Career difficulty</strong><small>Sets opening budgets and board confidence in a new career.</small></span><select value={settings.difficulty} onChange={(event) => set("difficulty", event.target.value as GameSettings["difficulty"])}><option>Relaxed</option><option>Standard</option><option>Challenging</option></select></label>
+      <label className="game-setting-card"><span><strong>Interface density</strong><small>Adjust spacing on this device.</small></span><select value={settings.density ?? "Compact"} onChange={e => set("density", e.target.value as GameSettings["density"])}><option>Compact</option><option>Comfortable</option></select></label>
+      <label className="game-setting-toggle"><span><strong>Reduce motion</strong><small>Disable decorative interface animation.</small></span><input type="checkbox" checked={!!settings.reducedMotion} onChange={e => set("reducedMotion", e.target.checked)} /><i /></label>
+      <label className="game-setting-toggle"><span><strong>Higher contrast</strong><small>Strengthen text and panel borders.</small></span><input type="checkbox" checked={!!settings.highContrast} onChange={e => set("highContrast", e.target.checked)} /><i /></label>
+      <div className="settings-density-preview" data-density={settings.density ?? "Compact"}><small>Layout preview</small><span>Player name <b>Condition 94%</b></span><span>Second player <b>Condition 88%</b></span></div>
       <label className="game-setting-toggle"><span><strong>Automatic saving</strong><small>Save changes to this browser as you play.</small></span><input type="checkbox" checked={settings.autosave} onChange={(event) => set("autosave", event.target.checked)} /><i /></label>
     </div>
     <StorageHealthPanel />
@@ -60,7 +66,7 @@ export function SettingsPanel({ settings, onChange, onBack, inCareer = false }: 
   </section>;
 }
 
-export function DatabaseEditor({ career, setCareer, onBack, preGame = false }: {
+function DatabaseEditorWorkspace({ career, setCareer, onBack, preGame = false }: {
   career: Career;
   setCareer: (career: Career) => void;
   onBack: () => void;
@@ -156,7 +162,7 @@ export function DatabaseEditor({ career, setCareer, onBack, preGame = false }: {
   };
 
   return <section className="game-tools-page">
-    <header className="game-tools-heading"><span className="game-tools-icon"><Database size={20} /></span><div><p className="eyebrow">{preGame ? "WORLD DATABASE" : "LIVE CAREER DATABASE"}</p><h1>{preGame ? "Pre-Game Editor" : "In-Game Editor"}</h1><p>{preGame ? "Edit the starting world for future careers. Save the database when finished." : "Edit the current career. Changes apply immediately to this save."}</p></div><div className="game-tools-actions"><button className="button button-secondary" onClick={exportCareer}><Download size={15} /> Export database</button><button className="button button-secondary" onClick={onBack}><ArrowLeft size={15} /> Back</button></div></header>
+    <header className="game-tools-heading"><span className="game-tools-icon"><Database size={20} /></span><div><p className="eyebrow">{preGame ? "WORLD DATABASE" : "LIVE CAREER DATABASE"}</p><h1>{preGame ? "Pre-Game Editor" : "In-Game Editor"}</h1><p>Stage changes and review them before applying.</p></div><div className="game-tools-actions"><button className="button button-secondary" onClick={exportCareer}><Download size={15} /> Export database</button><button className="button button-secondary" onClick={onBack}><ArrowLeft size={15} /> Back</button></div></header>
     <div className="editor-toolbar"><div className="filter-tabs">{(["Clubs", "Players", "Finances", "Competitions", "Identity", "Staff"] as EditorTab[]).map((entry) => <button key={entry} className={tab === entry ? "selected" : ""} onClick={() => setTab(entry)}>{entry}</button>)}</div><span>{career.clubs.length} clubs · {career.players.length.toLocaleString("en-GB")} player records</span></div>
     <details className="panel database-pack-panel"><summary>Community Database Packs</summary>
       <h2>Community Database Packs</h2>
@@ -291,6 +297,53 @@ export function DatabaseEditor({ career, setCareer, onBack, preGame = false }: {
       </div>
       <section className="editor-forecast panel"><div className="card-heading"><div><p className="eyebrow">TEN-SEASON OUTLOOK</p><h2>Projected income, expenditure & debt</h2></div><Wallet size={18} /></div><p className="editor-forecast-note">Model assumes the club stays in this division with its current squad and facilities, renews sponsor deals at current value, and makes no transfers or new loans. Income grows by 2% annually; wages by 3%.</p><div className="editor-forecast-scroll"><table className="editor-forecast-table"><thead><tr><th>SEASON</th><th>EXPECTED INCOME</th><th>EXPECTED EXPENDITURE</th><th>NET</th><th>CLOSING CASH</th><th>DEBT</th></tr></thead><tbody>{financialForecast.map((year, index) => <tr key={year.year}><th scope="row">{year.year}/{String(year.year + 1).slice(-2)}</th><td>{formatMoney(year.income)}</td><td>{formatMoney(year.expenditure)}</td><td className={year.net >= 0 ? "positive" : "negative"}>{year.net >= 0 ? "+" : "−"}{formatMoney(Math.abs(year.net))}</td><td>{formatMoney(year.closingBalance)}</td><td>{formatMoney(year.closingDebt)}</td></tr>)}</tbody></table></div></section>
     </div>}
-    <footer className="editor-footer"><span><Save size={14} /> Edits apply immediately to the open career record.</span></footer>
+    <footer className="editor-footer"><span><Save size={14} /> Review and apply staged changes using the change panel above.</span></footer>
   </section>;
+}
+
+export function DatabaseEditor({ career, setCareer, onBack, preGame = false }: {
+  career: Career; setCareer: (career: Career) => void; onBack: () => void; preGame?: boolean;
+}) {
+  const [draft, setDraft] = useState(career);
+  const [review, setReview] = useState(false);
+  const [undo, setUndo] = useState<{ before: Career; after: Career } | null>(null);
+  const [notice, setNotice] = useState("");
+  const [revision, setRevision] = useState(0);
+  const changes = useMemo(() => getEditorChanges(career, draft), [career, draft]);
+  const errors = useMemo(() => changes.length ? validateEditorChanges(draft) : [], [draft, changes.length]);
+  const apply = () => {
+    if (!changes.length || errors.length) return;
+    const next = { ...draft, editorAudit: [...(career.editorAudit ?? []), { date: getCalendarDate(career), changes: changes.slice(0, 100) }].slice(-50) };
+    setUndo({ before: career, after: next }); setCareer(next); setDraft(next);
+    setReview(false); setNotice("Changes applied and recorded in the audit history."); setRevision(n => n + 1);
+  };
+  const undoLast = () => {
+    if (!undo || changes.length || career !== undo.after) return;
+    const audit = [...(undo.after.editorAudit ?? [])];
+    if (audit.length) audit[audit.length - 1] = { ...audit[audit.length - 1], undone: true };
+    const restored = { ...undo.before, editorAudit: audit };
+    setCareer(restored); setDraft(restored); setUndo(null); setReview(false);
+    setNotice("Last change reverted."); setRevision(n => n + 1);
+  };
+  const leave = () => {
+    if (changes.length) { setReview(true); setNotice("Apply or discard your staged changes before leaving."); return; }
+    onBack();
+  };
+  return <>
+    <section className="editor-review-bar" aria-label="Editor change review">
+      <strong>{changes.length} staged changes</strong>
+      <button type="button" disabled={!changes.length} onClick={() => setReview(v => !v)} aria-expanded={review}>Review changes</button>
+      <button type="button" disabled={!changes.length} onClick={() => { setDraft(career); setReview(false); setNotice("Staged changes discarded."); setRevision(n => n + 1); }}>Discard</button>
+      <button type="button" disabled={!undo || !!changes.length || career !== undo.after} onClick={undoLast}>Undo last apply</button>
+      {review && <div className="editor-review-details">
+        {errors.map((error,i) => <p role="alert" key={i}>{error}</p>)}
+        {changes.slice(0, 100).map((c,i) => <div key={i}><b>{c.area} · {c.name}</b><span>{c.field}</span><span>{c.before.slice(0, 100)} → {c.after.slice(0, 100)}</span></div>)}
+        {changes.length > 100 && <p>Showing the first 100 changes.</p>}
+        <button type="button" disabled={!changes.length || !!errors.length} onClick={apply}>Apply reviewed changes</button>
+      </div>}
+      {!!career.editorAudit?.length && <details><summary>Audit history</summary>{career.editorAudit.slice().reverse().map((a,i) => <p key={i}>{a.date} · {a.changes.length} recorded changes{a.undone ? " · Reverted" : ""}</p>)}</details>}
+      {notice && <p role="status">{notice}</p>}
+    </section>
+    <DatabaseEditorWorkspace key={revision} career={draft} setCareer={setDraft} onBack={leave} preGame={preGame} />
+  </>;
 }

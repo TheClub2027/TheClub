@@ -9,7 +9,7 @@ import type { Club, Position, StadiumSiteSetting } from "@/lib/game";
 import { STAND_STRUCTURES, getConnectedStandBounds, getMatchedCornerTierBands, getStandDesign } from "@/lib/stadium-designs";
 import { getStadiumSeatPalette } from "@/lib/stadium-seat-colors";
 import type { StandSide } from "@/lib/stadium-designs";
-import { campusPlotIsOwned, facilitySiteHasCollision, facilitySizeFactor, getStadiumLandAccessRoads, getStadiumLandParcel } from "@/lib/stadium-facilities";
+import { campusPlotIsOwned, defaultFacilityPosition, getStadiumSiteDimensions, facilitySiteHasCollision, facilitySizeFactor, getStadiumLandAccessRoads, getStadiumLandParcel } from "@/lib/stadium-facilities";
 import type { FacilitySiteFootprint, StadiumFacilityKey, StadiumLandSide } from "@/lib/stadium-facilities";
 import type { Draft } from "./stadium-architect";
 import { addStadiumContext } from "./stadium-context";
@@ -23,7 +23,7 @@ import type { LiveSimulationPlaybackClock, LiveSimulationPlayer, LiveSimulationS
 import { getStadiumStandTitle, StadiumDistrictBackdrop, StadiumSignageOverlay } from "./stadium-svg-details";
 
 export type MatchSceneMarker = { id: string; clubId: string; team: "home" | "away"; attacksRight: boolean; position: Position; role?: string; formationRole?: string; instruction?: import("@/lib/game").PlayerTacticalInstruction; markPlayerId?: string; forceFoot?: "Either" | "Left" | "Right"; pressTargetIds?: string[]; pace?: number; stamina?: number; condition?: number; style?: "Possession" | "High press" | "Counter attack"; mentality?: "Attacking" | "Balanced" | "Cautious"; pressingIntensity?: number; defensiveLine?: number; passingTempo?: number; tacticalPhasePlan?: TacticalPhasePlan; attackingWidth?: number; defensiveCompactness?: number; x: number; z: number; color: string; secondaryColor?: string; number: number; name: string };
-type Props = { club: Club; draft: Draft; selectedStand: StandSide | null; onSelectStand: (side: StandSide) => void; placementFacility: StadiumFacilityKey | null; onPlaceFacility: (key: StadiumFacilityKey, position: { x: number; z: number }) => void; mode?: "facilities" | "match"; matchViewpoint?: "broadcast" | "stand"; matchMinute?: number; matchSpeed?: number; matchPlaying?: boolean; matchBreak?: "half-time" | "full-time" | null; matchPlayers?: MatchSceneMarker[]; matchActions?: LiveMatchAction[]; crowdFill?: number; externalFacilitiesFallback?: boolean; onSceneReady?: (ready: boolean) => void; onSceneUnavailable?: () => void; zoomCommand?: { direction: "in" | "out"; sequence: number } };
+type Props = { landFocus?: { side: StadiumLandSide | null; sequence: number } | null; club: Club; draft: Draft; selectedStand: StandSide | null; onSelectStand: (side: StandSide) => void; placementFacility: StadiumFacilityKey | null; onPlaceFacility: (key: StadiumFacilityKey, position: { x: number; z: number }) => void; mode?: "facilities" | "match"; matchViewpoint?: "broadcast" | "stand"; matchMinute?: number; matchSpeed?: number; matchPlaying?: boolean; matchBreak?: "half-time" | "full-time" | null; matchPlayers?: MatchSceneMarker[]; matchActions?: LiveMatchAction[]; crowdFill?: number; externalFacilitiesFallback?: boolean; onSceneReady?: (ready: boolean) => void; onSceneUnavailable?: () => void; zoomCommand?: { direction: "in" | "out"; sequence: number } };
 type ViewPreset = "Aerial" | "Campus" | "Broadcast" | "Pitch" | "Stand view" | "Matchday";
 
 const CAMERA: Record<ViewPreset, [number, number, number]> = {
@@ -782,9 +782,13 @@ function playerNameTexture(name: string, teamColor = "#e8edf4") {
   return texture;
 }
 
-export default function StadiumScene({ club, draft, selectedStand, onSelectStand, placementFacility, onPlaceFacility, mode = "facilities", matchViewpoint = "broadcast", matchMinute = 0, matchSpeed = 1, matchPlaying = false, matchBreak = null, matchPlayers = [], matchActions = [], crowdFill = 0.8, externalFacilitiesFallback = false, onSceneReady, onSceneUnavailable, zoomCommand }: Props) {
+const EMPTY_MATCH_PLAYERS: MatchSceneMarker[] = [];
+const EMPTY_MATCH_ACTIONS: LiveMatchAction[] = [];
+
+export default function StadiumScene({ landFocus, club, draft, selectedStand, onSelectStand, placementFacility, onPlaceFacility, mode = "facilities", matchViewpoint = "broadcast", matchMinute = 0, matchSpeed = 1, matchPlaying = false, matchBreak = null, matchPlayers = EMPTY_MATCH_PLAYERS, matchActions = EMPTY_MATCH_ACTIONS, crowdFill = 0.8, externalFacilitiesFallback = false, onSceneReady, onSceneUnavailable, zoomCommand }: Props) {
   const stageRef = useRef<HTMLDivElement>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
+  const cameraTargetRef = useRef<[number, number, number] | null>(null);
   const cameraPositionRef = useRef<[number, number, number] | null>(null);
   const viewLayoutSignature = `${club.id}:${draft.capacity}:${(draft.acquiredLand ?? []).slice().sort().join(",")}`;
   const cameraLayoutSignatureRef = useRef(viewLayoutSignature);
@@ -813,6 +817,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
   const latestMatchSimulationRef = useRef<LiveSimulationState | null>(null);
   const playbackClockRef = useRef<LiveSimulationPlaybackClock | null>(null);
   const selectionIndicatorsRef = useRef<Partial<Record<StandSide, THREE.Object3D>>>({});
+  const invalidateSceneRef = useRef<() => void>(() => {});
   selectedStandRef.current = selectedStand;
   selectStandRef.current = onSelectStand;
   placementFacilityRef.current = placementFacility;
@@ -873,7 +878,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     let matchCameraMaxDistance = 430;
     const acquiredLand = draft.acquiredLand ?? [];
     const initialGroundScale = Math.sqrt(THREE.MathUtils.clamp(draft.capacity / 24_600, 0.42, 1.8));
-    const campusExpansionScale = mode === "facilities" ? 1 + Math.min(0.75, acquiredLand.length * 0.22) : 1;
+    const campusExpansionScale = mode === "facilities" && acquiredLand.length ? 3.3 : 1;
     const initialCameraScale = (mode === "match" ? 0.74 + initialGroundScale * 0.12 : 0.72 + initialGroundScale * 0.28) * campusExpansionScale;
     const viewCameraScale = initialCameraScale * (mode === "facilities" && preset === "Aerial" ? 0.48 : mode === "facilities" && preset === "Broadcast" ? 0.42 : 1);
     const initialCameraPosition = mode === "match"
@@ -906,6 +911,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       matchTagElements = nextTags;
     };
     let sceneDisposed = false;
+    let invalidateScene = () => {};
     const crowdBankTargets: { mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>; side: StandSide; tier: number; span: number; bankHeight: number }[] = [];
     const crowdBankTextures: THREE.CanvasTexture[] = [];
     const awaySupporters = matchPlayers.find((player) => player.team === "away");
@@ -943,6 +949,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         target.mesh.material.alphaTest = 0.025;
         target.mesh.material.needsUpdate = true;
       }
+      invalidateScene();
     }) : null;
 
     const materials = new Map<string, THREE.MeshStandardMaterial>();
@@ -1028,6 +1035,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
 
     const tiers = draft.standTiers;
     const compactGround = draft.capacity <= 10_000;
+    const giantRows = compactGround ? 15 : 22;
     const groundScale = Math.sqrt(THREE.MathUtils.clamp(draft.capacity / 24_600, 0.42, 1.8));
     const contextScale = THREE.MathUtils.clamp(0.66 + groundScale * 0.34, 0.84, 1.18);
     const rows = draft.capacity <= 10_000 ? 6 : draft.capacity <= 16_000 ? 7 : draft.capacity >= 45_000 ? 13 : draft.capacity >= 30_000 ? 11 : 9;
@@ -1036,17 +1044,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     const tierRun = rows * rowRun + (compactGround ? 2.5 : draft.capacity >= 30_000 ? 4.5 : 3.8);
     const tierRise = rows * rowRise + (compactGround ? 3.1 : draft.capacity <= 16_000 ? 3.8 : draft.capacity >= 30_000 ? 4.8 : 4.2);
     const defaultStandRows = rows;
-    const giantRows = compactGround ? 15 : 22;
-    const standExtent = (side: StandSide) => {
-      const profile = getStandDesign(draft.standDesigns[side]).profile;
-      const structure = STAND_STRUCTURES[profile];
-      const sideRows = profile === "giant-end" ? giantRows : Math.max(5, Math.round(rows * structure.rowFactor));
-      const sideTierRun = sideRows * structure.treadDepth + (compactGround ? 2.5 : draft.capacity >= 30_000 ? 4.5 : 3.8);
-      const startRadius = side === "north" || side === "south" ? 41.5 : 59.5;
-      return startRadius + (tiers[side] - 1) * sideTierRun + sideRows * structure.treadDepth + 11;
-    };
-    const siteInnerX = Math.max(76, standExtent("east"), standExtent("west"));
-    const siteInnerZ = Math.max(57, standExtent("north"), standExtent("south"));
+    const { x: siteInnerX, z: siteInnerZ } = getStadiumSiteDimensions(draft.capacity, tiers, draft.standDesigns);
     const matchFrameForAspect = (viewportAspect: number) => getStadiumBroadcastFrame({
       // Frame the saved stadium from a main-stand broadcast position. The
       // match camera favors a readable pitch and close seating bowl over the
@@ -1070,8 +1068,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     }
     const expandedWidth = acquiredLand.some((side) => side === "east" || side === "west");
     const expandedDepth = acquiredLand.some((side) => side === "north" || side === "south");
-    const campusWidth = Math.max(440, (siteInnerX + (expandedWidth ? 245 : 190)) * 2);
-    const campusDepth = Math.max(380, (siteInnerZ + (expandedDepth ? 245 : 165)) * 2);
+    const campusWidth = Math.max(440, (siteInnerX + (expandedWidth ? 710 : 190)) * 2);
+    const campusDepth = Math.max(380, (siteInnerZ + (expandedDepth ? 710 : 165)) * 2);
     const hardscapeWidth = (siteInnerX + 31) * 2;
     const hardscapeDepth = (siteInnerZ + 31) * 2;
     if (mode === "match") {
@@ -1079,6 +1077,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       // apron, campus ring and distant club land to the Facilities view.
       addPlane(Math.max(250, siteInnerX * 2 + 70), Math.max(210, siteInnerZ * 2 + 70), 0, -0.62, 0, "#4f9140");
     } else {
+      addPlane(3200, 3200, 0, -0.85, 0, "#64874f");
       addPlane(campusWidth, campusDepth, 0, -0.62, 0, "#5d9b3f");
       addPlane(hardscapeWidth, hardscapeDepth, 0, -0.47, 0, "#c3a475");
       addPlane(Math.max(150, hardscapeWidth - 9), Math.max(128, hardscapeDepth - 9), 0, -0.36, 0, "#73b74e");
@@ -2659,25 +2658,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       group.add(sign);
       scene.add(group);
     };
-    const facilityIndex: Record<StadiumFacilityKey, number> = { carPark: 6, superstore: 0, restaurant: 1, hotel: 2, fanZone: 3, museum: 4, transportHub: 5, trainingGround: 7, trainingPitches: 8, academy: 9, youthStadium: 10 };
     const facilityPosition = (key: StadiumFacilityKey, width = 24, depth = 18) => {
-      const location = draft.facilityPlan[key].location;
-      const index = facilityIndex[key] - 3;
-      const edgeX = Math.min(siteInnerX + 36, campusWidth / 2 - width / 2 - 8);
-      const edgeZ = Math.min(siteInnerZ + 36, campusDepth / 2 - depth / 2 - 8);
-      const northSouthOffset = THREE.MathUtils.clamp(index * 26, -edgeX, edgeX);
-      const eastWestOffset = THREE.MathUtils.clamp(index * 22, -edgeZ, edgeZ);
-      const defaultPosition = location === "north" ? { x: northSouthOffset, z: -edgeZ } : location === "south" ? { x: northSouthOffset, z: edgeZ } : location === "east" ? { x: edgeX, z: eastWestOffset } : { x: -edgeX, z: eastWestOffset };
-      const saved = draft.facilityPlan[key].position;
-      let x = THREE.MathUtils.clamp(saved?.x ?? defaultPosition.x, -campusWidth / 2 + width / 2 + 5, campusWidth / 2 - width / 2 - 5);
-      let z = THREE.MathUtils.clamp(saved?.z ?? defaultPosition.z, -campusDepth / 2 + depth / 2 + 5, campusDepth / 2 - depth / 2 - 5);
-      if (Math.abs(x) < siteInnerX && Math.abs(z) < siteInnerZ) {
-        const toX = siteInnerX - Math.abs(x);
-        const toZ = siteInnerZ - Math.abs(z);
-        if (toX < toZ) x = Math.sign(x || 1) * Math.min(campusWidth / 2 - width / 2 - 5, siteInnerX + width / 2 + 8);
-        else z = Math.sign(z || 1) * Math.min(campusDepth / 2 - depth / 2 - 5, siteInnerZ + depth / 2 + 8);
-      }
-      return { x, z };
+      const layout = draft.facilityPlan[key];
+      return layout.position ?? defaultFacilityPosition(key, layout.location, width, depth, siteInnerX, siteInnerZ);
     };
     const addAccessPath = (x: number, z: number, width = 5.5) => {
       const fromX = THREE.MathUtils.clamp(x, -siteInnerX - 24, siteInnerX + 24);
@@ -2744,6 +2727,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       { key: "transportHub", level: draft.transportHubLevel, name: "RAIL · COACH · WALK", width: 23, depth: 14, floors: 1, color: "#8d9b88", photo: [1, 0] },
       { key: "trainingGround", level: draft.trainingCentreLevel, name: "PERFORMANCE CENTRE", width: 30, depth: 20, floors: 2, color: "#637f72", photo: [0, 0] },
       { key: "trainingPitches", level: draft.trainingPitchesLevel, name: "TRAINING PITCHES", width: 68, depth: 47, floors: 0, color: "#4f7d4c", photo: [2, 1] },
+      { key: "medicalCentre", level: draft.medicalCentreLevel, name: "SPORTS MEDICINE", width: 25, depth: 18, floors: 2, color: "#829c9b", photo: [0, 1] },
       { key: "academy", level: draft.academyCampusLevel, name: "ACADEMY CAMPUS", width: 26, depth: 18, floors: 2, color: "#a17b52", photo: [1, 1] },
       { key: "youthStadium", level: draft.youthStadiumLevel, name: "YOUTH STADIUM", width: 58, depth: 44, floors: 0, color: "#506b56", photo: [2, 1] },
     ];
@@ -2894,11 +2878,20 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const depth = asset.depth * scale;
       const { x, z } = facilityPosition(asset.key, width, depth);
       occupiedFacilitySites.push({ key: asset.key, x, z, width, depth });
-      addAccessPath(x, z, roadLevel >= 1 ? 5.5 : 3.6);
+      if (Math.abs(x) < siteInnerX + 180 && Math.abs(z) < siteInnerZ + 180) addAccessPath(x, z, roadLevel >= 1 ? 5.5 : 3.6);
       if (asset.key === "transportHub") createTransportHub(x, z, width, depth, draft.facilityPlan[asset.key].style, asset.level);
       else if (asset.key === "trainingPitches") createTrainingPitches(x, z, width, depth, draft.facilityPlan[asset.key].style, asset.level);
       else if (asset.key === "youthStadium") createYouthStadium(x, z, width, depth, draft.facilityPlan[asset.key].style, asset.level);
-      else createBuilding(asset.name, x, z, width, depth, facilityFloors(asset.key, asset.floors, asset.level), asset.color, asset.photo, draft.facilityPlan[asset.key].style);
+      else {
+        createBuilding(asset.name, x, z, width, depth, facilityFloors(asset.key, asset.floors, asset.level), asset.color, asset.photo, draft.facilityPlan[asset.key].style);
+        if (asset.key === "medicalCentre") {
+          const front = z - depth / 2 - 0.8;
+          addBox(3.6, 3.6, 0.35, x + width * 0.31, 3.1, front, "#e4e9df", scene, 0.55);
+          addBox(0.8, 2.7, 0.4, x + width * 0.31, 3.1, front - 0.2, "#b84b43", scene, 0.52);
+          addBox(2.7, 0.8, 0.4, x + width * 0.31, 3.1, front - 0.21, "#b84b43", scene, 0.52);
+          addBox(width * 0.5, 0.15, 4, x, 0.04, front - 2, "#a4aaa0", scene, 0.9);
+        }
+      }
     }
     if (draft.carParkLevel > 0) {
       const layout = draft.facilityPlan.carPark;
@@ -2908,7 +2901,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const depth = (officialParking ? 34 : 24) * scale + draft.carParkLevel * 1.5;
       const { x, z } = facilityPosition("carPark", width, depth);
       occupiedFacilitySites.push({ key: "carPark", x, z, width, depth });
-      addAccessPath(x, z, roadLevel >= 1 ? 7 : 4.4);
+      if (Math.abs(x) < siteInnerX + 180 && Math.abs(z) < siteInnerZ + 180) addAccessPath(x, z, roadLevel >= 1 ? 7 : 4.4);
       const cars = Math.round((officialParking ? 18 : 8) * scale + draft.carParkLevel * 2);
       if (layout.style === "Open parking deck") {
         createParkingGarage(officialParking ? "OFFICIAL PARKING" : "VISITOR PARKING", x, z, width, depth, Math.max(1, Math.min(5, draft.carParkLevel + (layout.size === "Flagship" ? 1 : 0))));
@@ -3046,6 +3039,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     for (const side of acquiredLand) {
       const { width, depth, centerX, centerZ } = getStadiumLandParcel(siteInnerX, siteInnerZ, side);
       const urbanParcel = ["Dense terraces", "Railway quarter", "Industrial fringe", "Market streets"].includes(siteSetting);
+      addBox(width - 2, 0.9, depth - 2, centerX, -0.43, centerZ, urbanParcel ? "#7b7766" : "#687c62", scene, 0.96);
       addPlane(width - 8, depth - 8, centerX, 0.025, centerZ, urbanParcel ? "#7b7766" : "#687c62");
       addBox(width - 4, 0.38, 1.2, centerX, 0.05, centerZ - depth / 2 + 1.5, "#9e9d8d", scene, 0.96);
       addBox(width - 4, 0.38, 1.2, centerX, 0.05, centerZ + depth / 2 - 1.5, "#9e9d8d", scene, 0.96);
@@ -3116,6 +3110,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           addBox(horizontal ? 4.5 : 0.18, 0.025, horizontal ? 0.18 : 4.5, road.x + (horizontal ? offset : 0), 0.05, road.z + (horizontal ? 0 : offset), "#d4cfbc", scene, 0.9);
         }
       }
+      const horizontal = side === "north" || side === "south";
+      addBox(horizontal ? 8 : width - 12, 0.14, horizontal ? depth - 12 : 8, centerX, 0.065, centerZ, "#555b55", scene, 0.95);
       const signX = side === "east" ? centerX - width / 2 - 0.6 : side === "west" ? centerX + width / 2 + 0.6 : centerX;
       const signZ = side === "north" ? centerZ + depth / 2 + 0.6 : side === "south" ? centerZ - depth / 2 - 0.6 : centerZ;
       const signRotation = side === "north" ? 0 : side === "south" ? Math.PI : side === "east" ? -Math.PI / 2 : Math.PI / 2;
@@ -3265,12 +3261,13 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     controls.enableRotate = mode !== "match";
     controls.enableZoom = mode !== "match";
     if (mode === "facilities" && preset === "Stand view") controls.target.set(0, 3, -12);
+    else if (mode === "facilities" && cameraPositionRef.current && cameraTargetRef.current) controls.target.set(...cameraTargetRef.current);
     else controls.target.set(0, mode === "match" ? matchCameraTargetY : 8, 0);
     controls.enableDamping = true;
     controls.dampingFactor = 0.055;
     controls.enablePan = mode !== "match";
     controls.minDistance = mode === "match" ? matchCameraMinDistance : preset === "Stand view" ? 12 : 145;
-    controls.maxDistance = mode === "match" ? matchCameraMaxDistance : 1450;
+    controls.maxDistance = mode === "match" ? matchCameraMaxDistance : 2200;
     controls.maxPolarAngle = Math.PI * 0.47;
     controls.minPolarAngle = Math.PI * 0.12;
     controls.screenSpacePanning = true;
@@ -3380,6 +3377,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       // match mode the stage can resize from a one-pixel initial layout; using
       // updateStyle=false leaves the visible canvas stuck at that old height.
       renderer.setSize(width, height);
+      invalidateScene();
     };
     const resize = new ResizeObserver(syncRendererSize);
     resize.observe(host);
@@ -3387,6 +3385,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     let animation = 0;
     const onContextLost = (event: Event) => {
       event.preventDefault();
+      sceneDisposed = true;
+      window.cancelAnimationFrame(animation);
+      animation = 0;
       setWebglUnavailable(true);
       setSceneReady(false);
       onSceneReadyRef.current?.(false);
@@ -3406,7 +3407,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       };
     };
     const renderFrame = () => {
-      animation = window.requestAnimationFrame(renderFrame);
+      animation = 0;
+      if (document.hidden || sceneDisposed) return;
+      if (mode === "match") animation = window.requestAnimationFrame(renderFrame);
       let namedPlayerIds = new Set<string>();
       refreshMatchTagElements();
       if (renderer.domElement.clientWidth !== host.clientWidth || renderer.domElement.clientHeight !== host.clientHeight) {
@@ -3684,16 +3687,32 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         }
       } catch {
         window.cancelAnimationFrame(animation);
+        animation = 0;
+        sceneDisposed = true;
         setWebglUnavailable(true);
         setSceneReady(false);
         onSceneReadyRef.current?.(false);
       }
     };
-    renderFrame();
+    invalidateScene = () => {
+      if (!sceneDisposed && !document.hidden && !animation) animation = window.requestAnimationFrame(renderFrame);
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) { window.cancelAnimationFrame(animation); animation = 0; }
+      else { previousAnimationTime = performance.now(); invalidateScene(); }
+    };
+    invalidateSceneRef.current = invalidateScene;
+    controls.addEventListener("change", invalidateScene);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    invalidateScene();
 
     return () => {
       sceneDisposed = true;
+      invalidateSceneRef.current = () => {};
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      controls.removeEventListener("change", invalidateScene);
       onSceneReadyRef.current?.(false);
+      cameraTargetRef.current = cameraLayoutSignatureRef.current === sceneCameraSignature ? controls.target.toArray() as [number, number, number] : null;
       cameraPositionRef.current = cameraLayoutSignatureRef.current === sceneCameraSignature
         ? camera.position.toArray() as [number, number, number]
         : null;
@@ -3732,10 +3751,23 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
   }, [club, crowdFill, draft, matchPlayers, matchViewpoint, matchdayCrowd, mode, preset, viewLayoutSignature]);
 
   useEffect(() => {
+    const controls = controlsRef.current;
+    if (!landFocus || !controls || mode !== "facilities") return;
+    const { x, z } = getStadiumSiteDimensions(draft.capacity, draft.standTiers, draft.standDesigns);
+    const plot = landFocus.side ? getStadiumLandParcel(x, z, landFocus.side) : null;
+    const target = new THREE.Vector3(plot?.centerX ?? 0, 4, plot?.centerZ ?? 0);
+    const offset = plot ? new THREE.Vector3(125, 155, 125) : new THREE.Vector3(148, 166, 148);
+    controls.target.copy(target);
+    controls.object.position.copy(target).add(offset);
+    controls.update();
+  }, [landFocus, mode, draft.capacity, draft.standTiers, draft.standDesigns]);
+
+  useEffect(() => {
     for (const side of ["north", "east", "south", "west"] as const) {
       const indicator = selectionIndicatorsRef.current[side];
       if (indicator) indicator.visible = selectedStand === side;
     }
+    invalidateSceneRef.current();
   }, [selectedStand]);
 
   useEffect(() => {

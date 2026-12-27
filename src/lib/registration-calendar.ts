@@ -111,3 +111,12 @@ export function nextRegistrationOpening(country: string, date: string, minute?: 
   return [year, year + 1].flatMap(candidate => registrationPeriods(country, candidate))
     .map(period => period.opens).filter(open => open > date).sort()[0] ?? `${year + 1}-01-01`;
 }
+
+/** Show the provenance of a game's registration window before a deadline decision. */
+export function registrationWindowEvidence(country: string, date: string) {
+  const year = Number(date.slice(0, 4));
+  const periods = [year - 1, year, year + 1].flatMap(y => registrationPeriods(country, y));
+  const current = periods.find(p => date >= p.opens && date <= p.closes);
+  const next = periods.filter(p => p.opens > date).sort((a,b) => a.opens.localeCompare(b.opens))[0];
+  return { current: current ?? null, next: next ?? null };
+}

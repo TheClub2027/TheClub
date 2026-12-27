@@ -28,7 +28,8 @@ export default function MediaOffice({ career, setCareer }: { career: Career; set
     })}</div>}
     <ContextualInterviews career={career} setCareer={setCareer} />
     <form onSubmit={async e => { e.preventDefault(); if (publishing) return; setPublishing(true);
-      const reaction = await requestConversation("statement", action, message);
+      const result = await requestConversation("statement", action, message);
+      const reaction = result.followUp;
       const next = recordMediaOfficeAction(career, action, message, person, article, reaction);
       if (next !== career) { setCareer(next); setMessage(""); setNotice("Press office update published."); }
       else setNotice("This update could not be published or was already recorded.");

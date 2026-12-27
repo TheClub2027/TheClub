@@ -4,6 +4,8 @@ import { getSeasonPlan, getSquadNeeds } from "./season-planning";
 import { getDecisionQueue, getFinancialVariance } from "./decision-intelligence";
 import { getMedicalInsights } from "./medical-insights";
 import type { InsightRoute } from "./workspace-insights";
+import { scoutingReportAge } from "./scouting-report-age";
+import { getClubResponsibilities } from "./game";
 
 export type EvidenceRow = { title: string; detail: string; value?: string; playerId?: string };
 export type WorkspaceEvidence = { title: string; rows: EvidenceRow[]; empty: string };
@@ -40,12 +42,16 @@ export function getWorkspaceEvidence(c: Career, view: InsightRoute): WorkspaceEv
       getSeasonPlan(c).fixtures.map(f => ({ title: f.opponent, detail: f.date + " · " + (f.home ? "Home" : "Away") + " · " + f.workloadAdvice, value: f.kickoffTime ?? "Time TBC" })),
       "No upcoming club fixtures are scheduled.");
     case "academy": return result("Development watch", c.players.filter(p => p.clubId === club.id && !p.retired && p.squadLevel && p.squadLevel !== "First team")
-      .sort((a,b) => (b.potential - b.overall) - (a.potential - a.overall) || a.age - b.age)
-      .map(p => ({ title: p.name, detail: p.squadLevel + " · " + p.position + " · Age " + p.age, value: "Headroom " + Math.max(0,p.potential-p.overall), playerId: p.id })),
+      .sort((a,b) => a.age - b.age || a.name.localeCompare(b.name))
+      .map(p => ({ title: p.name, detail: p.squadLevel + " · " + p.position + " · Age " + p.age, value: "Development squad", playerId: p.id })),
       "No development squad records available.");
     case "manager-career": return result("Appointment history", (c.managerCareerHistory ?? []).slice().reverse().map(a => ({
       title: a.clubName, detail: "Season " + a.startSeason + " · " + (a.endSeason ? "Ended " + a.endSeason : "Current appointment"),
       value: a.wins + "W " + a.draws + "D " + a.losses + "L" })), "No appointments recorded yet.");
+    case "people": {
+      const areas = getClubResponsibilities(c);
+      return result("Responsibility coverage", areas.map(a => ({ title: a.title, detail: a.assigned?.name ?? "Unassigned", value: a.assigned ? a.effectiveAbility + "/100" : "Needs cover" })), "No responsibilities recorded.");
+    }
     case "staff": case "staff-database": return result("Club staff contracts", (club.staff ?? []).filter(p => p.role !== "First-Team Manager")
       .slice().sort((a,b) => (a.contractYears ?? 0) - (b.contractYears ?? 0)).map(p => ({ title: p.name, detail: p.role, value: p.contractYears == null ? "Unknown" : p.contractYears + " years" })),
       "No staff appointments recorded.");
@@ -63,12 +69,14 @@ export function getWorkspaceEvidence(c: Career, view: InsightRoute): WorkspaceEv
         .slice().sort((a,b) => b.season - a.season || b.round - a.round)
         .flatMap(r => {
           const player = c.players.find(p => p.id === r.playerId);
-          return player ? [{ title: player.name, detail: player.position + " · Report estimate", value: r.currentAbility + "/100" }] : [];
+          return player ? [{ title: player.name, detail: player.position + " · " + scoutingReportAge(r.availableDate, getCalendarDate(c)).label, value: r.currentAbility + "/100" }] : [];
         }), "No completed player reports are available.");
     case "stadium": return result("Ground project", club.stadium.project
       ? [{ title: club.stadium.project.name, detail: "Matchdays remaining", value: String(club.stadium.project.weeksLeft) }]
       : [], "No stadium construction project is active.");
     case "manager-studio": case "management-desk": case "intelligence": {
+      const outcomes = (c.decisionOutcomes ?? []).filter(d => d.clubId === club.id).slice().reverse();
+      if (outcomes.length) return result("Decision follow-ups", outcomes.map(d => ({ title: d.subject, detail: d.reviewed ?? d.immediate, value: d.reviewed ? "Reviewed" : "Due " + d.reviewDate })), "No decisions recorded.");
       const prep = getMatchPreparation(c);
       return result("Preparation evidence", prep?.report ? [
         { title: prep.opponent.name, detail: "Scouting report confidence", value: prep.opponentConfidence + "%" },

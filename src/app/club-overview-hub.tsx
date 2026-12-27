@@ -5,13 +5,14 @@ import { Activity, ArrowRight, CalendarDays, ClipboardList, Dumbbell, Mail, Sear
 import { getClub, getClubProfessionalStandards, getManagerInbox, getMatchPreparation, getNextFixture, getTable, getScoutingBudget, estimateMatchdayGate, type Career } from "@/lib/game";
 import { competitionDisplayName } from "@/lib/competition-names";
 import ManagerPressure from "./manager-pressure";
+import { getTrainingTrend } from "@/lib/analytics-centre";
 
 function navigate(view: string) {
   document.dispatchEvent(new CustomEvent("the-club-view", { detail: view }));
 }
 const money = (value: number) => new Intl.NumberFormat("en-GB", {style:"currency", currency:"GBP", notation:"compact", maximumFractionDigits:1}).format(value);
 
-export default function ClubOverviewHub({ career, onAdvance, seasonEnd }: { career: Career; onAdvance: () => void; seasonEnd: boolean }) {
+export default function ClubOverviewHub({ career, onAdvance, seasonEnd, onOpenMessage }: { career: Career; onAdvance: () => void; seasonEnd: boolean; onOpenMessage: (id: string) => void }) {
   const club = getClub(career);
   const fixture = getNextFixture(career);
   const home = fixture ? getClub(career, fixture.homeClubId) : null;
@@ -32,7 +33,9 @@ export default function ClubOverviewHub({ career, onAdvance, seasonEnd }: { care
         return score > 0 ? "W" : score < 0 ? "L" : "D";
       });
   }, [career, opponent]);
-  const gate = home && away ? estimateMatchdayGate(home, away) : null;
+  const training = useMemo(() => getTrainingTrend(career).slice(-28), [career]);
+  const trainingChange = training.length ? training.reduce((n, r) => n + r.endOverall - r.startOverall, 0) : null;
+  const gate = home && away ? estimateMatchdayGate(home, away, fixture?.date) : null;
   const seniors = career.players.filter(p => p.clubId === club.id && !p.retired && (!p.squadLevel || p.squadLevel === "First team"));
   const injured = seniors.filter(p => (p.injuryWeeksRemaining ?? 0) > 0 || (p.suspensionMatchesRemaining ?? 0) > 0).length;
   const fitness = seniors.filter(p => p.condition != null);
@@ -67,12 +70,12 @@ export default function ClubOverviewHub({ career, onAdvance, seasonEnd }: { care
       </section>
       <section className="hub-team"><header><span><Activity size={16}/> Team status</span></header>
         <div><b>{injured} unavailable</b><small>{seniors.length} first-team · {average} condition</small>{link("medical", "Medical")}</div>
-        <div><b><Dumbbell size={13}/> {standards.trainingCulture}</b><small>Coaching {standards.coachingQuality}/100 · Development ×{standards.trainingMultiplier.toFixed(2)}</small>{link("training", "Training")}</div>
+        <div><b><Dumbbell size={13}/> {standards.trainingCulture}</b><small>Coaching {standards.coachingQuality}/100 · {trainingChange == null ? "No recent training samples" : (trainingChange >= 0 ? "+" : "") + trainingChange + " ability points across " + training.length + " recent player sessions"}</small>{link("training", "Training")}</div>
         <div><b><Search size={13}/> {prep?.report ? "Report ready" : prep?.assignment ? "Assignment active" : "Scouting pending"}</b><small>{prep?.report ? "Confidence " + prep.opponentConfidence + "/100" : "Commission next opponent analysis"}</small>{link("scouting", "Scouting")}</div>
       </section>
     </div>
     <section className="club-hub-messages"><header><span><Mail size={16}/> Key messages</span>{link("inbox", "Open inbox")}</header>
-      {messages.length ? messages.map(m => <button type="button" key={m.id} onClick={() => navigate("inbox")}><span>{m.category}</span><strong>{m.subject}</strong><ArrowRight size={14}/></button>) : <p><ClipboardList size={15}/> No unread messages requiring review.</p>}
+      {messages.length ? messages.map(m => <button type="button" key={m.id} onClick={() => onOpenMessage(m.id)}><span>{m.category}</span><strong>{m.subject}</strong><ArrowRight size={14}/></button>) : <p><ClipboardList size={15}/> No unread messages requiring review.</p>}
     </section>
   </section>;
 }

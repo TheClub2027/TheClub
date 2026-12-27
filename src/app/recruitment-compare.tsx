@@ -11,7 +11,7 @@ export default function RecruitmentCompare({ career, ids, remove, open }: { care
     <div style={{overflowX:"auto"}}><table className="transfer-table"><thead><tr><th>Evidence</th>{players.map(p => <th key={p.id}><button className="text-button" onClick={() => open(p.id)}>{p.name}</button><br/><button className="text-button" onClick={() => remove(p.id)}>Remove</button></th>)}</tr></thead>
     <tbody>{([
       ["Position", (p: typeof players[number]) => p.position], ["Age", p => p.age], ["Ability", p => p.ability ?? "Unknown"],
-      ["Development", p => p.outlook], ["Confidence", p => p.confidence === null ? "Unknown" : p.confidence + "%"],
+      ["Development", p => p.outlook], ["Report age", p => p.reportAge], ["Estimated ability range", p => p.abilityRange], ["Confidence", p => p.confidence === null ? "Unknown" : p.confidence + "%"],
       ["Value", p => p.value === null ? "Unknown" : "£" + p.value.toLocaleString("en-GB")],
       ["Weekly wage", p => p.wage === null ? "Unknown" : "£" + p.wage.toLocaleString("en-GB")],
       ["Injury outlook", p => p.injury], ["Strengths", p => p.strengths.join(", ") || "Unknown"],

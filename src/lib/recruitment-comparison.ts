@@ -1,6 +1,7 @@
 import type { Career } from "./game";
 import { getPlayerDetailedPositions, getClub } from "./game";
 import { getWorldPlayerDetails } from "./world-database";
+import { scoutingReportAge } from "./scouting-report-age";
 import { developmentOpinion } from "./development-opinion";
 import { playerPerformanceHistory } from "./player-performance-history";
 
@@ -11,6 +12,8 @@ export function getRecruitmentComparison(career: Career, ids: string[]) {
     const report = (career.scoutingReports ?? []).findLast(r => r.playerId === id &&
       (r.managerId === career.id || r.clubId === career.clubId) && (!r.availableDate || r.availableDate <= (career.calendarDate ?? "9999-12-31")));
     const own = player.clubId === career.clubId;
+    const age = own ? null : scoutingReportAge(report?.availableDate, career.calendarDate ?? "2026-07-01");
+    const error = report ? Math.max(2, Math.round((100 - (report.confidence ?? 50)) / 6)) + (age?.days == null ? 4 : Math.min(8, Math.floor(age.days / 90))) : null;
     const attributes = own ? player.attributes : report?.estimatedAttributes;
     const positions = getPlayerDetailedPositions(player);
     const squad = career.players.filter(p => p.clubId === career.clubId && !p.retired && p.squadLevel === "First team" && p.position === player.position);
@@ -34,6 +37,8 @@ export function getRecruitmentComparison(career: Career, ids: string[]) {
     const roleValues = role.map(k => (attributes as Record<string, number | undefined> | undefined)?.[k]).filter((v): v is number => typeof v === "number");
     return [{ id, name: player.name, age: player.age, position: positions.map(p => p.position).join(" / "), ability,
       outlook: own ? "Own squad" : developmentOpinion(report?.potential, report?.confidence ?? 0),
+      reportAge: own ? "Own squad" : age?.label ?? "No report",
+      abilityRange: ability === null ? "Unknown" : own ? String(ability) : error === null ? "Unknown" : (Math.max(1, ability - error) + "–" + Math.min(99, ability + error)),
       confidence: own ? 100 : report?.confidence ?? null, value: own ? player.value : report?.marketValue ?? null,
       wage: own ? player.wage : report?.estimatedWeeklyWage ?? null, strengths, weaknesses, attributes, history, role: roleName + " · " + role.join(" / "), roleFit: roleValues.length ? Math.round(roleValues.reduce((a,b)=>a+b,0)/roleValues.length) : null,
       fitAdvice: roleValues.length ? (Math.min(...roleValues) < 55 ? "A key role attribute needs development."

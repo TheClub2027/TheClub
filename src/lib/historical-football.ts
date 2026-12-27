@@ -557,13 +557,15 @@ function createHistoricalPlayerRecords(
   useSubstitutions = false,
   minuteLoad = false,
   calendarDays = false,
+  dynamicMarket?: ReturnType<typeof getBackgroundRosterMarket>,
 ) {
   const playersByClub = new Map<string, MutableHistoricalPlayer[]>();
   const playerStats: MutableHistoricalPlayer[] = [];
   for (const entry of table) {
     const team = teams.get(entry.clubId)!;
-    const roster = HISTORIC_ROSTER_POSITIONS.map((position, index) => {
-      const shirtNumber = index + 1;
+    const rosterSlots = dynamicMarket?.rosters.get(entry.clubId)?.map(slot => ({ position: slot.position, shirtNumber: slot.shirt }))
+      ?? HISTORIC_ROSTER_POSITIONS.map((position, index) => ({ position, shirtNumber: index + 1 }));
+    const roster = rosterSlots.map(({ position, shirtNumber }) => {
       const nameIndex = historicalPlayerNameIndex(season, entry.clubId, shirtNumber);
       const identityRandom = random(hash(`${season}:${league.id}:${entry.clubId}:${shirtNumber}:history-player`));
       const appearanceRandom = random(hash(`${season}:${league.id}:${entry.clubId}:${shirtNumber}:appearances`));
@@ -717,14 +719,14 @@ function createHistoricalPlayerRecords(
 /** Derive player totals and awards from a recorded background scoreline ledger.
  * Stable roster identities span consecutive seasons and rotate at retirement. */
 export function deriveBackgroundPlayerRecords(league: LeagueDefinition, season: number,
-  table: PreCareerLeagueArchive["table"], results: PreCareerLeagueArchive["results"], useMarket = true, useSquadAbility = false, useSelectedStarters = false, useMatchRotation = false, useRecovery = false, useSubstitutions = false, minuteLoad = false, calendarDays = false) {
+  table: PreCareerLeagueArchive["table"], results: PreCareerLeagueArchive["results"], useMarket = true, useSquadAbility = false, useSelectedStarters = false, useMatchRotation = false, useRecovery = false, useSubstitutions = false, minuteLoad = false, calendarDays = false, marketVersion = 10) {
   const reputationById = new Map(WORLD_CLUB_SEEDS.map((club) => [club.short, club.reputation]));
   const teams = new Map(table.map((row) => [row.clubId, {
     id: row.clubId, name: row.club, leagueId: league.id, country: league.country,
     region: league.region, reputation: reputationById.get(row.clubId) ?? 50,
   } satisfies HistoricalClubSeed]));
-  const market = useMarket ? getBackgroundRosterMarket(league.country, season) : undefined;
-  return createHistoricalPlayerRecords(league, season, table, results, teams, true, market?.slots, useSquadAbility, useSelectedStarters ? market?.starters : undefined, useMatchRotation ? market : undefined, useRecovery, useSubstitutions, minuteLoad, calendarDays);
+  const market = useMarket ? getBackgroundRosterMarket(league.country, season, marketVersion) : undefined;
+  return createHistoricalPlayerRecords(league, season, table, results, teams, true, market?.slots, useSquadAbility, useSelectedStarters ? market?.starters : undefined, useMatchRotation ? market : undefined, useRecovery, useSubstitutions, minuteLoad, calendarDays, marketVersion >= 10 ? market : undefined);
 }
 
 function simulateLeague(league: LeagueDefinition, ids: string[], promotedIds: string[], relegatedIds: string[], relegationRoutes: { clubId: string; leagueId: LeagueId }[], teams: Map<string, HistoricalClubSeed>, season: number): PreCareerLeagueArchive {

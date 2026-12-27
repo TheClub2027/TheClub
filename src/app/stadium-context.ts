@@ -39,14 +39,14 @@ export function addStadiumContext(
     ? landmark + detail(16) % 3
     : establishedTown ? medium + detail(16) % 2 : small + detail(16) % 2;
   const material = (color: string, roughness = 0.86, metalness = 0.03) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
-  const box = (width: number, height: number, depth: number, x: number, y: number, z: number, color: string, roughness = 0.86) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material(color, roughness));
-    mesh.position.set(x, y, z);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    scene.add(mesh);
-    return mesh;
+  const boxBatches = new Map<string, { color: string; roughness: number; parts: { x: number; y: number; z: number; w: number; h: number; d: number }[] }>();
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: string, roughness = 0.86) => {
+    const key = color + ":" + roughness;
+    const batch = boxBatches.get(key) ?? { color, roughness, parts: [] };
+    batch.parts.push({ x, y, z, w, h, d });
+    boxBatches.set(key, batch);
   };
+  try {
   const beam = (from: THREE.Vector3, to: THREE.Vector3, thickness: number, color: string) => {
     const direction = new THREE.Vector3().subVectors(to, from);
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(thickness * 0.58, thickness, direction.length(), 7), material(color, 0.48, 0.3));
@@ -255,12 +255,10 @@ export function addStadiumContext(
   // Keep this public road network outside the stadium footprint and scale it
   // with the saved ground, so it remains usable for both small and large clubs.
   const street = (width: number, depth: number, x: number, z: number, color = "#424945") => {
-    const road = box(width, 0.18, depth, x, -0.055, z, color, 0.98);
-    road.receiveShadow = true;
+    box(width, 0.18, depth, x, -0.055, z, color, 0.98);
   };
   const pavement = (width: number, depth: number, x: number, z: number) => {
-    const walk = box(width, 0.16, depth, x, -0.04, z, "#9b9c8d", 0.97);
-    walk.receiveShadow = true;
+    box(width, 0.16, depth, x, -0.04, z, "#9b9c8d", 0.97);
   };
   const avenueZ = north + 14;
   const avenueWidth = siteInnerX * 2 + 190;
@@ -389,7 +387,31 @@ export function addStadiumContext(
           : 1 + detail(index + 63) % 2;
         const wall = palette[(index + side.length + detail(index + 65)) % palette.length];
         const roof = roofPalette[(index + side.length + detail(index + 67)) % roofPalette.length];
-        createBlock(x, z, width, depth, floors, wall, roof, style);
+        const villageSquare = (greenSetting || setting === "Suburban campus") && side === "south" && index === Math.floor(count / 2);
+        const marketSquare = setting === "Market streets" && side === "north" && index === Math.floor(count / 2);
+        if (villageSquare || marketSquare) {
+          // Replace this frontage lot with a public square, keeping roads and parcels clear.
+          const plazaWidth = Math.min(24, Math.max(13, siteInnerX * 1.68 / Math.max(1, count - 1) * 0.8));
+          box(plazaWidth, 0.22, 15, x, 0.02, z, "#a49e88", 0.96);
+          box(plazaWidth * 0.88, 0.04, 0.35, x, 0.16, z - 6, "#d3c4a0");
+          for (const edge of [-1, 1]) {
+            const bx = x + edge * plazaWidth * 0.32;
+            box(2.5, 0.18, 0.75, bx, 0.88, z + 4.4, "#73573e");
+            for (const leg of [-1, 1]) box(0.18, 0.75, 0.56, bx + leg * 0.9, 0.42, z + 4.4, "#4e5e54");
+            box(0.9, 0.7, 0.9, bx, 0.35, z - 4.7, "#6d6552");
+            addTree(bx, z - 4.7, 0.68);
+          }
+          if (marketSquare) for (let stall = -1; stall <= 1; stall++) {
+            const sx = x + stall * plazaWidth * 0.25;
+            box(2.6, 1.1, 1.3, sx, 0.65, z, "#79583e");
+            for (const post of [-1, 1]) box(0.13, 2.65, 0.13, sx + post * 1.15, 1.4, z, "#6b6554");
+            box(3.1, 0.22, 2.3, sx, 2.76, z, stall % 2 ? "#b56b48" : "#cbb37a");
+          }
+          addDistrictSign(club.city + (marketSquare ? " Market" : " Village Green"), x, 1.55, z + 7.6, Math.min(10, plazaWidth * 0.7), 0.9);
+        } else {
+          const localShop = (greenSetting || setting === "Suburban campus") && side === "south" && index === 1;
+          createBlock(x, z, width, depth, floors, wall, roof, localShop ? "shops" : style);
+        }
         if (index % (greenSetting ? 2 : 3) === 0) addTree(x + (side === "east" ? 1 : -1) * (width * 0.72), z + depth * 0.58, greenSetting ? 0.72 : 0.58);
       }
     };
@@ -517,12 +539,76 @@ export function addStadiumContext(
     }
     scene.add(vehicle);
   };
-  const trafficCount = 2 + detail(25) % 3;
+  function addStreetLife() {
+    const urban = ["Dense terraces", "Railway quarter", "Market streets", "Industrial fringe"].includes(setting);
+    const waterfront = ["Waterside quay", "Harbour edge", "Riverside mills"].includes(setting);
+    const lively = majorTown || urban || waterfront;
+    const count = lively ? 24 + detail(83) : 8 + detail(83) % 5;
+    // Batch small repeated props into a handful of draw calls.
+    const batches = new Map<string, { x: number; y: number; z: number; w: number; h: number; d: number; angle: number }[]>();
+    const prop = (color: string, x: number, y: number, z: number, w: number, h: number, d: number, angle = 0) => {
+      const list = batches.get(color) ?? [];
+      list.push({ x, y, z, w, h, d, angle });
+      batches.set(color, list);
+    };
+    const coats = ["#405b70", "#914b43", "#d2af69", "#596e53", "#6f5b75", "#41484b"];
+    for (let person = 0; person < count; person++) {
+      const x = -avenueWidth * 0.43 + (person + 0.5) * avenueWidth * 0.86 / count;
+      const z = avenueZ + (person % 2 ? 6.4 : -6.4) + (detail(person + 85) % 3 - 1) * 0.45;
+      if (z < avenueZ && Array.from({ length: setting === "Market streets" ? 6 : lively ? 3 : 1 }, (_, k) => -avenueWidth * 0.36 + k * avenueWidth * 0.72 / Math.max(1, (setting === "Market streets" ? 6 : lively ? 3 : 1) - 1)).some(kx => Math.abs(x - kx) < 3)) continue;
+      if (Math.abs(x - busStopX) < 6 && z > avenueZ) continue;
+      const angle = person % 2 ? Math.PI / 2 : -Math.PI / 2;
+      prop(coats[(person + detail(90)) % coats.length], x, 1.14, z, 0.43, 0.68, 0.26, angle);
+      prop("#bd9579", x, 1.65, z, 0.26, 0.29, 0.26, angle);
+      prop("#323c42", x - 0.12, 0.48, z, 0.17, 0.66, 0.19, angle);
+      prop("#323c42", x + 0.12, 0.48, z, 0.17, 0.66, 0.19, angle);
+    }
+    // Kiosks sit on the pavement, with a clear gap at the bus shelter.
+    const kioskCount = setting === "Market streets" ? 6 : lively ? 3 : 1;
+    for (let kiosk = 0; kiosk < kioskCount; kiosk++) {
+      const x = -avenueWidth * 0.36 + kiosk * avenueWidth * 0.72 / Math.max(1, kioskCount - 1);
+      const z = avenueZ - 6.4;
+      const accent = [club.colors[0], "#b76c46", "#557e72"][kiosk % 3];
+      prop("#72543d", x, 0.72, z, 3.4, 1.32, 1.45);
+      prop("#c7b28a", x, 1.4, z, 3.7, 0.18, 1.65);
+      for (const edge of [-1, 1]) prop("#69766b", x + edge * 1.65, 1.5, z - 0.62, 0.12, 2.9, 0.12);
+      prop(accent, x, 2.95, z, 4.1, 0.23, 2.15);
+      for (let stripe = 0; stripe < 4; stripe++) prop("#ddd1ad", x - 1.5 + stripe, 3.08, z, 0.28, 0.04, 2.12);
+    }
+    for (let bench = 0; bench < (lively ? 6 : 4); bench++) {
+      const x = -avenueWidth * 0.4 + bench * avenueWidth * 0.8 / (lively ? 5 : 3);
+      const z = avenueZ + 8.5;
+      if (Math.abs(x - busStopX) < 9) continue;
+      prop("#785e45", x, 0.73, z, 2.1, 0.16, 0.55);
+      prop("#53615a", x - 0.7, 0.38, z, 0.15, 0.65, 0.46);
+      prop("#53615a", x + 0.7, 0.38, z, 0.15, 0.65, 0.46);
+      prop("#59675b", x + 2.2, 0.55, z, 0.48, 1.05, 0.48);
+    }
+    const geometry = new THREE.BoxGeometry(1, 1, 1);
+    for (const [color, parts] of batches) {
+      const mesh = new THREE.InstancedMesh(geometry, material(color), parts.length);
+      const transform = new THREE.Object3D();
+      parts.forEach((part, index) => {
+        transform.position.set(part.x, part.y, part.z);
+        transform.rotation.y = part.angle;
+        transform.scale.set(part.w, part.h, part.d);
+        transform.updateMatrix();
+        mesh.setMatrixAt(index, transform.matrix);
+      });
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+    }
+  }
+
+  const trafficCount = (majorTown || setting === "Market streets" ? 5 : 2) + detail(25) % 3;
   for (let car = 0; car < trafficCount; car += 1) {
     const lane = car % 2 ? -2.6 : 2.6;
     const x = -avenueWidth * 0.3 + car * (avenueWidth * 0.6 / Math.max(1, trafficCount - 1));
     if (Math.abs(x - busStopX) > 18) addRoadCar(x, avenueZ + lane, car);
   }
+
+  addStreetLife();
 
   if (setting === "Dense terraces") {
     const count = 11 + detail(18) % 3;
@@ -610,6 +696,23 @@ export function addStadiumContext(
       box(waterWidth - 4, 0.24, 10, 0, 1.95, waterZ + waterDepth / 2 + 4, "#b7b29f", 0.88);
       for (let index = 0; index < 4; index += 1) createBlock(-siteInnerX * 0.8 + index * siteInnerX * 0.53, north - 30, 30, 23, 1 + index % 2, "#815f4b", "#4e5753", "warehouse");
       createLandmark(-siteInnerX * 0.42, waterZ + waterDepth / 2 + 38, 30, 20, hotelFloors(4, 7, 12), `${club.city} Quay Hotel`, true);
+    }
+    // Working waterfronts have moorings and small craft beyond the quay wall.
+    for (let boat = 0; boat < (majorTown ? 4 : 2); boat++) {
+      const bx = verticalWater ? waterX + (boat % 2 ? 7 : -7) : -waterWidth * 0.32 + boat * waterWidth * 0.2;
+      const bz = verticalWater ? -waterDepth * 0.3 + boat * waterDepth * 0.19 : waterZ + (boat % 2 ? 5 : -6);
+      const hull = new THREE.Group();
+      hull.position.set(bx, 0.08, bz);
+      hull.rotation.y = verticalWater ? 0 : Math.PI / 2;
+      const hullPart = (w: number, h: number, d: number, y: number, z: number, color: string) => {
+        const part = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material(color, 0.55));
+        part.position.set(0, y, z); hull.add(part);
+      };
+      hullPart(2.5, 0.9, 7, 0.38, 0, "#e1d9bd");
+      hullPart(1.8, 0.7, 1.7, 0.36, -4, "#d4cbb0");
+      hullPart(1.8, 1.35, 2.8, 1.35, 0.4, boat % 2 ? "#4f777b" : "#658171");
+      hullPart(1.95, 0.17, 3, 2.1, 0.4, "#d8d2b9");
+      scene.add(hull);
     }
     for (let crane = 0; crane < 2; crane += 1) {
       const x = verticalWater ? waterX - Math.sign(waterX) * 36 : -waterWidth * 0.28 + crane * waterWidth * 0.56;
@@ -700,5 +803,44 @@ export function addStadiumContext(
     createLandmark(west - 31, north - 28, 23, 18, 4, `${club.city} Social Club`, false);
   }
   box(siteInnerX * 1.6, 0.14, 8, 0, -0.08, north + 27, "#51554d", 0.98);
+  } finally {
+    // Local arrival spaces use a stable club seed and sit beyond the ground boundary.
+    const plazaX = (seed % 2 ? 1 : -1) * siteInnerX * .38;
+    const plazaZ = siteInnerZ + 16;
+    const width = 20 + detail(81) * 1.1;
+    box(width, .12, 10, plazaX, -.01, plazaZ, setting === "Market streets" ? "#a69a80" : "#888e7d", .95);
+    for (let i=0;i<5;i++) {
+      const x=plazaX-width/2+2+i*(width-4)/4;
+      box(.65,.65,.65,x,.32,plazaZ+3.8,"#59635c");
+      if (i%2===0) {
+        box(2.1,.17,.65,x,.56,plazaZ-2.9,"#846e52");
+        box(.18,.5,.5,x-.65,.27,plazaZ-2.9,"#515952");
+        box(.18,.5,.5,x+.65,.27,plazaZ-2.9,"#515952");
+      }
+    }
+    if (setting === "Market streets" || setting === "Dense terraces") {
+      for (let i=0;i<3;i++) {
+        const x=plazaX+(i-1)*4.2;
+        box(3.2,.22,2.2,x,2.5,plazaZ,club.colors[(i+seed)%2]);
+        box(.12,2.4,.12,x-1.4,1.2,plazaZ+.9,"#5a635d");
+        box(.12,2.4,.12,x+1.4,1.2,plazaZ+.9,"#5a635d");
+        box(2.9,.8,1.1,x,.45,plazaZ,"#8b7357");
+      }
+    }
+    const geometry = new THREE.BoxGeometry(1, 1, 1);
+    const transform = new THREE.Object3D();
+    for (const batch of boxBatches.values()) {
+      const mesh = new THREE.InstancedMesh(geometry, material(batch.color, batch.roughness), batch.parts.length);
+      batch.parts.forEach((part, index) => {
+        transform.position.set(part.x, part.y, part.z);
+        transform.scale.set(part.w, part.h, part.d);
+        transform.updateMatrix();
+        mesh.setMatrixAt(index, transform.matrix);
+      });
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+    }
+  }
 }
 

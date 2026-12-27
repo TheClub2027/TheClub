@@ -1,3 +1,4 @@
+import { analyseConversation, conversationFollowUp } from "./conversation-analysis";
 export type MediaEventContext = "Post-match" | "New appointment" | "New signing" | "Deadline day" | "Cup final" | "Promotion" | "Relegation" | "Managerial crisis" | "Exclusive interview" | "Television" | "Local radio" | "Financial review" | "Ownership" | "Disciplinary" | "Retirement" | "Emergency";
 export type MediaQuestion = { prompt: string; options: string[] };
 export function interviewLength(kind: MediaEventContext, subject: string) {
@@ -79,10 +80,20 @@ export function contextualMediaQuestions(kind: MediaEventContext, subject: strin
   };
   const opening = [...subject].reduce((n,c) => (n + c.charCodeAt(0)) % 2, 0) ? alternateOpenings[kind] : topics[kind][0];
   return [opening, ...topics[kind].slice(1), ...followUps[kind], ...extra].slice(0, interviewLength(kind, subject)).map((prompt, i) => ({
-    prompt: i === 0 ? subject + " — " + prompt : i === 1 && previous[0] ? 'You said “' + previous[0] + '”. ' + prompt : prompt,
+    prompt: i === 0 ? subject + " — " + prompt : previous[i - 1] ? interviewFollowUp(previous[i - 1], prompt, subject) : prompt,
     options: [
       ...answers[kind],
       "I would prefer to keep the details of those discussions private.",
     ],
   }));
+}
+
+/** Follow the most recent answer while keeping the interview subject in view. */
+function interviewFollowUp(answer: string, fallback: string, subject: string) {
+  const analysis = analyseConversation(answer);
+  if (analysis.tone === "hostile" || analysis.tone === "evasive" || analysis.topics.some(t => ["tactics", "recruitment", "finances", "welfare"].includes(t)))
+    return conversationFollowUp(answer, fallback);
+  if (analysis.tone === "demanding") return "What specific evidence would show those standards are improving?";
+  if (analysis.tone === "supportive") return "How will you translate that support into opportunities for " + subject + "?";
+  return fallback;
 }

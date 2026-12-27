@@ -1,4 +1,5 @@
-export type StadiumFacilityKey = "carPark" | "superstore" | "restaurant" | "hotel" | "fanZone" | "museum" | "transportHub" | "trainingGround" | "trainingPitches" | "academy" | "youthStadium";
+import { getStandDesign, STAND_STRUCTURES, type StandDesigns, type StandSide } from "./stadium-designs";
+export type StadiumFacilityKey = "carPark" | "superstore" | "restaurant" | "hotel" | "fanZone" | "museum" | "transportHub" | "trainingGround" | "trainingPitches" | "academy" | "youthStadium" | "medicalCentre";
 export type FacilitySize = "Compact" | "Standard" | "Flagship";
 export type FacilityLocation = "north" | "east" | "south" | "west";
 export type StadiumLandSide = "north" | "east" | "south" | "west";
@@ -121,6 +122,7 @@ export const FACILITY_DESIGNS: Record<StadiumFacilityKey, { label: string; style
   trainingGround: { label: "Training centre", styles: ["Performance centre", "Brick pavilion", "Glass performance lab"], defaultStyle: "Performance centre", defaultLocation: "west" },
   trainingPitches: { label: "Training pitches", styles: ["Natural grass complex", "Hybrid training park", "All-weather campus"], defaultStyle: "Natural grass complex", defaultLocation: "north" },
   academy: { label: "Academy campus", styles: ["Academy lodge", "Learning campus", "Player pathway centre"], defaultStyle: "Academy lodge", defaultLocation: "east" },
+  medicalCentre: { label: "Medical centre", styles: ["Sports clinic", "Rehabilitation centre", "Performance hospital"], defaultStyle: "Sports clinic", defaultLocation: "south" },
   youthStadium: { label: "Youth stadium", styles: ["Community bowl", "Academy terrace", "Covered youth arena"], defaultStyle: "Community bowl", defaultLocation: "south" },
 };
 
@@ -132,7 +134,7 @@ export const FACILITY_LOCATIONS: { id: FacilityLocation; label: string }[] = [
 
 const DEFAULT_SIZE: FacilitySize = "Standard";
 const SIZE_FACTOR: Record<FacilitySize, number> = { Compact: 0.72, Standard: 1, Flagship: 1.65 };
-const PREMIUM_STYLES = new Set(["Flagship glass", "Glass dining room", "City glass tower", "Interactive gallery", "Solar canopy", "Mobility interchange", "Glass performance lab", "Hybrid training park", "Learning campus", "Covered youth arena"]);
+const PREMIUM_STYLES = new Set(["Flagship glass", "Glass dining room", "City glass tower", "Interactive gallery", "Solar canopy", "Mobility interchange", "Glass performance lab", "Hybrid training park", "Learning campus", "Covered youth arena", "Performance hospital"]);
 const VALUE_STYLES = new Set(["Gravel terrace", "Heritage brick", "Clubhouse grill", "Covered terrace", "Coach terminal", "Natural grass complex", "Academy lodge", "Community bowl"]);
 const REVENUE_STYLES = new Set(["Flagship glass", "Market hall", "Glass dining room", "City glass tower", "Street food court", "Interactive gallery", "Mobility interchange"]);
 
@@ -150,7 +152,7 @@ export function normalizeFacilityPlan(plan?: Partial<StadiumFacilityPlan>): Stad
       size: FACILITY_SIZES.includes(candidate.size) ? candidate.size : defaults[key].size,
       location: FACILITY_LOCATIONS.some((location) => location.id === candidate.location) ? candidate.location : defaults[key].location,
       ...(candidate.position && Number.isFinite(candidate.position.x) && Number.isFinite(candidate.position.z)
-        ? { position: { x: Math.max(-320, Math.min(320, candidate.position.x)), z: Math.max(-320, Math.min(320, candidate.position.z)) } }
+        ? { position: { x: Math.max(-1200, Math.min(1200, candidate.position.x)), z: Math.max(-1200, Math.min(1200, candidate.position.z)) } }
         : {}),
     };
   }
@@ -177,4 +179,65 @@ export function facilityLayoutChangeCost(baseCost: number, previous: FacilityLay
   const styleRefit = previous.style === next.style ? 0 : 0.2 + (PREMIUM_STYLES.has(next.style) ? 0.12 : 0);
   const siteRefit = (previous.location === next.location && !moved) ? 0 : moved ? 0.22 : 0.14;
   return Math.round(baseCost * (0.12 + sizeRefit + styleRefit + siteRefit));
+}
+
+/** Shared with the 3D scene so a purchased plot always matches its preview. */
+export function getStadiumSiteDimensions(capacity: number, tiers: Record<StandSide, number>, designs: StandDesigns) {
+  const compact = capacity <= 10_000;
+  const rows = compact ? 6 : capacity <= 16_000 ? 7 : capacity >= 45_000 ? 13 : capacity >= 30_000 ? 11 : 9;
+  const extent = (side: StandSide) => {
+    const profile = getStandDesign(designs[side]).profile;
+    const structure = STAND_STRUCTURES[profile];
+    const sideRows = profile === "giant-end" ? (compact ? 15 : 22) : Math.max(5, Math.round(rows * structure.rowFactor));
+    const run = sideRows * structure.treadDepth + (compact ? 2.5 : capacity >= 30_000 ? 4.5 : 3.8);
+    return (side === "north" || side === "south" ? 41.5 : 59.5) + (tiers[side] - 1) * run + sideRows * structure.treadDepth + 11;
+  };
+  return { x: Math.max(76, extent("east"), extent("west")), z: Math.max(57, extent("north"), extent("south")) };
+}
+
+export function findStadiumParcelPosition(side: StadiumLandSide, innerX: number, innerZ: number, width: number, depth: number, occupied: FacilitySiteFootprint[], key: StadiumFacilityKey) {
+  const plot = getStadiumLandParcel(innerX, innerZ, side);
+  for (let ring = 0; ring <= 12; ring++) {
+    for (let dx = -ring; dx <= ring; dx++) for (let dz = -ring; dz <= ring; dz++) {
+      if (Math.max(Math.abs(dx), Math.abs(dz)) !== ring) continue;
+      const x = Math.round(plot.centerX + dx * 12), z = Math.round(plot.centerZ + dz * 12);
+      if (Math.abs(x - plot.centerX) + width / 2 + 8 > plot.width / 2 || Math.abs(z - plot.centerZ) + depth / 2 + 8 > plot.depth / 2) continue;
+      if (!facilitySiteHasCollision({ key, x, z, width, depth }, occupied, 8)) return { x, z };
+    }
+  }
+  return null;
+}
+
+export const FACILITY_BASE_DIMENSIONS: Record<StadiumFacilityKey, { width: number; depth: number }> = {
+  carPark: { width: 48, depth: 34 }, superstore: { width: 20, depth: 14 }, restaurant: { width: 21, depth: 15 }, hotel: { width: 25, depth: 16 }, fanZone: { width: 23, depth: 15 }, museum: { width: 21, depth: 13 }, transportHub: { width: 23, depth: 14 }, trainingGround: { width: 30, depth: 20 }, trainingPitches: { width: 68, depth: 47 }, academy: { width: 26, depth: 18 }, youthStadium: { width: 58, depth: 44 }, medicalCentre: { width: 25, depth: 18 }
+};
+
+export function getFacilityFootprint(key: StadiumFacilityKey, level: number, size: FacilitySize, capacity: number) {
+  const scale = Math.max(0.78, Math.min(1, 0.66 + Math.sqrt(Math.max(0.42, Math.min(1.8, capacity / 24600))) * 0.34)) * facilitySizeFactor(size);
+  if (key === "carPark") return { width: (capacity >= 18000 ? 48 : 32) * scale + level * 2.5, depth: (capacity >= 18000 ? 34 : 24) * scale + level * 1.5 };
+  const base = FACILITY_BASE_DIMENSIONS[key];
+  return { width: (base.width + level * 1.5) * scale, depth: base.depth * scale };
+}
+
+export function validateStadiumFacilityPlots(capacity: number, innerX: number, innerZ: number, land: StadiumLandSide[], sites: FacilitySiteFootprint[]) {
+  for (let i = 0; i < sites.length; i++) {
+    const site = sites[i];
+    if (!campusPlotIsOwned(site.x, site.z, site.width, site.depth, innerX, innerZ, land)) return FACILITY_DESIGNS[site.key].label + " extends beyond club land.";
+    if (facilitySiteHasCollision(site, sites.slice(0, i), 3)) return FACILITY_DESIGNS[site.key].label + " overlaps another facility.";
+  }
+  return null;
+}
+
+export const FACILITY_SITE_ORDER: StadiumFacilityKey[] = ["superstore", "restaurant", "hotel", "fanZone", "museum", "transportHub", "carPark", "trainingGround", "trainingPitches", "academy", "youthStadium", "medicalCentre"];
+export function defaultFacilityPosition(key: StadiumFacilityKey, location: FacilityLocation, width: number, depth: number, innerX: number, innerZ: number) {
+  const index = FACILITY_SITE_ORDER.indexOf(key) - 3;
+  const edgeX = innerX + 36, edgeZ = innerZ + 36;
+  const clamp = (value: number, limit: number) => Math.max(-limit, Math.min(limit, value));
+  let x = location === "east" ? edgeX : location === "west" ? -edgeX : clamp(index * 26, edgeX);
+  let z = location === "north" ? -edgeZ : location === "south" ? edgeZ : clamp(index * 22, edgeZ);
+  if (Math.abs(x) < innerX && Math.abs(z) < innerZ) {
+    if (innerX - Math.abs(x) < innerZ - Math.abs(z)) x = Math.sign(x || 1) * (innerX + width / 2 + 8);
+    else z = Math.sign(z || 1) * (innerZ + depth / 2 + 8);
+  }
+  return { x, z };
 }

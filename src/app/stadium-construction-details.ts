@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { getGroundSignature } from "../lib/ground-signature";
 import { getStadiumCharacter, type StadiumCharacter } from "../lib/stadium-character";
 import type { StadiumArchitecture } from "../lib/game";
 import type { StandProfile, StandSide } from "../lib/stadium-designs";
@@ -107,6 +108,68 @@ export function addStadiumConstructionDetails(options: DetailOptions) {
       } else if (character.roofDetail === "arch" || character.roofDetail === "portal") {
         beam(v(x, roofY - 1.4, .1), v(x, roofY + 1.1, -3.8), .16, character.trim);
         beam(v(x, roofY + 1.1, -3.8), v(x, roofY - .8, -8.5), .14, character.trim);
+      }
+    }
+  }
+  // Distinct architectural landmarks sit directly against the stand facade.
+  const signature = getGroundSignature(id, architecture);
+  const mid = (min + max) / 2;
+  if (!open && side === "north" && width > 12 && facadeHeight > 4) {
+    const y = Math.max(3.5, facadeHeight * .72);
+    if (architecture === "Clocktower brick" || architecture === "Beacon tower") {
+      box(mid, y, .4, 3.5, 3.5, .8, character.trim);
+      box(mid, y, .86, 2.9, 2.9, .18, "#283e39");
+      box(mid, y + .46, 1.01, .12, 1.05, .12, "#e1c78b");
+      box(mid + .39, y, 1.02, .85, .12, .12, "#e1c78b");
+      for (let k=0;k<12;k++) { const a=k*Math.PI/6; box(mid+Math.sin(a)*1.22,y+Math.cos(a)*1.22,1,.13,.13,.12,"#e1c78b"); }
+    } else {
+      const bays = Math.min(5, Math.floor(width / 4));
+      for (let k=0;k<bays;k++) {
+        const x=mid+(k-(bays-1)/2)*2.1;
+        box(x,y,.43,.22,Math.min(2.3,facadeHeight*.4),.7,signature.material === "Warm brick" ? "#a16a4c" : character.trim);
+        if (signature.seed % 2 === 0) beam(v(x-.75,y-.8,.55),v(x+.75,y+.8,.55),.09,accent);
+      }
+    }
+  }
+  // Architecture-specific details follow the facade plane and roof supports.
+  if (!open && width > 14 && facadeHeight > 4) {
+    const y=Math.max(4.1,facadeHeight*.68);
+    const n=Math.max(2,Math.floor(width / (signature.rhythm*1.8)));
+    for (let i=0;i<n;i++) {
+      const x=min+width*(i+.5)/n;
+      if (architecture === "Foundry arches" || architecture === "Market hall") {
+        beam(v(x-1.1,y-.6,.45),v(x-.55,y+.3,.45),.16,character.trim);
+        beam(v(x-.55,y+.3,.45),v(x+.55,y+.3,.45),.16,character.trim);
+        beam(v(x+.55,y+.3,.45),v(x+1.1,y-.6,.45),.16,character.trim);
+      } else if (architecture === "Railway truss" || architecture === "Southbank lattice" || architecture === "Dockside steel") {
+        beam(v(x-1.4,y-.8,.5),v(x+1.4,y+.8,.5),.11,character.trim);
+        beam(v(x-1.4,y+.8,.5),v(x+1.4,y-.8,.5),.11,character.trim);
+      } else if (architecture === "Riverside glass" || architecture === "Lakeside canopy") {
+        box(x,y,.52,.2,2.1,.8,character.trim);
+        box(x,y+.95,.8,.22,.17,1.25,accent);
+      } else if (architecture === "Hilltop terraces" || architecture === "Garden bowl" || architecture === "Civic colonnade") {
+        box(x,y-.75,.44,.72,.25,.75,character.trim);
+        box(x,y+.8,.44,.72,.25,.75,character.trim);
+      }
+    }
+  }
+  // Club-specific entrance courts and facade ribs follow the selected stand design.
+  if (!open && width > 10) {
+    const courtCount = Math.max(1, Math.floor(width / (18 + signature.seed % 7)));
+    for (let i=0;i<courtCount;i++) {
+      const x=min + width * (i+.5)/courtCount;
+      const style=(signature.seed+i+(side === "north" ? 0 : side === "east" ? 1 : side === "south" ? 2 : 3))%3;
+      box(x,.08,1.6,3.8,.15,3.1,"#99998b");
+      for (const edge of [-1,1]) {
+        box(x+edge*1.75,.48,2.7,.22,.8,.22,character.trim);
+        if (style===0) beam(v(x+edge*1.55,3.3,.45),v(x+edge*1.55,4.5,1.8),.11,character.trim);
+      }
+      if (style===1) {
+        box(x,3.9,1.0,3.9,.22,2.1,primary);
+        box(x,3.73,2.0,3.9,.13,.18,accent);
+      } else if (style===2) {
+        box(x,3.7,.48,3.4,.3,.7,character.trim);
+        box(x,3.95,.55,2.9,.16,.45,accent);
       }
     }
   }

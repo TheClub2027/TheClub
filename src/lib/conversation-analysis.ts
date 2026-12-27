@@ -23,9 +23,12 @@ export function analyseConversation(text: string): ConversationAnalysis {
   const normal = clean.toLowerCase().replace(/[@]/g, "a").replace(/3/g, "e").replace(/4/g, "a")
     .replace(/0/g, "o").replace(/[$5]/g, "s").replace(/1/g, "i")
     .replace(/([a-z])(?:[.*_-]+)(?=[a-z](?:[.*_-]|\b))/g, "$1");
+  // Exclude clearly negated descriptions and reported insults from direct abuse.
+  const direct = normal.replace(/\b(?:not|never|isn.t|aren.t|wasn.t)\s+(?:an?\s+)?(?:idiot\w*|moron\w*|stupid|useless|scum|liar\w*|disgusting|worthless)\b/g, "")
+    .replace(/["“][^"”]*["”]/g, "");
   const profanity = /\b(fuck\w*|shit\w*|bullshit\w*|bastard\w*|arse\w*|wanker\w*|twat\w*|cunt\w*|piss\w*)\b/i.test(normal);
-  const abusive = /\b(you|they|he|she|player\w*|journalist\w*|referee\w*)\b.{0,35}\b(idiot\w*|moron\w*|stupid|useless|scum|liar\w*|disgusting|worthless|fuck\w*|shit\w*)\b/i.test(normal)
-    || /\b(idiot\w*|moron\w*|scum|wanker\w*|cunt\w*)\b/i.test(normal);
+  const abusive = /\b(you|they|he|she|player\w*|journalist\w*|referee\w*)\b.{0,35}\b(idiot\w*|moron\w*|stupid|useless|scum|liar\w*|disgusting|worthless|fuck\w*|shit\w*)\b/i.test(direct)
+    || /\b(idiot\w*|moron\w*|scum|wanker\w*|cunt\w*)\b/i.test(direct);
   const evasive = /\b(no comment|cannot discuss|can.t discuss|keep (?:it|this|that) private|won.t discuss|no further comment)\b/i.test(normal);
   const supportive = /\b(proud|trust|support|thank\w*|well done|believe|credit|apologi\w*)\b/i.test(normal);
   const demanding = /\b(disappoint\w*|must|expect\w*|improve|higher standards|unacceptable|demand\w*)\b/i.test(normal);

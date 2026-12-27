@@ -55,6 +55,7 @@ import "./club-editorial.css";
 import "./club-atelier.css";
 import "./club-green-desk.css";
 import "./club-hub-review.css";
+import "./player-depth.css";
 
 export const metadata: Metadata = {
   title: "The Club · Football Management",

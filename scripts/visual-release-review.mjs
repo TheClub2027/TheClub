@@ -59,15 +59,15 @@ try {
     if (!result.result.value) throw new Error(`Button not found: ${text}`);
   }
   async function openWorkspace(label) {
-    const result = await send("Runtime.evaluate", { expression: `(() => {
-      const button = [...document.querySelectorAll('.main-nav .nav-link')].find(b => b.querySelector('span')?.textContent.trim() === ${JSON.stringify(label)});
+    const find = async () => (await send("Runtime.evaluate", { expression: `(() => {
+      const button = [...document.querySelectorAll('.club-navigation button')].find(b => (b.querySelector('span')?.textContent.trim() || b.textContent.trim()) === ${JSON.stringify(label)} && !b.classList.contains('club-rail-heading'));
       if (!button) return false;
-      const group = button.closest('details');
-      if (group) group.open = true;
-      button.click();
-      return true;
-    })()`, returnByValue: true });
-    if (!result.result.value) throw new Error(`Workspace not found: ${label}`);
+      button.click(); return true;
+    })()`, returnByValue: true })).result.value;
+    if (await find()) return;
+    await send("Runtime.evaluate", { expression: "window.dispatchEvent(new Event('the-club-search'))" });
+    await new Promise(resolve => setTimeout(resolve, 150));
+    if (!await find()) throw new Error("Workspace not found: " + label);
   }
   async function inspectWorkspace(label, device) {
     const result = await send("Runtime.evaluate", { expression: `(() => {
@@ -159,12 +159,22 @@ try {
     const setup = await send("Page.captureScreenshot", { format: "png" });
     await writeFile(join(directory, `${name}-career-setup.png`), Buffer.from(setup.data, "base64"));
     await clickText("Begin your career");
-    await waitForText("Overview");
+    await waitForText("Snapshot");
     await new Promise(resolve => setTimeout(resolve, 1500));
     const overview = await send("Page.captureScreenshot", { format: "png" });
     await writeFile(join(directory, `${name}-career-overview.png`), Buffer.from(overview.data, "base64"));
     const careerWidth = await send("Runtime.evaluate", { expression: "[document.documentElement.scrollWidth, innerWidth]", returnByValue: true });
     if (careerWidth.result.value[0] > careerWidth.result.value[1] + 2) throw new Error(`Career overflow on ${name}`);
+    if (name === "mobile") {
+      await send("Runtime.evaluate", { expression: 'document.querySelector(".club-rail-toggle")?.click()' });
+      await new Promise(resolve => setTimeout(resolve, 150));
+      const opened = await send("Runtime.evaluate", { expression: 'document.querySelector(".club-navigation")?.classList.contains("mobile-open")', returnByValue: true });
+      if (!opened.result.value) throw new Error("Mobile navigation failed to open");
+      await send("Runtime.evaluate", { expression: 'document.querySelector(".club-rail-toggle")?.click()' });
+      await new Promise(resolve => setTimeout(resolve, 150));
+      const closed = await send("Runtime.evaluate", { expression: '!document.querySelector(".club-navigation")?.classList.contains("mobile-open")', returnByValue: true });
+      if (!closed.result.value) throw new Error("Mobile navigation failed to close");
+    }
     const header = await send("Runtime.evaluate", { expression: `JSON.stringify([...document.querySelectorAll('.topbar button')].map(el => {const r = el.getBoundingClientRect(); return {label: el.getAttribute('aria-label') || el.innerText, left: r.left, right: r.right};}))`, returnByValue: true });
     const headerBounds = JSON.parse(header.result.value);
     console.log("header", name, headerBounds);

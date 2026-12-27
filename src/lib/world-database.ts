@@ -53,7 +53,8 @@ export type WorldPlayerListing = {
 export type WorldDirectorySort = "name" | "age" | "club" | "clubReputation" | "position" | "competent" | "ability" | "potential" | "reputation" | "value";
 
 export type WorldPlayerDetail = WorldPlayerListing & Pick<Player, "retired" | "overall" | "potential" | "wage" | "value" | "contractYears" | "trainingFocus" | "squadLevel" | "morale" | "managerRapport" | "role"> & { dateOfBirth?: string; birthPlace?: string; clubHistory?: PlayerClubRecord[]; academyHistory?: AcademyRecord[]; careerStats?: PlayerStats; seasonStats?: PlayerStats; attributes?: PlayerAttributes };
-export type WorldPlayerCriteria = { matches?: (player: WorldPlayerDetail) => boolean; sampleSeed?: number; regionalProgramme?: boolean; position?: Position | "Any"; detailedPosition?: DetailedPosition; competentPosition?: DetailedPosition; includeSecondaryPositions?: boolean; role?: TacticalRole; minAge?: number; maxAge?: number; country?: string | "All countries"; continent?: WorldContinent; region?: string; clubId?: string; clubNameQuery?: string; nameQuery?: string; leagueName?: string; marketStatus?: WorldMarketStatus | "Any status"; includePlayerIds?: ReadonlySet<string>; excludePlayerIds?: ReadonlySet<string>; initialKnowledge?: (player: WorldPlayerListing) => boolean; knownRatings?: ReadonlyMap<string, { currentAbility: number; potential: number; marketValue?: number }>; abilityRange?: { min: number; max: number }; potentialRange?: { min: number; max: number } };
+export type MarketInterestCandidate = Pick<WorldPlayerDetail,"overall"|"age"|"morale"|"clubId"|"clubReputation"|"leagueName"|"marketStatus">;
+export type WorldPlayerCriteria = { marketInterest?: (player: MarketInterestCandidate) => boolean; matches?: (player: WorldPlayerDetail) => boolean; sampleSeed?: number; regionalProgramme?: boolean; position?: Position | "Any"; detailedPosition?: DetailedPosition; competentPosition?: DetailedPosition; includeSecondaryPositions?: boolean; role?: TacticalRole; minAge?: number; maxAge?: number; country?: string | "All countries"; nationality?: string; excludeClubId?: string; continent?: WorldContinent; region?: string; clubId?: string; clubNameQuery?: string; nameQuery?: string; leagueName?: string; marketStatus?: WorldMarketStatus | "Any status"; includePlayerIds?: ReadonlySet<string>; excludePlayerIds?: ReadonlySet<string>; initialKnowledge?: (player: WorldPlayerListing) => boolean; knownRatings?: ReadonlyMap<string, { currentAbility: number; potential: number; marketValue?: number }>; abilityRange?: { min: number; max: number }; potentialRange?: { min: number; max: number } };
 
 /** Some academy players attend the regional development network as well as their club. */
 export function isRegionalProgrammePlayer(id: string) {
@@ -260,12 +261,18 @@ function levelForAge(age: number): SquadLevel {
   return "First team";
 }
 
+function playerNationality(index: number, group: WorldPlayerGroup, clubCountry: string) {
+  if (group === "Free agent") return pick(NATIONALITIES,index,9);
+  // A minority of players have international backgrounds. Preserve existing name identities.
+  return hash(index, 307) % 100 < 18 ? pick(NATIONALITIES,index,311) : clubCountry;
+}
+
 function worldPlayer(index: number): WorldPlayerDetail {
   const group = groupFor(index);
   const age = ageFor(index, group);
   const club = clubFor(index, group);
-  const nationality = group === "Free agent" ? pick(NATIONALITIES, index, 9) : club.country;
-  const name = getWorldPlayerName(index, nationality);
+  const nationality = playerNationality(index,group,club.country);
+  const name = getWorldPlayerName(index, group === "Free agent" ? nationality : club.country);
   const agePotentialBonus = Math.max(0, Math.min(20, 26 - age));
   const overall = firstTeamOverall(index, group, club.reputation, club.tier, club.country);
   const prospectUpside = (group === "Academy" || group === "Reserve team") && hash(index, 193) % 12 === 0 ? 12 : 0;
@@ -371,7 +378,7 @@ export function getWorldPlayerDetails(playerId: string): WorldPlayerDetail | nul
     academyHistory,
     careerStats: stats,
     seasonStats: { appearances: Math.min(31, appearances), goals: Math.round(goals / 5), assists: Math.round(assists / 5), cleanSheets: Math.min(12, Math.round(stats.cleanSheets / 5)), minutes: Math.min(2_790, appearances * 73) },
-    attributes: { pace: rating(player.position === "FWD" ? 5 : 0, 83), shooting: rating(attackBias, 89), passing: rating(player.position === "MID" ? 8 : 0, 97), dribbling: rating(player.position === "FWD" ? 6 : player.position === "MID" ? 4 : -4, 101), defending: rating(defendBias, 103), physical: rating(player.position === "DEF" ? 5 : 0, 107), vision: rating(player.position === "MID" ? 9 : 0, 109), crossing: rating(player.position === "MID" || player.position === "DEF" ? 4 : -3, 113), finishing: rating(attackBias + 2, 127), tackling: rating(defendBias + 2, 131), strength: rating(player.position === "DEF" ? 8 : 2, 137), stamina: rating(player.position === "MID" ? 6 : 1, 139), reactions: player.position === "GK" ? Math.min(99, rating(2, 149)) : rating(keeperBias + (player.position === "FWD" ? 2 : 0), 149), handling: player.position === "GK" ? Math.min(99, rating(1, 151)) : rating(keeperBias + 3, 151), ...(player.position === "GK" ? { kicking: Math.min(99, rating(-2, 167)), jumping: Math.min(99, rating(-1, 173)), commandOfArea: Math.min(99, rating(-3, 179)), shotStopping: Math.min(99, rating(1, 181)), reflexes: Math.min(99, rating(2, 191)), communication: Math.min(99, rating(-2, 193)) } : {}), positioning: rating(player.position === "GK" ? 0 : player.position === "DEF" ? 7 : player.position === "FWD" ? 5 : 0, 157), composure: rating(player.position === "MID" ? 4 : 1, 163) },
+    attributes: { pace: rating(player.position === "FWD" ? 5 : 0, 83), shooting: rating(attackBias, 89), passing: rating(player.position === "MID" ? 8 : 0, 97), dribbling: rating(player.position === "FWD" ? 6 : player.position === "MID" ? 4 : -4, 101), defending: rating(defendBias, 103), physical: rating(player.position === "DEF" ? 5 : 0, 107), vision: rating(player.position === "MID" ? 9 : 0, 109), crossing: rating(player.position === "MID" || player.position === "DEF" ? 4 : -3, 113), finishing: rating(attackBias + 2, 127), tackling: rating(defendBias + 2, 131), strength: rating(player.position === "DEF" ? 8 : 2, 137), stamina: rating(player.position === "MID" ? 6 : 1, 139), reactions: player.position === "GK" ? Math.min(99, rating(2, 149)) : rating(keeperBias + (player.position === "FWD" ? 2 : 0), 149), handling: player.position === "GK" ? Math.min(99, rating(1, 151)) : rating(keeperBias + 3, 151), ...{ kicking: rating(player.position === "GK" ? -2 : -12, 167), jumping: rating(player.position === "GK" ? -1 : -2, 173), commandOfArea: rating(player.position === "GK" ? -3 : -24, 179), shotStopping: rating(player.position === "GK" ? 1 : -26, 181), reflexes: rating(player.position === "GK" ? 2 : -17, 191), communication: rating(player.position === "GK" ? -2 : -8, 193) }, positioning: rating(player.position === "GK" ? 0 : player.position === "DEF" ? 7 : player.position === "FWD" ? 5 : 0, 157), composure: rating(player.position === "MID" ? 4 : 1, 163) },
   };
 }
 
@@ -442,6 +449,28 @@ function matchingDirectoryText(name: string, clubName: string): number[] | null 
   return indices;
 }
 
+type MarketIndexEntry = MarketInterestCandidate & { id:string; name:string; clubName:string; country:string; nationality:string; continent:WorldContinent; region:string; group:WorldPlayerGroup; fee:number };
+let marketIndex: MarketIndexEntry[] | undefined;
+/** Compact market metadata is reused across geography and interest searches. */
+function getMarketIndex() {
+  if (!marketIndex) {
+    marketIndex = Array.from({length:WORLD_PLAYER_COUNT}, (_,index) => {
+      const group=groupFor(index), age=ageFor(index,group), club=clubFor(index,group);
+      const overall=firstTeamOverall(index,group,club.reputation,club.tier,club.country);
+      const upside=(group === "Academy" || group === "Reserve team") && hash(index,193)%12===0 ? 12 : 0;
+      const potential=Math.max(overall,worldRatingBands().potential.get(index)??0,Math.min(85,overall+Math.max(0,Math.min(20,26-age))+hash(index,43)%18+upside));
+      const value=calculatePlayerMarketValue(overall,potential,age,club.country,club.reputation);
+      const marketStatus:WorldMarketStatus=age<16?"Available":group==="Free agent"?(hash(index,53)%3===0?"Expired contract":"Free agent"):hash(index,53)%5===0?"Expiring contract":hash(index,173)%37===0?"Transfer listed":hash(index,179)%53===0?"Loan listed":"Available";
+      const nationality=playerNationality(index,group,club.country);
+      const name=getWorldPlayerName(index,group==="Free agent"?nationality:club.country);
+      return {id:"world-"+String(index+1).padStart(5,"0"),name,clubName:club.name,overall,age,morale:55+hash(index,59)%36,clubId:club.id,clubReputation:club.reputation,
+        leagueName:club.leagueName,marketStatus,country:club.country,nationality,continent:club.continent,
+        region:club.region,group,fee:!club.id || marketStatus === "Expired contract" ? 0 : directoryFeeRange(value).low};
+    }).sort((a,b)=>b.fee-a.fee || a.id.localeCompare(b.id));
+  }
+  return marketIndex;
+}
+
 export function searchWorldDatabase(query: string, group: WorldPlayerFilter, page: number, pageSize = 20, criteria: WorldPlayerCriteria & {
   sort?: WorldDirectorySort; direction?: 1 | -1; secondarySort?: WorldDirectorySort; secondaryDirection?: 1 | -1;
 } = {}): WorldSearchPage {
@@ -449,14 +478,30 @@ export function searchWorldDatabase(query: string, group: WorldPlayerFilter, pag
   const cleanNameQuery = criteria.nameQuery?.trim().toLocaleLowerCase() ?? "";
   const cleanClubNameQuery = criteria.clubNameQuery?.trim().toLocaleLowerCase() ?? "";
   const offset = Math.max(0, page) * pageSize;
+  // Reuse a compact value-ranked index for the default global market view.
+  if (criteria.sort === "value" && criteria.direction === -1 && !criteria.secondarySort
+    && !criteria.matches && !criteria.detailedPosition && !criteria.competentPosition && !criteria.role && (!criteria.position || criteria.position === "Any")
+    && criteria.minAge === undefined && criteria.maxAge === undefined && !criteria.abilityRange && !criteria.potentialRange
+    && !criteria.includePlayerIds && !criteria.regionalProgramme && criteria.sampleSeed === undefined) {
+    const index = criteria.knownRatings?.size ? [...getMarketIndex()].map(p=>({...p,fee:!p.clubId || p.marketStatus === "Expired contract" ? 0 : criteria.knownRatings?.get(p.id)?.marketValue ?? p.fee})).sort((a,b)=>b.fee-a.fee || a.id.localeCompare(b.id)) : getMarketIndex();
+    const matches = index.filter(p => (!cleanQuery || [p.name,p.clubName,p.nationality,p.country,p.region].join(" ").toLocaleLowerCase().includes(cleanQuery))
+      && (!cleanNameQuery || p.name.toLocaleLowerCase().includes(cleanNameQuery)) && (!cleanClubNameQuery || p.clubName.toLocaleLowerCase().includes(cleanClubNameQuery)) && (!criteria.excludePlayerIds?.has(p.id))
+      && (group === "All players" || p.group === group) && (!criteria.country || criteria.country === "All countries" || p.country === criteria.country)
+      && (!criteria.excludeClubId || p.clubId !== criteria.excludeClubId) && (!criteria.nationality || p.nationality === criteria.nationality) && (!criteria.continent || p.continent === criteria.continent)
+      && (!criteria.region || p.region === criteria.region) && (!criteria.clubId || p.clubId === criteria.clubId)
+      && (!criteria.leagueName || p.leagueName === criteria.leagueName) && (!criteria.marketStatus || criteria.marketStatus === "Any status" || p.marketStatus === criteria.marketStatus)
+      && (!criteria.marketInterest || criteria.marketInterest(p)));
+    const players = matches.slice(offset,offset+pageSize).map(p=>toListing(worldPlayer(Number(p.id.slice(6))-1)));
+    return {players,total:matches.length,hasMore:offset+players.length < matches.length};
+  }
   // The initial directory needs only the visible rows. Avoid generating and
   // sorting the entire world before the manager has applied a filter.
   if (group === "All players" && !cleanQuery && !cleanNameQuery && !cleanClubNameQuery && (!criteria.sort || criteria.sort === "name") && !criteria.secondarySort
     && criteria.sampleSeed === undefined && !criteria.regionalProgramme && !criteria.abilityRange && !criteria.potentialRange
     && (!criteria.position || criteria.position === "Any") && !criteria.detailedPosition && !criteria.competentPosition
     && !criteria.role && criteria.minAge === undefined && criteria.maxAge === undefined
-    && (!criteria.country || criteria.country === "All countries") && !criteria.continent && !criteria.region
-    && !criteria.clubId && !criteria.leagueName && !criteria.matches && !criteria.includePlayerIds
+    && (!criteria.country || criteria.country === "All countries") && !criteria.nationality && !criteria.continent && !criteria.region
+    && !criteria.clubId && !criteria.excludeClubId && !criteria.leagueName && !criteria.matches && !criteria.marketInterest && !criteria.includePlayerIds
     && (!criteria.marketStatus || criteria.marketStatus === "Any status")) {
     const excluded = criteria.excludePlayerIds;
     const skipped = new Set<number>();
@@ -520,7 +565,7 @@ export function searchWorldDatabase(query: string, group: WorldPlayerFilter, pag
     }
     if (cleanNameQuery && !player.name.toLocaleLowerCase().includes(cleanNameQuery)) continue;
     if (cleanClubNameQuery && !player.clubName.toLocaleLowerCase().includes(cleanClubNameQuery)) continue;
-    if (criteria.excludePlayerIds?.has(player.id)) continue;
+    if (criteria.excludePlayerIds?.has(player.id) || (criteria.excludeClubId && player.clubId === criteria.excludeClubId)) continue;
     if (criteria.includePlayerIds && !criteria.includePlayerIds.has(player.id)) continue;
     if (criteria.position && criteria.position !== "Any" && player.position !== criteria.position
       && (!criteria.includeSecondaryPositions || (player.positionProficiency?.[criteria.position] ?? 0) < 56)) continue;
@@ -539,10 +584,12 @@ export function searchWorldDatabase(query: string, group: WorldPlayerFilter, pag
     if (criteria.minAge !== undefined && player.age < criteria.minAge) continue;
     if (criteria.maxAge !== undefined && player.age > criteria.maxAge) continue;
     if (criteria.country && criteria.country !== "All countries" && player.country !== criteria.country) continue;
+    if (criteria.nationality && player.nationality !== criteria.nationality) continue;
     if (criteria.continent && player.continent !== criteria.continent) continue;
     if (criteria.region && player.region !== criteria.region) continue;
     if (criteria.clubId && player.clubId !== criteria.clubId) continue;
     if (criteria.leagueName && player.leagueName !== criteria.leagueName) continue;
+    if (criteria.marketInterest && !criteria.marketInterest(player)) continue;
     if (criteria.matches && !criteria.matches(player)) continue;
     if (criteria.marketStatus && criteria.marketStatus !== "Any status" && player.marketStatus !== criteria.marketStatus) continue;
     if (cleanQuery && !`${player.name} ${player.position} ${player.nationality} ${player.clubName} ${player.country} ${player.region}`.toLocaleLowerCase().includes(cleanQuery)) continue;

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowRightLeft, Check, Handshake, TrendingUp, X } from "lucide-react";
 import { addCalendarDays, canRequestPlayerMinorClearance, formatMoney, getCalendarDate, getClub, getMinorRegistrationDecision, getPlayerMinorApplicationBasis, getPlayerRepresentative, getRecruitmentInterest, getRegistrationDecision, getTransferDemand, getTransferPlayer, negotiateTransferOffer, requestMinorClearance } from "@/lib/game";
 import type { Career, ContractSquadRole, PlayerTransferOffer } from "@/lib/game";
-import { nextRegistrationOpening } from "@/lib/registration-calendar";
+import { nextRegistrationOpening, registrationWindowEvidence } from "@/lib/registration-calendar";
 import { PlayerPortrait } from "./player-portrait";
 
 type Props = { career: Career; playerId: string; initialMode?: "transfer" | "pre-contract"; initialFee?: number; scouted?: boolean; knownOverall?: number; setCareer: (career: Career) => void; onClose: () => void; onAccepted: (message: string) => void };
@@ -28,6 +28,7 @@ export default function TransferNegotiation({ career, playerId, initialMode = "t
   const canRequestClearance = player && player.age < 18 && canRequestPlayerMinorClearance(career, player);
   const today = getCalendarDate(career);
   const deadline = career.deadlineDay?.date === today ? career.deadlineDay : null;
+  const windowEvidence = registrationWindowEvidence(club.country, today);
   const nextOpening = nextRegistrationOpening(club.country, deadline?.closed ? addCalendarDays(today, 1) : today, deadline?.minute);
   const representative = player ? getPlayerRepresentative(career, player.id) : null;
   const [fee, setFee] = useState(() => String(initialFee ?? (preContract || !scouted ? 0 : demand?.fee ?? 0)));
@@ -138,6 +139,7 @@ export default function TransferNegotiation({ career, playerId, initialMode = "t
         <div><small>SQUAD ROLE</small><strong>{scouted ? demand.squadRole : "To be agreed"}</strong></div>
         <p id="transfer-demand-copy">{scouted ? demand.reason : preContract ? expired || !player.clubId ? "Agree personal terms with the free agent. No transfer fee is payable." : "The player is in the final year of their deal. Agree personal terms now and the move takes effect after the contract expires." : "No scouting report is required to make an approach. The seller or representative may counter or reject your offer."}</p>
       </div> : <p className="transfer-demand-missing">The player is not currently available for formal talks.</p>}
+      <p className="contract-budget-note">Registration dates · {(windowEvidence.current ?? windowEvidence.next)?.confirmed ? "Published game calendar" : "Provisional game calendar"} · {(windowEvidence.current ?? windowEvidence.next)?.opens ?? nextOpening} to {(windowEvidence.current ?? windowEvidence.next)?.closes ?? "unknown"}</p>
       {interest && <p className="contract-budget-note">Initial interest · {interest} · {interest === "Interested" ? "The player is open to talks." : interest === "Possible" ? "Improved terms may help." : interest === "Doubtful" ? "The player will require a substantial wage increase to consider the move." : "The player is very unlikely to accept."}</p>}
       {representative && <p className="contract-budget-note">Representative · {representative.name} · {representative.personality} · relationship {representative.relationship.trust}/100 · {representative.portfolio.clientCount} known clients</p>}
       {representative && <details className="contract-budget-note"><summary>View known agency clients</summary>

@@ -56,7 +56,7 @@ export default function WorldwideJobs({ career, setCareer, onClub, onLeague }: {
     </div>}
     {tab === "applications" && <div className="jobs-table">{applications.slice().reverse().map((a,i) => <article key={a.clubId + i}>
       <div><strong>{pressureById.get(a.clubId)?.name ?? a.clubId}</strong><small>Season {a.season} · Round {a.round}</small></div>
-      <span>{a.status.replaceAll("-", " ")}</span><span>Assessment {a.score}/100</span>
+      <span>{a.status.replaceAll("-", " ")}</span><span>Assessment {a.score}/100</span>{career.jobInterviews?.[a.clubId]?.applicantCompetition && <small>{career.jobInterviews[a.clubId].applicantCompetition!.count} other applicants · shortlist threshold {career.jobInterviews[a.clubId].applicantCompetition!.shortlistThreshold}/100</small>}
       {career.jobInterviews?.[a.clubId] && <button className="button button-secondary" onClick={() => setCareer(selectJobApplication(career,a.clubId))}>Review</button>}
     </article>)}{!applications.length && <p>No applications submitted yet.</p>}</div>}
   </section>;

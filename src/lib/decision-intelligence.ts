@@ -1,5 +1,7 @@
+import { transferCashSchedule } from "./transfer-cash-schedule";
 import { getCalendarDate, getClub, getClubFinancialForecast, getManagerInbox, getRequiredManagerInboxActions, type Career, type ManagerInboxRoute } from "./game";
-import { getAnalystSummary, getShapeAnalysis, getPressingAnalysis, getTransitionEvidence } from "./match-analysis";
+import { financeStressScenarios } from "./finance-stress";
+import { getChanceQuality, getShotBreakdown, getAnalystSummary, getShapeAnalysis, getPressingAnalysis, getTransitionEvidence } from "./match-analysis";
 import { getAnalyticsFixtures } from "./analytics-centre";
 import type { MatchTacticalSnapshot } from "./game";
 
@@ -84,6 +86,7 @@ export function getTacticalEvidence(c: Career) {
       pressureAttempts:pressure.attempts, pressureSuccess:pressure.success, line:outShape?.lineHeight ?? null,
       shapeSamples:(inShape?.samples ?? 0)+(outShape?.samples ?? 0), transitions:getTransitionEvidence(events, club.id, home) };
     return { id:f.id, date:f.date, opponent:getClub(c,home ? f.awayClubId : f.homeClubId).name,
+      chanceQuality: getChanceQuality(events, club.id), shotOutcomes: getShotBreakdown(events, club.id),
       findings:assessTacticalEvidence(snapshot, observed),
       formation:snapshot?.formation ?? null, style:snapshot?.style ?? null,
       instructions:snapshot?.tacticalPhasePlan ?? null,
@@ -115,7 +118,7 @@ export function getFinancialVariance(c: Career, clubId = c.clubId) {
       return { label, amount, previous: before, change: amount - before };
     }).filter(d => d.change !== 0).sort((a,b) => Math.abs(b.change)-Math.abs(a.change));
   };
-  return { baseline: currentBaseline, incomeChanges:changes(income,currentBaseline?.incomeBreakdown), expenditureChanges:changes(costs,currentBaseline?.expenditureBreakdown), date:getCalendarDate(c), income:forecast.income, expenditure:forecast.expenditure, net:forecast.net,
+  return { transferSchedule: transferCashSchedule(c, clubId, getCalendarDate(c)), scenarios: financeStressScenarios(forecast), baseline: currentBaseline, incomeChanges:changes(income,currentBaseline?.incomeBreakdown), expenditureChanges:changes(costs,currentBaseline?.expenditureBreakdown), date:getCalendarDate(c), income:forecast.income, expenditure:forecast.expenditure, net:forecast.net,
     closingBalance:forecast.closingBalance, incomeDrivers:income.sort((a,b) => b.amount-a.amount),
     costDrivers:costs.sort((a,b) => b.amount-a.amount), recentEntries:clubId === c.clubId ? entries : [] };
 }

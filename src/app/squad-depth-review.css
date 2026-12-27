@@ -1,0 +1,19 @@
+.depth-review { padding: 12px; min-width: 0; }
+.depth-review > header { display:flex; align-items:baseline; justify-content:space-between; gap:12px; border-bottom:1px solid #31504d; padding-bottom:8px; }
+.depth-review h2,.depth-review h3,.depth-review p { margin:0; }
+.depth-review > header > p,.depth-review-detail > p,.depth-review > small { color:#a9c0ba; font-size:12px; }
+.depth-review-body { display:grid; grid-template-columns:minmax(160px, 22%) minmax(0,1fr); gap:12px; margin:10px 0; }
+.depth-review-units { display:grid; align-content:start; gap:4px; }
+.depth-review-units button { display:grid; grid-template-columns:1fr auto; gap:3px 6px; text-align:left; align-items:center; padding:7px 9px; border:1px solid #31504d; border-radius:5px; background:#142c2b; color:#e1eee9; }
+.depth-review-units button.active { border-color:#74d5b5; background:#21453e; }
+.depth-review-units button small { grid-column:1 / -1; color:#a9c0ba; font-size:11px; }
+.depth-status { font-size:10px; font-weight:700; }
+.depth-status.critical { color:#ff9385; }.depth-status.thin { color:#f1c66a; }.depth-status.covered { color:#83d9b0; }
+.depth-review-detail { min-width:0; padding:10px; border:1px solid #31504d; border-radius:6px; background:#132725; }
+.depth-review-table { overflow:auto; max-height: min(58vh, 620px); margin-top:8px; }
+.depth-review-table table { width:100%; border-collapse:collapse; font-size:13px; text-align:left; }
+.depth-review-table th,.depth-review-table td { padding:7px 8px; border-bottom:1px solid #31504d; white-space:nowrap; }
+.depth-review-table th { position:sticky; top:0; background:#203a36; color:#b2d5c8; font-size:11px; }
+.depth-player-link { color:#d8f5e7; background:none; border:0; padding:0; text-align:left; font-weight:650; cursor:pointer; }
+.depth-player-link:hover { text-decoration:underline; }
+@media(max-width:700px) { .depth-review-body { grid-template-columns:1fr; } .depth-review-units { grid-template-columns:repeat(2,minmax(0,1fr)); } .depth-review > header { flex-wrap:wrap; } }

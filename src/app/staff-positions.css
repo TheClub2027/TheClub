@@ -47,3 +47,10 @@
   .staff-position-card { padding: 10px; }
   .staff-position-actions .button { flex: 1; }
 }
+
+.staff-shortlist-summary { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 6px 0; font-size: 12px; }
+.staff-shortlist-summary span, .staff-shortlist-compare small { color: #a8bdc7; }
+.staff-shortlist-compare { padding: 8px; border: 1px solid #36505f; border-radius: 5px; margin-bottom: 8px; }
+.staff-shortlist-compare h3 { margin: 0 0 6px; font-size: 14px; }
+.staff-shortlist-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); gap: 6px; }
+.staff-shortlist-grid article { display: grid; gap: 3px; font-size: 12px; padding: 6px; background: #152b34; }

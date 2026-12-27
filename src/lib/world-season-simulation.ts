@@ -44,7 +44,7 @@ export type WorldLeagueSeasonSummary = {
   /** Optional so careers created before table archiving continue to load. */
   tables?: [BackgroundLeagueTableArchive, BackgroundLeagueTableArchive];
   nationalCup?: BackgroundNationalCupFinal;
-  rosterMarketVersion?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+  rosterMarketVersion?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 };
 
 export type WorldCountrySeasonResult = {
@@ -292,7 +292,7 @@ export function simulateWorldCountrySeason(season: number, country: string, curr
     summary: {
       season,
       countryIndex,
-      rosterMarketVersion: 9,
+      rosterMarketVersion: 10,
       champions: [topTable[0].clubId, secondTable[0].clubId],
       promotedClubIds,
       relegatedClubIds,

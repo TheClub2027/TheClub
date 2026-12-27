@@ -24,6 +24,10 @@ export default function IncomingTransferNegotiation({ career, offerId, setCareer
   return <div className="contract-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
     <section className="contract-modal transfer-modal" role="dialog" aria-modal="true" aria-labelledby="incoming-title">
       <header className="contract-modal-heading"><div><p className="eyebrow">INCOMING TRANSFER OFFER</p><h2 id="incoming-title">{player?.name ?? "Player"}</h2><span>{buyer?.name} · Current offer {formatMoney(offer.fee)}</span></div><button type="button" className="contract-modal-close" aria-label="Close" onClick={onClose}>×</button></header>
+      {(career.incomingTransferOffers ?? []).some(b => b.id !== offer.id && b.playerId === offer.playerId && b.status === "Pending" && b.expiresDate >= getCalendarDate(career)) &&
+        <div className="jobs-note"><strong>Competing offers</strong>{(career.incomingTransferOffers ?? []).filter(b => b.id !== offer.id && b.playerId === offer.playerId && b.status === "Pending" && b.expiresDate >= getCalendarDate(career)).map(b =>
+          <p key={b.id}>{career.clubs.find(c => c.id === b.bidderClubId)?.name ?? "Other club"} · {formatMoney(b.fee)} · expires {b.expiresDate}</p>)}
+          <small>Accepting one offer closes the others.</small></div>}
       <form className="contract-offer-form" onSubmit={event => {
         event.preventDefault();
         const result = negotiateIncomingTransferBid(career, offerId, { fee: Number(fee), sellOnPercent: Number(sellOn), milestoneAppearances: Number(appearances), milestoneFee: Number(milestone) });

@@ -10,15 +10,17 @@ type Props<T extends string> = {
   items: NavigationItem<T>[];
   active: T;
   onNavigate: (id: T) => void;
+  mobileOpen: boolean;
+  onMobileOpenChange: (open: boolean) => void;
 };
 const sectionNames: Record<string, string> = { Team: "Squad", "Game Tools": "Settings" };
 
-export default function ClubNavigation<T extends string>({ items, active, onNavigate }: Props<T>) {
+export default function ClubNavigation<T extends string>({ items, active, onNavigate, mobileOpen, onMobileOpenChange }: Props<T>) {
   const sections = [...new Set(items.map(item => item.section))];
   const current = items.find(item => item.id === active)?.section ?? sections[0];
   const [expanded, setExpanded] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const setMobileOpen = onMobileOpenChange;
   const [query, setQuery] = useState("");
   const root = useRef<HTMLElement>(null);
   const close = () => { setSearchOpen(false); setMobileOpen(false); setQuery(""); };
@@ -39,7 +41,7 @@ export default function ClubNavigation<T extends string>({ items, active, onNavi
       document.removeEventListener("pointerdown", onPointer);
       window.removeEventListener("the-club-search", openSearch);
     };
-  }, []);
+  }, [onMobileOpenChange]);
   useEffect(() => { if (searchOpen) root.current?.querySelector<HTMLInputElement>("input")?.focus(); }, [searchOpen]);
   const results = items.filter(item => (item.label + " " + item.section).toLowerCase().includes(query.trim().toLowerCase()));
   return <nav className={"club-navigation" + (mobileOpen ? " mobile-open" : "")} ref={root} aria-label="Club workspace navigation">

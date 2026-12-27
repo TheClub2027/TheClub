@@ -1,5 +1,5 @@
 import type { Career, Player } from "./game";
-import { getCalendarDate, getNextFixture } from "./game";
+import { getCalendarDate, getNextFixture, getPlayerSuspensionMatches } from "./game";
 
 /** Estimated return dates use the game's remaining whole-week injury duration.
  * Suspensions are competition-specific, so the count is shown without claiming
@@ -26,7 +26,9 @@ export function getMedicalInsights(career: Career) {
     const date = returnDate(p);
     return date !== null && date > nextFixture.date;
   }) : [];
-  return { today, nextFixture, players, senior, injured, recovering, suspended, selectedInjured,
+  const fixtureSuspended = nextFixture ? suspended.filter(p => getPlayerSuspensionMatches(p, nextFixture.competition) > 0) : [];
+  const selectedSuspended = fixtureSuspended.filter(p => selected.has(p.id));
+  return { today, nextFixture, players, senior, injured, recovering, suspended, selectedInjured, fixtureSuspended, selectedSuspended,
     fixtureAffected, returnDate, history: players.filter(p => (p.careerInjuryWeeks ?? 0) > 0)
       .sort((a,b) => (b.careerInjuryWeeks ?? 0) - (a.careerInjuryWeeks ?? 0)) };
 }

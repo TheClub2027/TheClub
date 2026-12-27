@@ -39,3 +39,13 @@ export function managerAdvert(club: { id: string; reputation: number; targetPosi
       .sort((a,b) => b.weight - a.weight).slice(0, 2).map(p => p.label),
     budget: club.transferBudget ?? null, balance: club.balance ?? null, target: club.targetPosition };
 }
+
+/** A board's competing shortlist is fixed for the vacancy and review period. */
+export function assessApplicantCompetition(clubId: string, period: string, reputation: number) {
+  const seed = mediaHash(clubId + ":shortlist:" + period);
+  const count = 1 + seed % 4;
+  const scores = Array.from({ length: count }, (_, index) =>
+    Math.max(42, Math.min(88, 48 + reputation * .24 + mediaHash(clubId + ":" + period + ":" + index) % 19)));
+  const strongest = Math.round(Math.max(...scores));
+  return { count, strongest, shortlistThreshold: Math.max(52, strongest - 8) };
+}
