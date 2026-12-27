@@ -12,7 +12,7 @@ test("depth review distinguishes senior availability, youth cover and contract r
     player("injured", { squadLevel: "First team" }), player("youth", { age: 18, squadLevel: "U18" })];
   const units = reviewSquadDepth(players, ["senior"], () => [{ position: "DC", proficiency: 90 }, { position: "DR", proficiency: 70 }], p => p.id === "injured");
   const cb = units.find(u => u.name === "Centre-backs")!;
-  assert.equal(cb.status, "Thin");
+  assert.equal(cb.status, "Critical");
   assert.equal(cb.senior, 1);
   assert.equal(cb.available, 2);
   assert.equal(cb.unavailable, 1);

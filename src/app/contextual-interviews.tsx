@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { answerContextualInterview, openContextualInterview, getClub, getCalendarDate, getNextTransferDeadline, type Career } from "@/lib/game";
+import { transferFollowUp, recentTacticalEvidence } from "@/lib/football-consequences";
 import { contextualMediaQuestions, type MediaEventContext } from "@/lib/contextual-media";
 import { selectPressJournalist } from "@/lib/media-personalities";
 import { MediaIdentity } from "./media-identity";
@@ -10,6 +11,8 @@ export default function ContextualInterviews({ career, setCareer }: { career: Ca
   const [kind, setKind] = useState<MediaEventContext>("Exclusive interview");
   const club = getClub(career);
   const available: { kind: MediaEventContext; subject: string; id: string }[] = [{ kind: "Exclusive interview", subject: club.name, id: career.id }];
+  const sale = (career.transferStories ?? []).filter(s => s.clubId === club.id && s.season === career.season).at(-1);
+  if (sale) available.push({ kind: "Exclusive interview", subject: sale.playerName + " transfer", id: sale.id });
   if (career.lastReport) available.push({ kind: "Post-match", subject: career.lastReport.headline, id: career.lastReport.fixtureId });
   for (const t of (career.transferHistory ?? []).filter(t => t.toClubId === club.id).slice(-3))
     available.push({ kind: "New signing", subject: t.playerName, id: t.id });
@@ -43,11 +46,14 @@ export default function ContextualInterviews({ career, setCareer }: { career: Ca
   const choices = available.filter(a => a.kind === kind);
   const current = (career.contextualInterviews ?? []).find(i => i.clubId === club.id && !i.completed);
   const question = current ? contextualMediaQuestions(current.kind, current.subject, current.answers)[current.answers.length] : null;
+  const relatedSale = current ? (career.transferStories ?? []).find(s => current.id.endsWith(":" + s.id)) : undefined;
+  const evidence = recentTacticalEvidence(career);
+  const contextualPrompt = current?.answers.length === 0 && relatedSale ? transferFollowUp(relatedSale, career.transferHistory ?? [], club.id) : current?.answers.length === 0 && current.kind === "Post-match" && evidence ? evidence.prompt : null;
   const journalist = current ? selectPressJournalist(club.id, current.id) : null;
   return <section className="media-office-drivers"><h3>Interview Desk</h3>
-    {current && question ? <>{journalist && <MediaIdentity person={journalist} outlet={journalist.outlet}/>}<p>{current.kind} · Question {current.answers.length + 1} of {contextualMediaQuestions(current.kind, current.subject, current.answers).length}</p><h4>{current.followUp || question.prompt}</h4>
+    {current && question ? <>{journalist && <MediaIdentity person={journalist} outlet={journalist.outlet}/>}<p>{current.kind} · Question {current.answers.length + 1} of {contextualMediaQuestions(current.kind, current.subject, current.answers).length}</p><h4>{current.followUp || contextualPrompt || question.prompt}</h4>
       {question.options.map(a => <button className="button button-secondary" key={a} onClick={() => setCareer(answerContextualInterview(career, current.id, a))}>{a}</button>)}
-      <WrittenConversation key={current.id + current.answers.length} context="media" question={current.followUp || question.prompt}
+      <WrittenConversation key={current.id + current.answers.length} context="media" question={current.followUp || contextualPrompt || question.prompt} history={current.answers.map((answer, i) => ({ question: "Question " + (i + 1), answer }))}
         onSubmit={(text, followUp) => setCareer(answerContextualInterview(career, current.id, text, followUp))} /></>
       : <><label>Interview Type <select value={kind} onChange={e => setKind(e.target.value as MediaEventContext)}>
         {[...new Set(available.map(a => a.kind))].map(k => <option key={k}>{k}</option>)}</select></label>

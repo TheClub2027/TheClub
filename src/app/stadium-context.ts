@@ -584,7 +584,36 @@ export function addStadiumContext(
       prop("#53615a", x + 0.7, 0.38, z, 0.15, 0.65, 0.46);
       prop("#59675b", x + 2.2, 0.55, z, 0.48, 1.05, 0.48);
     }
-    const geometry = new THREE.BoxGeometry(1, 1, 1);
+    // Grounded street furniture is batched with the district's other geometry.
+  // A different frontage and palette are selected for each ground.
+  const plazaX = (seed % 2 ? 1 : -1) * siteInnerX * .38;
+  const plazaZ = siteInnerZ + 16;
+  const shopfront = setting === "Market streets" || setting === "Dense terraces" || setting === "Railway quarter";
+  for (let bay = 0; bay < 6; bay++) {
+    const x = plazaX - 12 + bay * 4.8;
+    box(.32, .08, .32, x, .04, plazaZ + 4, "#555e58");
+    box(.12, .9, .12, x, .45, plazaZ + 4, "#49554e");
+    box(.16, .12, .16, x, .83, plazaZ + 4, "#d0bd88");
+    if (shopfront) {
+      box(3.2, .08, 1.7, x, .08, plazaZ - 4, "#a49b87");
+      for (let stripe = 0; stripe < 5; stripe++)
+        box(.42, .025, 1.7, x - .96 + stripe * .48, .135, plazaZ - 4, stripe % 2 ? "#c8b99c" : club.colors[0]);
+    }
+  }
+  // Planted beds and cycle stands make the pedestrian approach readable.
+  for (let i = 0; i < 4; i++) {
+    const x = -siteInnerX * .55 + i * siteInnerX * .36;
+    const z = southRoadZ - 7;
+    box(3.4, .32, 1.8, x, .16, z, "#8d826e");
+    box(3.1, .12, 1.5, x, .34, z, "#607d51");
+    for (let rail = 0; rail < 3; rail++) {
+      const rx = x - 1 + rail;
+      box(.08, .7, .08, rx, .35, z + 2.4, "#78847d");
+      box(.08, .7, .08, rx, .35, z + 3.2, "#78847d");
+      box(.08, .08, .88, rx, .7, z + 2.8, "#78847d");
+    }
+  }
+  const geometry = new THREE.BoxGeometry(1, 1, 1);
     for (const [color, parts] of batches) {
       const mesh = new THREE.InstancedMesh(geometry, material(color), parts.length);
       const transform = new THREE.Object3D();

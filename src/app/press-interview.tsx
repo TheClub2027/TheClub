@@ -27,7 +27,7 @@ export default function PressInterview({ career, setCareer, message, onClose }: 
     <header><div><p className="eyebrow">Press Room</p><h2>{message.subject || journalist.name}</h2><MediaIdentity person={journalist} outlet={journalist.outlet}/><p>{message.body}</p></div><button className="button button-secondary" onClick={onClose}>Close</button></header>
     <div className="press-interview-layout"><main>{question ? <><p className="eyebrow">Question {(session?.questionIndex ?? 0) + 1} of {pressConferenceLength(career, fixtureId)} · {question.topic}</p>
       <h3>{question.prompt}</h3><div className="press-interview-answers">{question.options.filter(o => toneOpen || !o.id.startsWith("tone-")).map(o => <button key={o.id} className="button button-secondary" onClick={() => respond(o.id)}>{o.label}</button>)}</div>
-      <WrittenConversation key={question.id} context="media" question={question.prompt} onSubmit={(text, followUp) => {
+      <WrittenConversation key={question.id} context="media" question={question.prompt} history={(session?.answers ?? []).map(a => ({ question: a.questionId, answer: a.label }))} onSubmit={(text, followUp) => {
         const next = answerPressConferenceQuestion(career, fixtureId, question.options[0].id, text, followUp);
         if (next !== career) { setCareer(next); setToneOpen(false); if (next.pressConferenceSessions?.[fixtureId]?.completed) setFinished(true); }
       }} />

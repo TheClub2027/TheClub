@@ -4,24 +4,24 @@ import type { Player } from "@/lib/game";
 import { reviewSquadDepth, type DepthPosition } from "@/lib/squad-depth-review";
 import "./squad-depth-review.css";
 
-export default function SquadDepthReview({ players, lineup, positionsFor, unavailable, onPlayerProfile }: {
-  players: Player[]; lineup: string[];
+export default function SquadDepthReview({ players, lineup, positionsFor, unavailable, onPlayerProfile, formation }: {
+  players: Player[]; lineup: string[]; formation: string;
   positionsFor: (player: Player) => readonly DepthPosition[];
   unavailable: (player: Player) => boolean;
   onPlayerProfile: (id: string) => void;
 }) {
-  const units = reviewSquadDepth(players, lineup, positionsFor, unavailable);
+  const units = reviewSquadDepth(players, lineup, positionsFor, unavailable, formation);
   const [selected, setSelected] = useState(0);
   const unit = units[selected];
   return <section className="panel depth-review" aria-label="Squad depth review">
     <header><div><p className="eyebrow">SQUAD PLANNING</p><h2>Position depth</h2></div>
-      <p>Available cover by position · minimum proficiency 65</p></header>
+      <p>{formation} · one player per slot · minimum fit 65</p></header>
     <div className="depth-review-body">
       <div className="depth-review-units" role="group" aria-label="Position groups">
         {units.map((item, index) => <button type="button" key={item.name} aria-pressed={selected === index}
           className={selected === index ? "active" : ""} onClick={() => setSelected(index)}>
           <strong>{item.name}</strong><span className={"depth-status " + item.status.toLowerCase()}>{item.status}</span>
-          <small>{item.senior} senior fit · {item.available} total fit</small>
+          <small>{item.startingCover}/{item.required} starters · {item.reserveCover}/{item.required} cover</small>
         </button>)}
       </div>
       <div className="depth-review-detail"><h3>{unit.name}</h3>
@@ -36,6 +36,6 @@ export default function SquadDepthReview({ players, lineup, positionsFor, unavai
         </div>
       </div>
     </div>
-    <small>Versatile players can appear in multiple groups. Senior cover excludes reserve and academy players.</small>
+    <small>Cover is allocated across the formation without reusing players. Reserve and academy players are listed but excluded from senior cover.</small>
   </section>;
 }

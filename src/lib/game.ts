@@ -1,3 +1,4 @@
+import { transferStoryForSale, transferFollowUp, recentTacticalEvidence, type TransferStory } from "./football-consequences";
 import { DRILLS, commandPriorityEffects, commandAssessment, normalizeCharter, normalizeRehearsal, type TacticalCharter, type CommandRehearsal } from "./tactical-command";
 import { normalizePhasePlans, phaseRole, type PhasePlayerPlans, type PitchPhase } from "./phase-tactics";
 import { phaseExecutionImpact } from "./phase-execution";
@@ -2956,6 +2957,7 @@ export type Career = {
   /** Contract alerts the manager has explicitly decided not to renew this season. */
   contractReviewDecisions?: string[];
   transferHistory?: TransferRecord[];
+  transferStories?: (TransferStory & { followUpPublished?: boolean })[];
   /** Agreed pre-contracts join after the player's current deal expires. */
   preContractAgreements?: PlayerPreContractAgreement[];
   scheduledTransfers?: ScheduledTransfer[];
@@ -12188,7 +12190,13 @@ export function getPressConferenceQuestion(career: Career, fixtureId: string): P
     question.prompt = followUps[index]?.[previousTone] ?? question.prompt;
   }
   const previousPromise = (career.careerCommitments ?? []).filter(c => c.clubId === career.clubId && c.owner === "Manager").at(-1);
-  if (index === 0 && previousPromise) {
+  const evidence = recentTacticalEvidence(career);
+  const sale = (career.transferStories ?? []).filter(s => s.clubId === career.clubId && s.season === career.season).at(-1);
+  if (index === 0 && sale) {
+    question.prompt = transferFollowUp(sale, career.transferHistory ?? [], career.clubId);
+  } else if (index === 0 && evidence && (evidence.vulnerable >= 2 || evidence.losses >= 3)) {
+    question.prompt = evidence.prompt;
+  } else if (index === 0 && previousPromise) {
     question.prompt = `You made a ${previousPromise.subject.toLowerCase()} commitment to the club: “${previousPromise.detail}”. How is that progressing?`;
   } else if (index === 0 && relationship?.lastStatement) {
     question.prompt = relationship.trust < 48
@@ -12684,11 +12692,36 @@ export function resolveClubTransferBid(career: Career, offerId: string, decision
   resolveDeadlineOfferEvent(next, offerId, "Completed", `${nextPlayer.name} completes a move to ${buyingClub.name}`, `${sellingClub.name} accept ${acceptedByClause ? "the release clause" : "the bid"} of ${formatMoney(offer.fee)}. The transfer is recorded in both clubs' finances and the career archive.`);
   next.transferHistory ??= [];
   next.transferHistory.push({ id: offer.id, appointmentId: activeManagerCareerAppointment(next)?.id, season: next.season, playerId: nextPlayer.id, playerName: nextPlayer.name, fromClubId: sellingClub.id, fromClubName: sellingClub.name, toClubId: buyingClub.id, toClubName: buyingClub.name, fee: offer.fee, date: dateLabel(today) });
+  recordTransferAccountability(next, next.transferHistory.at(-1)!, nextPlayer.overall);
   next.finance.unshift({ date: dateLabel(today), label: `Transfer fee · ${nextPlayer.name}`, amount: offer.fee });
   next.news.unshift({ id: `incoming-bid-accepted:${offer.id}`, date: dateLabel(today), headline: `${nextPlayer.name} joins ${buyingClub.name}`, body: `${sellingClub.name} ${acceptedByClause ? "must accept the release clause" : "accept a bid"} of ${formatMoney(offer.fee)}. The fee is added to the club balance and transfer allocation.`, type: "transfer" });
   next.news = next.news.slice(0, 28);
   refreshPlayerRelationships(next);
   return next;
+}
+
+function recordTransferAccountability(career: Career, transfer: TransferRecord, rating: number) {
+  if (career.unemployed || career.ownershipCareer) return;
+  const story = transferStoryForSale(career, transfer, rating);
+  if (story && !(career.transferStories ?? []).some(s => s.id === story.id)) {
+    career.transferStories ??= [];
+    career.transferStories.push(story);
+    const club = getClub(career);
+    changeSupporterApproval(club, "manager", story.rank === 1 ? -2 : -1);
+    career.pressPressure = Math.min(100, (career.pressPressure ?? 12) + (story.rank === 1 ? 4 : 2));
+    career.news.unshift({ id: "sale-scrutiny:" + story.id, date: dateLabel(getCalendarDate(career)), type: "press",
+      source: "Transfer desk", relatedClubIds: [club.id], relatedPlayerIds: [transfer.playerId],
+      headline: club.name + " face questions over " + story.playerName + " sale",
+      body: story.playerName + " has joined " + story.destination + " for " + formatMoney(story.fee) + ". Supporters want to know how the club will replace their contribution." });
+  }
+  if (transfer.toClubId === career.clubId) for (const earlier of career.transferStories ?? []) {
+    if (earlier.clubId !== career.clubId || earlier.season !== career.season || earlier.followUpPublished) continue;
+    const detail = transferFollowUp(earlier, career.transferHistory ?? [], career.clubId);
+    earlier.followUpPublished = true;
+    career.news.unshift({ id: "reinvestment:" + earlier.id, date: dateLabel(getCalendarDate(career)), type: "press",
+      source: "Transfer desk", relatedClubIds: [career.clubId], headline: "Recruitment plan follows " + earlier.playerName + " exit",
+      body: detail + " The impact will be judged on the pitch." });
+  }
 }
 
 function maybeGenerateIncomingTransferBid(career: Career, date: string, seed: number) {
@@ -14331,10 +14364,15 @@ export function applyLiveMatchTactics(career: Career, changes: LiveMatchTactical
   for (const field of numericFields) if (accepted[field] !== undefined) next[field] = accepted[field];
   if (accepted.mentality) next.mentality = accepted.mentality;
   if (accepted.style) next.style = accepted.style;
-  if (accepted.formation) next.formation = accepted.formation;
+  if (accepted.formation && accepted.formation !== career.formation) { next.formation = accepted.formation; next.tacticalPositionAssignments = undefined; }
   if (phasePlanChanged && accepted.tacticalPhasePlan) next.tacticalPhasePlan = accepted.tacticalPhasePlan;
   if (accepted.attackingFocus) state.plan.attackingFocus = accepted.attackingFocus;
   const focus = accepted.attackingFocus ?? currentFocus;
+  if (accepted.formation === career.formation) delete accepted.formation;
+  if (accepted.style === career.style) delete accepted.style;
+  if (accepted.mentality === career.mentality) delete accepted.mentality;
+  if (accepted.attackingFocus === currentFocus) delete accepted.attackingFocus;
+  for (const field of numericFields) if (accepted[field] === (career[field] ?? (field === "pressingIntensity" || field === "defensiveCompactness" ? 55 : 50))) delete accepted[field];
   const details = [
     accepted.formation ? `Formation ${accepted.formation}` : "",
     accepted.style ? `${accepted.style} style` : "",
@@ -15353,7 +15391,15 @@ function advanceManagedMatchPassage(career: Career, segmentMinutes: number, owne
         const marker = targetInstruction?.markerId ? laneDefenders.find((item) => item.player.id === targetInstruction.markerId) : nearestDefender;
         const instructionPressure = getOppositionInstructionPressure(targetInstruction, marker?.distance ?? 40, passer.preferredFoot);
         const securityPressure = defendingClub.id === next.clubId && !isAIControlledClub(next, defendingClub.id) ? 1 + commandPriorityEffects(next).press : 1;
-        const interceptionChance = Math.min(0.55, baseInterceptionChance * instructionPressure * pressMultiplier * securityPressure);
+        // A short build-up in its own third exposes the passing lane to an
+        // organised high press. Direct balls bypass that first line more often.
+        const ownThird = direction > 0 ? sourceX < 33 : sourceX > 67;
+        const highPress = oppositionShape.tacticalPhasePlan.offBall === "High press"
+          || oppositionShape.tacticalPhasePlan.offBall === "Press on goal kicks" && isGoalKickLike;
+        const buildUpExposure = ownThird && highPress
+          ? phasePlan.onBall === "Patient build-up" ? 1.2 : phasePlan.onBall === "Direct play" ? 0.82 : 1
+          : 1;
+        const interceptionChance = Math.min(0.55, baseInterceptionChance * instructionPressure * pressMultiplier * securityPressure * buildUpExposure);
         const coveringDefender = targetInstruction?.markerId && marker && marker.distance < (nearestDefender?.distance ?? 40) + 3 ? marker : nearestDefender;
         const intercepted = coveringDefender ? random() < interceptionChance : false;
         if (coveringDefender && coveringDefender.distance <= 18) defensiveContest = {
@@ -20170,6 +20216,7 @@ export function buyPlayer(career: Career, playerId: string, offer: number, terms
   };
   next.transferHistory ??= [];
   next.transferHistory.push(transfer);
+  recordTransferAccountability(next, transfer, player.overall);
   if (!next.unemployed && !next.ownershipCareer) {
     if (previousClub?.id === next.clubId) {
       const impact = player.id === previousClub.captainId || player.overall >= previousClub.reputation + 8 ? -3 : -0.5;
