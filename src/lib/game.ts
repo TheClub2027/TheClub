@@ -56,6 +56,7 @@ import { appointmentOperatingEvidence, appointmentTransferEvidence, homecomingEv
 import { recordStakeholderSnapshot, stakeholderTrend, type StakeholderSnapshot } from "./stakeholder-history";
 import { expectedGoalsPer90, sampleMatchPoisson } from "./match-scoring";
 import { getRecordedPossession } from "./match-possession";
+import { combinePossessionControl, possessionRetentionChance } from "./match-possession-retention";
 import { getMatchRatingChanges } from "./match-ratings";
 import { getMatchConditionLoad } from "./match-condition";
 import { getCreatedChanceXg, getShotConversionChance } from "./shot-execution";
@@ -16181,7 +16182,12 @@ function advanceManagedMatchPassage(career: Career, segmentMinutes: number, owne
       const transitionPlan = activeTactics?.tacticalPhasePlan
         ? normalizeTacticalPhasePlan(activeTactics.tacticalPhasePlan)
         : tacticalPhasePlanForStyle(activeTactics?.style ?? possessionClub.dna?.tacticalIdentity ?? "Possession");
-      const retainChance = transitionPlan.transition === "Counter-attack" ? 0.42 : transitionPlan.onBall === "Patient build-up" ? 0.7 : 0.58;
+      const defendingTactics = isAIControlledClub(next, opposition.id) ? opposition.aiTactics : next;
+      const defendingPlan = defendingTactics?.tacticalPhasePlan ? normalizeTacticalPhasePlan(defendingTactics.tacticalPhasePlan)
+        : tacticalPhasePlanForStyle(defendingTactics?.style ?? opposition.dna?.tacticalIdentity ?? "Possession");
+      const retainChance = possessionRetentionChance({ plan: transitionPlan, oppositionPlan: defendingPlan,
+        pressing: defendingTactics?.pressingIntensity ?? 55, defensiveLine: defendingTactics?.defensiveLine ?? 50,
+        compactness: defendingTactics?.defensiveCompactness ?? 55 });
       restart = lastAction.type === "carry" || lastAction.type === "pass" ? lastAction : undefined;
       if (random() >= retainChance && (lastAction.type === "carry" || lastAction.type === "pass")) {
         const defendingPlayers = playersOnPitch(next, opposition.id, passageTo, plans, [...eventsBeforeWindow, ...events]);
@@ -16243,6 +16249,7 @@ function advanceManagedMatchPassage(career: Career, segmentMinutes: number, owne
       events,
       playSequence,
       lastGoalClubId,
+      control,
       nextClubId: possessionClub.id,
       nextBall: ball,
       nextRestart: restart,
@@ -16287,7 +16294,7 @@ function advanceManagedMatchPassage(career: Career, segmentMinutes: number, owne
     }])), events: [], playSequence: [] };
   state.possessionClubId = secondPeriod.nextClubId;
   state.pendingKickoffClubId = secondPeriod.nextKickoff ? secondPeriod.nextClubId : null;
-  const recordedControl = getRecordedPossession([...firstPeriod.playSequence, ...secondPeriod.playSequence], home.id, away.id, duration, firstClub.id);
+  const recordedControl = combinePossessionControl([firstPeriod.control, ...(secondWindow.to > secondWindow.from ? [secondPeriod.control] : [])]);
   const mergeTeamPeriods = (club: Club) => {
     const first = firstPeriod.teams.get(club.id)!;
     const second = secondPeriod.teams.get(club.id)!;

@@ -1,0 +1,23 @@
+import type { TacticalPhasePlan } from "./game";
+
+export function possessionRetentionChance(input: {
+  plan: TacticalPhasePlan; oppositionPlan: TacticalPhasePlan;
+  pressing: number; defensiveLine: number; compactness: number;
+}) {
+  const bounded = (n: number) => Math.max(0, Math.min(100, Number.isFinite(n) ? n : 50));
+  const { plan, oppositionPlan } = input;
+  const base = plan.transition === "Counter-attack" ? .42 : plan.onBall === "Patient build-up" ? .70 : .58;
+  const press = bounded(input.pressing), line = bounded(input.defensiveLine), compact = bounded(input.compactness);
+  // Patient circulation offers control, but a coordinated press can disrupt it.
+  const highPress = oppositionPlan.offBall === "High press";
+  const pressure = highPress ? Math.max(0, press - 45) * .0018 + Math.max(0, line - 55) * .0008
+    : oppositionPlan.offBall === "Low block" ? 0 : Math.max(0, press - 65) * .0008;
+  const exposed = plan.onBall === "Patient build-up" || plan.onBall === "Play through the press" ? 1
+    : plan.onBall === "Direct play" || plan.transition === "Counter-attack" ? .45 : .75;
+  const compactPressure = highPress ? Math.max(0, compact - 55) * .0005 : 0;
+  return Math.max(.2, Math.min(.85, base - (pressure + compactPressure) * exposed));
+}
+
+export function combinePossessionControl(windows: readonly { home: number; away: number }[]) {
+  return windows.reduce((total, window) => ({ home: total.home + window.home, away: total.away + window.away }), { home: 0, away: 0 });
+}
