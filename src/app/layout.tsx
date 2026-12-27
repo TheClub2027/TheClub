@@ -4,6 +4,7 @@ import "./ownership-office.css";
 import "./experience.css";
 import "./matchday-polish.css";
 import "./training.css";
+import "./training-desk.css";
 import "./tactics-navigation.css";
 import "./landing-visual.css";
 import "./interface-refinement.css";
@@ -57,6 +58,8 @@ import "./club-green-desk.css";
 import "./club-hub-review.css";
 import "./player-depth.css";
 import "./system-command-bar.css";
+import "./training-desk-extra.css";
+import "./player-performance-desk.css";
 
 export const metadata: Metadata = {
   title: "The Club · Football Management",

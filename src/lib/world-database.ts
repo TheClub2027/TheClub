@@ -5,6 +5,7 @@ import { calculatePlayerMarketValue } from "./player-economy";
 import { getWorldPlayerName as makeWorldPlayerName } from "./player-names";
 import { isPublicSeniorProfile } from "./player-knowledge";
 import { playerRatingBase } from "./player-rating";
+import { generatePositionAttributes, naturalAttributeRole, POSITION_ATTRIBUTE_VERSION } from "./position-attribute-model";
 import { allocateQualityRatings, allocateRatingBands, ratingHash } from "./rating-bands";
 import { compareDirectoryValues, directoryFeeRange, DirectoryTopResults, type DirectorySortValue } from "./directory-sort";
 
@@ -52,7 +53,7 @@ export type WorldPlayerListing = {
 
 export type WorldDirectorySort = "name" | "age" | "club" | "clubReputation" | "position" | "competent" | "ability" | "potential" | "reputation" | "value";
 
-export type WorldPlayerDetail = WorldPlayerListing & Pick<Player, "retired" | "overall" | "potential" | "wage" | "value" | "contractYears" | "trainingFocus" | "squadLevel" | "morale" | "managerRapport" | "role"> & { dateOfBirth?: string; birthPlace?: string; clubHistory?: PlayerClubRecord[]; academyHistory?: AcademyRecord[]; careerStats?: PlayerStats; seasonStats?: PlayerStats; attributes?: PlayerAttributes };
+export type WorldPlayerDetail = WorldPlayerListing & Pick<Player, "retired" | "overall" | "potential" | "wage" | "value" | "contractYears" | "trainingFocus" | "squadLevel" | "morale" | "managerRapport" | "role" | "positionAttributeVersion"> & { dateOfBirth?: string; birthPlace?: string; clubHistory?: PlayerClubRecord[]; academyHistory?: AcademyRecord[]; careerStats?: PlayerStats; seasonStats?: PlayerStats; attributes?: PlayerAttributes };
 export type MarketInterestCandidate = Pick<WorldPlayerDetail,"overall"|"age"|"morale"|"clubId"|"clubReputation"|"leagueName"|"marketStatus">;
 export type WorldPlayerCriteria = { marketInterest?: (player: MarketInterestCandidate) => boolean; matches?: (player: WorldPlayerDetail) => boolean; sampleSeed?: number; regionalProgramme?: boolean; position?: Position | "Any"; detailedPosition?: DetailedPosition; competentPosition?: DetailedPosition; includeSecondaryPositions?: boolean; role?: TacticalRole; minAge?: number; maxAge?: number; country?: string | "All countries"; nationality?: string; excludeClubId?: string; continent?: WorldContinent; region?: string; clubId?: string; clubNameQuery?: string; nameQuery?: string; leagueName?: string; marketStatus?: WorldMarketStatus | "Any status"; includePlayerIds?: ReadonlySet<string>; excludePlayerIds?: ReadonlySet<string>; initialKnowledge?: (player: WorldPlayerListing) => boolean; knownRatings?: ReadonlyMap<string, { currentAbility: number; potential: number; marketValue?: number }>; abilityRange?: { min: number; max: number }; potentialRange?: { min: number; max: number } };
 
@@ -355,10 +356,6 @@ export function getWorldPlayerDetails(playerId: string): WorldPlayerDetail | nul
   const birthplace = pick(CITIES_BY_COUNTRY.get(player.nationality ?? "") ?? CITIES_BY_COUNTRY.get("England") ?? ["Aldervane"], index, 61);
   const month = 1 + hash(index, 63) % 6;
   const day = 1 + hash(index, 67) % 27;
-  const rating = (bias: number, salt: number) => Math.max(5, Math.min(99, player.overall + bias + (hash(index, salt) % 19) - 9));
-  const attackBias = player.position === "FWD" ? 9 : player.position === "MID" ? 1 : player.position === "DEF" ? -10 : -25;
-  const defendBias = player.position === "DEF" ? 10 : player.position === "MID" ? 0 : player.position === "GK" ? 3 : -12;
-  const keeperBias = player.position === "GK" ? 30 : -27;
   const appearances = player.age >= 18 ? hash(index, 71) % 151 : hash(index, 71) % 35;
   const goals = Math.round(appearances * (player.position === "FWD" ? 0.24 : player.position === "MID" ? 0.09 : player.position === "DEF" ? 0.025 : 0.002));
   const assists = Math.round(appearances * (player.position === "FWD" ? 0.13 : player.position === "MID" ? 0.15 : player.position === "DEF" ? 0.045 : 0));
@@ -378,7 +375,8 @@ export function getWorldPlayerDetails(playerId: string): WorldPlayerDetail | nul
     academyHistory,
     careerStats: stats,
     seasonStats: { appearances: Math.min(31, appearances), goals: Math.round(goals / 5), assists: Math.round(assists / 5), cleanSheets: Math.min(12, Math.round(stats.cleanSheets / 5)), minutes: Math.min(2_790, appearances * 73) },
-    attributes: { pace: rating(player.position === "FWD" ? 5 : 0, 83), shooting: rating(attackBias, 89), passing: rating(player.position === "MID" ? 8 : 0, 97), dribbling: rating(player.position === "FWD" ? 6 : player.position === "MID" ? 4 : -4, 101), defending: rating(defendBias, 103), physical: rating(player.position === "DEF" ? 5 : 0, 107), vision: rating(player.position === "MID" ? 9 : 0, 109), crossing: rating(player.position === "MID" || player.position === "DEF" ? 4 : -3, 113), finishing: rating(attackBias + 2, 127), tackling: rating(defendBias + 2, 131), strength: rating(player.position === "DEF" ? 8 : 2, 137), stamina: rating(player.position === "MID" ? 6 : 1, 139), reactions: player.position === "GK" ? Math.min(99, rating(2, 149)) : rating(keeperBias + (player.position === "FWD" ? 2 : 0), 149), handling: player.position === "GK" ? Math.min(99, rating(1, 151)) : rating(keeperBias + 3, 151), ...{ kicking: rating(player.position === "GK" ? -2 : -12, 167), jumping: rating(player.position === "GK" ? -1 : -2, 173), commandOfArea: rating(player.position === "GK" ? -3 : -24, 179), shotStopping: rating(player.position === "GK" ? 1 : -26, 181), reflexes: rating(player.position === "GK" ? 2 : -17, 191), communication: rating(player.position === "GK" ? -2 : -8, 193) }, positioning: rating(player.position === "GK" ? 0 : player.position === "DEF" ? 7 : player.position === "FWD" ? 5 : 0, 157), composure: rating(player.position === "MID" ? 4 : 1, 163) },
+    attributes: generatePositionAttributes(player.id, player.overall, player.position, {}, naturalAttributeRole(player)),
+    positionAttributeVersion: POSITION_ATTRIBUTE_VERSION,
   };
 }
 
@@ -428,6 +426,42 @@ export function listWorldPlayersForClub(clubId: string, group: WorldPlayerGroup,
     }
   }
   return { players, hasMore: offset + players.length < matched, total: matched };
+}
+
+// Build names in batches so the first global search does not block the UI.
+type SearchName = { name: string; folded: string };
+let searchNames: SearchName[] | undefined;
+let searchNamesBuilding: Promise<SearchName[]> | undefined;
+const foldSearchName = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase();
+function buildSearchNames() {
+  if (searchNames) return Promise.resolve(searchNames);
+  if (!searchNamesBuilding) searchNamesBuilding = (async () => {
+    const names: SearchName[] = [];
+    for (let index = 0; index < WORLD_PLAYER_COUNT; index++) {
+      const group = groupFor(index), club = clubFor(index, group);
+      const nationality = group === "Free agent" ? pick(NATIONALITIES, index, 9) : club.country;
+      const name = getWorldPlayerName(index, nationality);
+      names.push({ name, folded: foldSearchName(name) });
+      if (index > 0 && index % 8000 === 0) await new Promise<void>(resolve => setTimeout(resolve, 0));
+    }
+    searchNames = names;
+    return names;
+  })().catch(error => { searchNamesBuilding = undefined; throw error; });
+  return searchNamesBuilding;
+}
+export async function searchWorldPlayerNames(query: string, excluded: ReadonlySet<string>, limit = 8) {
+  const q = foldSearchName(query.trim());
+  if (q.length < 2) return [];
+  const names = await buildSearchNames();
+  const results: { id: string; name: string; position: Position; nationality?: string }[] = [];
+  for (let index = 0; index < names.length && results.length < limit; index++) {
+    if (!names[index].folded.includes(q)) continue;
+    const id = "world-" + String(index + 1).padStart(5, "0");
+    if (excluded.has(id)) continue;
+    const player = worldPlayer(index);
+    results.push({ id: player.id, name: player.name, position: player.position, nationality: player.nationality });
+  }
+  return results;
 }
 
 const directoryTextMatches = new Map<string, number[]>();

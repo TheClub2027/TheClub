@@ -26,7 +26,13 @@ export const SPECIALIST_STAFF_ROLES = [
   "Defending Coach", "Attacking Coach", "Pressing Coach", "Possession Coach",
   "Youth Coach", "Reserve Team Manager", "Youth Team Manager",
 ] as const;
-export const STAFF_ROLES = [...LEGACY_STAFF_ROLES, ...SPECIALIST_STAFF_ROLES] as const;
+// Append new roles separately to preserve existing generated staff identities.
+export const DEVELOPMENT_STAFF_ROLES = [
+  "Midfield Coach", "Counter-Attack Coach", "Reserve Assistant Manager",
+  "U21 Manager", "U21 Assistant Manager", "U21 Coach",
+  "U18 Manager", "U18 Assistant Manager", "U18 Coach", "Recruitment Analyst", "Sports Scientist",
+] as const;
+export const STAFF_ROLES = [...LEGACY_STAFF_ROLES, ...SPECIALIST_STAFF_ROLES, ...DEVELOPMENT_STAFF_ROLES] as const;
 
 export type StaffRole = (typeof STAFF_ROLES)[number];
 export type StaffProfessionalQualification = {
@@ -86,6 +92,17 @@ const LAST_NAMES = [
 const NATIONALITIES = ["English", "Scottish", "Welsh", "Irish", "French", "German", "Spanish", "Italian", "Dutch", "Portuguese", "Danish", "Swedish", "Norwegian", "Nigerian", "Ghanaian", "South African", "American", "Japanese", "Australian", "Canadian", "Polish", "Croatian", "Brazilian", "Argentine"];
 const REGIONS = ["North West", "Yorkshire", "North East", "East Midlands", "West Midlands", "East Anglia", "London", "South East", "South Coast", "South West", "Wales", "Scotland", "Ireland", "Western Europe", "West Africa", "North America", "East Asia"];
 const FOCUSES: Record<StaffRole, string[]> = {
+  "Sports Scientist": ["Performance science", "Workload monitoring"],
+  "Midfield Coach": ["Midfield organisation", "Midfield transitions"],
+  "Counter-Attack Coach": ["Counter attacking", "Attacking transitions"],
+  "Reserve Assistant Manager": ["Reserve development", "Tactical preparation"],
+  "U21 Manager": ["Development leadership", "Senior transition"],
+  "U21 Assistant Manager": ["Player development", "Tactical preparation"],
+  "U21 Coach": ["Technical development", "Player development"],
+  "U18 Manager": ["Youth development", "Academy leadership"],
+  "U18 Assistant Manager": ["Youth development", "Tactical preparation"],
+  "U18 Coach": ["Youth development", "Technical development"],
+  "Recruitment Analyst": ["Recruitment analysis", "Player assessment"],
   "Technical Director": ["Football strategy", "Coaching oversight"],
   "Head of Recruitment": ["Recruitment", "Squad planning"],
   "Data Analyst": ["Match analysis", "Recruitment analysis"],
@@ -187,7 +204,10 @@ const SPECIALIST_ORDINALS = SPECIALIST_SLOTS.map((role, index) =>
   SPECIALIST_SLOTS.slice(0, index + 1).filter(item => item === role).length
   + (LEGACY_STAFF_ROLES.includes(role as typeof LEGACY_STAFF_ROLES[number]) ? 1 : 0));
 const SPECIALIST_FREE_COUNT = 12_000;
-export const TOTAL_STAFF_COUNT = WORLD_STAFF_COUNT + STAFF_CLUB_SEEDS.length * SPECIALIST_SLOTS.length + SPECIALIST_FREE_COUNT;
+const DEVELOPMENT_START = SPECIALIST_START + STAFF_CLUB_SEEDS.length * SPECIALIST_SLOTS.length + SPECIALIST_FREE_COUNT;
+const DEVELOPMENT_SLOTS: StaffRole[] = [...DEVELOPMENT_STAFF_ROLES, "Midfield Coach", "Counter-Attack Coach", "U21 Coach", "U18 Coach", "Recruitment Analyst"];
+export const DEVELOPMENT_STAFF_END = DEVELOPMENT_START + STAFF_CLUB_SEEDS.length * DEVELOPMENT_SLOTS.length + 300;
+export const TOTAL_STAFF_COUNT = DEVELOPMENT_STAFF_END;
 
 export function staffPositionLimits(reputation: number): Record<StaffRole, number> {
   const tier = reputation >= 85 ? 4 : reputation >= 72 ? 3 : reputation >= 55 ? 2 : reputation >= 38 ? 1 : 0;
@@ -200,6 +220,11 @@ export function staffPositionLimits(reputation: number): Record<StaffRole, numbe
     "Head Physio": 1, Physio: 1 + tier, "Defending Coach": tier, "Attacking Coach": tier,
     "Pressing Coach": Math.max(0, tier - 1), "Possession Coach": Math.max(0, tier - 1),
     "Academy Director": 1, "Youth Coach": 1 + tier, "Reserve Team Manager": 1, "Youth Team Manager": 1,
+    "Midfield Coach": tier, "Counter-Attack Coach": Math.max(0, tier - 1),
+    "Reserve Assistant Manager": tier >= 1 ? 1 : 0,
+    "U21 Manager": 1, "U21 Assistant Manager": tier >= 1 ? 1 : 0, "U21 Coach": 1 + tier,
+    "U18 Manager": 1, "U18 Assistant Manager": tier >= 1 ? 1 : 0, "U18 Coach": 1 + tier,
+    "Recruitment Analyst": 1 + Math.floor(tier / 2), "Sports Scientist": tier >= 1 ? 1 + Math.floor(tier / 2) : 0,
   };
 }
 
@@ -242,7 +267,8 @@ function getSpecialistDirectory() {
   if (!specialistDirectory) {
     specialistDirectory = STAFF_CLUB_SEEDS.flatMap(club => specialistRoster(club.short, club.reputation));
     const freeStart = SPECIALIST_START + STAFF_CLUB_SEEDS.length * SPECIALIST_SLOTS.length;
-    for (let index = freeStart; index < TOTAL_STAFF_COUNT; index++) specialistDirectory.push(specialistStaff(index));
+    for (let index = freeStart; index < DEVELOPMENT_START; index++) specialistDirectory.push(specialistStaff(index));
+    for (let index = DEVELOPMENT_START; index < TOTAL_STAFF_COUNT; index++) specialistDirectory.push(developmentStaff(index));
   }
   return specialistDirectory;
 }
@@ -250,7 +276,7 @@ function getSpecialistDirectory() {
 export function getWorldStaffById(id: string) {
   const index = Number(id.slice(6));
   const person = Number.isInteger(index) && index >= 0 && index < TOTAL_STAFF_COUNT
-    ? index < SPECIALIST_START ? WORLD_STAFF[index] : specialistStaff(index) : undefined;
+    ? index < SPECIALIST_START ? WORLD_STAFF[index] : index >= DEVELOPMENT_START ? developmentStaff(index) : specialistStaff(index) : undefined;
   return person?.id === id ? person : null;
 }
 
@@ -265,9 +291,34 @@ export function createClubPersonnel(clubId: string, clubName: string, startIndex
     const contractYears = 1 + (index % 3);
     return { ...person, ability, attributes, clubId, clubName, contractYears, contractExpirySeason: 1 + contractYears };
   });
-  return { staff: [...people.slice(0, 8), ...specialistRoster(clubId, reputation)], board: people.slice(8) };
+  return { staff: [...people.slice(0, 8), ...specialistRoster(clubId, reputation), ...developmentRoster(clubId, reputation)], board: people.slice(8) };
 }
 
+function developmentStaff(index: number): StaffMember {
+  const offset = index - DEVELOPMENT_START;
+  const clubIndex = Math.floor(offset / DEVELOPMENT_SLOTS.length);
+  const slot = offset % DEVELOPMENT_SLOTS.length;
+  const club = STAFF_CLUB_SEEDS[clubIndex];
+  const role = club ? DEVELOPMENT_SLOTS[slot] : DEVELOPMENT_STAFF_ROLES[slot % DEVELOPMENT_STAFF_ROLES.length];
+  const ordinal = club ? DEVELOPMENT_SLOTS.slice(0, slot + 1).filter(r => r === role).length : 1;
+  const occupied = club && ordinal <= staffPositionLimits(club.reputation)[role] && (ordinal === 1 || (ratingHash(index, 719) % 100) < 70);
+  const source = WORLD_STAFF[(index * 17 + 31) % WORLD_STAFF_COUNT];
+  const ability = Math.min(source.ability, clubLeadershipCeiling(occupied ? club.reputation : 45, index));
+  return { ...source, id: "staff-" + String(index).padStart(5, "0"), role, ability,
+    focus: FOCUSES[role][index % FOCUSES[role].length],
+    attributes: source.attributes ? { ...source.attributes, coaching: ability, ...(role === "Sports Scientist" ? { fitness: Math.min(99, ability + 7) } : {}) } : undefined,
+    clubId: occupied ? club.short : null, clubName: occupied ? club.name : null };
+}
+function developmentRoster(clubId: string, reputation: number) {
+  const clubIndex = STAFF_CLUB_INDEX.get(clubId);
+  if (clubIndex === undefined) return [];
+  return DEVELOPMENT_SLOTS.flatMap((role, slot) => {
+    const ordinal = DEVELOPMENT_SLOTS.slice(0, slot + 1).filter(r => r === role).length;
+    if (ordinal > staffPositionLimits(reputation)[role]) return [];
+    const person = developmentStaff(DEVELOPMENT_START + clubIndex * DEVELOPMENT_SLOTS.length + slot);
+    return person.clubId === clubId ? [{ ...person, contractYears: 2, contractExpirySeason: 3 }] : [];
+  });
+}
 export function staffStartIndexForClub(clubId: string) {
   return (STAFF_CLUB_INDEX.get(clubId) ?? 0) * LEGACY_STAFF_ROLES.length;
 }

@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { Activity, ArrowRight, CalendarDays, ClipboardList, Dumbbell, Mail, Search, Wallet, Trophy } from "lucide-react";
-import { getClub, getClubProfessionalStandards, getManagerInbox, getMatchPreparation, getNextFixture, getTable, getScoutingBudget, estimateMatchdayGate, type Career } from "@/lib/game";
+import { getClub, getClubProfessionalStandards, getManagerInbox, getMatchPreparation, getNextFixture, getTable, getScoutingBudget, estimateMatchdayGate, getCalendarDate, getTrainingSessionForDate, getSystemFamiliarity, addCalendarDays, type Career } from "@/lib/game";
 import { competitionDisplayName } from "@/lib/competition-names";
 import ManagerPressure from "./manager-pressure";
 import { getTrainingTrend } from "@/lib/analytics-centre";
@@ -34,6 +34,10 @@ export default function ClubOverviewHub({ career, onAdvance, seasonEnd, onOpenMe
       });
   }, [career, opponent]);
   const training = useMemo(() => getTrainingTrend(career).slice(-28), [career]);
+  const trainingToday = getCalendarDate(career);
+  const trainingPlan = getTrainingSessionForDate(career, trainingToday);
+  const trainingTomorrow = getTrainingSessionForDate(career, addCalendarDays(trainingToday, 1));
+  const system = getSystemFamiliarity(career);
   const trainingChange = training.length ? training.reduce((n, r) => n + r.endOverall - r.startOverall, 0) : null;
   const gate = home && away ? estimateMatchdayGate(home, away, fixture?.date) : null;
   const seniors = career.players.filter(p => p.clubId === club.id && !p.retired && (!p.squadLevel || p.squadLevel === "First team"));
@@ -70,7 +74,7 @@ export default function ClubOverviewHub({ career, onAdvance, seasonEnd, onOpenMe
       </section>
       <section className="hub-team"><header><span><Activity size={16}/> Team status</span></header>
         <div><b>{injured} unavailable</b><small>{seniors.length} first-team · {average} condition</small>{link("medical", "Medical")}</div>
-        <div><b><Dumbbell size={13}/> {standards.trainingCulture}</b><small>Coaching {standards.coachingQuality}/100 · {trainingChange == null ? "No recent training samples" : (trainingChange >= 0 ? "+" : "") + trainingChange + " ability points across " + training.length + " recent player sessions"}</small>{link("training", "Training")}</div>
+        <div><b><Dumbbell size={13}/> {trainingPlan.focus}</b><small>Tomorrow: {trainingTomorrow.focus} · System {system.team}% · Coaching {standards.coachingQuality}/100 · {trainingChange == null ? "No recent training samples" : (trainingChange >= 0 ? "+" : "") + trainingChange + " ability points across " + training.length + " recent player sessions"}</small>{link("training", "Training")}</div>
         <div><b><Search size={13}/> {prep?.report ? "Report ready" : prep?.assignment ? "Assignment active" : "Scouting pending"}</b><small>{prep?.report ? "Confidence " + prep.opponentConfidence + "/100" : "Commission next opponent analysis"}</small>{link("scouting", "Scouting")}</div>
       </section>
     </div>

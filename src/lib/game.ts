@@ -40,6 +40,7 @@ import { supporterExpectation, type SupporterAchievement } from "./supporter-exp
 import { generatePersonalityTraits, personalityTransferAdjustment, personalityTrainingFactor, relationshipAffinity, peerMoraleInfluence, type PersonalityTraits } from "./player-personality";
 import { advanceFormerPlayerCareer, createFormerPlayerCareer, employFormerPlayer, formerPlayerPublicRole, formerPlayerStaff, type FormerPlayerCareer } from "./former-player-careers";
 import { tacticalLearningGain } from "./tactical-learning";
+import { systemKey, individualSystemScore, teamSystemScore, learnSystemScore, type TrainingDayPlan, defaultTrainingDay, trainingWeekDates } from "./training-planner";
 import { evaluateTacticalExecution } from "./tactical-execution";
 import { measureMatchShape, type ShapeEvidence } from "./match-shape-evidence";
 import { earnsLiveCleanSheet } from "./clean-sheet";
@@ -96,6 +97,7 @@ import { facilityRevenueFactor, normalizeFacilityPlan, STADIUM_LAND_SIDES, siteP
 import type { StadiumFacilityPlan, StadiumLandSide } from "./stadium-facilities";
 import { playerRatingBase } from "./player-rating";
 import { playerFootballQuality } from "./squad-quality";
+import { generatePositionAttributes, naturalAttributeRole, rebalancePositionAttributes, POSITION_ATTRIBUTE_VERSION } from "./position-attribute-model";
 import { getOnsideReceiverReleaseX, getPassGeometry, isOffsideExemptRestart } from "./match-pass-geometry";
 import { getFoulSanction } from "./match-discipline";
 import { isCornerFromShot } from "./match-shot-restarts";
@@ -172,7 +174,7 @@ export const CLUB_BADGE_EMBLEMS: ClubBadgeEmblem[] = ["star", "oak", "tower", "e
 export type ClubBadge = { shape: ClubBadgeShape; emblem: ClubBadgeEmblem; field?: ClubBadgeField; accent?: string; colors: [string, string]; foundingYear: number };
 export type SponsorContract = { id: string; company: string; slot: SponsorSlot; annual: number; yearsRemaining: number; signedSeason: number };
 export type SponsorOffer = { id: string; company: string; slot: SponsorSlot; annual: number; years: number; signingBonus: number };
-export type ResponsibilityArea = "matchPreparation" | "firstTeamTraining" | "academyDevelopment" | "scouting" | "commercial" | "supporters" | "contractRenewals" | "transfers" | "mediaHandling" | "friendlyMatches" | "trainingCamps";
+export type ResponsibilityArea = "defensiveCoaching" | "attackingCoaching" | "midfieldCoaching" | "possessionCoaching" | "goalkeepingCoaching" | "fitnessCoaching" | "transitionCoaching" | "reserveDevelopment" | "u21Development" | "u18Development" | "matchPreparation" | "firstTeamTraining" | "academyDevelopment" | "scouting" | "commercial" | "supporters" | "contractRenewals" | "transfers" | "mediaHandling" | "friendlyMatches" | "trainingCamps";
 export type ClubResponsibilities = Partial<Record<ResponsibilityArea, string | null>>;
 export type ClubProjectKind = "league" | "academy" | "stadium" | "finances";
 export type ClubProjectStatus = "Active" | "Completed" | "Missed" | "Rejected";
@@ -534,6 +536,7 @@ export type Player = {
   /** Initial established squad membership, used for compact chemistry baselines. */
   initialChemistryClubId?: string;
   trainingFocus: string;
+  individualTrainingPlan?: { focus: string; priority: PlayerAttributeKey | null; intensity: "Steady" | "Focused" | "Intensive" };
   nationality?: string;
   country?: string;
   squadLevel?: SquadLevel;
@@ -558,12 +561,18 @@ export type Player = {
   careerStats?: PlayerStats;
   seasonStats?: PlayerStats;
   attributes?: PlayerAttributes;
+  /** Version of the position-shaped attribute profile. */
+  positionAttributeVersion?: number;
+  /** Stable keeper attribute baseline prevents training gains being counted twice. */
+  keeperAttributeBaseOverall?: number;
   attributeGrowth?: PlayerAttributeMap;
   /** Editor adjustments applied to the generated attribute baseline during future training. */
   attributeAdjustments?: PlayerAttributeMap;
   attributeTrainingProgress?: PlayerAttributeMap;
   /** Percent progress towards the next current-ability point, hidden until scouted. */
   overallProgress?: number;
+  /** Familiarity by formation and playing style, retained when a player moves clubs. */
+  systemFamiliarity?: Record<string, number>;
   /** Annual snapshots are stored only for the managed club and players in its scouting file. */
   seasonAttributeHistory?: PlayerAttributeSeasonSnapshot[];
   personality?: PlayerPersonality;
@@ -674,7 +683,7 @@ export function getPlayerPositionProficiency(player: Player, position: Position)
   if (Number.isFinite(stored)) return Math.max(0, Math.min(100, Math.round(stored!)));
   if (position === player.position) return 100;
   if (position === "GK" || player.position === "GK") return Math.max(5, Math.min(18, 8 + stableSeed(`${player.id}:${position}:keeper`) % 9));
-  const attributes = player.attributes ?? profileAttributes(player.id, player.overall, player.position, player.attributeGrowth);
+  const attributes = player.attributes ?? playerProfileAttributes(player);
   const skill = (key: PlayerAttributeKey) => attributes[key] ?? player.overall;
   let base = 20;
   if (position === "DEF") {
@@ -808,7 +817,7 @@ const POSITION_TRAINING_INTENSITY_MULTIPLIER: Record<PositionTrainingIntensity, 
 
 function getPositionConversionAttributeFit(player: Player, target: Position) {
   if (target === "GK") return 0;
-  const attributes = player.attributes ?? profileAttributes(player.id, player.overall, player.position, player.attributeGrowth);
+  const attributes = player.attributes ?? playerProfileAttributes(player);
   const weights = POSITION_CONVERSION_ATTRIBUTE_WEIGHTS[target];
   return Math.round(Object.entries(weights).reduce((sum, [key, weight]) => sum + (attributes[key as PlayerAttributeKey] ?? player.overall) * (weight ?? 0), 0));
 }
@@ -1480,14 +1489,24 @@ export function fundSupporterInitiative(career: Career, id: SupporterInitiativeI
 const FOOTBALL_STYLES: FootballStyle[] = ["Possession", "High press", "Counter attack"];
 
 export const CLUB_RESPONSIBILITY_DEFINITIONS: { id: ResponsibilityArea; title: string; roles: StaffRole[]; brief: string }[] = [
-  { id: "matchPreparation", title: "Match preparation", roles: ["Assistant Manager", "First-Team Coach", "First-Team Manager"], brief: "Opponent analysis and tactical rehearsal" },
+  { id: "defensiveCoaching", title: "Defensive coaching", roles: ["Defending Coach", "First-Team Coach"], brief: "Defensive positioning and tackling" },
+  { id: "attackingCoaching", title: "Attacking coaching", roles: ["Attacking Coach", "First-Team Coach"], brief: "Finishing and chance creation" },
+  { id: "midfieldCoaching", title: "Midfield coaching", roles: ["Midfield Coach", "First-Team Coach"], brief: "Midfield movement and distribution" },
+  { id: "possessionCoaching", title: "Possession coaching", roles: ["Possession Coach", "First-Team Coach"], brief: "Passing and build-up work" },
+  { id: "goalkeepingCoaching", title: "Goalkeeping coaching", roles: ["Goalkeeping Coach"], brief: "Handling, reactions and distribution" },
+  { id: "fitnessCoaching", title: "Fitness coaching", roles: ["Fitness Coach", "Sports Scientist"], brief: "Conditioning and physical development" },
+  { id: "transitionCoaching", title: "Transition coaching", roles: ["Counter-Attack Coach", "Pressing Coach", "First-Team Coach"], brief: "Regains and counter-attacking movement" },
+  { id: "reserveDevelopment", title: "Reserve development", roles: ["Reserve Team Manager", "Reserve Assistant Manager"], brief: "Reserve squad development oversight" },
+  { id: "u21Development", title: "Under 21 development", roles: ["U21 Manager", "U21 Assistant Manager", "U21 Coach"], brief: "Senior transition coaching" },
+  { id: "u18Development", title: "Under 18 development", roles: ["U18 Manager", "U18 Assistant Manager", "U18 Coach", "Youth Coach", "Youth Team Manager"], brief: "Scholar development coaching" },
+  { id: "matchPreparation", title: "Match preparation", roles: ["Assistant Manager", "First-Team Coach", "First-Team Manager", "Technical Director", "Data Analyst"], brief: "Opponent analysis and tactical rehearsal" },
   { id: "friendlyMatches", title: "Friendly matches", roles: ["Assistant Manager", "First-Team Manager", "Sporting Director"], brief: "Pre-season fixtures, tours and opposition planning" },
-  { id: "firstTeamTraining", title: "First-team training", roles: ["First-Team Coach", "Fitness Coach", "Goalkeeping Coach"], brief: "Player development and weekly training" },
-  { id: "trainingCamps", title: "Training camps", roles: ["Fitness Coach", "First-Team Coach", "Assistant Manager"], brief: "Camp schedules, conditioning blocks and recovery" },
+  { id: "firstTeamTraining", title: "First-team training", roles: ["First-Team Coach", "Fitness Coach", "Goalkeeping Coach", "Defending Coach", "Attacking Coach", "Midfield Coach", "Possession Coach", "Counter-Attack Coach", "Pressing Coach", "Assistant Manager"], brief: "Player development and weekly training" },
+  { id: "trainingCamps", title: "Training camps", roles: ["Fitness Coach", "First-Team Coach", "Assistant Manager", "Sports Scientist"], brief: "Camp schedules, conditioning blocks and recovery" },
   { id: "academyDevelopment", title: "Academy development", roles: ["Academy Director"], brief: "Youth progression and intake potential" },
-  { id: "scouting", title: "Scouting network", roles: ["Head Scout"], brief: "Player reports and recruitment intelligence" },
+  { id: "scouting", title: "Scouting network", roles: ["Head Scout", "Head of Recruitment", "Recruitment Analyst"], brief: "Player reports and recruitment intelligence" },
   { id: "transfers", title: "Transfers & loans", roles: ["Sporting Director", "Head Scout"], brief: "Recruitment shortlist, approaches and loan planning" },
-  { id: "contractRenewals", title: "Contract renewals", roles: ["Sporting Director", "Finance Director"], brief: "Renewal priorities and wage negotiation preparation" },
+  { id: "contractRenewals", title: "Contract renewals", roles: ["Sporting Director", "Finance Director", "Technical Director"], brief: "Renewal priorities and wage negotiation preparation" },
   { id: "mediaHandling", title: "Media handling", roles: ["Chairperson", "Supporter Director"], brief: "Press scheduling and public club messaging" },
   { id: "commercial", title: "Commercial strategy", roles: ["Finance Director", "Sporting Director"], brief: "Sponsor bids and commercial planning" },
   { id: "supporters", title: "Supporter relations", roles: ["Supporter Director"], brief: "Confidence and community response" },
@@ -2705,7 +2724,7 @@ export type InternationalGroupTable = { confederation: string; group: string; st
 export type FinanceLineItem = { category: "Income" | "Expenditure"; label: string; amount: number };
 export type FinanceEntry = { date: string; label: string; amount: number; breakdown?: FinanceLineItem[]; appointmentId?: string; clubId?: string };
 export type NewsItem = { id: string; date: string; publishedAt?: string; headline: string; body: string; type: "match" | "club" | "transfer" | "stadium" | "press" | "award"; urgent?: boolean; editorial?: "rumour"; source?: string; reliability?: number; inboxCategory?: ManagerInboxCategory; inboxRoute?: ManagerInboxRoute; inboxPriority?: ManagerInboxPriority; relatedPlayerIds?: string[]; relatedClubIds?: string[] };
-export type ManagerInboxRoute = "overview" | "newsroom" | "tactics" | "fixtures" | "transfers" | "finance" | "academy" | "commercial" | "people" | "stadium" | "squad" | "manager-career" | "ownership" | "calendar";
+export type ManagerInboxRoute = "overview" | "newsroom" | "tactics" | "fixtures" | "transfers" | "finance" | "academy" | "commercial" | "people" | "stadium" | "squad" | "manager-career" | "ownership" | "calendar" | "training";
 export type ManagerInboxCategory = "Club news" | "Match analysis" | "Press conference" | "Transfer offer" | "Contracts" | "Scouting" | "Commercial" | "Training" | "Player welfare" | "Boardroom" | "Agent";
 export type ManagerInboxPriority = "Urgent" | "Action needed" | "Update";
 export const MANAGER_INBOX_DELEGATION_OPTIONS = [
@@ -2990,6 +3009,8 @@ export type Career = {
   pressPressure?: number;
   winlessRun?: number;
   tacticalFamiliarity?: number;
+  systemFamiliarity?: Record<string, number>;
+  trainingSchedule?: Record<string, import("./training-planner").TrainingDayPlan>;
   pressingIntensity?: number;
   defensiveLine?: number;
   passingTempo?: number;
@@ -3453,34 +3474,27 @@ function emptyPlayerStats(): PlayerStats {
   return { appearances: 0, goals: 0, assists: 0, cleanSheets: 0, minutes: 0 };
 }
 
-function profileAttributes(id: string, overall: number, position: Position, growth: PlayerAttributeMap = {}): PlayerAttributes {
-  const random = randomFrom(stableSeed(id));
-  const rating = (bias: number) => Math.max(5, Math.min(99, Math.round(overall + bias + Math.floor(random() * 19) - 9)));
-  const attacking = position === "FWD" ? 10 : position === "MID" ? 2 : position === "DEF" ? -10 : -22;
-  const defending = position === "DEF" ? 11 : position === "GK" ? 5 : position === "MID" ? 0 : -13;
-  const keeper = position === "GK" ? 30 : -27;
-  const attributes: PlayerAttributes = { pace: rating(position === "FWD" ? 5 : position === "DEF" ? 0 : -2), shooting: rating(attacking), passing: rating(position === "MID" ? 8 : position === "DEF" ? -3 : 0), dribbling: rating(position === "FWD" ? 7 : position === "MID" ? 5 : -4), defending: rating(defending), physical: rating(position === "DEF" ? 5 : position === "MID" ? 1 : -1), vision: rating(position === "MID" ? 9 : position === "FWD" ? 1 : -4), crossing: rating(position === "MID" || position === "DEF" ? 4 : -3), finishing: rating(attacking + 2), tackling: rating(defending + 2), strength: rating(position === "DEF" ? 8 : position === "FWD" ? 3 : 0), stamina: rating(position === "MID" ? 6 : 1), reactions: rating(keeper + (position === "FWD" ? 2 : 0)), handling: rating(keeper + 3), positioning: rating(position === "GK" ? 19 : position === "DEF" ? 7 : position === "FWD" ? 5 : 0), composure: rating(position === "MID" ? 4 : 1) };
-  if (position === "GK") {
-    const keeperRating = (bias: number) => Math.max(5, Math.min(99, Math.round(overall + bias + Math.floor(random() * 15) - 7)));
-    attributes.handling = keeperRating(1); attributes.reactions = keeperRating(2); attributes.positioning = keeperRating(0);
-    attributes.kicking = keeperRating(-2); attributes.jumping = keeperRating(-1); attributes.commandOfArea = keeperRating(-3);
-    attributes.shotStopping = keeperRating(1); attributes.reflexes = keeperRating(2); attributes.communication = keeperRating(-2);
-  } else {
-    // Outfield players can train these skills too. Give them a real baseline
-    // so training gains survive reconstruction of the attribute profile.
-    attributes.kicking = rating(-12); attributes.jumping = rating(-2);
-    attributes.commandOfArea = rating(-24); attributes.shotStopping = rating(-26);
-    attributes.reflexes = rating(-17); attributes.communication = rating(-8);
-  }
-  for (const key of Object.keys(attributes) as PlayerAttributeKey[]) {
-    const keeperSkill = position === "GK" && ["handling", "reactions", "positioning", "kicking", "jumping", "commandOfArea", "shotStopping", "reflexes", "communication"].includes(key);
-    attributes[key] = Math.min(keeperSkill ? 95 : 99, (attributes[key] ?? overall) + Math.max(0, Math.floor(growth[key] ?? 0)));
-  }
-  return attributes;
+function profileAttributes(id: string, overall: number, position: Position, growth: PlayerAttributeMap = {}, role?: DetailedPosition): PlayerAttributes {
+  return generatePositionAttributes(id, overall, position, growth, role);
 }
 
+function playerProfileAttributes(player: Pick<Player, "id" | "overall" | "position" | "attributeGrowth" | "keeperAttributeBaseOverall" | "detailedPositionProficiency" | "editorPositionOrder">) {
+  return profileAttributes(player.id, player.position === "GK" ? player.keeperAttributeBaseOverall ?? player.overall : player.overall, player.position, player.attributeGrowth, naturalAttributeRole(player));
+}
+
+/** A position change preserves learned skills and editor changes. */
+function retainAttributesForPosition(player: Player) {
+  if (!player.attributes) return;
+  const baseline = playerProfileAttributes(player);
+  const adjustments: PlayerAttributeMap = {};
+  for (const key of Object.keys(baseline) as PlayerAttributeKey[]) {
+    const difference = (player.attributes[key] ?? baseline[key]!) - baseline[key]!;
+    if (difference) adjustments[key] = difference;
+  }
+  player.attributeAdjustments = adjustments;
+}
 function developedPlayerAttributes(player: Player): PlayerAttributes {
-  const attributes = profileAttributes(player.id, player.overall, player.position, player.attributeGrowth);
+  const attributes = playerProfileAttributes(player);
   for (const key of Object.keys(player.attributeAdjustments ?? {}) as PlayerAttributeKey[]) {
     const adjustment = player.attributeAdjustments?.[key] ?? 0;
     attributes[key] = Math.max(0, Math.min(99, (attributes[key] ?? player.overall) + adjustment));
@@ -3502,7 +3516,11 @@ function addPlayerProfile(player: Player, season = 1) {
   player.attributeGrowth ??= {};
   player.attributeTrainingProgress ??= {};
   player.overallProgress = Math.max(0, Math.min(99.99, Number.isFinite(player.overallProgress) ? player.overallProgress! : 0));
-  player.attributes ??= profileAttributes(player.id, player.overall, player.position, player.attributeGrowth);
+  if (!player.attributes) {
+    player.attributes = playerProfileAttributes(player);
+    player.positionAttributeVersion = POSITION_ATTRIBUTE_VERSION;
+  }
+  if (player.position === "GK") player.keeperAttributeBaseOverall ??= player.overall;
   if (player.position === "GK") { player.overall = playerFootballQuality(player); player.potential = Math.max(player.overall, player.potential); }
   const currentClub = CLUB_SEED_BY_SHORT.get(player.clubId ?? "") ?? WORLD_CLUB_SEED_BY_SHORT.get(player.clubId ?? "");
   if (!player.clubHistory) {
@@ -3554,6 +3572,7 @@ function nearbyRivals(seed: { short: string; region: string }, seeds: readonly {
 function refreshPlayerProfile(player: Player, season: number) {
   delete player.dateOfBirth;
   delete player.attributes;
+  delete player.keeperAttributeBaseOverall;
   if (player.clubHistory?.length) player.clubHistory = player.clubHistory.map((record) => record.toSeason === null ? { ...record, squadLevel: player.squadLevel ?? squadLevelForAge(player.age) } : record);
   if (player.academyHistory?.length && player.age < 21) {
     const latest = player.academyHistory.at(-1)!;
@@ -3628,7 +3647,6 @@ function createPlayer(id: string, clubId: string, position: Position, base: numb
   // Keep the career's seeded random stream stable after moving nationality
   // selection to a player-specific seed for country-matched naming.
   random();
-  addPlayerProfile(player);
   if (position !== "GK") {
     const choices: Record<Exclude<Position, "GK">, DetailedPosition[]> = {
       DEF: ["DC", "DC", "DL", "DR", "WCB"],
@@ -3640,20 +3658,8 @@ function createPlayer(id: string, clubId: string, position: Position, base: numb
     const fit: Partial<Record<DetailedPosition, number>> = {};
     for (const role of [...new Set(roles)]) fit[role] = role === preferred ? 100 : 58 + stableSeed(id + ":role:" + role) % 24;
     player.detailedPositionProficiency = fit;
-    const roleSkills: Partial<Record<DetailedPosition, PlayerAttributeKey[]>> = {
-      DL: ["pace", "crossing", "stamina"], DR: ["pace", "crossing", "stamina"],
-      DC: ["defending", "tackling", "strength"], WCB: ["defending", "passing", "pace"],
-      CDM: ["tackling", "positioning", "passing"], CM: ["passing", "stamina", "vision"],
-      CAM: ["vision", "dribbling", "passing"], CAP: ["vision", "passing", "composure"],
-      LW: ["pace", "dribbling", "crossing"], RW: ["pace", "dribbling", "crossing"],
-      LF: ["finishing", "dribbling", "pace"], RF: ["finishing", "dribbling", "pace"],
-      ST: ["finishing", "shooting", "positioning"], DST: ["passing", "strength", "vision"],
-      Po: ["finishing", "positioning", "reactions"], F9: ["passing", "vision", "dribbling"],
-    };
-    if (player.attributes) for (const key of roleSkills[preferred] ?? []) {
-      player.attributes[key] = Math.min(99, (player.attributes[key] ?? player.overall) + 3);
-    }
   }
+  addPlayerProfile(player);
   return player;
 }
 
@@ -6621,13 +6627,13 @@ export function normalizeCareer(career: Career): Career {
     const personnel = createClubPersonnel(club.id, club.name, staffStart, club.reputation);
     club.staff ??= personnel.staff;
     club.board ??= personnel.board;
-    if (!club.staffStructureVersion) {
+    if ((club.staffStructureVersion ?? 0) < 2) {
       const existingIds = new Set([...club.staff, ...club.board].map(person => person.id));
       for (const person of personnel.staff) {
         if (!existingIds.has(person.id) && !Object.prototype.hasOwnProperty.call(next.staffChanges, person.id)
           && Number(person.id.slice(6)) >= 75_000) club.staff.push(person);
       }
-      club.staffStructureVersion = 1;
+      club.staffStructureVersion = 2;
     }
     for (const person of [...club.staff, ...club.board]) {
       person.clubId = club.id;
@@ -6837,6 +6843,37 @@ export function normalizeCareer(career: Career): Career {
     if (player.dateOfBirth == null || player.birthPlace == null || player.careerStats == null || player.seasonStats == null
       || player.attributes == null || player.attributeGrowth == null || player.attributeTrainingProgress == null
       || player.clubHistory == null || player.academyHistory == null) addPlayerProfile(player, next.season);
+    if ((player.positionAttributeVersion ?? 0) < 1 && player.attributes) {
+      // Retain earned development and explicit editor changes in the repaired profile.
+      const repaired = rebalancePositionAttributes(player.attributes, player.overall, player.position);
+      const baseline = playerProfileAttributes(player);
+      const adjustments: PlayerAttributeMap = {};
+      for (const key of Object.keys(baseline) as PlayerAttributeKey[]) {
+        const explicit = player.attributeAdjustments?.[key];
+        if (explicit !== undefined) { repaired[key] = player.attributes[key] ?? repaired[key]!; adjustments[key] = repaired[key]! - (baseline[key] ?? player.overall); }
+        else if (repaired[key] !== baseline[key]) adjustments[key] = repaired[key]! - baseline[key]!;
+      }
+      player.attributes = repaired;
+      player.attributeAdjustments = adjustments;
+      player.positionAttributeVersion = POSITION_ATTRIBUTE_VERSION;
+    }
+    if (player.positionAttributeVersion === 1 && player.attributes) {
+      // Shift generated skills to the specialist baseline while keeping explicit edits.
+      const baseOverall = player.position === "GK" ? player.keeperAttributeBaseOverall ?? player.overall : player.overall;
+      const previous = profileAttributes(player.id, baseOverall, player.position, player.attributeGrowth);
+      const nextBaseline = playerProfileAttributes(player);
+      const adjustments: PlayerAttributeMap = {};
+      for (const key of Object.keys(nextBaseline) as PlayerAttributeKey[]) {
+        const current = player.attributes[key] ?? previous[key] ?? baseOverall;
+        const edited = player.attributeAdjustments?.[key] !== undefined;
+        const value = edited ? current : Math.max(1, Math.min(99, current + (nextBaseline[key] ?? 0) - (previous[key] ?? 0)));
+        player.attributes[key] = value;
+        if (value !== nextBaseline[key]) adjustments[key] = value - (nextBaseline[key] ?? baseOverall);
+      }
+      player.attributeAdjustments = adjustments;
+      player.positionAttributeVersion = POSITION_ATTRIBUTE_VERSION;
+    }
+    if (player.position === "GK") player.keeperAttributeBaseOverall ??= player.overall;
     const valuationClub = valuationClubs.get(player.clubId ?? "");
     player.value = player.age < 16 ? 0 : calculatePlayerMarketValue(player.overall, player.potential, player.age, valuationClub?.country ?? player.country, valuationClub?.reputation, playerPublicRecognition(player));
   }
@@ -7441,6 +7478,18 @@ function addDailyManagerMessages(career: Career, fromDate: string, toDate: strin
         category = "Training";
         route = "squad" as ManagerInboxRoute;
       }
+    }
+    if (!career.ownershipCareer && !career.unemployed) {
+      const plan = getTrainingSessionForDate(career, date);
+      const previous = addCalendarDays(date, -1), upcoming = addCalendarDays(date, 1);
+      const evidence = (career.analyticsTrainingHistory ?? []).filter(item => item.clubId === club.id && item.date === previous);
+      const change = evidence.reduce((sum, item) => sum + item.endOverall - item.startOverall, 0);
+      const report: NewsItem = { id: "training-office-" + career.id + "-" + date, date: dateLabel(date), headline: "Coaching report · " + plan.focus,
+        body: "Today: " + plan.focus + " / " + plan.afternoon + " (" + plan.load + " load). Yesterday: " + getTrainingSessionForDate(career, previous).focus + ". " +
+          (evidence.length ? evidence.length + " player sessions recorded, " + (change >= 0 ? "+" : "") + change + " overall points." : "No individual development changes recorded yesterday.") +
+          " Tomorrow: " + getTrainingSessionForDate(career, upcoming).focus + ". Team system understanding: " + getSystemFamiliarity(career).team + "%.",
+        type: "club", source: "First-team coaching staff", inboxCategory: "Training", inboxRoute: "training", inboxPriority: "Update", relatedClubIds: [club.id] };
+      career.managerDailyBriefings = [...(career.managerDailyBriefings ?? []), report].slice(-180);
     }
     const briefing: NewsItem = { id, date: dateLabel(date), headline, body, type: category === "Press conference" ? "press" : "club", source: category === "Press conference" ? "Club press office" : "The Club · Internal", inboxCategory: category, inboxRoute: route, inboxPriority: "Update", relatedPlayerIds, relatedClubIds: opponent ? [opponent.id] : [club.id] };
     career.managerDailyBriefings = [...(career.managerDailyBriefings ?? []), briefing].slice(-180);
@@ -10135,7 +10184,7 @@ export function getClubProfessionalStandards(career: Career, clubId = career.clu
     "Goalkeeping Coach": 0.35,
     "Academy Director": 0.65,
     "Defending Coach": 0.75, "Attacking Coach": 0.75, "Pressing Coach": 0.7,
-    "Possession Coach": 0.7, "Youth Coach": 0.4,
+    "Possession Coach": 0.7, "Midfield Coach": 0.7, "Counter-Attack Coach": 0.7, "Sports Scientist": 0.45, "Youth Coach": 0.4,
   };
   const coaches = (club.staff ?? []).filter((member) => coachingRoles[member.role]);
   const coachWeight = coaches.reduce((total, member) => total + (coachingRoles[member.role] ?? 0), 0);
@@ -12377,8 +12426,8 @@ export function getManagerInbox(career: Career): ManagerInboxMessage[] {
     // Daily operations notes remain in the newsroom archive, but the manager's
     // working inbox only carries the latest week of routine updates. Decisions,
     // urgent notices and higher-priority daily items are never aged out here.
-    if (news.id.startsWith(dailyOfficePrefix) && !news.urgent && (news.inboxPriority ?? "Update") === "Update") {
-      const briefingDate = news.id.slice(dailyOfficePrefix.length);
+    if ((news.id.startsWith(dailyOfficePrefix) || news.id.startsWith("training-office-" + career.id + "-")) && !news.urgent && (news.inboxPriority ?? "Update") === "Update") {
+      const briefingDate = news.id.startsWith(dailyOfficePrefix) ? news.id.slice(dailyOfficePrefix.length) : news.id.slice(("training-office-" + career.id + "-").length);
       if (!showRoutineBriefing(briefingDate, career.inboxCadence ?? "Daily", news.inboxPriority ?? "Update", news.urgent)) continue;
       const briefingTime = new Date(`${briefingDate}T12:00:00.000Z`).getTime();
       const ageInDays = (todayTime - briefingTime) / 86_400_000;
@@ -12952,12 +13001,13 @@ export function getTeamTacticalExecution(career: Career, clubId = career.clubId,
   const playersById = new Map(players.map(player => [player.id, player]));
   return evaluateTacticalExecution(players.map(player => {
     const role = getPlayerRoleAssessment(player);
+    const systemUnderstanding = managed ? individualSystemScore(player.systemFamiliarity, systemKey(career.formation, career.style), role.familiarity) : role.familiarity;
     const instruction = managed ? getPlayerInstructionAssessment(career, player.id, playersById) : null;
-    return { id: player.id, skillFit: role.skillFit, positionFit: role.positionFit, roleFamiliarity: role.familiarity,
+    return { id: player.id, skillFit: role.skillFit, positionFit: role.positionFit, roleFamiliarity: (role.familiarity + systemUnderstanding) / 2,
       instructionFit: instruction?.fit ?? 55, instructionActive: Boolean(instruction && instruction.instruction !== "Balanced"),
       tacticalTraining: player.trainingFocus === "Tactical", condition: player.condition ?? 100,
       teamwork: player.personalityTraits?.teamwork ?? 62, pressureHandling: player.personalityTraits?.pressureHandling ?? 62 };
-  }), managed ? career.tacticalFamiliarity ?? 55 : club.tacticalFamiliarity ?? 55,
+  }), managed ? getSystemFamiliarity(career, players.map(p => p.id)).team : club.tacticalFamiliarity ?? 55,
   tactics?.pressingIntensity ?? 55, tactics?.passingTempo ?? 50);
 }
 
@@ -17187,6 +17237,7 @@ export function runAIPositionDevelopmentWeek(career: Career, clubId: string, ros
     active.positionProficiency[previousPosition] = Math.max(100, active.positionProficiency[previousPosition] ?? 100);
     active.preferredPositions = [target, previousPosition, ...(active.preferredPositions ?? []).filter((position) => position !== target && position !== previousPosition)].slice(0, 3);
     active.position = target;
+    retainAttributesForPosition(active);
     if (!POSITION_ROLE_OPTIONS[target].includes(active.role as TacticalRole)) active.role = POSITION_ROLE_OPTIONS[target][0];
     active.roleFamiliarity = 35;
     const managedLeagueId = getClub(career).leagueId;
@@ -17223,6 +17274,7 @@ function advanceOverallProgress(player: Player, weeklyChance: number) {
   const earned = Math.floor(progress / 100);
   const increase = Math.min(player.potential - player.overall, earned);
   player.overall += increase;
+  if (player.position === "GK") player.keeperAttributeBaseOverall = (player.keeperAttributeBaseOverall ?? (player.overall - increase)) + increase;
   player.overallProgress = player.overall >= player.potential ? 0 : Math.min(99.99, progress - increase * 100);
   return increase > 0;
 }
@@ -17296,7 +17348,7 @@ export function runAIPlayerTrainingWeek(career: Career, clubId: string, roster =
         * ageTrainingFactor * facilityFactor * coachingFactor * standards.trainingMultiplier * professionalismFactor * pathwayGrowth;
       for (const key of targets) {
         if ((baseline[key] ?? player.overall) >= 99) continue;
-        const progress = (player.attributeTrainingProgress[key] ?? 0) + progressPerSession;
+        const progress = (player.attributeTrainingProgress[key] ?? 0) + progressPerSession * individualTrainingWeight(player, key);
         const earned = Math.floor(progress);
         if (earned > 0) {
           const increase = Math.min(earned, 99 - (baseline[key] ?? player.overall));
@@ -17338,16 +17390,29 @@ export function runManagedTrainingWeek(next: Career, trainingDate = getCalendarD
     && (player.squadLevel === "First team" || next.lineup.includes(player.id)) && canParticipateInTraining(player, trainingDate));
   const tacticalAttendees = tacticalSquad.filter(player => player.trainingFocus === "Tactical");
   const coaching = getClubProfessionalStandards(next, userClub.id).coachingQuality;
-  const gain = tacticalLearningGain(next.tacticalFamiliarity ?? 55, tacticalAttendees.length, tacticalSquad.length, coaching, userClub.trainingCulture === "Recovery-first");
+  const plannedWeek = trainingWeekDates(trainingDate).map(date => getTrainingSessionForDate(next, date));
+  const tacticalSessions = plannedWeek.reduce((n, day) => n + Number(day.focus === "Tactical shape") + Number(day.afternoon === "Tactical shape"), 0);
+  const attendance = Math.max(tacticalAttendees.length, tacticalSquad.length * Math.min(1, tacticalSessions / 5));
+  const gain = tacticalLearningGain(next.tacticalFamiliarity ?? 55, attendance, tacticalSquad.length, coaching, userClub.trainingCulture === "Recovery-first");
   next.tacticalFamiliarity = Math.min(100, (next.tacticalFamiliarity ?? 55) + gain);
   for (const player of tacticalAttendees) {
     const instruction = next.individualInstructions?.[player.id];
     if (instruction && instruction.instruction !== "Balanced") instruction.familiarity = Math.min(100, instruction.familiarity + tacticalLearningGain(instruction.familiarity, 1, 1, coaching, userClub.trainingCulture === "Recovery-first"));
   }
+  const system = systemKey(next.formation, next.style);
+  next.systemFamiliarity ??= {};
+  const weekSessions = plannedWeek;
+  const coachingAreas: ResponsibilityArea[] = ["defensiveCoaching", "attackingCoaching", "midfieldCoaching", "possessionCoaching", "goalkeepingCoaching", "fitnessCoaching", "transitionCoaching", "reserveDevelopment", "u21Development", "u18Development"];
+  const coachingAbilities = new Map(coachingAreas.map(area => [area, responsibilityAbility(next, area)]));
   const analyticsTraining: import("./analytics-centre").TrainingEvidence[] = [];
   for (const player of next.players.filter((item) => item.clubId === next.clubId)) {
     if (!canParticipateInTraining(player, trainingDate)) continue;
     const analyticsBefore = { overall: player.overall, attributes: { ...player.attributes } };
+    if (player.squadLevel === "First team" || next.lineup.includes(player.id)) {
+      player.systemFamiliarity ??= {};
+      const current = individualSystemScore(player.systemFamiliarity, system, player.roleFamiliarity ?? 55);
+      player.systemFamiliarity[system] = learnSystemScore(current, 0.5 + weekSessions.filter(day => day.focus === "Tactical shape" || day.afternoon === "Tactical shape").length * 0.85, coaching);
+    }
     const retrainingPosition = positionTrainingTarget(player.trainingFocus);
     if (retrainingPosition && retrainingPosition !== player.position && player.age >= 14 && player.age < 36 && (player.injuryWeeksRemaining ?? 0) <= 0) {
       const trainingIntensity = player.positionTrainingIntensity ?? "Focused";
@@ -17372,7 +17437,15 @@ export function runManagedTrainingWeek(next: Career, trainingDate = getCalendarD
     const trainingGroundBonus = Math.min(0.03, (userClub.stadium.trainingCentreLevel ?? 0) * 0.003 + (userClub.stadium.trainingPitchesLevel ?? 0) * 0.002 + userClub.trainingLevel * 0.002);
     const playerProfessionalism = player.professionalism ?? professionalismForPlayer(player.id, player.personality);
     const professionalismFactor = (0.9 + playerProfessionalism / 500) * personalityTrainingFactor(player.id, player.personality ?? personalityForPlayer(player.id), player.personalityTraits);
-    const trainingBoost = player.trainingFocus === "Rest" || retrainingPosition ? 0 : Math.max(0, (technicalPlan ? 0.035 : 0.012) + youthCoaching + trainingGroundBonus + responsibilityEffects.trainingBonus) * userClubStandards.trainingMultiplier * professionalismFactor;
+    const plannedFocus = weekSessions.flatMap(day => [day.focus, day.afternoon]);
+    const focusMap: Record<string, string> = { Technical: "Possession", Tactical: "Tactical shape", Physical: "Conditioning", Finishing: "Finishing", Goalkeeping: "Goalkeeping", Rest: "Recovery" };
+    const focusedSessions = plannedFocus.filter(f => f === focusMap[player.trainingFocus]).length;
+    const loadFactor = weekSessions.reduce((sum, day) => sum + (day.load === "Intense" ? 1.12 : day.load === "Light" ? .90 : 1), 0) / 7;
+    const specialistArea: ResponsibilityArea = player.position === "GK" ? "goalkeepingCoaching" : player.trainingFocus === "Physical" ? "fitnessCoaching" : player.trainingFocus === "Finishing" ? "attackingCoaching" : player.trainingFocus === "Technical" ? "possessionCoaching" : player.position === "DEF" ? "defensiveCoaching" : player.position === "MID" ? "midfieldCoaching" : "transitionCoaching";
+    const levelArea: ResponsibilityArea | null = player.squadLevel === "Reserves" ? (player.age <= 21 ? "u21Development" : "reserveDevelopment") : player.squadLevel === "U18" ? "u18Development" : null;
+    const specialistFactor = 1 + ((coachingAbilities.get(specialistArea) ?? 50) - 50) * .002 + (levelArea ? ((coachingAbilities.get(levelArea) ?? 50) - 50) * .001 : 0);
+    const scheduleFactor = loadFactor * (1 + Math.min(.12, focusedSessions * .02)) * specialistFactor * individualTrainingWeight(player);
+    const trainingBoost = player.trainingFocus === "Rest" || retrainingPosition ? 0 : Math.max(0, (technicalPlan ? 0.035 : 0.012) + youthCoaching + trainingGroundBonus + responsibilityEffects.trainingBonus) * userClubStandards.trainingMultiplier * professionalismFactor * scheduleFactor;
     const trainingTargets = TRAINING_ATTRIBUTE_TARGETS[player.trainingFocus] ?? [];
     const ageTrainingFactor = player.age < 13 ? 0.65 : player.age < 18 ? 1.15 : player.age < 24 ? 1 : player.age < 29 ? 0.62 : 0;
     const facilityFactor = 1 + Math.min(0.4, (userClub.stadium.trainingCentreLevel ?? 0) * 0.025 + (userClub.stadium.trainingPitchesLevel ?? 0) * 0.02 + userClub.trainingLevel * 0.015);
@@ -17384,10 +17457,10 @@ export function runManagedTrainingWeek(next: Career, trainingDate = getCalendarD
       player.attributeTrainingProgress ??= {};
       const baseline = developedPlayerAttributes(player);
       const localGrowth = player.age <= 15 ? userLocalPathways.earlyGrowthMultiplier : 1;
-      const progressPerSession = (ATTRIBUTE_TRAINING_RATE[player.trainingFocus] ?? 0.012) * ageTrainingFactor * facilityFactor * coachingFactor * userClubStandards.trainingMultiplier * professionalismFactor * localGrowth;
+      const progressPerSession = (ATTRIBUTE_TRAINING_RATE[player.trainingFocus] ?? 0.012) * ageTrainingFactor * facilityFactor * coachingFactor * userClubStandards.trainingMultiplier * professionalismFactor * localGrowth * scheduleFactor;
       for (const key of trainingTargets) {
         if ((baseline[key] ?? player.overall) >= 99) continue;
-        const progress = (player.attributeTrainingProgress[key] ?? 0) + progressPerSession;
+        const progress = (player.attributeTrainingProgress[key] ?? 0) + progressPerSession * individualTrainingWeight(player, key);
         const earned = Math.floor(progress);
         if (earned > 0) {
           const increase = Math.min(earned, 99 - (baseline[key] ?? player.overall));
@@ -17411,6 +17484,7 @@ export function runManagedTrainingWeek(next: Career, trainingDate = getCalendarD
         .filter(([, change]) => change !== 0)),
     });
   }
+  next.systemFamiliarity[system] = next.tacticalFamiliarity ?? 55;
   next.analyticsTrainingHistory = [...(next.analyticsTrainingHistory ?? []), ...analyticsTraining].slice(-3000);
   recordClubPairTraining(next, userClub.id, next.players, trainingDate);
   evolveManagedDressingRoom(next, trainingDate);
@@ -17983,9 +18057,15 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
   if (userFixture && !next.ownershipCareer) {
     const familiarity = next.tacticalFamiliarity ?? 55;
     const coaching = getClubProfessionalStandards(next, next.clubId, playersByClub).coachingQuality;
+    const key = systemKey(next.formation, next.style);
+    for (const player of userStartingXI) {
+      player.systemFamiliarity ??= {};
+      player.systemFamiliarity[key] = learnSystemScore(individualSystemScore(player.systemFamiliarity, key, player.roleFamiliarity ?? 55), 1.8, coaching);
+    }
     const matchLearning = tacticalLearningGain(familiarity, userStartingXI.length, 11, coaching, false);
     next.tacticalFamiliarity = Math.min(100, familiarity + matchLearning);
     const activeSystem = next.tacticalSystems?.find((system) => system.id === next.activeTacticalSystemId);
+    (next.systemFamiliarity ??= {})[key] = next.tacticalFamiliarity;
     if (activeSystem) activeSystem.tacticalFamiliarity = next.tacticalFamiliarity;
   }
   if (userFixture && userFixture.competition === "friendly") {
@@ -18100,11 +18180,12 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
     if (!clubId) continue;
     const standards = standardsByPlayedClub.get(clubId)!;
     const professionalRecovery = Math.round(((player.professionalism ?? professionalismForPlayer(player.id, player.personality)) - 60) / 25);
+    const individualLoad = player.individualTrainingPlan?.focus === player.trainingFocus ? player.individualTrainingPlan.intensity === "Intensive" ? -2 : player.individualTrainingPlan.intensity === "Steady" ? 1 : 0 : 0;
     const conversionLoad = positionTrainingTarget(player.trainingFocus)
       ? player.positionTrainingIntensity === "Intensive" ? -3 : player.positionTrainingIntensity === "Steady" ? 2 : 0
       : 0;
     const medicalRecovery = Math.min(3, medicalLevels.get(clubId) ?? 0);
-    const recovery = medicalRecovery + Math.max(5, (player.injuryWeeksRemaining ?? 0) > 0 ? 10 : player.trainingFocus === "Rest" ? 24 : 16) + standards.recoveryAdjustment + professionalRecovery + conversionLoad;
+    const recovery = medicalRecovery + Math.max(5, (player.injuryWeeksRemaining ?? 0) > 0 ? 10 : player.trainingFocus === "Rest" ? 24 : 16) + standards.recoveryAdjustment + professionalRecovery + conversionLoad + individualLoad;
     player.condition = Math.min(100, (player.condition ?? 100) + recovery);
   }
   for (const player of suspensionsAtRoundStart) {
@@ -19394,7 +19475,7 @@ export function beginNextSeason(career: Career): Career {
     const trackAttributeHistory = trackedAttributePlayerIds.has(player.id);
     const seasonStartOverall = player.overall;
     const seasonStartAttributes = trackAttributeHistory
-      ? { ...(player.attributes ?? profileAttributes(player.id, player.overall, player.position, player.attributeGrowth)) }
+      ? { ...(player.attributes ?? playerProfileAttributes(player)) }
       : null;
     player.age += 1;
     player.leadership = leadershipForPlayer(player.id, player.age, player.personality);
@@ -19457,8 +19538,13 @@ export function beginNextSeason(career: Career): Career {
     const localPathwayGrowth = player.age <= 15 ? (localPathwayEffectsByDevelopmentClub.get(developmentClub?.id ?? "")?.earlyGrowthMultiplier ?? 1) : 1;
     const annualDevelopmentChance = Math.max(0, Math.min(0.94, (ageGrowth + (coachAbility - 50) * 0.002 + ((developmentClub?.trainingLevel ?? 1) - 1) * 0.025 + focusGrowth) * (annualCulture?.trainingMultiplier ?? 1) * annualProfessionalism * localPathwayGrowth));
     const adjustedDevelopmentChance = Math.min(.98, annualDevelopmentChance * youthGrowthResponse(player.id, player.age, developmentAppearances, player.injuryWeeksRemaining ?? 0, player.professionalism ?? professionalismForPlayer(player.id, player.personality)));
-    if (player.age <= 28 && player.overall < player.potential && developmentRandom() < adjustedDevelopmentChance) player.overall += 1;
-    if (player.age >= 29) player.overall = Math.max(35, player.overall - (player.age >= 35 ? 2 : 1));
+    if (player.position === "GK") player.keeperAttributeBaseOverall ??= player.overall;
+    if (player.age <= 28 && player.overall < player.potential && developmentRandom() < adjustedDevelopmentChance) { player.overall += 1; if (player.position === "GK") player.keeperAttributeBaseOverall! += 1; }
+    if (player.age >= 29) {
+      const previous = player.overall;
+      player.overall = Math.max(35, player.overall - (player.age >= 35 ? 2 : 1));
+      if (player.position === "GK") player.keeperAttributeBaseOverall! += player.overall - previous;
+    }
     const retirementRisk = retirementChance(player.age, player.careerInjuryWeeks ?? 0);
     if (retirementRisk > 0 && retirementRandom() < retirementRisk) {
       const lastClubId = player.clubId ?? player.clubHistory?.filter((record) => record.clubId).at(-1)?.clubId ?? null;
@@ -19508,6 +19594,7 @@ export function beginNextSeason(career: Career): Career {
       }
     }
     player.attributes = developedPlayerAttributes(player);
+    if (player.position === "GK") player.overall = playerFootballQuality(player);
     if (player.clubId && !isManagedClub(next, player.clubId) && player.squadLevel === "Reserves" && !player.retired) {
       const developmentClub = developmentClubsById.get(player.clubId);
       const seniorCount = seniorCountsForDevelopment.get(player.clubId) ?? 0;
@@ -19996,7 +20083,7 @@ export function setPlayerSelection(career: Career, playerId: string) {
 }
 
 export function setEditedPlayerAttributes(player: Player, patch: Partial<PlayerAttributes>) {
-  const baseline = profileAttributes(player.id, player.overall, player.position, player.attributeGrowth);
+  const baseline = playerProfileAttributes(player);
   const attributes = { ...(player.attributes ?? developedPlayerAttributes(player)), ...patch };
   const adjustments = { ...player.attributeAdjustments };
   for (const key of Object.keys(patch) as PlayerAttributeKey[]) {
@@ -21100,6 +21187,7 @@ export function getClubResponsibilities(career: Career) {
     const assigned = responsibilityMember(club, definition.id);
     const ability = responsibilityAbility(career, definition.id);
     const effect = definition.id === "matchPreparation" ? `Assistant insight ${ability}/100`
+      : ["defensiveCoaching", "attackingCoaching", "midfieldCoaching", "possessionCoaching", "goalkeepingCoaching", "fitnessCoaching", "transitionCoaching", "reserveDevelopment", "u21Development", "u18Development"].includes(definition.id) ? "Coaching contribution · " + ability + "/100"
       : definition.id === "firstTeamTraining" ? `${getResponsibilityTrainingBonus(ability) >= 0 ? "+" : ""}${(getResponsibilityTrainingBonus(ability) * 100).toFixed(1)}% weekly development chance`
         : definition.id === "academyDevelopment" ? `+${Math.max(0, Math.round((ability - 50) * 0.08))} intake potential`
           : definition.id === "scouting" ? `${Math.round(Math.max(0, Math.min(0.2, (ability - 50) * 0.003)) * 100)}% report discount`
@@ -21635,6 +21723,11 @@ export function negotiateStaffAppointment(career: Career, staffId: string, weekl
   if (former) next.formerPlayerCareers = next.formerPlayerCareers?.map(record => record.playerId === former.playerId
     ? employFormerPlayer(record, next.season, target.id) : record);
   target.balance -= compensation + signing + settlement;
+  if (outgoing) {
+    for (const definition of CLUB_RESPONSIBILITY_DEFINITIONS) {
+      if (target.responsibilities?.[definition.id] === outgoing.id && definition.roles.includes(candidate.role)) target.responsibilities[definition.id] = candidate.id;
+    }
+  }
   ensureClubResponsibilities(target);
   next.finance.unshift({ date: getCalendarDate(next), label: `Staff appointment · ${candidate.name}`, amount: -(compensation + signing + settlement) });
   next.news.unshift({ id: `staff-contract-${staffId}-${next.season}-${next.round}`, date: dateLabel(getCalendarDate(next)), headline: `${target.name} appoint ${candidate.name}`, body: `The ${candidate.role.toLowerCase()} signs a ${years}-year agreement.`, type: "club" });
@@ -22862,7 +22955,7 @@ export function setYouthTraining(career: Career, playerId: string, focus: string
   const currentPlayer = career.players[playerIndex];
   if (!currentPlayer || !getPlayerTrainingOptions(currentPlayer).includes(focus)) return career;
   const players = career.players.slice();
-  players[playerIndex] = { ...currentPlayer, trainingFocus: focus, ...(positionTrainingTarget(focus) ? { positionTrainingIntensity: currentPlayer.positionTrainingIntensity ?? "Focused" } : {}) };
+  players[playerIndex] = { ...currentPlayer, trainingFocus: focus, individualTrainingPlan: undefined, ...(positionTrainingTarget(focus) ? { positionTrainingIntensity: currentPlayer.positionTrainingIntensity ?? "Focused" } : {}) };
   return { ...career, players };
 }
 
@@ -22872,8 +22965,29 @@ export function setPlayerTraining(career: Career, playerId: string, focus: strin
   if (!currentPlayer || !getPlayerTrainingOptions(currentPlayer).includes(focus)) return career;
   if (currentPlayer.trainingFocus === focus) return career;
   const players = career.players.slice();
-  players[playerIndex] = { ...currentPlayer, trainingFocus: focus, ...(positionTrainingTarget(focus) ? { positionTrainingIntensity: currentPlayer.positionTrainingIntensity ?? "Focused" } : {}) };
+  players[playerIndex] = { ...currentPlayer, trainingFocus: focus, individualTrainingPlan: undefined, ...(positionTrainingTarget(focus) ? { positionTrainingIntensity: currentPlayer.positionTrainingIntensity ?? "Focused" } : {}) };
   return { ...career, players };
+}
+
+export function getTrainingFocusAttributes(focus: string): PlayerAttributeKey[] {
+  return [...(TRAINING_ATTRIBUTE_TARGETS[focus] ?? [])];
+}
+export function setIndividualTrainingPlan(career: Career, playerId: string, priority: PlayerAttributeKey | null, intensity: "Steady" | "Focused" | "Intensive") {
+  const index = career.players.findIndex(p => p.id === playerId && p.clubId === career.clubId);
+  const player = career.players[index];
+  if (!player || !["Steady", "Focused", "Intensive"].includes(intensity) || (priority !== null && !getTrainingFocusAttributes(player.trainingFocus).includes(priority))) return career;
+  if (player.trainingFocus === "Rest" || positionTrainingTarget(player.trainingFocus)) return career;
+  const players = career.players.slice();
+  players[index] = { ...player, individualTrainingPlan: { focus: player.trainingFocus, priority, intensity } };
+  return { ...career, players };
+}
+
+function individualTrainingWeight(player: Player, key?: PlayerAttributeKey) {
+  const plan = player.individualTrainingPlan;
+  if (!plan || plan.focus !== player.trainingFocus) return 1;
+  const load = plan.intensity === "Intensive" ? 1.12 : plan.intensity === "Steady" ? .9 : 1;
+  if (!key || !plan.priority) return load;
+  return load * (plan.priority === key ? 1.5 : .9);
 }
 
 export function setPlayerPositionTrainingIntensity(career: Career, playerId: string, intensity: PositionTrainingIntensity) {
@@ -22898,6 +23012,7 @@ export function setPlayerPrimaryPosition(career: Career, playerId: string, targe
   };
   const preferredPositions = [target, current.position, ...(current.preferredPositions ?? []).filter((position) => position !== target && position !== current.position)].slice(0, 4);
   const converted = { ...current, position: target, positionProficiency, preferredPositions, editorPositionOrder: undefined, detailedPositionProficiency: convertedDetailedPositions(current, target), trainingFocus: current.trainingFocus === `Position: ${target}` ? "Balanced" : current.trainingFocus };
+  retainAttributesForPosition(converted);
   const options = getPlayerRoleOptions(converted);
   const nextPlayer: Player = {
     ...converted,
@@ -23950,7 +24065,7 @@ export function getPlayerRoleAssessment(player: Player) {
     ? player.role as TacticalRole
     : POSITION_ROLE_OPTIONS[player.position][0];
   const weights = ROLE_ATTRIBUTE_WEIGHTS[role];
-  const attributes = player.attributes ?? profileAttributes(player.id, player.overall, player.position, player.attributeGrowth);
+  const attributes = player.attributes ?? playerProfileAttributes(player);
   const totalWeight = Object.values(weights).reduce((sum, weight) => sum + (weight ?? 0), 0);
   const skillFit = totalWeight
     ? Object.entries(weights).reduce((sum, [key, weight]) => sum + (attributes[key as PlayerAttributeKey] ?? player.overall) * (weight ?? 0), 0) / totalWeight
@@ -23981,7 +24096,7 @@ export function getPlayerInstructionAssessment(career: Career, playerId: string,
   const instruction = player ? getPlayerIndividualInstruction(career, player.id) : "Balanced";
   const familiarity = Math.max(0, Math.min(100, career.individualInstructions?.[playerId]?.familiarity ?? 55));
   const weights = instruction === "Balanced" ? undefined : INSTRUCTION_ATTRIBUTE_WEIGHTS[instruction];
-  const attributes = player?.attributes ?? (player ? profileAttributes(player.id, player.overall, player.position, player.attributeGrowth) : null);
+  const attributes = player?.attributes ?? (player ? playerProfileAttributes(player) : null);
   const weightTotal = weights ? Object.values(weights).reduce((sum, weight) => sum + (weight ?? 0), 0) : 0;
   const skillFit = weights && attributes && weightTotal > 0
     ? Object.entries(weights).reduce((sum, [key, weight]) => sum + (attributes[key as PlayerAttributeKey] ?? player?.overall ?? 50) * (weight ?? 0), 0) / weightTotal
@@ -24011,6 +24126,28 @@ export function getPlayerInstructionMatchImpact(career: Career, playerId: string
     || (instruction === "Hold position" && (career.defensiveLine ?? 50) <= 42);
   const raw = (assessment.skillFit - 60) * 0.009 + (assessment.familiarity - 50) * 0.004 + Number(styleFit) * 0.12 + Number(contextFit) * 0.08;
   return Math.round(Math.max(-0.42, Math.min(0.42, raw)) * 1000) / 1000;
+}
+
+export function getTrainingSessionForDate(career: Career, date: string): TrainingDayPlan {
+  const isMatch = (f: Fixture) => f.date === date && (f.homeClubId === career.clubId || f.awayClubId === career.clubId);
+  const match = career.fixtures.some(isMatch) || (career.domesticCupFixtures ?? []).some(isMatch) || (career.continentalFixtures ?? []).some(isMatch);
+  return match ? defaultTrainingDay(date, true) : career.trainingSchedule?.[date] ?? defaultTrainingDay(date, false);
+}
+export function setTrainingDay(career: Career, date: string, plan: TrainingDayPlan) {
+  if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(date) || date < getCalendarDate(career)) return career;
+  return { ...career, trainingSchedule: { ...career.trainingSchedule, [date]: plan } };
+}
+export function getSystemFamiliarity(career: Career, selected = career.lineup) {
+  const key = systemKey(career.formation, career.style);
+  const byId = new Map(career.players.filter(p => p.clubId === career.clubId).map(p => [p.id, p]));
+  const individuals = selected.flatMap(id => { const p = byId.get(id); return p ? [{ id, name: p.name, score: individualSystemScore(p.systemFamiliarity, key, p.roleFamiliarity ?? 55) }] : []; });
+  return { key, team: teamSystemScore(career.systemFamiliarity?.[key] ?? career.tacticalFamiliarity ?? 55, individuals.map(p => p.score)), individuals };
+}
+export function prepareSystemChange(previous: Career, next: Career): Career {
+  if (previous.id !== next.id || previous.formation === next.formation && previous.style === next.style) return next;
+  const oldKey = systemKey(previous.formation, previous.style), key = systemKey(next.formation, next.style);
+  const history = { ...previous.systemFamiliarity, ...next.systemFamiliarity, [oldKey]: previous.tacticalFamiliarity ?? 55 };
+  return { ...next, systemFamiliarity: history, tacticalFamiliarity: history[key] ?? 30 };
 }
 
 export function getPlayerTrainingSummary(player: Player) {

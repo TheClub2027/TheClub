@@ -1,4 +1,5 @@
 "use client";
+import StaffRoster from "./staff-roster";
 
 import { useDeferredValue, useMemo, useState } from "react";
 import { BriefcaseBusiness, Check, Crown, Search, Shield, Users } from "lucide-react";
@@ -79,7 +80,7 @@ export default function StaffManagement({ career, setCareer, mode, startInDirect
   const responsibilities = getClubResponsibilities(career);
   const responsibilitySections = [
     { title: "Match day", ids: ["matchPreparation", "friendlyMatches"] as ResponsibilityArea[] },
-    { title: "Training & development", ids: ["firstTeamTraining", "trainingCamps", "academyDevelopment"] as ResponsibilityArea[] },
+    { title: "Training & development", ids: ["firstTeamTraining", "trainingCamps", "academyDevelopment", "defensiveCoaching", "attackingCoaching", "midfieldCoaching", "possessionCoaching", "goalkeepingCoaching", "fitnessCoaching", "transitionCoaching", "reserveDevelopment", "u21Development", "u18Development"] as ResponsibilityArea[] },
     { title: "Recruitment & contracts", ids: ["scouting", "transfers", "contractRenewals"] as ResponsibilityArea[] },
     { title: "Media, commercial & community", ids: ["mediaHandling", "commercial", "supporters"] as ResponsibilityArea[] },
   ].map((section) => ({ ...section, items: responsibilities.filter((item) => section.ids.includes(item.id)) }));
@@ -232,26 +233,10 @@ export default function StaffManagement({ career, setCareer, mode, startInDirect
     </>}
     {workspace === "board" && <section className="panel people-panel people-list-workspace"><div className="people-section-heading"><div><p className="eyebrow">CLUB LEADERSHIP</p><h2>Board members</h2></div><span>{board.length} appointments · board capability {boardCapability.rating}/20 · completed club projects improve the score</span></div>{list(board, true)}</section>}
     {workspace === "football" && <section className="panel people-panel people-list-workspace">
-      <div className="people-section-heading"><div><p className="eyebrow">CLUB ORGANISATION</p><h2>Staff Positions</h2></div><span>Allocated places depend on club resources</span></div>
-      <p className="staff-payroll-summary">Weekly Staff Payroll · {formatMoney(getStaffPayrollCapacity(club).committed)} of {formatMoney(getStaffPayrollCapacity(club).allowance)} allocated · {formatMoney(getStaffPayrollCapacity(club).remaining)} available</p>
-      <div className="staff-position-grid">{staffingRoles.map(role => {
-        const people = [...clubStaff, ...board].filter(p => p.role === role);
-        const person = people[0];
-        const capacity = getStaffCapacity(club, role);
-        return <details className="staff-position-card" key={role}>
-          <summary className="staff-position-summary">
-          {person ? <StaffPortrait className="people-person-avatar" id={person.id} name={person.name} sourcePlayerId={person.formerPlayerId} /> : <span className="responsibility-mark"><BriefcaseBusiness size={15} /></span>}
-          <span className="staff-position-info"><strong>{roleLabel(role)}</strong><small>{person?.name ?? "Vacant"}</small></span>
-          <b>{capacity.filled}/{capacity.limit}</b><span aria-hidden="true">⌄</span></summary>
-          <div className="staff-position-expanded"><small>{capacity.extra ? `Includes ${capacity.extra} board-approved places` : capacity.limit ? "Allocated by club stature" : "No places allocated"}</small>
-          <div className="staff-position-members">{people.map(member => <div key={member.id}><span>{member.name} · {member.ability}{member.contractExpirySeason ? ` · Exp. S${member.contractExpirySeason}` : ""}</span><span className="staff-member-actions">{role !== "Sporting Director" && <button type="button" onClick={() => { setRenewingStaff(member); setRenewalWage(String(Math.ceil(member.wage * 1.05))); setRenewalYears(2); setRenewalNotice(""); }}>Renew</button>}<button type="button" onClick={() => release(member.id, member.name)}>Release</button></span></div>)}</div>
-          <div className="staff-position-actions">{capacity.vacant > 0 && <button type="button" className="button button-primary button-small" onClick={() => findCandidates(role)}>Fill Position ({capacity.vacant})</button>}
-          {capacity.filled > 0 && <button type="button" className="button button-secondary button-small" onClick={() => findCandidates(role, true)}>Find Replacement</button>}
-          {role !== "Sporting Director" && <button type="button" className="button button-secondary button-small" onClick={() => { setBoardRequestKind("staff"); setBoardRequestRole(role); setBoardRequestAmount("1"); setNotice(""); setWorkspace("agenda"); }}>Request Places</button>}</div>
-          </div>
-        </details>;
-      })}</div>
-      {clubStaff.some(p => !staffingRoles.includes(p.role)) && <div><h3>Other Appointments</h3>{list(clubStaff.filter(p => !staffingRoles.includes(p.role)))}</div>}
+      <div className="people-section-heading"><div><p className="eyebrow">CLUB ORGANISATION</p><h2>Staff directory</h2></div><span>Weekly payroll {formatMoney(payroll.committed)} · {formatMoney(payroll.remaining)} available</span></div>
+      <StaffRoster career={career} setCareer={setCareer} recruit={findCandidates} release={release}
+        renew={member => { setRenewingStaff(member); setRenewalWage(String(Math.ceil(member.wage * 1.05))); setRenewalYears(2); setRenewalNotice(""); }}
+        request={role => { setBoardRequestKind("staff"); setBoardRequestRole(role); setBoardRequestAmount("1"); setNotice(""); setWorkspace("agenda"); }} />
     </section>}
     {workspace === "development" && <section className="panel people-panel staff-development-workspace">
       <div className="people-section-heading"><div><p className="eyebrow">STAFF EDUCATION · BOARD FUNDED</p><h2>Professional development</h2></div><span>Courses improve staff ability and club training standards</span></div>
