@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState, type PointerEvent } from "react";
-import { getFormationSlots, getPlayerDetailedPositions, tacticalPhasePlanForStyle, type Career, type Player } from "@/lib/game";
+import { getFormationSlots, getPlayerDetailedPositions, normalizeTacticalPhasePlan, tacticalPhasePlanForStyle, type Career, type Player, type TacticalPhasePlan } from "@/lib/game";
+import { adjustTacticalPhase } from "@/lib/tactical-adjustment";
 import { PHASES, PHASE_ROLES, PHASE_INSTRUCTIONS, phaseRole, pitchRoleAt, defaultPhaseRole, rolePitchPoint, type PitchPhase, type PhaseRoleId, type PhaseInstruction } from "@/lib/phase-tactics";
 import "./phase-tactics-board.css";
 
@@ -43,6 +44,9 @@ export default function PhaseTacticsBoard({ career, setCareer, phase, combined, 
     if (index < 0) return;
     const old = planFor(lineup[index], index, current);
     const role = patch.role ?? old.role;
+    const instructions = [old.instruction, ...(old.additionalInstructions ?? [])].filter(i => i !== "Balanced");
+    const nextInstructions = [patch.instruction ?? old.instruction, ...(patch.additionalInstructions ?? old.additionalInstructions ?? [])].filter(i => i !== "Balanced");
+    const instructionChanged = JSON.stringify(instructions) !== JSON.stringify(nextInstructions);
     const key = current + "|" + id;
     const centreBackVariants = ["CB", "SCB", "CCB", "BCB"];
     if (!point && role !== old.role && !(centreBackVariants.includes(role) && centreBackVariants.includes(old.role))) point = rolePitchPoint(role, pointFor(lineup[index], index, current));
@@ -51,7 +55,7 @@ export default function PhaseTacticsBoard({ career, setCareer, phase, combined, 
       phasePlayerPlans: { ...career.phasePlayerPlans, [key]: { ...old, ...patch, role,
         familiarity: role === old.role ? old.familiarity : Math.max(15, old.familiarity - 8) } },
       playerPositions: point ? { ...career.playerPositions, [key]: point } : career.playerPositions,
-      tacticalFamiliarity: Math.max(0, (career.tacticalFamiliarity ?? 55) - 1)
+      tacticalFamiliarity: Math.max(0, (career.tacticalFamiliarity ?? 55) - Number(role !== old.role || instructionChanged))
     });
   }
   function pointerPoint(event: PointerEvent<SVGSVGElement>): Point | null {
@@ -101,7 +105,7 @@ export default function PhaseTacticsBoard({ career, setCareer, phase, combined, 
   return <section className="phase-workspace" aria-label="Phase tactics board">
     <div className="phase-intro"><div><span className="phase-kicker">TACTICAL STUDIO</span><h2>{combined ? "Combined shapes" : phaseTitles[phase ?? PHASES[0]]}</h2></div><p>Drag a player between zones or select a player to edit their role and instructions.</p></div>
     <div className="phase-visual-tools"><span><i className="phase-live-dot"/> Shape editor · attacking direction ↑</span><button type="button" aria-pressed={movement} onClick={()=>setMovement(!movement)}>Movement vectors {movement ? "on" : "off"}</button></div>
-    <div className="phase-team-controls">{teamKeys.map(key => <label className="phase-team-control" key={key}>{key === "onBall" ? "Build-up" : key === "transition" ? "Possession change" : "Defensive approach"}<select value={(career.tacticalPhasePlan ?? tacticalPhasePlanForStyle(career.style))[key]} onChange={e => { setCareer({ ...career, activeTacticalSystemId: null, tacticalFamiliarity: Math.max(0, (career.tacticalFamiliarity ?? 55) - 1), tacticalPhasePlan: { ...tacticalPhasePlanForStyle(career.style), ...career.tacticalPhasePlan, [key]: e.target.value } as NonNullable<Career["tacticalPhasePlan"]> }); }}>{teamOptions[key].map(option => <option key={option}>{option}</option>)}</select></label>)}</div>
+    <div className="phase-team-controls">{teamKeys.map(key => <label className="phase-team-control" key={key}>{key === "onBall" ? "Build-up" : key === "transition" ? "Possession change" : "Defensive approach"}<select value={(career.tacticalPhasePlan ?? tacticalPhasePlanForStyle(career.style))[key]} onChange={e => { setCareer(adjustTacticalPhase(career, normalizeTacticalPhasePlan(career.tacticalPhasePlan ?? tacticalPhasePlanForStyle(career.style)), key, e.target.value as TacticalPhasePlan[typeof key])); }}>{teamOptions[key].map(option => <option key={option}>{option}</option>)}</select></label>)}</div>
     {selected && selectedPlan && selection && phases.includes(selection.phase) && <div className="phase-editor">
       <div><span className="phase-kicker">{phaseTitles[selection.phase]} · PLAYER INSTRUCTIONS</span><h3>{selected.name}</h3><small>Role familiarity {Math.round(selectedPlan.familiarity)}% · Position fit {getPlayerDetailedPositions(selected).find(p => p.position === phaseRole(selectedPlan.role).position)?.proficiency ?? 18}%</small></div>
       <label>Position / role<select value={selectedPlan.role} onChange={e => savePlan(selection.phase, selected.id, { role: e.target.value as PhaseRoleId })}>

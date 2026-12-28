@@ -16,6 +16,9 @@ export function generateStandRoofs(id: string, designs: StandDesigns, tiers: Sta
     retractable: ["Retractable roof", "Glazed shell"], asymmetric: ["Wave canopy", "Glazed shell"],
     "brick-pavilion": ["Flat canopy", "Cantilever"], modular: ["Lattice roof", "Flat canopy"],
     "split-level": ["Continuous bowl", "Cantilever"], ribbon: ["Cantilever", "Wave canopy"],
+    "terraced-amphitheatre": ["Continuous bowl", "Open sky"], "metal-shroud": ["Cantilever", "Glazed shell"],
+    "cable-ring": ["Continuous bowl", "Cantilever"], "sweeping-canopy": ["Wave canopy", "Continuous bowl"],
+    "urban-grandstand": ["Cantilever", "Lattice roof"], "twin-span": ["Lattice roof"],
   };
   return Object.fromEntries((["north", "east", "south", "west"] as StandSide[]).map(side => {
     if (side === main) return [side, mainRoof];

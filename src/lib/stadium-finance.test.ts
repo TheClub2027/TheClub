@@ -1,10 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { Stadium } from "./game";
-import { constructionPaymentDue, constructionPaymentSchedule, forecastConstructionPayments, getConstructionFinance } from "./stadium-finance";
+import { constructionPaymentDue, constructionPaymentSchedule, forecastConstructionPayments, getConstructionFinance, getConstructionFunding } from "./stadium-finance";
 
 const project: NonNullable<Stadium["project"]> = { name: "Stand", cost: 1000000, weeksLeft: 10, totalWeeks: 10,
   upgrades: { capacity: 20000 }, finance: { paid: 300000, total: 1000000 } };
+
+test("commissioning preserves reserves and exposes future commitments", () => {
+  const funded = getConstructionFunding(1000000, 400000, 100000);
+  assert.equal(funded.canCommission, true);
+  assert.equal(funded.remaining, 700000);
+  assert.equal(funded.shortfall, 0);
+  const short = getConstructionFunding(1000000, 399999, 100000);
+  assert.equal(short.canCommission, false);
+  assert.equal(short.shortfall, 1);
+  assert.equal(getConstructionFunding(1000000, 50000, 100000).shortfall, 350000);
+});
 
 test("milestone payments reconcile exactly and never charge twice", () => {
   assert.equal(constructionPaymentSchedule(1234567).reduce((n, p) => n + p.amount, 0), 1234567);

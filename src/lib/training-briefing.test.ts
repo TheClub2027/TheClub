@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { summarizeTrainingEvidence, trainingEvidenceSummary } from "./training-briefing";
+import { summarizeTrainingDay, summarizeTrainingEvidence, trainingEvidenceSummary, yesterdayTrainingSummary } from "./training-briefing";
 import type { TrainingEvidence } from "./analytics-centre";
 
 const row = (date: string, playerId: string, startOverall: number, endOverall: number, changes: TrainingEvidence["changes"] = {}, clubId = "club"): TrainingEvidence =>
@@ -32,4 +32,12 @@ test("duplicate player assessments do not inflate the briefing", () => {
   const report = summarizeTrainingEvidence([row("2026-07-06", "a", 60, 61), row("2026-07-06", "a", 60, 62)], "club", "2026-07-07");
   assert.equal(report?.players, 1);
   assert.equal(report?.overallChange, 2);
+});
+
+test("daily reports never substitute an older session for yesterday", () => {
+  const history = [row("2026-07-04", "a", 60, 61, { passing: 1 }), row("2026-07-07", "b", 60, 62, {}, "other")];
+  assert.equal(summarizeTrainingDay(history, "club", "2026-07-06"), null);
+  assert.match(yesterdayTrainingSummary(null), /for yesterday/);
+  assert.equal(summarizeTrainingDay(history, "club", "2026-07-04")?.overallChange, 1);
+  assert.equal(summarizeTrainingEvidence(history, "club", "2026-07-06")?.date, "2026-07-04");
 });

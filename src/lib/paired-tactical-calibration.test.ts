@@ -1,10 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getTacticalCarryTackleChance, getTacticalPossessionActionCount, getTacticalPressInterceptionChance, getLivePassExecutionErrorChance, rankLivePassCandidates, type TacticalPhasePlan } from "./game";
+import { getTacticalCarryTackleChance, getTacticalPossessionActionCount, getTacticalPressInterceptionChance, getTacticalPressingWorkload, getLivePassExecutionErrorChance, rankLivePassCandidates, type TacticalPhasePlan } from "./game";
 import { getBroadcastPlayerMotion } from "./stadium-broadcast";
 
 // Compare identical situations so changes in intent cannot be masked by a
 // different random draw. These are behavioural checks, not match outcomes.
+
+test("explicit phase instructions determine pressing workload even after a style change", () => {
+  const low: TacticalPhasePlan = { onBall: "Patient build-up", transition: "Regroup", offBall: "Low block" };
+  assert.equal(getTacticalPressingWorkload("High press", low), 0);
+  assert.equal(getTacticalPressingWorkload("Possession", { ...low, offBall: "High press" }), 1);
+  assert.equal(getTacticalPressingWorkload("High press"), 1.4);
+  assert.equal(getTacticalPressingWorkload("Possession", { ...low, offBall: "Press on goal kicks" }), 0.3);
+  assert.equal(getTacticalPressingWorkload("Possession", { ...low, transition: "Counter-press" }), 0.4);
+});
 
 test("paired passing plans choose different outlets in both attacking directions", () => {
   const base: TacticalPhasePlan = { onBall: "Patient build-up", transition: "Regroup", offBall: "Mid block" };
@@ -21,6 +30,16 @@ test("paired passing plans choose different outlets in both attacking directions
     assert.equal(counter[0].id, "forward");
     assert.deepEqual(candidates.map(c => c.id), ["short", "forward"], "ranking leaves input intact");
   }
+});
+
+test("counter-press benefits require a recent turnover and depend on readiness", () => {
+  const settings = { plan: { onBall: "Patient build-up", transition: "Counter-press", offBall: "Mid block" } as const,
+    pressingIntensity: 75, defensiveLine: 50, defensiveCompactness: 55, nearestDefenderDistance: 12 };
+  const chance = getTacticalPressInterceptionChance;
+  const established = chance({ ...settings, transitionActive: false });
+  assert.ok(chance({ ...settings, transitionActive: true }) > established);
+  assert.ok(chance({ ...settings, transitionActive: false, tacticalFamiliarity: 90, teamFatigue: 5 })
+    > chance({ ...settings, transitionActive: false, tacticalFamiliarity: 30, teamFatigue: 75 }));
 });
 
 test("paired pass execution risk responds to distance, pressure, quality and fatigue", () => {

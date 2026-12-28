@@ -5,12 +5,12 @@ import { join } from "node:path";
 
 const chromePath = process.env.CLUB_CHROME_PATH || "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const port = 9341, appPort = 3241;
-const directory = "reports/visual-release";
+const directory = process.env.CLUB_REVIEW_DIRECTORY || "reports/visual-release";
 await mkdir(directory, { recursive: true });
 const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(appPort)], {
   env: { ...process.env, CLUB_FREE_PREVIEW: "1" }, windowsHide: true, stdio: "ignore",
 });
-const chrome = spawn(chromePath, ["--headless=new", "--no-sandbox", "--disable-crash-reporter", "--disable-breakpad", "--no-first-run", "--disable-gpu",
+const chrome = spawn(chromePath, ["--headless=new", "--no-sandbox", "--disable-crash-reporter", "--disable-breakpad", "--no-first-run", ...(process.env.CLUB_VISUAL_CREST ? ["--enable-unsafe-swiftshader"] : ["--disable-gpu"]),
   `--remote-debugging-port=${port}`, `--user-data-dir=${join(tmpdir(), `club-visual-${process.pid}`)}`], { windowsHide: true, stdio: "ignore" });
 let socket;
 async function waitFor(url) {
@@ -141,6 +141,8 @@ try {
     if (process.env.CLUB_VISUAL_DEVICE && name !== process.env.CLUB_VISUAL_DEVICE) continue;
     const viewportWidth = process.env.CLUB_VISUAL_WIDTH ? Number(process.env.CLUB_VISUAL_WIDTH) : width;
     await send("Emulation.setDeviceMetricsOverride", { width: viewportWidth, height, deviceScaleFactor: 1, mobile: name === "mobile" });
+    await send("Storage.clearDataForOrigin", { origin: `http://127.0.0.1:${appPort}`, storageTypes: "local_storage,indexeddb" });
+    await send("Runtime.evaluate", { expression: "try { sessionStorage.clear() } catch {}" });
     for (const path of ["/", "/help", "/legal/terms"]) {
       await send("Page.navigate", { url: `http://127.0.0.1:${appPort}${path}` });
       await waitForText(path === "/" ? "New manager career" : path === "/help" ? "Get help with your game" : "Terms of Sale");
@@ -316,6 +318,115 @@ try {
       if (!recovered.some(row => row.id === original.id && row.revision > original.revision))
         throw new Error("Recovery did not update the original career revision");
       console.log("Browser save recovery passed", name, recovered.length);
+      continue;
+    }
+    if (process.env.CLUB_VISUAL_CREST) {
+      await openWorkspace("Club Facilities");
+      for (let i = 0; i < 90; i++) {
+        const ready = await send("Runtime.evaluate", { expression: `!!document.querySelector(".stadium-scene-shell canvas") && !document.querySelector(".stadium-ground-loading")`, returnByValue: true });
+        if (ready.result.value) break;
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+      await new Promise(resolve => setTimeout(resolve, 2500));
+      await send("Runtime.evaluate", { expression: `document.querySelector('button[aria-label="Zoom in"]')?.click(); document.querySelector('button[aria-label="Zoom in"]')?.click();` });
+      await new Promise(resolve => setTimeout(resolve, 900));
+      const shot = await send("Page.captureScreenshot", { format: "png" });
+      await writeFile(join(directory, `${name}-stadium-crest.png`), Buffer.from(shot.data, "base64"));
+      const state = await send("Runtime.evaluate", { expression: `JSON.stringify({ canvas: !!document.querySelector(".stadium-scene-shell canvas"), loading: !!document.querySelector(".stadium-ground-loading"), crest: document.querySelector(".stadium-crest-texture-source")?.dataset.textureStatus, plan: !!document.querySelector(".stadium-scene-preview") })`, returnByValue: true });
+      console.log("Crest scene", state.result.value);
+      continue;
+    }
+    if (process.env.CLUB_VISUAL_CAMPUS_ACCESS) {
+      await openWorkspace("Club Facilities");
+      const clicked = await send("Runtime.evaluate", { returnByValue: true, expression: `(() => {
+        const b = document.querySelector('#facility-summary-tab-inspection'); if (!b) return false; b.click(); return true;
+      })()` });
+      if (!clicked.result.value) throw new Error("Inspection tab unavailable");
+      await waitForText("CAMPUS WALKWAYS");
+      await send("Runtime.evaluate", { expression: "document.querySelector('.campus-route-list, .ground-inspection')?.scrollIntoView({block:'center',behavior:'instant'})" });
+      await new Promise(resolve => setTimeout(resolve, 600));
+      const shot = await send("Page.captureScreenshot", { format: "png" });
+      await writeFile(join(directory, `${name}-campus-access.png`), Buffer.from(shot.data, "base64"));
+      console.log("Campus inspection passed", name);
+      continue;
+    }
+    if (process.env.CLUB_VISUAL_WORK_SCHEDULE) {
+      await openWorkspace("Club Facilities");
+      await waitForText("STAND IMPACT");
+      const click = async selector => (await send("Runtime.evaluate", { returnByValue: true, expression: `(() => {
+        const b = document.querySelector(${JSON.stringify(selector)}); if (!b || b.disabled) return false; b.click(); return true;
+      })()` })).result.value;
+      if (!await click(".stand-add-tier")) throw new Error("No editable stand tier");
+      if (!await click("#facility-summary-tab-plan")) throw new Error("No build plan tab");
+      await waitForText("Proposed stand programme");
+      const result = (await send("Runtime.evaluate", { returnByValue: true, expression: `(() => {
+        const panel = document.querySelector('.stadium-work-schedule');
+        panel?.scrollIntoView({block:'center',behavior:'instant'});
+        return panel ? panel.querySelectorAll('.work-schedule-rows article').length : 0;
+      })()` })).result.value;
+      if (!result) throw new Error("No stand work rows");
+      await new Promise(resolve => setTimeout(resolve, 500));
+      const shot = await send("Page.captureScreenshot", { format: "png" });
+      await writeFile(join(directory, `${name}-work-schedule.png`), Buffer.from(shot.data, "base64"));
+      console.log("Work schedule passed", name, result);
+      continue;
+    }
+    if (process.env.CLUB_VISUAL_STAND_IMPACT) {
+      await openWorkspace("Club Facilities");
+      await waitForText("STAND IMPACT");
+      const readImpact = async () => (await send("Runtime.evaluate", { returnByValue: true, expression: `(() => {
+        const p = document.querySelector('.stand-impact-panel');
+        return p ? [...p.querySelectorAll('.stand-impact-metrics b')].map(e => e.textContent) : null;
+      })()` })).result.value;
+      const before = await readImpact();
+      const clicked = await send("Runtime.evaluate", { returnByValue: true, expression: `(() => {
+        const b = document.querySelector('.stand-add-tier');
+        if (!b || b.disabled) return false;
+        b.click(); return true;
+      })()` });
+      if (!clicked.result.value) throw new Error("No editable stand tier");
+      await new Promise(resolve => setTimeout(resolve, 500));
+      const after = await readImpact();
+      if (!before || !after || before[2] === after[2]) throw new Error("Capacity did not update: " + JSON.stringify({before, after}));
+      await send("Runtime.evaluate", { expression: "document.querySelector('.stand-impact-panel')?.scrollIntoView({block:'center',behavior:'instant'})" });
+      await new Promise(resolve => setTimeout(resolve, 400));
+      const shot = await send("Page.captureScreenshot", { format: "png" });
+      await writeFile(join(directory, `${name}-stand-impact.png`), Buffer.from(shot.data, "base64"));
+      console.log("Stand impact passed", name, {before, after});
+      continue;
+    }
+    if (process.env.CLUB_VISUAL_STAND_GALLERY) {
+      await openWorkspace("Club Facilities");
+      for (let attempt = 0; attempt < 120; attempt++) {
+        const ready = await send("Runtime.evaluate", { expression: `!!document.querySelector(".stadium-stand-quick-select button")`, returnByValue: true });
+        if (ready.result.value) break;
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+      const selection = await send("Runtime.evaluate", { returnByValue: true, expression: `(() => {
+        const button = document.querySelector('.stadium-stand-quick-select button');
+        if (!button) return false;
+        button.click(); return true;
+      })()` });
+      if (!selection.result.value) throw new Error("Stand selection unavailable");
+      for (let attempt = 0; attempt < 120; attempt++) {
+        const ready = await send("Runtime.evaluate", { expression: `!!document.querySelector(".stand-design-gallery")`, returnByValue: true });
+        if (ready.result.value) break;
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+      const gallery = await send("Runtime.evaluate", { returnByValue: true, expression: `(() => {
+        const gallery = document.querySelector('.stand-design-gallery');
+        const card = document.querySelector('.ground-stand-card.stand-selected');
+        return { visible: !!gallery && gallery.getBoundingClientRect().width > 0,
+          width: gallery?.getBoundingClientRect().width ?? 0,
+          cardWidth: card?.getBoundingClientRect().width ?? 0,
+          options: gallery?.querySelectorAll('button').length ?? 0 };
+      })()` });
+      const result = gallery.result.value;
+      if (!result.visible || result.options < 2 || result.width < result.cardWidth * .8)
+        throw new Error("Stand design gallery did not open at usable width: " + JSON.stringify(result));
+      const shot = await send("Page.captureScreenshot", { format: "png" });
+      await writeFile(join(directory, `${name}-stand-gallery.png`), Buffer.from(shot.data, "base64"));
+      console.log("Stand gallery passed", name, result);
       continue;
     }
     if (process.env.CLUB_VISUAL_HEADER_ONLY) continue;

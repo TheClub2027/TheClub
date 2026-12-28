@@ -1,16 +1,25 @@
-/** Keep planting on the verge, away from the stadium loop and its four approaches. */
+/** Four separate access streets terminate at the pedestrian plaza. */
+export function getStadiumApproachStreets(innerX: number, innerZ: number): StadiumFootprint[] {
+  const length = 81;
+  return [-1, 1].flatMap(side => [
+    { x: 0, z: side * (innerZ + 24 + length / 2), width: 13, depth: length },
+    { x: side * (innerX + 24 + length / 2), z: 0, width: length, depth: 13 },
+  ]);
+}
+
+/** Keep planting clear of the plaza and the actual straight approach streets. */
 export function isStadiumTreeClearOfRoads(x: number, z: number, innerX: number, innerZ: number, scale = 1) {
-  const clearance = Math.max(1.2, scale * 2.2);
-  const inside = (rx: number, rz: number) => (x / rx) ** 2 + (z / rz) ** 2 < 1;
-  // Include the loop, its junctions and verge. The rendered ring is narrower
-  // than this reserved corridor, which also keeps canopies off its kerbs.
-  const onLoop = inside(innerX + 63 + clearance, innerZ + 57 + clearance)
-    && !inside(Math.max(1, innerX + 43 - clearance), Math.max(1, innerZ + 39 - clearance));
-  const northSouth = Math.abs(x) < 6.5 + clearance && Math.abs(z) > innerZ + 57 - clearance
-    && Math.abs(z) < innerZ + 105 + clearance;
-  const eastWest = Math.abs(z) < 6.5 + clearance && Math.abs(x) > innerX + 57 - clearance
-    && Math.abs(x) < innerX + 105 + clearance;
-  return !onLoop && !northSouth && !eastWest;
+  return clearOfStadiumStreets(x, z, scale, [
+    { x: 0, z: 0, width: (innerX + 24) * 2, depth: (innerZ + 24) * 2 },
+    ...getStadiumApproachStreets(innerX, innerZ),
+  ]);
+}
+
+export function stadiumFootprintClearsPlazaAndApproaches(footprint: StadiumFootprint, innerX: number, innerZ: number) {
+  return stadiumFootprintClearsStreets(footprint, [
+    { x: 0, z: 0, width: (innerX + 24) * 2, depth: (innerZ + 24) * 2 },
+    ...getStadiumApproachStreets(innerX, innerZ),
+  ], 1);
 }
 
 /** Canopies and trunks must clear the entire street footprint, including junctions. */
@@ -57,7 +66,7 @@ export function planStadiumDistrictLots<T extends { landmark: boolean; footprint
   const accepted: T[] = [];
   const occupied: StadiumFootprint[] = [...roads, ...reserved];
   for (const candidate of [...candidates.filter(item => item.landmark), ...candidates.filter(item => !item.landmark)]) {
-    if (!stadiumFootprintClearsLoop(candidate.footprint, innerX, innerZ)
+    if (!stadiumFootprintClearsPlazaAndApproaches(candidate.footprint, innerX, innerZ)
       || !stadiumFootprintClearsStreets(candidate.footprint, occupied, 1)) continue;
     accepted.push(candidate);
     occupied.push(candidate.footprint);

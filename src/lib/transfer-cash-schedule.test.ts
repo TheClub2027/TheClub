@@ -34,3 +34,12 @@ test("selling clubs see unpaid conditional receipts separately from guaranteed c
   assert.deepEqual(seller.contingentReceipts.map(r => [r.trigger, r.amount]), [["Appearances", 100], ["League title", 75]]);
   assert.equal(transferCashSchedule(career, "buyer", "2026-07-01").contingentReceipts.length, 0);
 });
+
+test("legacy zero-value instalments do not block the final payment", () => {
+  const plan = { id: "t", playerId: "p", buyerClubId: "mine", sellerClubId: "other", playerName: "A",
+    nextDueDate: "2026-07-01", installmentsRemaining: 3, installmentAmount: 0, finalInstallmentAmount: 1 };
+  assert.deepEqual(transferInstallmentRows(plan, "2026-08-31").map(row => row.amount), [0, 0, 1]);
+  assert.deepEqual(transferCashBetween({ transferInstallments: [plan] }, "mine", "2026-07-01", "2026-08-31"), { receipts: 0, payments: 1 });
+  const career = { players: [], transferInstallments: [plan] } as unknown as Career;
+  assert.deepEqual(transferCashSchedule(career, "mine", "2026-07-01").rows.map(row => row.amount), [-1]);
+});

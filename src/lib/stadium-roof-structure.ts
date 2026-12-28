@@ -2,12 +2,17 @@ import type { Roof, StadiumArchitecture } from "./game";
 import { getStadiumCharacter } from "./stadium-character";
 import type { StandProfile, StandSide } from "./stadium-designs";
 
-export type RoofStructure = "open" | "portal" | "lattice" | "arch" | "cable" | "fin";
+export type RoofStructure = "open" | "portal" | "lattice" | "arch" | "cable" | "tension-ring" | "fin" | "twin-span";
 
 /** Select the load-bearing system before generating its members. */
 export function getRoofStructure(id: string, architecture: StadiumArchitecture | undefined, side: StandSide,
   profile: StandProfile, roof: Roof): RoofStructure {
   if (roof === "Open sky") return "open";
+  if (roof === "Retractable roof") return "fin";
+  if (profile === "twin-span") return "twin-span";
+  if (profile === "cable-ring") return "tension-ring";
+  if (profile === "metal-shroud" || profile === "sweeping-canopy") return "fin";
+  if (profile === "urban-grandstand") return "lattice";
   if (roof === "Lattice roof" || profile === "truss" || profile === "modular") return "lattice";
   if (profile === "heritage" || profile === "brick-pavilion") return "arch";
   if (roof === "Glazed shell" || profile === "glass" || profile === "hospitality") return "fin";
@@ -23,6 +28,12 @@ export function roofStructureMembers(kind: RoofStructure): readonly RoofMember[]
   const inner: RoofJoint = [0, 0, -.15], outer: RoofJoint = [0, 1, -.15];
   const heel: RoofJoint = [0, 1, -3];
   if (kind === "open") return [];
+  // The main girders run along the stand; these members brace them radially.
+  if (kind === "twin-span") return [[heel, outer, .32], [outer, inner, .18], [heel, inner, .11]];
+  // A tensioned membrane uses inner and outer rings with radial cables.
+  // Its rear compression supports stay outside the seating sightline.
+  if (kind === "tension-ring") return [[heel, outer, .3], [outer, inner, .12],
+    [[0, 1, -1.4], [0, .55, .2], .08], [[0, .55, .2], inner, .08]];
   if (kind === "cable") {
     const mast: RoofJoint = [0, 1, 5];
     return [[heel, outer, .32], [outer, mast, .22], [mast, inner, .075], [outer, inner, .16]];

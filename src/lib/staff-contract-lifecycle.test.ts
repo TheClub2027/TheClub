@@ -71,6 +71,10 @@ test("legacy staff expiry migration is stable and AI vacancies are reconciled", 
   settleStaffContractExpiries(normalized);
   assert.equal(expiring.age, priorAge + 1);
   if (retained) assert.ok(retained.contractExpirySeason! > normalized.season);
-  else assert.equal(normalized.staffChanges?.[expiring.id], null);
+  else {
+    const employer = normalized.staffChanges?.[expiring.id];
+    assert.ok(employer !== other.id, "the departed scout is no longer employed by the former club");
+    if (employer) assert.ok(normalized.clubs.find(team => team.id === employer)?.staff?.some(person => person.id === expiring.id));
+  }
   assert.ok(new Set(other.staff!.map(person => person.id)).size === other.staff!.length);
 });

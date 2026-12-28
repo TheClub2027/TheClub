@@ -3,6 +3,7 @@ import type { TacticalPhasePlan } from "./game";
 export function possessionRetentionChance(input: {
   plan: TacticalPhasePlan; oppositionPlan: TacticalPhasePlan;
   pressing: number; defensiveLine: number; compactness: number;
+  defensiveFamiliarity?: number; defensiveFatigue?: number;
 }) {
   const bounded = (n: number) => Math.max(0, Math.min(100, Number.isFinite(n) ? n : 50));
   const { plan, oppositionPlan } = input;
@@ -15,7 +16,9 @@ export function possessionRetentionChance(input: {
   const exposed = plan.onBall === "Patient build-up" || plan.onBall === "Play through the press" ? 1
     : plan.onBall === "Direct play" || plan.transition === "Counter-attack" ? .45 : .75;
   const compactPressure = highPress ? Math.max(0, compact - 55) * .0005 : 0;
-  return Math.max(.2, Math.min(.85, base - (pressure + compactPressure) * exposed));
+  const coordination = .8 + bounded(input.defensiveFamiliarity ?? 55) * .004;
+  const freshness = 1 - bounded(input.defensiveFatigue ?? 0) * .003;
+  return Math.max(.2, Math.min(.85, base - (pressure + compactPressure) * exposed * coordination * freshness));
 }
 
 export function combinePossessionControl(windows: readonly { home: number; away: number }[]) {

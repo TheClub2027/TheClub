@@ -2,14 +2,15 @@ import * as THREE from "three";
 import { stadiumAgeProfile } from "../lib/stadium-age-profile";
 import { getGroundSignature } from "../lib/ground-signature";
 import { getStadiumCharacter, type StadiumCharacter } from "../lib/stadium-character";
+import { getStandFacadeFeatures } from "../lib/stadium-facade-features";
 import type { StadiumArchitecture } from "../lib/game";
-import type { StandProfile, StandSide } from "../lib/stadium-designs";
+import type { StandFacade, StandProfile, StandSide } from "../lib/stadium-designs";
 
 type DetailOptions = {
   parent: THREE.Object3D; id: string; architecture?: StadiumArchitecture; side: StandSide;
   profile: StandProfile; span: number; outerRadius: number; topY: number; facadeHeight: number;
   openedYear?: number; reputation?: number;
-  roof: string; facade: string; primary: string; accent: string; connected: { min: number; max: number };
+  roof: string; facade: StandFacade; primary: string; accent: string; connected: { min: number; max: number };
 };
 
 /** Batched architectural fittings, positioned in the stand's outward-facing coordinates. */
@@ -32,6 +33,10 @@ export function addStadiumConstructionDetails(options: DetailOptions) {
   const boxes: { x: number; y: number; z: number; w: number; h: number; d: number; color: string; tilt?: number }[] = [];
   const box = (x: number, y: number, z: number, w: number, h: number, d: number, color: string, tilt = 0) =>
     boxes.push({ x, y, z, w, h, d, color, tilt });
+  const featureColors = { metal: "#8f9fa4", glass: "#36565d", stone: "#b7ab94", concrete: "#a29b8b", accent: primary };
+  for (const feature of getStandFacadeFeatures(profile, facade, min, max, facadeHeight)) {
+    box(feature.x, feature.y, feature.z, feature.width, feature.height, feature.depth, featureColors[feature.finish]);
+  }
   const beamMatrices: { matrix: THREE.Matrix4; color: string }[] = [];
   const dummy = new THREE.Object3D();
   const beam = (a: THREE.Vector3, b: THREE.Vector3, thickness: number, color: string) => {
@@ -166,13 +171,7 @@ export function addStadiumConstructionDetails(options: DetailOptions) {
   const mid = (min + max) / 2;
   if (!open && side === "north" && width > 12 && facadeHeight > 4) {
     const y = Math.max(3.5, facadeHeight * .72);
-    if (architecture === "Clocktower brick" || architecture === "Beacon tower") {
-      box(mid, y, .4, 3.5, 3.5, .8, character.trim);
-      box(mid, y, .86, 2.9, 2.9, .18, "#283e39");
-      box(mid, y + .46, 1.01, .12, 1.05, .12, "#e1c78b");
-      box(mid + .39, y, 1.02, .85, .12, .12, "#e1c78b");
-      for (let k=0;k<12;k++) { const a=k*Math.PI/6; box(mid+Math.sin(a)*1.22,y+Math.cos(a)*1.22,1,.13,.13,.12,"#e1c78b"); }
-    } else {
+    {
       const bays = Math.min(5, Math.floor(width / 4));
       for (let k=0;k<bays;k++) {
         const x=mid+(k-(bays-1)/2)*2.1;

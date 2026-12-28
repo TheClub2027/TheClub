@@ -1,5 +1,5 @@
 import type { Roof, StadiumArchitecture } from "./game";
-import type { StandProfile, StandSide } from "./stadium-designs";
+import { STAND_STRUCTURES, type StandProfile, type StandSide } from "./stadium-designs";
 import { stadiumCharacterSeed } from "./stadium-character";
 import { stadiumAgeProfile } from "./stadium-age-profile";
 
@@ -11,6 +11,15 @@ export function stadiumFacilitiesCamera(side: StandSide, view: "Aerial" | "Pitch
   if (side === "east") return [radius, height, along];
   if (side === "west") return [-radius, height, along];
   return [along, height, radius];
+}
+
+/** Bow the roof in plan while keeping both corner joints on their deck bounds. */
+export function stadiumCanopyRadius(profile: StandProfile, along: number, bounds: { min: number; max: number },
+  inner: number, outer: number, radial: number) {
+  const t = Math.max(0, Math.min(1, radial));
+  const u = Math.max(-1, Math.min(1, 2 * (along - bounds.min) / Math.max(1, bounds.max - bounds.min) - 1));
+  const bow = STAND_STRUCTURES[profile].curve * 12 * (1 - u * u) * (0.65 + 0.35 * t);
+  return inner + (outer - inner) * t + bow;
 }
 
 /** Height of a point on the canopy, shared by its skin and supporting steelwork. */
@@ -37,6 +46,17 @@ export function stadiumCanopyHeight(options: {
     shape += Math.abs(u) * .55 + Math.sin((u + 1) * Math.PI * 4) * .65;
   if (profile === "split-level") shape += Math.cos(u * Math.PI * 2) * .85;
   if (profile === "glass" || profile === "hospitality") shape += r * crown * 1.2;
+  if (profile === "terraced-amphitheatre") shape += crown * 0.7 + Math.sin(r * Math.PI) * 0.8;
+  if (profile === "metal-shroud") shape += 2.1 * crown + 1.6 * Math.sin(r * Math.PI) - r * 0.7;
+  if (profile === "cable-ring") {
+    // The membrane rises and falls around the bowl, with shallow scallops
+    // between radial frames. Both edges share the same wave as the skin.
+    shape += 3.2 * Math.sin(r * Math.PI) + crown * 0.8
+      + 2.6 * Math.cos((u + 1) * Math.PI) + .65 * Math.sin((u + 1) * Math.PI * 6) * Math.sin(r * Math.PI);
+  }
+  if (profile === "sweeping-canopy") shape += 3.8 * crown + 1.8 * u + Math.sin(r * Math.PI) * 1.4;
+  if (profile === "urban-grandstand") shape += (1 - Math.abs(Math.sin((u + 1) * Math.PI * 2))) * 1.1;
+  if (profile === "twin-span") shape += crown * 2.5 + Math.sin(r * Math.PI) * 1.1;
   // A shallow, ground-specific structural profile distinguishes the silhouette
   // while keeping the selected roof and its front and rear edges authoritative.
   if (options.identity && roof !== "Open sky") {

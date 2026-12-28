@@ -10,4 +10,5 @@ test("season award clauses include background leagues without counting duplicate
   assert.equal(transferPlayerSeasonAwards("p", "buyer", 2, active, background), 2);
   assert.equal(transferPlayerSeasonAwards("p", "other", 2, active, background), 1);
   assert.equal(transferPlayerSeasonAwards("p", "buyer", 4, active, background), 0);
+  assert.equal(transferPlayerSeasonAwards("p", "buyer", 2, active, background, 2), 1);
 });

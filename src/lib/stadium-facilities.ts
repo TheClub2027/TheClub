@@ -1,4 +1,4 @@
-import { getStandDesign, STAND_STRUCTURES, type StandDesigns, type StandSide } from "./stadium-designs";
+import { getStandDesign, getStandRowCount, getStandMaxTiers, STAND_STRUCTURES, type StandDesigns, type StandSide } from "./stadium-designs";
 export type StadiumFacilityKey = "carPark" | "superstore" | "restaurant" | "hotel" | "fanZone" | "museum" | "transportHub" | "trainingGround" | "trainingPitches" | "academy" | "youthStadium" | "medicalCentre";
 export type FacilitySize = "Compact" | "Standard" | "Flagship";
 export type FacilityLocation = "north" | "east" | "south" | "west";
@@ -188,9 +188,9 @@ export function getStadiumSiteDimensions(capacity: number, tiers: Record<StandSi
   const extent = (side: StandSide) => {
     const profile = getStandDesign(designs[side]).profile;
     const structure = STAND_STRUCTURES[profile];
-    const sideRows = profile === "giant-end" ? (compact ? 15 : 22) : Math.max(5, Math.round(rows * structure.rowFactor));
+    const sideRows = getStandRowCount(profile, rows);
     const run = sideRows * structure.treadDepth + (compact ? 2.5 : capacity >= 30_000 ? 4.5 : 3.8);
-    return (side === "north" || side === "south" ? 41.5 : 59.5) + (tiers[side] - 1) * run + sideRows * structure.treadDepth + 11;
+    return (side === "north" || side === "south" ? 41.5 : 59.5) + (Math.min(getStandMaxTiers(designs[side]), tiers[side]) - 1) * run + sideRows * structure.treadDepth + 11;
   };
   return { x: Math.max(76, extent("east"), extent("west")), z: Math.max(57, extent("north"), extent("south")) };
 }

@@ -91,9 +91,10 @@ export function contextualMediaQuestions(kind: MediaEventContext, subject: strin
 /** Follow the most recent answer while keeping the interview subject in view. */
 function interviewFollowUp(answer: string, fallback: string, subject: string) {
   const analysis = analyseConversation(answer);
+  const reference = answer.trim().replace(/[.!?]+$/, "").slice(0, 90);
   if (analysis.tone === "hostile" || analysis.tone === "evasive" || analysis.topics.some(t => ["tactics", "recruitment", "finances", "welfare"].includes(t)))
-    return conversationFollowUp(answer, fallback);
-  if (analysis.tone === "demanding") return "What specific evidence would show those standards are improving?";
-  if (analysis.tone === "supportive") return "How will you translate that support into opportunities for " + subject + "?";
-  return fallback;
+    return `You said “${reference}”. ${conversationFollowUp(answer, fallback)}`;
+  if (analysis.tone === "demanding") return `You said “${reference}”. What specific evidence would show those standards are improving?`;
+  if (analysis.tone === "supportive") return `You said “${reference}”. How will you translate that support into opportunities for ${subject}?`;
+  return `You said “${reference}”. ${fallback}`;
 }

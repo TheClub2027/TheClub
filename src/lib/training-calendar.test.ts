@@ -2,6 +2,18 @@ import test from "node:test";
 import { getTrainingSessionDetails, resetTrainingDay, runAIPlayerTrainingWeek } from "./game";
 import assert from "node:assert/strict";
 import { addCalendarDays, advanceCareerDays, createCareer, getClub, normalizeCareer, playMatchday, setTrainingDay, startManagedMatch } from "./game";
+import { indexTrainingFixtures } from "./training-planner";
+
+test("indexed training dates match the full calendar for match, recovery and custom days", () => {
+  let career = createCareer("Indexed calendar QA", "WPR");
+  const fixture = career.fixtures.find(f => [f.homeClubId, f.awayClubId].includes(career.clubId))!;
+  career = setTrainingDay(career, addCalendarDays(fixture.date, 2), { focus: "Finishing", afternoon: "Recovery", load: "Light" });
+  const index = indexTrainingFixtures([...career.fixtures, ...(career.domesticCupFixtures ?? []), ...(career.continentalFixtures ?? [])]);
+  for (let offset = -4; offset <= 4; offset++) {
+    const day = addCalendarDays(fixture.date, offset);
+    assert.deepEqual(getTrainingSessionDetails(career, day, index.get(career.clubId) ?? []), getTrainingSessionDetails(career, day));
+  }
+});
 
 test("manager plans override automatic recovery and can be reset, while matchdays remain protected", () => {
   const career = createCareer("Fixture training QA", "WPR");

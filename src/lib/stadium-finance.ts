@@ -8,6 +8,15 @@ export function constructionPaymentSchedule(cost: number) {
   return [{ label: "Commissioning", amount: deposit }, { label: "Structure", amount: structure },
     { label: "Handover", amount: total - deposit - structure }];
 }
+
+/** Cash required to start a project and the amount committed to later milestones. */
+export function getConstructionFunding(cost: number, balance: number, reserve = 0) {
+  const schedule = constructionPaymentSchedule(cost);
+  const deposit = schedule[0].amount;
+  const available = Math.max(0, balance - reserve);
+  return { schedule, deposit, remaining: Math.max(0, Math.round(cost) - deposit), available,
+    shortfall: Math.max(0, deposit + reserve - balance), canCommission: balance - deposit >= reserve };
+}
 /** Calendar forecast assuming each remaining workday is funded. Fixture dates do not affect milestones. */
 export function forecastConstructionPayments(project: Project, _fixtureDates: string[], today: string) {
   const finance = getConstructionFinance(project);

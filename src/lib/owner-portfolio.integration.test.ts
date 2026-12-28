@@ -17,7 +17,10 @@ test("commercial terms, ground works and supporter decisions stay with the selec
   const quote = getOwnerGroundInvestment(career, id, "Pitch renewal")!;
   const before = career.clubs.find(c => c.id === id)!.balance;
   career = fundOwnerGroundInvestment(career, id, "Pitch renewal");
-  assert.equal(career.clubs.find(c => c.id === id)!.balance, before - quote.cost);
+  const funded = career.clubs.find(c => c.id === id)!;
+  const deposit = Math.round(quote.cost * 0.3);
+  assert.equal(funded.balance, before - deposit);
+  assert.deepEqual(funded.stadium.project?.finance, { paid: deposit, total: quote.cost });
   assert.equal(fundOwnerGroundInvestment(career, id, "Seating expansion"), career);
   career = setOwnerTicketPrice(career, id, 55);
   assert.equal(career.clubs.find(c => c.id === id)!.ticketPrice, 55);

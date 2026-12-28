@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assessChairmanFit, chairmanPriorities, managerAdvert, assessFinalManagerCompetition } from "./manager-recruitment";
+import { assessChairmanFit, chairmanPriorities, managerAdvert, assessFinalManagerCompetition, managerContractTerms, assessManagerTerms } from "./manager-recruitment";
 
 test("final interviews compete against the recorded field and preserve legacy thresholds", () => {
   assert.equal(assessFinalManagerCompetition(60, 80).successful, true);
@@ -23,7 +23,7 @@ test("operating margins influence financial assessment only when recorded", () =
   assert.ok(financial({ income: 100, expenditure: 150, wages: 80, statements: 10 }) < 55);
   assert.ok(financial({ income: 100, expenditure: 70, wages: 40, statements: 1 }) < 65);
 });
-import { createUnemployedCareer, advanceCareerCalendarDay, getCalendarDate, normalizeCareer, negotiateManagerOffer } from "./game";
+import { createUnemployedCareer, advanceCareerCalendarDay, getCalendarDate, normalizeCareer, negotiateManagerOffer, getManagerJobVacancies } from "./game";
 
 test("unemployed careers can advance and survive a reload", () => {
   const career = createUnemployedCareer("Unemployed QA", "WPR");
@@ -35,7 +35,7 @@ test("unemployed careers can advance and survive a reload", () => {
   const next = advanceCareerCalendarDay(restored);
   assert.ok(getCalendarDate(next.career) > getCalendarDate(career));
   assert.equal(next.career.unemployed, true);
-  const clubId = career.clubId;
+  const clubId = getManagerJobVacancies(career, true)[0].id;
   const offered = { ...career, pendingJobInterview: { clubId, status: "offered" as const, questionIndex: 10, answers: [],
     offer: { weeklyWage: 20000, years: 2, compensation: 0, attempts: 0 } } };
   const rejected = negotiateManagerOffer(offered, 1000000, 3);
@@ -60,4 +60,18 @@ test("adverts have stable deadlines and salary ranges within the month", () => {
   assert.deepEqual(advert, managerAdvert(club, "2026-07-02"));
   assert.ok(advert.salary[1] > advert.salary[0]);
   assert.equal(advert.budget, 500000);
+});
+
+test("contract negotiations reflect remaining employment and board confidence", () => {
+  const input = { clubReputation: 70, managerReputation: 70, assessment: 80, season: 3 };
+  const unemployed = managerContractTerms(input);
+  const employed = managerContractTerms({ ...input, currentContract: { weeklyWage: 10000, endSeason: 5 } });
+  assert.equal(unemployed.compensation, 0);
+  assert.equal(employed.compensation, 390000);
+  assert.equal(managerContractTerms({ ...input, currentContract: { weeklyWage: 10000, endSeason: 10 } }).compensation, 520000);
+  assert.equal(assessManagerTerms(employed, employed.baseWage, 3, 0).accepted, true);
+  assert.equal(assessManagerTerms(employed, Math.round(employed.baseWage * 1.1), 3, 0).accepted, false);
+  assert.equal(assessManagerTerms(managerContractTerms({ ...input, assessment: 55 }), employed.baseWage, 3, 0).accepted, false);
+  assert.equal(assessManagerTerms(employed, employed.baseWage, 2, 3).accepted, true);
+  assert.equal(assessManagerTerms(employed, employed.baseWage * 2, 2, 0).accepted, false);
 });

@@ -25,3 +25,21 @@ test("construction deposits, forecast, save and milestone settlement reconcile",
   assert.equal(getClub(stalled).stadium.project?.finance?.stalled, true);
   assert.notEqual(getClub(stalled).stadium.medicalCentreLevel, 1);
 });
+
+test("commissioning needs the deposit and later milestones can be funded separately", () => {
+  const career = createCareer("Deposit QA", "WPR");
+  const club = getClub(career);
+  club.balance = 350000; club.boardTrust = 85;
+  const funded = startStadiumProject(career, "Medical centre", 1000000, 2, { medicalCentreLevel: 1 });
+  assert.notEqual(funded, career);
+  assert.equal(getClub(funded).balance, 50000);
+  const stalled = advanceCareerDays(funded, 7);
+  assert.equal(getClub(stalled).stadium.project?.finance?.stalled, true);
+  assert.equal(getClub(stalled).stadium.project?.finance?.paid, 300000);
+  getClub(stalled).balance = 1000000;
+  const completed = advanceCareerDays(stalled, 15);
+  assert.equal(getClub(completed).stadium.project, null);
+  assert.equal(getClub(completed).stadium.medicalCentreLevel, 1);
+  club.balance = 299999;
+  assert.equal(startStadiumProject(career, "Medical centre", 1000000, 2, { medicalCentreLevel: 1 }), career);
+});

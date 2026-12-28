@@ -1,6 +1,19 @@
 export const TRAINING_FOCI = ["Tactical shape", "Possession", "Attacking patterns", "Defensive shape", "Transition", "Finishing", "Goalkeeping", "Conditioning", "Recovery", "Matchday"] as const;
 export type TrainingFocus = typeof TRAINING_FOCI[number];
 export type TrainingDayPlan = { focus: TrainingFocus; afternoon: TrainingFocus; load: "Light" | "Normal" | "Intense" };
+
+export function isTrainingDate(date: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  const parsed = Date.parse(date + "T12:00:00Z");
+  return Number.isFinite(parsed) && new Date(parsed).toISOString().slice(0, 10) === date;
+}
+
+/** Matchday is assigned by the fixture calendar and cannot be scheduled manually. */
+export function isEditableTrainingPlan(plan: TrainingDayPlan) {
+  return TRAINING_FOCI.includes(plan.focus) && TRAINING_FOCI.includes(plan.afternoon)
+    && plan.focus !== "Matchday" && plan.afternoon !== "Matchday"
+    && ["Light", "Normal", "Intense"].includes(plan.load);
+}
 export const systemKey = (formation: string, style: string) => formation + "|" + style;
 
 /** Seed an untracked player's prior club experience when they enter a career.

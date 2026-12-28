@@ -31,7 +31,9 @@ export default function ClubGroundArtwork({ club, fillFrame = false }: { club: C
     const tiers = Math.max(1, Math.min(4, club.stadium.standTiers?.[side] ?? club.stadium.tiers));
     const design = getStandDesign((club.stadium.standDesigns?.[side] ?? "heritage-pavilion") as StandDesignId);
     const structure = STAND_STRUCTURES[design.profile];
-    return { tiers, depth: 6 + tiers * 4 * structure.rowFactor, height: 2 + tiers * (2.8 + structure.riserHeight) };
+    const wall = design.profile === "giant-end";
+    return { tiers: wall ? 1 : tiers, depth: 6 + (wall ? 1 : tiers) * 4 * structure.rowFactor,
+      height: wall ? 2 + 4 * (2.8 + structure.riserHeight) : 2 + tiers * (2.8 + structure.riserHeight) };
   };
   const terrain = club.stadium.siteSetting ?? "Suburban campus";
   const mainStand = getMainStadiumStand(club.stadium.standTiers, club.stadium.tiers);
@@ -102,6 +104,8 @@ export default function ClubGroundArtwork({ club, fillFrame = false }: { club: C
           return <polygon key={i} points={polygon([a(bounds.min,v,y),a(bounds.max,v,y),a(bounds.max,next,y+1),a(bounds.min,next,y+1)])} fill={"url(#"+id+"seats"+side+")"} stroke="#394a43" strokeWidth=".45"/>;
         })}
         {roofed && <polygon points={polygon([a(bounds.min-1,depth+1,height+3),a(bounds.max+1,depth+1,height+3),a(bounds.max+1,depth*.48,height+4),a(bounds.min-1,depth*.48,height+4)])} fill={"url(#"+id+"roof)"} stroke="#647680" strokeWidth="1"/>}
+        {roofed && getStandDesign((club.stadium.standDesigns?.[side] ?? "heritage-pavilion") as StandDesignId).profile === "twin-span" &&
+          [.58, .88].map(r => <polyline key={r} points={polygon([a(bounds.min, depth*r, height+4.4), a(bounds.max, depth*r, height+4.4)])} fill="none" stroke="#aebbb7" strokeWidth="1.2"/>)}
         {side === mainStand && (() => {
           const { direction, crest: { width: crestWidth, height: crestHeight }, crestCenter: u } = getStadiumSignLayout(side, bounds, height, true);
           const top = height * .58 + crestHeight / 2;

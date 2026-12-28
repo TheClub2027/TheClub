@@ -23,14 +23,14 @@ test("unaffordable and invalid requests expose their failed checks", () => {
   assert.equal(assessManagerBoardRequest(club, "staff", 1, "Chairperson").checks.at(-1)?.passed, false);
 });
 
-test("stadium approval is retained when construction cannot be fully funded", () => {
+test("stadium approval is retained when the construction deposit cannot be funded", () => {
   const career = createCareer("Stadium funding QA", "WPR");
   const club = getClub(career);
   club.boardTrust = 80;
   club.balance = 1_000_000;
   const approved = requestManagerBoardSupport(career, "stadium", 1);
   assert.ok(hasNewStadiumApproval(getClub(approved)));
-  assert.equal(startStadiumProject(approved, "New stadium · Test Ground", 1_500_000, 12, { capacity: 8000 }), approved);
+  assert.equal(startStadiumProject(approved, "New stadium · Test Ground", 4_000_000, 12, { capacity: 8000 }), approved);
   assert.ok(hasNewStadiumApproval(getClub(approved)));
   assert.equal(startStadiumProject(approved, "New stadium · Test Ground", -1, 12, {}), approved);
   const built = startStadiumProject(approved, "New stadium · Test Ground", 800_000, 12, { capacity: 8000 });

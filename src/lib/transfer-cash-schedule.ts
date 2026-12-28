@@ -14,7 +14,9 @@ export function transferInstallmentRows(plan: TransferInstallmentPlan, through: 
   const end = Date.parse(through + "T12:00:00Z");
   for (let remaining = plan.installmentsRemaining; remaining > 0 && time <= end && rows.length < 1200; remaining--, time += 30 * DAY) {
     const amount = remaining === 1 ? plan.finalInstallmentAmount : plan.installmentAmount;
-    if (!Number.isFinite(amount) || amount <= 0) break;
+    // Older saves can contain zero-value preliminary instalments with the
+    // remainder due on the final date. Advance past them to reach that payment.
+    if (!Number.isFinite(amount) || amount < 0) break;
     rows.push({ date: new Date(time).toISOString().slice(0, 10), amount });
   }
   return rows;
@@ -41,6 +43,7 @@ export function transferCashSchedule(career: Pick<Career, "transferInstallments"
     const direction = plan.buyerClubId === clubId ? -1 : plan.sellerClubId === clubId ? 1 : 0;
     if (!direction) continue;
     for (const row of transferInstallmentRows(plan, limit)) {
+      if (row.amount === 0) continue;
       rows.push({ date: row.date, player: plan.playerName, amount: row.amount * direction, kind: row.date < today ? "Overdue instalment" : "Instalment" });
     }
   }

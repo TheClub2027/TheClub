@@ -57,3 +57,25 @@ export function assessFinalManagerCompetition(application: number, interview: nu
   const required = Math.max(61, competition ? competition.strongest - 5 : 61);
   return { score, required, successful: interview >= 66 && score >= required };
 }
+
+/** Set an initial offer and the board's negotiating limits for this appointment. */
+export function managerContractTerms(input: { clubReputation: number; managerReputation: number; assessment: number;
+  currentContract?: { weeklyWage: number; endSeason: number } | null; season: number }) {
+  const baseWage = Math.max(250, Math.round((500 + input.clubReputation ** 2 * 8 + input.managerReputation * 25) / 250) * 250);
+  const maxYears = input.assessment >= 75 && input.managerReputation >= input.clubReputation - 5 ? 3 : 2;
+  const remaining = input.currentContract ? Math.max(1, input.currentContract.endSeason - input.season + 1) : 0;
+  const compensation = input.currentContract ? Math.round(Math.max(0, input.currentContract.weeklyWage) * Math.min(52, remaining * 13)) : 0;
+  return { baseWage, maxYears, years: 2, compensation };
+}
+
+/** Longer commitments trade salary flexibility for security. A failed proposal leaves the offer intact. */
+export function assessManagerTerms(terms: ReturnType<typeof managerContractTerms>, wage: number, years: number, attempts: number) {
+  if (!Number.isFinite(wage) || wage < 250 || !Number.isInteger(years) || years < 1 || years > 3)
+    return { accepted: false, reason: "Enter a valid weekly wage and contract term." };
+  if (years > terms.maxYears) return { accepted: false, reason: "The board declined the term and will only commit to " + terms.maxYears + " years for this appointment." };
+  const roundedWage = Math.round(wage / 250) * 250;
+  const ceiling = Math.round(terms.baseWage * (1 + Math.max(0, .12 - Math.max(0, attempts) * .04) - (years === 3 ? .05 : 0)) / 250) * 250;
+  if (roundedWage < Math.round(terms.baseWage * .65 / 250) * 250 || roundedWage > ceiling)
+    return { accepted: false, reason: "The board declined the wage proposal. A longer deal limits its wage flexibility." };
+  return { accepted: true, reason: "The board accepted your proposed terms.", wage: roundedWage };
+}

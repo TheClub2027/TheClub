@@ -3,11 +3,12 @@ import assert from "node:assert/strict";
 import { isStadiumTreeClearOfRoads, clearOfScreenRoads, clearOfStadiumStreets, stadiumFootprintClearsStreets, stadiumFootprintClearsLoop, planStadiumDistrictLots, clearOfIllustratedStadiumRoads, STADIUM_ILLUSTRATED_ROADS } from "./stadium-tree-clearance";
 import { getStadiumLandAccessRoads } from "./stadium-facilities";
 
-test("planting clears the loop and all four approaches", () => {
+test("planting clears the forecourt and all four approaches", () => {
   for (const [x,z] of [[151,0],[-151,0],[0,98],[0,-98],[100,65]]) {
     assert.equal(isStadiumTreeClearOfRoads(x,z,100,50), false, String([x,z]));
   }
-  assert.equal(isStadiumTreeClearOfRoads(120,20,100,50), true);
+  assert.equal(isStadiumTreeClearOfRoads(120,20,100,50), false);
+  assert.equal(isStadiumTreeClearOfRoads(150,35,100,50), true);
 });
 
 test("tree canopies clear street corners and junctions", () => {

@@ -12,7 +12,7 @@ test("club lookups and workspace evidence leave legacy records unchanged", () =>
   club.name = "  Westport   Rangers  ";
   const before = structuredClone(c);
   assert.ok(getClub(c).name.trim());
-  assert.notEqual(getClub(c).name, club.name);
+  assert.equal(getClub(c), club, "lookups return the canonical record for commands");
   getWorkspaceInsight(c, "overview");
   getWorkspaceEvidence(c, "overview");
   assert.deepEqual(c, before);

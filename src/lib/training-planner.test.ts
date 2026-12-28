@@ -1,5 +1,5 @@
 import test from "node:test";
-import { indexTrainingFixtures } from "./training-planner";
+import { indexTrainingFixtures, isTrainingDate, isEditableTrainingPlan, type TrainingDayPlan } from "./training-planner";
 import assert from "node:assert/strict";
 import { defaultTrainingDay, fixtureAwareTrainingDay, individualSystemScore, learnSystemScore, systemKey, teamSystemScore, trainingWeekDates, withPriorSystemExperience } from "./training-planner";
 import { recommendIndividualTraining } from "./training-advice";
@@ -9,6 +9,20 @@ test("calendar weeks and match days are stable", () => {
   assert.deepEqual(trainingWeekDates("2026-07-08"), ["2026-07-06","2026-07-07","2026-07-08","2026-07-09","2026-07-10","2026-07-11","2026-07-12"]);
   assert.equal(defaultTrainingDay("2026-07-11", true).focus, "Matchday");
   assert.equal(defaultTrainingDay("2026-07-12", false).focus, "Recovery");
+});
+
+test("training edits reject impossible dates, invalid sessions and manual matchdays", () => {
+  const career = createCareer("Training validation QA", "WPR");
+  const plan = { focus: "Possession", afternoon: "Recovery", load: "Normal" } as const;
+  assert.equal(isTrainingDate("2028-02-29"), true);
+  for (const date of ["2026-02-30", "2026-13-01", "2026-7-01", "invalid"]) {
+    assert.equal(isTrainingDate(date), false);
+    assert.equal(setTrainingDay(career, date, plan), career);
+  }
+  const invalid = { ...plan, afternoon: "Matchday" } as const;
+  assert.equal(isEditableTrainingPlan(invalid), false);
+  assert.equal(setTrainingDay(career, "2026-07-06", invalid), career);
+  assert.equal(isEditableTrainingPlan({ ...plan, focus: "Unknown" } as unknown as TrainingDayPlan), false);
 });
 test("automatic training adapts to midweek matches and congestion across weeks", () => {
   const fixtures = ["2026-07-08", "2026-07-11"];

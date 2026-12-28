@@ -1,13 +1,14 @@
 "use client";
 import { getGroundSignature } from "@/lib/ground-signature";
+import { getStadiumFamilyPlan, identifyStadiumFamily, STADIUM_FAMILIES, STADIUM_FAMILY_DESCRIPTIONS } from "@/lib/stadium-architecture-plan";
 
 import { getConstructionTimeline } from "@/lib/construction-timeline";
 import { leagueDefinition } from "@/lib/league-pyramid";
 import { type CSSProperties, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { Activity, BadgeCheck, Building2, Check, Clock3, Dumbbell, GraduationCap, HeartPulse, Lightbulb, MapPinned, Search, Store, Trophy, Wrench } from "lucide-react";
-import { estimateStadiumCommercialIncome, getStadiumTrading, getClub, getClubFacilityUpgradeCost, hasNewStadiumApproval, purchaseStadiumLand, startStadiumProject, upgradeClubFacility } from "@/lib/game";
-import { CORNER_STAND_DESIGN_OPTIONS, STAND_DESIGN_OPTIONS, STAND_FACADES, STAND_FRONTAGES, STAND_STRUCTURES, defaultExecutiveBoxes, defaultStandDesigns, defaultStandFacades, defaultStandFrontages, defaultStandNames, defaultStandRoofs, defaultStandSeatColors, getStandBuildCost, getStandDesign, getStandTierChangeCost, standCapacityFactor } from "@/lib/stadium-designs";
+import { estimateStadiumCommercialIncome, getStadiumTrading, getClub, getClubFacilityUpgradeCost, getOwnerReserve, getOwnerClubPolicy, hasNewStadiumApproval, purchaseStadiumLand, startStadiumProject, upgradeClubFacility } from "@/lib/game";
+import { CORNER_STAND_DESIGN_OPTIONS, STAND_DESIGN_OPTIONS, STAND_FACADES, STAND_FRONTAGES, STAND_STRUCTURES, defaultExecutiveBoxes, defaultStandDesigns, defaultStandFacades, defaultStandFrontages, defaultStandNames, defaultStandRoofs, defaultStandSeatColors, getStandBuildCost, getStandDesign, getStandMaxTiers, getStandTierChangeCost, standCapacityFactor } from "@/lib/stadium-designs";
 import { FACILITY_DESIGNS, FACILITY_LOCATIONS, FACILITY_SIZES, defaultFacilityPlan, facilityBuildFactor, facilityLayoutChangeCost, facilitySizeFactor, findStadiumParcelPosition, getStadiumSiteDimensions, getFacilityFootprint, defaultFacilityPosition, validateStadiumFacilityPlots, normalizeFacilityPlan, siteParcelAcquisitionCost, STADIUM_LAND_SIDES } from "@/lib/stadium-facilities";
 import type { FacilityLayout, FacilitySize, StadiumFacilityKey, StadiumFacilityPlan, StadiumLandSide } from "@/lib/stadium-facilities";
 import type { Career, CornerSide, CornerStands, CornerStandDesigns, Roof, StandDesignId, StandDesigns, StandFacades, StandFrontages, StandNames, StandRoofs, StandSeatColors, ExecutiveBoxesBySide, StandSide, StandTiers, Stadium } from "@/lib/game";
@@ -22,6 +23,7 @@ import { estimateMatchdayGate, getCalendarDate, getNextFixture } from "@/lib/gam
 import { estimateMainStandRoofCoverage, getPitchInspection } from "@/lib/stadium-inspection";
 import { getCampusAccessPlan } from "@/lib/stadium-access";
 import { forecastStadiumAtDate } from "@/lib/stadium-construction-forecast";
+import { getConstructionFunding } from "@/lib/stadium-finance";
 import { projectedGroundCapacity, estimateStandSeats, quoteStandStructure } from "@/lib/stadium-design-impact";
 const NewGroundScene = dynamic(() => import("./new-ground-scene"), { ssr: false, loading: () => <div className="new-ground-loading">Loading 3D site…</div> });
 
@@ -167,7 +169,7 @@ function StandProfileArt({ designId, tiers, color, className }: { designId: Stan
   const design = getStandDesign(designId);
   const uniqueId = useId().replaceAll(":", "");
   const structure = STAND_STRUCTURES[design.profile];
-  const levels = Math.max(1, Math.min(4, tiers));
+  const levels = Math.max(1, Math.min(getStandMaxTiers(designId), tiers));
   const width = Math.min(160, 135 * structure.spanFactor);
   const left = (200 - width) / 2;
   const right = left + width;
@@ -178,8 +180,8 @@ function StandProfileArt({ designId, tiers, color, className }: { designId: Stan
   const roofed = design.profile !== "terrace" && design.profile !== "open-bank";
   const roofHigh = topY - (giant ? 10 : structure.overhang > 10 ? 11 : 7);
   const frame = design.profile === "truss" || design.profile === "modular" || design.profile === "ribbon" || giant;
-  const glazed = design.profile === "glass" || design.profile === "hospitality" || design.profile === "asymmetric";
-  const brick = design.profile === "heritage" || design.profile === "brick-pavilion";
+  const glazed = design.profile === "glass" || design.profile === "hospitality" || design.profile === "asymmetric" || design.profile === "sweeping-canopy";
+  const brick = design.profile === "heritage" || design.profile === "brick-pavilion" || design.profile === "urban-grandstand";
   const modular = design.profile === "modular";
   const standing = design.profile === "standing";
   const seatColor = color;
@@ -216,10 +218,17 @@ function StandProfileArt({ designId, tiers, color, className }: { designId: Stan
     <path d={`M${left - 2} ${baseY - 1} H${right + 2} V84 H${left - 2}Z`} fill={brick ? "#9b6d4e" : glazed ? "#8db5ae" : "#455850"} stroke="#e4d2a5" strokeWidth="1" opacity={glazed ? ".82" : ".97"} />
     {brick && <g stroke="#c19570" strokeWidth=".7" opacity=".78">{Array.from({ length: 4 }, (_, row) => <path key={`course-${row}`} d={`M${left + 4} ${80 + row} H${right - 4}`} />)}{Array.from({ length: 5 }, (_, bay) => <path key={`joint-${bay}`} d={`M${left + 11 + bay * (width - 22) / 5} 80 V${81 + bay % 2 * 2}`} />)}</g>}
     {glazed && Array.from({ length: 11 }, (_, index) => <path key={index} d={`M${left + 7 + index * (width - 14) / 10} ${baseY} V84`} stroke="#d5e5db" strokeWidth=".7" opacity=".9" />)}
+    {design.profile === "metal-shroud" && <g stroke="#c7d0ce" strokeWidth="1" opacity=".9">
+      {Array.from({ length: 18 }, (_, i) => <path key={i} d={`M${left + i * width / 18} 78 l2 6`} />)}
+      <path d={`M${left} 81 H${right} M${left} 83 H${right}`} />
+    </g>}
+    {design.profile === "cable-ring" && <g stroke="#e3d8ab" strokeWidth="1.2" fill="none">
+      {[-.32, 0, .32].map((t) => <path key={t} d={`M${100 + t * width - 10} ${roofHigh + 2} L${100 + t * width} ${roofHigh - 8} L${100 + t * width + 10} ${roofHigh + 2}`} />)}
+    </g>}
     {design.profile === "hospitality" && <g><path d={`M${left + 9} ${baseY - 13} H${right - 9} V${baseY - 7} H${left + 9}Z`} fill="#314d46" stroke="#d9bd78" strokeWidth="1" />{Array.from({ length: 7 }, (_, index) => <rect key={index} x={left + 13 + index * (width - 32) / 7} y={baseY - 12} width="4" height="4" fill="#b9d4c7" />)}</g>}
     {standing && Array.from({ length: Math.min(4, levels) }, (_, index) => <path key={index} d={`M${left + 7 + index * 2} ${baseY - 4 - index * height / levels} H${right - 7 - index * 2}`} stroke="#e0bd65" strokeWidth="1.2" />)}
     {modular && <g stroke="#e4e5d5" strokeWidth="1.25" fill="none">{[-1, 0, 1].map((bay) => <path key={bay} d={`M${100 + bay * width * .27} ${baseY} V${topY + 4} M${91 + bay * width * .27} ${baseY - 2} H${109 + bay * width * .27}`} />)}</g>}
-    {roofed && <path d={design.profile === "bowl" || design.profile === "crescent" ? `M${left - 12} ${roofHigh + 5} Q100 ${roofHigh - 12} ${right + 12} ${roofHigh + 5}` : `M${left - (structure.overhang / 2)} ${roofHigh + (design.profile === "asymmetric" ? 7 : 3)} L${right + structure.overhang / 2} ${roofHigh - (design.profile === "asymmetric" ? 6 : 1)}`} fill="none" stroke={design.profile === "glass" ? "#d6e6da" : "#d4d6c5"} strokeWidth={design.profile === "ribbon" || giant ? 4 : 3} strokeLinecap="round" />}
+    {roofed && <path d={design.profile === "bowl" || design.profile === "crescent" || design.profile === "sweeping-canopy" || design.profile === "cable-ring" || design.profile === "terraced-amphitheatre" ? `M${left - 12} ${roofHigh + 5} Q100 ${roofHigh - 12} ${right + 12} ${roofHigh + 5}` : `M${left - (structure.overhang / 2)} ${roofHigh + (design.profile === "asymmetric" ? 7 : 3)} L${right + structure.overhang / 2} ${roofHigh - (design.profile === "asymmetric" ? 6 : 1)}`} fill="none" stroke={design.profile === "glass" ? "#d6e6da" : "#d4d6c5"} strokeWidth={design.profile === "ribbon" || design.profile === "metal-shroud" || giant ? 4 : 3} strokeLinecap="round" />}
     {frame && <g stroke={design.profile === "modular" ? "#d7dac5" : "#c7b878"} strokeWidth={giant ? 2.1 : 1.4} fill="none"><path d={`M${left + 9} ${baseY - 2} L${left + 21} ${topY - 2} L${left + 34} ${baseY - 2} M${right - 35} ${baseY - 2} L${right - 22} ${topY - 2} L${right - 9} ${baseY - 2}`} />{design.profile === "truss" && <path d={`M${left + 13} ${baseY - 6} L${left + 25} ${baseY - 6} L${left + 21} ${topY + 2}Z M${right - 13} ${baseY - 6} L${right - 25} ${baseY - 6} L${right - 21} ${topY + 2}Z`} />}</g>}
   </svg>;
 }
@@ -233,6 +242,11 @@ function StandBlueprint({ designId, tiers, seating, color }: { designId: StandDe
 function StandGalleryPhoto({ designId, tiers, color }: { designId: StandDesignId; tiers: number; color: string }) {
   const design = getStandDesign(designId);
   const index = Math.max(0, STAND_DESIGN_OPTIONS.findIndex((option) => option.id === designId));
+  // The photo sheets cover the original designs. New profiles use their own
+  // structural drawing so the preview reflects the selected stand.
+  if (index >= 12 || design.profile === "giant-end") return <span className="stand-gallery-art">
+    <StandProfileArt designId={designId} tiers={tiers} color={color} className="stand-blueprint" />
+  </span>;
   const atlasIndex = index % 12;
   const cell = atlasIndex % 6;
   const column = cell % 3;
@@ -276,6 +290,8 @@ export default function StadiumArchitect({ career, setCareer, onBoardRequests }:
     { label: "Midnight charcoal", value: "#252c2b" },
   ].filter((option, index, options) => options.findIndex((candidate) => candidate.value.toLowerCase() === option.value.toLowerCase()) === index), [club.colors]);
   const [draft, setDraft] = useState<Draft>(() => { const current = club.stadium; return makeDraft({ ...current, ...(current.project?.upgrades ?? {}) }, club.colors[0], club.id); });
+  const [familyChoice, setFamilyChoice] = useState("Silver arena");
+  const [beforeFamily, setBeforeFamily] = useState<Draft | null>(null);
   const [stadiumSceneReady, setStadiumSceneReady] = useState(false);
   const preferPlan = useStadiumPlanView();
   const [mobile3d, setMobile3d] = useState(false);
@@ -388,12 +404,16 @@ export default function StadiumArchitect({ career, setCareer, onBoardRequests }:
     const seatingCost = (draft.seats !== stadium.seats ? 180_000 : 0) + (draft.standing !== stadium.standing ? 190_000 : 0);
     const ownedLand = new Set(stadium.acquiredLand ?? []);
     const landCost = (draft.acquiredLand ?? []).filter((side) => !ownedLand.has(side)).reduce((sum, side) => sum + siteParcelAcquisitionCost(stadium.siteSetting, side, stadium.capacity), 0);
-    return standCost + finishCost + roofCost + boxCost + cornerCost + cornerDesignCost + facilityCost + landCost + seatingCost + Math.abs(draft.floodlights - stadium.floodlights) * 145_000 + Math.abs(draft.pitchQuality - stadium.pitchQuality) * 150_000 + Math.ceil(Math.abs(draft.drainage - stadium.drainage) / 20) * 65_000 + (draft.pitchSurface !== (stadium.pitchSurface ?? "Natural grass") ? 1_050_000 : 0) + (draft.underfloorHeating !== (stadium.underfloorHeating ?? false) ? 1_300_000 : 0) + (draft.pitchCondition === 100 && (stadium.pitchCondition ?? 82) < 100 ? 420_000 : 0);
+    const architecturalRefit = draft.architecture !== stadium.architecture ? Math.round(stadium.capacity * 18 / 1000) * 1000 : 0;
+    return architecturalRefit + standCost + finishCost + roofCost + boxCost + cornerCost + cornerDesignCost + facilityCost + landCost + seatingCost + Math.abs(draft.floodlights - stadium.floodlights) * 145_000 + Math.abs(draft.pitchQuality - stadium.pitchQuality) * 150_000 + Math.ceil(Math.abs(draft.drainage - stadium.drainage) / 20) * 65_000 + (draft.pitchSurface !== (stadium.pitchSurface ?? "Natural grass") ? 1_050_000 : 0) + (draft.underfloorHeating !== (stadium.underfloorHeating ?? false) ? 1_300_000 : 0) + (draft.pitchCondition === 100 && (stadium.pitchCondition ?? 82) < 100 ? 420_000 : 0);
   }, [club.colors, club.id, draft, newStadiumMode, newStadiumSiteSide, stadium]);
   const currentCommercialIncome = estimateStadiumCommercialIncome(stadium, club.reputation);
   const projectedCommercialIncome = estimateStadiumCommercialIncome(draft, club.reputation);
   const nextIncomePerExecutiveSuite = Math.round((350 + club.reputation * 1.2) * (0.65 + club.reputation / 100));
+  const selectedFamily = identifyStadiumFamily(club.id, draft.standDesigns, draft.architecture);
   const changed = cost > 0;
+  const reserve = career.ownershipCareer ? getOwnerReserve(career, club.id, getOwnerClubPolicy(career, club.id).reserveMonths) : 0;
+  const funding = getConstructionFunding(cost, club.balance, reserve);
   const duration = Math.max(2, Math.ceil(cost / 850_000));
   const capacity = useMemo(() => projectedGroundCapacity(stadium, draft, stadium.standDesigns ?? defaultStandDesigns(stadium.architecture, club.id), newStadiumMode ? SIDES.filter(side => draft.groundLayout?.stands[side.id]).map(side => side.id) : undefined), [stadium, draft, club.id, newStadiumMode]);
   // The blueprint represents the completed ground. Live closures are shown separately.
@@ -405,7 +425,27 @@ export default function StadiumArchitect({ career, setCareer, onBoardRequests }:
   const standSeats = useMemo(() => estimateStandSeats(capacity, draft.standTiers, draft.standDesigns), [capacity, draft.standTiers, draft.standDesigns]);
 
   const change = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((current) => ({ ...current, [key]: value }));
-  const updateSideTier = (side: StandSide, delta: number) => change("standTiers", { ...draft.standTiers, [side]: Math.max(1, Math.min(4, draft.standTiers[side] + delta)) });
+  const previewFamily = () => {
+    const plan = getStadiumFamilyPlan(club.id, familyChoice);
+    if (!plan) return;
+    setBeforeFamily(draft);
+    setDraft(current => ({ ...current, architecture: plan.architecture, standDesigns: plan.designs,
+      standTiers: plan.tiers, standRoofs: plan.roofs, roof: plan.roof, standFacades: defaultStandFacades(plan.designs),
+      cornerStands: plan.corners }));
+    setSelectedStand("south");
+    setEditingStand("south");
+    setPickerSide(null);
+    setMessage("Blueprint preview applied. Review the cost and submit it for board approval when ready.");
+  };
+  const undoFamily = () => {
+    if (!beforeFamily) return;
+    setDraft(current => ({ ...current, architecture: beforeFamily.architecture, standDesigns: beforeFamily.standDesigns,
+      standTiers: beforeFamily.standTiers, standRoofs: beforeFamily.standRoofs, roof: beforeFamily.roof,
+      standFacades: beforeFamily.standFacades, cornerStands: beforeFamily.cornerStands }));
+    setBeforeFamily(null);
+    setMessage("Previous stand structure restored.");
+  };
+  const updateSideTier = (side: StandSide, delta: number) => change("standTiers", { ...draft.standTiers, [side]: Math.max(1, Math.min(getStandMaxTiers(draft.standDesigns[side]), draft.standTiers[side] + delta)) });
   const chooseStandDesign = (side: StandSide, designId: StandDesignId) => {
     const selectedDesign = getStandDesign(designId);
     setDraft((current) => ({
@@ -494,6 +534,7 @@ export default function StadiumArchitect({ career, setCareer, onBoardRequests }:
   const updateCornerDesign = (corner: CornerSide, design: StandDesignId) => change("cornerStandDesigns", { ...draft.cornerStandDesigns, [corner]: design });
   const startNewStadiumDesign = () => {
     if (stadium.project || !hasNewStadiumApproval(club)) return;
+    setBeforeFamily(null);
     setDraft(createNewGroundDraft(stadium, club.colors[0], club.id, club.city));
     setNewGroundFallback(false);
     setNewStadiumMode(true);
@@ -507,6 +548,7 @@ export default function StadiumArchitect({ career, setCareer, onBoardRequests }:
     setMessage("");
   };
   const returnToCurrentStadium = () => {
+    setBeforeFamily(null);
     setNewStadiumMode(false);
     setNewStadiumSiteSide(null);
     setDraft(makeDraft({ ...stadium, ...(stadium.project?.upgrades ?? {}) }, club.colors[0], club.id));
@@ -565,8 +607,9 @@ export default function StadiumArchitect({ career, setCareer, onBoardRequests }:
     };
     const name = newStadiumMode ? `New stadium · ${draft.name.trim() || club.city}` : draft.pitchCondition === 100 && (stadium.pitchCondition ?? 82) < 100 ? "Pitch relay and grounds renewal" : `Stadium redevelopment · ${club.name}`;
     const next = startStadiumProject(career, name, cost, duration, upgrades);
-    if (next === career) setMessage(club.boardTrust < 35 ? "The board needs at least 35% confidence to approve the plan." : `The club needs more cash reserves to finance this £${cost.toLocaleString("en-GB")} project.`);
+    if (next === career) setMessage(club.boardTrust < 35 ? "The board needs at least 35% confidence to approve the plan." : `Commissioning requires a ${MONEY(funding.deposit)} deposit. The remaining milestones are due during construction.`);
     else {
+      setBeforeFamily(null);
       if (newStadiumMode) newGroundProjectSubmittedRef.current = true;
       setCareer(next);
       setMessage(newStadiumMode ? "The board approved the new ground. Your current stadium remains in use until it opens." : "The board approved the project. Construction will progress as the calendar advances.");
@@ -623,7 +666,7 @@ export default function StadiumArchitect({ career, setCareer, onBoardRequests }:
     <div className="section-heading facilities-heading"><div><p className="eyebrow">GROUND · CAMPUS</p><h1>Club Facilities</h1></div><div className="facilities-heading-actions"><span className="venue-league-check"><BadgeCheck size={14} /> 5,000 capacity · floodlights</span>{!newStadiumMode && <details className="ground-start-menu"><summary>Build New Stadium</summary><div><p>{hasNewStadiumApproval(club) ? "Approval granted. Start with an empty site." : "Board approval is required."}</p>{!hasNewStadiumApproval(club) && onBoardRequests && <button type="button" className="button button-secondary" onClick={onBoardRequests}>Board Requests</button>}<button type="button" className="button button-primary" disabled={Boolean(stadium.project) || !hasNewStadiumApproval(club)} onClick={startNewStadiumDesign}>Start New Stadium</button></div></details>}</div></div>
     {message && <p className="approval-message campus-status" role="status">{message}</p>}
     <div className={`stadium-layout stadium-layout-rich ${newStadiumMode ? "new-ground-layout" : ""} ${activeUpgradeTool === null ? "stadium-controls-collapsed" : ""}`}>
-      <section className={`stadium-preview-panel ${newStadiumMode ? "is-new-stadium" : ""}`}><div className="stadium-preview-header"><div><p className="eyebrow">{newStadiumMode ? "NEW STADIUM · EMPTY SITE" : "LIVE ARCHITECTURAL PREVIEW"}</p><h2>{newStadiumMode ? draft.name : stadium.name}</h2><span>{newStadiumMode ? newStadiumSiteSide ? `${club.city} · ${newStadiumSiteSide} vacant development plot` : `${club.city} · choose an empty plot` : `${club.city} · ${club.country} · Opened ${stadium.openedYear ?? "—"}`}</span></div><div className="ground-signature"><small>GROUND CHARACTER</small><strong>{getGroundSignature(club.id,draft.architecture,draft.siteSetting,club.city).name}</strong><span>{getGroundSignature(club.id,draft.architecture,draft.siteSetting,club.city).feature}</span></div><div className="capacity-chip"><small>PROJECTED CAPACITY</small><strong>{capacity.toLocaleString("en-GB")}</strong></div></div>
+      <section className={`stadium-preview-panel ${newStadiumMode ? "is-new-stadium" : ""}`}><div className="stadium-preview-header"><div><p className="eyebrow">{newStadiumMode ? "NEW STADIUM · EMPTY SITE" : "LIVE ARCHITECTURAL PREVIEW"}</p><h2>{newStadiumMode ? draft.name : stadium.name}</h2><span>{newStadiumMode ? newStadiumSiteSide ? `${club.city} · ${newStadiumSiteSide} vacant development plot` : `${club.city} · choose an empty plot` : `${club.city} · ${club.country} · Opened ${stadium.openedYear ?? "—"}`}</span></div><div className="ground-signature"><small>GROUND CHARACTER</small><strong>{selectedFamily ?? getGroundSignature(club.id,draft.architecture,draft.siteSetting,club.city).name}</strong><span>{selectedFamily ? STADIUM_FAMILY_DESCRIPTIONS[selectedFamily] : getGroundSignature(club.id,draft.architecture,draft.siteSetting,club.city).feature}</span></div><div className="capacity-chip"><small>PROJECTED CAPACITY</small><strong>{capacity.toLocaleString("en-GB")}</strong></div></div>
         {(preferPlan || forcePlan) && !newStadiumMode && <div className="stadium-mobile-view" role="group" aria-label="Stadium rendering"><button type="button" aria-pressed={planOnly} onClick={() => { setForcePlan(true); setMobile3d(false); setStadiumSceneReady(false); }}>Plan view</button><button type="button" aria-pressed={!planOnly} onClick={() => { setForcePlan(false); setMobile3d(true); }}>3D view</button></div>}
         <div className="stadium-canvas rich-stadium-canvas">{<div hidden={newStadiumMode} className="stadium-external-zoom" role="group" aria-label="Stadium zoom"><button type="button" aria-label="Zoom out" onClick={() => setZoomCommand(v => ({ direction: "out", sequence: (v?.sequence ?? 0) + 1 }))}>−</button><span>Zoom</span><button type="button" aria-label="Zoom in" onClick={() => setZoomCommand(v => ({ direction: "in", sequence: (v?.sequence ?? 0) + 1 }))}>+</button></div>}
           {newStadiumMode ? planOnly || newGroundFallback ? <NewGroundPlan club={club} tiers={draft.standTiers} layout={draft.groundLayout ?? emptyGroundLayout()} placingPitch={placingNewPitch} selected={selectedStand} onPitch={(pitch) => { if (!newStadiumSiteSide) return; change("groundLayout", { ...(draft.groundLayout ?? emptyGroundLayout()), pitch }); setPlacingNewPitch(false); }} onStand={(side) => { selectStand(side); }} /> : <StadiumSceneBoundary onFailure={() => setNewGroundFallback(true)}><NewGroundScene club={club} stadiumName={draft.name} onUnavailable={() => setNewGroundFallback(true)} layout={draft.groundLayout ?? emptyGroundLayout()} designs={draft.standDesigns} tiers={draft.standTiers} seats={draft.standSeatColors} roofs={draft.standRoofs} placingPitch={placingNewPitch} selected={selectedStand}
@@ -694,7 +737,7 @@ export default function StadiumArchitect({ career, setCareer, onBoardRequests }:
           {summaryTab === "plan" && <>{stadium.project && <div><small>SEATS TEMPORARILY CLOSED</small><strong>{constructionSeatClosures(stadium).toLocaleString("en-GB")}</strong></div>}<div><small>PROJECT COST</small><strong>{changed ? MONEY(cost) : "No changes"}</strong></div><div><small>CONSTRUCTION</small><strong>{changed ? `${duration} weeks` : "—"}</strong></div><div><small>BOARD CONFIDENCE</small><strong>{club.boardTrust}% · {club.boardTrust >= 35 ? "Eligible" : "Below threshold"}</strong></div><div><small>ACTIVE PROJECT</small><strong>{stadium.project ? `${stadium.project.name} · ${stadium.project.weeksLeft} left` : "No construction"}</strong></div></>}
           {summaryTab === "plan" && (stadium.project ? <StadiumWorkSchedule stadium={stadium} project={stadium.project} today={getCalendarDate(career)} /> : changed ? <StadiumWorkSchedule stadium={stadium} proposed today={getCalendarDate(career)} project={{ name: newStadiumMode ? "New stadium · Proposed" : "Proposed redevelopment", weeksLeft: duration, totalWeeks: duration, cost, upgrades: { standTiers: draft.standTiers, standDesigns: draft.standDesigns, standRoofs: draft.standRoofs } }} /> : null)}
           {summaryTab === "facilities" && <><div><small>ACADEMY PROGRAMME</small><strong>Level {club.academyLevel} / 20</strong></div><div><small>TRAINING & DEVELOPMENT</small><strong>Level {club.trainingLevel} / 20</strong></div><div><small>SCOUTING NETWORK</small><strong>Level {club.scoutLevel} / 20</strong></div><div><small>PITCH</small><strong>{draft.pitchQuality}/5 · {draft.drainage}% drainage</strong></div></>}
-          {summaryTab === "finances" && <><div><small>CLUB CASH</small><strong>{MONEY(club.balance)}</strong></div><div><small>TRANSFER BUDGET</small><strong>{MONEY(club.transferBudget)}</strong></div><div><small>WAGE BUDGET / WEEK</small><strong>{MONEY(club.wageBudget)}</strong></div><div><small>PLANNED INVESTMENT</small><strong>{changed ? MONEY(cost) : "No changes"}</strong></div></>}
+          {summaryTab === "finances" && <><div><small>CLUB CASH</small><strong>{MONEY(club.balance)}</strong></div><div><small>TRANSFER BUDGET</small><strong>{MONEY(club.transferBudget)}</strong></div><div><small>WAGE BUDGET / WEEK</small><strong>{MONEY(club.wageBudget)}</strong></div><div><small>PLANNED INVESTMENT</small><strong>{changed ? MONEY(cost) : "No changes"}</strong></div>{changed && funding.schedule.map((payment, index) => <div key={payment.label}><small>{["DUE ON COMMISSIONING", "DUE AT MIDPOINT", "DUE AT HANDOVER"][index]}</small><strong>{MONEY(payment.amount)}</strong></div>)}{changed && <small>{funding.canCommission ? "Deposit funded · later payments require available cash at each milestone." : `Deposit shortfall · ${MONEY(funding.shortfall)}`}</small>}</>}
         </div>
         {summaryTab === "revenue" && (() => {
           const trading = getStadiumTrading(draft, club.reputation, Math.floor(leagueDefinition(club.leagueId).rounds / 2));
@@ -713,7 +756,7 @@ export default function StadiumArchitect({ career, setCareer, onBoardRequests }:
           <label>Stand Design<select className="field-select" value={draft.standDesigns[selectedStand]} onChange={event => chooseStandDesign(selectedStand, event.target.value as StandDesignId)}>
             {STAND_DESIGN_OPTIONS.filter(option => option.id !== "matched-bowl-corner").map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
           </select></label>
-          <div className="stepper"><button type="button" aria-label="Remove tier" disabled={draft.standTiers[selectedStand] <= 1} onClick={() => updateSideTier(selectedStand, -1)}>−</button><span>{draft.standTiers[selectedStand]} Tiers</span><button type="button" aria-label="Add tier" disabled={draft.standTiers[selectedStand] >= 4} onClick={() => updateSideTier(selectedStand, 1)}>+</button></div>
+          <div className="stepper"><button type="button" aria-label="Remove tier" disabled={draft.standTiers[selectedStand] <= 1} onClick={() => updateSideTier(selectedStand, -1)}>−</button><span>{draft.standTiers[selectedStand]} Tiers</span><button type="button" aria-label="Add tier" disabled={draft.standTiers[selectedStand] >= getStandMaxTiers(draft.standDesigns[selectedStand])} onClick={() => updateSideTier(selectedStand, 1)}>+</button></div>
           <label>Roof<select className="field-select" value={draft.standRoofs[selectedStand]} onChange={event => updateStandRoof(selectedStand, event.target.value as Roof)}>{ROOF_OPTIONS.map(roof => <option key={roof}>{roof}</option>)}</select></label>
           <div className="stand-seat-palette"><span>Seat Colour</span><div>{seatColorOptions.map(option => <button type="button" key={option.value} title={option.label} aria-label={option.label} aria-pressed={draft.standSeatColors[selectedStand] === option.value} style={{ "--seat-swatch": option.value } as CSSProperties} onClick={() => updateStandSetting("standSeatColors", selectedStand, option.value)} />)}</div></div>
           <label>Stand Name<input className="field-input" maxLength={26} value={draft.standNames[selectedStand]} onChange={event => updateStandSetting("standNames", selectedStand, event.target.value)} /></label>
@@ -726,6 +769,12 @@ export default function StadiumArchitect({ career, setCareer, onBoardRequests }:
         {message && <p role="status">{message}</p>}
       </section> : <section className="architect-controls" data-active-tool={activeUpgradeTool ?? "closed"}><nav className="facility-upgrade-toolbar" aria-label="Upgrade tools. Select a category again to close its panel."><span>UPGRADE</span>{UPGRADE_TOOLS.map(({ id, label, icon: Icon }) => <button type="button" key={id} className={activeUpgradeTool === id ? "active" : ""} aria-pressed={activeUpgradeTool === id} aria-expanded={activeUpgradeTool === id} onClick={() => goToUpgrade(id)}><Icon size={16} /><span>{label}</span></button>)}</nav><div className="architect-control-content"><div id="upgrade-stands" className={`panel card-pad rich-controls architect-tool-section ${activeUpgradeTool === "stands" ? "is-active" : ""}`}>
         <div className="control-card-head"><div><p className="eyebrow">STAND DESIGN LIBRARY</p><h2>Build each side of the bowl</h2><small className="stand-live-note">Choose a stand, compare designs and add tiers with the + control. The 3D ground previews every change before the project goes to the board.</small></div><Building2 size={17} /></div>
+        <div className="stadium-blueprint-picker">
+          <label>Stadium blueprint<select className="field-select" value={familyChoice} onChange={event => setFamilyChoice(event.target.value)}>{STADIUM_FAMILIES.map(family => <option key={family.name}>{family.name}</option>)}</select></label>
+          <small>{STADIUM_FAMILY_DESCRIPTIONS[familyChoice]}</small>
+          <div><button type="button" className="button button-secondary button-small" onClick={previewFamily}>Preview blueprint</button>
+            {beforeFamily && <button type="button" className="button button-secondary button-small" onClick={undoFamily}>Undo blueprint</button>}</div>
+        </div>
         <div className="stand-library-actions"><div><span>{changed ? "CURRENT BUILD PLAN" : "READY TO DESIGN"}</span><strong>{changed ? MONEY(cost) : "Design the selected stand"}</strong><small>{changed ? `${duration} weeks · capacity ${capacity.toLocaleString("en-GB")}` : "Adjust the selected stand or compare designs. Changes need board approval."}</small></div><button type="button" className={`button ${changed ? "button-primary" : "button-secondary"} button-small`} onClick={changed ? build : () => { const side = selectedStand ?? "north"; setSelectedStand(side); setEditorLayout("gallery"); setEditingStand(null); setPickerSide(side); }} disabled={changed && Boolean(stadium.project)}>{stadium.project ? "Construction in progress" : changed ? "Submit build plan" : "Compare designs"}<Building2 size={14} /></button></div>
         {changed && <div className="facility-project-comparison" aria-label="Project before and after">
           <div><small>Current Ground</small><strong>{stadium.capacity.toLocaleString("en-GB")} seats</strong></div>
@@ -748,7 +797,7 @@ export default function StadiumArchitect({ career, setCareer, onBoardRequests }:
               </button>
               {selected && <div className="stand-editor-actions">
                 <div className="stand-editor-action-label">Stand height</div>
-                <div className="stepper stand-tier-stepper"><button type="button" aria-label={`Reduce ${side.label} tier`} disabled={tiers[side.id] <= 1} onClick={() => updateSideTier(side.id, -1)}>−</button><span aria-live="polite">Tier {tiers[side.id]} of 4</span><button type="button" className="stand-add-tier" aria-label={`Add a tier to the ${side.label}`} disabled={tiers[side.id] >= 4} onClick={() => updateSideTier(side.id, 1)}>+ Add tier</button></div>
+                <div className="stepper stand-tier-stepper"><button type="button" aria-label={`Reduce ${side.label} tier`} disabled={tiers[side.id] <= 1} onClick={() => updateSideTier(side.id, -1)}>−</button><span aria-live="polite">Tier {tiers[side.id]} of {getStandMaxTiers(draft.standDesigns[side.id])}</span><button type="button" className="stand-add-tier" aria-label={`Add a tier to the ${side.label}`} disabled={tiers[side.id] >= getStandMaxTiers(draft.standDesigns[side.id])} onClick={() => updateSideTier(side.id, 1)}>+ Add tier</button></div>
                 <div className="stand-editor-buttons"><button type="button" className="button button-secondary button-small stand-change-button" aria-expanded={open} onClick={() => { setSelectedStand(side.id); setEditingStand(null); setPickerSide(open ? null : side.id); }}>{open ? "Close designs" : "Choose design"}</button><button type="button" className="button button-secondary button-small stand-details-button" aria-expanded={detailsOpen} onClick={() => { setSelectedStand(side.id); setPickerSide(null); setEditingStand(detailsOpen ? null : side.id); }}>{detailsOpen ? "Close details" : "Edit details"}</button></div>
               </div>}
             </div>
@@ -813,6 +862,7 @@ export default function StadiumArchitect({ career, setCareer, onBoardRequests }:
       <div id="upgrade-transport" className={`panel card-pad rich-controls architect-tool-section ${activeUpgradeTool === "transport" ? "is-active" : ""}`}><div className="control-card-head"><div><p className="eyebrow">TRANSPORT</p><h2>Connect the ground</h2><small className="stand-live-note">Place parking, road links and rail or coach access around the stadium. Choose the scale and see its cost before approval.</small></div><MapPinned size={17} /></div><div className="facility-level-list">{renderFacilityEntries("commercial", "transport")}</div></div>
       <div id="upgrade-commercial" className={`panel card-pad rich-controls architect-tool-section ${activeUpgradeTool === "commercial" ? "is-active" : ""}`}><div className="control-card-head"><div><p className="eyebrow">COMMERCIAL & OPERATIONS</p><h2>Build matchday income</h2><small className="stand-live-note">Add superstores, restaurants, hotels and other club operations. The preview, cost and estimated home-match income update with your plan.</small></div><Store size={17} /></div><div className="facility-level-list">{renderFacilityEntries("commercial", "commercial")}</div></div>
       <div className="approval-card rich-approval"><div className="approval-row"><span>Estimated project cost</span><strong>{changed ? MONEY(cost) : "No changes"}</strong></div><div className="approval-row"><span>Construction time</span><strong>{changed ? `${duration} weeks` : "—"}</strong></div><div className="approval-row"><span>Board approval</span><strong className={club.boardTrust >= 35 ? "approval-yes" : "approval-no"}>{club.boardTrust >= 35 ? `${club.boardTrust}% · Eligible` : `${club.boardTrust}% · Need 35%`}</strong></div>
+        {changed && <><div className="approval-row"><span>Deposit due now</span><strong className={funding.canCommission ? "approval-yes" : "approval-no"}>{MONEY(funding.deposit)}</strong></div><div className="approval-row"><span>Later milestones</span><strong>{MONEY(funding.remaining)}</strong></div><small>{funding.canCommission ? "Deposit funded. Work pauses if a later payment cannot be met." : `Deposit shortfall · ${MONEY(funding.shortfall)}`}</small></>}
         {stadium.project && <div className="construction-progress"><div className="construction-label"><span><Wrench size={14} /> {stadium.project.name}</span><strong>{stadium.project.weeksLeft} weeks left</strong></div><div className="progress-track"><span style={{ width: `${Math.max(4, 100 * (stadium.project.progressDays ?? ((stadium.project.totalWeeks ?? stadium.project.weeksLeft) - stadium.project.weeksLeft) * 7) / Math.max((stadium.project.totalWeeks ?? stadium.project.weeksLeft) * 7, 1))}%` }} /></div><small>Work continues over season breaks until the project is complete.</small><small>Estimated milestones</small>{constructionSeatClosures(stadium) > 0 && <small>{constructionSeatClosures(stadium).toLocaleString("en-GB")} seats temporarily closed · matchday capacity reduced</small>}{getConstructionTimeline(stadium.project, stadium.project.totalWeeks)?.map(phase => <div key={phase.name} className="construction-phase"><span>{phase.name}</span> · <strong>{phase.status}</strong></div>)}</div>}
         {message && <p className="approval-message" role="status">{message}</p>}<button className="button button-primary button-wide" onClick={build} disabled={!changed || Boolean(stadium.project)}>{stadium.project ? "Construction in progress" : changed ? "Submit plan for board approval" : "Blueprint up to date"}<Building2 size={15} /></button>
       </div></div></section>}

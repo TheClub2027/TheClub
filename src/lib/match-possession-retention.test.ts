@@ -22,3 +22,9 @@ test("possession totals preserve each window's elapsed control", () => {
   assert.deepEqual(combinePossessionControl([{ home: 6, away: 2 }, { home: 1, away: 6 }]), { home: 7, away: 8 });
   assert.deepEqual(combinePossessionControl([]), { home: 0, away: 0 });
 });
+
+test("a coordinated fresh press disrupts buildup more than a tired unfamiliar one", () => {
+  const base = { plan: patient, oppositionPlan: press, pressing: 85, defensiveLine: 75, compactness: 75 };
+  assert.ok(possessionRetentionChance({ ...base, defensiveFamiliarity: 95, defensiveFatigue: 0 })
+    < possessionRetentionChance({ ...base, defensiveFamiliarity: 30, defensiveFatigue: 80 }));
+});

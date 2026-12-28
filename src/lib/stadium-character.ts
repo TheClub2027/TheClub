@@ -29,7 +29,7 @@ export function getStadiumCharacter(id: string, architecture: StadiumArchitectur
     "Market hall": "masonry", "Beacon tower": "concrete", "Southbank lattice": "steel",
   };
   const architectureFrame = family[architecture ?? "Civic colonnade"] ?? "concrete";
-  const frame = profile === "heritage" || profile === "brick-pavilion" ? "masonry"
+  const frame = profile === "heritage" || profile === "brick-pavilion" || profile === "urban-grandstand" ? "masonry"
     : profile === "glass" || profile === "hospitality" || profile === "asymmetric" ? "glass"
       : profile === "truss" || profile === "modular" ? "steel" : architectureFrame;
   const roofDetail = profile === "terrace" || profile === "open-bank" ? "none"

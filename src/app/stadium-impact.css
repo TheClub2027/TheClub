@@ -14,3 +14,15 @@
 .stand-impact-metrics b { font-size: 18px; color: #e5f1e7; font-variant-numeric: tabular-nums; }
 .stand-impact-panel p { margin: 0; }
 @media (max-width: 750px) { .stand-impact-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.stadium-blueprint-picker {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  margin: 8px 0;
+  border: 1px solid #426451;
+  border-radius: 8px;
+  background: #172d25;
+}
+.stadium-blueprint-picker label { display: grid; gap: 4px; color: #d7e7dd; font-size: 12px; font-weight: 600; }
+.stadium-blueprint-picker small { color: #a8c3b1; font-size: 11px; line-height: 1.4; }
+.stadium-blueprint-picker > div { display: flex; flex-wrap: wrap; gap: 6px; }

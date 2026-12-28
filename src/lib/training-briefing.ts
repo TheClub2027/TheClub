@@ -25,6 +25,11 @@ export function summarizeTrainingEvidence(history: readonly TrainingEvidence[], 
   };
 }
 
+/** Daily coaching reports must not present an older assessment as yesterday's. */
+export function summarizeTrainingDay(history: readonly TrainingEvidence[], clubId: string, date: string) {
+  return summarizeTrainingEvidence(history.filter(row => row.date === date), clubId, date);
+}
+
 export function trainingEvidenceSummary(report: ReturnType<typeof summarizeTrainingEvidence>) {
   if (!report) return "No development assessment has been recorded yet.";
   const points = report.overallChange;
@@ -32,4 +37,8 @@ export function trainingEvidenceSummary(report: ReturnType<typeof summarizeTrain
   return "Latest assessment (" + report.date + "): " + report.players + " players assessed, " +
     report.improvedPlayers + " improved, " + (points >= 0 ? "+" : "") + points + " combined overall points." +
     (attributes ? " Recorded attribute gains: " + attributes + "." : " No attribute gains recorded.");
+}
+
+export function yesterdayTrainingSummary(report: ReturnType<typeof summarizeTrainingEvidence>) {
+  return report ? trainingEvidenceSummary(report) : "No development assessment was recorded for yesterday.";
 }
