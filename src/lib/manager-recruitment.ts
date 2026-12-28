@@ -49,3 +49,11 @@ export function assessApplicantCompetition(clubId: string, period: string, reput
   const strongest = Math.round(Math.max(...scores));
   return { count, strongest, shortlistThreshold: Math.max(52, strongest - 8) };
 }
+
+/** Compare the final interview with the board's recorded competing field. */
+export function assessFinalManagerCompetition(application: number, interview: number,
+  competition?: ReturnType<typeof assessApplicantCompetition>) {
+  const score = Math.round(interview * .65 + application * .35);
+  const required = Math.max(61, competition ? competition.strongest - 5 : 61);
+  return { score, required, successful: interview >= 66 && score >= required };
+}

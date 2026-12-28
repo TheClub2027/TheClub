@@ -1,14 +1,37 @@
 import test from "node:test";
+import { indexTrainingFixtures } from "./training-planner";
 import assert from "node:assert/strict";
-import { defaultTrainingDay, individualSystemScore, learnSystemScore, systemKey, teamSystemScore, trainingWeekDates } from "./training-planner";
+import { defaultTrainingDay, fixtureAwareTrainingDay, individualSystemScore, learnSystemScore, systemKey, teamSystemScore, trainingWeekDates, withPriorSystemExperience } from "./training-planner";
 import { recommendIndividualTraining } from "./training-advice";
-import { createCareer, getSystemFamiliarity, getTrainingSessionForDate, prepareSystemChange, runManagedTrainingWeek, setTrainingDay, setPlayerTraining, setIndividualTrainingPlan } from "./game";
+import { createCareer, getSystemFamiliarity, getTrainingSessionForDate, getTrainingFocusAttributes, prepareSystemChange, runManagedTrainingWeek, setTrainingDay, setPlayerTraining, setIndividualTrainingPlan } from "./game";
 
 test("calendar weeks and match days are stable", () => {
   assert.deepEqual(trainingWeekDates("2026-07-08"), ["2026-07-06","2026-07-07","2026-07-08","2026-07-09","2026-07-10","2026-07-11","2026-07-12"]);
   assert.equal(defaultTrainingDay("2026-07-11", true).focus, "Matchday");
   assert.equal(defaultTrainingDay("2026-07-12", false).focus, "Recovery");
 });
+test("automatic training adapts to midweek matches and congestion across weeks", () => {
+  const fixtures = ["2026-07-08", "2026-07-11"];
+  assert.equal(fixtureAwareTrainingDay("2026-07-08", fixtures).plan.focus, "Matchday");
+  assert.equal(fixtureAwareTrainingDay("2026-07-09", fixtures).reason, "Post-match recovery");
+  assert.equal(fixtureAwareTrainingDay("2026-07-10", fixtures).plan.load, "Light");
+  assert.equal(fixtureAwareTrainingDay("2026-07-07", fixtures).reason, "Pre-match preparation");
+  assert.equal(fixtureAwareTrainingDay("2026-07-12", fixtures).plan.focus, "Recovery");
+  assert.equal(fixtureAwareTrainingDay("2026-07-08", ["2026-07-07", "2026-07-09"]).reason, "Post-match recovery");
+  assert.equal(fixtureAwareTrainingDay("2026-07-06", ["2026-07-20"]).reason, "Weekly programme");
+  assert.equal(fixtureAwareTrainingDay("2026-07-07", ["bad-date"]).plan.load, "Intense");
+});
+
+test("fixture index includes both clubs and retains played dates for recovery", () => {
+  const index = indexTrainingFixtures([
+    { homeClubId: "a", awayClubId: "b", date: "2026-07-08" },
+    { homeClubId: "b", awayClubId: "c", date: "2026-07-11" },
+  ]);
+  assert.deepEqual(index.get("b"), ["2026-07-08", "2026-07-11"]);
+  assert.equal(fixtureAwareTrainingDay("2026-07-09", index.get("a")!).reason, "Post-match recovery");
+  assert.equal(index.get("missing"), undefined);
+});
+
 test("system understanding varies by player and improves with practice", () => {
   const key = systemKey("4-3-3", "Possession");
   assert.equal(individualSystemScore({[key]: 90}, key),90);
@@ -16,6 +39,16 @@ test("system understanding varies by player and improves with practice", () => {
   assert.ok(teamSystemScore(80,[90,90]) > teamSystemScore(80,[30,30]));
   assert.ok(learnSystemScore(40,2,80) > 40);
   assert.ok(learnSystemScore(99.9,10,99) <= 100);
+});
+
+test("new arrivals retain prior tactical education without overwriting recorded experience", () => {
+  const prior = withPriorSystemExperience(undefined, "4-3-3", "Possession", 85, 8)!;
+  assert.ok(prior["4-3-3|Possession"] >= 75);
+  assert.ok(individualSystemScore(prior, "5-3-2|Counter attack") < prior["4-3-3|Possession"]);
+  assert.equal(withPriorSystemExperience(prior, "4-4-2", "High press", 90, 1), prior);
+  assert.equal(withPriorSystemExperience(undefined, undefined, undefined, 55, 1), undefined);
+  const newcomer = individualSystemScore(prior, "5-3-2|Counter attack");
+  assert.ok(teamSystemScore(85, [85, 85, newcomer]) < teamSystemScore(85, [85, 85, 85]));
 });
 test("plans persist, guide training and preserve previous systems", () => {
   const career = createCareer("Training QA","WPR");
@@ -28,7 +61,13 @@ test("plans persist, guide training and preserve previous systems", () => {
   assert.equal(changed.tacticalFamiliarity,30);
   assert.equal(prepareSystemChange(changed,{...changed,formation:career.formation}).tacticalFamiliarity,career.tacticalFamiliarity);
   const player = updated.players.find(p => p.clubId === updated.clubId && p.squadLevel === "First team")!;
-  assert.ok(recommendIndividualTraining(updated,player).reason.length);
+  const advice = recommendIndividualTraining(updated,player);
+  assert.ok(advice.reason.length);
+  if (advice.priority) assert.ok(getTrainingFocusAttributes(advice.focus).includes(advice.priority));
+  const keeper = updated.players.find(p => p.clubId === updated.clubId && p.position === "GK")!;
+  const keeperAdvice = recommendIndividualTraining(updated, { ...keeper, attributes: { ...keeper.attributes!, commandOfArea: 1 } });
+  assert.equal(keeperAdvice.focus, "Goalkeeping");
+  assert.equal(keeperAdvice.priority, "commandOfArea");
   assert.equal(recommendIndividualTraining(updated,{...player,condition:40}).focus,"Rest");
   const focused = setPlayerTraining(updated, player.id, "Technical");
   const tailored = setIndividualTrainingPlan(focused, player.id, "passing", "Intensive");

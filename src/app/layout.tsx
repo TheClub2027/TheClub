@@ -60,6 +60,12 @@ import "./player-depth.css";
 import "./system-command-bar.css";
 import "./training-desk-extra.css";
 import "./player-performance-desk.css";
+import "./review-workspaces.css";
+import "./management-workspace-refinements.css";
+import "./stadium-impact.css";
+import "./club-crest-detail.css";
+import "./competition-honours.css";
+import "./competition-reward-grid.css";
 
 export const metadata: Metadata = {
   title: "The Club · Football Management",

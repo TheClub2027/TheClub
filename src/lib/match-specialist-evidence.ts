@@ -19,6 +19,21 @@ export type SpecialistEvidence = {
   claim?: boolean;
 };
 
+/** Find the immediate attacking consequence of a misplaced pass. A later shot
+ * after the original side regains the ball is a separate possession. */
+export function chanceAfterPassingError(events: readonly MatchEvent[], index: number, opponentId: string, direction: number) {
+  const pass = events[index];
+  if (!pass || pass.type !== "pass" || !["intercepted", "loose"].includes(pass.passOutcome ?? "") ||
+    pass.passStartX === undefined || (direction > 0 ? pass.passStartX >= 28 : pass.passStartX <= 72)) return undefined;
+  for (let i = index + 1; i < events.length; i++) {
+    const event = events[i];
+    if (event.minute > pass.minute + 2) break;
+    if (event.clubId === pass.clubId && ["pass", "carry", "shot"].includes(event.type)) break;
+    if (event.clubId === opponentId && event.type === "shot") return event;
+  }
+  return undefined;
+}
+
 /** Approximate shot placement quality using the recorded goal-mouth location.
  * This is a model estimate, independent of the eventual save or goal. */
 export function estimatePostShotXg(xg: number, goalY: number) {

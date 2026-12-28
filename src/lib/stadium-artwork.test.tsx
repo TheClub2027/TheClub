@@ -14,6 +14,7 @@ test("stadium views render saved identity, colours and site at responsive aspect
   assert.match(broadcast,/HARRISON STAND/);
   assert.match(ground,/DOCK END/);
   assert.match(ground,/FOUNDRY STAND/);
+  assert.equal((ground.match(/data-mounted-club-crest="true"/g) ?? []).length, 1);
   for (const svg of [broadcast,ground]) {
     assert.match(svg,/#148d80/);
     assert.doesNotMatch(svg,/NaN|Infinity|undefined/);

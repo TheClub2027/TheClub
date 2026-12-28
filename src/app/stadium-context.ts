@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { clearOfStadiumStreets, isStadiumTreeClearOfRoads, planStadiumDistrictLots } from "../lib/stadium-tree-clearance";
+import { getStadiumLandAccessRoads, type StadiumLandSide } from "../lib/stadium-facilities";
 import type { StadiumSiteSetting } from "@/lib/game";
 
 type ContextClub = {
@@ -17,8 +19,19 @@ export function addStadiumContext(
   setting: StadiumSiteSetting,
   siteInnerX: number,
   siteInnerZ: number,
-  addTree: (x: number, z: number, scale: number) => void,
+  placeTree: (x: number, z: number, scale: number) => void,
+  existingTrees: { x: number; z: number; scale: number }[] = [],
+  acquiredLand: readonly StadiumLandSide[] = [],
 ) {
+  // The access roads are rendered by the campus scene. Include their footprints
+  // here before placing district buildings and trees, even when a plot is empty.
+  const accessRoads = acquiredLand.flatMap(side => getStadiumLandAccessRoads(siteInnerX, siteInnerZ, side));
+  const roads: { x: number; z: number; width: number; depth: number }[] = [...accessRoads];
+  const buildings: { x: number; z: number; width: number; depth: number }[] = [];
+  const reserved: { x: number; z: number; width: number; depth: number }[] = [];
+  const pendingBuildings: { landmark: boolean; footprint: { x: number; z: number; width: number; depth: number }; render: () => void }[] = [];
+  const trees: { x: number; z: number; scale: number }[] = [...existingTrees];
+  const addTree = (x: number, z: number, scale: number) => { trees.push({ x, z, scale }); };
   // Real town edges are a mix of warm brick, stone, painted shopfronts and
   // older industrial buildings. The former grey-heavy palette made every
   // club's surrounding district look like the same concrete model.
@@ -41,6 +54,7 @@ export function addStadiumContext(
   const material = (color: string, roughness = 0.86, metalness = 0.03) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
   const boxBatches = new Map<string, { color: string; roughness: number; parts: { x: number; y: number; z: number; w: number; h: number; d: number }[] }>();
   const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: string, roughness = 0.86) => {
+    if (roughness >= .95 && h <= .35 && w > 4 && d > 4) roads.push({ x, z, width: w, depth: d });
     const key = color + ":" + roughness;
     const batch = boxBatches.get(key) ?? { color, roughness, parts: [] };
     batch.parts.push({ x, y, z, w, h, d });
@@ -55,7 +69,7 @@ export function addStadiumContext(
     mesh.castShadow = true;
     scene.add(mesh);
   };
-  const createBlock = (x: number, z: number, width: number, depth: number, floors: number, wall: string, roof: string, style: "homes" | "terrace" | "apartments" | "shops" | "warehouse" = "homes") => {
+  const renderBlock = (x: number, z: number, width: number, depth: number, floors: number, wall: string, roof: string, style: "homes" | "terrace" | "apartments" | "shops" | "warehouse" = "homes") => {
     const floorHeight = style === "warehouse" ? 5.2 : style === "apartments" ? 3.65 : 3.25;
     const height = floors * floorHeight;
     box(width, height, depth, x, height / 2, z, wall);
@@ -197,7 +211,7 @@ export function addStadiumContext(
     sign.position.set(x, y, z);
     scene.add(sign);
   };
-  const createLandmark = (x: number, z: number, width: number, depth: number, floors: number, title: string, glassFront = false) => {
+  const renderLandmark = (x: number, z: number, width: number, depth: number, floors: number, title: string, glassFront = false) => {
     const floorHeight = 4.1;
     const height = floors * floorHeight;
     const shell = glassFront ? (detail(floors + 5) % 2 ? "#496a70" : "#577873") : palette[detail(floors + 8) % palette.length];
@@ -245,6 +259,19 @@ export function addStadiumContext(
       scene.add(lamp);
     }
   };
+  // Plan buildings first, then place them after every district road is known.
+  // Landmark priority preserves the local skyline when two lots overlap.
+  const createBlock = (x: number, z: number, width: number, depth: number, floors: number, wall: string, roof: string, style: "homes" | "terrace" | "apartments" | "shops" | "warehouse" = "homes", sign?: string) => {
+    pendingBuildings.push({ landmark: false, footprint: { x, z, width: width + 4, depth: depth + 8 },
+      render: () => {
+        renderBlock(x, z, width, depth, floors, wall, roof, style);
+        if (sign) addDistrictSign(sign, x, 4.1, z + depth / 2 + 1.1, Math.min(width * .8, 28), 2.3, "#203b36");
+      } });
+  };
+  const createLandmark = (x: number, z: number, width: number, depth: number, floors: number, title: string, glassFront = false) => {
+    pendingBuildings.push({ landmark: true, footprint: { x, z, width: width + 4, depth: depth + 8 },
+      render: () => renderLandmark(x, z, width, depth, floors, title, glassFront) });
+  };
   const north = -(siteInnerZ + 105);
   const east = siteInnerX + 112;
   const west = -(siteInnerX + 112);
@@ -255,6 +282,7 @@ export function addStadiumContext(
   // Keep this public road network outside the stadium footprint and scale it
   // with the saved ground, so it remains usable for both small and large clubs.
   const street = (width: number, depth: number, x: number, z: number, color = "#424945") => {
+    roads.push({ x, z, width, depth });
     box(width, 0.18, depth, x, -0.055, z, color, 0.98);
   };
   const pavement = (width: number, depth: number, x: number, z: number) => {
@@ -659,14 +687,16 @@ export function addStadiumContext(
   if (setting === "Railway quarter") {
     const trackX = east;
     const trackLength = siteInnerZ * 2 + 180;
+    // Reserve rails, platform and footbridge, including their maintenance margins.
+    reserved.push({ x: trackX - 4, z: 0, width: 23, depth: trackLength });
+    reserved.push({ x: trackX - 5, z: -siteInnerZ - 45 + 53, width: 36, depth: 7 });
     const sleeperStart = -trackLength / 2 + 8;
     box(9, 0.34, trackLength, trackX, 0.12, 0, "#4c514c", 0.98);
     for (const offset of [-1.45, 1.45]) box(0.28, 0.24, trackLength, trackX + offset, 0.32, 0, "#6e7772", 0.48);
     for (let sleeper = 0; sleeper < Math.floor(trackLength / 4.5); sleeper += 1) box(4.8, 0.19, 0.34, trackX, 0.2, sleeperStart + sleeper * 4.5, "#54473c", 0.96);
     box(12, 0.55, trackLength * 0.68, trackX - 8, 0.28, 0, "#b1ab99", 0.88);
     const stationZ = -siteInnerZ - 45;
-    createBlock(trackX - 32, stationZ, 35, 17, 1, "#a37e5c", "#4c4d46", "shops");
-    addDistrictSign(`${club.city} Station`, trackX - 32, 4.1, stationZ + 9.1, 28, 2.3, "#203b36");
+    createBlock(trackX - 40, stationZ, 35, 17, 1, "#a37e5c", "#4c4d46", "shops", `${club.city} Station`);
     // Give the rail quarter a recognizable platform and covered waiting area;
     // the train line used to be little more than two rails and carriages.
     const platformZ = stationZ + 25;
@@ -709,6 +739,7 @@ export function addStadiumContext(
     const waterDepth = verticalWater ? siteInnerZ * 2 + 150 : 52;
     const waterX = setting === "Riverside mills" ? west - 155 : verticalWater ? east + 155 : 0;
     const waterZ = verticalWater ? 0 : north - 155;
+    reserved.push({ x: waterX, z: waterZ, width: waterWidth + (verticalWater ? 12 : 0), depth: waterDepth + (verticalWater ? 0 : 12) });
     const water = new THREE.Mesh(new THREE.PlaneGeometry(waterWidth, waterDepth), new THREE.MeshPhysicalMaterial({ color: setting === "Waterside quay" ? "#315f68" : "#376a70", metalness: 0.34, roughness: 0.22, clearcoat: 0.8, transparent: true, opacity: 0.92 }));
     water.rotation.x = -Math.PI / 2;
     water.position.set(waterX, -0.04, waterZ);
@@ -855,6 +886,16 @@ export function addStadiumContext(
         box(.12,2.4,.12,x+1.4,1.2,plazaZ+.9,"#5a635d");
         box(2.9,.8,1.1,x,.45,plazaZ,"#8b7357");
       }
+    }
+    for (const candidate of planStadiumDistrictLots(pendingBuildings, roads, reserved, siteInnerX, siteInnerZ)) {
+      buildings.push(candidate.footprint);
+      candidate.render();
+    }
+    for (const tree of trees) {
+      if (isStadiumTreeClearOfRoads(tree.x, tree.z, siteInnerX, siteInnerZ, tree.scale)
+        && clearOfStadiumStreets(tree.x, tree.z, tree.scale, roads)
+        && clearOfStadiumStreets(tree.x, tree.z, tree.scale, [...buildings, ...reserved]))
+        placeTree(tree.x, tree.z, tree.scale);
     }
     const geometry = new THREE.BoxGeometry(1, 1, 1);
     const transform = new THREE.Object3D();

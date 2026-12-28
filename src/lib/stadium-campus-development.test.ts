@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createCareer, createOwnershipCareer, getClub, normalizeCareer, playMatchday, purchaseStadiumLand, startStadiumProject } from "./game";
+import { createCareer, createOwnershipCareer, getClub, normalizeCareer, advanceCareerDays, purchaseStadiumLand, startStadiumProject } from "./game";
 import { defaultFacilityPlan, findStadiumParcelPosition, getFacilityFootprint, getStadiumLandParcel, getStadiumSiteDimensions, campusPlotIsOwned, normalizeFacilityPlan, siteParcelAcquisitionCost, validateStadiumFacilityPlots } from "./stadium-facilities";
 import { defaultStandDesigns } from "./stadium-designs";
 
@@ -35,8 +35,16 @@ test("medical centre construction completes and is retained in saves", () => {
   const career = createCareer("Medical QA", "WPR"); const club = getClub(career); club.balance = 50_000_000; club.boardTrust = 85;
   const dimensions = getStadiumSiteDimensions(club.stadium.capacity, club.stadium.standTiers!, club.stadium.standDesigns ?? defaultStandDesigns(club.stadium.architecture, club.id));
   assert.ok(dimensions.x > 0 && dimensions.z > 0);
-  const funded = startStadiumProject(career, "Medical centre", 1_250_000, 1, { medicalCentreLevel: 1 });
-  assert.notEqual(funded, career); const finished = playMatchday(funded, 41882);
+  const originalPitch = club.stadium.pitchCondition ?? 82;
+  const funded = startStadiumProject(career, "Medical centre", 1_250_000, 1, { medicalCentreLevel: 1, pitchCondition: originalPitch });
+  assert.notEqual(funded, career);
+  const halfway = advanceCareerDays(funded, 3);
+  assert.equal(getClub(halfway).stadium.medicalCentreLevel ?? 0, 0);
+  assert.equal(getClub(halfway).stadium.project?.progressDays, 3);
+  assert.equal(getClub(funded).stadium.project?.progressDays, undefined, "calendar advancement must not mutate the original save");
+  const finished = advanceCareerDays(halfway, 4);
   assert.equal(getClub(finished).stadium.medicalCentreLevel, 1);
+  assert.ok((getClub(finished).stadium.pitchCondition ?? 0) >= originalPitch, "handover retains recovery rather than the old blueprint snapshot");
+  assert.equal(club.stadium.pitchCondition, originalPitch, "calendar advancement preserves the original save");
   assert.equal(getClub(normalizeCareer(JSON.parse(JSON.stringify(finished)))).stadium.medicalCentreLevel, 1);
 });

@@ -14,11 +14,12 @@ export function rehearsalExposure(days: readonly TrainingDayPlan[], style: strin
     "Counter attack": { Transition: 1, "Defensive shape": .7, "Attacking patterns": .6, "Tactical shape": 1 }
   };
   const phases: PitchPhase[] = ["In possession", "In transition", "Out of possession"];
-  const result = { system: 0, phases: { "In possession": 0, "In transition": 0, "Out of possession": 0 } };
+  const result = { system: 0, activeSessions: 0, phases: { "In possession": 0, "In transition": 0, "Out of possession": 0 } };
   for (const day of days) {
     const load = day.load === "Light" ? .9 : day.load === "Intense" ? 1.05 : 1;
     for (const focus of [day.focus, day.afternoon]) {
       if (focus === "Matchday" || focus === "Recovery") continue;
+      result.activeSessions += load;
       result.system += (styleWeights[style]?.[focus] ?? 0) * load;
       for (const phase of phases) result.phases[phase] += (phaseWeights[phase][focus] ?? 0) * load;
     }

@@ -1,4 +1,5 @@
 "use client";
+import { clearOfIllustratedStadiumRoads } from "@/lib/stadium-tree-clearance";
 
 import { useEffect, useState, type MouseEvent } from "react";
 import type { Club } from "@/lib/game";
@@ -78,6 +79,7 @@ export default function StadiumScenePreview({ club, draft, selectedStand, onSele
         const x = 24 + index * 66;
         const y = 440 + Math.sin(index * 2.1 + club.id.length) * 19;
         const scale = 0.78 + ((index * 7 + club.id.length) % 5) * 0.1;
+        if (!clearOfIllustratedStadiumRoads(x, y, 13 * scale)) return null;
         return <g key={`tree-${index}`}><ellipse cx={x + 2} cy={y + 5} rx={10 * scale} ry={4 * scale} fill="#263b2c" opacity=".35" /><rect x={x - 2 * scale} y={y - 3 * scale} width={4 * scale} height={15 * scale} fill="#614d36" /><circle cx={x} cy={y - 9 * scale} r={13 * scale} fill={index % 2 ? "#477843" : "#71924d"} /><circle cx={x - 4 * scale} cy={y - 14 * scale} r={8 * scale} fill={index % 3 ? "#80a85a" : "#9db968"} /></g>;
       })}
       <path d="M127 375 500 176 873 375 500 548Z" fill="#323a37" opacity=".52" />

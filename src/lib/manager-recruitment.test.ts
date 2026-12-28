@@ -1,6 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assessChairmanFit, chairmanPriorities, managerAdvert } from "./manager-recruitment";
+import { assessChairmanFit, chairmanPriorities, managerAdvert, assessFinalManagerCompetition } from "./manager-recruitment";
+
+test("final interviews compete against the recorded field and preserve legacy thresholds", () => {
+  assert.equal(assessFinalManagerCompetition(60, 80).successful, true);
+  const strongField = { count: 4, strongest: 88, shortlistThreshold: 80 };
+  const close = assessFinalManagerCompetition(75, 78, strongField);
+  assert.equal(close.required, 83);
+  assert.equal(close.successful, false);
+  assert.equal(assessFinalManagerCompetition(90, 85, strongField).successful, true);
+  assert.equal(assessFinalManagerCompetition(99, 65, strongField).successful, false);
+});
 
 test("operating margins influence financial assessment only when recorded", () => {
   const evidence = { matches: 30, wins: 15, draws: 5, titles: 0, promotions: 0, youthDebuts: 0,

@@ -363,3 +363,11 @@
 .ground-inspection-grid article button:focus-visible { background: #32533e; outline: 2px solid #c4df9c; }
 @media (max-width: 950px) { .ground-inspection-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 440px) { .ground-inspection-grid { grid-template-columns: minmax(0, 1fr); } }
+
+.stadium-trading-details { margin: 8px 0; padding: 10px; border: 1px solid #385248; border-radius: 7px; background: #152c25; color: #e6f0e9; }
+.stadium-trading-details summary { cursor: pointer; font-weight: 650; }
+.stadium-trading-details .financial-review-table-wrap { overflow-x: auto; margin: 8px 0; }
+.stadium-trading-details table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.stadium-trading-details th, .stadium-trading-details td { padding: 6px 8px; text-align: right; border-bottom: 1px solid #385248; white-space: nowrap; }
+.stadium-trading-details th:first-child { text-align: left; }
+.stadium-trading-details small { color: #b9cbc2; }

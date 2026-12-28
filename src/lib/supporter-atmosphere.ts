@@ -1,5 +1,5 @@
 export type AtmosphereInputs = {
-  occupancy: number; loyalty: number; confidence: number; standing: boolean; covered: boolean;
+  occupancy: number; loyalty: number; confidence: number; standing: boolean; covered: boolean; coveredShare?: number;
   awayShare: number; rivalry: boolean; stakes: number; recentForm: number;
 };
 
@@ -10,7 +10,7 @@ export function calculateSupporterAtmosphere(input: AtmosphereInputs) {
     crowd: (clamp(input.occupancy, 0, 1) - 0.65) * 32,
     loyalty: (clamp(input.loyalty, 0, 100) - 60) * 0.24,
     sentiment: (clamp(input.confidence, 0, 100) - 60) * 0.25,
-    acoustics: (input.standing ? 3 : 0) + (input.covered ? 3 : 0),
+    acoustics: (input.standing ? 3 : 0) + clamp(input.coveredShare ?? Number(input.covered), 0, 1) * 3,
     rivalry: input.rivalry ? 9 : 0,
     stakes: clamp(input.stakes, 0, 1) * 7,
     form: clamp(input.recentForm, -1, 1) * 4,

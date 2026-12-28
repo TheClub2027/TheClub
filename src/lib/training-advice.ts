@@ -1,15 +1,7 @@
 import { phaseRole } from "./phase-tactics";
-import { getPlayerRoleAssessment, getPlayerTrainingOptions, type Career, type Player, type PlayerAttributeKey } from "./game";
+import { getPlayerRoleAssessment, getPlayerTrainingOptions, getTrainingFocusAttributes, type Career, type Player, type PlayerAttributeKey } from "./game";
 
 type Focus = "Technical" | "Tactical" | "Physical" | "Finishing" | "Goalkeeping" | "Balanced" | "Rest";
-const targets: Record<Focus, PlayerAttributeKey[]> = {
-  Technical: ["passing","dribbling","vision","crossing","composure"],
-  Tactical: ["positioning","vision","composure","defending","tackling"],
-  Physical: ["pace","physical","strength","stamina"],
-  Finishing: ["shooting","finishing","composure"],
-  Goalkeeping: ["handling","reactions","positioning","kicking","reflexes"],
-  Balanced: [], Rest: []
-};
 export function recommendIndividualTraining(career: Pick<Career, "style" | "lineup" | "formation"> & Partial<Pick<Career, "phasePlayerPlans">>, player: Player) {
   const role = getPlayerRoleAssessment(player).role;
   const phasePlans = ["In possession", "In transition", "Out of possession"].flatMap(phase => { const plan = career.phasePlayerPlans?.[phase + "|" + player.id]; return plan && career.lineup.includes(player.id) ? [plan] : []; });
@@ -29,12 +21,12 @@ export function recommendIndividualTraining(career: Pick<Career, "style" | "line
   }
   const candidates = [...new Set([...priorities, styleFocus, ...(roleFocus ? [roleFocus] : []), ...(pressing ? ["Physical" as Focus] : [])])].filter(f => getPlayerTrainingOptions(player).includes(f));
   const scored = candidates.map(focus => {
-    const keys = targets[focus];
+    const keys = getTrainingFocusAttributes(focus);
     const weakness = keys.reduce((n,k) => n + Math.max(0, 80 - (attrs?.[k] ?? player.overall)),0) / Math.max(1,keys.length);
     return { focus, score: weakness + (priorities.includes(focus) ? (3 - priorities.indexOf(focus)) * 3 : 0) + (focus === styleFocus ? 5 : 0) + (focus === roleFocus ? 7 : 0) + (pressing && focus === "Physical" ? 4 : 0) + (player.position === "GK" && focus === "Goalkeeping" ? 40 : 0) };
   }).sort((a,b) => b.score - a.score);
   const focus = scored[0]?.focus ?? "Balanced";
-  const keys = targets[focus].slice().sort((a,b) => (attrs?.[a] ?? player.overall) - (attrs?.[b] ?? player.overall)).slice(0, 3);
+  const keys = getTrainingFocusAttributes(focus).sort((a,b) => (attrs?.[a] ?? player.overall) - (attrs?.[b] ?? player.overall)).slice(0, 3);
   const names = keys.map(k => k.replace(/([A-Z])/g, " $1").toLowerCase());
   return { focus, attributes: names, priority: keys[0] ?? null, reason: "For a " + roleName.toLowerCase() + " in our " + career.style.toLowerCase() + " system, work on " + names.join(", ") + ". This targets relatively weaker attributes relevant to the role and team approach." };
 }

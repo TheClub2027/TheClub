@@ -1,6 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { academyAgeGroup, academyDevelopmentAssessment, academyLegacyRecord, academyPotential, shouldPromoteDevelopmentPlayer, shouldReleaseDevelopmentPlayer, youthGrowthResponse, youthMentoringResponse } from "./youth-development";
+import { ageingAttributeOffsets, annualAgeingLoss, academyAgeGroup, academyDevelopmentAssessment, academyLegacyRecord, academyPotential, shouldPromoteDevelopmentPlayer, shouldReleaseDevelopmentPlayer, youthGrowthResponse, youthMentoringResponse } from "./youth-development";
+
+test("ageing varies by position and preserves technical experience", () => {
+  const ids = Array.from({ length: 500 }, (_, i) => "veteran-" + i);
+  assert.ok(ids.every(id => annualAgeingLoss(id, 29, "GK", 4) === 0));
+  assert.ok(ids.every(id => annualAgeingLoss(id, 31, "DEF", 4) === 0));
+  assert.ok(ids.some(id => annualAgeingLoss(id, 30, "FWD", 4) > 0));
+  assert.ok(ids.every(id => annualAgeingLoss(id, 36, "MID", 4, 80, 90) >= annualAgeingLoss(id, 36, "MID", 4, 0, 40)));
+  assert.ok(ids.every(id => annualAgeingLoss(id, 40, "GK", 4, 90, 60) <= 3));
+  assert.deepEqual(ageingAttributeOffsets("GK", 1).handling, 1);
+  assert.equal(ageingAttributeOffsets("FWD", 2).pace, -2);
+  assert.equal(ageingAttributeOffsets("MID", 0).pace, undefined);
+});
 
 test("homegrown honours require recorded origin and count only senior spells at that club", () => {
   const pathway = [{ clubId: "home", age: 12 }, { clubId: "other", age: 19 }];

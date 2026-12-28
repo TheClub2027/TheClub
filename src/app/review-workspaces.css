@@ -1,0 +1,314 @@
+/* Compact workspace layouts */
+.tc-overview { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.25fr); gap:8px; }
+.tc-overview > section { border:1px solid #34584a; border-radius:8px; background:#152e28; padding:10px; min-width:0; }
+.tc-overview-phases,.tc-formation-options,.tc-overview-lineup > div,.tc-overview-actions { display:grid; gap:5px; }
+.tc-overview-phases { grid-template-columns:repeat(3,minmax(0,1fr)); margin-top:8px; }
+.tc-overview-phases button,.tc-formation-options button,.tc-overview-lineup button { display:flex; flex-direction:column; align-items:flex-start; gap:3px; text-align:left; min-width:0; }
+.tc-overview-phases button span,.tc-overview-lineup button small,.tc-formation-options small { font-size:10px; color:inherit; opacity:.8; }
+.tc-formation-options { grid-template-columns:repeat(4,minmax(0,1fr)); margin:6px 0; }
+.tc-overview-lineup,.tc-overview-actions { grid-column:1/-1; }
+.tc-overview-lineup > div { grid-template-columns:repeat(auto-fit,minmax(100px,1fr)); margin-top:6px; }
+.tc-overview-actions { display:flex; flex-wrap:wrap; }
+.tactics-save-strip { display:flex; justify-content:flex-end; margin:4px 0; }
+.tactics-save-strip details { color:#c1d4c8; font-size:12px; }
+.tactics-save-strip summary { cursor:pointer; }
+.tactics-screen .phase-pitch { height:min(47vh,440px); }
+.tactics-screen .phase-boards-combined .phase-pitch { height:min(43vh,400px); }
+.tactics-screen .phase-boards-single { grid-template-columns:minmax(0,1fr) minmax(180px,.75fr); }
+.tactics-screen .phase-player-list { gap:2px; }
+.tactics-screen .phase-player-list button { min-height:23px; padding:3px 6px; }
+.tactics-screen .phase-boards-combined { overflow-x:auto; }
+.stadium-layout.stadium-layout-rich .stand-tier-list { display:grid !important; grid-template-columns:repeat(4,minmax(0,1fr)) !important; gap:8px !important; }
+.stadium-layout.stadium-layout-rich .stand-tier-list .ground-stand-card:not([hidden]) { display:contents !important; }
+.stadium-layout.stadium-layout-rich .stand-tier-list .ground-stand-card[hidden] { display:none !important; }
+.stadium-layout.stadium-layout-rich .stand-editor-head { display:flex !important; flex-direction:column !important; gap:6px !important; min-width:0 !important; }
+.stadium-layout.stadium-layout-rich .ground-stand-select { grid-template-columns:54px minmax(0,1fr) !important; padding:7px !important; gap:8px !important; }
+.stadium-layout.stadium-layout-rich .stand-selected .stand-editor-head { grid-column:1/-1; display:grid !important; grid-template-columns:minmax(200px,1fr) minmax(230px,1.3fr) !important; align-items:center; border:1px solid #62816b; border-radius:8px; background:#19372e; padding:8px; }
+.stadium-layout.stadium-layout-rich .stand-tier-list :is(.stand-option-adjustments,.stand-design-gallery,.stand-seat-palette) { grid-column:1/-1; width:100% !important; min-width:0 !important; }
+.stadium-layout.stadium-layout-rich .stand-tier-list .stand-editor-settings { display:grid !important; grid-template-columns:repeat(auto-fit,minmax(175px,1fr)) !important; gap:10px !important; padding:10px !important; }
+.stadium-layout.stadium-layout-rich .stand-editor-settings h4 { grid-column:1/-1; margin:0; }
+.stadium-layout.stadium-layout-rich .stand-gallery-grid { display:grid !important; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)) !important; gap:8px !important; }
+.stadium-layout.stadium-layout-rich .stand-gallery-copy { min-width:0; white-space:normal; }
+.stadium-layout.stadium-layout-rich .stand-editor-actions { display:flex !important; align-items:center; flex-wrap:wrap; gap:6px !important; }
+.stadium-layout.stadium-layout-rich .stand-editor-buttons { display:flex; gap:5px; flex-wrap:wrap; }
+.staff-portrait-art { display:inline-block; overflow:hidden; flex-shrink:0; border-radius:6px; background:#263e34; }
+.staff-portrait-art svg { display:block; width:100%; height:100%; }
+html body .app-shell .content-area .people-person-card { padding:6px 9px !important; gap:9px !important; min-height:48px !important; }
+html body .app-shell .content-area .people-card-grid { gap:5px !important; }
+html body .app-shell .content-area .staff-table-scroll { max-height:calc(100dvh - 260px) !important; min-height:180px; overflow:auto !important; }
+html body .app-shell .content-area .staff-results-table :is(td,th) { padding:3px 7px !important; font-size:12px !important; white-space:nowrap; }
+html body .app-shell .content-area .staff-results-table :is(button,select) { min-height:22px !important; }
+html body .app-shell .content-area .world-market-panel table.transfer-table :is(td,th) { padding:2px 7px !important; height:21px !important; font-size:12px !important; line-height:1.15 !important; }
+html body .app-shell .content-area .world-market-panel table.transfer-table td small { display:none !important; }
+html body .app-shell .content-area .world-market-panel table.transfer-table :is(button,select) { min-height:19px !important; padding:1px 5px !important; line-height:1.15 !important; font-size:11px !important; }
+html body .app-shell .content-area .world-market-panel .transfer-table-scroll { height:calc(100dvh - 245px) !important; max-height:none !important; overflow:auto !important; }
+html body .app-shell .content-area .newsroom-page .news-story-list { display:grid !important; grid-template-columns:repeat(3,minmax(0,1fr)) !important; gap:8px !important; align-items:start; }
+html body .app-shell .content-area .newsroom-page .news-story-list .news-story-row { display:grid !important; grid-template-columns:26px minmax(0,1fr) !important; gap:5px 8px !important; padding:9px !important; min-width:0; border-left:3px solid #76c5a6 !important; }
+html body .app-shell .content-area .newsroom-page .news-story-row .news-story-content { min-width:0; }
+html body .app-shell .content-area .newsroom-page .news-story-row h3 { font-size:15px !important; line-height:1.25 !important; margin:4px 0 !important; }
+html body .app-shell .content-area .newsroom-page .news-story-row p { font-size:12px !important; line-height:1.35 !important; margin:3px 0 !important; }
+html body .app-shell .content-area .newsroom-page .news-story-row .news-read-button { grid-column:2; justify-self:start; }
+html body .app-shell .content-area .newsroom-page .news-story-row:nth-child(4n+2) { border-left-color:#e4ac59 !important; background:#302a20 !important; }
+html body .app-shell .content-area .newsroom-page .news-story-row:nth-child(4n+3) { border-left-color:#a494ed !important; background:#26283c !important; }
+html body .app-shell .content-area .newsroom-page .news-story-row:nth-child(4n+4) { border-left-color:#66add6 !important; background:#192d3b !important; }
+html body .app-shell .content-area .newsroom-page .news-story-row:has(.news-story-action) { grid-column:1/-1; }
+html body .app-shell .content-area .world-directory-layout { align-items:stretch !important; min-height:0 !important; }
+html body .app-shell .content-area .world-club-profile { min-width:0 !important; }
+html body .app-shell .content-area .world-club-detail-grid { display:grid !important; grid-template-columns:repeat(3,minmax(0,1fr)) !important; gap:8px !important; }
+html body .app-shell .content-area .world-club-detail-grid > :first-child { grid-column:span 2; }
+html body .app-shell .content-area .world-club-stadium-preview { width:100% !important; height:auto !important; max-height:none !important; aspect-ratio:1.8; overflow:hidden !important; }
+html body .app-shell .content-area .world-club-stadium-preview > * { width:100% !important; height:100% !important; }
+html body .app-shell .content-area .world-club-stadium-preview canvas,html body .app-shell .content-area .world-club-stadium-preview svg { width:100% !important; height:100% !important; object-fit:contain !important; }
+.training-desk .td-panel { padding:10px !important; gap:6px !important; }
+.training-desk .td-overview { grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
+.training-desk .td-week { gap:4px !important; }
+.training-desk .td-day { padding:6px !important; min-height:58px !important; }
+.training-desk .td-panel h2 { font-size:17px !important; }
+.training-desk .td-overview-hero .td-metrics { gap:4px; }
+.training-desk .td-overview .td-pitch { max-height:135px !important; }
+.training-desk .td-overview p,.training-desk .td-team-grid p { font-size:12px !important; line-height:1.35 !important; margin:3px 0 !important; }
+.jobs-table .security-untouchable i,.jobs-table .security-secure i { background:#67cb91 !important; }
+.jobs-table .security-stable i { background:#e1c061 !important; }
+.jobs-table .security-vulnerable i { background:#e8924d !important; }
+.jobs-table .security-under-pressure i { background:#e46560 !important; }
+@media(max-width:1000px) {
+ html body .app-shell .content-area .newsroom-page .news-story-list { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+ .training-desk .td-overview { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ html body .app-shell .content-area .world-club-detail-grid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+}
+@media(max-width:700px) {
+ .tc-overview,.training-desk .td-overview,.tactics-screen .phase-boards-single { grid-template-columns:1fr; }
+ .tc-overview-phases { grid-template-columns:1fr; }
+ .stadium-layout.stadium-layout-rich .stand-tier-list { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+ .stadium-layout.stadium-layout-rich .stand-selected .stand-editor-head { grid-template-columns:1fr !important; }
+ html body .app-shell .content-area .newsroom-page .news-story-list { grid-template-columns:1fr !important; }
+ html body .app-shell .content-area .world-club-detail-grid { grid-template-columns:1fr !important; }
+ html body .app-shell .content-area .world-club-detail-grid > :first-child { grid-column:auto; }
+ html body .app-shell .content-area .world-market-panel table.transfer-table :is(td,th) { height:auto !important; padding:5px !important; }
+}
+
+/* A row of stand selectors opens one full-width editor beneath the row. */
+.stadium-layout.stadium-layout-rich .stand-tier-list .ground-stand-card:not([hidden]) { display:block !important; order:1; padding:7px !important; }
+.stadium-layout.stadium-layout-rich .stand-tier-list .ground-stand-card.stand-selected:not([hidden]) { order:2; grid-column:1/-1; padding:12px !important; }
+.stadium-layout.stadium-layout-rich .stand-selected .stand-editor-head { display:grid !important; }
+.stadium-layout.stadium-layout-rich .stand-selected .stand-editor-settings { margin-top:8px; }
+.stadium-layout.stadium-layout-rich .stand-editor-settings label { font-size:13px !important; min-width:0; }
+.stadium-layout.stadium-layout-rich .stand-editor-settings :is(select,input) { width:100%; min-height:34px; font-size:14px !important; }
+.stadium-layout.stadium-layout-rich .stand-tier-list .stand-design-gallery { margin-top:8px; }
+html body .app-shell.club-shell .content-area .world-club-profile[data-detail-tab="overview"] .world-club-stadium-preview,
+html body .app-shell.club-shell .content-area .world-club-stadium-preview { max-height:none !important; height:auto !important; aspect-ratio:2/1 !important; overflow:hidden !important; }
+html body .app-shell.club-shell .content-area .world-club-stadium-preview :is(.world-ground-live,.world-stadium-artwork) { width:100% !important; height:100% !important; }
+html body .app-shell.club-shell .content-area .world-club-stadium-preview :is(svg,canvas) { width:100% !important; height:100% !important; object-fit:contain !important; }
+html body .app-shell.club-shell .content-area .world-club-profile[data-detail-tab="overview"] .world-club-detail-grid > :first-child { grid-row:auto !important; grid-column:1/-1 !important; }
+html body .app-shell.club-shell .content-area .world-club-profile[data-detail-tab="overview"] .world-club-detail-grid { grid-template-columns:repeat(3,minmax(0,1fr)) !important; }
+html body .app-shell .content-area .tactics-layout[hidden], html body .app-shell .content-area .tactics-mobile-tabs[hidden] { display:none !important; }
+html body .app-shell.club-shell .content-area .newsroom-page .news-lead { min-height:150px !important; }
+html body .app-shell.club-shell .content-area .newsroom-page .news-lead-art { min-height:150px !important; }
+html body .app-shell.club-shell .content-area .newsroom-page .news-lead-copy { padding:10px 14px !important; }
+html body .app-shell.club-shell .content-area .newsroom-page .news-lead-copy h2 { font-size:clamp(18px,1.6vw,26px) !important; line-height:1.15 !important; }
+html body .app-shell.club-shell .content-area .newsroom-page .news-story-list { grid-template-columns:repeat(4,minmax(0,1fr)) !important; gap:6px !important; }
+html body .app-shell.club-shell .content-area .newsroom-page .news-story-list .news-story-row { padding:7px !important; }
+html body .app-shell.club-shell .content-area .newsroom-page .news-story-row h3 { font-size:13px !important; }
+html body .app-shell.club-shell .content-area .newsroom-page .news-story-row:not(:has(.news-story-action)) p { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.training-desk .td-overview { grid-template-columns:repeat(3,minmax(0,1fr)) !important; }
+.training-desk .td-panel { padding:8px !important; gap:5px !important; }
+.training-desk .td-overview .td-pitch { max-height:115px !important; }
+.training-desk .td-overview .td-metrics b { font-size:20px; }
+.training-desk .td-table-wrap { max-height:calc(100dvh - 300px); overflow:auto; }
+.training-desk .td-table-wrap :is(td,th) { padding:3px 6px !important; font-size:12px; }
+html body .app-shell.club-shell .content-area .world-market-panel .transfer-table-scroll { height:calc(100dvh - 205px) !important; max-height:none !important; }
+html body .app-shell.club-shell .content-area .world-market-panel table.transfer-table tbody td { height:19px !important; padding:1px 5px !important; line-height:1.1 !important; }
+html body .app-shell.club-shell .content-area .world-market-panel .transfer-action-stack :is(select,button) { height:17px !important; min-height:17px !important; }
+@media(max-width:1000px) {
+ html body .app-shell.club-shell .content-area .newsroom-page .news-story-list { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+ .training-desk .td-overview { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+}
+@media(max-width:700px) {
+ html body .app-shell.club-shell .content-area .newsroom-page .news-story-list,
+ .training-desk .td-overview,
+ html body .app-shell.club-shell .content-area .world-club-profile[data-detail-tab="overview"] .world-club-detail-grid { grid-template-columns:1fr !important; }
+ .stadium-layout.stadium-layout-rich .stand-tier-list { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+ .stadium-layout.stadium-layout-rich .stand-selected .stand-editor-head { grid-template-columns:1fr !important; }
+ .training-desk .td-table-wrap { max-height:55dvh; }
+}
+
+.stand-editor-layout-picker,.stand-editor-navigation { display:flex; align-items:center; gap:7px; grid-column:1/-1; flex-wrap:wrap; }
+.stand-editor-layout-picker { margin:8px 0; color:#bad2c4; font-size:12px; }
+.stand-editor-layout-picker button,.stand-editor-navigation button,.td-page-controls button { background:#1b332b; color:#e4f0e8; border:1px solid #426451; border-radius:6px; padding:6px 9px; cursor:pointer; }
+.stand-editor-layout-picker button[aria-pressed=true],.stand-editor-navigation button[aria-pressed=true] { border-color:#9be2b1; background:#284b37; }
+.stand-editor-navigation { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
+.stand-editor-navigation button { display:grid; text-align:left; gap:2px; min-width:0; }
+.stand-editor-navigation :is(small,span) { color:#a8c3b1; font-size:11px; }
+.stadium-layout.stadium-layout-rich .stand-tier-list { display:block !important; }
+.stadium-layout.stadium-layout-rich .stand-tier-list .ground-stand-card.stand-selected { display:block !important; margin:8px 0; }
+.stadium-layout.stadium-layout-rich .stand-tier-list .ground-stand-select { grid-template-columns:80px minmax(0,1fr) !important; }
+.stadium-layout.stadium-layout-rich .stand-tier-list .stand-editor-settings { grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr)) !important; }
+.td-page-controls { display:flex; justify-content:flex-end; align-items:center; gap:6px; padding:5px; font-size:11px; color:#a9c5b4; }
+.td-page-controls span { margin-right:auto; }
+.td-page-controls button:disabled { opacity:.45; cursor:default; }
+.training-desk .td-individual { align-items:start; }
+.training-desk .td-table-wrap { max-height:none !important; }
+.training-desk .td-detail { padding:8px; gap:5px; }
+.training-desk .td-overview .td-panel { min-height:0; }
+.performance-overall > small:last-child { font-size:11px; color:#b8d5ae; }
+@media(max-width:700px) {
+ .stand-editor-navigation { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+
+/* Keep directory rows compact and portraits at their intended aspect ratio. */
+html body .app-shell.club-shell .content-area .staff-roster-person .staff-portrait-art,
+html body .app-shell.club-shell .content-area .staff-name-link .staff-portrait-art {
+  flex:0 0 28px !important; width:28px !important; height:34px !important; padding:0 !important;
+}
+html body .app-shell.club-shell .content-area .staff-portrait-art svg { width:100% !important; height:100% !important; }
+@media(min-width:701px) {
+ html body .app-shell.club-shell .content-area .world-market-panel .transfer-table tbody tr.transfer-table-row { min-height:0 !important; height:22px !important; }
+ html body .app-shell.club-shell .content-area .world-market-panel .transfer-table tbody tr.transfer-table-row > td {
+   display:table-cell !important; height:22px !important; min-height:0 !important; padding:1px 5px !important; white-space:nowrap !important; line-height:16px !important;
+ }
+ html body .app-shell.club-shell .content-area .world-market-panel .transfer-table tbody td :is(.database-market-status,.recruitment-interest-tag) { display:none !important; }
+ html body .app-shell.club-shell .content-area .world-market-panel .transfer-action-stack { display:flex !important; flex-direction:row !important; align-items:center !important; gap:4px !important; min-height:0 !important; padding:0 !important; }
+ html body .app-shell.club-shell .content-area .world-market-panel .transfer-action-stack :is(select,button,label) { margin:0 !important; }
+ html body .app-shell.club-shell .content-area .world-market-panel .transfer-table tbody td :is(button,select) { min-height:18px !important; height:18px !important; padding:0 4px !important; line-height:16px !important; }
+ html body .app-shell.club-shell .content-area .world-club-profile[data-detail-tab="overview"] .world-club-detail-grid > :first-child { grid-column:span 2 !important; grid-row:span 2 !important; }
+ html body .app-shell.club-shell .content-area .world-club-profile[data-detail-tab="overview"] .world-club-stadium-preview { aspect-ratio:2/1 !important; max-height:300px !important; }
+}
+
+/* The builder uses the full workspace for the selected stand's controls. */
+@media(min-width:1101px) {
+ .stadium-layout.stadium-layout-rich:not(.stadium-controls-collapsed) {
+   grid-template-columns:minmax(0,1fr) !important; height:auto !important; overflow:visible !important;
+ }
+ .stadium-layout.stadium-layout-rich > .stadium-preview-panel { position:static !important; }
+ .stadium-layout.stadium-layout-rich > .architect-controls { height:auto !important; max-height:none !important; overflow:visible !important; }
+ .stadium-layout.stadium-layout-rich .architect-control-content { max-height:none !important; overflow:visible !important; }
+ .stadium-layout.stadium-layout-rich .rich-stadium-canvas { height:clamp(270px,39vh,440px) !important; min-height:0 !important; max-height:440px !important; }
+ .stadium-layout.stadium-layout-rich .stand-editor-navigation button { padding:10px 14px !important; }
+ .stadium-layout.stadium-layout-rich .stand-editor-settings { grid-template-columns:repeat(3,minmax(0,1fr)) !important; }
+ .stadium-layout.stadium-layout-rich .stand-design-gallery .stand-gallery-grid { grid-template-columns:repeat(4,minmax(0,1fr)) !important; }
+}
+
+/* The command workspace flows vertically, with every section using the available width. */
+html body .app-shell.club-shell .content-area .tactics-screen.tactics-screen {
+ display:flex !important; flex-direction:column !important; height:auto !important; min-height:0 !important;
+ width:100% !important; overflow:visible !important; gap:7px !important;
+}
+html body .app-shell.club-shell .content-area .tactics-screen > * { width:100% !important; min-width:0 !important; }
+html body .app-shell.club-shell .content-area .tactics-screen > .tactics-save-strip { width:auto !important; }
+html body .app-shell.club-shell .content-area .tactics-screen > .tactics-layout[hidden] { display:none !important; }
+@media(min-width:901px) {
+ html body .app-shell.club-shell .content-area .tactics-screen .phase-workspace .phase-boards-single { grid-template-columns:minmax(0,1fr) minmax(240px,.75fr) !important; }
+ html body .app-shell.club-shell .content-area .tactics-screen .phase-pitch { height:min(43vh,400px) !important; }
+ html body .app-shell.club-shell .content-area .world-market-panel.world-market-panel table.transfer-table.transfer-table tbody tr.transfer-table-row > td.transfer-table-cell,
+ html body .app-shell.club-shell .content-area .world-market-panel.world-market-panel table.transfer-table.transfer-table tbody tr.transfer-table-row > td {
+   padding:0 5px !important; height:21px !important; line-height:15px !important; white-space:nowrap !important;
+ }
+ html body .app-shell.club-shell .content-area .world-market-panel.world-market-panel .transfer-table tbody tr.transfer-table-row .transfer-action-stack {
+   display:flex !important; flex-direction:row !important; flex-wrap:nowrap !important; gap:3px !important; min-height:0 !important;
+ }
+}
+
+/* Give the stand editor the workspace width on desktop. */
+@media (min-width:1101px) {
+ html body .app-shell.compact-theme .content-area.content-area-stadium .stadium-layout.stadium-layout-rich:not(.stadium-controls-collapsed) {
+  display:grid !important; grid-template-columns:minmax(0,1fr) !important; grid-template-rows:auto auto !important;
+  align-items:start !important; height:auto !important; max-height:none !important; overflow:visible !important;
+ }
+ html body .app-shell.compact-theme .content-area.content-area-stadium .stadium-layout.stadium-layout-rich > :is(.stadium-preview-panel,.architect-controls) {
+  grid-column:1 / -1 !important; grid-row:auto !important; position:static !important; width:100% !important;
+  min-width:0 !important; height:auto !important; max-height:none !important; overflow:visible !important;
+ }
+ html body .app-shell.compact-theme .content-area.content-area-stadium .stadium-layout.stadium-layout-rich .architect-control-content {
+  height:auto !important; max-height:none !important; overflow:visible !important;
+ }
+ html body .app-shell.compact-theme .content-area.content-area-stadium .stadium-layout.stadium-layout-rich .rich-stadium-canvas {
+  height:clamp(270px,39vh,440px) !important; min-height:0 !important; max-height:440px !important;
+ }
+}
+.world-jobs .job-club { display:flex !important; align-items:center; gap:10px; }
+.world-jobs .job-club > div { display:flex; flex-direction:column; align-items:flex-start; gap:2px; }
+@media(min-width:1101px) {
+ html body .app-shell.club-shell .content-area .world-club-profile[data-detail-tab="overview"] .world-club-stadium-preview {
+   height:clamp(180px,25vh,270px) !important; max-height:270px !important; aspect-ratio:auto !important;
+ }
+}
+
+/* Compact editorial cards retain distinct desk colours. */
+html body .app-shell.club-shell .content-area.content-area .newsroom-page.newsroom-page .news-story-list .news-story-row {
+ grid-column:auto !important; min-height:0 !important; background:linear-gradient(135deg,#1b3630,#14272b) !important;
+ border-top:2px solid #69ad91 !important;
+}
+html body .app-shell.club-shell .content-area.content-area .newsroom-page.newsroom-page .news-story-list .news-story-row:nth-child(4n+2) {
+ background:linear-gradient(135deg,#393122,#212b2d) !important; border-top-color:#d6a75d !important;
+}
+html body .app-shell.club-shell .content-area.content-area .newsroom-page.newsroom-page .news-story-list .news-story-row:nth-child(4n+3) {
+ background:linear-gradient(135deg,#302a42,#202936) !important; border-top-color:#a997db !important;
+}
+html body .app-shell.club-shell .content-area.content-area .newsroom-page.newsroom-page .news-story-list .news-story-row:nth-child(4n) {
+ background:linear-gradient(135deg,#20394c,#182834) !important; border-top-color:#69a9d1 !important;
+}
+@media(min-width:1101px) {
+ html body .app-shell.club-shell .content-area.content-area .newsroom-page.newsroom-page .news-story-list {
+  grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+ }
+ html body .app-shell.club-shell .content-area.content-area .newsroom-page.newsroom-page .newsroom-top-grid {
+  grid-template-columns:minmax(0,2.3fr) minmax(220px,.75fr) !important;
+ }
+ html body .app-shell.club-shell .content-area.content-area .newsroom-page.newsroom-page .news-breaking-item {
+  padding:5px 7px !important; margin-top:4px !important;
+ }
+}
+
+.td-coach-strip { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:5px; }
+.td-coach-strip article { display:grid; grid-template-columns:28px minmax(0,1fr); align-items:center; gap:2px 6px; padding:5px; border:1px solid #365247; border-radius:6px; }
+.td-coach-strip .staff-portrait-art { grid-row:span 2; width:28px !important; height:34px !important; padding:0 !important; }
+.td-coach-strip strong { font-size:12px; }
+.td-coach-strip small,.td-more { color:#a9c6b6; font-size:11px; }
+.td-more summary { cursor:pointer; padding:4px 0; }
+@media(max-width:900px) { .td-coach-strip { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media(max-width:500px) { .td-coach-strip { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+html body .app-shell.compact-theme .content-area .world-jobs .job-market-row .job-club {
+ display:flex !important; flex-direction:row !important; align-items:center !important; gap:9px !important;
+}
+html body .app-shell.compact-theme .content-area .world-jobs .job-market-row .job-club > div {
+ display:flex !important; flex-direction:column !important; align-items:flex-start !important; gap:3px !important;
+}
+html body .app-shell.compact-theme .content-area .world-jobs .job-market-row .job-club .text-button {
+ padding:0 !important; background:transparent !important; border:0 !important; text-align:left !important;
+}
+
+/* Keep the selected stand's controls and design choices in the same wide
+   column. The surrounding tool panel can still stack on small screens. */
+.stadium-layout.stadium-layout-rich .stand-tier-list[data-editor-layout] {
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:stretch !important;
+  width:100% !important;
+}
+.stadium-layout.stadium-layout-rich .stand-tier-list .stand-editor-navigation {
+  display:grid !important;
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  gap:6px !important;
+}
+.stadium-layout.stadium-layout-rich .stand-tier-list .ground-stand-card:not([hidden]) {
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:stretch !important;
+  gap:8px !important;
+  width:100% !important;
+}
+.stadium-layout.stadium-layout-rich .stand-tier-list .ground-stand-card .stand-editor-head {
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:stretch !important;
+}
+.stadium-layout.stadium-layout-rich .stand-tier-list .stand-gallery-grid {
+  grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr)) !important;
+}
+.tc-preview-lineup { margin:8px 0; color:#c6ddcf; font-size:12px; }
+.tc-preview-lineup summary { cursor:pointer; }
+.tc-preview-lineup > div { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:4px; margin-top:6px; }
+.tc-preview-lineup b { color:#8de9c4; }
+
+html body .app-shell .content-area .tactics-layout[hidden] { display:none !important; }

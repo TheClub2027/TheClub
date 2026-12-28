@@ -5,6 +5,7 @@ import { Activity, ArrowRight, CalendarDays, ClipboardList, Dumbbell, Mail, Sear
 import { getClub, getClubProfessionalStandards, getManagerInbox, getMatchPreparation, getNextFixture, getTable, getScoutingBudget, estimateMatchdayGate, getCalendarDate, getTrainingSessionForDate, getSystemFamiliarity, addCalendarDays, type Career } from "@/lib/game";
 import { competitionDisplayName } from "@/lib/competition-names";
 import ManagerPressure from "./manager-pressure";
+import ClubCrest from "./club-crest";
 import { getTrainingTrend } from "@/lib/analytics-centre";
 
 function navigate(view: string) {
@@ -39,7 +40,7 @@ export default function ClubOverviewHub({ career, onAdvance, seasonEnd, onOpenMe
   const trainingTomorrow = getTrainingSessionForDate(career, addCalendarDays(trainingToday, 1));
   const system = getSystemFamiliarity(career);
   const trainingChange = training.length ? training.reduce((n, r) => n + r.endOverall - r.startOverall, 0) : null;
-  const gate = home && away ? estimateMatchdayGate(home, away, fixture?.date) : null;
+  const gate = home && away ? estimateMatchdayGate(home, away, fixture?.date, getCalendarDate(career)) : null;
   const seniors = career.players.filter(p => p.clubId === club.id && !p.retired && (!p.squadLevel || p.squadLevel === "First team"));
   const injured = seniors.filter(p => (p.injuryWeeksRemaining ?? 0) > 0 || (p.suspensionMatchesRemaining ?? 0) > 0).length;
   const fitness = seniors.filter(p => p.condition != null);
@@ -52,7 +53,7 @@ export default function ClubOverviewHub({ career, onAdvance, seasonEnd, onOpenMe
     <div className="club-hub-match">
       <div className="club-hub-match-copy">
         <span className="club-hub-kicker"><CalendarDays size={14} /> Next fixture</span>
-        <h2>{opponent ? opponent.name : "Season planning"}</h2>
+        <div className="hub-opponent-identity">{opponent && <ClubCrest club={opponent} size="large" />}<h2>{opponent ? opponent.name : "Season planning"}</h2></div>
         <p>{fixture ? new Date(fixture.date + "T12:00:00Z").toLocaleDateString("en-GB", {weekday:"short", day:"numeric", month:"short", timeZone:"UTC"}) + " · " + (fixture.kickoffTime ?? "15:00") + " · " + (fixture.homeClubId === club.id ? "Home" : "Away") + " · " + (fixture.competitionName ? competitionDisplayName(fixture.competitionName) : fixture.competition === "friendly" ? "Friendly" : "League") : "No upcoming fixture scheduled"}</p>
         {fixture && home && gate && <div className="hub-fixture-facts">
           <div><small>Stadium</small><b>{home.stadium.name}</b></div>

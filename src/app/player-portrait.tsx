@@ -1,4 +1,5 @@
-import { getPlayerPhotoPortrait, getStaffPhotoPortrait, isPlayerPortraitUnlocked } from "@/lib/player-faces";
+import { getPlayerPhotoPortrait, isPlayerPortraitUnlocked } from "@/lib/player-faces";
+import StaffPortraitArt from "./staff-portrait";
 
 function AtlasPortrait({ id, name, size, portrait, identity, className }: { id: string; name: string; size: "tiny" | "small" | "large"; portrait: ReturnType<typeof getPlayerPhotoPortrait>; identity: "player" | "staff"; className?: string }) {
   if (!portrait) return <span className={`player-portrait portrait-${size} player-portrait-blackout ${className ?? ""}`} role="img" aria-label={`${name}'s portrait is unavailable`} title={`${name} · portrait unavailable`} data-face-key={id}>
@@ -37,8 +38,6 @@ export function PlayerPortrait({ id, name, size = "small", shirtColor = "#376e5b
   return <AtlasPortrait id={id} name={name} size={size} portrait={getPlayerPhotoPortrait(id)} identity="player" />;
 }
 
-export function StaffPortrait({ id, name, sourcePlayerId, size = "small", className }: { id: string; name: string; sourcePlayerId?: string; size?: "tiny" | "small" | "large"; className?: string }) {
-  const portrait = sourcePlayerId ? getPlayerPhotoPortrait(sourcePlayerId) : getStaffPhotoPortrait(id);
-  return <AtlasPortrait id={sourcePlayerId ?? `staff:${id}`} name={name} size={size} portrait={portrait} identity="staff" className={className} />;
+export function StaffPortrait({ id, name, sourcePlayerId, age, size = "small", className }: { id: string; name: string; sourcePlayerId?: string; age?: number; size?: "tiny" | "small" | "large"; className?: string }) {
+  return <StaffPortraitArt id={sourcePlayerId ?? id} name={name} age={age} size={size} className={className} />;
 }
-

@@ -1,6 +1,7 @@
 "use client";
 import { positionMatchEvidence } from "@/lib/position-match-evidence";
 import { playerPerformanceHistory, playerAvailabilityHistory, filterPerformanceEvidence, type PerformanceScope } from "@/lib/player-performance-history";
+import { playerPositionTrends } from "@/lib/player-position-trends";
 
 import { useMemo, useState } from "react";
 import { BarChart3, ClipboardList, Search, SlidersHorizontal } from "lucide-react";
@@ -17,7 +18,7 @@ const label = (s: string) => s.replace(/([A-Z])/g, " $1").replace(/^./, c => c.t
 
 export default function AnalyticsCentre({ career, setCareer, onPlayerProfile, onNavigate }: Props) {
   const [tab, setTab] = useState<(typeof TABS)[number]>("Squad");
-  const [historyScope, setHistoryScope] = useState<PerformanceScope>("Last 5");
+  const [historyScope, setHistoryScope] = useState<PerformanceScope>("Last 10");
   const [historyVenue, setHistoryVenue] = useState<"All" | "Home" | "Away">("All");
   const [historyCompetition, setHistoryCompetition] = useState<"All" | "League" | "Cup" | "Friendly">("All");
   const [minimumMinutes, setMinimumMinutes] = useState(0);
@@ -33,6 +34,11 @@ export default function AnalyticsCentre({ career, setCareer, onPlayerProfile, on
   const squad = useMemo(() => getSquadAnalytics(career), [career]);
   const fixtures = useMemo(() => getAnalyticsFixtures(career), [career]);
   const selected = squad.players.find(p => p.id === playerId) ?? squad.players[0];
+  const historyRows = useMemo(() => tab === "Squad" && selected ? filterPerformanceEvidence(
+    playerPerformanceHistory(career, selected.id, historyScope, historyVenue, historyCompetition),
+    { minimumMinutes, position: historyPosition, manager: historyManager, strongerThan: strongerOnly ? getClub(career).reputation : null }
+  ) : [], [tab, career, selected, historyScope, historyVenue, historyCompetition, minimumMinutes, historyPosition, historyManager, strongerOnly]);
+  const positionTrends = useMemo(() => tab === "Squad" && selected ? playerPositionTrends(career, selected.id, historyRows) : null, [tab, career, selected, historyRows]);
   const development = selected ? getDevelopmentEvidence(selected) : null;
   const training = selected ? getTrainingTrend(career, selected.id).slice(-12) : [];
   const fixture = fixtures.find(f => f.id === fixtureId) ?? fixtures[0];
@@ -69,11 +75,11 @@ export default function AnalyticsCentre({ career, setCareer, onPlayerProfile, on
           <details><summary>Availability Incidents</summary>{playerAvailabilityHistory(career, selected.id).slice(0, 12).map(r => <p key={r.id}>{r.date} · {r.reason}</p>)}{!playerAvailabilityHistory(career, selected.id).length && <p>No recorded match incidents.</p>}</details>
           {(() => { const latest = playerPerformanceHistory(career, selected.id, "Last 5", "All", "All")[0];
             const match = latest ? fixtures.find(f => f.id === latest.id) : undefined;
-            const rows = match?.events ? positionMatchEvidence(match.events, selected.id, selected.position, {
+            const rows = match?.events && latest.position ? positionMatchEvidence(match.events, selected.id, latest.position, {
               isHome: latest.home, minutes: latest.minutes ?? undefined,
               cleanSheet: (latest.home ? match.awayGoals : match.homeGoals) === 0
             }) : [];
-            return rows.length ? <><p>Latest recorded appearance · {latest.date} · {selected.position}</p><ul>{rows.map(([label,value]) => <li key={label}><span>{label}</span><b>{value}</b></li>)}</ul></> : <p>No detailed actions recorded for this player yet.</p>; })()}
+            return rows.length ? <><p>Latest recorded appearance · {latest.date} · {latest.position}</p><ul>{rows.map(([label,value]) => <li key={label}><span>{label}</span><b>{value}</b></li>)}</ul></> : <p>No position-specific actions recorded for this player yet.</p>; })()}
           <h3>Match History</h3>
           <div className="transfer-column-setting">
             <label>Minimum Minutes <input type="number" min={0} max={90} value={minimumMinutes} onChange={e => setMinimumMinutes(Math.max(0, Math.min(90, Number(e.target.value))))}/></label>
@@ -84,7 +90,13 @@ export default function AnalyticsCentre({ career, setCareer, onPlayerProfile, on
             <select aria-label="Venue" value={historyVenue} onChange={e => setHistoryVenue(e.target.value as typeof historyVenue)}>{["All","Home","Away"].map(v => <option key={v}>{v}</option>)}</select>
             <select aria-label="Competition" value={historyCompetition} onChange={e => setHistoryCompetition(e.target.value as typeof historyCompetition)}>{["All","League","Cup","Friendly"].map(v => <option key={v}>{v}</option>)}</select>
           </div>
-          {(() => { const rows = filterPerformanceEvidence(playerPerformanceHistory(career, selected.id, historyScope, historyVenue, historyCompetition), { minimumMinutes, position: historyPosition, manager: historyManager, strongerThan: strongerOnly ? getClub(career).reputation : null });
+          {positionTrends && <><h3>Position trends</h3><p>Per 90 minutes in the recorded match position. Change compares the latest 3–5 detailed appearances with the preceding equal sample.</p>
+            {positionTrends.groups.map(group => <div key={group.position}><p><strong>{group.position}</strong> · {group.measured}/{group.appearances} detailed appearances · {group.minutes} min</p>
+              <ul>{group.metrics.map(metric => <li key={metric.metric}><span>{label(metric.metric)}</span><b>{metric.per90 === null ? "—" : metric.per90.toFixed(2)} / 90 {metric.change !== null && <small style={{color: metric.change === 0 ? "inherit" : (metric.metric === "conceded" ? metric.change < 0 : metric.change > 0) ? "#8cdbad" : "#f29b91"}}> {metric.change > 0 ? "+" : ""}{metric.change.toFixed(2)}</small>}</b></li>)}</ul>
+              {!group.comparisonSize && <p>At least six detailed appearances are needed for a trend.</p>}</div>)}
+            {positionTrends.unclassified > 0 && <p>{positionTrends.unclassified} appearances have no recorded position.</p>}
+          </>}
+          {(() => { const rows = historyRows;
             return rows.length ? <><p>{rows.length} recorded appearances · {rows.reduce((n,r) => n + (r.goals ?? 0),0)} recorded goals</p>
               <div className="analytics-bars" aria-label="Recorded playing minutes by match">{rows.slice(0,20).reverse().map(r => <div key={r.id}><span>{r.date}</span><b>{r.minutes ?? "—"} min</b><i><em style={{width: `${r.minutes ?? 0}%`}}/></i></div>)}</div>
               <ul>{rows.map(r => <li key={r.id}><span>{r.date} · {r.competition} · {r.home ? "H" : "A"} vs {clubName(r.opponentId)}</span><b>{r.started === null ? "—" : r.started ? "Start" : "Sub"} · {r.goals ?? "—"} G</b></li>)}</ul></> : <p>No matching appearances recorded.</p>; })()}

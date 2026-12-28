@@ -16,7 +16,7 @@ test("rehearsal rewards sessions relevant to each style and phase", () => {
 
 test("recovery and matchday do not count as tactical rehearsal", () => {
   assert.deepEqual(rehearsalExposure([day("Matchday")], "Possession"), {
-    system: 0, phases: { "In possession": 0, "In transition": 0, "Out of possession": 0 }
+    system: 0, activeSessions: 0, phases: { "In possession": 0, "In transition": 0, "Out of possession": 0 }
   });
   const normal = rehearsalExposure([day("Tactical shape")], "Possession");
   const light = rehearsalExposure([{ ...day("Tactical shape"), load: "Light" }], "Possession");

@@ -1,20 +1,28 @@
 "use client";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Activity, ArrowDownRight, ArrowRight, Compass, Crosshair, Layers3, Radar, Shield, SlidersHorizontal, Target, Zap } from "lucide-react";
 import { PHASES, type PitchPhase } from "@/lib/phase-tactics";
-import { getClub, getMatchPreparation, getTeamTacticalExecution, getClubDNAStatus, commissionOppositionScouting, setMatchPreparation, type Career } from "@/lib/game";
+import { getClub, getSystemFamiliarity, getLineupPositionReport, FORMATION_OPTIONS, prepareSystemChange, getMatchPreparation, getTeamTacticalExecution, tacticalPhasePlanForStyle, getClubDNAStatus, commissionOppositionScouting, setMatchPreparation, type Career } from "@/lib/game";
 import { applyCommandIdentity, commandAssessment, DRILLS, IDENTITIES, setCommandRehearsal, type CommandSection, type DrillId, type IdentityId, type TacticalCharter } from "@/lib/tactical-command";
 import { saveManagerPhilosophy, type ManagerPhilosophy } from "@/lib/management-desk";
 import "./tactical-command.css";
 
 type Props = { career:Career; setCareer:(c:Career)=>void; section:CommandSection; navigate:(s:CommandSection)=>void; onRole:(id:string, phase:PitchPhase)=>void };
 const nav: {id:CommandSection; label:string}[] = [
-  {id:"combined",label:"Shape lab"},{id:"on-ball",label:"With the ball"},{id:"transition",label:"Transition"},
+  {id:"overview",label:"Overview"},{id:"combined",label:"Combined"},{id:"on-ball",label:"With the ball"},{id:"transition",label:"Transition"},
   {id:"off-ball",label:"Without the ball"},{id:"prep",label:"Match prep"},{id:"philosophy",label:"Identity & philosophy"}
 ];
-const tools: {id:CommandSection;label:string}[] = [{id:"opposition",label:"Opposition instructions"},{id:"set-pieces",label:"Set pieces"},{id:"partnerships",label:"Team chemistry"},{id:"scout-report",label:"Scouting report"},{id:"player-roles",label:"Player roles"},{id:"match-plans",label:"Saved plans"},{id:"analysis",label:"Match analysis"},{id:"rules",label:"Conditional instructions"},{id:"overview",label:"Classic controls"}];
-const descriptions:Record<IdentityId,string> = {Control:"Safer circulation · slower progression",Hunt:"More pressure · higher energy demand",Break:"Fast breaks · less territorial control",Width:"More width · space can open centrally"};
+const tools: {id:CommandSection;label:string}[] = [{id:"opposition",label:"Opposition instructions"},{id:"set-pieces",label:"Set pieces"},{id:"partnerships",label:"Team chemistry"},{id:"scout-report",label:"Scouting report"},{id:"player-roles",label:"Player roles"},{id:"match-plans",label:"Saved plans"},{id:"analysis",label:"Match analysis"},{id:"rules",label:"Conditional instructions"},];
+const descriptions:Record<IdentityId,string> = {Control:"Safer circulation · slower progression",Hunt:"More pressure · higher energy demand",Break:"Fast breaks · less territorial control",Width:"More width · space can open centrally",Compact:"Central protection · less territory",Escape:"More outlets · risk of rushed passes",Direct:"Territory gained · less control of second balls"};
 export default function TacticalCommand({career,setCareer,section,navigate,onRole}:Props) {
+  const [previewFormation, setPreviewFormation] = useState(career.formation);
+  const preview = useMemo(() => {
+    const system = prepareSystemChange(career, {...career, formation:previewFormation});
+    const byId = new Map(career.players.filter(p => p.clubId === career.clubId).map(p => [p.id, p]));
+    const players = system.lineup.map(id => byId.get(id) ?? null);
+    const report = getLineupPositionReport(system, players, previewFormation).players;
+    return { lineup: system.lineup, players, report, familiarity: getSystemFamiliarity(system).team };
+  }, [career, previewFormation]);
   const prep = useMemo(()=>getMatchPreparation(career),[career]);
   const model = useMemo(()=>commandAssessment(career,prep?.fixture.id,prep?.recommendedPlan,prep?.daysUntilFixture),[career,prep]);
   const execution = useMemo(()=>getTeamTacticalExecution(career),[career]);
@@ -54,6 +62,14 @@ export default function TacticalCommand({career,setCareer,section,navigate,onRol
       <div><Radar size={16}/><span>Match readiness</span><strong>{model.ready}<small>%</small></strong></div>
       <div><Compass size={16}/><span>Identity alignment</span><strong>{model.alignment ?? "—"}<small>{model.alignment===null ? "" : "%"}</small></strong></div>
     </div>
+    {section === "overview" && <div className="tc-overview">
+      <section className="tc-overview-system"><span className="tc-eyebrow">CURRENT SYSTEM</span><h2>{career.formation} · {career.style}</h2><p>Team understanding {getSystemFamiliarity(career).team}% · {career.lineup.length}/11 selected</p><div className="tc-overview-phases">{(["on-ball","transition","off-ball"] as const).map((id,i)=><button key={id} onClick={()=>navigate(id)}><span>{["In possession","On transition","Out of possession"][i]}</span><strong>{(career.tacticalPhasePlan ?? tacticalPhasePlanForStyle(career.style))[(["onBall","transition","offBall"] as const)[i]]}</strong><ArrowRight size={14}/></button>)}</div></section>
+      <section className="tc-overview-formations"><span className="tc-eyebrow">FORMATION OPTIONS</span><h2>Shape and familiarity</h2><div className="tc-formation-options">{FORMATION_OPTIONS.map(formation=><button key={formation} type="button" aria-pressed={previewFormation===formation} onClick={()=>setPreviewFormation(formation)}>{formation}<small>{career.formation===formation ? "Current" : "Preview"}</small></button>)}</div><p className="tc-note">{previewFormation} · Estimated understanding {preview.familiarity}%. {preview.report.filter(p => p.mismatchSeverity > 0).length} positional mismatches in the selected XI.</p>
+        {previewFormation !== career.formation && <details className="tc-preview-lineup"><summary>Preview reassigned XI</summary><div>{preview.players.map((p, i) => <span key={preview.lineup[i] ?? i}><b>{preview.report.find(r => r.playerId === p?.id)?.assignedPosition ?? "—"}</b> {p?.name ?? "Unassigned"}</span>)}</div></details>}<button type="button" disabled={blocked || previewFormation===career.formation} onClick={()=>setCareer(prepareSystemChange(career,{...career,formation:previewFormation,playerPositions:{},tacticalPositionAssignments:{},phasePlayerPlans:{},activeTacticalSystemId:null}))}>Apply {previewFormation}</button></section>
+      <section className="tc-overview-lineup"><span className="tc-eyebrow">MATCHDAY PERSONNEL</span><div>{career.lineup.map((id,i)=>{const p=career.players.find(x=>x.id===id);return <button key={id} onClick={()=>p && onRole(id,"In possession")}><small>{p?.position ?? "—"}</small><strong>{p?.name ?? "Unassigned"}</strong></button>})}</div></section>
+      <section className="tc-overview-bench"><span className="tc-eyebrow">SUBSTITUTES</span><div>{(career.matchBench ?? []).map(id => { const p = career.players.find(player => player.id === id); return p ? <span key={id}><b>{p.position}</b> {p.name}</span> : null; })}{!career.matchBench?.length && <small>No bench selected. Choose substitutes in the squad selection.</small>}</div></section>
+      <section className="tc-overview-actions"><button onClick={()=>navigate("combined")}>Open combined shape <ArrowRight size={14}/></button><button onClick={()=>navigate("prep")}>Match preparation <ArrowRight size={14}/></button><button onClick={()=>navigate("philosophy")}>Identity & philosophy <ArrowRight size={14}/></button></section>
+    </div>}
     {showPrep && <div className="tc-panel">
       <div className="tc-panel-heading"><div><span className="tc-eyebrow">FIXTURE BRIEFING</span><h2>{prep ? "vs "+prep.opponent.name : "No upcoming fixture"}</h2></div>{prep && <span className="tc-tag">{prep.daysUntilFixture} days · {fixture?.date}</span>}</div>
       {prep && <>
@@ -72,7 +88,7 @@ export default function TacticalCommand({career,setCareer,section,navigate,onRol
     {showIdentity && <div className="tc-panel">
       <div className="tc-panel-heading"><div><span className="tc-eyebrow">MANAGERIAL PRINCIPLES</span><h2>Identity & philosophy</h2></div><span className="tc-tag">Club DNA · {dna.dna.tacticalIdentity}</span></div>
       <p className="tc-note">Choose a tactical charter to set the team’s phase instructions and five tactical settings. Fine-tune the shapes afterwards.</p>
-      <div className="tc-identities">{(Object.keys(IDENTITIES) as IdentityId[]).map((id,i)=>{const p=IDENTITIES[id];return <article key={id} className={model.charter?.identity===id?"tc-selected":""}><div className="tc-id-icon">{[<Layers3 key="a" size={18}/>,<Zap key="b" size={18}/>,<ArrowDownRight key="c" size={18}/>,<Target key="d" size={18}/>][i]}</div><span className="tc-eyebrow">0{i+1} / SYSTEM</span><h3>{p.name}</h3><p>{p.summary}</p><small>{descriptions[id]}</small><button type="button" disabled={blocked} onClick={()=>applyIdentity(id)}>{model.charter?.identity===id?"Reapply charter":"Apply charter"}</button></article>})}</div>
+      <div className="tc-identities">{(Object.keys(IDENTITIES) as IdentityId[]).map((id,i)=>{const p=IDENTITIES[id];return <article key={id} className={model.charter?.identity===id?"tc-selected":""}><div className="tc-id-icon">{[<Layers3 key="a" size={18}/>,<Zap key="b" size={18}/>,<ArrowDownRight key="c" size={18}/>,<Target key="d" size={18}/>][i % 4]}</div><span className="tc-eyebrow">0{i+1} / SYSTEM</span><h3>{p.name}</h3><p>{p.summary}</p><small>{descriptions[id]}</small><button type="button" disabled={blocked} onClick={()=>applyIdentity(id)}>{model.charter?.identity===id?"Reapply charter":"Apply charter"}</button></article>})}</div>
       <div className="tc-priority"><div><span className="tc-eyebrow">MATCH PRIORITY</span><strong>Execution emphasis</strong></div><select aria-label="Identity match priority" disabled={blocked || !model.charter} value={model.charter?.priority ?? "Balanced"} onChange={e=>selectPriority(e.target.value as TacticalCharter["priority"])}>{["Balanced","Chance creation","Defensive security"].map(p=><option key={p}>{p}</option>)}</select></div>
       <div className="tc-policy"><div><span className="tc-eyebrow">LONG-TERM PRINCIPLES</span><strong>Squad building</strong></div><label>Player pathway<select disabled={blocked} value={philosophy.pathway} onChange={e=>updatePhilosophy({pathway:e.target.value as ManagerPhilosophy["pathway"]})}>{["Youth first","Balanced pathway","Experienced core"].map(v=><option key={v}>{v}</option>)}</select></label><label>Recruitment<select disabled={blocked} value={philosophy.recruitment} onChange={e=>updatePhilosophy({recruitment:e.target.value as ManagerPhilosophy["recruitment"]})}>{["Develop talent","Balanced recruitment","Ready-made players"].map(v=><option key={v}>{v}</option>)}</select></label></div>
       <div className="tc-coverage"><Shield size={16}/><span>Supporter style fit <b>{dna.supporterStyleFit}%</b> · Charter alignment <b>{model.alignment ?? "No charter"}{model.alignment===null?"":"%"}</b></span></div>

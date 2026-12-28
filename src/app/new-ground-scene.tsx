@@ -7,10 +7,13 @@ import { groundPitchPosition, groundStandPosition, GROUND_SIDES } from "@/lib/ne
 import type { NewGroundLayout } from "@/lib/new-stadium-layout";
 import { getStandDesign } from "@/lib/stadium-designs";
 import type { StandDesigns, StandSide } from "@/lib/stadium-designs";
-import type { StandSeatColors, StandTiers, StandRoofs } from "@/lib/game";
+import type { Club, StandSeatColors, StandTiers, StandRoofs } from "@/lib/game";
+import { getNewGroundMainStand } from "@/lib/new-stadium-main-stand";
+import { ClubCrestArt } from "./club-crest";
+import { loadEntranceSign } from "./stadium-entrance-sign";
 
 type Props = {
-  layout: NewGroundLayout; designs: StandDesigns; tiers: StandTiers; seats: StandSeatColors; roofs: StandRoofs;
+  club: Club; stadiumName: string; layout: NewGroundLayout; designs: StandDesigns; tiers: StandTiers; seats: StandSeatColors; roofs: StandRoofs;
   placingPitch: boolean; selected: StandSide | null; onUnavailable: () => void;
   onPitch: (position: ReturnType<typeof groundPitchPosition>) => void;
   onStand: (side: StandSide) => void;
@@ -18,6 +21,7 @@ type Props = {
 
 export default function NewGroundScene(props: Props) {
   const host = useRef<HTMLDivElement>(null);
+  const crestSource = useRef<HTMLSpanElement>(null);
   const [unavailable, setUnavailable] = useState(false);
   const latest = useRef(props);
   latest.current = props;
@@ -140,6 +144,8 @@ export default function NewGroundScene(props: Props) {
     }
     const circle = new THREE.Mesh(new THREE.RingGeometry(9.05, 9.27, 48), new THREE.MeshBasicMaterial({ color: "#e1e7d3", side: THREE.DoubleSide }));
     circle.rotation.x = -Math.PI / 2; circle.position.set(x, .53, z); circle.userData.pitch = true; model.add(circle);
+    const mainStand = getNewGroundMainStand(layout, tiers);
+    let stopSignLoad: (() => void) | undefined;
     for (const side of GROUND_SIDES) {
       if (!layout.stands[side]) continue;
       const p = groundStandPosition(side, 15 + (tiers[side] - 1) * 7);
@@ -173,6 +179,26 @@ export default function NewGroundScene(props: Props) {
       }
       seatBacks.userData.side = side;
       model.add(seatBacks);
+      if (side === mainStand) {
+        const signHeight = Math.min(2.1, (.6 + (rows - 1) * .48) * .46);
+        const signWidth = signHeight * 128 / 136;
+        const wallHeight = .6 + (rows - 1) * .48;
+        const signY = Math.min(wallHeight - signHeight / 2 - .15, Math.max(2, wallHeight * .65));
+        const radius = horizontal ? 40 + depth : 59 + depth;
+        box(horizontal ? signWidth * .76 : .22, signHeight * .83, horizontal ? .22 : signWidth * .76,
+          horizontal ? 0 : sign * radius, signY, horizontal ? sign * radius : 0, "#172722", side);
+        const panel = new THREE.Mesh(new THREE.PlaneGeometry(signWidth, signHeight), new THREE.MeshBasicMaterial({ color: "#172722", toneMapped: false }));
+        panel.position.set(x + (horizontal ? 0 : sign * (radius + .13)), signY, z + (horizontal ? sign * (radius + .13) : 0));
+        panel.rotation.y = side === "north" ? Math.PI : side === "south" ? 0 : side === "west" ? -Math.PI / 2 : Math.PI / 2;
+        panel.userData.side = side;
+        model.add(panel);
+        const svg = crestSource.current?.querySelector("svg");
+        if (svg) stopSignLoad = loadEntranceSign(svg, texture => {
+          (panel.material as THREE.Material).dispose();
+          panel.material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, alphaTest: 0.08, toneMapped: false });
+          sceneRef.current?.render();
+        });
+      }
       const roofHeight = .6 + rows * .48 + 3.6;
       if (props.roofs[side] !== "Open sky" && profile !== "open-bank") {
         box(horizontal ? span + 1 : depth + 1, .38, horizontal ? depth + 1 : span + 1, p.x, roofHeight, p.z, "#607277", side);
@@ -184,8 +210,10 @@ export default function NewGroundScene(props: Props) {
       }
     }
     sceneRef.current?.render();
-  }, [props.layout, props.designs, props.tiers, props.seats, props.roofs, props.selected]);
+    return () => stopSignLoad?.();
+  }, [props.club, props.stadiumName, props.layout, props.designs, props.tiers, props.seats, props.roofs, props.selected]);
   return <div className="new-ground-webgl" ref={host} role="img" aria-label="Interactive 3D empty stadium site. Use the controls beside the view to place the pitch and stands.">
+    <span className="stadium-crest-texture-source" ref={crestSource} aria-hidden="true"><ClubCrestArt club={props.club} /></span>
     {unavailable && <div className="new-ground-loading">3D preview is unavailable on this device. You can still place the pitch and stands using the controls below.</div>}
   </div>;
 }
@@ -195,6 +223,9 @@ function disposeGroup(root: THREE.Object3D) {
     if (!(object instanceof THREE.Mesh) && !(object instanceof THREE.Line)) return;
     object.geometry.dispose();
     const materials = Array.isArray(object.material) ? object.material : [object.material];
-    materials.forEach(material => material.dispose());
+    materials.forEach(material => {
+      if (material instanceof THREE.MeshBasicMaterial || material instanceof THREE.MeshStandardMaterial) material.map?.dispose();
+      material.dispose();
+    });
   });
 }

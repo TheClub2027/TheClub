@@ -76,6 +76,35 @@ export function competitionTrophyVariant(name: string) {
   return { hash, silhouette: /shield/i.test(publicName) ? 4 : /world|nations/i.test(publicName) ? 5 : /play.?off/i.test(publicName) ? 6 : /conference/i.test(publicName) ? 3 : /champions/i.test(publicName) ? 1 : /league|division/i.test(publicName) ? 2 : 0 };
 }
 
+/** Public award titles retain stable internal award identifiers. */
+export function awardDisplayName(name: string) {
+  const names: Record<string, string> = {
+    "World Player of the Year": "The Club World Crown",
+    "Player of the Season": "The Club Season Star",
+    "Golden Boot": "The Club Golden Boot",
+    "Top Scorer": "The Club Golden Boot",
+    "Young Player of the Season": "The Club Rising Star",
+    "Goalkeeper of the Season": "The Club Golden Glove",
+    "Defender of the Season": "The Club Defensive Laureate",
+    "Midfielder of the Season": "The Club Midfield Maestro",
+    "Forward of the Season": "The Club Forward Laureate",
+    "Playmaker of the Season": "The Club Creative Edge",
+    "Goal of the Season": "The Club Goal of the Season Laureate",
+    "Player of the Month": "The Club Monthly Star",
+    "Manager of the Month": "The Club Monthly Touchline Award",
+    "Goal of the Month": "The Club Goal Laureate",
+    "Manager of the Season": "The Club Touchline Laureate"
+  };
+  if (names[name]) return names[name];
+  const cup = name.match(/^(National Cup|League Cup|Lower League Cup|Continental Cup) (Golden Boot|Player of the Tournament|Goalkeeper of the Tournament)$/);
+  if (cup) {
+    const prefix = ({ "National Cup": "Challenge", "League Cup": "League", "Lower League Cup": "Development", "Continental Cup": "Continental" } as Record<string, string>)[cup[1]];
+    const title = ({ "Golden Boot": "Golden Boot", "Player of the Tournament": "Tournament Star", "Goalkeeper of the Tournament": "Golden Glove" } as Record<string, string>)[cup[2]];
+    return `The Club ${prefix} ${title}`;
+  }
+  return name;
+}
+
 export function nationalTournamentName(confederation: string) {
   return ({
     Europe: "The Club European Nations Cup",

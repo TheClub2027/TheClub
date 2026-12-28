@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { appointmentOperatingEvidence, appointmentTransferEvidence, homecomingEvidence } from "./career-evidence";
+import { appointmentOperatingEvidence, appointmentTransferEvidence, homecomingEvidence, recordAppointmentOperatingStatement, recordedAppointmentOperatingEvidence } from "./career-evidence";
 
 const first = { id: "first", clubId: "a", startSeason: 1, endSeason: 2, endReason: "Dismissed", seasons: [] };
 const second = { id: "second", clubId: "a", startSeason: 2, endSeason: null, endReason: null, seasons: [{ position: 1, champion: true, promoted: true }] };
@@ -38,4 +38,21 @@ test("operating evidence is attributed to the right spell and excludes debt prin
   assert.deepEqual(appointmentOperatingEvidence([first, second], entries), {
     income: 1000, expenditure: 500, wages: 400, net: 500, statements: 1, wageShare: 40,
   });
+});
+
+test("annual operating records survive ledger trimming and keep separate appointments", () => {
+  const entry = { appointmentId: "first", clubId: "a", amount: 500, breakdown: [
+    { category: "Income" as const, label: "Gate receipts", amount: 1000 },
+    { category: "Expenditure" as const, label: "Player wages", amount: 400 },
+    { category: "Expenditure" as const, label: "Debt repayment", amount: 100 },
+  ] };
+  let records = recordAppointmentOperatingStatement([], entry, 1);
+  records = recordAppointmentOperatingStatement(records, entry, 1);
+  records = recordAppointmentOperatingStatement(records, { ...entry, appointmentId: "second" }, 2);
+  records = recordAppointmentOperatingStatement(records, { ...entry, appointmentId: undefined }, 2);
+  assert.equal(records.length, 2);
+  assert.deepEqual(recordedAppointmentOperatingEvidence([first], records), {
+    income: 2000, expenditure: 800, wages: 800, statements: 2, net: 1200, wageShare: 40,
+  });
+  assert.equal(recordedAppointmentOperatingEvidence([first, second], records).statements, 3);
 });

@@ -7,7 +7,10 @@ export const IDENTITIES = {
   Control: { name:"Controlled circulation", style:"Possession", summary:"Create passing options, move the opposition and protect the centre.", settings:[48,45,42,56,65], phases:{onBall:"Patient build-up",transition:"Secure possession",offBall:"Protect the centre"} },
   Hunt: { name:"Front-foot pressing", style:"High press", summary:"Win the ball high and attack before the defence resets.", settings:[78,68,62,55,48], phases:{onBall:"Quick combinations",transition:"Counter-press",offBall:"High press"} },
   Break: { name:"Vertical counterplay", style:"Counter attack", summary:"Stay compact, invite pressure and release runners into space.", settings:[38,34,70,58,72], phases:{onBall:"Direct play",transition:"Counter-attack",offBall:"Low block"} },
-  Width: { name:"Wide overloads", style:"Possession", summary:"Stretch the block, overlap and switch the point of attack.", settings:[57,53,58,78,49], phases:{onBall:"Overload the flanks",transition:"Release quickly",offBall:"Force play wide"} }
+  Width: { name:"Wide overloads", style:"Possession", summary:"Stretch the block, overlap and switch the point of attack.", settings:[57,53,58,78,49], phases:{onBall:"Overload the flanks",transition:"Release quickly",offBall:"Force play wide"} },
+  Compact: { name:"Compact mid-block", style:"Counter attack", summary:"Protect central space and release runners when the ball is won.", settings:[43,40,55,43,82], phases:{onBall:"Direct play",transition:"Regroup",offBall:"Mid block"} },
+  Escape: { name:"Press-resistant build-up", style:"Possession", summary:"Use short options when available and bypass pressure with a direct outlet.", settings:[50,48,58,64,62], phases:{onBall:"Play through the press",transition:"Secure possession",offBall:"Protect the centre"} },
+  Direct: { name:"Direct territorial play", style:"Counter attack", summary:"Gain territory early and organise support around the second ball.", settings:[55,55,75,65,58], phases:{onBall:"Direct play",transition:"Release quickly",offBall:"Mid block"} }
 } as const satisfies Record<string,{name:string;style:FootballStyle;summary:string;settings:readonly number[];phases:TacticalPhasePlan}>;
 export type IdentityId = keyof typeof IDENTITIES;
 export const DRILLS = {

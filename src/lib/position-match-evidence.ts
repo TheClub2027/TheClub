@@ -99,11 +99,12 @@ export function positionMatchEvidence(events: readonly MatchEvent[], playerId: s
     if (context?.cleanSheet !== undefined) add("Clean sheet", context.cleanSheet ? "Yes" : "No");
     const faced = events.filter(e => e.type === "shot" && e.goalkeeperId === playerId && e.shotOutcome !== "blocked");
     if (faced.length) {
-      add("Shots faced", faced.length); add("Saves", faced.filter(e => e.shotOutcome === "saved").length);
+      const onTarget = faced.filter(e => ["goal", "saved", "rebound"].includes(e.shotOutcome ?? ""));
+      add("Shots faced", onTarget.length);
+      add("Saves", onTarget.filter(e => e.shotOutcome === "saved" || e.shotOutcome === "rebound").length);
       add("Goals conceded", faced.filter(e => e.shotOutcome === "goal").length);
       if (context?.minutes && context.minutes > 0) add("Goals conceded per 90", (faced.filter(e => e.shotOutcome === "goal").length * 90 / context.minutes).toFixed(2));
-      const onTarget = faced.filter(e => ["goal", "saved", "rebound"].includes(e.shotOutcome ?? "")).length;
-      if (onTarget) add("Save percentage", Math.round(faced.filter(e => e.shotOutcome === "saved" || e.shotOutcome === "rebound").length / onTarget * 100) + "%");
+      if (onTarget.length) add("Save percentage", Math.round(onTarget.filter(e => e.shotOutcome === "saved" || e.shotOutcome === "rebound").length / onTarget.length * 100) + "%");
       const penalties = faced.filter(e => e.isPenalty);
       if (penalties.length) { add("Penalties faced", penalties.length); add("Penalties saved", penalties.filter(e => e.shotOutcome === "saved" || e.shotOutcome === "rebound").length); }
       const xg = faced.filter(e => e.expectedGoals !== undefined);

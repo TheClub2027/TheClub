@@ -3,17 +3,20 @@
 import { groundPitchPosition, groundStandPosition, GROUND_SIDES } from "@/lib/new-stadium-layout";
 import type { NewGroundLayout } from "@/lib/new-stadium-layout";
 import type { StandSide } from "@/lib/stadium-designs";
-import type { StandTiers } from "@/lib/game";
+import type { Club, StandTiers } from "@/lib/game";
+import { getNewGroundMainStand } from "@/lib/new-stadium-main-stand";
+import { ClubCrestArt } from "./club-crest";
 
 type Props = {
-  layout: NewGroundLayout; placingPitch: boolean; selected: StandSide | null; tiers: StandTiers;
+  club: Club; layout: NewGroundLayout; placingPitch: boolean; selected: StandSide | null; tiers: StandTiers;
   onPitch: (position: ReturnType<typeof groundPitchPosition>) => void;
   onStand: (side: StandSide) => void;
 };
 
 /** The plan uses the same metre coordinates and stand dimensions as the 3D site. */
-export default function NewGroundPlan({ layout, placingPitch, selected, tiers, onPitch, onStand }: Props) {
+export default function NewGroundPlan({ club, layout, placingPitch, selected, tiers, onPitch, onStand }: Props) {
   const pitch = layout.pitch;
+  const mainStand = getNewGroundMainStand(layout, tiers);
   return <div className="new-ground-plan">
     <svg viewBox="-125 -95 250 190" role="img" aria-label="Empty stadium site plan"
       onClick={event => {
@@ -34,8 +37,11 @@ export default function NewGroundPlan({ layout, placingPitch, selected, tiers, o
         <circle r="9.15" fill="none" stroke="#e6efd9" strokeWidth=".35" />
         {GROUND_SIDES.filter(side => layout.stands[side]).map(side => {
           const p = groundStandPosition(side, 15 + (tiers[side] - 1) * 7);
-          return <rect key={side} x={p.x - p.width / 2} y={p.z - p.depth / 2} width={p.width} height={p.depth}
-            rx="1" fill={selected === side ? "#d9af43" : "#516778"} />;
+          return <g key={side}>
+            <rect x={p.x - p.width / 2} y={p.z - p.depth / 2} width={p.width} height={p.depth}
+              rx="1" fill={selected === side ? "#d9af43" : "#516778"} />
+            {side === mainStand && <svg x={p.x - 2.5} y={p.z - 2.65} width="5" height="5.3" viewBox="0 0 128 136" pointerEvents="none"><ClubCrestArt club={club} /></svg>}
+          </g>;
         })}
       </g> : <text x="0" y="2" textAnchor="middle" fill="#243a30" fontSize="5">Vacant site</text>}
     </svg>

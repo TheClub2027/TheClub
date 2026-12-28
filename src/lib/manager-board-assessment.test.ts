@@ -35,7 +35,8 @@ test("stadium approval is retained when construction cannot be fully funded", ()
   assert.equal(startStadiumProject(approved, "New stadium · Test Ground", -1, 12, {}), approved);
   const built = startStadiumProject(approved, "New stadium · Test Ground", 800_000, 12, { capacity: 8000 });
   assert.notEqual(built, approved);
-  assert.equal(getClub(built).balance, 200_000);
+  assert.equal(getClub(built).balance, 760_000);
+  assert.equal(getClub(built).stadium.project?.finance?.paid, 240_000);
   assert.equal(hasNewStadiumApproval(getClub(built)), false);
   assert.equal(getClub(built).stadium.project?.cost, 800_000);
 });

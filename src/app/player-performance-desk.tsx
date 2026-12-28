@@ -69,7 +69,7 @@ export default function PlayerPerformanceDesk({ career, player, known, overall, 
             <div key={label}><small>{label}</small><strong>{value}</strong></div>)}
         </div>
       </div>
-      <div className="performance-overall"><small>Overall</small><strong>{known ? overall ?? "—" : "—"}</strong></div>
+      <div className="performance-overall"><small>Overall</small><strong>{known ? overall ?? "—" : "—"}</strong><small>Potential {known && own ? player.potential : "—"}</small></div>
     </header>
     <nav className="performance-tabs" aria-label="Player profile views">
       {([["profile","Profile & Attributes"],["history","Club History"],["management","Player Management"]] as const).map(([value,label]) =>

@@ -39,7 +39,7 @@ export default function StaffRoster({ career, setCareer, recruit, renew, release
           return <div className="staff-roster-role" key={role}>
             <div className="staff-roster-role-title"><strong>{role === "Sporting Director" ? "Director of Football" : role}</strong><small>{capacity.filled}/{capacity.limit} slots</small></div>
             {members.map(p => <div key={p.id}>
-              <div className="staff-roster-person"><StaffPortrait id={p.id} name={p.name} sourcePlayerId={p.formerPlayerId} className="people-person-avatar"/><span>{p.name}</span><b title="Staff ability">{p.ability}</b>
+              <div className="staff-roster-person"><StaffPortrait id={p.id} name={p.name} age={p.age} sourcePlayerId={p.formerPlayerId} className="people-person-avatar"/><span>{p.name}</span><b title="Staff ability">{p.ability}</b>
                 <button type="button" className="staff-duty-button" aria-expanded={personId === p.id} onClick={() => setPersonId(personId === p.id ? null : p.id)}><BriefcaseBusiness size={13}/> Roles and responsibilities</button>
               </div>
               {personId === p.id && <div className="staff-duty-panel"><strong>{p.name} · Responsibilities</strong><p>Tick a duty to make this person its lead. Use the selector to reassign it.</p>

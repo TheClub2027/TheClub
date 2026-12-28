@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { stadiumAgeProfile } from "../lib/stadium-age-profile";
 import { getGroundSignature } from "../lib/ground-signature";
 import { getStadiumCharacter, type StadiumCharacter } from "../lib/stadium-character";
 import type { StadiumArchitecture } from "../lib/game";
@@ -7,12 +8,14 @@ import type { StandProfile, StandSide } from "../lib/stadium-designs";
 type DetailOptions = {
   parent: THREE.Object3D; id: string; architecture?: StadiumArchitecture; side: StandSide;
   profile: StandProfile; span: number; outerRadius: number; topY: number; facadeHeight: number;
+  openedYear?: number; reputation?: number;
   roof: string; facade: string; primary: string; accent: string; connected: { min: number; max: number };
 };
 
 /** Batched architectural fittings, positioned in the stand's outward-facing coordinates. */
 export function addStadiumConstructionDetails(options: DetailOptions) {
   const { parent, id, architecture, side, profile, span, outerRadius, topY, facadeHeight, roof, facade, primary, accent, connected } = options;
+  const age = stadiumAgeProfile(id, options.openedYear, options.reputation);
   const character = getStadiumCharacter(id, architecture, side, profile);
   const group = new THREE.Group();
   const long = side === "north" || side === "south";
@@ -90,6 +93,53 @@ export function addStadiumConstructionDetails(options: DetailOptions) {
     }
   }
   if (!open) box((min + max) / 2, facadeHeight + .15, .03, width + .6, .3, .8, character.trim);
+  // Local repairs and weathering follow the age of the ground. Modern stands use
+  // integrated photovoltaic strips and deeper glazed entrance panels.
+  if (!open) for (let i = 0; i < count; i++) {
+    const x = min + (i + .5) * bay;
+    const variation = (age.seed + i * 17 + side.length * 11) % 13;
+    if (age.wear > 0 && frame === "masonry") {
+      box(x, .38, .25, bay * .81, .18 + age.wear * .11, .14, "#62665a");
+      // Rainwater pipes terminate at the plinth of older masonry stands.
+      if (i % 3 === 0) {
+        box(x - bay * .43, facadeHeight / 2, .49, .12, facadeHeight - .3, .15, "#58655d");
+        box(x - bay * .43 + .18, .3, .49, .45, .14, .15, "#58655d");
+      }
+      if (variation < age.wear + 2) {
+        box(x + bay * .18, 2.9, .25, bay * .22, .18, .13, "#8b7864");
+        box(x + bay * .12, 2.66, .25, bay * .14, .12, .13, "#92765e");
+        if (age.wear > 1) {
+          for (let row = 0; row < 3; row++)
+            box(x + (row % 2 ? -.15 : .1) * bay, .85 + row * .23, .28, bay * .29, .1, .12,
+              row % 2 ? "#97745c" : "#766452");
+        }
+      }
+      if (variation === 4) box(x, 1.7, .36, bay * .58, 1.2, .18, "#796b56");
+    }
+    if (age.modern && (frame === "glass" || frame === "steel")) {
+      box(x, facadeHeight - .55, .37, bay * .82, .18, .2, "#6e9295");
+      if (frame === "glass") {
+        // External sun-shading fins stand proud of the glazed curtain wall.
+        // Their spacing follows the structural bays of this stand.
+        const finCount = 2 + character.seed % 3;
+        for (let fin = 1; fin < finCount; fin++) {
+          const fx = x - bay * .4 + bay * .8 * fin / finCount;
+          box(fx, facadeHeight * .63, .42, .10, facadeHeight * .57, .48, character.trim);
+        }
+        box(x, facadeHeight * .34, .45, bay * .82, .12, .4, character.glazing);
+      }
+      // Modern curtain walls have expressed floor lines and recessed entrances.
+      for (let floor = 1; floor < Math.min(5, Math.floor(facadeHeight / 3)); floor++)
+        box(x, floor * 3 + .2, .5, bay * .94, .13, .42, character.trim);
+      if (frame === "steel" && i % 2 === 0 && roof !== "Open sky") {
+        beam(v(x - bay * .38, topY + 2.5, -1), v(x + bay * .38, topY + 2.5, -7), .1, character.trim);
+      }
+      if (i % 3 === 0) for (let k = 0; k < 3; k++)
+        box(x + (k - 1) * bay * .22, topY + 2.65, -3, bay * .2, .09, 2.4, "#284b62", -.12);
+    } else if (age.wear > 1 && roof !== "Open sky" && variation < 3) {
+      box(x, topY + 2.58, -2.2, bay * .72, .12, 2.1, "#69716b", -.08);
+    }
+  }
   // Roof-edge parapets, drainage and structural features follow the chosen roof.
   if (!open && roof !== "Open sky" && character.roofDetail !== "none") {
     const roofY = topY + 2.4;
@@ -171,6 +221,37 @@ export function addStadiumConstructionDetails(options: DetailOptions) {
         box(x,3.7,.48,3.4,.3,.7,character.trim);
         box(x,3.95,.55,2.9,.16,.45,accent);
       }
+    }
+  }
+  // Matchday entrances sit on the ground outside the facade. Keep these fittings
+  // in the stand's outward coordinate system so they follow all four sides.
+  if (!open && width > 12) {
+    const gates = Math.max(1, Math.floor(width / (22 + signature.seed % 5)));
+    for (let gate = 0; gate < gates; gate++) {
+      const x = min + width * (gate + .5) / gates;
+      // Paved entrance apron and contrasting threshold.
+      box(x, .055, 3.2, 6.8, .1, 6.2, "#85867b");
+      box(x, .115, 1.05, 4.2, .08, .5, character.trim);
+      for (let stripe = 0; stripe < 5; stripe++) {
+        box(x - 2.5 + stripe * 1.25, .115, 4.2, .07, .035, 3.2, "#b8b4a0");
+      }
+      // Turnstile housings and lane rails leave an unobstructed accessible lane.
+      for (const lane of [-1, 0, 1]) {
+        const lx = x + lane * 1.15;
+        box(lx, .58, 2.0, .3, 1.05, .55, "#66746f");
+        box(lx, 1.13, 2.0, .38, .12, .65, accent);
+        beam(v(lx, .78, 2.0), v(lx + .44, .78, 2.0), .055, "#aab2aa");
+      }
+      for (const edge of [-1, 1]) {
+        const rx = x + edge * 3.05;
+        for (const z of [2.8, 5.5]) box(rx, .57, z, .12, 1, .12, "#798881");
+        beam(v(rx, 1.04, 2.8), v(rx, 1.04, 5.5), .065, "#9aa69e");
+      }
+      // A shallow approach beside the turnstiles identifies the step-free route.
+      box(x + 2.25, .14, 3.3, 1.2, .12, 4.4, "#a5a597");
+      box(x + 2.25, .215, 4.8, .78, .025, .34, "#789b94");
+      box(x, 3.55, .62, 3.7, .5, .24, primary);
+      for (const marker of [-1, 0, 1]) box(x + marker * .42, 3.55, .76, .22, .2, .05, accent);
     }
   }
   const makeBatch = (geometry: THREE.BufferGeometry, matrices: { matrix: THREE.Matrix4; color: string }[]) => {

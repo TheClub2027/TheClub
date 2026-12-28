@@ -222,7 +222,7 @@
 
 /* Compact game density. Keep desktop workspaces readable while fitting more content. */
 @media (min-width: 901px) {
-  html:has(.app-shell.compact-theme) { zoom: .83; }
+  /* Workspace density is controlled by component spacing. */
   .app-shell.compact-theme .content-area { --workspace-density: 1; }
   .app-shell.compact-theme .content-area .squad-workspace[data-squad-panel="squad"] > .squad-summary {
     order: 2 !important;
@@ -274,7 +274,7 @@
 
 /* Shared desktop density for the game. Long data sets remain scrollable. */
 @media (min-width: 901px) {
-  html:has(.app-shell.compact-theme) { zoom: .83; }
+  /* Keep the root at the native viewport scale. */
   .app-shell.compact-theme .content-area:not(.content-area-stadium) {
     padding: 6px 10px 12px !important; font-size: 13px;
   }

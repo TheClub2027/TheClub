@@ -1,0 +1,17 @@
+.competition-honours details, .cup-draw-ledger details { margin-top: 10px; border-top: 1px solid #38534b; padding-top: 9px; }
+.competition-honours summary, .cup-draw-ledger summary { cursor: pointer; color: #b4e7cc; font-weight: 650; }
+.competition-honours details p, .cup-draw-ledger details p { color: #c3d3c9; font-size: 13px; margin: 8px 0; }
+.competition-honours .field-input { max-width: 160px; }
+.cup-draw-ledger { padding: 14px; margin-block: 12px; }
+.cup-draw-tie { display: grid; grid-template-columns: minmax(130px,1fr) minmax(160px,2fr) auto; gap: 12px; align-items: center; padding: 7px 4px; border-bottom: 1px solid #33463f; }
+.cup-draw-tie small { color: #a0b9a9; }
+.transfer-bonus-editor { grid-column: 1 / -1; min-width: 0; border: 1px solid #486253; border-radius: 9px; padding: 10px; }
+.transfer-bonus-editor legend { color: #b7e6bb; font-weight: 700; padding: 0 5px; }
+.transfer-bonus-editor p, .transfer-bonus-editor small { font-size: 12px; color: #adc3b4; }
+.transfer-bonus-row { display: grid; grid-template-columns: repeat(auto-fit,minmax(90px,1fr)); gap: 8px; align-items: end; margin: 8px 0; }
+.transfer-bonus-row label { display: grid; gap: 4px; font-size: 11px; }
+@media (max-width: 600px) { .cup-draw-tie { grid-template-columns: 1fr auto; } .cup-draw-tie small { grid-column: 1 / -1; } }
+.transfer-offer-summary { grid-column: 1 / -1; border: 1px solid #38534b; border-radius: 8px; padding: 12px; background: #142921; color: #dce9e1; }
+.transfer-offer-summary dl { display: grid; grid-template-columns: repeat(auto-fit,minmax(130px,1fr)); gap: 10px; margin: 10px 0; }
+.transfer-offer-summary dt, .transfer-offer-summary small { color: #b4c8bb; font-size: 12px; }
+.transfer-offer-summary dd { margin: 3px 0 0; font-weight: 650; }

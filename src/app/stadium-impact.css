@@ -1,0 +1,16 @@
+.stand-impact-panel {
+  display: grid; gap: 10px; padding: 13px 15px;
+  border: 1px solid #36584c; border-radius: 10px;
+  background: linear-gradient(120deg, #142b25, #14232a); color: #e4eee7;
+}
+.stand-impact-panel > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.stand-impact-panel > header > div, .stand-impact-metrics > div { display: grid; gap: 4px; }
+.stand-impact-panel > header small { color: #a3d9bd; font-size: 10px; font-weight: 700; letter-spacing: .12em; }
+.stand-impact-panel > header strong { font-size: 17px; }
+.stand-impact-panel > header > span { color: #aed0be; font-size: 12px; }
+.stand-impact-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 7px; }
+.stand-impact-metrics > div { padding: 8px 10px; background: #10241e; border: 1px solid #345044; border-radius: 6px; }
+.stand-impact-metrics small, .stand-impact-metrics span, .stand-impact-panel p { color: #b9cbc1; font-size: 12px; }
+.stand-impact-metrics b { font-size: 18px; color: #e5f1e7; font-variant-numeric: tabular-nums; }
+.stand-impact-panel p { margin: 0; }
+@media (max-width: 750px) { .stand-impact-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

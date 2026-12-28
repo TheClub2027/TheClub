@@ -11,6 +11,34 @@ export type OperatingEvidence = {
   breakdown?: { category: "Income" | "Expenditure"; label: string; amount: number }[];
 };
 
+export type AppointmentOperatingRecord = {
+  appointmentId: string; clubId: string; season: number; income: number; expenditure: number;
+  wages: number; statements: number;
+};
+
+/** Preserve compact annual totals after the recent cash ledger is trimmed. */
+export function recordAppointmentOperatingStatement(records: readonly AppointmentOperatingRecord[], entry: OperatingEvidence, season: number): AppointmentOperatingRecord[] {
+  if (!entry.appointmentId || !entry.clubId) return [...records];
+  const evidence = appointmentOperatingEvidence([{ id: entry.appointmentId, clubId: entry.clubId, startSeason: season, endSeason: null, endReason: null, seasons: [] }], [entry]);
+  if (!evidence.statements) return [...records];
+  const index = records.findIndex(r => r.appointmentId === entry.appointmentId && r.clubId === entry.clubId && r.season === season);
+  const previous = index < 0 ? { income: 0, expenditure: 0, wages: 0, statements: 0 } : records[index];
+  const updated = { appointmentId: entry.appointmentId, clubId: entry.clubId, season,
+    income: previous.income + evidence.income, expenditure: previous.expenditure + evidence.expenditure,
+    wages: previous.wages + evidence.wages, statements: previous.statements + evidence.statements };
+  return index < 0 ? [...records, updated] : records.map((r,i) => i === index ? updated : r);
+}
+
+export function recordedAppointmentOperatingEvidence(history: AppointmentEvidence[], records: readonly AppointmentOperatingRecord[]) {
+  const appointments = new Map(history.map(a => [a.id, a.clubId]));
+  const totals = records.filter(r => appointments.get(r.appointmentId) === r.clubId).reduce((sum, r) => ({
+    income: sum.income + r.income, expenditure: sum.expenditure + r.expenditure,
+    wages: sum.wages + r.wages, statements: sum.statements + r.statements,
+  }), { income: 0, expenditure: 0, wages: 0, statements: 0 });
+  return { ...totals, net: totals.income - totals.expenditure,
+    wageShare: totals.income > 0 ? Math.round(totals.wages / totals.income * 100) : null };
+}
+
 /** Only explicitly attributed operating statements count. Legacy cash movements
  * and statements from other clubs cannot establish a manager's financial record. */
 export function appointmentOperatingEvidence(history: AppointmentEvidence[], entries: readonly OperatingEvidence[]) {

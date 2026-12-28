@@ -2,6 +2,16 @@ export const TRAINING_FOCI = ["Tactical shape", "Possession", "Attacking pattern
 export type TrainingFocus = typeof TRAINING_FOCI[number];
 export type TrainingDayPlan = { focus: TrainingFocus; afternoon: TrainingFocus; load: "Light" | "Normal" | "Intense" };
 export const systemKey = (formation: string, style: string) => formation + "|" + style;
+
+/** Seed an untracked player's prior club experience when they enter a career.
+ * Existing recorded experience always takes precedence over this estimate. */
+export function withPriorSystemExperience(scores: Record<string, number> | undefined,
+  formation: string | undefined, style: string | undefined, priorTeam: number, seed: number) {
+  if (Object.keys(scores ?? {}).length || !formation || !style) return scores;
+  const variation = (seed >>> 0) % 17 - 8;
+  const familiarity = Math.max(30, Math.min(90, Math.round(priorTeam * .8 + 15 + variation)));
+  return { [systemKey(formation, style)]: familiarity };
+}
 const bounded = (n: number) => Math.max(0, Math.min(100, Number.isFinite(n) ? n : 55));
 export function individualSystemScore(scores: Record<string, number> | undefined, key: string, fallback = 55) {
   if (scores?.[key] !== undefined) return bounded(scores[key]);
@@ -30,6 +40,41 @@ export function defaultTrainingDay(date: string, match: boolean): TrainingDayPla
     { focus: "Tactical shape", afternoon: "Recovery", load: "Light" },
     { focus: "Recovery", afternoon: "Recovery", load: "Light" }];
   return { ...(plans[day] ?? plans[0]) };
+}
+
+/** Adapt the automatic programme to the actual fixture calendar. Explicit plans
+ * are handled by the caller; matchdays always take precedence. */
+export function fixtureAwareTrainingDay(date: string, matchDates: readonly string[]): {
+  plan: TrainingDayPlan; reason: "Matchday" | "Post-match recovery" | "Pre-match preparation" | "Congested schedule" | "Weekly programme";
+} {
+  const day = Date.parse(date + "T00:00:00Z");
+  const offsets = matchDates.map(d => (Date.parse(d + "T00:00:00Z") - day) / 86400000)
+    .filter(n => Number.isFinite(n) && Math.abs(n) <= 3);
+  if (offsets.includes(0)) return { plan: defaultTrainingDay(date, true), reason: "Matchday" };
+  // Recovery takes priority when a match follows immediately after another.
+  if (offsets.includes(-1)) return { plan: { focus: "Recovery", afternoon: "Recovery", load: "Light" }, reason: "Post-match recovery" };
+  if (offsets.includes(1)) return { plan: { focus: "Tactical shape", afternoon: "Recovery", load: "Light" }, reason: "Pre-match preparation" };
+  const plan = defaultTrainingDay(date, false);
+  if (new Set(offsets.filter(n => Math.abs(n) <= 3)).size >= 2) {
+    return { plan: { focus: plan.focus === "Conditioning" ? "Tactical shape" : plan.focus,
+      afternoon: "Recovery", load: "Light" }, reason: "Congested schedule" };
+  }
+  if (offsets.some(n => n === -2 || n === 2) && plan.load === "Intense") {
+    return { plan: { ...plan, load: "Normal" }, reason: "Congested schedule" };
+  }
+  return { plan, reason: "Weekly programme" };
+}
+
+/** Index once for a whole league training cycle. Played fixtures remain useful
+ * for next-day recovery, including when a save is advanced in bulk. */
+export function indexTrainingFixtures(fixtures: readonly { homeClubId: string; awayClubId: string; date: string }[]) {
+  const byClub = new Map<string, string[]>();
+  for (const fixture of fixtures) for (const id of new Set([fixture.homeClubId, fixture.awayClubId])) {
+    const dates = byClub.get(id) ?? [];
+    dates.push(fixture.date);
+    byClub.set(id, dates);
+  }
+  return byClub;
 }
 export function trainingWeekDates(date: string) {
   const d = new Date(date + "T12:00:00Z");

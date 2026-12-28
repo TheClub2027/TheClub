@@ -1,3 +1,4 @@
+import { latestScoutingReports } from "./scouting-target-ranking";
 import type { Career } from "./game";
 import { getPlayerDetailedPositions, getClub } from "./game";
 import { getWorldPlayerDetails } from "./world-database";
@@ -9,8 +10,7 @@ export function getRecruitmentComparison(career: Career, ids: string[]) {
   return [...new Set(ids)].slice(0, 4).flatMap(id => {
     const player = career.players.find(p => p.id === id) ?? getWorldPlayerDetails(id);
     if (!player) return [];
-    const report = (career.scoutingReports ?? []).findLast(r => r.playerId === id &&
-      (r.managerId === career.id || r.clubId === career.clubId) && (!r.availableDate || r.availableDate <= (career.calendarDate ?? "9999-12-31")));
+    const report = latestScoutingReports((career.scoutingReports ?? []).filter(r => r.playerId === id && (r.managerId === career.id || r.clubId === career.clubId)), career.calendarDate ?? "2026-07-01")[0];
     const own = player.clubId === career.clubId;
     const age = own ? null : scoutingReportAge(report?.availableDate, career.calendarDate ?? "2026-07-01");
     const error = report ? Math.max(2, Math.round((100 - (report.confidence ?? 50)) / 6)) + (age?.days == null ? 4 : Math.min(8, Math.floor(age.days / 90))) : null;
@@ -59,7 +59,7 @@ export function squadWeaknessRecommendations(career: Career, ids: string[]) {
   const squad = career.players.filter(p => p.clubId === career.clubId && !p.retired && p.squadLevel === "First team");
   return [...new Set(ids)].flatMap(id => {
     const player = career.players.find(p => p.id === id) ?? getWorldPlayerDetails(id);
-    const report = (career.scoutingReports ?? []).findLast(r => r.playerId === id && (r.managerId === career.id || r.clubId === career.clubId));
+    const report = latestScoutingReports((career.scoutingReports ?? []).filter(r => r.playerId === id && (r.managerId === career.id || r.clubId === career.clubId)), career.calendarDate ?? "2026-07-01")[0];
     if (!player || !report || player.clubId === career.clubId) return [];
     const group = squad.filter(p => p.position === player.position);
     const average = group.length ? group.reduce((n,p) => n + p.overall, 0) / group.length : 0;

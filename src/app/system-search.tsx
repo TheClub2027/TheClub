@@ -3,18 +3,26 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, ChevronDown } from "lucide-react";
 import { ENGLISH_LEAGUES, ENGLISH_CLUB_SEEDS } from "@/lib/league-pyramid";
 import { WORLD_LEAGUES, WORLD_CLUB_SEEDS } from "@/lib/world-leagues";
-import { searchWorldDatabase } from "@/lib/world-database";
 import type { Career } from "@/lib/game";
+import { careerCupSearchTargets, findCupSearchTargets } from "@/lib/competition-search";
+import { competitionDisplayName } from "@/lib/competition-names";
 
-type Result = { id: string; label: string; detail: string; kind: "Page" | "Player" | "Club" | "League" };
-export default function SystemSearch({ career, pages, onPage, onPlayer, onClub, onLeague }: {
+type Result = { id: string; label: string; detail: string; kind: "Page" | "Player" | "Club" | "League" | "Cup" };
+export default function SystemSearch({ career, pages, onPage, onPlayer, onClub, onLeague, onCup }: {
   career: Career; pages: { id: string; label: string; section: string }[];
   onPage: (id: string) => void; onPlayer: (id: string) => void;
   onClub: (id: string) => void; onLeague: (id: string) => void;
+  onCup: (id: string) => void;
 }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [remote, setRemote] = useState<Result[]>([]);
+  const [remoteQuery, setRemoteQuery] = useState("");
+  const [searchState, setSearchState] = useState<"idle" | "loading" | "error">("idle");
+  const worker = useRef<Worker | null>(null);
+  const requestId = useRef(0);
+  const pending = useRef(false);
+  const queued = useRef<{ query: string; excluded: string[]; requestId: number } | null>(null);
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -23,6 +31,7 @@ export default function SystemSearch({ career, pages, onPage, onPlayer, onClub, 
     const clubs = new Map([...ENGLISH_CLUB_SEEDS.map(c => ({...c,id:c.short})), ...WORLD_CLUB_SEEDS.map(c=>({...c,id:c.short})), ...career.clubs].map(c=>[c.id,c]));
     return { clubs: [...clubs.values()], leagues: [...ENGLISH_LEAGUES,...WORLD_LEAGUES] };
   }, [career.clubs]);
+  const cups = useMemo(() => careerCupSearchTargets(career), [career.domesticCup, career.continentalCompetitions]);
   const local = useMemo<Result[]>(() => {
     if (q.length < 2) return [];
     const match = (s: string) => s.toLocaleLowerCase().includes(q);
@@ -30,31 +39,75 @@ export default function SystemSearch({ career, pages, onPage, onPlayer, onClub, 
       ...pages.filter(p=>match(p.label+" "+p.section)).slice(0,4).map(p=>({id:p.id,label:p.label,detail:p.section,kind:"Page" as const})),
       ...career.players.filter(p=>!p.retired && match(p.name)).slice(0,6).map(p=>({id:p.id,label:p.name,detail:p.position,kind:"Player" as const})),
       ...directory.clubs.filter(c=>match(c.name+" "+c.city)).slice(0,5).map(c=>({id:c.id,label:c.name,detail:c.city,kind:"Club" as const})),
-      ...directory.leagues.filter(l=>match(l.name+" "+l.country)).slice(0,4).map(l=>({id:l.id,label:l.name,detail:l.country,kind:"League" as const}))
+      ...directory.leagues.filter(l=>match(l.name+" "+competitionDisplayName(l.name)+" "+l.country)).slice(0,4).map(l=>({id:l.id,label:competitionDisplayName(l.name),detail:l.country,kind:"League" as const})),
+      ...findCupSearchTargets(cups, q).map(c=>({id:c.id,label:c.name,detail:c.detail,kind:"Cup" as const}))
     ];
-  }, [q, pages, career.players, directory]);
+  }, [q, pages, career.players, directory, cups]);
   useEffect(() => {
     const shortcut = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==="k") {e.preventDefault(); input.current?.focus(); setOpen(true);} };
     const outside = (e: PointerEvent) => {if (!root.current?.contains(e.target as Node)) setOpen(false);};
     window.addEventListener("keydown",shortcut); document.addEventListener("pointerdown",outside);
     return () => {window.removeEventListener("keydown",shortcut); document.removeEventListener("pointerdown",outside);};
   }, []);
+  useEffect(() => () => {
+    worker.current?.terminate();
+    worker.current = null;
+    pending.current = false;
+    queued.current = null;
+  }, []);
   useEffect(() => {
+    const id = ++requestId.current;
+    queued.current = null;
     setRemote([]);
+    setRemoteQuery("");
+    setSearchState("idle");
     if (!open || q.length < 3) return;
+    setSearchState("loading");
     const timer = window.setTimeout(() => {
-      const excluded = new Set(career.players.map(p=>p.id));
-      const found = searchWorldDatabase("", "All players", 0, 8, {nameQuery:q, excludePlayerIds:excluded});
-      setRemote(found.players.map(p=>({id:p.id,label:p.name,detail:p.position+" · "+p.nationality,kind:"Player"})));
+      try {
+        if (!worker.current) {
+          const instance = new Worker(new URL("./world-search.worker.ts", import.meta.url));
+          worker.current = instance;
+          instance.onmessage = (event: MessageEvent<{ requestId: number; query?: string; error?: boolean; players?: { id: string; name: string; position: string; nationality: string }[] }>) => {
+            pending.current = false;
+            const data = event.data;
+            if (data.requestId === requestId.current) {
+              if (data.error) setSearchState("error");
+              else {
+                setRemote((data.players ?? []).map(p => ({ id: p.id, label: p.name, detail: p.position + " · " + p.nationality, kind: "Player" })));
+                setRemoteQuery(data.query ?? "");
+                setSearchState("idle");
+              }
+            }
+            if (queued.current) {
+              const next = queued.current;
+              queued.current = null;
+              pending.current = true;
+              instance.postMessage(next);
+            }
+          };
+          instance.onerror = () => {
+            instance.terminate();
+            worker.current = null;
+            pending.current = false;
+            queued.current = null;
+            setSearchState("error");
+          };
+        }
+        const message = { query: q, excluded: career.players.map(p => p.id), requestId: id };
+        if (pending.current) queued.current = message;
+        else { pending.current = true; worker.current.postMessage(message); }
+      } catch { worker.current?.terminate(); worker.current = null; pending.current = false; setSearchState("error"); }
     }, 350);
     return () => window.clearTimeout(timer);
   }, [q, open, career.players]);
-  const results = [...local, ...remote];
+  const results = [...local, ...(remoteQuery === q ? remote : [])];
   function select(r: Result) {
     if (r.kind==="Page") onPage(r.id);
     if (r.kind==="Player") onPlayer(r.id);
     if (r.kind==="Club") onClub(r.id);
     if (r.kind==="League") onLeague(r.id);
+    if (r.kind==="Cup") onCup(r.id);
     setOpen(false); setQuery(""); input.current?.blur();
   }
   return <div className="system-search" ref={root}>
@@ -62,7 +115,12 @@ export default function SystemSearch({ career, pages, onPage, onPlayer, onClub, 
       onFocus={()=>setOpen(true)} onChange={e=>{setQuery(e.target.value);setActive(0);setOpen(true);}}
       onKeyDown={e=>{if(e.key==="Escape"){setOpen(false);input.current?.blur();} else if(e.key==="ArrowDown"){e.preventDefault();setActive(n=>Math.min(n+1,results.length-1));} else if(e.key==="ArrowUp"){e.preventDefault();setActive(n=>Math.max(0,n-1));} else if(e.key==="Enter" && results[active]){e.preventDefault();select(results[active]);}}}/><kbd>⌘ K</kbd></label>
     {open && <div id="system-search-results" className="system-search-results" role="listbox">
-      {q.length<2 ? <p>Search players, clubs, leagues and pages.</p> : results.length ? results.map((r,i)=><button type="button" role="option" aria-selected={active===i} key={r.kind+r.id} onMouseEnter={()=>setActive(i)} onClick={()=>select(r)}><span><strong>{r.label}</strong><small>{r.detail}</small></span><em>{r.kind}</em></button>) : <p>No matching results yet.</p>}
+      {q.length<2 ? <p>Search players, clubs, leagues, cups and pages.</p> : <>
+        {results.map((r,i)=><button type="button" role="option" aria-selected={active===i} key={r.kind+r.id} onMouseEnter={()=>setActive(i)} onClick={()=>select(r)}><span><strong>{r.label}</strong><small>{r.detail}</small></span><em>{r.kind}</em></button>)}
+        {searchState === "loading" && <p role="status">Searching worldwide players…</p>}
+        {searchState === "error" && <p role="status">Worldwide player search is unavailable. Change the search to retry.</p>}
+        {!results.length && searchState === "idle" && <p>No matching results yet.</p>}
+      </>}
     </div>}
   </div>;
 }
