@@ -15,6 +15,7 @@ export const STAND_DESIGN_OPTIONS = [
   { id: "heritage-pavilion", name: "Heritage Pavilion", detail: "Brickwork, balconies and a new roof", cost: 1_060_000, sheet: 2, tile: 3, roof: "Flat canopy", profile: "heritage" },
   { id: "retractable-shell", name: "Retractable Shell", detail: "Twin sliding roof leaves", cost: 3_250_000, sheet: 2, tile: 4, roof: "Retractable roof", profile: "retractable" },
   { id: "asymmetric-galleria", name: "Asymmetric Galleria", detail: "Glass corner with a sweeping canopy", cost: 1_960_000, sheet: 2, tile: 5, roof: "Wave canopy", profile: "asymmetric" },
+  { id:"the-wall", name:"The Wall", detail:"One uninterrupted bank · four-tier height", cost:2950000, sheet:1, tile:0, roof:"Cantilever", profile:"wall" },
 ] as const satisfies readonly { id: string; name: string; detail: string; cost: number; sheet: 1 | 2; tile: number; roof: Roof; profile: string }[];
 
 export type StandDesignId = typeof STAND_DESIGN_OPTIONS[number]["id"];

@@ -248,8 +248,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     const rowRise = draft.capacity <= 10_000 ? 0.42 : draft.capacity <= 16_000 ? 0.45 : draft.capacity >= 30_000 ? 0.5 : 0.48;
     const tierRun = rows * rowRun + (compactGround ? 2.5 : draft.capacity >= 30_000 ? 4.5 : 3.8);
     const tierRise = rows * rowRise + (compactGround ? 3.1 : draft.capacity <= 16_000 ? 3.8 : draft.capacity >= 30_000 ? 4.8 : 4.2);
-    const siteInnerX = Math.max(76, 59.5 + (Math.max(tiers.east, tiers.west) - 1) * tierRun + rows * rowRun + 8.5);
-    const siteInnerZ = Math.max(57, 41.5 + (Math.max(tiers.north, tiers.south) - 1) * tierRun + rows * rowRun + 8.5);
+    const effectiveTiers=(side:StandSide)=>draft.standDesigns[side]==="the-wall"?4:tiers[side];
+    const siteInnerX = Math.max(76, 59.5 + (Math.max(effectiveTiers("east"), effectiveTiers("west")) - 1) * tierRun + rows * rowRun + 8.5);
+    const siteInnerZ = Math.max(57, 41.5 + (Math.max(effectiveTiers("north"), effectiveTiers("south")) - 1) * tierRun + rows * rowRun + 8.5);
     const campusWidth = Math.max(260, (siteInnerX + 70) * 2);
     const campusDepth = Math.max(220, (siteInnerZ + 63) * 2);
     const hardscapeWidth = (siteInnerX + 31) * 2;
@@ -327,11 +328,15 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     const seatPalette = [clubPrimary, clubPrimary.clone().lerp(new THREE.Color("#e7eee1"), 0.22), clubPrimary.clone().lerp(new THREE.Color(club.colors[1]), 0.35), clubPrimary.clone().lerp(new THREE.Color("#c8a967"), 0.35)];
     const glass = new THREE.MeshPhysicalMaterial({ color: "#8fb6ad", roughness: 0.2, metalness: 0.12, transparent: true, opacity: 0.54, side: THREE.DoubleSide, clearcoat: 0.8, clearcoatRoughness: 0.2 });
     const standPickTargets: THREE.Group[] = [];
+    const standardRows=rows,standardRise=rowRise;
     const makeStand = (side: StandSide) => {
       const group = new THREE.Group();
       group.userData.standSide = side;
       standPickTargets.push(group);
       const design = getStandDesign(draft.standDesigns[side]);
+      const wall=design.id==="the-wall";
+      const rows=wall?standardRows*4+2:standardRows;
+      const rowRise=wall?(tierRise*3+standardRows*standardRise)/rows:standardRise;
       const roofType = draft.standRoofs?.[side] ?? draft.roof;
       const longSide = side === "north" || side === "south";
       const sign = side === "north" || side === "west" ? -1 : 1;
@@ -1052,10 +1057,12 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     });
     resize.observe(host);
     let animation = 0;
+    let lastDraw = -Infinity;
     const renderFrame = () => {
       animation = window.requestAnimationFrame(renderFrame);
-      controls.update();
-      renderer.render(scene, camera);
+      const now=performance.now();
+      const moving=controls.update();
+      if(moving || now-lastDraw>500){renderer.render(scene,camera);lastDraw=now;}
     };
     renderFrame();
 

@@ -13,6 +13,7 @@ import {
   getYouthCandidates,
   getBoardPressureSignals,
   getClub,
+  getUserPlayers,
   getCurrentLeague,
   hireStaff,
   releaseStaff,
@@ -104,11 +105,11 @@ test("a global career starts a full league season with its own academy and staff
   const club = getClub(career);
   assert.equal(club.country, "Japan");
   assert.equal(getCurrentLeague(career).id, chosen.leagueId);
-  assert.equal(career.clubs.filter((entry) => entry.leagueId === chosen.leagueId).length, 8);
-  assert.equal(career.fixtures.filter((fixture) => fixture.leagueId === chosen.leagueId).length, 56);
+  assert.equal(career.clubs.filter((entry) => entry.leagueId === chosen.leagueId).length, 16);
+  assert.equal(career.fixtures.filter((fixture) => fixture.leagueId === chosen.leagueId).length, 240);
   assert.ok(career.players.some((player) => player.clubId === career.clubId && player.age === 5));
   assert.ok(club.staff?.some((person) => person.role === "First-Team Manager"));
-  assert.equal(getTable(career).length, 8);
+  assert.equal(getTable(career).length, 16);
 });
 
 test("all generated world player portraits have their own render identity", () => {
@@ -128,13 +129,13 @@ test("currency and pitch-unit settings change the displayed values", () => {
   assert.equal(formatGameDistance(105), "105 m");
 });
 
-test("the 25,000-person staff world supports searchable appointments and releases", () => {
+test("the 50,000-person staff world supports searchable appointments and releases", () => {
   const career = createCareer("Riley Shaw", "WPR");
-  assert.equal(WORLD_STAFF_COUNT, 25_000);
+  assert.equal(WORLD_STAFF_COUNT, 50_000);
   const staffCounts = countWorldStaff(career.staffChanges);
-  assert.equal(staffCounts.total, 25_000);
+  assert.equal(staffCounts.total, 50_000);
   assert.ok(staffCounts.atClub > 20_000);
-  assert.equal(staffCounts.atClub + staffCounts.available, 25_000);
+  assert.equal(staffCounts.atClub + staffCounts.available, 50_000);
   const search = searchWorldStaff("", "Assistant Manager", "Available", 0, 1, career.staffChanges);
   assert.ok(search.total > 0);
   const candidate = search.people[0];
@@ -282,10 +283,10 @@ test("global player directory contains 90,000 records but listings hide ability 
 
 test("world player search filters by position, age and country before pagination", () => {
   const filters = { position: "GK" as const, minAge: 18, maxAge: 21, country: "Germany" };
-  const firstPage = searchWorldDatabase("", "First team", 0, 12, filters);
-  const nextPage = searchWorldDatabase("", "First team", 1, 12, filters);
-  assert.ok(firstPage.total > 12);
-  assert.equal(firstPage.players.length, 12);
+  const firstPage = searchWorldDatabase("", "First team", 0, 5, filters);
+  const nextPage = searchWorldDatabase("", "First team", 1, 5, filters);
+  assert.ok(firstPage.total > 5);
+  assert.equal(firstPage.players.length, 5);
   assert.equal(nextPage.total, firstPage.total);
   assert.ok(firstPage.players.every((player) => player.position === "GK" && player.age >= 18 && player.age <= 21 && player.country === "Germany"));
   assert.ok(nextPage.players.every((player) => player.position === "GK" && player.age >= 18 && player.age <= 21 && player.country === "Germany"));
@@ -399,4 +400,92 @@ test("bad match results raise manager pressure", () => {
   assert.ok(losingMatch);
   assert.ok(losingMatch.pressure! > career.pressure!);
   assert.equal(losingMatch.winlessRun, 1);
+});
+
+test("highlights match the recorded result for either side", () => {
+  let career = createCareer("Jamie Taylor", "WPR");
+  for (let round = 1; round <= 4; round++) {
+    const chances: import("./game").Chance[] = [];
+    career = playMatchday(career, round, chances);
+    const fixture = career.fixtures.find(f => f.round === round && [f.homeClubId, f.awayClubId].includes(career.clubId));
+    assert.ok(fixture);
+    assert.equal(chances.length, 18);
+    const goals = chances.filter(c => c.result === "Goal");
+    assert.equal(goals.filter(c => !c.side).length, fixture.homeGoals);
+    assert.equal(goals.filter(c => c.side).length, fixture.awayGoals);
+  }
+});
+
+import { movePlayer, settleLoan, planInjury, medicalInvestment, recoveryRate, applyForJob } from "./game";
+
+test("sales pay the correct club, replace starters and prevent double sales",()=>{
+ const c=createCareer("QA","WPR");
+ const p=c.players.find(p=>p.age>=18&&c.lineup.includes(p.id))!;
+ const buyer=c.clubs.find(club=>club.id!==c.clubId)!;
+ buyer.balance=buyer.transferBudget=p.value+1;
+ const sold=movePlayer(c,p.id,buyer.id,"sale",p.value);
+ assert.equal(getClub(sold).balance,getClub(c).balance+p.value);
+ assert.equal(getClub(sold,buyer.id).balance,1);
+ assert.equal(sold.lineup.length,11);
+ assert(!sold.lineup.includes(p.id));
+ assert.equal(movePlayer(sold,p.id,buyer.id,"sale",p.value),sold);
+ assert.equal(p.clubId,c.clubId);
+});
+
+test("loans survive saves, return automatically or give a real end-of-season choice",()=>{
+ const c=createCareer("QA","WPR");
+ const player=c.players.find(p=>p.clubId&&p.clubId!==c.clubId&&p.age>=18&&p.value>0)!;
+ const seen=scoutPlayer(c,player.id);
+ const fee=player.value;
+ assert.equal(movePlayer(seen,player.id,c.clubId,"option",1),seen);
+ const loan=movePlayer(seen,player.id,c.clubId,"option",fee);
+ assert.equal(loan.players.find(p=>p.id===player.id)?.loan?.parentId,player.clubId);
+ assert.equal(getClub(loan).balance,getClub(seen).balance);
+ assert.equal(settleLoan(loan,player.id,true),loan);
+ assert.equal(buyPlayer(loan,player.id,fee),loan);
+ const saved=normalizeCareer(JSON.parse(JSON.stringify(loan)));
+ saved.round=getSeasonWeekCount()+1;
+ assert.equal(beginNextSeason(saved),saved);
+ getClub(saved).transferBudget=0;
+ assert.equal(settleLoan(saved,player.id,true),saved);
+ const returned=settleLoan(saved,player.id,false);
+ assert.equal(returned.players.find(p=>p.id===player.id)?.clubId,player.clubId);
+ getClub(saved).transferBudget=getClub(saved).balance=fee+100;
+ const bought=settleLoan(saved,player.id,true);
+ assert.equal(getClub(bought).balance,100);
+ assert.equal(getClub(bought,player.clubId!).balance,getClub(saved,player.clubId!).balance+fee);
+ const signed=beginNextSeason(bought).players.find(p=>p.id===player.id)!;
+ assert.equal(signed.clubId,c.clubId);
+ assert.equal(signed.contractYears,3);
+ assert(!signed.loan);
+ const straight=movePlayer(seen,player.id,c.clubId,"loan");
+ straight.round=getSeasonWeekCount()+1;
+ assert.equal(beginNextSeason(straight).players.find(p=>p.id===player.id)?.clubId,player.clubId);
+});
+
+test("injuries, substitution minutes, press coverage, rehab and selection remain consistent",()=>{
+ const c=createCareer("QA","WPR");
+ let seed=1;
+ while(seed<10000&&(!planInjury(c,seed)?.key||planInjury(c,seed)!.injury.days<21))seed++;
+ const incident=planInjury(c,seed)!;
+ const sub=getUserPlayers(c).find(p=>!c.lineup.includes(p.id))!;
+ const next=playMatchday(c,seed,[],sub.id);
+ const p=next.players.find(p=>p.id===incident.player.id)!;
+ assert(p.injury);
+ assert.equal(p.seasonStats?.minutes,incident.minute);
+ assert.equal(next.players.find(p=>p.id===sub.id)?.seasonStats?.minutes,90-incident.minute);
+ assert(!next.lineup.includes(p.id)&&next.lineup.includes(sub.id));
+ assert.equal(setPlayerSelection(next,p.id),next);
+ assert(next.news.some(n=>n.id.startsWith("question-")));
+ assert(next.news[0].body.includes("days"));
+ assert(!incident.player.injury);
+ const rehab=medicalInvestment(medicalInvestment(next),p.id);
+ const patient=rehab.players.find(x=>x.id===p.id)!;
+ assert(recoveryRate(getClub(rehab),patient.injury!)>recoveryRate(getClub(next),p.injury));
+ let healed=rehab;
+ for(let round=0;round<32&&healed.players.find(x=>x.id===p.id)?.injury;round++)healed=playMatchday(healed,1234);
+ assert(!healed.players.find(x=>x.id===p.id)?.injury);
+ const fired={...next,unemployed:true,pressure:100};
+ const hired=applyForJob(fired,c.clubs.find(cl=>cl.id!==c.clubId)!.id);
+ assert(!hired.unemployed&&hired.pressure!<100);
 });

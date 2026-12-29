@@ -78,7 +78,7 @@ export const WORLD_LEAGUES: WorldLeagueDefinition[] = WORLD_COUNTRIES
   .map(({ country, continent }, index) => {
     const style = LEAGUE_STYLES[continent][index % LEAGUE_STYLES[continent].length];
     const id = `world-${slug(country)}-first`;
-    return { id, name: `${country} ${style}`, country, continent, tier: 1, clubs: 8, rounds: 14, region: continent, promotionPlaces: 0, relegationPlaces: 0, automaticPromotion: 0, playoffPlaces: 0, playoffLabel: "" };
+    return { id, name: `${country} ${style}`, country, continent, tier: 1, clubs: 16, rounds: 30, region: continent, promotionPlaces: 0, relegationPlaces: 0, automaticPromotion: 0, playoffPlaces: 0, playoffLabel: "" };
   });
 
 const leagueByCountry = new Map(WORLD_LEAGUES.map((league) => [league.country, league]));
@@ -113,11 +113,11 @@ function makeWorldClub(country: WorldCountry, league: WorldLeagueDefinition, cou
   };
 }
 
-const GENERATED_WORLD_CLUB_SEEDS = WORLD_LEAGUES.flatMap((league) => {
+const GENERATED_WORLD_CLUB_SEEDS = [0, 8].flatMap(offset => WORLD_LEAGUES.flatMap((league) => {
   const country = WORLD_COUNTRIES.find((entry) => entry.country === league.country)!;
   const countryIndex = WORLD_COUNTRIES.indexOf(country);
-  return Array.from({ length: league.clubs }, (_, clubIndex) => makeWorldClub(country, league, countryIndex, clubIndex));
-});
+  return Array.from({ length: 8 }, (_, clubIndex) => makeWorldClub(country, league, countryIndex, clubIndex + offset));
+}));
 
 const usedClubNames = new Set<string>();
 export const WORLD_CLUB_SEEDS = GENERATED_WORLD_CLUB_SEEDS.map((club, index) => {
