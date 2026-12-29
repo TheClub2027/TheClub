@@ -1738,3 +1738,16 @@ a { color: inherit; }
   .team-area-tabs button small { grid-column: 2; text-align: left; }
   .team-xi-status { padding: 7px 8px; font-size: 8px; }
 }
+.atlas{margin-bottom:28px;color:#ecf6f6;background:#0d1b25;padding:16px;border-radius:14px}
+.atlas p,.atlas small{display:block;color:#aec2d1;font-size:12px}
+.atlas nav{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.atlas button{background:#22384a;color:inherit;padding:8px;border:0;border-radius:6px;text-align:left;cursor:pointer}
+.atlas button:is(:hover,[aria-pressed=true]){background:#8ce6ca;color:#102432}
+.atlas button:hover small{color:inherit}
+.atlas>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.atlas article{background:#152835;border-radius:9px;padding:12px;border-top:4px solid}
+.atlas h3{font-size:16px;margin:4px 0 12px}
+.atlas ol{padding:0;margin:0;height:215px;overflow:auto}
+.atlas li{display:flex;gap:8px;align-items:center;border-top:1px solid #ffffff16;padding:7px 4px;font-size:13px}
+.atlas li>:first-child{flex:1}
+.atlas li b{color:#8ce6ca}

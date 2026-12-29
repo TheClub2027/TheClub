@@ -169,7 +169,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     const initialCameraScale = 0.72 + initialGroundScale * 0.28;
     camera.position.set(...(cameraPositionRef.current ?? CAMERA[preset].map((coordinate) => coordinate * initialCameraScale) as [number, number, number]));
     camera.lookAt(0, 6, 0);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(Math.max(host.clientWidth, 1), Math.max(host.clientHeight, 1));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -229,7 +229,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     const keyLight = new THREE.DirectionalLight("#fff1d7", 2.15);
     keyLight.position.set(-145, 205, 108);
     keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(1536, 1536);
+    keyLight.shadow.mapSize.set(2048, 2048);
     keyLight.shadow.camera.left = -190;
     keyLight.shadow.camera.right = 190;
     keyLight.shadow.camera.top = 190;
@@ -334,6 +334,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       group.userData.standSide = side;
       standPickTargets.push(group);
       const design = getStandDesign(draft.standDesigns[side]);
+      const contemporary = ["glass-gallery", "retractable-shell", "asymmetric-galleria", "deep-bowl-four-tier"].includes(design.id);
+      const patina = contemporary ? 0 : design.id === "compact-terrace" ? 0.85 :
+        ["Clocktower brick", "Railway truss", "Foundry arches", "Hilltop terraces"].includes(draft.architecture ?? "") ? 0.55 : 0.14;
       const wall=design.id==="the-wall";
       const rows=wall?standardRows*4+2:standardRows;
       const rowRise=wall?(tierRise*3+standardRows*standardRise)/rows:standardRise;
@@ -420,7 +423,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         }
       }
       const seats = new THREE.InstancedMesh(seatGeometry, seatMaterial, seatMatrices.length);
-      seatMatrices.forEach((matrix, index) => { seats.setMatrixAt(index, matrix); seats.setColorAt(index, seatPalette[seatColorIndices[index]]); });
+      seatMatrices.forEach((matrix, index) => { seats.setMatrixAt(index, matrix); seats.setColorAt(index, seatPalette[seatColorIndices[index]].clone()
+        .lerp(new THREE.Color("#c3b594"), patina * (0.07 + 0.24 * ((index * 73) % 101) / 101))); });
       seats.instanceMatrix.needsUpdate = true;
       if (seats.instanceColor) seats.instanceColor.needsUpdate = true;
       seats.castShadow = true;
@@ -522,6 +526,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         const retractable = roofType === "Retractable roof";
         const roofRuns = retractable ? [[-halfSpan, -2.6], [2.6, halfSpan]] : [[-halfSpan, halfSpan]];
         for (const [uStart, uEnd] of roofRuns) {
+          const uv: number[] = [];
           const positions: number[] = [];
           const indices: number[] = [];
           const alongSegments = 36;
@@ -538,6 +543,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
               const height = roofHeight + bow * 0.9 + arch + wave - r * (roofType === "Cantilever" ? 4.2 : 3.1);
               const x = longSide ? along : sign * radius;
               const z = longSide ? sign * radius : along;
+              uv.push(t,r);
               positions.push(x, height, z);
             }
           }
@@ -550,10 +556,32 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           }
           const canopyGeometry = new THREE.BufferGeometry();
           canopyGeometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+          canopyGeometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
           canopyGeometry.setIndex(indices);
           canopyGeometry.computeVertexNormals();
           const roofColor = roofType === "Glazed shell" ? "#729a92" : roofType === "Wave canopy" ? "#5d7871" : roofType === "Lattice roof" ? "#65766d" : roofType === "Retractable roof" ? "#637a75" : "#52645c";
-          const canopyMaterial = new THREE.MeshStandardMaterial({ color: roofColor, metalness: roofType === "Glazed shell" ? 0.24 : 0.2, roughness: 0.48, side: THREE.DoubleSide, transparent: roofType === "Glazed shell", opacity: roofType === "Glazed shell" ? 0.48 : 1, emissive: club.colors[0], emissiveIntensity: 0.01 });
+          // Panel seams follow the canopy curve. Rain marks run down the slope.
+          const sheet = document.createElement("canvas");
+          sheet.width = 1024;
+          sheet.height = 256;
+          const ctx = sheet.getContext("2d")!;
+          ctx.fillStyle = contemporary ? "#e4eef3" : roofColor;
+          ctx.fillRect(0, 0, 1024, 256);
+          for (let x = 0; x < 1024; x += 32) {
+            ctx.fillStyle = "rgba(10,22,30,.38)";
+            ctx.fillRect(x, 0, 3, 256);
+            ctx.fillStyle = "rgba(255,255,255,.48)";
+            ctx.fillRect(x + 3, 0, 2, 256);
+            const streak = ctx.createLinearGradient(0, 0, 0, 256);
+            streak.addColorStop(0, "transparent");
+            streak.addColorStop(1, "rgba(120,65,30," + patina * ((x * 7 + span) % 53) / 53 + ")");
+            ctx.fillStyle = streak;
+            ctx.fillRect(x + 5, 0, 8 + x % 19, 256);
+          }
+          const panels = new THREE.CanvasTexture(sheet);
+          panels.colorSpace = THREE.SRGBColorSpace;
+          panels.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+          const canopyMaterial = new THREE.MeshStandardMaterial({ map: panels, metalness: roofType === "Glazed shell" ? 0.24 : 0.2, roughness: 0.29 + patina * 0.65, side: THREE.DoubleSide, transparent: roofType === "Glazed shell", opacity: roofType === "Glazed shell" ? 0.48 : 1, emissive: club.colors[0], emissiveIntensity: 0.01 });
           const canopy = new THREE.Mesh(canopyGeometry, canopyMaterial);
           canopy.castShadow = true;
           canopy.receiveShadow = true;

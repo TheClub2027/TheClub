@@ -90,6 +90,7 @@ import {
   normalizeCareer,
 } from "@/lib/game";
 import type { Career, Club, KitPattern, Player, PlayerAttributes, PlayerStats, Position, SquadLevel, SponsorSlot } from "@/lib/game";
+import { World } from "./world";
 import { ENGLISH_LEAGUES } from "@/lib/league-pyramid";
 import type { LeagueId } from "@/lib/league-pyramid";
 import { WORLD_COUNTRIES, WORLD_LEAGUES } from "@/lib/world-leagues";
@@ -112,7 +113,7 @@ const NAV_ITEMS: { id: View; label: string; icon: LucideIcon; section: string }[
   { id: "medical", label:"Medical centre", icon:Activity, section:"Team" },
   { id: "tactics", label: "Tactics", icon: Activity, section: "Team" },
   { id: "fixtures", label: "Fixtures", icon: CalendarDays, section: "Competition" },
-  { id: "table", label: "League table", icon: Trophy, section: "Competition" },
+  { id: "table", label: "League / World", icon: Trophy, section: "Competition" },
   { id: "transfers", label: "Transfers", icon: RefreshCw, section: "Recruitment" },
   { id: "people", label: "Staff & board", icon: BriefcaseBusiness, section: "Recruitment" },
   { id: "stadium", label: "Stadium architect", icon: Building2, section: "Development" },
@@ -503,7 +504,7 @@ function CareerLayout({ career, setCareer, view, setView, session, syncLabel, se
         {view === "newsroom" && <><Press career={career} setCareer={setCareer}/><Newsroom career={career} setView={setView} /></>}
         {(view === "squad" || view === "tactics") && <SquadTacticsArea career={career} setCareer={setCareer} onPlayerProfile={setProfilePlayerId} view={view} setView={setView} />}
         {view === "fixtures" && <Fixtures career={career} setCareer={setCareer} onAdvance={nextAction} seasonEnd={seasonEnd} />}
-        {view === "table" && <LeagueTable career={career} />}
+        {view === "table" && <><World career={career} open={setProfilePlayerId}/><LeagueTable career={career} /></>}
         {view === "transfers" && <Transfers career={career} setCareer={setCareer} onPlayerProfile={setProfilePlayerId} />}
         {view === "people" && <StaffManagement career={career} setCareer={setCareer} />}
         {view === "stadium" && <StadiumArchitect career={career} setCareer={setCareer} />}

@@ -219,3 +219,14 @@ export function worldGroupCount(group: WorldPlayerFilter) {
   if (group === "Academy") return WORLD_ACADEMY_COUNT;
   return WORLD_FREE_AGENT_COUNT;
 }
+
+const clubIndex = new Map(GLOBAL_CLUBS.map((club, i) => [club.short, i]));
+export function worldRoster(short: string) {
+  const players: WorldPlayerListing[] = [];
+  const start = clubIndex.get(short);
+  if (start === undefined) return players;
+  for (let i = start; i < WORLD_FIRST_TEAM_COUNT; i += GLOBAL_CLUBS.length) {
+    players.push(toListing(worldPlayer(i)));
+  }
+  return players;
+}
