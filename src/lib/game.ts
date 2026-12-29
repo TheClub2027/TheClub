@@ -6458,8 +6458,13 @@ export function normalizeCareer(career: Career): Career {
   const existingClubIds = new Set(next.clubs.map((club) => club.id));
   const managedWorldCountry = WORLD_CLUB_SEED_BY_SHORT.get(next.clubId)?.country
     ?? WORLD_LEAGUES.find((league) => next.clubs.some((club) => club.id === next.clubId && club.leagueId === league.id))?.country;
+  // Older releases used different IDs for 14 Premier clubs. A complete
+  // pyramid is already playable. Replacing those clubs or starting a fresh
+  // season would orphan player, fixture and manager references.
+  const completeEnglishPyramid = ENGLISH_LEAGUES.every(league =>
+    next.clubs.filter(club => club.leagueId === league.id).length === league.clubs);
   const requiredSeedIds = [
-    ...ENGLISH_CLUB_SEEDS.map((seed) => seed.short),
+    ...(completeEnglishPyramid ? [] : ENGLISH_CLUB_SEEDS.map((seed) => seed.short)),
     ...WORLD_CLUB_SEEDS.filter((seed) => seed.country === managedWorldCountry).map((seed) => seed.short),
   ];
   const missingSeedIds = requiredSeedIds.filter((id) => !existingClubIds.has(id));
