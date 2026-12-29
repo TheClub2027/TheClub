@@ -246,7 +246,9 @@ function specialistAbility(source: number, reputation: number, index: number) {
   const ceiling = roll < 3 ? 91 + ratingHash(index, 835) % 4
     : roll < 35 ? 84 + ratingHash(index, 837) % 5
     : 44 + Math.floor(reputation * .28) + ratingHash(index, 839) % 19;
-  return Math.min(source, clubLeadershipCeiling(reputation, index), ceiling);
+  const varied = Math.round(source * .46 + reputation * .54 + ratingHash(index, 841) % 21 - 10);
+  if (reputation < 60 && ratingHash(index, 847) % 100 < 2) return 71 + ratingHash(index, 853) % 10;
+  return Math.max(24, Math.min(varied, clubLeadershipCeiling(reputation, index), ceiling));
 }
 
 function specialistStaff(index: number): StaffMember {

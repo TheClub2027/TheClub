@@ -37,7 +37,7 @@ export function orderCommentaryEvents(events: readonly MatchEvent[]): MatchEvent
 }
 
 /** Expand the saved event narration using only the recorded passage of play. */
-export function buildMatchCommentary(events: readonly MatchEvent[], clubName: (id: string | null) => string) {
+export function buildMatchCommentary(events: readonly MatchEvent[], clubName: (id: string | null) => string, homeId?: string) {
   const result = new Map<string, string>();
   const byId = new Map(events.map(event => [event.id, event]));
   let previous: MatchEvent | undefined;
@@ -60,6 +60,16 @@ export function buildMatchCommentary(events: readonly MatchEvent[], clubName: (i
     } else if (event.type === "pass" && previous?.type === "carry" && previous.clubId === event.clubId
       && previous.playerId === event.playerId && event.playerName && !description) {
       description = `${event.playerName} carries the ball before releasing the pass.`;
+    }
+    const contest = event.defensiveContest;
+    if (contest && homeId && (event.type === "pass" || event.type === "carry")) {
+      const forward = (contest.clubId === homeId) !== (event.minute > 45);
+      const depth = forward ? contest.x : 100 - contest.x;
+      if (depth >= 200 / 3) {
+        const defender = contest.playerName || clubName(contest.clubId);
+        const action = contest.won ? "wins it back high up the pitch" : "presses high but the ball gets past";
+        description = (description ? description + " " : "") + defender + " " + action + ".";
+      }
     }
     result.set(event.id, description || `${clubName(event.clubId)} · ${event.type.replaceAll("-", " ")}.`);
     previous = event;

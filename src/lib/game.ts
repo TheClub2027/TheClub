@@ -1167,7 +1167,7 @@ export function getStaffCapacity(club: Club, role: StaffRole) {
 export function getStaffPayrollCapacity(club: Club) {
   const committed = (club.staff ?? []).filter(person => person.role !== "First-Team Manager").reduce((sum, person) => sum + person.wage, 0)
     + (club.board ?? []).reduce((sum, person) => sum + person.wage, 0);
-  const allowance = Math.max(25_000, Math.round(club.wageBudget * .40));
+  const allowance = Math.max(25_000, Math.round(club.wageBudget * .40), Math.min(500_000, Math.floor(club.balance / 520)));
   return { committed, allowance, remaining: Math.max(0, allowance - committed) };
 }
 
@@ -1175,6 +1175,7 @@ export function getStaffPayrollCapacity(club: Club) {
  * appointments follow their separate governance and manager-contract systems. */
 export function settleStaffContractExpiries(career: Career) {
   const candidatePools = new Map<StaffRole, StaffMember[]>();
+  const standouts: {person:StaffMember; origin:Club}[] = [];
   for (const club of career.clubs) {
     for (const person of club.staff ?? []) {
       if (person.role === "First-Team Manager" || isBoardRole(person.role) || (person.lastAgedSeason ?? 1) >= career.season) continue;
@@ -1205,6 +1206,8 @@ export function settleStaffContractExpiries(career: Career) {
     club.staff = club.staff!.filter(person => !ids.has(person.id));
     career.staffChanges ??= {};
     for (const person of departing) {
+      if (person.age < 70 && person.ability >= Math.max(65, club.reputation + 16)
+        && !person.id.startsWith("former-player")) standouts.push({person,origin:club});
       career.staffChanges[person.id] = null;
       (career.staffProfiles ??= {})[person.id] = { ...person, clubId: null, clubName: null, contractYears: 0, retired: person.age >= 75 || undefined };
       if (person.formerPlayerId) career.formerPlayerCareers = career.formerPlayerCareers?.map(record => record.staffId === person.id
@@ -1236,6 +1239,25 @@ export function settleStaffContractExpiries(career: Career) {
       club.balance -= candidate.wage * 8;
     }
     ensureClubResponsibilities(club);
+  }
+  // A timely renewal protects staff. Only unsigned standouts can move here.
+  for (const {person,origin} of standouts) {
+    if (career.staffChanges?.[person.id] !== null) continue;
+    const wage = Math.ceil(person.wage * 1.25 / 10) * 10;
+    const buyer = career.clubs.filter(c => c.reputation >= origin.reputation + 12
+      && isAIControlledClub(career,c.id) && c.balance >= wage * 8
+      && getStaffCapacity(c,person.role).vacant > 0 && getStaffPayrollCapacity(c).remaining >= wage)
+      .sort((a,b)=>Math.abs(a.reputation-person.ability)-Math.abs(b.reputation-person.ability))[0];
+    if (!buyer) continue;
+    const signed = {...person,clubId:buyer.id,clubName:buyer.name,wage,contractYears:2,contractExpirySeason:career.season+2,lastAgedSeason:career.season};
+    (buyer.staff ??= []).push(signed);
+    buyer.balance -= wage * 8;
+    career.staffChanges[person.id] = buyer.id;
+    (career.staffProfiles ??= {})[person.id] = {...signed};
+    ensureClubResponsibilities(buyer);
+    if (origin.id === career.clubId) career.news.unshift({id:"staff-move-"+person.id+"-"+career.season,
+      date:"01 Jul",type:"club",headline:person.name+" joins "+buyer.name,
+      body:"Your former "+person.role+" accepted a higher salary after their contract expired."});
   }
 }
 
@@ -2504,6 +2526,9 @@ export type OppositionScoutingAssignment = {
   status: "In progress" | "Complete";
 };
 export type OppositionScoutingReport = {
+  rankedOpponents?: {id:string; name:string; position:Position; estimate:number}[];
+  ratingMargin?: number;
+  rankingBasis?: string;
   id: string;
   fixtureId: string;
   opponentClubId: string;
@@ -11901,8 +11926,18 @@ export function getOppositionScoutingReport(career: Career, fixtureId?: string) 
   const fixture = oppositionFixtureFor(career, fixtureId);
   if (!fixture) return null;
   const opponentClubId = fixture.homeClubId === career.clubId ? fixture.awayClubId : fixture.homeClubId;
-  return (career.oppositionScoutingReports ?? []).find((report) => report.fixtureId === fixture.id
+  const saved = (career.oppositionScoutingReports ?? []).find((report) => report.fixtureId === fixture.id
     && report.opponentClubId === opponentClubId && (report.managerId === career.id || report.clubId === career.clubId)) ?? null;
+  if (saved || career.unemployed || career.ownershipCareer || fixture.id !== getNextFixture(career)?.id) return saved;
+  // Routine preparation is derived from the current fixture, including on old saves.
+  // Never mutate the calendar, scouting allocation or ledger when reading the briefing.
+  const today = getCalendarDate(career);
+  return {
+    id: 'staff-' + career.clubId + '-' + fixture.id, fixtureId: fixture.id,
+    opponentClubId, managerId: career.id, clubId: career.clubId,
+    commissionedDate: today, completedDate: today,
+    ...buildOppositionScoutingSnapshot(career, fixture, opponentClubId),
+  } satisfies OppositionScoutingReport;
 }
 
 export function getOppositionScoutingDaysRemaining(career: Career, assignment = getOppositionScoutingAssignment(career)) {
@@ -12145,6 +12180,18 @@ function buildOppositionScoutingSnapshot(career: Career, fixture: Fixture, oppon
     : 50;
   const opponentConfidence = Math.max(28, Math.min(92, Math.round(24 + oppositionScoutAbility * 0.34 + oppositionAnalysisAbility * 0.23
     + recentOpponentFixtures.length * 2.4 + opponentLineupSampleSize * 1.1 + opponentStatsSampleSize * 1.1 - (evidence.caveats.includes("Frequent tactical changes") ? 8 : 0))));
+  // Deterministic observation error. Reopening the report never rerolls it.
+  const observedIds = new Set(opponentObservedPlayers.map(p => p.playerId));
+  const squad = career.players.filter(p => p.clubId === opponentClubId && !p.retired && p.position !== "GK" && p.squadLevel === "First team");
+  const seen = squad.filter(p => observedIds.has(p.id));
+  const rankingBasis = seen.length >= 5 ? "Observed starters" : "First-team squad";
+  const ratingMargin = Math.max(2, Math.round((100 - opponentConfidence) / 4));
+  const rankedOpponents = (seen.length >= 5 ? seen : squad).map(p => {
+    let seed = 17;
+    for (const ch of fixture.id + ":" + p.id) seed = Math.imul(31, seed) + ch.charCodeAt(0) | 0;
+    const error = Math.round((randomFrom(seed)() * 2 - 1) * ratingMargin);
+    return { id:p.id, name:p.name, position:p.position, estimate:Math.min(100,Math.max(1,p.overall + error)) };
+  }).sort((a,b) => b.estimate - a.estimate);
   const stylePattern = opponentStyle === "Possession"
     ? "Patient build-up through midfield, using short passing to keep the ball."
     : opponentStyle === "High press"
@@ -12180,6 +12227,7 @@ function buildOppositionScoutingSnapshot(career: Career, fixture: Fixture, oppon
     opponentFormation,
     opponentMentality,
     opponentForm,
+    rankedOpponents, ratingMargin, rankingBasis,
     opponentConfidence,
     opponentSampleSize: recentOpponentFixtures.length,
     opponentPattern,
@@ -22550,7 +22598,11 @@ export function negotiateStaffAppointment(career: Career, staffId: string, weekl
   const reputation = source?.reputation ?? candidate.ability;
   const interest = club.reputation - reputation + (employer ? -8 : 8);
   const demand = Math.round(candidate.wage * (1 + Math.max(0, -interest) / 80) / 10) * 10;
-  if (interest < -28) return { career, status: "Declined" as const, message: "The candidate wants to remain at a club of higher stature." };
+  if (interest < -28) {
+    const premium = Math.ceil(candidate.wage * (1.5 + (-interest - 28) / 40) / 10) * 10;
+    if (weeklyWage < premium) return { career, status: "Countered" as const, demand: premium,
+      message: "The move down in stature would require £" + premium.toLocaleString("en-GB") + " a week." };
+  }
   if (weeklyWage < demand) return { career, status: "Countered" as const, message: `The representative requests £${demand.toLocaleString("en-GB")} per week.`, demand };
   const compensation = employer ? candidate.wage * 12 : 0;
   const signing = weeklyWage * 4;
@@ -23538,6 +23590,7 @@ export function getScoutingCost(career: Career, playerId: string, repeat = false
   if ((!repeat && getScoutingReport(career, playerId)) || getScoutingAssignment(career, playerId)) return 0;
   const player = career.players.find((item) => item.id === playerId) ?? getWorldPlayerDetails(playerId);
   if (!player || player.retired || career.retiredPlayerIds?.includes(playerId) || player.clubId === career.clubId) return 0;
+  if (detail === "Standard" && getAreaScoutingCrewOptions(career).length) return 0;
   const base = player.age < 18 ? 1_400 : player.clubId === null ? 1_800 : 2_800;
   const club = getClub(career);
   const levelDiscount = Math.min(0.2, Math.max(0, club.scoutLevel - 1) * 0.04);
@@ -23565,7 +23618,7 @@ export function scoutPlayer(career: Career, playerId: string, repeat = false, de
   const club = getClub(next);
   if (!player || player.retired || next.retiredPlayerIds?.includes(playerId) || player.clubId === club.id) return career;
   const cost = getScoutingCost(career, playerId, repeat, detail);
-  if (!cost || club.balance < cost || getScoutingBudget(career) < cost) return career;
+  if (cost > 0 && (club.balance < cost || getScoutingBudget(career) < cost)) return career;
   const commissionedDate = getCalendarDate(next);
   const reportNumber = 1 + (career.scoutingReports ?? []).filter(report => report.playerId === playerId && report.clubId === club.id).length;
   const chosen = getAreaScoutingCrew(career, scoutId);
@@ -23596,8 +23649,10 @@ export function scoutPlayer(career: Career, playerId: string, repeat = false, de
     round: career.round,
   };
   next.scoutingAssignments!.push(assignment);
-  payScoutingCost(next, cost);
-  next.finance.unshift({ date: dateLabel(commissionedDate), label: `Scouting assessment · ${player.name}`, amount: -cost });
+  if (cost > 0) {
+    payScoutingCost(next, cost);
+    next.finance.unshift({ date: dateLabel(commissionedDate), label: `Scouting assessment · ${player.name}`, amount: -cost });
+  }
   next.news.unshift({ id: assignment.id, date: dateLabel(commissionedDate), headline: `Scouts begin an assessment of ${player.name}`, body: `A detailed ability, potential and valuation report is due ${dateLabel(availableDate)}. The commission is saved to ${career.manager}'s manager file and ${club.name}'s club file.`, type: "club" });
   return next;
 }
@@ -23629,7 +23684,7 @@ export function getScoutWorkStart(career: Career, clubId: string, scoutId: strin
 export function getAreaScoutingCrewOptions(career: Career) {
   const club = getClub(career);
   const lead = responsibilityMember(club, "scouting");
-  return (club.staff ?? []).filter(person => person.role === "Head Scout")
+  return (club.staff ?? []).filter(person => person.role === "Head Scout" || person.role === "Scout")
     .map(person => {
       const workload = Object.values(club.responsibilities ?? {}).filter(id => id === person.id).length;
       const ability = person.id === lead?.id ? responsibilityAbility(career, "scouting")

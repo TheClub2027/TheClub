@@ -51,7 +51,7 @@ export function MatchDeskCommentary({ events, minute, homeId, awayId, teamName, 
 }) {
   const [filter, setFilter] = useState<"All" | "Key events" | "Goals">("All");
   const ordered = orderCommentaryEvents(events);
-  const narration = buildMatchCommentary(ordered, teamName);
+  const narration = buildMatchCommentary(ordered, teamName, homeId);
   const scores = getCommentaryScores(ordered, homeId, awayId);
   const visible = [...ordered].reverse().filter((event) => filter === "All"
     || (filter === "Goals" ? event.type === "goal" : !["pass", "carry"].includes(event.type)));

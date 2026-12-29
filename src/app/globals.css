@@ -18798,3 +18798,12 @@ body { background: #07111e; }
   cursor: pointer;
 }
 .stadium-roof-preview-control button[aria-pressed="true"] { background: #a9e57c; color: #14251b; }
+
+.analyst-file{background:#10222b;color:#edf6f3;width:min(880px,95vw);max-height:90dvh;overflow:auto;border:1px solid #44616b;border-radius:16px;padding:22px;margin:auto;text-align:left}
+.analyst-file::backdrop{background:#030b10ce}
+.analyst-file form{position:sticky;top:0;float:right;z-index:1}
+.analyst-file p{color:#c5d6df;font-size:14px;line-height:1.5;margin:10px 0}
+.analyst-file small,.analyst-file [role=status]{color:#8de1b6}
+.analyst-grid{clear:both;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
+.analyst-grid article{background:#193340;border:1px solid #33505c;border-radius:10px;padding:16px;height:100%}
+.analyst-file h2,.analyst-file h3{color:#fff;margin:6px 0}

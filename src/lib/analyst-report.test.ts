@@ -1,0 +1,30 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createCareer,getClub,getMatchPreparation,getScoutingCost,scoutPlayer,commissionOppositionScouting,getTacticalPressInterceptionChance} from "./game";
+import {buildMatchCommentary} from "./match-commentary";
+test("next opposition and staff scouting do not require a scouting budget",()=>{
+ const c=createCareer("Analyst QA","WPR"), club=getClub(c);
+ club.scoutingBudget=0;
+ const before=club.balance;
+ const prep=getMatchPreparation(c)!;
+ assert.ok(prep.report);
+ assert.ok(prep.report.rankedOpponents?.length);
+ assert.equal(prep.scoutingCost,0);
+ assert.equal(prep.canCommission,false);
+ assert.equal(commissionOppositionScouting(c),c);
+ const player=c.players.find(p=>p.clubId===prep.opponent.id&&!p.retired)!;
+ assert.equal(getScoutingCost(c,player.id),0);
+ const next=scoutPlayer(c,player.id);
+ assert.ok(next.scoutingAssignments?.some(a=>a.playerId===player.id));
+ assert.equal(getClub(next).balance,before);
+ assert.equal(getClub(next).scoutingBudget,0);
+});
+test("high press changes interception odds and commentary respects ends",()=>{
+ const odds=(pressingIntensity:number)=>getTacticalPressInterceptionChance({plan:{onBall:"Patient build-up",transition:"Counter-press",offBall:"High press"},pressingIntensity,defensiveLine:60,defensiveCompactness:55,nearestDefenderDistance:12});
+ console.log("Controlled interception odds",odds(0),odds(100));
+ assert.ok(odds(100)>odds(0));
+ const event={id:"one",minute:10,type:"pass" as const,clubId:"away",description:"Pass.",defensiveContest:{clubId:"home",playerId:"1",kind:"press" as const,won:false,x:80,y:30}};
+ const lines=buildMatchCommentary([event,{...event,id:"two",minute:60}],()=> "Home","home");
+ assert.match(lines.get("one")!,/presses high/);
+ assert.doesNotMatch(lines.get("two")!,/presses high/);
+});
