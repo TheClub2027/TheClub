@@ -43,7 +43,7 @@ export default function StaffRoster({ career, setCareer, recruit, renew, release
             <div className="staff-roster-role-title"><strong>{role === "Sporting Director" ? "Director of Football" : role}</strong><small>{capacity.filled}/{capacity.limit} slots</small></div>
             <div className="staff-roster-role-content">
             {members.map(p => <div key={p.id}>
-              <div className="staff-roster-person"><StaffPortrait id={p.id} name={p.name} age={p.age} sourcePlayerId={p.formerPlayerId} className="people-person-avatar"/><button type="button" className="staff-profile-link" onClick={() => setProfileId(p.id)}>{p.name}</button><b title="Staff ability">{p.ability}</b>
+              <div className="staff-roster-person"><StaffPortrait id={p.id} name={p.name} age={p.age} sourcePlayerId={p.formerPlayerId}/><button type="button" className="staff-profile-link" onClick={() => setProfileId(p.id)}>{p.name}</button><b title="Staff ability">{p.ability}</b>
                 <button type="button" className="staff-duty-button" aria-expanded={personId === p.id} onClick={() => setPersonId(personId === p.id ? null : p.id)}><BriefcaseBusiness size={13}/> Roles and responsibilities</button>
               </div>
               {personId === p.id && <div className="staff-duty-panel"><strong>{p.name} · Responsibilities</strong><p>Morale {p.morale ?? 65}/100 · Effective ability adjustment {staffMoraleAdjustment(p.morale) > 0 ? "+" : ""}{staffMoraleAdjustment(p.morale)}. Workload and qualifications also affect delegated duties.</p><p>Tick a duty to make this person its lead. Use the selector to reassign it.</p>

@@ -16,7 +16,7 @@ html body .app-shell .content-area .staff-roster-person {
 .staff-roster-person .staff-profile-link { width: auto !important; min-width: 0 !important; padding: 3px 5px !important; background: transparent !important; border: 0 !important; }
 .staff-roster-person .staff-duty-button { grid-column: auto !important; justify-self: end !important; }
 .staff-roster-person .staff-portrait-art { background-color: #294338 !important; background-repeat: no-repeat !important; }
-.staff-portrait-art.staff-portrait-art { background-image: var(--staff-face-image) !important; background-position: var(--staff-face-position) !important; background-size: 800% 800% !important; background-repeat: no-repeat !important; }
+html body .app-shell.club-shell .content-area .staff-portrait-art.staff-portrait-art { background-image: var(--staff-face-image) !important; background-position: var(--staff-face-position) !important; background-size: 800% 800% !important; background-repeat: no-repeat !important; }
 .staff-duty-button { font-size: 11px !important; padding: 4px 6px !important; }
 .staff-roster-role > .staff-duty-actions, .staff-roster-role > .staff-vacancy { grid-column: 2; }
 .staff-duty-panel { margin: 5px 0; }
