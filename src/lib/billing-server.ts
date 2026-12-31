@@ -90,3 +90,9 @@ export async function updateAccountSessionLease(userId: string, sessionId: strin
   });
   return (await response.json()) === true;
 }
+
+/** Release only this session's lease; a newer takeover must remain intact. */
+export async function releaseAccountSessionLease(userId: string, sessionId: string) {
+  await serviceRequest("club_account_session_leases?user_id=eq." + encodeURIComponent(userId)
+    + "&session_id=eq." + encodeURIComponent(sessionId), { method: "DELETE" });
+}

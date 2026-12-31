@@ -33,6 +33,8 @@ async function checkDeployment(requirePurchases, freePreview = false) {
     assert.equal(access.status, freePreview && !requirePurchases ? 200 : 503);
     if (freePreview && !requirePurchases) assert.deepEqual(await access.json(), { enabled: false, products: [] });
     assert.equal((await fetch(base + "/api/billing/checkout", { method: "POST" })).status, 503);
+    assert.equal((await fetch(base + "/api/account/session", { method: "POST",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "release" }) })).status, 503);
   } finally {
     server.kill();
     await exited;

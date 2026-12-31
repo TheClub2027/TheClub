@@ -1003,6 +1003,13 @@ function ClubGame() {
   };
 
   const signOut = async () => {
+    // Release the current lease before clearing the token. A failed request
+    // falls back to the server's 90-second expiry.
+    if (session && purchase.access?.enabled && purchase.access.products.includes("full")) {
+      await fetch("/api/account/session", { method: "POST", cache: "no-store",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+        body: JSON.stringify({ action: "release" }), signal: AbortSignal.timeout(4000) }).catch(() => null);
+    }
     await supabase?.auth.signOut({ scope: "local" });
     setSession(null);
     setCloudReady(false);

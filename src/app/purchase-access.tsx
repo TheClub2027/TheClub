@@ -102,7 +102,7 @@ export function EmbeddedCheckout({ clientSecret, product, onClose }: { clientSec
         });
       } catch (cause) { if (!cancelled) setError(cause instanceof Error ? cause.message : "Checkout could not load."); }
     };
-    const existing = document.querySelector<HTMLScriptElement>('script[src="https://js.stripe.com/dahlia/stripe.js"]');
+    const existing = document.querySelector<HTMLScriptElement>('script[src="https://js.stripe.com/endive/stripe.js"]');
     const script = existing ?? document.createElement("script");
     const onLoad = () => void initialize();
     const onError = () => { if (!cancelled) setError("Stripe could not load."); };
@@ -110,7 +110,7 @@ export function EmbeddedCheckout({ clientSecret, product, onClose }: { clientSec
     else {
       script.addEventListener("load", onLoad);
       script.addEventListener("error", onError);
-      if (!existing) { script.src = "https://js.stripe.com/dahlia/stripe.js"; script.async = true; document.head.appendChild(script); }
+      if (!existing) { script.src = "https://js.stripe.com/endive/stripe.js"; script.async = true; document.head.appendChild(script); }
     }
     return () => { cancelled = true; script.removeEventListener("load", onLoad); script.removeEventListener("error", onError); form?.destroy(); };
   }, [clientSecret, product]);
