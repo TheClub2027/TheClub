@@ -5,6 +5,7 @@ import { getClub, getClubResponsibilities, getStaffCapacity, setClubResponsibili
 import type { StaffMember, StaffRole } from "@/lib/world-staff-database";
 import { staffMoraleAdjustment } from "@/lib/football-stakeholders";
 import { StaffPortrait } from "./player-portrait";
+import StaffProfileDialog from "./staff-profile-dialog";
 const groups: { title: string; description: string; icon: typeof Users; roles: StaffRole[] }[] = [
   { title:"Football leadership", description:"Club direction and first-team leadership", icon:Shield, roles:["Sporting Director","Technical Director","First-Team Manager","Assistant Manager"] },
   { title:"First-team coaching", description:"Specialist training and match preparation", icon:Dumbbell, roles:["First-Team Coach","Defending Coach","Attacking Coach","Midfield Coach","Possession Coach","Counter-Attack Coach","Pressing Coach","Goalkeeping Coach","Fitness Coach"] },
@@ -20,6 +21,7 @@ export default function StaffRoster({ career, setCareer, recruit, renew, release
 }) {
   const [open, setOpen] = useState<string[]>(["Football leadership","First-team coaching"]);
   const [personId, setPersonId] = useState<string | null>(null);
+  const [profileId, setProfileId] = useState<string | null>(null);
   const club = getClub(career);
   const people = [...(club.staff ?? []), ...(club.board ?? [])];
   const duties = getClubResponsibilities(career);
@@ -34,13 +36,14 @@ export default function StaffRoster({ career, setCareer, recruit, renew, release
           <Icon size={18}/><span><strong>{group.title}</strong><small>{group.description}</small></span><b>{filled}/{limit} filled</b><ChevronDown size={16} className={open.includes(group.title) ? "turned" : ""}/>
         </button>
         {open.includes(group.title) && <div className="staff-roster-roles">{group.roles.map(role => {
-          if (role === "First-Team Manager") return <div className="staff-roster-role" key={role}><strong>First-team manager</strong><div className="staff-roster-person"><span>{career.manager}</span><b>{career.managerReputation}</b><small>Current manager</small></div></div>;
+          if (role === "First-Team Manager") return <div className="staff-roster-role" key={role}><div className="staff-roster-role-title"><strong>First-team manager</strong><small>Current manager</small></div><div className="staff-roster-role-content"><div className="staff-roster-person"><StaffPortrait id={career.id} name={career.manager} age={45}/><span>{career.manager}</span><b>{career.managerReputation}</b><small>Current manager</small></div></div></div>;
           const capacity = getStaffCapacity(club,role);
           const members = people.filter(p => p.role === role);
           return <div className="staff-roster-role" key={role}>
             <div className="staff-roster-role-title"><strong>{role === "Sporting Director" ? "Director of Football" : role}</strong><small>{capacity.filled}/{capacity.limit} slots</small></div>
+            <div className="staff-roster-role-content">
             {members.map(p => <div key={p.id}>
-              <div className="staff-roster-person"><StaffPortrait id={p.id} name={p.name} age={p.age} sourcePlayerId={p.formerPlayerId} className="people-person-avatar"/><span>{p.name}</span><b title="Staff ability">{p.ability}</b>
+              <div className="staff-roster-person"><StaffPortrait id={p.id} name={p.name} age={p.age} sourcePlayerId={p.formerPlayerId} className="people-person-avatar"/><button type="button" className="staff-profile-link" onClick={() => setProfileId(p.id)}>{p.name}</button><b title="Staff ability">{p.ability}</b>
                 <button type="button" className="staff-duty-button" aria-expanded={personId === p.id} onClick={() => setPersonId(personId === p.id ? null : p.id)}><BriefcaseBusiness size={13}/> Roles and responsibilities</button>
               </div>
               {personId === p.id && <div className="staff-duty-panel"><strong>{p.name} · Responsibilities</strong><p>Morale {p.morale ?? 65}/100 · Effective ability adjustment {staffMoraleAdjustment(p.morale) > 0 ? "+" : ""}{staffMoraleAdjustment(p.morale)}. Workload and qualifications also affect delegated duties.</p><p>Tick a duty to make this person its lead. Use the selector to reassign it.</p>
@@ -54,9 +57,11 @@ export default function StaffRoster({ career, setCareer, recruit, renew, release
             </div>)}
             {capacity.vacant > 0 && <div className="staff-vacancy"><span>{capacity.vacant} vacant {capacity.vacant === 1 ? "slot" : "slots"}</span><button onClick={() => recruit(role)}>Recruit</button></div>}
             <div className="staff-duty-actions">{capacity.filled > 0 && <button onClick={() => recruit(role,true)}>Find replacement</button>}{role !== "Sporting Director" && <button onClick={() => request(role)}>Request places</button>}</div>
+            </div>
           </div>;
         })}</div>}
       </section>;
     })}
+    {profileId && people.find(p => p.id === profileId) && <StaffProfileDialog person={people.find(p => p.id === profileId)!} onClose={() => setProfileId(null)} />}
   </div>;
 }

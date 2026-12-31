@@ -73,6 +73,7 @@ import "./press-room-profile-refinement.css";
 import "./match-radar-workspace.css";
 import "./release-reading-fixes.css";
 import "./mobile-newsroom.css";
+import "./management-polish.css";
 
 export const metadata: Metadata = {
   title: "The Club · Football Management",

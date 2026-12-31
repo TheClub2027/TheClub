@@ -5,6 +5,7 @@ export type AgentInteraction = {
   kind: "Contract" | "Transfer" | "Pre-contract"; outcome: "Accepted" | "Rejected"; impact: number;
 };
 export type AgentProposal = {
+  discussionAnswers?: string[];
   id: string; agentId: string; playerId: string; clubId: string; date: string;
   kind: "Transfer suggestion" | "Contract review"; status: "Pending" | "Discussed" | "Declined";
 };

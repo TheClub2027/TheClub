@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { appealClubSuspension, currentClubOnboarding, decideClubTarget, introduceManager, recordClubDismissal, setClubDiscipline } from "./club-onboarding";
+import { appealClubSuspension, applyClubDiscipline, currentClubOnboarding, decideClubTarget, defaultDisciplineRules, introduceManager, recordClubDismissal, setClubDiscipline, setDisciplineRules } from "./club-onboarding";
 import type { Career } from "./game";
 
 function example(): Career {
@@ -24,4 +24,15 @@ test("introduction and disciplinary sanctions are applied once", () => {
   const appealed = appealClubSuspension(career, "p");
   assert.equal(appealClubSuspension(appealed, "p"), appealed);
   assert.equal(appealed.players[0].suspensionBans?.[0].appealed, true);
+});
+
+test("custom discipline fines and demotions persist once", () => {
+  const career = setDisciplineRules(setClubDiscipline(example(), "Standard"), { ...defaultDisciplineRules(), "Missed training": "£1,000 fine", AWOL: "Demote to reserves" });
+  const fined = applyClubDiscipline(career, { id: "missed", playerId: "p", incident: "Missed training" });
+  assert.equal(fined.clubs[0].balance, 2000);
+  assert.equal(applyClubDiscipline(fined, { id: "missed", playerId: "p", incident: "Missed training" }), fined);
+  const demoted = applyClubDiscipline({ ...fined, lineup: ["p"] }, { id: "awol", playerId: "p", incident: "AWOL" });
+  assert.equal(demoted.players[0].squadLevel, "Reserves");
+  assert.deepEqual(demoted.lineup, []);
+  assert.equal(applyClubDiscipline(career, { id: "yellow", playerId: "p", incident: "Yellow card" }), career);
 });

@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { appealClubSuspension, currentClubOnboarding, decideClubTarget, introduceManager, setClubDiscipline, type DisciplinePolicy } from "@/lib/club-onboarding";
+import { appealClubSuspension, currentClubOnboarding, decideClubTarget, introduceManager, setClubDiscipline, setDisciplineRules, defaultDisciplineRules, DISCIPLINE_INCIDENTS, DISCIPLINE_ACTIONS, type DisciplinePolicy, type DisciplineRules } from "@/lib/club-onboarding";
 import { getClub, getCurrentLeague, type Career } from "@/lib/game";
 
 export function ClubOnboardingDesk({ career, setCareer, section }: { career: Career; setCareer: (career: Career) => void; section: "board" | "discipline" | "introduction" }) {
   const state = currentClubOnboarding(career);
   const [target, setTarget] = useState(state.target);
   const [policy, setPolicy] = useState<DisciplinePolicy>(state.discipline ?? "Standard");
+  const [rules, setRules] = useState<DisciplineRules>(() => state.disciplineRules ?? defaultDisciplineRules(state.discipline ?? "Standard"));
   const club = getClub(career);
   const leagueSize = getCurrentLeague(career).clubs;
   if (career.unemployed || career.ownershipCareer) return null;
@@ -28,12 +29,14 @@ export function ClubOnboardingDesk({ career, setCareer, section }: { career: Car
     </>}
   </section>;
   return <section className="onboarding-desk"><small>CLUB OFFICE · DISCIPLINE</small><h3>Disciplinary policy</h3>
-    <p>Choose the club response to a dismissal. Competition suspensions still apply independently.</p>
-    <div className="onboarding-options"><select aria-label="Disciplinary policy" value={policy} onChange={e => setPolicy(e.target.value as DisciplinePolicy)}>
-      <option value="Private review">Private review · warning</option><option value="Standard">Standard · ¼ weekly wage</option><option value="Strict">Strict · ½ weekly wage</option>
-    </select><button type="button" className="button button-primary" onClick={() => setCareer(setClubDiscipline(career, policy))}>Save policy</button></div>
+    <p>Set the club response for each incident. Competition suspensions apply separately. Demotion removes the player from the starting XI.</p>
+    <div className="onboarding-options"><label>Policy preset <select aria-label="Disciplinary policy preset" value={policy} onChange={e => { const value = e.target.value as DisciplinePolicy; setPolicy(value); setRules(defaultDisciplineRules(value)); }}>
+      <option value="Private review">Private review</option><option value="Standard">Standard</option><option value="Strict">Strict</option>
+    </select></label></div>
+    <div className="discipline-rules">{DISCIPLINE_INCIDENTS.map(incident => <label key={incident}><span>{incident}</span><select value={rules[incident]} onChange={e => setRules(current => ({ ...current, [incident]: e.target.value as DisciplineRules[typeof incident] }))}>{DISCIPLINE_ACTIONS.map(action => <option key={action}>{action}</option>)}</select></label>)}</div>
+    <button type="button" className="button button-primary" onClick={() => setCareer(setDisciplineRules(setClubDiscipline(career, policy), rules))}>Save policy</button>
     {state.discipline && <p role="status">Current policy · {state.discipline}</p>}
-    {state.sanctions.length > 0 && <ul>{state.sanctions.map(s => <li key={s.id}>{s.name} · {s.kind}{s.amount ? " · £" + s.amount.toLocaleString() : ""}</li>)}</ul>}
+    {state.sanctions.length > 0 && <ul>{state.sanctions.map(s => <li key={s.id}>{s.name} · {s.detail}</li>)}</ul>}
     {career.players.filter(p => p.clubId === career.clubId && p.suspensionBans?.some(b => b.reason === "straight-red" && b.remainingMatches > 0 && !b.appealed)).map(p =>
       <div className="onboarding-options" key={p.id}><span>{p.name} · suspension</span><button type="button" className="button button-secondary" onClick={() => setCareer(appealClubSuspension(career, p.id))}>Appeal ban</button></div>)}
   </section>;

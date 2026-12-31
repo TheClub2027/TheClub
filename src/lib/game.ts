@@ -1,5 +1,5 @@
 import { leagueAwardEvidence, awardClub } from "./league-award-evidence";
-import { newClubOnboarding, recordClubDismissal, type ClubOnboarding } from "./club-onboarding";
+import { newClubOnboarding, recordClubDismissal, applyClubDiscipline, trainingDisciplineIncident, type ClubOnboarding } from "./club-onboarding";
 import { formationSlotPosition, recordedMatchPositions } from "./match-position-record";
 import { worldCrownPerformance } from "./world-crown-scoring";
 import { compactWorldHonours } from "./world-crown";
@@ -11095,12 +11095,19 @@ export function processAgentProposals(career: Career, fromDate: string) {
   career.agentProposals = proposals.slice(0, 200);
 }
 
-export function resolveAgentProposal(career: Career, id: string, decision: "Discussed" | "Declined") {
+export function resolveAgentProposal(career: Career, id: string, decision: "Discussed" | "Declined", answers: string[] = []) {
   const proposal = career.agentProposals?.find(item => item.id === id && item.clubId === career.clubId && item.status === "Pending");
   const player = proposal && career.players.find(item => item.id === proposal.playerId && item.clubId === career.clubId);
   if (!proposal || !player) return career;
   const next = structuredClone(career);
   next.agentProposals!.find(item => item.id === id)!.status = decision;
+  next.agentProposals!.find(item => item.id === id)!.discussionAnswers = [...answers];
+  const updatedPlayer = next.players.find(item => item.id === player.id)!;
+  if (answers.length) {
+    const delta = decision === "Declined" ? -2 : answers.includes("Review in a few weeks") ? 0 : 1;
+    updatedPlayer.morale = Math.max(0, Math.min(100, updatedPlayer.morale + delta));
+    updatedPlayer.managerRapport = Math.max(0, Math.min(100, (updatedPlayer.managerRapport ?? 50) + delta));
+  }
   recordAgentInteraction(next, player, proposal.kind === "Contract review" ? "Contract" : "Transfer", decision === "Discussed" ? "Accepted" : "Rejected");
   return next;
 }
@@ -18680,6 +18687,16 @@ function processManagedTraining(next: Career, trainingDate: string, daily: boole
   next.analyticsTrainingHistory = [...(next.analyticsTrainingHistory ?? []), ...analyticsTraining].slice(-12000);
   if (rehearsal.activeSessions > 0) recordClubPairTraining(next, userClub.id, roster, trainingDate, Math.min(1, rehearsal.activeSessions / 9));
   evolveManagedDressingRoom(next, trainingDate);
+  if (daily && next.clubOnboarding?.clubId === next.clubId && next.clubOnboarding.discipline) {
+    const session = getTrainingSessionForDate(next, trainingDate, fixtureDates ?? []);
+    if (![session.focus, session.afternoon].every(focus => focus === "Recovery")) {
+      for (const player of roster) {
+        if (player.retired || player.squadLevel !== "First team" || !canParticipateInTraining(player, trainingDate)) continue;
+        const incident = trainingDisciplineIncident(player, trainingDate);
+        if (incident) Object.assign(next, applyClubDiscipline(next, { id: `training-${trainingDate}-${player.id}`, playerId: player.id, incident }));
+      }
+    }
+  }
 }
 
 function trainingWeekKey(date: string) {
@@ -19089,6 +19106,14 @@ export function playMatchday(career: Career, seed?: number, managementPlan?: Mat
         && (event.dismissalType === "second-yellow" || (!event.dismissalType && /second yellow/i.test(event.description)));
       let accumulationBanMatches = 0;
       if (event.type === "yellow-card" || secondYellow) {
+        if (event.type === "yellow-card" && player.clubId === next.clubId && next.clubOnboarding?.discipline) {
+          next = applyClubDiscipline(next, { id: event.id, playerId: player.id, incident: "Yellow card" });
+          const index = next.players.findIndex(p => p.id === player.id);
+          if (index >= 0 && next.players[index] !== player) {
+            Object.assign(player, next.players[index]);
+            next.players[index] = player;
+          }
+        }
         const previous = player.yellowCardsThisSeason ?? 0;
         const current = previous + 1;
         player.yellowCardsThisSeason = current;

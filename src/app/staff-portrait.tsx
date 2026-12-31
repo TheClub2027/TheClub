@@ -8,6 +8,6 @@ export default function StaffPortraitArt({ id, name, age, size, className = "" }
   const portrait = staffPortraitLocation(id, age);
   return <span className={`player-portrait portrait-${size} staff-portrait-art ${className}`}
     role="img" aria-label={name + " staff portrait"} title={name} data-face-key={id}
-    style={{ backgroundImage: `url("${portrait.src}")`, backgroundSize: "800% 800%",
-      backgroundPosition: portrait.position }} />;
+    style={{ "--staff-face-image": `url("${portrait.src}")`, "--staff-face-position": portrait.position, backgroundImage: `url("${portrait.src}")`, backgroundSize: "800% 800%",
+      backgroundPosition: portrait.position } as React.CSSProperties} />;
 }

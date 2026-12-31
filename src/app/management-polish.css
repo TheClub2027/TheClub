@@ -1,0 +1,70 @@
+/* Compact workspaces and focused dialogs */
+html body .app-shell .content-area .staff-roster-roles { display: block !important; }
+html body .app-shell .content-area .staff-roster-role {
+  display: grid !important; grid-template-columns: minmax(130px, 22%) minmax(0, 1fr) !important;
+  gap: 5px 12px !important; align-items: center !important; padding: 7px 9px !important;
+  border-bottom: 1px solid #30483f; border-radius: 0 !important;
+}
+.staff-roster-role-title { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+.staff-roster-role-content { min-width: 0; }
+html body .app-shell .content-area .staff-roster-person {
+  display: grid !important; grid-template-columns: 30px minmax(70px, 1fr) 40px minmax(105px, 145px) !important;
+  align-items: center !important; gap: 6px !important; border: 0 !important; padding: 2px 0 !important; font-size: 12px !important;
+}
+.staff-roster-person .staff-portrait-art, .staff-roster-person img { width: 28px !important; height: 32px !important; }
+.staff-profile-link { text-align: left; overflow-wrap: anywhere; }
+.staff-roster-person .staff-profile-link { width: auto !important; min-width: 0 !important; padding: 3px 5px !important; background: transparent !important; border: 0 !important; }
+.staff-roster-person .staff-duty-button { grid-column: auto !important; justify-self: end !important; }
+.staff-roster-person .staff-portrait-art { background-color: #294338 !important; background-repeat: no-repeat !important; }
+.staff-portrait-art.staff-portrait-art { background-image: var(--staff-face-image) !important; background-position: var(--staff-face-position) !important; background-size: 800% 800% !important; background-repeat: no-repeat !important; }
+.staff-duty-button { font-size: 11px !important; padding: 4px 6px !important; }
+.staff-roster-role > .staff-duty-actions, .staff-roster-role > .staff-vacancy { grid-column: 2; }
+.staff-duty-panel { margin: 5px 0; }
+.staff-profile-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 14px; background: #030b13bd; }
+.staff-profile-dialog { width: min(720px, 100%); max-height: 90dvh; overflow: auto; border: 1px solid #477363; border-radius: 14px; padding: 18px; background: linear-gradient(135deg,#16392e,#101f26); color: #e8f1ed; }
+.staff-profile-dialog header, .staff-database-profile-heading { display: flex; align-items: center; gap: 14px; }
+.staff-profile-dialog header > div, .staff-database-profile-heading > div { flex: 1; min-width: 0; }
+.staff-profile-dialog h2, .staff-database-profile-heading h3 { margin: 2px 0; font-size: 23px; }
+.staff-profile-dialog header > b, .staff-database-profile-heading > strong { font-size: 26px; color: #a5e85c; }
+.staff-profile-dialog header small, .staff-database-profile-heading small { display: block; font-size: 10px; letter-spacing: .06em; }
+.staff-profile-dialog header button, .staff-database-profile-heading button { align-self: flex-start; }
+.staff-attribute-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(140px,1fr)); gap: 6px; }
+.staff-attribute-grid > div { display: grid; grid-template-columns: 1fr auto; gap: 4px; padding: 7px; border: 1px solid #365248; border-radius: 6px; }
+.staff-attribute-grid i { grid-column: 1 / -1; height: 3px; background: #263f37; }
+.staff-attribute-grid i b { display: block; height: 100%; background: #93d65b; }
+.discipline-rules { display: grid; grid-template-columns: repeat(auto-fit,minmax(190px,1fr)); gap: 8px; margin: 10px 0; }
+.discipline-rules label { display: grid; gap: 4px; font-size: 12px; }
+.agent-discussion { display: grid; gap: 12px; padding: 16px; border: 1px solid #426b59; background: #142c25; border-radius: 12px; }
+.agent-discussion header { display: flex; justify-content: space-between; align-items: start; }
+.agent-discussion h3, .agent-discussion blockquote, .agent-answer p { margin: 3px 0; }
+.agent-discussion small { color: #a6d8bd; font-size: 10px; letter-spacing: .08em; }
+.agent-discussion blockquote { padding: 10px; border-left: 3px solid #96d974; }
+.agent-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.agent-options button, .agent-discussion button { border: 1px solid #527568; border-radius: 6px; padding: 6px 10px; background: #213d33; color: #e6f0e9; }
+html body .app-shell .content-area .squad-roster-table :is(th,td) { text-align: center !important; }
+html body .app-shell .content-area .squad-roster-table :is(th,td) > button { margin-inline: auto; }
+.squad-fitness-compact { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.squad-fitness-compact small { color: #a6c6b3; font-size: 9px; }
+html body .app-shell .content-area .kit-collection-board .kit-card { display: grid !important; grid-template-rows: minmax(0,1fr) auto !important; }
+html body .app-shell .content-area .kit-collection-board .kit-art-button { display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important; position: relative !important; }
+html body .app-shell .content-area .kit-collection-board .kit-edit-ribbon { position: static !important; transform: none !important; align-self: center !important; margin: 4px auto !important; }
+html body .app-shell .content-area .archive-workspace-tabs { display: flex !important; flex-wrap: wrap; gap: 5px; min-height: 36px; align-items: center; }
+.archive-section-context { display: flex; align-items: center; gap: 10px; padding: 8px 12px; margin: 5px 0; border: 1px solid #35564a; border-radius: 8px; background: #172c26; }
+.archive-section-context strong { color: #bce7c6; }
+html body .app-shell .content-area .archive-stat-grid .metric-card { text-align: center !important; align-items: center !important; }
+html body .app-shell .content-area .newsroom-page .news-story-list { display: grid !important; grid-template-columns: repeat(2,minmax(0,1fr)) !important; gap: 8px !important; align-items: start; }
+html body .app-shell .content-area .newsroom-page .news-story-list .news-story-row { border-radius: 9px !important; overflow: hidden; }
+html body .app-shell .content-area .newsroom-page .news-story-row:has(.news-story-action) { grid-column: 1 / -1; }
+@media (min-width: 901px) {
+  html body .app-shell .content-area .tactics-screen { gap: 7px !important; }
+  html body .app-shell .content-area .tactics-screen :is(.tactics-layout,.tactics-mobile-tabs,.tactic-controls,.pitch-panel) { min-height: 0 !important; }
+  html body .app-shell .content-area .tactics-screen .tactics-layout { gap: 8px !important; }
+  html body .app-shell .content-area .tactics-screen .tactics-pitch { max-height: min(49vh, 470px) !important; width: 100% !important; }
+  html body .app-shell .content-area .tactics-screen :is(.tactics-squad-rail,.tactic-controls) { padding: 8px !important; }
+}
+@media (max-width: 760px) {
+  html body .app-shell .content-area .newsroom-page .news-story-list { grid-template-columns: minmax(0,1fr) !important; }
+  html body .app-shell .content-area .staff-roster-role { grid-template-columns: minmax(0,1fr) !important; }
+  .staff-roster-role > .staff-duty-actions, .staff-roster-role > .staff-vacancy { grid-column: 1; }
+  html body .app-shell .content-area .staff-roster-person { grid-template-columns: 28px minmax(60px,1fr) 32px minmax(90px,115px) !important; }
+}
