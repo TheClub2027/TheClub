@@ -1,0 +1,42 @@
+/** Local guidance for the active game workspace. */
+const guidance: Record<string, string> = {
+  overview: "Use the snapshot for the next fixture and club priorities. Open an individual message or workspace to act on it.",
+  inbox: "Select a message to read its details and available actions. Use the filters to separate urgent decisions from routine updates.",
+  newsroom: "Select a story to read its source and reactions. Use Media Office for statements and interviews.",
+  archive: "Switch between the club story, records and season history. Select linked players to inspect their records.",
+  ownership: "Review club finances and projects before committing capital. Open a club to inspect its individual position.",
+  squad: "Switch between Matchday XI and Squad List. Use Filters & Sort to change the list and select a player for their profile.",
+  tactics: "Select a formation and assign starters and substitutes. Use Saved Plans to compare instructions before loading a plan.",
+  training: "Choose the weekly workload and review individual development plans. Monitor condition and recovery alongside progress.",
+  medical: "Review player availability and rehabilitation plans. Return estimates can change as recovery progresses.",
+  analytics: "Choose a report and inspect its sample and evidence. Match event coverage affects which conclusions are available.",
+  "season-desk": "Review upcoming fixtures, registration and squad priorities before setting a season plan.",
+  fixtures: "Review the competition and dates of upcoming games. Use the calendar to inspect nearby events.",
+  international: "Review call-ups and competition schedules when assessing club player availability.",
+  calendar: "Select a date to review events. Before taking leave, check delegation and decisions that can pause advancement.",
+  table: "Check the competition table and recent form. Results update after fixtures are played.",
+  transfers: "Open player search filters to narrow the directory. Select a player to inspect scouting, enquiry and contract options.",
+  scouting: "Assign scouts to areas or players and review report freshness. Awareness changes as reports age.",
+  "staff-database": "Filter by role and employment. Review a candidate’s attributes and wage before approaching.",
+  people: "Review responsibilities and assign eligible staff. Check workload and vacancies before recruiting.",
+  staff: "Review staff contracts and allocated positions. Use recruitment or board requests to fill vacancies.",
+  board: "Select a request type to review the board’s criteria. Track outstanding requests and review dates.",
+  stadium: "Select a stand or owned land parcel to plan work. Review costs and approval requirements before submitting.",
+  succession: "Choose a position to compare current options with possible successors. Save targets for later review.",
+  finance: "Review cash flow, commitments and forecast assumptions. Change the scenario to compare projected balances.",
+  commercial: "Review commercial agreements and available proposals. Generate new offers only when you intend to negotiate.",
+  clubhouse: "Choose a kit to edit its colours and pattern. Review contrast warnings before saving the design.",
+  academy: "Review pathway progress, playing time and squad depth before promoting a prospect.",
+  world: "Filter the club directory and select a club. Use the comparison control to review its details alongside your club.",
+  jobs: "Review vacancies and their requirements before applying. Track applications and deadlines in the job workspace.",
+  "manager-career": "Review appointments and career records. Historical coverage varies by appointment.",
+  intelligence: "Review recommendations and their source evidence. Follow up decisions after the suggested review date.",
+  "management-desk": "Review outstanding meeting actions and record decisions against the relevant agenda.",
+  "manager-studio": "Use the workspace widgets to focus on priorities. Open their linked pages to take action.",
+  editor: "Edit a draft, review the change preview and resolve validation errors before applying. The audit records applied changes.",
+  settings: "Adjust text density, contrast and motion preferences, then preview the result. Settings are saved on this device.",
+  help: "Choose a help topic or ask the assistant. Redacted diagnostics can be exported for support."
+};
+export function getWorkspaceHelp(workspace: string) {
+  return guidance[workspace] ?? "Use the workspace controls to inspect details and review available actions.";
+}

@@ -3,9 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeftRight, ClipboardList, Plus, X } from "lucide-react";
 import {
+  balanceManagedEnglishTeamSheet,
+  getEnglishMatchTeamSheet,
   getClub,
   getMatchdaySubstitutionOptions,
   getNextFixture,
+  prepareAutomaticMatchdaySquad,
   validateMatchdayManagementPlan,
 } from "@/lib/game";
 import type { Career, MatchdayManagementPlan, MatchdaySubstitution } from "@/lib/game";
@@ -15,15 +18,17 @@ type Props = {
   career: Career;
   onClose: () => void;
   onConfirm: (plan: MatchdayManagementPlan) => void;
+  setCareer: (career: Career) => void;
 };
 
-export default function MatchdayManagementModal({ career, onClose, onConfirm }: Props) {
+export default function MatchdayManagementModal({ career, onClose, onConfirm, setCareer }: Props) {
   const [substitutions, setSubstitutions] = useState<MatchdaySubstitution[]>([]);
   const [teamTalk, setTeamTalk] = useState<NonNullable<Career["teamTalk"]>>(career.teamTalk ?? "Encouraging");
   const [talkDelivered, setTalkDelivered] = useState(false);
   const [message, setMessage] = useState("");
   const fixture = getNextFixture(career);
   const options = useMemo(() => getMatchdaySubstitutionOptions(career), [career]);
+  const sheet = useMemo(() => getEnglishMatchTeamSheet(career), [career]);
   const opponent = fixture ? getClub(career, fixture.homeClubId === career.clubId ? fixture.awayClubId : fixture.homeClubId) : null;
   const plan: MatchdayManagementPlan = { substitutions, secondHalfDirective: "Balanced", teamTalk };
   const availableOutgoing = options.starting.filter((player) => !substitutions.some((entry) => entry.playerOffId === player.id));
@@ -63,6 +68,15 @@ export default function MatchdayManagementModal({ career, onClose, onConfirm }: 
     onConfirm(plan);
   };
 
+  const prepareSquad = () => {
+    const next = prepareAutomaticMatchdaySquad(career);
+    const nextSheet = getEnglishMatchTeamSheet(next);
+    setCareer(next);
+    setMessage(nextSheet?.errors.length
+      ? "The available squad still cannot meet the team-sheet rules. Review registration and homegrown options in Squad Planning."
+      : "Available players have been selected. Review the team sheet before kick-off.");
+  };
+
   return <div className="contract-modal-backdrop matchday-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <section className="contract-modal matchday-modal" role="dialog" aria-modal="true" aria-labelledby="matchday-title">
       <div className="contract-modal-heading">
@@ -96,7 +110,24 @@ export default function MatchdayManagementModal({ career, onClose, onConfirm }: 
         {message && <p className="form-message matchday-error" role="alert">{message}</p>}
       </div>
 
-      <div className="contract-modal-actions"><button className="button button-secondary" type="button" onClick={onClose}>Cancel</button><button className="button button-primary" type="button" onClick={() => { if (!talkDelivered) { setTalkDelivered(true); return; } submit(); }}>{talkDelivered ? "Confirm plan & kick off" : "Deliver pre-match talk"}</button></div>
+      {sheet && <div className="matchday-form-section">
+        <div className="matchday-section-heading"><div><p className="eyebrow">LEAGUE REGISTRATION</p><strong>Match Team Sheet</strong></div><span>{sheet.homegrownCount} / 7 Homegrown</span></div>
+        <p className="matchday-help">Bench: {sheet.bench.length} / {sheet.benchLimit} · {sheet.exempt ? "Developed-player exemption applies" : sheet.hasDeveloped ? "Club-developed player nominated" : "Reduced bench without a club-developed player"}</p>
+        {sheet.errors.map(error => <p className="matchday-error" role="alert" key={error}>{error}</p>)}
+        {sheet.errors.length > 0 && <button type="button" className="button button-secondary" onClick={() => {
+          const next = balanceManagedEnglishTeamSheet(career);
+          if (next !== career) { setCareer(next); setMessage("Team sheet adjusted. Review the selection before kick-off."); }
+        }}>Balance Team Sheet</button>}
+      </div>}
+
+      {(options.starting.length < 11 || Boolean(sheet?.errors.length)) && <div className="matchday-form-section">
+        <div className="matchday-section-heading"><div><p className="eyebrow">SQUAD AVAILABILITY</p><strong>Prepare an eligible eleven</strong></div><span>{options.starting.length} / 11 Available</span></div>
+        <p className="matchday-help">Ask your assistant to fill unavailable positions and call up reserves where needed. Review any changes before kick-off.</p>
+        <button type="button" className="button button-secondary" onClick={prepareSquad}>Prepare Team Sheet</button>
+        {message && <p className="matchday-help" role="status">{message}</p>}
+      </div>}
+
+      <div className="contract-modal-actions"><button className="button button-secondary" type="button" onClick={onClose}>Cancel</button><button className="button button-primary" type="button" disabled={Boolean(sheet?.errors.length) || options.starting.length < 11} onClick={() => { if (!talkDelivered) { setTalkDelivered(true); return; } submit(); }}>{talkDelivered ? "Confirm plan & kick off" : "Deliver pre-match talk"}</button></div>
     </section>
   </div>;
 }

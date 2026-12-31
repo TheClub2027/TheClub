@@ -16,6 +16,8 @@ coverage/
 completion-*.log
 reports/final-review-soak-checkpoint.json*
 reports/release-candidate-soak.json*
+reports/current-release-soak.json*
+reports/nonpayment-current-soak*
 # Local browser profiles and temporary release indexes may contain private data.
 .chrome-*/
 .edge-*/
@@ -25,3 +27,5 @@ reports/release-candidate-soak.json*
 .nxt/
 .nxtfc/
 .nfx-*/
+
+.supabase-cli-tmp/

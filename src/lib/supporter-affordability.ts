@@ -10,5 +10,9 @@ export function localTicketAffordability(country: string) {
 export function affordableTicketDemand(price: number, reference: number, purchasingPower: number, sensitivity: number) {
   const effectiveReference = Math.max(1, reference * Math.max(0.35, Math.min(1, purchasingPower)));
   const ratio = Math.max(0, price) / effectiveReference;
-  return Math.max(0.45, Math.min(1.18, 1 - (ratio - 1) * Math.max(0, Math.min(100, sensitivity)) / 100 * 0.85));
+  const responsiveness = Math.max(0, Math.min(100, sensitivity)) / 100;
+  // Large price rises can price out most casual buyers, even at a full ground.
+  return ratio > 1
+    ? Math.max(0.05, Math.exp(-(ratio - 1) * responsiveness * 1.35))
+    : Math.min(1.18, 1 + (1 - ratio) * responsiveness * 0.85);
 }

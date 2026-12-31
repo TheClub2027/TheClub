@@ -1,0 +1,99 @@
+/* Club workspace: a persistent vertical index and editorial desk. */
+html body .app-shell.club-shell > .main-shell {
+  display: grid !important;
+  grid-template-columns: 208px minmax(0,1fr);
+  grid-template-rows: auto minmax(0,1fr) auto;
+  background: #0a141d;
+}
+.club-shell .main-shell > .club-navigation {
+  grid-column: 1; grid-row: 1 / -1; min-height: 0; overflow: auto;
+  background: linear-gradient(180deg,#101f2a,#0b1721 75%);
+  border: 0; border-right: 1px solid #365261; padding: 14px 10px;
+}
+.club-shell .main-shell > :not(.club-navigation) { grid-column: 2; min-width: 0; }
+.club-shell .main-shell > .topbar { grid-row: 1; }
+.club-shell .main-shell > .content-area { grid-row: 2; min-height: 0; overflow: auto !important; }
+.club-shell .main-shell > .app-footer { grid-row: 3; }
+.club-rail-brand { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.club-shell .club-rail-brand .club-navigation-brand {
+  padding: 0; border: 0; gap: 9px; background: transparent; text-align: left;
+}
+.club-rail-toggle { display: none; }
+.club-shell .club-rail-search {
+  display: flex; align-items: center; gap: 7px; width: 100%; padding: 8px 7px;
+  border: 1px solid #36505f; border-radius: 5px; background: #142733; color: #b9cbd5;
+  font-size: 12px; text-align: left;
+}
+.club-rail-search kbd { margin-left: auto; font-size: 9px; color: #92a9b7; }
+.club-rail-sections { margin-top: 14px; }
+.club-rail-section { border-top: 1px solid #293f4c; padding: 4px 0; }
+.club-shell .club-rail-heading {
+  display: flex; align-items: center; justify-content: space-between; width: 100%;
+  padding: 8px 6px; border: 0; background: transparent; color: #a7bac7;
+  font: 700 10px/1.2 ui-monospace,monospace; letter-spacing: .12em; text-transform: uppercase;
+}
+.club-rail-heading[aria-expanded="true"] svg { transform: rotate(180deg); }
+.club-rail-links, .club-rail-search-results { display: grid; gap: 2px; }
+.club-shell .club-rail-links button, .club-shell .club-rail-search-results button {
+  display: flex; align-items: center; gap: 9px; min-height: 32px; width: 100%;
+  padding: 6px 8px; text-align: left; border: 1px solid transparent; border-radius: 5px;
+  background: transparent; color: #c2d0d8; font-size: 13px; font-weight: 600;
+}
+.club-shell .club-rail-links button svg { flex: 0 0 auto; color: #8ca6b4; }
+.club-shell .club-rail-links button:hover, .club-shell .club-rail-search-results button:hover { background: #1c3542; }
+.club-shell .club-rail-links button[aria-current="page"] {
+  background: linear-gradient(90deg,#214447,#17303a); color: #b0ffed;
+  border-left: 3px solid #67e6d1; border-radius: 3px;
+}
+.club-shell .club-rail-links button[aria-current="page"] svg { color: #67e6d1; }
+.club-rail-search-results { margin-top: 8px; }
+.club-rail-search-results input { width: 100%; padding: 7px; color: #edf6fa; background: #0a1923; border: 1px solid #36505f; border-radius: 4px; }
+.club-rail-search-results p { font-size: 12px; color: #a7bac7; }
+.club-shell .hq-feature {
+  position: relative; display: flex; align-items: center; isolation: isolate;
+  min-height: clamp(205px,28vh,330px); border: 1px solid #385761; border-radius: 3px;
+  background: linear-gradient(120deg,#122b35,#10212c 65%); overflow: hidden;
+}
+.club-shell .hq-feature::after { display: none; }
+.hq-arena-window {
+  position: absolute; inset: 0 0 0 43%; z-index: -1;
+  background: linear-gradient(90deg,#102630 0%,#10263022 24%,#10263000 75%),
+    url("/scenes/club-night-arena-v2.webp") center 47% / cover;
+}
+.club-shell .hq-feature .hq-feature-copy { padding: clamp(14px,2vw,28px); width: 58%; gap: 8px; }
+html body .app-shell.club-shell .content-area .hq-feature .hq-feature-copy h2 {
+  font-size: clamp(24px,2.5vw,40px) !important; letter-spacing: -.035em !important;
+}
+.club-shell .hq-club-label { color: #a9e7d9; }
+.club-shell .hq-signal { border-color: #448078; }
+.club-shell .overview-workspace > .section-heading { border-bottom: 1px solid #304752; }
+.club-shell .overview-workspace .overview-daily-desk {
+  border-left: 0; padding-left: 0;
+}
+.club-shell .overview-workspace .overview-pressure-card { border-top: 2px solid #57b9a7; }
+.club-shell .overview-workspace .overview-inbox-card { border-top: 2px solid #537e91; }
+.club-shell .overview-daily-desk { border-left: 2px solid #55cdbd; padding-left: 7px; }
+@media (max-width: 900px) {
+  html body .app-shell.club-shell > .main-shell { grid-template-columns: 174px minmax(0,1fr); }
+  .club-shell .main-shell > .club-navigation { padding: 10px 7px; }
+  .club-shell .club-rail-brand .club-wordmark strong { font-size: 15px; }
+}
+@media (max-width: 650px) {
+  html body .app-shell.club-shell > .main-shell { display: flex !important; flex-direction: column !important; }
+  .club-shell .main-shell > .club-navigation {
+    position: relative; flex: 0 0 auto; padding: 5px 9px; overflow: visible;
+    border-right: 0; border-bottom: 1px solid #365261;
+  }
+  .club-rail-brand { margin: 0; }
+  .club-rail-toggle { display: flex; align-items: center; justify-content: center; padding: 7px; border: 1px solid #36505f; border-radius: 4px; background: #142733; }
+  .club-rail-content { display: none; }
+  .club-navigation.mobile-open .club-rail-content {
+    display: block; position: absolute; top: 48px; left: 0; width: min(290px,90vw);
+    max-height: 72dvh; overflow: auto; padding: 10px; background: #101f2a;
+    border: 1px solid #365261; box-shadow: 0 10px 28px #0009;
+  }
+  .club-shell .main-shell > .content-area { flex: 1 1 0; }
+  .club-shell .hq-feature .hq-feature-copy { width: 100%; padding: 12px; }
+  .hq-arena-window { inset: 0; opacity: .27; }
+  html body .app-shell.club-shell .content-area .hq-feature .hq-feature-copy h2 { font-size: 22px !important; }
+}

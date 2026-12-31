@@ -49,3 +49,30 @@ export function suggestAgentProposal(input: {
   return { id: `agent-${input.clubId}-${input.playerId}-${input.date.slice(0, 7)}`, agentId: agent.id,
     playerId: input.playerId, clubId: input.clubId, date: input.date, kind, status: "Pending" };
 }
+
+export type AgentClient = { id: string; name: string; age: number; overall: number; clubId: string | null; retired?: boolean; nationality?: string; country?: string };
+const portfolioCache = new WeakMap<AgentClient[], { length: number; index: Map<string, AgentClient[]> }>();
+/** Show only clients already present in the career world. */
+export function getAgencyPortfolio(players: AgentClient[], agentId: string) {
+  const cached = portfolioCache.get(players);
+  let index = cached?.length === players.length ? cached.index : undefined;
+  if (!index) {
+    index = new Map<string, AgentClient[]>();
+    for (const player of players) {
+      if (player.retired || player.age < 16) continue;
+      const id = getPlayerAgent(player.id, player.nationality ?? player.country ?? "International").id;
+      const group = index.get(id) ?? [];
+      group.push(player);
+      index.set(id, group);
+    }
+    portfolioCache.set(players, { length: players.length, index });
+  }
+  const clients = (index.get(agentId) ?? []).filter(p => !p.retired && p.age >= 16);
+  return {
+    clientCount: clients.length,
+    contracted: clients.filter(p => p.clubId !== null).length,
+    freeAgents: clients.filter(p => p.clubId === null).length,
+    clients: clients.sort((a,b) => b.overall-a.overall || a.name.localeCompare(b.name))
+      .map(p => ({ id: p.id, name: p.name, age: p.age, clubId: p.clubId })),
+  };
+}

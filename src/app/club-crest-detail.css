@@ -1,0 +1,8 @@
+.hub-opponent-identity { display:flex; align-items:center; gap:12px; min-width:0; }
+.hub-opponent-identity .club-crest { width:58px !important; height:62px !important; }
+.hub-opponent-identity h2 { min-width:0; }
+@media(max-width:600px) {
+  .hub-opponent-identity { gap:8px; }
+  .hub-opponent-identity .club-crest { width:44px !important; height:47px !important; }
+}
+.stadium-crest-texture-source { position:absolute; width:0; height:0; overflow:hidden; pointer-events:none; }

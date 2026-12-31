@@ -1,4 +1,5 @@
 "use client";
+import { developmentOpinion } from "@/lib/development-opinion";
 
 import { getYouthGuardianConsent, getYouthRegistrationEligibility, getYouthScoutingHistory, requestYouthGuardianConsent } from "@/lib/game";
 import type { Career } from "@/lib/game";
@@ -20,6 +21,6 @@ export function YouthScoutingTimeline({ career, playerId }: { career: Career; pl
   return <section className="profile-data-panel youth-scouting-timeline">
     <div className="profile-section-heading"><div><p className="eyebrow">RECRUITMENT FILE</p><h3>Youth scouting history</h3></div><span>{history.length} REPORTS</span></div>
     <p>These are dated scout estimates. Reassess shortlisted prospects to follow their development.</p>
-    {history.map(item => <div className="profile-history-row" key={item.reportId ?? item.date}><i /><div><strong>{item.date}</strong><small>Season {item.season} · confidence {item.confidence}%</small></div><span>Est. ability {item.estimatedAbility}<br />Est. potential {item.estimatedPotential}</span></div>)}
+    {history.map(item => <div className="profile-history-row" key={item.reportId ?? item.date}><i /><div><strong>{item.date}</strong><small>Season {item.season} · confidence {item.confidence}%</small></div><span>Est. ability {item.estimatedAbility}<br />{developmentOpinion(item.estimatedPotential, item.confidence)}</span></div>)}
   </section>;
 }

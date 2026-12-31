@@ -1,0 +1,16 @@
+.legal-page { max-width: 850px; margin: 0 auto; padding: clamp(20px, 5vw, 64px); color: #e5edf4; line-height: 1.65; }
+.legal-page a, .legal-footer a, .welcome-card a { color: #a9dcff; text-decoration: underline; text-underline-offset: 3px; }
+.legal-page nav, .legal-footer { display: flex; gap: 16px; flex-wrap: wrap; }
+.legal-page nav { padding: 20px 0; border-bottom: 1px solid #334758; }
+.legal-page nav [aria-current] { color: #ffe08b; }
+.legal-page h1 { font-size: clamp(30px, 5vw, 46px); line-height: 1.15; }
+.legal-page h2 { margin-top: 26px; font-size: 21px; }
+.legal-page p { color: #c8d5df; }
+.legal-footer { padding: 14px 24px; background: #101c27; font-size: 13px; justify-content: center; }
+.legal-request-form, .legal-consent { display: grid; gap: 12px; }
+.legal-request-form label { display: grid; gap: 5px; }
+.legal-request-form select, .legal-request-form textarea { background: #142330; color: #edf3f8; border: 1px solid #52697c; border-radius: 6px; padding: 10px; }
+.legal-request-form textarea { min-height: 110px; }
+.legal-consent { grid-template-columns: auto 1fr; align-items: start; line-height: 1.45; margin: 12px 0; }
+.legal-consent input { margin-top: 4px; }
+.legal-page :focus-visible, .legal-footer :focus-visible, .legal-consent :focus-visible { outline: 2px solid #ffe08b; outline-offset: 3px; }

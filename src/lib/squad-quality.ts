@@ -10,7 +10,7 @@ export type SquadQualityReport = {
   registeredPlayers: number;
 };
 
-const POSITION_WEIGHTS: Record<Position, ReadonlyArray<readonly [PlayerAttributeKey, number]>> = {
+export const POSITION_WEIGHTS: Record<Position, ReadonlyArray<readonly [PlayerAttributeKey, number]>> = {
   GK: [["handling", .16], ["reactions", .15], ["positioning", .13], ["kicking", .10], ["jumping", .08], ["commandOfArea", .10], ["shotStopping", .14], ["reflexes", .10], ["communication", .04]],
   DEF: [["defending", 0.24], ["tackling", 0.2], ["positioning", 0.18], ["physical", 0.14], ["strength", 0.13], ["pace", 0.11]],
   MID: [["passing", 0.2], ["vision", 0.18], ["dribbling", 0.15], ["stamina", 0.15], ["reactions", 0.12], ["shooting", 0.1], ["defending", 0.1]],

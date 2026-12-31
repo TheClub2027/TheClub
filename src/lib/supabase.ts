@@ -3,6 +3,7 @@ import type { Career } from "./game";
 import { summarizeCareerSave, type CareerSaveSummary } from "./career-save-store";
 import { serializeCareerWrite } from "./career-save-queue";
 import { CloudCareerConflictError, writeWithCloudRevision } from "./cloud-revision";
+import { collectCloudSavePages, readCloudSaveSummary } from "./cloud-save-summary";
 export { CloudCareerConflictError } from "./cloud-revision";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -11,8 +12,10 @@ const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 export const isSupabaseConfigured = Boolean(url && publishableKey);
 export const supabase = isSupabaseConfigured ? createClient(url!, publishableKey!) : null;
 
-export type OnlineCareerSave = {
+export type OnlineCareerSummary = {
   summary: CareerSaveSummary;
+};
+export type OnlineCareerSave = OnlineCareerSummary & {
   career: Career;
 };
 
@@ -57,30 +60,35 @@ export async function saveOnlineCareer(userId: string, career: Career): Promise<
   if (!supabase) throw new Error("Online saves are not configured for this deployment.");
   return serializeCareerWrite(`${userId}:${career.id}`, async () => {
     const expected = expectedRevision(userId, career.id);
+    const summary = summarizeCareerSave(career);
     const readResult = async (query: PromiseLike<{ data: unknown; error: { code?: string } | null }>) => {
       const { data, error } = await query;
       if (error?.code === "23505") throw new CloudCareerConflictError();
       if (error) throw error;
-      return data as { career_id: string; career_payload: Career; updated_at: string } | null;
+      return data as { career_id: string; updated_at: string } | null;
     };
     const row = await writeWithCloudRevision(expected, {
-      insert: updated_at => readResult(supabase!.from("career_saves").insert({ career_payload: career, updated_at, user_id: userId, career_id: career.id }).select("career_id,career_payload,updated_at").maybeSingle()),
-      update: (revision, updated_at) => readResult(supabase!.from("career_saves").update({ career_payload: career, updated_at }).eq("user_id", userId).eq("career_id", career.id).eq("updated_at", revision).select("career_id,career_payload,updated_at").maybeSingle()),
+      insert: updated_at => readResult(supabase!.from("career_saves").insert({ career_payload: career, updated_at, user_id: userId, career_id: career.id }).select("career_id,updated_at").maybeSingle()),
+      update: (revision, updated_at) => readResult(supabase!.from("career_saves").update({ career_payload: career, updated_at }).eq("user_id", userId).eq("career_id", career.id).eq("updated_at", revision).select("career_id,updated_at").maybeSingle()),
     });
     rememberRevision(userId, row);
-    return fromRow(row);
+    return { career, summary: { ...summary, updatedAt: row.updated_at } };
   });
 }
 
-export async function listOnlineCareerSaves(userId: string): Promise<OnlineCareerSave[]> {
+export async function listOnlineCareerSaves(userId: string): Promise<OnlineCareerSummary[]> {
   if (!supabase) return [];
-  const { data, error } = await supabase
-    .from("career_saves")
-    .select("career_id,career_payload,updated_at")
-    .eq("user_id", userId)
-    .order("updated_at", { ascending: false });
-  if (error) throw error;
-  return (data ?? []).map((row) => fromRow(row as { career_id: string; career_payload: Career; updated_at: string }));
+  return collectCloudSavePages(async (start, end) => {
+    const { data, error } = await supabase!
+      .from("career_saves")
+      .select("career_id,save_summary,updated_at")
+      .eq("user_id", userId)
+      .order("updated_at", { ascending: false })
+      .order("career_id", { ascending: true })
+      .range(start, end);
+    if (error) throw error;
+    return (data ?? []).map(row => ({ summary: readCloudSaveSummary(row) }));
+  });
 }
 
 export async function loadOnlineCareer(userId: string, careerId: string): Promise<OnlineCareerSave | null> {

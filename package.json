@@ -13,6 +13,7 @@
     "calibrate:careers": "tsx scripts/manager-career-calibration.ts",
     "calibrate:passive-career": "tsx scripts/passive-career-calibration.ts",
     "typecheck": "tsc --noEmit",
+    "test:release-smoke": "node scripts/release-smoke.mjs",
     "test:dressing-room": "tsx --test src/lib/dressing-room-corners.test.ts",
     "test:interval": "tsx --test src/lib/interval-directives.test.ts src/lib/ai-half-time-phases.test.ts src/lib/live-result-accounting.test.ts src/lib/match-input-purity.test.ts",
     "test:conditional": "tsx --test src/lib/conditional-tactics.test.ts src/lib/opposition-instructions.test.ts",

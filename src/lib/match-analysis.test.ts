@@ -1,7 +1,42 @@
 import test from "node:test";
+import { getTransitionEvidence } from "./match-analysis";
 import assert from "node:assert/strict";
+
+test("transition evidence follows possession changes and attacking direction", () => {
+  const actions: MatchEvent[] = [
+    { id: "a", type: "carry", clubId: "away", minute: 10, description: "" },
+    { id: "b", type: "pass", clubId: "home", minute: 11, description: "", passOutcome: "completed", passStartX: 30, x: 50 },
+    { id: "c", type: "carry", clubId: "home", minute: 12, description: "" },
+    { id: "d", type: "shot", clubId: "away", minute: 59, description: "" },
+    { id: "e", type: "pass", clubId: "home", minute: 60, description: "", passOutcome: "completed", passStartX: 60, x: 40 },
+    { id: "f", type: "carry", clubId: "away", minute: 65, description: "" },
+  ];
+  assert.deepEqual(getTransitionEvidence(actions, "home", true), { regains: 2, retained: 1, forwardReleases: 2 });
+  assert.deepEqual(getTransitionEvidence(actions, "home", false), { regains: 2, retained: 1, forwardReleases: 0 });
+});
 import type { MatchEvent } from "./game";
-import { getAnalystSummary, getMatchTerritoryCells, getPlayerContributions, getShotBreakdown } from "./match-analysis";
+import { getAnalystEventEvidence } from "./match-analysis";
+
+test("evidence filters retain the defending club's pressure and observation window", () => {
+  const events: MatchEvent[] = [
+    { id: "pass", minute: 10, clubId: "home", type: "pass", description: "" },
+    { id: "press", minute: 60, clubId: "away", type: "pass", description: "", defensiveContest: { clubId: "home", playerId: "h1", kind: "press", won: true, x: 50, y: 50 } },
+    { id: "shot", minute: 70, clubId: "home", type: "shot", description: "" },
+  ];
+  assert.deepEqual(getAnalystEventEvidence(events, "home", "Pressure", 46, 90).map(e => e.id), ["press"]);
+  assert.deepEqual(getAnalystEventEvidence(events, "home", "Passing").map(e => e.id), ["pass"]);
+  assert.deepEqual(getAnalystEventEvidence(events, "home", "Chances").map(e => e.id), ["shot"]);
+  assert.deepEqual(getAnalystEventEvidence(events, "home", "All", 46, 90).map(e => e.id), ["press", "shot"]);
+});
+import { getAnalystSummary, getMatchTerritoryCells, getPlayerContributions, getShotBreakdown, getChanceQuality } from "./match-analysis";
+
+test("chance quality separates penalties and excludes unknown xG", () => {
+  const shot = (xg?: number, penalty = false): MatchEvent => ({ id: String(xg), minute: 10, type: "shot", clubId: "home", description: "", expectedGoals: xg, isPenalty: penalty });
+  const result = getChanceQuality([shot(.04), shot(.1), shot(.3), shot(.76, true), shot(), shot(NaN), { ...shot(.6), clubId: "away" }], "home");
+  assert.deepEqual(result.buckets.map(b => b.attempts), [1, 1, 1, 1]);
+  assert.equal(result.unclassified, 2);
+  assert.equal(result.buckets[3].xg, .76);
+});
 
 test("territory cells cover the full pitch and exclude other clubs and invalid events", () => {
   const event = (id: string, x: number, y: number, clubId = "home", type: MatchEvent["type"] = "pass"): MatchEvent =>

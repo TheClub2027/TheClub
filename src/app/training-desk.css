@@ -1,0 +1,82 @@
+.training-desk { display:grid; gap:10px; min-width:0; color:#e0ebe5; }
+.td-heading,.td-panel>header,.td-edit,.td-controls,.td-tabs { display:flex; align-items:center; gap:10px; }
+.td-heading,.td-panel>header { justify-content:space-between; }
+.td-heading h1,.td-panel h2,.td-detail h3 { margin:0; font-weight:650; letter-spacing:-.025em; }
+.td-heading h1 { font-size:25px; }
+.td-heading small,.td-panel header small,.td-edit small,.td-detail>small,.td-metrics small { color:#9bc8b6; font-size:10px; font-weight:650; letter-spacing:.1em; }
+.td-heading>span { color:#a6c3b6; font-size:12px; }
+.td-tabs { flex-wrap:wrap; border-bottom:1px solid #365247; }
+.training-desk button,.training-desk select,.staff-roster-desk button,.staff-roster-desk select { font:inherit; }
+.td-tabs button,.td-controls button,.td-detail button,.staff-duty-actions button,.staff-vacancy button,.staff-duty-button { display:inline-flex; align-items:center; gap:7px; cursor:pointer; }
+.td-tabs button { padding:9px 12px; color:#b3c9be; border:0; border-bottom:2px solid transparent; background:transparent; font-size:13px; }
+.td-tabs button.active { color:#c1f4d8; border-bottom-color:#82dfb1; }
+.td-panel,.staff-roster-group { background:linear-gradient(135deg,#142a24,#10211e); border:1px solid #365247; border-radius:9px; min-width:0; }
+.td-panel { padding:13px; display:grid; gap:12px; }
+.td-panel h2 { font-size:19px; }
+.td-panel p,.td-detail p { font-size:13px; line-height:1.45; color:#b4c8bc; margin:0; }
+.td-panel>header>b,.td-controls b { font-size:13px; color:#d7dfab; }
+.td-team-grid { display:grid; grid-template-columns:1.1fr 1fr; gap:10px; }
+.td-approaches,.td-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
+.td-approaches button,.td-approaches article,.td-day,.td-detail { text-align:left; color:#e0ebe5; background:#192e27; border:1px solid #385346; border-radius:7px; padding:9px; }
+.td-approaches button,.td-day { cursor:pointer; }
+.td-approaches button.selected,.td-day.selected { border-color:#81d9aa; background:#234333; }
+.td-approaches strong,.td-approaches small,.td-day>* { display:block; }
+.td-approaches small,.td-day small,.td-day em { color:#acc6b7; font-size:11px; margin-top:4px; }
+.td-metrics span { display:grid; gap:4px; padding:8px; border-left:2px solid #527c63; }
+.td-metrics b { font-size:21px; }
+.td-score { font-size:29px; font-weight:700; color:#b3efc9; display:flex; align-items:baseline; gap:9px; }
+.td-score small { font-size:10px; letter-spacing:.08em; color:#a1bdad; }
+.td-bar,.training-progress-track { height:6px; background:#30473d; border-radius:8px; overflow:hidden; }
+.td-bar i { display:block; height:100%; background:#7ad9a2; border-radius:8px; }
+.td-mini-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:3px 12px; }
+.td-mini-list div { display:flex; justify-content:space-between; font-size:11px; border-bottom:1px solid #2c4438; padding:4px 0; }
+.td-mini-list b { color:#a8e5bd; }
+.td-controls button,.td-detail button,.staff-duty-actions button,.staff-vacancy button,.staff-duty-button { border:1px solid #416150; border-radius:6px; background:#20372c; color:#d2e8da; padding:6px 9px; font-size:12px; }
+.td-week { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; }
+.td-day { min-height:122px; display:grid; gap:5px; align-content:start; }
+.td-day strong { font-size:15px; }
+.td-session { font-size:11px; padding:5px 4px; background:#243d31; border-radius:4px; overflow-wrap:anywhere; }
+.td-session i { font-style:normal; font-size:9px; color:#97bda6; margin-right:5px; }
+.td-day em { font-style:normal; }
+.td-edit { flex-wrap:wrap; background:#192e26; border-radius:6px; padding:9px; }
+.td-edit>div,.td-edit label { display:grid; gap:4px; }
+.td-edit>div { margin-right:auto; }
+.td-edit label { color:#b4c8bc; font-size:11px; }
+.training-desk select,.staff-roster-desk select { background:#14271f; color:#dcebe1; border:1px solid #466252; border-radius:5px; padding:5px 7px; max-width:100%; font-size:12px; }
+.training-desk select:disabled { opacity:.65; }
+.td-individual { display:grid; grid-template-columns:minmax(0,3fr) minmax(180px,1fr); gap:10px; align-items:start; }
+.td-table-wrap { overflow:auto; max-height:60vh; }
+.td-table-wrap table { border-collapse:collapse; width:100%; font-size:13px; }
+.td-table-wrap th { text-align:left; color:#a8c4b3; font-size:10px; letter-spacing:.07em; text-transform:uppercase; background:#193027; position:sticky; top:0; }
+.td-table-wrap td,.td-table-wrap th { padding:7px 8px; border-bottom:1px solid #30473b; white-space:nowrap; }
+.td-table-wrap tr.selected { background:#244031; }
+.td-table-wrap td button { cursor:pointer; color:#e0ebe5; background:none; border:0; text-align:left; padding:0; }
+.td-table-wrap td button small { display:block; color:#9db6a8; font-size:10px; }
+.training-delta { display:inline-block; padding:2px 6px; border-radius:4px; font-size:12px; font-weight:700; }
+.training-delta.positive { color:#a0efb6; background:#214b32; }
+.training-delta.negative { color:#ffb0a4; background:#4c2c29; }
+.training-delta.neutral { color:#b0c3b7; background:#26362e; }
+.td-detail { display:grid; gap:8px; }
+.td-detail h4 { margin:4px 0 0; font-size:13px; color:#b9dfc8; }
+.staff-roster-desk { display:grid; gap:7px; }
+.staff-roster-group-head { width:100%; display:flex; align-items:center; gap:10px; padding:9px 12px; background:transparent; color:#dcebe1; border:0; cursor:pointer; text-align:left; }
+.staff-roster-group-head>span { display:grid; gap:2px; flex:1; }
+.staff-roster-group-head small,.staff-roster-role-title small,.staff-vacancy { color:#a5bdaf; font-size:11px; }
+.staff-roster-group-head b,.staff-roster-person b { color:#b5e6c5; font-size:12px; }
+.staff-roster-group-head svg { color:#8fcca7; }
+.staff-roster-group-head .turned { transform:rotate(180deg); }
+.staff-roster-roles { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; padding:0 8px 8px; align-items:start; }
+.staff-roster-role { display:grid; gap:6px; padding:8px; border:1px solid #344e40; border-radius:6px; background:#172a22; min-width:0; }
+.staff-roster-role-title,.staff-roster-person,.staff-vacancy,.staff-duty-actions,.staff-duty-row { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.staff-roster-role-title { justify-content:space-between; }
+.staff-roster-person { border-top:1px solid #344b3e; padding-top:5px; font-size:12px; }
+.staff-roster-person>span { flex:1; }
+.staff-duty-button { font-size:10px; padding:4px; }
+.staff-duty-panel { display:grid; gap:6px; padding:8px; margin-top:5px; border:1px solid #50735c; border-radius:5px; background:#20372b; }
+.staff-duty-panel p { font-size:11px; color:#b3c8b9; margin:0; }
+.staff-duty-row { justify-content:space-between; }
+.staff-duty-row label { display:flex; align-items:center; gap:4px; font-size:12px; }
+.staff-duty-row small { display:block; font-size:10px; color:#a9c2b2; }
+.staff-duty-actions button { font-size:10px; padding:4px 6px; }
+@media(max-width:1000px){ .staff-roster-roles { grid-template-columns:repeat(2,minmax(0,1fr)); } .td-team-grid { grid-template-columns:1fr; } .td-week { overflow:auto; grid-template-columns:repeat(7,minmax(105px,1fr)); } }
+@media(max-width:650px){ .staff-roster-roles,.td-individual { grid-template-columns:1fr; } .td-approaches { grid-template-columns:1fr; } .td-panel>header { flex-wrap:wrap; } .td-mini-list { grid-template-columns:1fr; } }

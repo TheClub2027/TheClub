@@ -1,4 +1,6 @@
 import type { Club } from "@/lib/game";
+import { ClubCrestArt } from "./club-crest";
+import { getMainStadiumStand } from "@/lib/stadium-main-stand";
 import type { StandSide } from "@/lib/stadium-designs";
 import type { Draft } from "./stadium-architect";
 
@@ -148,6 +150,8 @@ export function StadiumSignageOverlay({ club, draft, primary, accent }: SignageP
     { x: 575, y: 355, angle: -28, title: "Matchday · hospitality" },
     { x: 425, y: 355, angle: 28, title: "The Club · built together" },
   ];
+  const mainStand = getMainStadiumStand(draft.standTiers, draft.tiers);
+  const crestPosition = { north: [510, 175, 0], east: [785, 340, 28], south: [516, 506, -28], west: [204, 340, -28] }[mainStand];
   return <g className="stadium-signage-overlay" aria-label="Pitch-side advertising and named stands">
     <path d="M500 242 663 315 500 404 337 315Z" fill="none" stroke="#17211d" strokeWidth="12" strokeLinejoin="round" />
     <path d="M500 242 663 315 500 404 337 315Z" fill="none" stroke={accent} strokeWidth="2.2" strokeLinejoin="round" />
@@ -164,6 +168,9 @@ export function StadiumSignageOverlay({ club, draft, primary, accent }: SignageP
         <text x={x} y={y + 4} textAnchor="middle" style={{ fontFamily: "Arial, sans-serif", fontSize: isEnd ? "8px" : "9px", fontWeight: 900, letterSpacing: ".03em", fill: "#fff6dd", stroke: "#102129", strokeWidth: ".7px" }}>{display.toUpperCase().slice(0, isEnd ? 22 : 29)}</text>
       </g>;
     })}
+    <g transform={`translate(${crestPosition[0]} ${crestPosition[1]}) rotate(${crestPosition[2]})`} aria-label={`${club.name} main stand badge`}>
+      <svg width="22" height="23.375" viewBox="0 0 128 136"><ClubCrestArt club={club} /></svg>
+    </g>
     <g transform="translate(25 551)">
       {["north", "east", "south", "west"].map((side, index) => {
         const name = getStadiumStandTitle(club, draft, side as StandSide);

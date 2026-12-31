@@ -27,6 +27,10 @@ export function assessJobFit(input: JobFitInput) {
   };
 }
 
+export function managerJobSecurity(pressure: number) {
+  return pressure >= 80 ? "Under Pressure" : pressure >= 60 ? "Vulnerable" : pressure >= 35 ? "Stable" : pressure >= 15 ? "Secure" : "Untouchable";
+}
+
 export function pressureExplanation(pressure: number, position: number | null, target: number, recent: string) {
   const level = pressure >= 80 ? "Critical" : pressure >= 60 ? "High" : pressure >= 35 ? "Moderate" : "Low";
   return { level, explanation: position === null

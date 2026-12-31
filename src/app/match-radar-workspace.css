@@ -1,0 +1,22 @@
+.match-radar { min-width: 0; padding: 10px; border: 1px solid #35564a; border-radius: 10px; background: #10291f; }
+.match-radar-heading, .match-radar-legend { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.match-radar-heading { margin-bottom: 6px; color: #b9e7ce; font-size: 11px; font-weight: 700; letter-spacing: .07em; }
+.match-radar-heading i, .match-radar-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; background: #6adba2; }
+.match-radar-heading small, .match-radar-legend { color: #a9c5b5; font-size: 11px; letter-spacing: 0; font-weight: 500; }
+.match-radar svg { display: block; width: 100%; max-height: 42dvh; margin: auto; }
+.match-radar-legend { margin-top: 5px; }
+.match-radar-legend span { min-width: 0; overflow-wrap: anywhere; }
+.live-match-dialog:has(.match-radar) .desk-layout { align-items: start !important; }
+.live-match-dialog:has(.match-radar) .desk-feed { max-height: 22dvh; overflow: auto; }
+.live-match-dialog:has(.match-radar) .desk-event { padding: 6px 3px; }
+.onboarding-desk { display: grid; gap: 10px; padding: 14px; border: 1px solid #365b4b; border-radius: 10px; background: #142c23; }
+.onboarding-desk h2, .onboarding-desk h3, .onboarding-desk p { margin: 0; }
+.onboarding-desk > small, .onboarding-scene small { color: #a9dfb5; font-size: 11px; letter-spacing: .09em; font-weight: 700; }
+.onboarding-options { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.onboarding-options input { width: 65px; }
+.onboarding-introduction { margin: 8px 0; }
+.onboarding-introduction > summary { cursor: pointer; color: #b2e8c8; font-weight: 600; padding: 8px 0; }
+.onboarding-scene { position: relative; overflow: hidden; border-radius: 8px; }
+.onboarding-scene img { display: block; width: 100%; max-height: 320px; object-fit: cover; }
+.onboarding-scene > div { position: absolute; inset: auto 0 0; padding: 22px 14px 10px; background: linear-gradient(transparent, #071710e8); color: white; }
+.incident-player-label { display: inline-flex; align-items: center; gap: 6px; color: #ffb7b3; font-size: 13px; }

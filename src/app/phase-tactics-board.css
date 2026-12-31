@@ -1,0 +1,30 @@
+.phase-workspace{display:flex;flex-direction:column;gap:8px;min-width:0;padding:10px;border:1px solid #315047;border-radius:10px;background:#102522;color:#e4f0ea}
+.phase-intro,.phase-board header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.phase-intro h2,.phase-editor h3{margin:0;font-size:17px;color:#edf6ef}
+.phase-kicker{font:600 10px/1.3 ui-monospace,monospace;letter-spacing:.12em;color:#83d6b3}
+.phase-intro p,.phase-hint,.phase-editor p,.phase-editor small{margin:0;color:#abc3b8;font-size:12px}
+.phase-boards{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
+.phase-boards-combined{grid-template-columns:repeat(3,minmax(0,1fr))}
+.phase-board{min-width:0;border:1px solid #34564b;border-radius:8px;background:#142e27;padding:8px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.phase-board header{width:100%;font-size:14px}.phase-board header span{font-size:11px;color:#9cbcad}
+.phase-pitch{display:block;width:100%;max-width:440px;height:min(58vh,590px);touch-action:none;overflow:visible}
+.phase-boards-combined .phase-pitch{height:min(52vh,510px);max-width:335px}
+.phase-token{cursor:grab;outline:none}.phase-token:focus rect,.phase-token:hover rect{stroke:#b4f6d6;stroke-width:3}
+.phase-editor{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:9px;background:#19392f;border:1px solid #4a735e;border-radius:8px}
+.phase-editor label,.phase-team-control{display:flex;flex-direction:column;gap:3px;font-size:11px;color:#bed2c7}
+.phase-editor select,.phase-editor button,.phase-team-control select{background:#102820;color:#e5f1ea;border:1px solid #466959;border-radius:5px;padding:5px 8px;font-size:12px;min-height:30px}
+.phase-editor button{cursor:pointer}.phase-editor p{flex:1;min-width:130px}.phase-team-controls{display:flex;gap:8px;flex-wrap:wrap}
+.phase-hint{font-size:11px}.phase-board header strong{font-weight:650}
+@media(max-width:850px){.phase-boards-combined{grid-template-columns:repeat(3,minmax(220px,1fr));overflow-x:auto}.phase-intro{align-items:flex-start;flex-direction:column}.phase-boards-combined .phase-pitch{height:340px}}
+
+.tactics-tab-on-ball > .tactics-layout,.tactics-tab-transition > .tactics-layout,.tactics-tab-off-ball > .tactics-layout,.tactics-tab-combined > .tactics-layout,.tactics-tab-on-ball > .tactics-mobile-tabs,.tactics-tab-transition > .tactics-mobile-tabs,.tactics-tab-off-ball > .tactics-mobile-tabs,.tactics-tab-combined > .tactics-mobile-tabs{display:none!important}
+
+.phase-instructions{display:flex;flex-wrap:wrap;gap:4px 10px;flex:1 1 350px;border:1px solid #466959;border-radius:6px;padding:6px 8px;margin:0;min-width:0}.phase-instructions legend{font-size:11px;color:#bed2c7}.phase-instructions label{display:flex;flex-direction:row;align-items:center;gap:4px;white-space:nowrap}.phase-instructions input{accent-color:#75d8ae;margin:0}
+
+.phase-boards-single{grid-template-columns:minmax(0,1.3fr) minmax(220px,.7fr)}
+.phase-player-list{display:flex;flex-direction:column;gap:3px;min-width:0;border:1px solid #34564b;border-radius:8px;padding:8px;background:#142e27}
+.phase-player-list header,.phase-player-list button{display:flex;align-items:center;gap:8px}.phase-player-list header{justify-content:space-between;padding:4px 2px 7px}.phase-player-list header span,.phase-player-list small{font-size:11px;color:#a9c4b7}
+.phase-player-list button{border:1px solid #34564b;border-radius:5px;background:#17352b;color:#e4f0ea;padding:5px 7px;text-align:left;cursor:pointer;min-height:28px}.phase-player-list button[aria-pressed=true]{border-color:#83f2d0;background:#23574a}.phase-player-list button span{min-width:32px;color:#9ef3cf;font:700 11px ui-monospace,monospace}.phase-player-list button strong{flex:1;font-size:12px}.phase-player-list button small{font-size:11px}
+@media(max-width:600px){.phase-boards-single{grid-template-columns:1fr}.phase-boards-combined{grid-template-columns:repeat(3,minmax(200px,1fr))}.phase-pitch{height:min(54vh,420px)}}
+
+.phase-visual-tools{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#b9d6c4;font:600 11px system-ui,sans-serif}.phase-visual-tools span{display:flex;align-items:center;gap:6px}.phase-live-dot{width:7px;height:7px;background:#9ce9b7;border-radius:50%;box-shadow:0 0 8px #5dc98d}.phase-visual-tools button{background:#19382c;border:1px solid #426951;border-radius:6px;color:#bce7ca;padding:5px 8px;font-size:11px;cursor:pointer}.phase-visual-tools button[aria-pressed=false]{color:#a6b9ab}

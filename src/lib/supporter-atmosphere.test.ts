@@ -12,6 +12,15 @@ test("crowd, rivalry, form and stadium features affect atmosphere and home advan
   assert.ok(calculateSupporterAtmosphere({ ...base, awayShare: 0.3 }).rating < quiet.rating);
 });
 
+test("partial roof coverage contributes proportionally to crowd acoustics", () => {
+  const uncovered = calculateSupporterAtmosphere({ ...base, coveredShare: 0 });
+  const partial = calculateSupporterAtmosphere({ ...base, coveredShare: .5 });
+  const covered = calculateSupporterAtmosphere({ ...base, coveredShare: 1 });
+  assert.equal(partial.factors.acoustics, 1.5);
+  assert.ok(uncovered.factors.acoustics < partial.factors.acoustics);
+  assert.ok(partial.factors.acoustics < covered.factors.acoustics);
+});
+
 test("extreme inputs cannot create an excessive home advantage", () => {
   for (const input of [base, { ...base, occupancy: 100, loyalty: 1000, confidence: 1000, rivalry: true, standing: true, covered: true, stakes: 100, recentForm: 100 },
     { ...base, occupancy: -100, loyalty: -100, confidence: -100, awayShare: 100, recentForm: -100 }]) {

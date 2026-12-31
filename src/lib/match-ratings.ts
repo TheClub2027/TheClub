@@ -15,6 +15,17 @@ export function getMatchRatingChanges(events: readonly MatchEvent[]) {
     if (event.type === "yellow-card") add(event.playerId, -.3);
     if (event.type === "foul") add(event.playerId, -.035);
     if (event.type === "offside") add(event.playerId, -.04);
+    if (event.type === "red-card") add(event.playerId, -.7);
+    // The contest belongs to the defender even when attached to an
+    // opponent's pass or carry. Count it once on the originating action.
+    if (event.defensiveContest) {
+      const contest = event.defensiveContest;
+      add(contest.playerId, contest.won
+        ? contest.kind === "interception" ? .055 : contest.kind === "tackle" ? .065 : .025
+        : contest.kind === "tackle" ? -.02 : .005);
+    }
+    if (event.specialist?.block) add(event.specialist.block.playerId, .05);
+    if (event.specialist?.claim) add(event.playerId, .035);
   }
   return changes;
 }

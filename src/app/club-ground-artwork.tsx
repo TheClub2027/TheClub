@@ -1,5 +1,9 @@
 "use client";
 import StadiumDistrictArt from "./stadium-district-art";
+import { ClubCrestArt } from "./club-crest";
+import { getMainStadiumStand } from "@/lib/stadium-main-stand";
+import { getStadiumSignLayout } from "@/lib/stadium-sign-layout";
+import { isStadiumTreeClearOfRoads } from "@/lib/stadium-tree-clearance";
 import { useId } from "react";
 import type { Club } from "@/lib/game";
 import { getConnectedStandBounds, getStandDesign, STAND_STRUCTURES, type StandDesignId } from "@/lib/stadium-designs";
@@ -14,7 +18,7 @@ function hash(value: string) {
 }
 
 /** A club-specific ground illustration remains available without WebGL. */
-export default function ClubGroundArtwork({ club }: { club: Club }) {
+export default function ClubGroundArtwork({ club, fillFrame = false }: { club: Club; fillFrame?: boolean }) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const seed = hash(club.id);
   const random = (n: number) => (hash(club.id + ":" + n) % 1000) / 1000;
@@ -27,10 +31,13 @@ export default function ClubGroundArtwork({ club }: { club: Club }) {
     const tiers = Math.max(1, Math.min(4, club.stadium.standTiers?.[side] ?? club.stadium.tiers));
     const design = getStandDesign((club.stadium.standDesigns?.[side] ?? "heritage-pavilion") as StandDesignId);
     const structure = STAND_STRUCTURES[design.profile];
-    return { tiers, depth: 6 + tiers * 4 * structure.rowFactor, height: 2 + tiers * (2.8 + structure.riserHeight) };
+    const wall = design.profile === "giant-end";
+    return { tiers: wall ? 1 : tiers, depth: 6 + (wall ? 1 : tiers) * 4 * structure.rowFactor,
+      height: wall ? 2 + 4 * (2.8 + structure.riserHeight) : 2 + tiers * (2.8 + structure.riserHeight) };
   };
   const terrain = club.stadium.siteSetting ?? "Suburban campus";
-  return <svg className="club-ground-artwork" viewBox="0 0 640 345" role="img" aria-label={club.stadium.name + " stadium illustration"}>
+  const mainStand = getMainStadiumStand(club.stadium.standTiers, club.stadium.tiers);
+  return <svg className="club-ground-artwork" viewBox="0 0 640 345" preserveAspectRatio={fillFrame ? "xMidYMid slice" : "xMidYMid meet"} role="img" aria-label={club.stadium.name + " stadium illustration"}>
     <defs>
       <linearGradient id={id+"sky"} x2="0" y2="1"><stop stopColor="#779eb5"/><stop offset="1" stopColor="#d6e1db"/></linearGradient>
       <linearGradient id={id+"roof"} x2="0" y2="1"><stop stopColor="#b5c5ce"/><stop offset="1" stopColor="#657783"/></linearGradient>
@@ -77,31 +84,45 @@ export default function ClubGroundArtwork({ club }: { club: Club }) {
       return <g key={side}>
         <polygon points={polygon([a(bounds.min,depth,0),a(bounds.max,depth,0),a(bounds.max,depth,height),a(bounds.min,depth,height)])} fill={wall} stroke="#535a55" strokeWidth="1"/>
         {Array.from({length: Math.floor(length / 4)}, (_,i) => { const u = bounds.min + 2 + i*8; if (u+5 > bounds.max) return null; return <polygon key={i} points={polygon([a(u,depth+.05,1),a(u+5,depth+.05,1),a(u+5,depth+.05,height-1),a(u,depth+.05,height-1)])} fill="#526975" stroke="#acb1a9" strokeWidth=".5"/>; })}
-        {(side === "south" || side === "east") && <g>
-          <polygon points={polygon([a(-length*.58,depth+.15,height*.38),a(length*.58,depth+.15,height*.38),a(length*.58,depth+.15,height*.82),a(-length*.58,depth+.15,height*.82)])} fill="#273c45" stroke="#a5aaa2" strokeWidth="1"/>
-          {(() => {
-            const [left, y] = project(a(-length*.53,depth+.2,height*.60));
-            const [right, rightY] = project(a(length*.53,depth+.2,height*.60));
-            const name = club.stadium.standNames?.[side] ?? club.stadium.name;
-            const x = (left+right)/2, cy = (y+rightY)/2;
-            const rawAngle = Math.atan2(rightY-y,right-left)*180/Math.PI;
-            const angle = rawAngle > 90 ? rawAngle-180 : rawAngle < -90 ? rawAngle+180 : rawAngle;
-            return <text x={x} y={cy} transform={"rotate("+angle+" "+x+" "+cy+")"} textAnchor="middle" dominantBaseline="central" fontFamily="Arial, sans-serif" fontWeight="600" fontSize={Math.min(7, Math.hypot(right-left,rightY-y)*1.5/Math.max(12,name.length))} fill="#f0e8d0">{name.toUpperCase()}</text>;
-          })()}
-        </g>}
+        {(side === "south" || side === "east" || side === mainStand) && (() => {
+          const { nameCenter, nameWidth, min: u1, max: u2 } = getStadiumSignLayout(side, bounds, height, side === mainStand);
+          const edge = nameWidth / 2;
+          const [left, y] = project(a(nameCenter-edge,depth+.2,height*.60));
+          const [right, rightY] = project(a(nameCenter+edge,depth+.2,height*.60));
+          const name = club.stadium.standNames?.[side] ?? club.stadium.name;
+          const x = (left+right)/2, cy = (y+rightY)/2;
+          const rawAngle = Math.atan2(rightY-y,right-left)*180/Math.PI;
+          const angle = rawAngle > 90 ? rawAngle-180 : rawAngle < -90 ? rawAngle+180 : rawAngle;
+          return <g>
+            <polygon points={polygon([a(u1,depth+.15,height*.28),a(u2,depth+.15,height*.28),a(u2,depth+.15,height*.88),a(u1,depth+.15,height*.88)])} fill="#273c45" stroke="#a5aaa2" strokeWidth="1"/>
+            <text x={x} y={cy} transform={"rotate("+angle+" "+x+" "+cy+")"} textAnchor="middle" dominantBaseline="central" fontFamily="Arial, sans-serif" fontWeight="600" fontSize={Math.min(7, Math.hypot(right-left,rightY-y)*1.5/Math.max(12,name.length))} fill="#f0e8d0">{name.toUpperCase()}</text>
+          </g>;
+        })()}
         {Array.from({length: tiers*3}, (_,i) => {
           const v = i/(tiers*3)*depth, next = (i+1)/(tiers*3)*depth;
           const y = 1+i/(tiers*3)*(height-1);
           return <polygon key={i} points={polygon([a(bounds.min,v,y),a(bounds.max,v,y),a(bounds.max,next,y+1),a(bounds.min,next,y+1)])} fill={"url(#"+id+"seats"+side+")"} stroke="#394a43" strokeWidth=".45"/>;
         })}
         {roofed && <polygon points={polygon([a(bounds.min-1,depth+1,height+3),a(bounds.max+1,depth+1,height+3),a(bounds.max+1,depth*.48,height+4),a(bounds.min-1,depth*.48,height+4)])} fill={"url(#"+id+"roof)"} stroke="#647680" strokeWidth="1"/>}
+        {roofed && getStandDesign((club.stadium.standDesigns?.[side] ?? "heritage-pavilion") as StandDesignId).profile === "twin-span" &&
+          [.58, .88].map(r => <polyline key={r} points={polygon([a(bounds.min, depth*r, height+4.4), a(bounds.max, depth*r, height+4.4)])} fill="none" stroke="#aebbb7" strokeWidth="1.2"/>)}
+        {side === mainStand && (() => {
+          const { direction, crest: { width: crestWidth, height: crestHeight }, crestCenter: u } = getStadiumSignLayout(side, bounds, height, true);
+          const top = height * .58 + crestHeight / 2;
+          const origin = project(a(u - direction * crestWidth / 2, depth + .22, top));
+          const along = project(a(u - direction * crestWidth / 2 + direction, depth + .22, top));
+          const down = project(a(u - direction * crestWidth / 2, depth + .22, top - 1));
+          return <><polygon points={polygon([a(u-crestWidth/2-.12,depth+.18,top+.12),a(u+crestWidth/2+.12,depth+.18,top+.12),a(u+crestWidth/2+.12,depth+.18,top-crestHeight-.12),a(u-crestWidth/2-.12,depth+.18,top-crestHeight-.12)])} fill="#172722" stroke="#53665b" strokeWidth=".35"/><g data-mounted-club-crest="true" transform={"matrix("+[along[0]-origin[0],along[1]-origin[1],down[0]-origin[0],down[1]-origin[1],origin[0],origin[1]].join(" ")+")"}><svg width={crestWidth} height={crestHeight} viewBox="0 0 128 136"><ClubCrestArt club={club} /></svg></g></>;
+        })()}
       </g>;
     })}
     {Array.from({length: 22},(_,i) => {
       // Plant trees outside the stadium apron in world coordinates.
       const side = i % 4, along = (Math.floor(i/4) - 2.5) * 25;
-      const pos: Point = side === 0 ? [along,0,-78] : side === 1 ? [along,0,78]
-        : side === 2 ? [-116,0,along*.65] : [116,0,along*.65];
+      const setback = 9 + random(i+300) * 12;
+      const pos: Point = side === 0 ? [along,0,-70-setback] : side === 1 ? [along,0,70+setback]
+        : side === 2 ? [-108-setback,0,along*.65] : [108+setback,0,along*.65];
+      if (!isStadiumTreeClearOfRoads(pos[0], pos[2], 55, 37, 1)) return null;
       const [x,y] = project(pos), h=5+random(i+200)*5;
       return <g key={i}><path d={"M"+x+" "+y+"v-"+h} stroke="#62513d" strokeWidth="1.7"/>
         <ellipse cx={x} cy={y-h} rx={h*.63} ry={h*.72} fill={["#486b41","#68834b","#56784b"][i%3]}/>

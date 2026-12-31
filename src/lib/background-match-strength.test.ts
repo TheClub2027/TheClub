@@ -19,7 +19,7 @@ test("background match expectations respond to squad quality and venue", () => {
   const neutral = new Map([[home.short, 60], [away.short, 60]]);
   const equal = getBackgroundMatchExpectations(home, away, 1, 1, neutral);
   assert.ok(equal.home > equal.away);
-  assert.equal(simulateWorldCountrySeason(2, "Japan")?.summary.rosterMarketVersion, 9);
+  assert.equal(simulateWorldCountrySeason(2, "Japan")?.summary.rosterMarketVersion, 10);
 });
 
 test("background player appearances follow selected starters rather than shirt numbers", () => {
@@ -101,7 +101,8 @@ test("background substitutions conserve players and match event attribution", ()
       substitutions += changes.length;
       const involved = new Set([...lineup, ...changes.map(change => change.in)]);
       const concededMinutes = backgroundGoalMinutes(4, league.id, round, expanded.table[opponent].clubId, conceded);
-      assert.equal(backgroundPlayersAtMinute(lineup, changes, 90).size, 11);
+      assert.equal(backgroundPlayersAtMinute(lineup, changes, 90).size, lineup.size);
+      assert.ok(lineup.size >= 7 && lineup.size <= 11, "short-handed selection remains playable");
       assert.ok(changes.length <= 5);
       for (const key of involved) {
         appearances.set(key, (appearances.get(key) ?? 0) + 1);
@@ -171,7 +172,7 @@ test("calendar spacing supports midweeks, breaks and deterministic recovery", ()
 
 test("calendar-version archives use calendar selections and substitutions", () => {
   const season = simulateWorldCountrySeason(6, "Japan")!;
-  assert.equal(season.summary.rosterMarketVersion, 9);
+  assert.equal(season.summary.rosterMarketVersion, 10);
   const archive = season.summary.tables![0];
   const league = WORLD_LEAGUES.find(item => item.id === archive.leagueId)!;
   const expanded = expandWorldLeagueArchive(6, "Japan", league.name, archive, id => id);

@@ -1,7 +1,7 @@
 import type { Roof, StadiumArchitecture } from "./game";
 
 export type StandSide = "north" | "east" | "south" | "west";
-export type StandProfile = "terrace" | "cantilever" | "glass" | "bowl" | "corner" | "standing" | "truss" | "hospitality" | "crescent" | "heritage" | "retractable" | "asymmetric" | "giant-end" | "brick-pavilion" | "modular" | "split-level" | "open-bank" | "ribbon";
+export type StandProfile = "terrace" | "cantilever" | "glass" | "bowl" | "corner" | "standing" | "truss" | "hospitality" | "crescent" | "heritage" | "retractable" | "asymmetric" | "giant-end" | "brick-pavilion" | "modular" | "split-level" | "open-bank" | "ribbon" | "terraced-amphitheatre" | "metal-shroud" | "cable-ring" | "sweeping-canopy" | "urban-grandstand" | "twin-span";
 
 export const STAND_DESIGN_OPTIONS = [
   { id: "compact-terrace", name: "West End Terrace", detail: "Compact single-deck home end", cost: 1_800_000, sheet: 1, tile: 0, roof: "Open sky", preferredTiers: 1, profile: "terrace" },
@@ -17,12 +17,26 @@ export const STAND_DESIGN_OPTIONS = [
   { id: "heritage-pavilion", name: "Heritage Pavilion", detail: "Brickwork, balconies and a new roof", cost: 2_300_000, sheet: 2, tile: 3, roof: "Flat canopy", preferredTiers: 1, profile: "heritage" },
   { id: "retractable-shell", name: "Retractable Shell", detail: "Twin sliding roof leaves", cost: 4_800_000, sheet: 2, tile: 4, roof: "Retractable roof", preferredTiers: 3, profile: "retractable" },
   { id: "asymmetric-galleria", name: "Asymmetric Galleria", detail: "Glass corner with a sweeping canopy", cost: 4_100_000, sheet: 2, tile: 5, roof: "Wave canopy", preferredTiers: 2, profile: "asymmetric" },
-  { id: "terrace-wall", name: "The Terrace Wall", detail: "A vast, steep single-tier end stand", cost: 5_200_000, sheet: 1, tile: 3, roof: "Cantilever", preferredTiers: 1, profile: "giant-end" },
+  { id: "terrace-wall", name: "The Wall", detail: "One uninterrupted steep end · four-deck scale with no intermediate balcony", cost: 5_200_000, sheet: 1, tile: 3, roof: "Cantilever", preferredTiers: 1, profile: "giant-end" },
   { id: "arched-brick-pavilion", name: "Arched Brick Pavilion", detail: "Deep masonry frontage with arched openings", cost: 2_800_000, sheet: 2, tile: 3, roof: "Flat canopy", preferredTiers: 1, profile: "brick-pavilion" },
   { id: "modular-steel-deck", name: "Modular Steel Deck", detail: "Exposed frame with a fast, expandable bowl", cost: 1_950_000, sheet: 2, tile: 0, roof: "Lattice roof", preferredTiers: 1, profile: "modular" },
   { id: "split-level-grandstand", name: "Split-Level Grandstand", detail: "Two generous decks divided by a public concourse", cost: 3_400_000, sheet: 1, tile: 1, roof: "Continuous bowl", preferredTiers: 2, profile: "split-level" },
   { id: "open-bank-terrace", name: "Open Bank Terrace", detail: "Low-cost open stand with a broad shallow rake", cost: 1_500_000, sheet: 1, tile: 0, roof: "Open sky", preferredTiers: 1, profile: "open-bank" },
   { id: "ribbon-cantilever", name: "Ribbon Cantilever", detail: "Long floating roof with a sharp modern edge", cost: 3_400_000, sheet: 2, tile: 2, roof: "Cantilever", preferredTiers: 2, profile: "ribbon" },
+  { id: "kop-terrace", name: "Kop Terrace", detail: "Steep standing end with a sheltered rail-seating bank", cost: 2_100_000, sheet: 1, tile: 0, roof: "Cantilever", preferredTiers: 1, profile: "standing" },
+  { id: "continental-wall", name: "Continental Wall", detail: "Monumental uninterrupted end · open sightlines and deep rake", cost: 5_600_000, sheet: 2, tile: 3, roof: "Lattice roof", preferredTiers: 1, profile: "giant-end" },
+  { id: "urban-brick-end", name: "Urban Brick End", detail: "Historic masonry frontage and compact covered seating", cost: 2_600_000, sheet: 1, tile: 1, roof: "Flat canopy", preferredTiers: 1, profile: "brick-pavilion" },
+  { id: "cable-roof-bowl", name: "Civic Bowl", detail: "Continuous curved seating with a broad roof rim", cost: 4_500_000, sheet: 2, tile: 4, roof: "Continuous bowl", preferredTiers: 3, profile: "bowl" },
+  { id: "skybox-terrace", name: "Skybox Terrace", detail: "Premium glazed gallery above a dedicated lower deck", cost: 3_900_000, sheet: 1, tile: 2, roof: "Glazed shell", preferredTiers: 2, profile: "hospitality" },
+  { id: "railway-canopy", name: "Railway Canopy", detail: "Exposed lattice roof and industrial steel supports", cost: 2_850_000, sheet: 2, tile: 0, roof: "Lattice roof", preferredTiers: 1, profile: "truss" },
+  { id: "northbank-open", name: "Northbank Open", detail: "Wide uncovered bank with a shallow continuous rake", cost: 1_650_000, sheet: 1, tile: 5, roof: "Open sky", preferredTiers: 1, profile: "open-bank" },
+  { id: "riverside-arc", name: "Riverside Arc", detail: "Curved three-deck seating with a flowing roof edge", cost: 4_050_000, sheet: 2, tile: 2, roof: "Wave canopy", preferredTiers: 3, profile: "crescent" },
+  { id: "mediterranean-terraces", name: "Mediterranean Terraces", detail: "Broad open decks · recessed concourses and a shallow upper canopy", cost: 4_650_000, sheet: 2, tile: 2, roof: "Continuous bowl", preferredTiers: 3, profile: "terraced-amphitheatre" },
+  { id: "metal-ribbon-envelope", name: "Metal Ribbon Envelope", detail: "Sculpted metal fins · layered horizontal façade bands", cost: 5_800_000, sheet: 2, tile: 2, roof: "Cantilever", preferredTiers: 3, profile: "metal-shroud" },
+  { id: "cable-ring-canopy", name: "Cable Ring Canopy", detail: "Radial cable supports · a broad tensioned roof rim", cost: 5_100_000, sheet: 2, tile: 4, roof: "Continuous bowl", preferredTiers: 2, profile: "cable-ring" },
+  { id: "civic-sweep", name: "Civic Sweep", detail: "Arcing roofline · broad corner-facing seating rake", cost: 4_750_000, sheet: 2, tile: 2, roof: "Wave canopy", preferredTiers: 3, profile: "sweeping-canopy" },
+  { id: "urban-grandstand", name: "Urban Grandstand", detail: "Brick street frontage · raised steel upper deck", cost: 3_850_000, sheet: 2, tile: 3, roof: "Cantilever", preferredTiers: 2, profile: "urban-grandstand" },
+  { id: "twin-span-girder", name: "Twin Span Girder", detail: "Slender inward-sloping canopy · paired longitudinal steel girders", cost: 5_350_000, sheet: 2, tile: 4, roof: "Lattice roof", preferredTiers: 3, profile: "twin-span" },
 ] as const satisfies readonly { id: string; name: string; detail: string; cost: number; sheet: 1 | 2; tile: number; roof: Roof; preferredTiers: number; profile: StandProfile }[];
 
 export const CORNER_STAND_DESIGN_OPTIONS = STAND_DESIGN_OPTIONS.filter((design) =>
@@ -72,6 +86,27 @@ export function getMatchedCornerTierBands(firstTiers: number, secondTiers: numbe
 }
 
 export type StandDesignId = typeof STAND_DESIGN_OPTIONS[number]["id"];
+export function getStandMaxTiers(id: StandDesignId) {
+  return getStandDesign(id).profile === "giant-end" ? 1 : 4;
+}
+
+/** A wall has the rise of four normal decks, with no intermediate concourses. */
+export function getStandRowCount(profile: StandProfile, baseRows: number) {
+  return profile === "giant-end" ? Math.max(15, Math.round(baseRows * 4))
+    : Math.max(5, Math.round(baseRows * STAND_STRUCTURES[profile].rowFactor));
+}
+
+/** Size the seating banks to the planned places, allowing for aisles. */
+export function getPlannedStandRows(id: StandDesignId, baseRows: number, side: StandSide, groundCapacity: number, tiers: number, places?: number) {
+  const profile = getStandDesign(id).profile;
+  if (places === undefined) return getStandRowCount(profile, baseRows);
+  const long = side === "north" || side === "south";
+  const span = (long ? groundCapacity <= 10000 ? 108 : groundCapacity <= 16000 ? 116 : groundCapacity >= 45000 ? 140 : groundCapacity >= 30000 ? 132 : 122
+    : groundCapacity <= 10000 ? 70 : groundCapacity <= 16000 ? 75 : groundCapacity >= 45000 ? 88 : groundCapacity >= 30000 ? 83 : 78)
+    * STAND_STRUCTURES[profile].spanFactor;
+  const seatsPerRow = Math.max(1, Math.floor((span - .3) / .94 * 27 / 28));
+  return Math.max(1, Math.min(180, Math.ceil(places / (Math.max(1, tiers) * seatsPerRow))));
+}
 export type StandDesigns = Record<StandSide, StandDesignId>;
 export type StandRoofs = Record<StandSide, Roof>;
 export type ExecutiveBoxesBySide = Record<StandSide, number>;
@@ -94,6 +129,12 @@ export const STAND_STRUCTURES: Record<StandProfile, { rowFactor: number; treadDe
   "split-level": { rowFactor: 1.06, treadDepth: 0.96, riserHeight: 0.5, spanFactor: 1.04, overhang: 7, curve: 0, capacityFactor: 1.16 },
   "open-bank": { rowFactor: 0.68, treadDepth: 1.16, riserHeight: 0.34, spanFactor: 1, overhang: 0, curve: 0, capacityFactor: 0.74 },
   ribbon: { rowFactor: 0.94, treadDepth: 0.95, riserHeight: 0.48, spanFactor: 1.06, overhang: 15, curve: 0, capacityFactor: 1.02 },
+  "terraced-amphitheatre": { rowFactor: 1.2, treadDepth: 1.08, riserHeight: 0.46, spanFactor: 1.13, overhang: 5.5, curve: 0.16, capacityFactor: 1.2 },
+  "metal-shroud": { rowFactor: 1.13, treadDepth: 0.92, riserHeight: 0.55, spanFactor: 1.1, overhang: 13, curve: 0.09, capacityFactor: 1.17 },
+  "cable-ring": { rowFactor: 1.08, treadDepth: 0.96, riserHeight: 0.51, spanFactor: 1.1, overhang: 14, curve: 0.13, capacityFactor: 1.1 },
+  "sweeping-canopy": { rowFactor: 1.12, treadDepth: 1, riserHeight: 0.49, spanFactor: 1.12, overhang: 12, curve: 0.21, capacityFactor: 1.14 },
+  "urban-grandstand": { rowFactor: 1.02, treadDepth: 0.94, riserHeight: 0.53, spanFactor: 1.01, overhang: 9, curve: 0, capacityFactor: 1.03 },
+  "twin-span": { rowFactor: 1.08, treadDepth: 0.96, riserHeight: 0.49, spanFactor: 1.1, overhang: 12, curve: 0.07, capacityFactor: 1.1 },
 };
 
 export function standCapacityFactor(id: StandDesignId) {
@@ -109,15 +150,15 @@ export type StandNames = Record<StandSide, string>;
 const STAND_TIER_MULTIPLIER = [0, 1, 1.9, 3, 4.3] as const;
 
 export function getStandBuildCost(id: StandDesignId, tiers: number, stadiumCapacity = 20_000) {
-  const level = Math.max(1, Math.min(4, Math.round(tiers)));
+  const level = Math.max(1, Math.min(getStandMaxTiers(id), Math.round(tiers)));
   const sizeFactor = Math.max(0.55, Math.min(2.1, Math.sqrt(Math.max(5_000, stadiumCapacity) / 20_000)));
   const rawCost = getStandDesign(id).cost * sizeFactor * STAND_TIER_MULTIPLIER[level];
   return Math.max(1_200_000, Math.round(rawCost / 100_000) * 100_000);
 }
 
 export function getStandTierChangeCost(id: StandDesignId, fromTiers: number, toTiers: number, stadiumCapacity = 20_000) {
-  const from = Math.max(1, Math.min(4, Math.round(fromTiers)));
-  const to = Math.max(1, Math.min(4, Math.round(toTiers)));
+  const from = Math.max(1, Math.min(getStandMaxTiers(id), Math.round(fromTiers)));
+  const to = Math.max(1, Math.min(getStandMaxTiers(id), Math.round(toTiers)));
   if (from === to) return 0;
   const sizeFactor = Math.max(0.55, Math.min(2.1, Math.sqrt(Math.max(5_000, stadiumCapacity) / 20_000)));
   const baseCost = getStandDesign(id).cost * sizeFactor;
@@ -136,7 +177,7 @@ export const STAND_FRONTAGES: StandFrontage[] = ["None", "Club superstore", "Res
 export function defaultStandFacades(designs: StandDesigns): StandFacades {
   return Object.fromEntries((Object.keys(designs) as StandSide[]).map((side) => {
     const profile = getStandDesign(designs[side]).profile;
-    const facade: StandFacade = profile === "heritage" || profile === "brick-pavilion" ? "Brick & stone" : profile === "glass" || profile === "hospitality" || profile === "asymmetric" ? "Curtain glass" : profile === "truss" || profile === "modular" ? "Ribbed metal" : profile === "terrace" || profile === "open-bank" || profile === "standing" ? "Open terrace" : "Exposed concrete";
+    const facade: StandFacade = profile === "heritage" || profile === "brick-pavilion" || profile === "urban-grandstand" ? "Brick & stone" : profile === "glass" || profile === "hospitality" || profile === "asymmetric" || profile === "sweeping-canopy" ? "Curtain glass" : profile === "truss" || profile === "modular" || profile === "metal-shroud" || profile === "retractable" || profile === "twin-span" ? "Ribbed metal" : profile === "terrace" || profile === "open-bank" || profile === "standing" || profile === "terraced-amphitheatre" ? "Open terrace" : "Exposed concrete";
     return [side, facade];
   })) as StandFacades;
 }
@@ -174,7 +215,11 @@ function standSeed(value: string) {
     hash ^= value.charCodeAt(index);
     hash = Math.imul(hash, 16777619);
   }
-  return hash >>> 0;
+  // Mix the high and low bits before using the seed for adjacent compass
+  // directions. Raw FNV low bits produce repeating stand combinations.
+  hash ^= hash >>> 16;
+  hash = Math.imul(hash, 0x7feb352d);
+  return (hash ^ (hash >>> 15)) >>> 0;
 }
 
 export function defaultStandDesigns(architecture?: StadiumArchitecture, clubId?: string): StandDesigns {

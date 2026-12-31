@@ -1,3 +1,5 @@
+import type { PlayerAttributeMap, PlayerAttributeKey, Position } from "./game";
+
 /** Stable individual variation. The same player keeps their trajectory across saves. */
 function developmentSeed(id: string, salt: string) {
   let hash = 2166136261;
@@ -12,10 +14,14 @@ function developmentSeed(id: string, salt: string) {
 /** Intake assessments and eventual ceilings can diverge substantially. */
 export function academyPotential(id: string, current: number, ordinaryHeadroom: number, investment = 0) {
   const outcome = developmentSeed(id, "ceiling");
-  const adjustment = outcome < .20 ? -ordinaryHeadroom * .7
-    : outcome > .96 ? 22 + developmentSeed(id, "breakthrough") * 10
-      : outcome > .78 ? 7 : 0;
-  return Math.max(current, Math.min(99, Math.round(current + ordinaryHeadroom + investment + adjustment)));
+  const exceptional = developmentSeed(id, "exceptional-ceiling");
+  const normal = Math.max(current, Math.min(85, Math.round(current + ordinaryHeadroom + investment
+    + (outcome < .20 ? -ordinaryHeadroom * .7 : outcome > .78 ? 7 : 0))));
+  // Exceptional prospects are rare even in strong academies.
+  if (exceptional < .00002) return Math.max(current, 96 + Math.floor(developmentSeed(id, "exceptional-rating") * 4));
+  if (exceptional < .0001) return Math.max(current, 91 + Math.floor(developmentSeed(id, "exceptional-rating") * 5));
+  if (exceptional < .0015) return Math.max(current, 86 + Math.floor(developmentSeed(id, "exceptional-rating") * 5));
+  return normal;
 }
 
 export function youthGrowthResponse(id: string, age: number, appearances: number, injuryWeeks: number, professionalism: number) {
@@ -29,6 +35,31 @@ export function youthGrowthResponse(id: string, age: number, appearances: number
 
 export function youthMentoringResponse(mentorStrength: number, onLeave: boolean) {
   return (1 + Math.min(100, Math.max(0, mentorStrength)) * .0015) * (onLeave ? .78 : 1);
+}
+
+/** Annual decline varies by position, individual longevity and injury burden.
+ * Goalkeepers generally retain their core skills later than outfield players. */
+export function annualAgeingLoss(id: string, age: number, position: "GK" | "DEF" | "MID" | "FWD", season: number, injuryWeeks = 0, professionalism = 60) {
+  const peak = position === "GK" ? 33 : position === "DEF" ? 31 : 29;
+  if (age <= peak) return 0;
+  const years = age - peak;
+  const longevity = .75 + developmentSeed(id, "longevity") * .5;
+  const wear = 1 + Math.min(.25, Math.max(0, injuryWeeks - 20) / 180);
+  const habits = 1.08 - Math.max(0, Math.min(100, professionalism)) * .0015;
+  const expected = Math.max(0, (0.55 + (years - 1) * .32) * longevity * wear * habits);
+  const whole = Math.floor(expected);
+  return Math.min(3, whole + Number(developmentSeed(id, "ageing-" + season) < expected - whole));
+}
+
+/** Preserve learned technique as pace and physical capacity decline.
+ * Offsets are relative to the overall-based profile, which already falls. */
+export function ageingAttributeOffsets(position: Position, loss: number): PlayerAttributeMap {
+  if (loss <= 0) return {};
+  const retained: readonly PlayerAttributeKey[] = position === "GK"
+    ? ["handling", "reactions", "shotStopping", "reflexes", "commandOfArea", "positioning", "composure", "communication"]
+    : ["passing", "vision", "composure", "positioning", "finishing", "crossing", "defending", "tackling"];
+  const physical: readonly PlayerAttributeKey[] = position === "GK" ? ["pace", "stamina"] : ["pace", "stamina", "physical"];
+  return Object.fromEntries([...retained.map(key => [key, loss] as const), ...physical.map(key => [key, -loss] as const)]);
 }
 
 /** Clubs review older development players when their contracts expire. */

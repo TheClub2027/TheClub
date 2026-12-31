@@ -1,0 +1,16 @@
+.help-desk { color: #e5edf4; display: grid; gap: 20px; padding: clamp(12px, 2vw, 28px); }
+.help-desk h1, .help-desk h2, .help-desk p { margin: 0; }
+.help-desk header, .help-panel, .help-panel form { display: grid; gap: 12px; min-width: 0; }
+.help-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(250px, 1fr); gap: 16px; align-items: start; }
+.help-panel { background: #142330; border: 1px solid #344b60; border-radius: 12px; padding: clamp(14px, 2vw, 24px); }
+.help-panel p, .help-panel small { color: #bfceda; line-height: 1.55; }
+.help-topics { display: flex; flex-wrap: wrap; gap: 8px; }
+.help-topics button, .help-panel textarea, .help-panel select { background: #101d29; border: 1px solid #496176; color: #e5edf4; border-radius: 7px; padding: 9px 12px; font: inherit; }
+.help-topics button { cursor: pointer; }
+.help-panel label { display: grid; gap: 5px; }
+.help-panel textarea { min-height: 85px; resize: vertical; }
+.help-panel a { color: #a9dcff; text-decoration: underline; }
+.help-conversation { display: grid; gap: 10px; }
+.help-conversation article { padding: 12px; border: 1px solid #344b60; border-radius: 8px; overflow-wrap: anywhere; }
+.help-panel :focus-visible { outline: 2px solid #f4cb62; outline-offset: 3px; }
+@media (max-width: 760px) { .help-grid { grid-template-columns: minmax(0, 1fr); } }

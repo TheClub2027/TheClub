@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { entitlementChange, verifyStripeSignature, type StripeEvent } from "./billing";
+import { entitlementChange, refundPaymentIntent, withRefundIntentMetadata, verifyStripeSignature, type StripeEvent } from "./billing";
 
 test("billing signatures authenticate the exact body and reject old or forged events", () => {
   const body = '{"id":"evt_test"}', secret = "test-secret", timestamp = 1000;
@@ -11,6 +11,17 @@ test("billing signatures authenticate the exact body and reject old or forged ev
   assert.equal(verifyStripeSignature(body + " ", header, secret, timestamp * 1000), false);
   assert.equal(verifyStripeSignature(body, header, secret, (timestamp + 301) * 1000), false);
   assert.equal(verifyStripeSignature(body, "t=1000,v1=bad", secret, timestamp * 1000), false);
+});
+
+test("refunds resolve purchase identity from the PaymentIntent when charge metadata is empty", () => {
+  const event: StripeEvent = { id: "evt_refund", type: "charge.refunded", livemode: false,
+    data: { object: { object: "charge", currency: "gbp", amount: 999, amount_refunded: 999, payment_intent: "pi_paid" } } };
+  assert.equal(refundPaymentIntent(event, false), "pi_paid");
+  assert.equal(refundPaymentIntent(event, true), null);
+  assert.equal(entitlementChange(event, false), null);
+  const resolved = withRefundIntentMetadata(event, { user_id: "12345678-1234-1234-1234-123456789abc", product: "full" });
+  assert.deepEqual(entitlementChange(resolved, false), { eventId: "evt_refund", paymentId: "pi_paid", userId: "12345678-1234-1234-1234-123456789abc", product: "full", active: false });
+  assert.equal(refundPaymentIntent({ ...event, data: { object: { ...event.data!.object!, amount_refunded: 500 } } }, false), null);
 });
 
 test("only paid matching purchases and full refunds change access", () => {

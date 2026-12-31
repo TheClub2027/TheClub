@@ -4,15 +4,38 @@ import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent } from "react";
 import * as THREE from "three";
 import ClubGroundArtwork from "./club-ground-artwork";
+import { ClubCrestArt } from "./club-crest";
+import { loadEntranceSign } from "./stadium-entrance-sign";
+import { getMainStadiumStand } from "@/lib/stadium-main-stand";
+import { getStadiumSignLayout } from "@/lib/stadium-sign-layout";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { Club, Position, StadiumSiteSetting } from "@/lib/game";
-import { STAND_STRUCTURES, getConnectedStandBounds, getMatchedCornerTierBands, getStandDesign } from "@/lib/stadium-designs";
+import { STAND_STRUCTURES, getConnectedStandBounds, getMatchedCornerTierBands, getStandDesign, getStandMaxTiers, getPlannedStandRows } from "@/lib/stadium-designs";
+import { getFacilityFootprint } from "@/lib/stadium-facilities";
+import { getStadiumEntryPlan } from "@/lib/stadium-entry";
+import { getCampusAccessPlan } from "@/lib/stadium-access";
 import { getStadiumSeatPalette } from "@/lib/stadium-seat-colors";
 import type { StandSide } from "@/lib/stadium-designs";
-import { campusPlotIsOwned, facilitySiteHasCollision, facilitySizeFactor, getStadiumLandAccessRoads, getStadiumLandParcel } from "@/lib/stadium-facilities";
+import { campusPlotIsOwned, defaultFacilityPosition, getStadiumSiteDimensions, facilitySiteHasCollision, facilitySizeFactor, getStadiumLandAccessRoads, getStadiumLandParcel } from "@/lib/stadium-facilities";
 import type { FacilitySiteFootprint, StadiumFacilityKey, StadiumLandSide } from "@/lib/stadium-facilities";
 import type { Draft } from "./stadium-architect";
 import { addStadiumContext } from "./stadium-context";
+import { createStadiumDistrictTrees } from "./stadium-district-trees";
+import { addStadiumConstructionDetails } from "./stadium-construction-details";
+import { isStadiumTreeClearOfRoads, clearOfIllustratedStadiumRoads, getStadiumApproachStreets } from "@/lib/stadium-tree-clearance";
+import { addStadiumForecourt } from "./stadium-forecourt";
+import { addStadiumMatchdayDetails } from "./stadium-matchday-details";
+import { stadiumCharacterSeed, getStadiumCharacter, stadiumSeatAccent } from "../lib/stadium-character";
+import { stadiumCanopyHeight, stadiumCanopyRadius, stadiumFacilitiesCamera, stadiumRoofFinish } from "../lib/stadium-canopy";
+import { getCornerEnvelope } from "../lib/stadium-corner-envelope";
+import { getRoofStructure, roofStructureMembers, type RoofJoint } from "../lib/stadium-roof-structure";
+import { getRetractableRoofOwner, getRetractableRoofSlats, type RetractableRoofPosition } from "../lib/stadium-retractable-roof";
+import { createStructuralBeamBatch, type StructuralBeam } from "./stadium-structural-batch";
+import { createCornerDeckShell } from "./stadium-corner-shell";
+import { createCurvedStadiumDeck } from "./stadium-curved-deck";
+import { stadiumDeckBow, stadiumDeckTangent } from "@/lib/stadium-deck-curve";
+import { getCornerDeckSection, cornerTierAt, interpolateCorner } from "../lib/stadium-corner-joints";
+import { getCornerRoofSection } from "../lib/stadium-corner-roof";
 import type { LiveMatchAction, TacticalPhasePlan } from "@/lib/game";
 import { getBroadcastCrowdReaction, getBroadcastFacingAngle, getBroadcastPlayerPose, getBroadcastRefereeTarget, getStadiumBroadcastFrame, stepBroadcastOfficial } from "@/lib/stadium-broadcast";
 import { LIVE_MATCH_ACTION_SECONDS, LIVE_MATCH_SEQUENCE_SECONDS, getLivePlaybackAction, LIVE_SIMULATION_STEP_SECONDS, createLiveSimulationState, getLiveSimulationFrameDelta, interpolateLiveSimulation, resumeLiveSimulationPlaybackClock, stepLiveSimulation } from "@/lib/live-match-simulation";
@@ -20,8 +43,12 @@ import type { LiveSimulationPlaybackClock, LiveSimulationPlayer, LiveSimulationS
 import { getStadiumStandTitle, StadiumDistrictBackdrop, StadiumSignageOverlay } from "./stadium-svg-details";
 
 export type MatchSceneMarker = { id: string; clubId: string; team: "home" | "away"; attacksRight: boolean; position: Position; role?: string; formationRole?: string; instruction?: import("@/lib/game").PlayerTacticalInstruction; markPlayerId?: string; forceFoot?: "Either" | "Left" | "Right"; pressTargetIds?: string[]; pace?: number; stamina?: number; condition?: number; style?: "Possession" | "High press" | "Counter attack"; mentality?: "Attacking" | "Balanced" | "Cautious"; pressingIntensity?: number; defensiveLine?: number; passingTempo?: number; tacticalPhasePlan?: TacticalPhasePlan; attackingWidth?: number; defensiveCompactness?: number; x: number; z: number; color: string; secondaryColor?: string; number: number; name: string };
-type Props = { club: Club; draft: Draft; selectedStand: StandSide | null; onSelectStand: (side: StandSide) => void; placementFacility: StadiumFacilityKey | null; onPlaceFacility: (key: StadiumFacilityKey, position: { x: number; z: number }) => void; mode?: "facilities" | "match"; matchViewpoint?: "broadcast" | "stand"; matchMinute?: number; matchSpeed?: number; matchPlaying?: boolean; matchBreak?: "half-time" | "full-time" | null; matchPlayers?: MatchSceneMarker[]; matchActions?: LiveMatchAction[]; crowdFill?: number; externalFacilitiesFallback?: boolean; onSceneReady?: (ready: boolean) => void; zoomCommand?: { direction: "in" | "out"; sequence: number } };
-type ViewPreset = "Aerial" | "Campus" | "Broadcast" | "Pitch" | "Matchday";
+type Props = { landFocus?: { side: StadiumLandSide | null; sequence: number } | null; club: Club; draft: Draft; selectedStand: StandSide | null; onSelectStand: (side: StandSide) => void; placementFacility: StadiumFacilityKey | null; onPlaceFacility: (key: StadiumFacilityKey, position: { x: number; z: number }) => void; mode?: "facilities" | "match"; matchViewpoint?: "broadcast" | "stand"; matchMinute?: number; matchSpeed?: number; matchPlaying?: boolean; matchBreak?: "half-time" | "full-time" | null; matchPlayers?: MatchSceneMarker[]; matchActions?: LiveMatchAction[]; crowdFill?: number; externalFacilitiesFallback?: boolean; onSceneReady?: (ready: boolean) => void; onSceneUnavailable?: () => void; zoomCommand?: { direction: "in" | "out"; sequence: number } };
+type ViewPreset = "Aerial" | "Campus" | "Broadcast" | "Pitch" | "Stand view" | "Matchday";
+
+function facilitiesAerialCamera(draft: Draft): [number, number, number] {
+  return stadiumFacilitiesCamera(getMainStadiumStand(draft.standTiers, draft.tiers), "Aerial");
+}
 
 const CAMERA: Record<ViewPreset, [number, number, number]> = {
   Aerial: [148, 166, 148],
@@ -30,6 +57,7 @@ const CAMERA: Record<ViewPreset, [number, number, number]> = {
   Campus: [130, 95, 130],
   Broadcast: [190, 135, 190],
   Pitch: [140, 65, 140],
+  "Stand view": [12, 11, 39],
   // The broadcast frame is calculated from the saved stadium dimensions below.
   // This fallback keeps the match view aimed at the pitch while it initializes.
   Matchday: [0, 28, 38],
@@ -85,6 +113,7 @@ function StadiumSceneFallback({ club, draft, selectedStand, placementFacility, o
         const x = 25 + index * 61;
         const y = 438 + Math.sin(index * 2.1 + club.id.length) * 18;
         const scale = 0.76 + ((index * 5 + club.id.length) % 5) * 0.09;
+        if (!clearOfIllustratedStadiumRoads(x, y, 13 * scale)) return null;
         return <g key={`tree-${index}`}><ellipse cx={x + 2} cy={y + 5} rx={9 * scale} ry={4 * scale} fill="#263b2c" opacity=".38" /><rect x={x - 2 * scale} y={y - 2 * scale} width={4 * scale} height={14 * scale} fill="#614d36" /><circle cx={x} cy={y - 8 * scale} r={12 * scale} fill={index % 2 ? "#477843" : "#71924d"} /><circle cx={x - 4 * scale} cy={y - 13 * scale} r={7.5 * scale} fill="#8caa61" /></g>;
       })}
       <path d="M127 375 500 176 873 375 500 548Z" fill="#73766c" opacity=".58" />
@@ -120,10 +149,13 @@ function buildPitchTexture(draft: Draft) {
   const green = draft.pitchSurface === "Hybrid 5G" ? [46, 118, 64] : quality > 75 ? [50, 116, 61] : quality > 50 ? [93, 116, 61] : [123, 103, 60];
   ctx.fillStyle = `rgb(${green[0]},${green[1]},${green[2]})`;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  for (let stripe = 0; stripe < 20; stripe += 1) {
+  const pitchIdentity = stadiumCharacterSeed(draft.name + ":pitch-mowing");
+  const stripeCount = [14, 16, 18, 20][pitchIdentity % 4];
+  for (let stripe = 0; stripe < stripeCount; stripe += 1) {
     if (stripe % 2 === 0) {
       ctx.fillStyle = draft.pitchSurface === "Hybrid 5G" ? "rgba(111,177,93,.15)" : "rgba(115,163,89,.15)";
-      ctx.fillRect(stripe * 105, 0, 105, canvas.height);
+      const stripeWidth = canvas.width / stripeCount;
+      ctx.fillRect(stripe * stripeWidth, 0, stripeWidth, canvas.height);
     }
   }
   let grassSeed = 9029 + Math.round(quality * 73) + draft.capacity;
@@ -132,7 +164,7 @@ function buildPitchTexture(draft: Draft) {
   for (let blade = 0; blade < 8_500; blade += 1) {
     const x = grassRandom() * canvas.width;
     const y = grassRandom() * canvas.height;
-    ctx.strokeStyle = grassRandom() > .5 ? "rgba(226,239,198,.045)" : "rgba(10,39,25,.06)";
+    ctx.strokeStyle = grassRandom() > .5 ? "rgba(226,239,198,.08)" : "rgba(10,39,25,.085)";
     ctx.beginPath();
     ctx.moveTo(x, y);
     ctx.lineTo(x + 1.5 + grassRandom() * 3, y - 1 + grassRandom() * 2);
@@ -150,6 +182,14 @@ function buildPitchTexture(draft: Draft) {
   const pitchHeight = 68 * pixelsPerMetre;
   const insetY = (canvas.height - pitchHeight) / 2;
   const centerY = insetY + pitchHeight / 2;
+  // Subtle wear in the goalmouths and central channel, beneath the markings.
+  for (const goalX of [insetX, insetX + pitchWidth]) {
+    const wear = ctx.createRadialGradient(goalX, centerY, 0, goalX, centerY, pixelsPerMetre * 5);
+    wear.addColorStop(0, draft.pitchCondition < 75 ? "rgba(150,112,69,.32)" : "rgba(147,118,72,.13)");
+    wear.addColorStop(1, "rgba(150,112,69,0)");
+    ctx.fillStyle = wear;
+    ctx.fillRect(goalX - pixelsPerMetre * 5, centerY - pixelsPerMetre * 5, pixelsPerMetre * 10, pixelsPerMetre * 10);
+  }
   ctx.strokeStyle = "rgba(244,247,229,.91)";
   ctx.lineWidth = 2;
   ctx.strokeRect(insetX, insetY, pitchWidth, pitchHeight);
@@ -653,10 +693,10 @@ function labelTexture(text: string, background: string, foreground = "#eef0d8") 
   return texture;
 }
 
-function standPlaqueTexture(name: string, detail: string, primary: string, accent: string) {
+function standPlaqueTexture(name: string, detail: string, primary: string, accent: string, aspect = 3072 / 160) {
   const canvas = document.createElement("canvas");
-  canvas.width = 3072;
-  canvas.height = 160;
+  canvas.width = 2048;
+  canvas.height = Math.max(96, Math.min(512, Math.round(canvas.width / Math.max(1, aspect))));
   const context = canvas.getContext("2d");
   if (context) {
     context.fillStyle = "#0b1820";
@@ -665,17 +705,22 @@ function standPlaqueTexture(name: string, detail: string, primary: string, accen
     context.fillRect(0, 0, 30, canvas.height);
     context.fillRect(canvas.width - 30, 0, 30, canvas.height);
     context.fillStyle = accent;
-    context.fillRect(30, 0, canvas.width - 60, 7);
-    context.fillRect(30, canvas.height - 7, canvas.width - 60, 7);
+    const h = canvas.height;
+    context.fillRect(30, 0, canvas.width - 60, Math.max(3, h * .035));
+    context.fillRect(30, h - Math.max(3, h * .035), canvas.width - 60, Math.max(3, h * .035));
     context.textAlign = "center";
     context.textBaseline = "middle";
-    const titleSize = Math.max(54, Math.min(88, 2460 / Math.max(8, name.length * 0.63)));
+    const title = name.toUpperCase();
+    let titleSize = h * .49;
+    context.font = `800 ${titleSize}px Arial, sans-serif`;
+    const measured = context.measureText(title).width;
+    if (measured > canvas.width - 120) titleSize *= (canvas.width - 120) / measured;
     context.font = `800 ${titleSize}px Arial, sans-serif`;
     context.fillStyle = "#f6f4e9";
-    context.fillText(name.toUpperCase(), canvas.width / 2, 57, canvas.width - 120);
-    context.font = "700 26px Arial, sans-serif";
+    context.fillText(title, canvas.width / 2, h * .40);
+    context.font = `700 ${h * .18}px Arial, sans-serif`;
     context.fillStyle = accent;
-    context.fillText(detail.toUpperCase(), canvas.width / 2, 124, canvas.width - 120);
+    context.fillText(detail.toUpperCase(), canvas.width / 2, h * .79, canvas.width - 120);
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -767,9 +812,14 @@ function playerNameTexture(name: string, teamColor = "#e8edf4") {
   return texture;
 }
 
-export default function StadiumScene({ club, draft, selectedStand, onSelectStand, placementFacility, onPlaceFacility, mode = "facilities", matchViewpoint = "broadcast", matchMinute = 0, matchSpeed = 1, matchPlaying = false, matchBreak = null, matchPlayers = [], matchActions = [], crowdFill = 0.8, externalFacilitiesFallback = false, onSceneReady, zoomCommand }: Props) {
+const EMPTY_MATCH_PLAYERS: MatchSceneMarker[] = [];
+const EMPTY_MATCH_ACTIONS: LiveMatchAction[] = [];
+
+export default function StadiumScene({ landFocus, club, draft, selectedStand, onSelectStand, placementFacility, onPlaceFacility, mode = "facilities", matchViewpoint = "broadcast", matchMinute = 0, matchSpeed = 1, matchPlaying = false, matchBreak = null, matchPlayers = EMPTY_MATCH_PLAYERS, matchActions = EMPTY_MATCH_ACTIONS, crowdFill = 0.8, externalFacilitiesFallback = false, onSceneReady, onSceneUnavailable, zoomCommand }: Props) {
   const stageRef = useRef<HTMLDivElement>(null);
+  const crestSourceRef = useRef<HTMLSpanElement>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
+  const cameraTargetRef = useRef<[number, number, number] | null>(null);
   const cameraPositionRef = useRef<[number, number, number] | null>(null);
   const viewLayoutSignature = `${club.id}:${draft.capacity}:${(draft.acquiredLand ?? []).slice().sort().join(",")}`;
   const cameraLayoutSignatureRef = useRef(viewLayoutSignature);
@@ -778,9 +828,15 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
   // are immediately visible. Campus remains available for the wider district.
   const [preset, setPreset] = useState<ViewPreset>(mode === "match" ? "Matchday" : "Aerial");
   const [zoomPercent, setZoomPercent] = useState(100);
-  const [matchdayCrowd, setMatchdayCrowd] = useState(mode === "facilities");
+  const [matchdayCrowd, setMatchdayCrowd] = useState(false);
+  const [roofPosition, setRoofPosition] = useState<RetractableRoofPosition>("Closed");
+  const retractableOwner = getRetractableRoofOwner(draft.standRoofs);
+  const roofTargetRef = useRef(1);
+  const updateRoofRef = useRef<() => void>(() => {});
+  roofTargetRef.current = roofPosition === "Closed" ? 1 : 0;
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
+  useEffect(() => { if (webglUnavailable) onSceneUnavailable?.(); }, [webglUnavailable, onSceneUnavailable]);
   const renderedFrameRef = useRef(false);
   const [placementNotice, setPlacementNotice] = useState("");
   const selectedStandRef = useRef<StandSide | null>(selectedStand);
@@ -797,6 +853,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
   const latestMatchSimulationRef = useRef<LiveSimulationState | null>(null);
   const playbackClockRef = useRef<LiveSimulationPlaybackClock | null>(null);
   const selectionIndicatorsRef = useRef<Partial<Record<StandSide, THREE.Object3D>>>({});
+  const invalidateSceneRef = useRef<() => void>(() => {});
   selectedStandRef.current = selectedStand;
   selectStandRef.current = onSelectStand;
   placementFacilityRef.current = placementFacility;
@@ -857,14 +914,15 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     let matchCameraMaxDistance = 430;
     const acquiredLand = draft.acquiredLand ?? [];
     const initialGroundScale = Math.sqrt(THREE.MathUtils.clamp(draft.capacity / 24_600, 0.42, 1.8));
-    const campusExpansionScale = mode === "facilities" ? 1 + Math.min(0.75, acquiredLand.length * 0.22) : 1;
+    const campusExpansionScale = mode === "facilities" && acquiredLand.length ? 1.5 : 1;
     const initialCameraScale = (mode === "match" ? 0.74 + initialGroundScale * 0.12 : 0.72 + initialGroundScale * 0.28) * campusExpansionScale;
-    const viewCameraScale = initialCameraScale * (mode === "facilities" && preset === "Aerial" ? 0.48 : mode === "facilities" && preset === "Broadcast" ? 0.42 : 1);
+    const viewCameraScale = initialCameraScale * (mode === "facilities" && preset === "Aerial" ? 1.08 : mode === "facilities" && preset === "Broadcast" ? 0.85 : 1);
     const initialCameraPosition = mode === "match"
       ? CAMERA.Matchday.map((coordinate) => coordinate * initialCameraScale) as [number, number, number]
-      : cameraPositionRef.current ?? CAMERA[preset].map((coordinate) => coordinate * viewCameraScale) as [number, number, number];
+      : cameraPositionRef.current ?? (preset === "Stand view" ? CAMERA[preset] : (preset === "Aerial" ? facilitiesAerialCamera(draft) : preset === "Pitch" ? stadiumFacilitiesCamera(getMainStadiumStand(draft.standTiers, draft.tiers), "Pitch") : CAMERA[preset]).map((coordinate) => coordinate * viewCameraScale) as [number, number, number]);
     camera.position.set(...initialCameraPosition);
-    camera.lookAt(0, mode === "match" ? 6 : 6, 0);
+    if (mode === "facilities" && preset === "Stand view") camera.lookAt(0, 3, -12);
+    else camera.lookAt(0, 6, 0);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth < 760 ? 1.35 : 2));
     renderer.setSize(Math.max(host.clientWidth, 1), Math.max(host.clientHeight, 1));
     renderer.shadowMap.enabled = true;
@@ -889,6 +947,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       matchTagElements = nextTags;
     };
     let sceneDisposed = false;
+    let invalidateScene = () => {};
     const crowdBankTargets: { mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>; side: StandSide; tier: number; span: number; bankHeight: number }[] = [];
     const crowdBankTextures: THREE.CanvasTexture[] = [];
     const awaySupporters = matchPlayers.find((player) => player.team === "away");
@@ -926,6 +985,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         target.mesh.material.alphaTest = 0.025;
         target.mesh.material.needsUpdate = true;
       }
+      invalidateScene();
     }) : null;
 
     const materials = new Map<string, THREE.MeshStandardMaterial>();
@@ -948,7 +1008,6 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     };
     const forecourtConcrete = new THREE.MeshStandardMaterial({ map: buildForecourtTexture("concrete"), roughness: 0.98, metalness: 0 });
     const forecourtAsphalt = new THREE.MeshStandardMaterial({ map: buildForecourtTexture("asphalt"), roughness: 0.99, metalness: 0 });
-    const forecourtRingGrey = new THREE.MeshStandardMaterial({ color: "#85877f", roughness: 0.98, metalness: 0 });
     const matchKitMaterial = (primary: string, secondary: string) => {
       const key = `${primary}:${secondary}`;
       const cached = matchKitMaterials.get(key);
@@ -1009,7 +1068,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     fillLight.position.set(130, 85, -145);
     scene.add(fillLight);
 
-    const tiers = draft.standTiers;
+    const tiers = Object.fromEntries((["north", "east", "south", "west"] as StandSide[]).map(side =>
+      [side, Math.max(1, Math.min(getStandMaxTiers(draft.standDesigns[side]), draft.standTiers[side]))])) as typeof draft.standTiers;
     const compactGround = draft.capacity <= 10_000;
     const groundScale = Math.sqrt(THREE.MathUtils.clamp(draft.capacity / 24_600, 0.42, 1.8));
     const contextScale = THREE.MathUtils.clamp(0.66 + groundScale * 0.34, 0.84, 1.18);
@@ -1019,17 +1079,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     const tierRun = rows * rowRun + (compactGround ? 2.5 : draft.capacity >= 30_000 ? 4.5 : 3.8);
     const tierRise = rows * rowRise + (compactGround ? 3.1 : draft.capacity <= 16_000 ? 3.8 : draft.capacity >= 30_000 ? 4.8 : 4.2);
     const defaultStandRows = rows;
-    const giantRows = compactGround ? 15 : 22;
-    const standExtent = (side: StandSide) => {
-      const profile = getStandDesign(draft.standDesigns[side]).profile;
-      const structure = STAND_STRUCTURES[profile];
-      const sideRows = profile === "giant-end" ? giantRows : Math.max(5, Math.round(rows * structure.rowFactor));
-      const sideTierRun = sideRows * structure.treadDepth + (compactGround ? 2.5 : draft.capacity >= 30_000 ? 4.5 : 3.8);
-      const startRadius = side === "north" || side === "south" ? 41.5 : 59.5;
-      return startRadius + (tiers[side] - 1) * sideTierRun + sideRows * structure.treadDepth + 11;
-    };
-    const siteInnerX = Math.max(76, standExtent("east"), standExtent("west"));
-    const siteInnerZ = Math.max(57, standExtent("north"), standExtent("south"));
+    const standRows = (side: StandSide) => getPlannedStandRows(draft.standDesigns[side], defaultStandRows, side, draft.capacity, tiers[side], draft.standCapacities?.[side]);
+    const { x: siteInnerX, z: siteInnerZ } = getStadiumSiteDimensions(draft.capacity, tiers, draft.standDesigns, draft.standCapacities);
     const matchFrameForAspect = (viewportAspect: number) => getStadiumBroadcastFrame({
       // Frame the saved stadium from a main-stand broadcast position. The
       // match camera favors a readable pitch and close seating bowl over the
@@ -1053,8 +1104,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     }
     const expandedWidth = acquiredLand.some((side) => side === "east" || side === "west");
     const expandedDepth = acquiredLand.some((side) => side === "north" || side === "south");
-    const campusWidth = Math.max(440, (siteInnerX + (expandedWidth ? 245 : 190)) * 2);
-    const campusDepth = Math.max(380, (siteInnerZ + (expandedDepth ? 245 : 165)) * 2);
+    const campusWidth = Math.max(440, (siteInnerX + (expandedWidth ? 710 : 190)) * 2);
+    const campusDepth = Math.max(380, (siteInnerZ + (expandedDepth ? 710 : 165)) * 2);
     const hardscapeWidth = (siteInnerX + 31) * 2;
     const hardscapeDepth = (siteInnerZ + 31) * 2;
     if (mode === "match") {
@@ -1062,140 +1113,39 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       // apron, campus ring and distant club land to the Facilities view.
       addPlane(Math.max(250, siteInnerX * 2 + 70), Math.max(210, siteInnerZ * 2 + 70), 0, -0.62, 0, "#4f9140");
     } else {
+      addPlane(3200, 3200, 0, -0.85, 0, "#64874f");
       addPlane(campusWidth, campusDepth, 0, -0.62, 0, "#5d9b3f");
       addPlane(hardscapeWidth, hardscapeDepth, 0, -0.47, 0, "#c3a475");
       addPlane(Math.max(150, hardscapeWidth - 9), Math.max(128, hardscapeDepth - 9), 0, -0.36, 0, "#73b74e");
     }
-    const addOvalRing = (innerX: number, innerZ: number, outerX: number, outerZ: number, color: string, y: number, surface?: THREE.Material) => {
-      const shape = new THREE.Shape();
-      shape.absellipse(0, 0, outerX, outerZ, 0, Math.PI * 2, false, 0);
-      const cutout = new THREE.Path();
-      cutout.absellipse(0, 0, innerX, innerZ, 0, Math.PI * 2, true, 0);
-      shape.holes.push(cutout);
-      const geometry = new THREE.ShapeGeometry(shape, 128);
-      geometry.rotateX(-Math.PI / 2);
-      const ring = new THREE.Mesh(geometry, surface ?? material(color, 0.92, 0.01));
-      ring.position.y = y;
-      ring.receiveShadow = true;
-      scene.add(ring);
-    };
     const roadLevel = draft.siteRoadLevel ?? 0;
     if (mode !== "match") {
-      // Keep the full circular stadium surround one consistent concrete grey.
-      // Access roads outside the ring retain their darker asphalt surface.
-      addOvalRing(siteInnerX, siteInnerZ, siteInnerX + 15, siteInnerZ + 14, "#85877f", -0.18, forecourtRingGrey);
-      addOvalRing(siteInnerX + 15, siteInnerZ + 14, siteInnerX + 34, siteInnerZ + 31, "#85877f", -0.16, forecourtRingGrey);
-      addOvalRing(siteInnerX + 34, siteInnerZ + 31, siteInnerX + 43, siteInnerZ + 39, "#85877f", -0.15, forecourtRingGrey);
-      addOvalRing(siteInnerX + 43, siteInnerZ + 39, siteInnerX + 63, siteInnerZ + 57, "#85877f", -0.14, forecourtRingGrey);
-      // A dashed centre line makes the outer loop read as a real one-way
-      // matchday road. Each short marking follows the ellipse tangent.
-      const roadRadiusX = siteInnerX + 45;
-      const roadRadiusZ = siteInnerZ + 42.5;
-      for (let dash = 0; dash < 80; dash += 2) {
-        const angle = (dash + 0.5) / 80 * Math.PI * 2;
-        const roadX = Math.cos(angle) * roadRadiusX;
-        const roadZ = Math.sin(angle) * roadRadiusZ;
-        const tangentAngle = Math.atan2(-roadRadiusZ * Math.cos(angle), -roadRadiusX * Math.sin(angle));
-        const marking = addBox(3.8, 0.035, 0.2, roadX, -0.105, roadZ, "#d5d4ca", scene, 0.9);
-        marking.rotation.y = tangentAngle;
-      }
-      // Mark two safe crossings on the loop so the hardscape reads as a
-      // working matchday road and pedestrian apron rather than plain bands.
-      for (const direction of [-1, 1]) {
-        for (let stripe = 0; stripe < 6; stripe += 1) {
-          const offset = (stripe - 2.5) * 1.15;
-          addBox(0.54, 0.035, 4.8, offset, -0.075, direction * (siteInnerZ + 43), "#e1dfd5", scene, 0.9);
-          addBox(4.8, 0.035, 0.54, direction * (siteInnerX + 43), -0.075, offset, "#e1dfd5", scene, 0.9);
+      // A rectangular pedestrian forecourt connects the entrances to separate
+      // local streets. There is no continuous carriageway around the ground.
+      const plaza = new THREE.Mesh(new THREE.PlaneGeometry((siteInnerX + 24) * 2, (siteInnerZ + 24) * 2), forecourtConcrete);
+      plaza.rotation.x = -Math.PI / 2;
+      plaza.position.y = -0.18;
+      plaza.receiveShadow = true;
+      scene.add(plaza);
+      addStadiumForecourt(scene, club.id, siteInnerX, siteInnerZ, club.colors[1]);
+      for (const street of getStadiumApproachStreets(siteInnerX, siteInnerZ)) {
+        const horizontal = street.width > street.depth;
+        const length = horizontal ? street.width : street.depth;
+        addBox(street.width, .12, street.depth, street.x, -.11, street.z, forecourtAsphalt, scene, .98);
+        for (const edge of [-1, 1]) {
+          addBox(horizontal ? length : .3, .08, horizontal ? .3 : length,
+            street.x + (horizontal ? 0 : edge * 6.8), -.04,
+            street.z + (horizontal ? edge * 6.8 : 0), forecourtConcrete, scene, .98);
         }
-      }
-      // Four properly surfaced approaches connect the tarmac loop to the
-      // neighborhood. Kerbs and lane dashes make the outer ring read as a
-      // road network rather than a set of grey decorative bands.
-      const approachLength = 48;
-      const approachStart = 57;
-      const approachCenter = approachStart + approachLength / 2;
-      for (const direction of [-1, 1] as const) {
-        for (const axis of ["northSouth", "eastWest"] as const) {
-          const northSouth = axis === "northSouth";
-          const x = northSouth ? 0 : direction * (siteInnerX + approachCenter);
-          const z = northSouth ? direction * (siteInnerZ + approachCenter) : 0;
-          const width = 13;
-          addBox(northSouth ? width : approachLength, 0.055, northSouth ? approachLength : width, x, -0.105, z, forecourtAsphalt, scene, 0.98);
-          const roadEdge = width / 2 + 1.4;
-          for (const edgeSide of [-1, 1] as const) {
-            const edgeX = northSouth ? edgeSide * roadEdge : x;
-            const edgeZ = northSouth ? z : edgeSide * roadEdge;
-            addBox(northSouth ? 0.35 : approachLength, 0.07, northSouth ? approachLength : 0.35, edgeX, -0.04, edgeZ, forecourtConcrete, scene, 0.98);
-          }
-          for (let dash = 0; dash < 5; dash += 1) {
-            const offset = direction * ((northSouth ? siteInnerZ : siteInnerX) + approachStart + 5 + dash * 9);
-            addBox(northSouth ? 0.22 : 3.2, 0.04, northSouth ? 3.2 : 0.22, northSouth ? 0 : offset, -0.065, northSouth ? offset : 0, "#e1dfd5", scene, 0.9);
-          }
-        }
-      }
-      // Matchday entrance aprons get simple, grounded street furniture and
-      // warm lights without cluttering the pitch or changing live-match view.
-      for (const direction of [-1, 1] as const) {
-        for (const axis of ["northSouth", "eastWest"] as const) {
-          const northSouth = axis === "northSouth";
-          const x = northSouth ? direction * 9.5 : direction * (siteInnerX + 67);
-          const z = northSouth ? direction * (siteInnerZ + 67) : -direction * 9.5;
-          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 7.5, 8), material("#414945", 0.48, 0.44));
-          pole.position.set(x, 3.7, z);
-          pole.castShadow = true;
-          scene.add(pole);
-          const lamp = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.18, 0.38), material("#e9dca8", 0.4, 0.15));
-          lamp.position.set(x, 7.45, z);
-          scene.add(lamp);
-          const bollardX = northSouth ? x : x + direction * 11;
-          const bollardZ = northSouth ? z + direction * 11 : z;
-          addBox(0.48, 1.15, 0.48, bollardX, 0.48, bollardZ, "#303835", scene, 0.5);
-          addBox(0.5, 0.16, 0.5, bollardX, 1.04, bollardZ, club.colors[1], scene, 0.45);
+        if (roadLevel >= 2) for (let dash = 0; dash < 7; dash++) {
+          const offset = -length / 2 + 7 + dash * 10;
+          addBox(horizontal ? 3.8 : .18, .025, horizontal ? .18 : 3.8,
+            street.x + (horizontal ? offset : 0), -.035,
+            street.z + (horizontal ? 0 : offset), "#d5d2be", scene, .9);
         }
       }
     }
-    if (mode !== "match" && roadLevel >= 1) {
-      const road = material(roadLevel >= 2 ? "#45463c" : "#b6a988", 0.96, 0.01);
-      const roadMesh = new THREE.Mesh(new THREE.RingGeometry(0.96, 1, 144), road);
-      roadMesh.scale.set(siteInnerX + 43, siteInnerZ + 40, 1);
-      roadMesh.rotation.x = -Math.PI / 2;
-      roadMesh.position.y = -0.11;
-      roadMesh.receiveShadow = true;
-      scene.add(roadMesh);
-      if (roadLevel >= 2) {
-        const centerLine = material("#d7cfa7", 0.85, 0);
-        const marking = new THREE.Mesh(new THREE.RingGeometry(0.994, 1, 144), centerLine);
-        marking.scale.set(siteInnerX + 43, siteInnerZ + 40, 1);
-        marking.rotation.x = -Math.PI / 2;
-        marking.position.y = -0.06;
-        scene.add(marking);
-        for (const [x, z, horizontal] of [[0, -(siteInnerZ + 41), true], [0, siteInnerZ + 41, true], [-(siteInnerX + 44), 0, false], [siteInnerX + 44, 0, false]] as const) {
-          addBox(horizontal ? 7 : 20, 0.14, horizontal ? 20 : 7, x, -0.02, z, "#343b38", scene, 0.96);
-          addBox(0.18, 0.035, 4.2, x, 0.06, z, "#e0d6aa", scene, 0.85);
-        }
-      }
-      if (roadLevel >= 3) {
-        const treeCount = Math.max(12, Math.floor((siteInnerX + siteInnerZ) / 8));
-        for (let index = 0; index < treeCount; index += 1) {
-          const angle = index / treeCount * Math.PI * 2;
-          const x = Math.cos(angle) * (siteInnerX + 51);
-          const z = Math.sin(angle) * (siteInnerZ + 48);
-          addBox(0.45, 3.1, 0.45, x, 1.45, z, "#705c42", scene, 0.9);
-          const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(1.7, 1), material(index % 2 ? "#496c48" : "#58794c"));
-          crown.position.set(x, 4.1, z);
-          crown.castShadow = true;
-          scene.add(crown);
-        }
-      }
-    }
-    const pathEndX = siteInnerX + 12;
-    const pathEndZ = siteInnerZ + 12;
-    if (mode !== "match") {
-      for (const [x, z, horizontal] of [[0, -pathEndZ, true], [0, pathEndZ, true], [-pathEndX, 0, false], [pathEndX, 0, false]] as const) {
-        addBox(horizontal ? 6 : 18, 0.12, horizontal ? 18 : 6, x, -0.14, z, forecourtConcrete, scene, 0.98);
-      }
-    }
-
+    const groundObjectsStart = scene.children.length;
     const pitchTexture = buildPitchTexture(draft);
     const matchPitchGlow = mode === "match" ? "#285b25" : "#000000";
     const pitch = new THREE.Mesh(new THREE.PlaneGeometry(105, 68), new THREE.MeshStandardMaterial({
@@ -1209,20 +1159,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     pitch.position.set(0, 0.22, 0);
     pitch.receiveShadow = true;
     scene.add(pitch);
-    // Drainage runs and heating pipes are buried pitch systems; their debug
-    // guides must never appear as pale bars across the broadcast grass.
-    if (draft.drainage >= 55 && mode !== "match") {
-      for (let index = -3; index <= 3; index += 1) {
-        addBox(0.08, 0.025, 66, index * 13, 0.27, 0, draft.drainage >= 80 ? "#7d9d72" : "#6e8c67");
-      }
-    }
-    if (draft.underfloorHeating && mode !== "match") {
-      for (let index = -2; index <= 2; index += 1) addBox(0.16, 0.04, 64, index * 20, 0.3, 0, "#b67a43");
-      const heatIndicator = new THREE.PointLight("#d89448", 11, 34, 2);
-      heatIndicator.position.set(0, 1, 0);
-      scene.add(heatIndicator);
-    }
-
+    // Drainage and heating are buried; their status belongs in Ground Inspection.
     const goalMaterial = material("#ececdd", 0.42, 0.08);
     for (const end of [-1, 1]) {
       const goalX = end * 52.75;
@@ -1291,6 +1228,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       for (const post of posts) post.castShadow = true;
       for (const post of backPosts) post.castShadow = true;
     }
+
+    addStadiumMatchdayDetails(scene, club.colors[0] ?? "#315c49", club.colors[1] ?? "#d9e993");
 
     const movingPlayers: { group: THREE.Group; torso: THREE.Group; ring: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshStandardMaterial>; arms: THREE.Group[]; elbows: THREE.Group[]; legs: THREE.Group[]; knees: THREE.Group[]; feet: THREE.Group[]; x: number; z: number; phase: number; id: string; clubId: string; position: Position; attacksRight: boolean; role?: string; formationRole?: string; instruction?: MatchSceneMarker["instruction"]; markPlayerId?: string; forceFoot?: "Either" | "Left" | "Right"; pressTargetIds?: string[]; pace?: number; stamina?: number; condition?: number; style?: MatchSceneMarker["style"]; mentality?: MatchSceneMarker["mentality"]; pressingIntensity?: number; defensiveLine?: number; passingTempo?: number; tacticalPhasePlan?: TacticalPhasePlan; attackingWidth?: number; defensiveCompactness?: number }[] = [];
     if (mode === "match") {
@@ -1505,6 +1444,18 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     // Keep glazing reflective and readable, but make the bowl feel enclosed:
     // the previous tint left too much of the seating structure visually open.
     const glass = new THREE.MeshPhysicalMaterial({ color: "#789397", roughness: 0.34, metalness: 0.16, transparent: true, opacity: 0.94, side: THREE.DoubleSide, clearcoat: 0.42, clearcoatRoughness: 0.3 });
+    const mainStand = getMainStadiumStand(draft.standTiers, draft.tiers);
+    let stopCrestLoad: (() => void) | undefined;
+    const crestSurface = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0 }));
+    const crestSvg = crestSourceRef.current?.querySelector("svg");
+    if (mode === "facilities" && crestSvg) {
+      stopCrestLoad = loadEntranceSign(crestSvg, texture => {
+        if (crestSourceRef.current) crestSourceRef.current.dataset.textureStatus = "loaded";
+        (crestSurface.material as THREE.Material).dispose();
+        crestSurface.material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, alphaTest: 0.08, toneMapped: false });
+        invalidateScene();
+      });
+    }
     const standPickTargets: THREE.Group[] = [];
     const standPickSurfaces: THREE.Mesh[] = [];
     const makeStand = (side: StandSide) => {
@@ -1512,18 +1463,20 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       group.userData.standSide = side;
       standPickTargets.push(group);
       const design = getStandDesign(draft.standDesigns[side]);
+      const character = getStadiumCharacter(club.id, draft.architecture, side, design.profile);
       const structure = STAND_STRUCTURES[design.profile];
       const giantEnd = design.profile === "giant-end";
-      const baseRows = defaultStandRows;
-      const rows = giantEnd ? giantRows : Math.max(5, Math.round(baseRows * structure.rowFactor));
+      const rows = standRows(side);
       const rowRun = structure.treadDepth;
       const rowRise = structure.riserHeight;
+      const curvedDeck = structure.curve > 0;
+      const deckBow = (along: number, row: number) => stadiumDeckBow(design.profile, along, deckBounds, row / rows, rows * rowRun);
       const tierRun = rows * rowRun + (compactGround ? 2.5 : draft.capacity >= 30_000 ? 4.5 : 3.8);
       const tierRise = rows * rowRise + (compactGround ? 3.1 : draft.capacity <= 16_000 ? 3.8 : draft.capacity >= 30_000 ? 4.8 : 4.2);
       const roofType = draft.standRoofs?.[side] ?? draft.roof;
       const longSide = side === "north" || side === "south";
       const sign = side === "north" || side === "west" ? -1 : 1;
-      const tierCount = Math.max(1, Math.min(4, tiers[side]));
+      const tierCount = Math.max(1, Math.min(getStandMaxTiers(draft.standDesigns[side]), tiers[side]));
       const baseSpan = longSide
         ? compactGround ? 108 : draft.capacity <= 16_000 ? 116 : draft.capacity >= 45_000 ? 140 : draft.capacity >= 30_000 ? 132 : 122
         : compactGround ? 70 : draft.capacity <= 16_000 ? 75 : draft.capacity >= 45_000 ? 88 : draft.capacity >= 30_000 ? 83 : 78;
@@ -1571,7 +1524,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       // grey defaults with this club's colours. The helper checks legacy
       // lightness in sRGB so mid-grey saves are not mistaken for charcoal.
       const seatPalette = getStadiumSeatPalette(draft.standSeatColors[side], clubSeatPrimary);
+      seatPalette[2] = seatPalette[1].clone().lerp(new THREE.Color(club.colors[1]), 0.48);
       const seatMatrices: THREE.Matrix4[] = [];
+      const aisleMatrices: THREE.Matrix4[] = [];
       const seatColorIndices: number[] = [];
       const dummy = new THREE.Object3D();
       const seatYaw = side === "north" ? 0 : side === "south" ? Math.PI : side === "east" ? -Math.PI / 2 : Math.PI / 2;
@@ -1604,7 +1559,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
 
       // A solid, tapered concrete substructure closes the space beneath each seating deck.
       // It follows the rake, so the stand reads as a constructed building from every orbit angle.
-      for (let tier = 0; tier < tierCount; tier += 1) {
+      for (let tier = 0; tier < tierCount && !curvedDeck; tier += 1) {
         const underDeck = new THREE.Shape();
         underDeck.moveTo(0, 0.45);
         underDeck.lineTo(0, 1.38);
@@ -1629,6 +1584,14 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         group.add(mass);
       }
       for (let tier = 0; tier < tierCount; tier += 1) {
+        if (curvedDeck) {
+          const deck = new THREE.Mesh(createCurvedStadiumDeck({ profile: design.profile, side, bounds: deckBounds,
+            radius: startRadius + tier * tierRun, baseY: 1.5 + tier * tierRise, rows, run: rowRun, rise: rowRise }),
+            new THREE.MeshStandardMaterial({ color: structureBase, roughness: .86, side: THREE.DoubleSide }));
+          deck.castShadow = true;
+          deck.receiveShadow = true;
+          group.add(deck);
+        }
         if (tier > 0) {
           const lowerDeckTop = 1.5 + (tier - 1) * tierRise + (rows - 1) * rowRise + 0.42;
           const upperDeckBottom = 1.5 + tier * tierRise;
@@ -1640,43 +1603,60 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           const radial = startRadius + tier * tierRun + row * rowRun;
           const y = 1.5 + tier * tierRise + row * rowRise;
           const centerRadial = radial + rowRun * 0.5;
-          if (longSide) {
+          if (curvedDeck) {
+            // The continuous deck mesh carries the curved treads and risers.
+          } else if (longSide) {
             addBox(deckSpan, 0.42, rowRun, deckOffset, y, sign * centerRadial, row % 2 ? terrace : shell, group);
             addBox(deckSpan, 0.2, 0.16, deckOffset, y - 0.31, sign * (radial + rowRun - 0.08), "#d2d1c3", group, 0.55);
-            if (design.profile === "standing") addBox(span - 2, 0.16, 0.16, 0, y + 0.9, sign * (radial + rowRun - 0.12), "#d8b761", group, 0.38);
+            if (design.profile === "standing" || draft.standDesigns[side] === "continental-wall") addBox(deckSpan - 1, 0.16, 0.16, deckOffset, y + 0.9, sign * (radial + rowRun - 0.12), "#d8b761", group, 0.38);
           } else {
             addBox(rowRun, 0.42, deckSpan, sign * centerRadial, y, deckOffset, row % 2 ? terrace : shell, group);
             addBox(0.16, 0.2, deckSpan, sign * (radial + rowRun - 0.08), y - 0.31, deckOffset, "#d2d1c3", group, 0.55);
-            if (design.profile === "standing") addBox(0.16, 0.16, span - 2, sign * (radial + rowRun - 0.12), y + 0.9, 0, "#d8b761", group, 0.38);
+            if (design.profile === "standing" || draft.standDesigns[side] === "continental-wall") addBox(0.16, 0.16, deckSpan - 1, sign * (radial + rowRun - 0.12), y + 0.9, deckOffset, "#d8b761", group, 0.38);
+          }
+          // A single narrow stair aisle separates each seating block.
+          // Instance the treads to keep the draw-call count low.
+          if (draft.seats) {
+            const columns = Math.floor((deckSpan - 0.3) / 0.94);
+            for (let column = 27; column < columns; column += 28) {
+              const along = deckOffset - ((columns - 1) * 0.94) / 2 + column * 0.94;
+              if (along < deckBounds.min + 1 || along > deckBounds.max - 1) continue;
+              for (let step = 0; step < 2; step++) {
+                const r = radial + (step + .5) * rowRun / 2 + deckBow(along, row + (step + .5) / 2);
+                dummy.position.set(longSide ? along : sign * r, y + .23 + step * rowRise / 2, longSide ? sign * r : along);
+                dummy.rotation.set(0, 0, 0);
+                dummy.scale.set(longSide ? .86 : rowRun / 2, .16, longSide ? rowRun / 2 : .86);
+                dummy.updateMatrix();
+                aisleMatrices.push(dummy.matrix.clone());
+              }
+            }
           }
           // Keep the club's coloured seat model beneath the transparent crowd
           // atlas at every attendance level. Empty gaps still reveal the
           // actual stand colour on matchday instead of a grey backing.
           if (draft.seats) {
             const seatSpacing = 0.94;
-            const columns = Math.floor(span / seatSpacing);
+            const columns = Math.floor((deckSpan - 0.3) / seatSpacing);
             for (let column = 0; column < columns; column += 1) {
-              const sectionPosition = column % 24;
-              if (sectionPosition === 22 || sectionPosition === 23) continue;
-              const along = -((columns - 1) * seatSpacing) / 2 + column * seatSpacing;
+              if (column % 28 === 27) continue;
+              const along = deckOffset - ((columns - 1) * seatSpacing) / 2 + column * seatSpacing;
               // Leave the corner sector to its own curved rows. The two
               // separate seat grids used to occupy the same edge columns.
-              if (along < deckBounds.min + 0.45 || along > deckBounds.max - 0.45) continue;
-              const curved = Math.pow(along / halfSpan, 2) * structure.curve * 9;
-              const seatRadial = radial + 0.46 + curved;
+              if (along < deckBounds.min + 0.15 || along > deckBounds.max - 0.15) continue;
+              const seatRadial = radial + 0.46 + deckBow(along, row + .46 / rowRun);
               dummy.position.set(longSide ? along : sign * seatRadial, y + 0.18, longSide ? sign * seatRadial : along);
-              dummy.rotation.set(0, seatYaw, 0);
+              const seatTangent = stadiumDeckTangent(design.profile, along, deckBounds, (row + .46 / rowRun) / rows, rows * rowRun);
+              dummy.rotation.set(0, seatYaw + (side === "south" || side === "west" ? -seatTangent : seatTangent), 0);
               // Keep individual seats legible from the aerial designer view.
               // Slightly fuller chairs and club-colour emissive below prevent
               // the seating from blending into grey concrete at laptop scale.
-              dummy.scale.set(1.1, 1.24, 1);
+              dummy.scale.set(1, 1.06, 1);
               dummy.updateMatrix();
               seatMatrices.push(dummy.matrix.clone());
               // Keep the selected finish dominant across a stand. Use only
               // occasional lighter blocks as a seating pattern, so a red
               // stand still reads as red from the normal stadium camera.
-              const seatSection = Math.floor(column / 24) + tier;
-              seatColorIndices.push(seatSection % 8 === 7 ? 2 : 1);
+              seatColorIndices.push(stadiumSeatAccent(character, column, row, tier) ? 2 : 1);
             }
           } else {
             for (const aisle of [-0.4, 0, 0.4]) {
@@ -1699,22 +1679,29 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           const concourseFloor = addBox(longSide ? deckSpan : 4.4, 0.55, longSide ? 4.4 : deckSpan, longSide ? deckOffset : sign * concourseRadius, concourseY, longSide ? sign * concourseRadius : deckOffset, concourseColor, group, 0.54);
           concourseFloor.receiveShadow = true;
           const outerConcourseEdge = concourseRadius + 1.94;
-          const glassWall = new THREE.Mesh(new THREE.BoxGeometry(longSide ? span : 0.35, 3.15, longSide ? 0.35 : span), glass);
-          glassWall.position.set(longSide ? 0 : sign * outerConcourseEdge, concourseY + 1.8, longSide ? sign * outerConcourseEdge : 0);
+          const glassWall = new THREE.Mesh(new THREE.BoxGeometry(longSide ? deckSpan : 0.35, 3.15, longSide ? 0.35 : deckSpan), glass);
+          glassWall.position.set(longSide ? deckOffset : sign * outerConcourseEdge, concourseY + 1.8, longSide ? sign * outerConcourseEdge : deckOffset);
           glassWall.castShadow = true;
           group.add(glassWall);
           for (let mullion = -5; mullion <= 5; mullion += 1) {
-            const along = mullion * (span / 11);
+            const along = deckOffset + mullion * (deckSpan / 11);
             if (longSide) addBox(0.22, 3.35, 0.26, along, concourseY + 1.8, sign * outerConcourseEdge, "#d3ddd2", group, 0.3);
             else addBox(0.26, 3.35, 0.22, sign * outerConcourseEdge, concourseY + 1.8, along, "#d3ddd2", group, 0.3);
           }
         }
       }
+      if (aisleMatrices.length) {
+        const stairs = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material("#a49e8b", .9), aisleMatrices.length);
+        aisleMatrices.forEach((matrix, index) => stairs.setMatrixAt(index, matrix));
+        stairs.instanceMatrix.needsUpdate = true;
+        stairs.receiveShadow = true;
+        group.add(stairs);
+      }
       if (seatMatrices.length) {
         const standSeatMaterial = seatMaterial.clone();
         standSeatMaterial.emissive.copy(seatPalette[1]);
         // Seat colour must survive roof shade, distance and mobile rendering.
-        standSeatMaterial.emissiveIntensity = 0.58;
+        standSeatMaterial.emissiveIntensity = 0.16;
         const seats = new THREE.InstancedMesh(seatGeometry, standSeatMaterial, seatMatrices.length);
         seatMatrices.forEach((matrix, index) => { seats.setMatrixAt(index, matrix); seats.setColorAt(index, seatPalette[seatColorIndices[index]]); });
         seats.instanceMatrix.needsUpdate = true;
@@ -1728,18 +1715,10 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       // the same saved design shown in Club Facilities.
       if (showPhotographicCrowd && bankMaterial) {
         for (let tier = 0; tier < tierCount; tier += 1) {
-          const negativeCorner = longSide
-            ? side === "north" ? draft.cornerStands.northWest : draft.cornerStands.southWest
-            : side === "east" ? draft.cornerStands.northEast : draft.cornerStands.northWest;
-          const positiveCorner = longSide
-            ? side === "north" ? draft.cornerStands.northEast : draft.cornerStands.southEast
-            : side === "east" ? draft.cornerStands.southEast : draft.cornerStands.southWest;
-          const cornerSeatLimit = longSide ? 48 : 30;
-          const negativeTrim = negativeCorner ? Math.max(0, halfSpan - cornerSeatLimit) : 0;
-          const positiveTrim = positiveCorner ? Math.max(0, halfSpan - cornerSeatLimit) : 0;
-          const panelWidth = Math.max(1, span - 2 - negativeTrim - positiveTrim);
-          const alongOffset = (negativeTrim - positiveTrim) / 2 * (side === "south" || side === "west" ? -1 : 1);
-          const crowdBank = new THREE.Mesh(new THREE.PlaneGeometry(panelWidth, bankHeight), bankMaterial.clone());
+          const panelWidth = Math.max(1, deckSpan - 0.9);
+          const alongOffset = deckOffset;
+          const bankGeometry = new THREE.PlaneGeometry(panelWidth, bankHeight, curvedDeck ? 24 : 1, curvedDeck ? 8 : 1);
+          const crowdBank = new THREE.Mesh(bankGeometry, bankMaterial.clone());
           // Match the rake of the saved seating deck. The old vertical strip
           // sat on the front lip of each stand, making the crowd look like a
           // narrow sticker instead of a full bank of spectators.
@@ -1762,6 +1741,22 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           const normal = along.clone().cross(slope).normalize();
           const up = normal.clone().cross(along).normalize();
           crowdBank.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(along, up, normal));
+          if (curvedDeck) {
+            // Bend the crowd surface with the seating rows in the bank's local
+            // coordinates. A flat atlas otherwise cuts through the curved deck.
+            const inverse = crowdBank.quaternion.clone().invert();
+            const outwardLocal = new THREE.Vector3(longSide ? 0 : sign, 0, longSide ? sign : 0).applyQuaternion(inverse);
+            const vertices = bankGeometry.getAttribute("position");
+            for (let i = 0; i < vertices.count; i++) {
+              const worldAlong = alongOffset + vertices.getX(i) * (side === "south" || side === "west" ? -1 : 1);
+              const fraction = vertices.getY(i) / bankHeight + .5;
+              const bow = deckBow(worldAlong, fraction * rows);
+              vertices.setXYZ(i, vertices.getX(i) + outwardLocal.x * bow, vertices.getY(i) + outwardLocal.y * bow,
+                vertices.getZ(i) + outwardLocal.z * bow);
+            }
+            vertices.needsUpdate = true;
+            bankGeometry.computeVertexNormals();
+          }
           crowdBank.renderOrder = 2;
           crowdBank.frustumCulled = false;
           crowdBankTargets.push({ mesh: crowdBank, side, tier, span: panelWidth, bankHeight });
@@ -1777,10 +1772,10 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const facadeHeight = Math.max(7, topY * 0.42);
       const addMasonryArches = () => {
         if (facadeType !== "Brick & stone") return;
-        const bayCount = Math.max(4, Math.floor(span / 9));
+        const bayCount = Math.max(4, Math.floor(deckSpan / 9));
         const stone = material("#c29a72", 0.78, 0.02);
         for (let bay = 0; bay < bayCount; bay += 1) {
-          const along = -span / 2 + (bay + 0.5) * span / bayCount;
+          const along = deckBounds.min + (bay + 0.5) * deckSpan / bayCount;
           const arch = new THREE.Mesh(new THREE.TorusGeometry(1.28, 0.15, 7, 20, Math.PI), stone);
           arch.position.set(longSide ? along : sign * (facadeRadius + 2.42), 3.55, longSide ? sign * (facadeRadius + 2.42) : along);
           if (!longSide) arch.rotation.y = Math.PI / 2;
@@ -1792,128 +1787,216 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       };
       addMasonryArches();
       if (longSide) {
-        addBox(span + 4, openFacade ? 1.1 : 2.5, 4, 0, openFacade ? 0.55 : 1.25, sign * facadeRadius, façadeTint, group, 0.58);
-        addBox(span + 4, 0.52, 4.4, 0, 2.7, sign * facadeRadius, accentFacadeBand, group, 0.6);
+        addBox(deckSpan, openFacade ? 1.1 : 2.5, 4, deckOffset, openFacade ? 0.55 : 1.25, sign * facadeRadius, façadeTint, group, 0.58);
+        addBox(deckSpan, 0.52, 4.4, deckOffset, 2.7, sign * facadeRadius, accentFacadeBand, group, 0.6);
         const windowBandHeight = Math.max(2.2, facadeHeight - 4.2);
         if (glassFacade) {
-          const glazedBand = new THREE.Mesh(new THREE.BoxGeometry(span - 1.5, windowBandHeight, 0.22), glass);
-          glazedBand.position.set(0, 2.8 + windowBandHeight / 2, sign * (facadeRadius + 2.06));
+          const glazedBand = new THREE.Mesh(new THREE.BoxGeometry(deckSpan - 1.5, windowBandHeight, 0.22), glass);
+          glazedBand.position.set(deckOffset, 2.8 + windowBandHeight / 2, sign * (facadeRadius + 2.06));
           group.add(glazedBand);
-          for (let mullion = -8; mullion <= 8; mullion += 1) addBox(0.32, windowBandHeight + 0.2, 0.34, mullion * (span / 17), 2.8 + windowBandHeight / 2, sign * (facadeRadius + 2.13), clubFacadeRib, group, 0.42);
+          for (let mullion = -8; mullion <= 8; mullion += 1) addBox(0.32, windowBandHeight + 0.2, 0.34, deckOffset + mullion * (deckSpan / 17), 2.8 + windowBandHeight / 2, sign * (facadeRadius + 2.13), clubFacadeRib, group, 0.42);
         } else if (openFacade) {
-          const posts = Math.max(8, Math.floor(span / 5));
+          const posts = Math.max(8, Math.floor(deckSpan / 5));
           for (let post = 0; post <= posts; post += 1) {
-            const x = -span / 2 + post * span / posts;
+            const x = deckBounds.min + post * deckSpan / posts;
             addBox(0.48, windowBandHeight + 0.4, 0.55, x, 2.8 + windowBandHeight / 2, sign * (facadeRadius + 2.2), "#d5d0bc", group, 0.62);
           }
-          addBox(span, 0.28, 0.42, 0, 2.95, sign * (facadeRadius + 2.32), club.colors[0], group, 0.52);
+          addBox(deckSpan, 0.28, 0.42, deckOffset, 2.95, sign * (facadeRadius + 2.32), club.colors[0], group, 0.52);
         } else {
-          addBox(span - 1.5, windowBandHeight, 0.28, 0, 2.8 + windowBandHeight / 2, sign * (facadeRadius + 2.06), facadeMaterial!, group, facadeType === "Brick & stone" ? 0.93 : 0.68);
+          addBox(deckSpan - 1.5, windowBandHeight, 0.28, deckOffset, 2.8 + windowBandHeight / 2, sign * (facadeRadius + 2.06), facadeMaterial!, group, facadeType === "Brick & stone" ? 0.93 : 0.68);
           const ribs = facadeType === "Ribbed metal" ? 20 : facadeType === "Exposed concrete" ? 8 : 12;
           for (let rib = 0; rib <= ribs; rib += 1) {
-            const x = -span / 2 + rib * (span / ribs);
+            const x = deckBounds.min + rib * (deckSpan / ribs);
             addBox(facadeType === "Ribbed metal" ? 0.27 : 0.46, windowBandHeight + 0.18, 0.42, x, 2.8 + windowBandHeight / 2, sign * (facadeRadius + 2.19), facadeType === "Brick & stone" ? "#98765d" : facadeType === "Ribbed metal" ? clubFacadeRib : neutralConcreteRib, group, 0.75);
           }
-          for (let window = -3; window <= 3; window += 1) addBox(3.4, 1.15, 0.12, window * (span / 8), 4.4, sign * (facadeRadius + 2.34), "#b8c4ad", group, 0.42);
+          for (let window = -3; window <= 3; window += 1) addBox(3.4, 1.15, 0.12, deckOffset + window * (deckSpan / 8), 4.4, sign * (facadeRadius + 2.34), "#b8c4ad", group, 0.42);
         }
         const pierCount = compactGround ? 5 : 8;
         for (let pier = 0; pier <= pierCount; pier += 1) {
-          const x = -span / 2 + pier * span / pierCount;
+          const x = deckBounds.min + pier * deckSpan / pierCount;
           addBox(0.78, windowBandHeight + 0.55, 0.62, x, 2.8 + windowBandHeight / 2, sign * (facadeRadius + 2.32), facadeType === "Brick & stone" ? "#b38a67" : clubFacadeRib, group, 0.56);
           addBox(1.5, 0.4, 1.25, x, 2.97 + windowBandHeight, sign * (facadeRadius + 2.34), club.colors[1], group, 0.42);
         }
-        addBox(span + 4, 0.7, 4.2, 0, facadeHeight + 0.35, sign * facadeRadius, façadeTint, group, 0.58);
-        const selectionStripe = addBox(span, 0.42, 0.5, 0, 3.24, sign * (facadeRadius + 2.22), club.colors[1], group, 0.34);
+        addBox(deckSpan, 0.7, 4.2, deckOffset, facadeHeight + 0.35, sign * facadeRadius, façadeTint, group, 0.58);
+        const selectionStripe = addBox(deckSpan, 0.42, 0.5, deckOffset, 3.24, sign * (facadeRadius + 2.22), club.colors[1], group, 0.34);
         selectionStripe.visible = selectedStandRef.current === side;
         selectionIndicatorsRef.current[side] = selectionStripe;
         const entrances = compactGround ? [-0.31, 0, 0.31] : [-0.36, -0.12, 0.12, 0.36];
         for (const fraction of entrances) {
-          const entranceX = span * fraction;
+          const entranceX = deckOffset + deckSpan * fraction;
           addBox(3.4, 3.1, 0.42, entranceX, 1.82, sign * (facadeRadius + 2.3), "#253a32", group, 0.35);
           addBox(4.3, 0.46, 2.15, entranceX, 3.64, sign * (facadeRadius + 2.75), club.colors[0], group, 0.48);
           addBox(0.24, 2.75, 0.5, entranceX - 1.7, 1.82, sign * (facadeRadius + 2.52), "#d0c49b", group, 0.55);
           addBox(0.24, 2.75, 0.5, entranceX + 1.7, 1.82, sign * (facadeRadius + 2.52), "#d0c49b", group, 0.55);
         }
       } else {
-        addBox(4, openFacade ? 1.1 : 2.5, span + 4, sign * facadeRadius, openFacade ? 0.55 : 1.25, 0, façadeTint, group, 0.58);
-        addBox(4.4, 0.52, span + 4, sign * facadeRadius, 2.7, 0, accentFacadeBand, group, 0.6);
+        addBox(4, openFacade ? 1.1 : 2.5, deckSpan, sign * facadeRadius, openFacade ? 0.55 : 1.25, deckOffset, façadeTint, group, 0.58);
+        addBox(4.4, 0.52, deckSpan, sign * facadeRadius, 2.7, deckOffset, accentFacadeBand, group, 0.6);
         const windowBandHeight = Math.max(2.2, facadeHeight - 4.2);
         if (glassFacade) {
-          const glazedBand = new THREE.Mesh(new THREE.BoxGeometry(0.22, windowBandHeight, span - 1.5), glass);
-          glazedBand.position.set(sign * (facadeRadius + 2.06), 2.8 + windowBandHeight / 2, 0);
+          const glazedBand = new THREE.Mesh(new THREE.BoxGeometry(0.22, windowBandHeight, deckSpan - 1.5), glass);
+          glazedBand.position.set(sign * (facadeRadius + 2.06), 2.8 + windowBandHeight / 2, deckOffset);
           group.add(glazedBand);
-          for (let mullion = -5; mullion <= 5; mullion += 1) addBox(0.34, windowBandHeight + 0.2, 0.32, sign * (facadeRadius + 2.13), 2.8 + windowBandHeight / 2, mullion * (span / 11), clubFacadeRib, group, 0.42);
+          for (let mullion = -5; mullion <= 5; mullion += 1) addBox(0.34, windowBandHeight + 0.2, 0.32, sign * (facadeRadius + 2.13), 2.8 + windowBandHeight / 2, deckOffset + mullion * (deckSpan / 11), clubFacadeRib, group, 0.42);
         } else if (openFacade) {
-          const posts = Math.max(6, Math.floor(span / 5));
+          const posts = Math.max(6, Math.floor(deckSpan / 5));
           for (let post = 0; post <= posts; post += 1) {
-            const z = -span / 2 + post * span / posts;
+            const z = deckBounds.min + post * deckSpan / posts;
             addBox(0.55, windowBandHeight + 0.4, 0.48, sign * (facadeRadius + 2.2), 2.8 + windowBandHeight / 2, z, "#d5d0bc", group, 0.62);
           }
-          addBox(0.42, 0.28, span, sign * (facadeRadius + 2.32), 2.95, 0, club.colors[0], group, 0.52);
+          addBox(0.42, 0.28, deckSpan, sign * (facadeRadius + 2.32), 2.95, deckOffset, club.colors[0], group, 0.52);
         } else {
-          addBox(0.28, windowBandHeight, span - 1.5, sign * (facadeRadius + 2.06), 2.8 + windowBandHeight / 2, 0, facadeMaterial!, group, facadeType === "Brick & stone" ? 0.93 : 0.68);
+          addBox(0.28, windowBandHeight, deckSpan - 1.5, sign * (facadeRadius + 2.06), 2.8 + windowBandHeight / 2, deckOffset, facadeMaterial!, group, facadeType === "Brick & stone" ? 0.93 : 0.68);
           const ribs = facadeType === "Ribbed metal" ? 13 : facadeType === "Exposed concrete" ? 6 : 8;
           for (let rib = 0; rib <= ribs; rib += 1) {
-            const z = -span / 2 + rib * (span / ribs);
+            const z = deckBounds.min + rib * (deckSpan / ribs);
             addBox(0.42, windowBandHeight + 0.18, facadeType === "Ribbed metal" ? 0.27 : 0.46, sign * (facadeRadius + 2.19), 2.8 + windowBandHeight / 2, z, facadeType === "Brick & stone" ? new THREE.Color("#b38a67").lerp(vividClubPrimary, 0.3).getStyle() : facadeType === "Ribbed metal" ? clubFacadeRib : neutralConcreteRib, group, 0.75);
           }
-          for (let window = -2; window <= 2; window += 1) addBox(0.12, 1.15, 3.4, sign * (facadeRadius + 2.34), 4.4, window * (span / 6), "#b8c4ad", group, 0.42);
+          for (let window = -2; window <= 2; window += 1) addBox(0.12, 1.15, 3.4, sign * (facadeRadius + 2.34), 4.4, deckOffset + window * (deckSpan / 6), "#b8c4ad", group, 0.42);
         }
         const pierCount = compactGround ? 4 : 5;
         for (let pier = 0; pier <= pierCount; pier += 1) {
-          const z = -span / 2 + pier * span / pierCount;
+          const z = deckBounds.min + pier * deckSpan / pierCount;
           addBox(0.62, windowBandHeight + 0.55, 0.78, sign * (facadeRadius + 2.32), 2.8 + windowBandHeight / 2, z, facadeType === "Brick & stone" ? "#b38a67" : clubFacadeRib, group, 0.56);
           addBox(1.25, 0.4, 1.5, sign * (facadeRadius + 2.34), 2.97 + windowBandHeight, z, club.colors[1], group, 0.42);
         }
-        addBox(4.2, 0.7, span + 4, sign * facadeRadius, facadeHeight + 0.35, 0, façadeTint, group, 0.58);
-        const selectionStripe = addBox(0.5, 0.42, span, sign * (facadeRadius + 2.22), 3.24, 0, club.colors[1], group, 0.34);
+        addBox(4.2, 0.7, deckSpan, sign * facadeRadius, facadeHeight + 0.35, deckOffset, façadeTint, group, 0.58);
+        const selectionStripe = addBox(0.5, 0.42, deckSpan, sign * (facadeRadius + 2.22), 3.24, deckOffset, club.colors[1], group, 0.34);
         selectionStripe.visible = selectedStandRef.current === side;
         selectionIndicatorsRef.current[side] = selectionStripe;
         const entrances = compactGround ? [-0.28, 0, 0.28] : [-0.34, 0, 0.34];
         for (const fraction of entrances) {
-          const entranceZ = span * fraction;
+          const entranceZ = deckOffset + deckSpan * fraction;
           addBox(0.42, 3.1, 3.4, sign * (facadeRadius + 2.3), 1.82, entranceZ, "#253a32", group, 0.35);
           addBox(2.15, 0.46, 4.3, sign * (facadeRadius + 2.75), 3.64, entranceZ, club.colors[0], group, 0.48);
           addBox(0.5, 2.75, 0.24, sign * (facadeRadius + 2.52), 1.82, entranceZ - 1.7, "#d0c49b", group, 0.55);
           addBox(0.5, 2.75, 0.24, sign * (facadeRadius + 2.52), 1.82, entranceZ + 1.7, "#d0c49b", group, 0.55);
         }
       }
-      const faceX = longSide ? 0 : sign * (facadeRadius + 2.55);
-      const faceZ = longSide ? sign * (facadeRadius + 2.55) : 0;
+      // Architectural details follow the selected stand, independently of the
+      // ground's architectural family. Keep all members on the solid frontage.
+      if (design.profile === "metal-shroud" || design.profile === "urban-grandstand" || design.profile === "sweeping-canopy") {
+        const point = (along: number, radius: number, y: number) => new THREE.Vector3(
+          longSide ? along : sign * radius, y, longSide ? sign * radius : along,
+        );
+        const members: StructuralBeam[] = [];
+        const radius = facadeRadius + 2.38;
+        const count = Math.max(5, Math.round(deckSpan / (design.profile === "metal-shroud" ? 2.6 : 8)));
+        const height = Math.max(2.2, facadeHeight - 4.2);
+        for (let index = 0; index <= count; index += 1) {
+          const along = deckBounds.min + deckSpan * index / count;
+          if (design.profile === "metal-shroud") {
+            // Shallow angled fins catch light on the metal skin.
+            members.push({ from: point(along, radius + .05, 2.9),
+              to: point(Math.min(deckBounds.max, along + .65), radius + .34, 2.8 + height),
+              thickness: .14, color: index % 4 ? "#aab3b3" : "#718084" });
+          } else if (design.profile === "urban-grandstand") {
+            members.push({ from: point(along, radius, facadeHeight + .5),
+              to: point(along, outerRadius + 1.8, topY + 2.3), thickness: .32, color: "#707d79" });
+          } else {
+            members.push({ from: point(along, radius, 3), to: point(along, radius + .32, facadeHeight + .2),
+              thickness: .2, color: "#afc2bf" });
+          }
+        }
+        if (design.profile === "metal-shroud") {
+          for (const fraction of [.28, .57, .86]) {
+            const y = 2.8 + height * fraction;
+            if (longSide) addBox(deckSpan, .24, .38, deckOffset, y, sign * (radius + .12), "#b8bdbc", group, .34);
+            else addBox(.38, .24, deckSpan, sign * (radius + .12), y, deckOffset, "#b8bdbc", group, .34);
+          }
+        }
+        const detailBatch = createStructuralBeamBatch(members);
+        if (detailBatch) group.add(detailBatch);
+      }
+      // Grounded entrance bollards mark the public access points on each stand.
+      for (const entrance of [-0.32, 0.32]) {
+        for (const offset of [-2.1, 2.1]) {
+          const along = deckOffset + deckSpan * entrance + offset;
+          addBox(longSide ? 0.32 : 0.32, 1.15, 0.32, longSide ? along : sign * (facadeRadius + 4.1), 0.575, longSide ? sign * (facadeRadius + 4.1) : along, "#465654", group, 0.5);
+          addBox(0.36, 0.18, 0.36, longSide ? along : sign * (facadeRadius + 4.1), 0.95, longSide ? sign * (facadeRadius + 4.1) : along, club.colors[1], group, 0.4);
+        }
+      }
       const faceRotation = longSide ? side === "north" ? Math.PI : 0 : side === "west" ? -Math.PI / 2 : Math.PI / 2;
       const standName = getStadiumStandTitle(club, draft, side);
       const plaqueNote = side === "north" ? "Official stadium partner"
         : side === "east" ? "Honouring the club's greats"
           : side === "south" ? `Established ${club.foundedYear ?? "by the community"}`
             : "The home end";
-      const exteriorSignWidth = Math.min(span * 0.82, 76);
-      const exteriorSignHeight = 3;
-      const exteriorSignY = Math.min(facadeHeight - 1.45, Math.max(4.2, facadeHeight * 0.62));
+      const exteriorSignWidth = Math.min(deckSpan * 0.48, 38);
+      const signOffset = deckOffset;
+      const exteriorSignHeight = 2.5;
+      const exteriorSignY = Math.max(2.1, Math.min(facadeHeight - 1.7, facadeHeight * 0.62));
       // Mount one compact stand plaque directly onto the outer facade in every
       // facilities view. Keep it within the wall height so it cannot appear to
       // float above the roofline.
       const showExteriorStandName = mode === "facilities";
-      const showPitchStandName = false;
-      if (showExteriorStandName && longSide) {
-        addBox(exteriorSignWidth + 1.4, exteriorSignHeight + 0.48, 0.54, 0, exteriorSignY, sign * (facadeRadius + 2.52), "#0b1820", group, 0.34);
-        addBox(exteriorSignWidth + 0.8, 0.14, 0.59, 0, exteriorSignY + exteriorSignHeight / 2, sign * (facadeRadius + 2.55), club.colors[1], group, 0.34);
-        const exteriorPlaque = new THREE.Mesh(new THREE.PlaneGeometry(exteriorSignWidth, exteriorSignHeight), new THREE.MeshBasicMaterial({ map: standPlaqueTexture(standName, plaqueNote, club.colors[0], club.colors[1]), side: THREE.DoubleSide, toneMapped: false }));
-        exteriorPlaque.position.set(0, exteriorSignY, sign * (facadeRadius + 2.82));
+      const showPitchStandName = mode === "facilities" && preset === "Pitch";
+      if (showExteriorStandName && side !== mainStand && longSide) {
+        addBox(exteriorSignWidth + 1.4, exteriorSignHeight + 0.48, 0.54, signOffset, exteriorSignY, sign * (facadeRadius + 2.52), "#0b1820", group, 0.34);
+        addBox(exteriorSignWidth + 0.8, 0.14, 0.59, signOffset, exteriorSignY + exteriorSignHeight / 2, sign * (facadeRadius + 2.55), club.colors[1], group, 0.34);
+        const exteriorPlaque = new THREE.Mesh(new THREE.PlaneGeometry(exteriorSignWidth, exteriorSignHeight), new THREE.MeshBasicMaterial({ map: standPlaqueTexture(standName, plaqueNote, club.colors[0], club.colors[1], exteriorSignWidth / exteriorSignHeight), side: THREE.DoubleSide, toneMapped: false }));
+        exteriorPlaque.position.set(signOffset, exteriorSignY, sign * (facadeRadius + 2.82));
         exteriorPlaque.rotation.y = faceRotation;
         group.add(exteriorPlaque);
-      } else if (showExteriorStandName) {
-        addBox(0.54, exteriorSignHeight + 0.48, exteriorSignWidth + 1.4, sign * (facadeRadius + 2.52), exteriorSignY, 0, "#0b1820", group, 0.34);
-        addBox(0.59, 0.14, exteriorSignWidth + 0.8, sign * (facadeRadius + 2.55), exteriorSignY + exteriorSignHeight / 2, 0, club.colors[1], group, 0.34);
-        const exteriorPlaque = new THREE.Mesh(new THREE.PlaneGeometry(exteriorSignWidth, exteriorSignHeight), new THREE.MeshBasicMaterial({ map: standPlaqueTexture(standName, plaqueNote, club.colors[0], club.colors[1]), side: THREE.DoubleSide, toneMapped: false }));
-        exteriorPlaque.position.set(sign * (facadeRadius + 2.82), exteriorSignY, 0);
+      } else if (showExteriorStandName && side !== mainStand) {
+        addBox(0.54, exteriorSignHeight + 0.48, exteriorSignWidth + 1.4, sign * (facadeRadius + 2.52), exteriorSignY, signOffset, "#0b1820", group, 0.34);
+        addBox(0.59, 0.14, exteriorSignWidth + 0.8, sign * (facadeRadius + 2.55), exteriorSignY + exteriorSignHeight / 2, signOffset, club.colors[1], group, 0.34);
+        const exteriorPlaque = new THREE.Mesh(new THREE.PlaneGeometry(exteriorSignWidth, exteriorSignHeight), new THREE.MeshBasicMaterial({ map: standPlaqueTexture(standName, plaqueNote, club.colors[0], club.colors[1], exteriorSignWidth / exteriorSignHeight), side: THREE.DoubleSide, toneMapped: false }));
+        exteriorPlaque.position.set(sign * (facadeRadius + 2.82), exteriorSignY, signOffset);
         exteriorPlaque.rotation.y = faceRotation;
         group.add(exteriorPlaque);
       }
-      const fasciaNameWidth = Math.min(span * 0.67, 74);
-      const fasciaNameY = Math.max(8.2, Math.min(topY - 1.25, topY - 0.6));
-      const fasciaNameRadial = startRadius - 0.9;
-      const fasciaNameX = longSide ? 0 : sign * fasciaNameRadial;
-      const fasciaNameZ = longSide ? sign * fasciaNameRadial : 0;
+      if (mode === "facilities" && side === mainStand) {
+        // Separate the mounted crest from the lettering so its proportions stay intact.
+        const { crest, crestCenter, nameCenter, nameWidth } = getStadiumSignLayout(side, deckBounds, facadeHeight, true);
+        const signWidth = nameWidth;
+        const signHeight = Math.min(1.85, facadeHeight * 0.23);
+        const { height: crestHeight, width: crestWidth } = crest;
+        const signY = Math.min(facadeHeight - crestHeight / 2 - 0.35, Math.max(3.5, facadeHeight * 0.64));
+        const crestAlong = crestCenter;
+        const signRadial = sign * (facadeRadius + 2.82);
+        if (longSide) {
+          addBox(signWidth + 0.5, signHeight + 0.35, 0.42, nameCenter, signY, sign * (facadeRadius + 2.54), "#172722", group, 0.4);
+
+        } else {
+          addBox(0.42, signHeight + 0.35, signWidth + 0.5, sign * (facadeRadius + 2.54), signY, nameCenter, "#172722", group, 0.4);
+
+        }
+        const namePlate = new THREE.Mesh(new THREE.PlaneGeometry(signWidth, signHeight), new THREE.MeshBasicMaterial({ map: standPlaqueTexture(standName, plaqueNote, club.colors[0], club.colors[1], signWidth / signHeight), side: THREE.DoubleSide, toneMapped: false }));
+        namePlate.position.set(longSide ? nameCenter : signRadial, signY, longSide ? signRadial : nameCenter);
+        namePlate.rotation.y = faceRotation;
+        group.add(namePlate);
+        // Mount the transparent enamel artwork flush with the facade signage.
+        crestSurface.material.depthWrite = false;
+        crestSurface.geometry.dispose();
+        crestSurface.geometry = new THREE.PlaneGeometry(crestWidth, crestHeight);
+        const crestRadial = sign * (facadeRadius + 2.78);
+        crestSurface.position.set(longSide ? crestAlong : crestRadial, signY, longSide ? crestRadial : crestAlong);
+        crestSurface.rotation.y = faceRotation;
+        group.add(crestSurface);
+        // Follow the actual badge silhouette for a shallow cast-metal backing.
+        // A rectangular mount makes the crest look like a sticker on the wall.
+        const outline = crestSvg?.querySelector<SVGPathElement>(":scope > path");
+        if (outline && crestWidth > 0 && crestHeight > 0) {
+          const length = outline.getTotalLength();
+          const points = Array.from({ length: 128 }, (_, index) => {
+            const point = outline.getPointAtLength(length * index / 128);
+            return new THREE.Vector2((point.x - 64) / 128 * crestWidth * 1.035, (68 - point.y) / 136 * crestHeight * 1.035);
+          });
+          const backing = new THREE.Mesh(
+            new THREE.ExtrudeGeometry(new THREE.Shape(points), { depth: .12, bevelEnabled: true, bevelSegments: 2, steps: 1, bevelSize: .025, bevelThickness: .025 }),
+            new THREE.MeshStandardMaterial({ color: "#746447", metalness: .65, roughness: .38 }),
+          );
+          backing.rotation.y = faceRotation;
+          backing.position.copy(crestSurface.position).add(new THREE.Vector3(0, 0, -.16).applyAxisAngle(new THREE.Vector3(0, 1, 0), faceRotation));
+          group.add(backing);
+        }
+      }
+      const fasciaNameWidth = Math.min(deckSpan * 0.67, 74);
+      const fasciaNameY = Math.max(2.4, topY - 1.25);
+      const fasciaNameRadial = startRadius + (tierCount - 1) * tierRun + rows * rowRun - 0.5;
+      const fasciaNameX = longSide ? deckOffset : sign * fasciaNameRadial;
+      const fasciaNameZ = longSide ? sign * fasciaNameRadial : deckOffset;
       if (showPitchStandName) {
         if (longSide) addBox(fasciaNameWidth + 2, 4.9, 0.92, fasciaNameX, fasciaNameY, fasciaNameZ, "#0b1820", group, 0.36);
         else addBox(0.92, 4.9, fasciaNameWidth + 2, fasciaNameX, fasciaNameY, fasciaNameZ, "#0b1820", group, 0.36);
@@ -1924,7 +2007,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         fasciaName.position.set(
           longSide ? 0 : fasciaNameX - sign * 0.4,
           fasciaNameY,
-          longSide ? fasciaNameZ - sign * 0.46 : 0,
+          longSide ? fasciaNameZ - sign * 0.46 : deckOffset,
         );
         fasciaName.rotation.y = longSide ? (side === "north" ? 0 : Math.PI) : (side === "east" ? -Math.PI / 2 : Math.PI / 2);
         group.add(fasciaName);
@@ -1932,15 +2015,15 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const frontage = draft.standFrontages[side];
       if (frontage !== "None") {
         if (longSide) {
-          const panelWidth = Math.min(span * 0.44, 30);
-          addBox(panelWidth, 4.3, 0.5, 0, 4.5, sign * (facadeRadius + 2.38), frontage === "Club superstore" ? "#c6a35c" : frontage === "Restaurant" ? "#8b5b43" : "#637d69", group, 0.4);
-          addBox(panelWidth + 1.4, 0.46, 0.9, 0, 6.9, sign * (facadeRadius + 2.48), club.colors[0], group, 0.38);
-          addLabel(frontage.toUpperCase(), 0, 7.02, sign * (facadeRadius + 2.98), panelWidth * 0.84, 1.05, "#183027", side === "north" ? Math.PI : 0);
+          const panelWidth = Math.min(deckSpan * 0.44, 30);
+          addBox(panelWidth, 4.3, 0.5, deckOffset, 4.5, sign * (facadeRadius + 2.38), frontage === "Club superstore" ? "#c6a35c" : frontage === "Restaurant" ? "#8b5b43" : "#637d69", group, 0.4);
+          addBox(panelWidth + 1.4, 0.46, 0.9, deckOffset, 6.9, sign * (facadeRadius + 2.48), club.colors[0], group, 0.38);
+          addLabel(frontage.toUpperCase(), deckOffset, 7.02, sign * (facadeRadius + 2.98), panelWidth * 0.84, 1.05, "#183027", side === "north" ? Math.PI : 0);
         } else {
-          const panelWidth = Math.min(span * 0.44, 26);
-          addBox(0.5, 4.3, panelWidth, sign * (facadeRadius + 2.38), 4.5, 0, frontage === "Club superstore" ? "#c6a35c" : frontage === "Restaurant" ? "#8b5b43" : "#637d69", group, 0.4);
-          addBox(0.9, 0.46, panelWidth + 1.4, sign * (facadeRadius + 2.48), 6.9, 0, club.colors[0], group, 0.38);
-          addLabel(frontage.toUpperCase(), sign * (facadeRadius + 2.98), 7.02, 0, panelWidth * 0.84, 1.05, "#183027", side === "west" ? -Math.PI / 2 : Math.PI / 2);
+          const panelWidth = Math.min(deckSpan * 0.44, 26);
+          addBox(0.5, 4.3, panelWidth, sign * (facadeRadius + 2.38), 4.5, deckOffset, frontage === "Club superstore" ? "#c6a35c" : frontage === "Restaurant" ? "#8b5b43" : "#637d69", group, 0.4);
+          addBox(0.9, 0.46, panelWidth + 1.4, sign * (facadeRadius + 2.48), 6.9, deckOffset, club.colors[0], group, 0.38);
+          addLabel(frontage.toUpperCase(), sign * (facadeRadius + 2.98), 7.02, deckOffset, panelWidth * 0.84, 1.05, "#183027", side === "west" ? -Math.PI / 2 : Math.PI / 2);
         }
       }
       if (giantEnd || design.profile === "modular" || design.profile === "truss" || design.profile === "ribbon") {
@@ -2002,8 +2085,15 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         const roofInner = Math.max(startRadius - 2, startRadius + lowestRoofTier * tierRun - 1.5);
         const roofOuter = outerRadius + Math.max(4.5, structure.overhang);
         const roofHeight = topY + 4.8;
-        const retractable = roofType === "Retractable roof";
-        const roofRuns = retractable ? [[deckBounds.min, -2.6], [2.6, deckBounds.max]] : [[deckBounds.min, deckBounds.max]];
+        const roofRuns = [[deckBounds.min, deckBounds.max]];
+        const roofRadius = (along: number, radial: number) =>
+          stadiumCanopyRadius(design.profile, along, deckBounds, roofInner, roofOuter, radial);
+        const roofY = (along: number, radial: number) => stadiumCanopyHeight({
+          profile: design.profile, roof: roofType, along, halfSpan, radial, baseHeight: roofHeight,
+          identity: { id: club.id, architecture: draft.architecture, side },
+        });
+        const finish = stadiumRoofFinish(club.id, draft.architecture, side, roofType, club.stadium.openedYear, club.reputation);
+        const roofBeams: StructuralBeam[] = [];
         for (const [uStart, uEnd] of roofRuns) {
           const positions: number[] = [];
           const uvs: number[] = [];
@@ -2013,17 +2103,14 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           for (let alongIndex = 0; alongIndex <= alongSegments; alongIndex += 1) {
             const t = alongIndex / alongSegments;
             const along = uStart + (uEnd - uStart) * t;
-            const bow = 1 - Math.pow(along / halfSpan, 2);
             for (let radialIndex = 0; radialIndex <= radialSegments; radialIndex += 1) {
               const r = radialIndex / radialSegments;
-              const radius = roofInner + (roofOuter - roofInner) * r;
-              const wave = roofType === "Wave canopy" || design.profile === "asymmetric" ? Math.sin(t * Math.PI * 2 + r * 1.4) * (1.2 + structure.curve * 5) : 0;
-              const arch = roofType === "Continuous bowl" || design.profile === "crescent" || design.profile === "bowl" ? Math.sin(r * Math.PI) * (1.8 + structure.curve * 5) : 0;
-              const height = roofHeight + bow * 0.9 + arch + wave - r * (roofType === "Cantilever" ? 4.2 : 3.1);
+              const radius = roofRadius(along, r);
+              const height = roofY(along, r);
               const x = longSide ? along : sign * radius;
               const z = longSide ? sign * radius : along;
               positions.push(x, height, z);
-              uvs.push(t * 1.15, r * 0.9);
+              uvs.push(t * 1.15 + finish.panelOffset, r * 0.9);
             }
           }
           for (let alongIndex = 0; alongIndex < alongSegments; alongIndex += 1) {
@@ -2038,14 +2125,11 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           canopyGeometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
           canopyGeometry.setIndex(indices);
           canopyGeometry.computeVertexNormals();
-        const roofColor = roofType === "Glazed shell"
-            ? "#8da9aa"
-            : roofType === "Wave canopy" ? "#647780" : roofType === "Lattice roof" ? "#566b73" : "#596e78";
           const canopyMaterial = new THREE.MeshPhysicalMaterial({
-            color: roofColor,
+            color: finish.color,
             map: getRoofPanelTexture(roofType),
-            metalness: roofType === "Glazed shell" ? 0.24 : 0.2,
-            roughness: roofType === "Glazed shell" ? 0.28 : 0.42,
+            metalness: finish.metalness,
+            roughness: finish.roughness,
             envMapIntensity: 0.7,
             clearcoat: roofType === "Glazed shell" ? 0.62 : 0.24,
             clearcoatRoughness: roofType === "Glazed shell" ? 0.2 : 0.36,
@@ -2059,25 +2143,92 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           canopy.castShadow = true;
           canopy.receiveShadow = true;
           if (!broadcastCutaway) group.add(canopy);
+          const structureKind = getRoofStructure(club.id, draft.architecture, side, design.profile, roofType);
           if (!broadcastCutaway) for (const ribIndex of [-6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6]) {
             const ribT = ribIndex * 0.075;
-            if (retractable && Math.abs(ribT) < 0.06) continue;
             const along = ribT * span;
             if (along < deckBounds.min || along > deckBounds.max) continue;
-            const outer = new THREE.Vector3(longSide ? along : sign * roofOuter, roofHeight + 1.2, longSide ? sign * roofOuter : along);
-            const inner = new THREE.Vector3(longSide ? along : sign * roofInner, roofHeight + 0.9, longSide ? sign * roofInner : along);
-            const support = new THREE.Vector3(longSide ? along : sign * (roofOuter + 1.4), topY + 1.3, longSide ? sign * (roofOuter + 1.4) : along);
-            beam(support, outer, 0.42, "#687971", group);
-            beam(outer, inner, design.profile === "truss" ? 0.28 : 0.2, "#77877d", group);
-            // A diagonal return brace turns the roof edge into a supported
-            // portal truss when seen from the pitch, rather than a thin slab.
-            beam(support, inner, 0.14, "#7e8c84", group);
+            const joint = ([offset, radial, height]: RoofJoint) => {
+              const position = along + offset;
+              const radius = roofRadius(position, radial);
+              return new THREE.Vector3(longSide ? position : sign * radius, roofY(position, radial) + height,
+                longSide ? sign * radius : position);
+            };
+            for (const [a, b, thickness] of roofStructureMembers(structureKind))
+              roofBeams.push({ from: joint(a), to: joint(b), thickness, color: structureKind === "cable" || structureKind === "tension-ring" ? "#859394" : "#77877d" });
           }
-          if (!broadcastCutaway && (design.profile === "truss" || roofType === "Lattice roof")) {
-            for (const offset of [-0.28, 0.28]) {
-              const a = new THREE.Vector3(longSide ? offset * span : sign * roofOuter, roofHeight + 0.75, longSide ? sign * roofOuter : offset * span);
-              const b = new THREE.Vector3(longSide ? (offset + 0.17) * span : sign * roofInner, roofHeight + 2.2, longSide ? sign * roofInner : (offset + 0.17) * span);
-              beam(a, b, 0.16, "#7f8d82", group);
+          if (!broadcastCutaway && structureKind === "lattice") {
+            // Tubular longitudinal trusses carry the radial frames. Follow the
+            // roof surface at every joint so the web stays under curved roofs.
+            const joint = (along: number, radial: number, offset: number) => {
+              const radius = roofRadius(along, radial);
+              return new THREE.Vector3(longSide ? along : sign * radius, roofY(along, radial) + offset,
+                longSide ? sign * radius : along);
+            };
+            const bays = Math.max(6, Math.round((uEnd - uStart) / 9));
+            for (const radial of [.28, .85]) for (let bay = 0; bay < bays; bay++) {
+              const a = uStart + (uEnd - uStart) * bay / bays;
+              const b = uStart + (uEnd - uStart) * (bay + 1) / bays;
+              const upperA = joint(a, radial, -.25), upperB = joint(b, radial, -.25);
+              const lowerA = joint(a, radial, -1.7), lowerB = joint(b, radial, -1.7);
+              roofBeams.push({ from: upperA, to: upperB, thickness: .24, color: "#a5b0ab" },
+                { from: lowerA, to: lowerB, thickness: .2, color: "#87958e" },
+                { from: bay % 2 ? upperA : lowerA, to: bay % 2 ? lowerB : upperB, thickness: .11, color: "#95a29b" });
+            }
+          }
+          if (!broadcastCutaway && structureKind === "tension-ring") {
+            // Continuous inner tension and outer compression rings follow the
+            // actual canopy surface, joined by radial membrane cables.
+            const ringPoint = (along: number, radial: number) => {
+              const radius = roofRadius(along, radial);
+              return new THREE.Vector3(longSide ? along : sign * radius, roofY(along, radial) - .2,
+                longSide ? sign * radius : along);
+            };
+            for (const radial of [0, 1]) for (let segment = 0; segment < 20; segment++) {
+              const a = uStart + (uEnd - uStart) * segment / 20;
+              const b = uStart + (uEnd - uStart) * (segment + 1) / 20;
+              roofBeams.push({ from: ringPoint(a, radial), to: ringPoint(b, radial),
+                thickness: radial === 0 ? .24 : .42, color: radial === 0 ? "#a0aaa7" : "#71817f" });
+            }
+            // Crossed radial cables brace the membrane between neighbouring frames.
+            for (let segment = 0; segment < 12; segment++) {
+              const a = uStart + (uEnd - uStart) * segment / 12;
+              const b = uStart + (uEnd - uStart) * (segment + 1) / 12;
+              roofBeams.push({ from: ringPoint(a, 0), to: ringPoint(b, 1), thickness: .075, color: "#a2aaa5" },
+                { from: ringPoint(a, 1), to: ringPoint(b, 0), thickness: .075, color: "#a2aaa5" });
+            }
+          }
+          if (!broadcastCutaway && structureKind === "twin-span") {
+            // Paired longitudinal roof girders with triangulated webs, seated on
+            // the radial frames. Batch the members with the other roof steel.
+            const girderPoint = (along: number, radial: number, offset: number) => {
+              const radius = roofRadius(along, radial);
+              return new THREE.Vector3(longSide ? along : sign * radius, roofY(along, radial) + offset,
+                longSide ? sign * radius : along);
+            };
+            for (const radial of [.24, .78]) for (let segment = 0; segment < 16; segment++) {
+              const a = uStart + (uEnd - uStart) * segment / 16;
+              const b = uStart + (uEnd - uStart) * (segment + 1) / 16;
+              const upperA = girderPoint(a, radial, -.28), upperB = girderPoint(b, radial, -.28);
+              const lowerA = girderPoint(a, radial, -2.1), lowerB = girderPoint(b, radial, -2.1);
+              roofBeams.push({ from: upperA, to: upperB, thickness: .26, color: "#aab4b0" },
+                { from: lowerA, to: lowerB, thickness: .24, color: "#889994" },
+                { from: segment % 2 ? lowerA : upperA, to: segment % 2 ? upperB : lowerB, thickness: .14, color: "#91a39e" },
+                { from: upperA, to: lowerA, thickness: .13, color: "#91a39e" });
+            }
+            // Splayed end bearings carry the primary girders down to the
+            // exterior foundations, clear of the seating and the pitch.
+            const bearingPoint = (along: number, radius: number, y: number) =>
+              new THREE.Vector3(longSide ? along : sign * radius, y, longSide ? sign * radius : along);
+            for (const end of [uStart, uEnd]) {
+              const inward = end === uStart ? 1 : -1;
+              const bearing = girderPoint(end, .78, -1.1);
+              for (const spread of [-1.8, 1.8]) {
+                const foot = bearingPoint(end + spread, roofOuter + 2.1, .25);
+                roofBeams.push({ from: foot, to: bearing, thickness: .42, color: "#899a96" });
+              }
+              roofBeams.push({ from: bearingPoint(end + inward * 3, roofOuter + 2.1, .25),
+                to: girderPoint(end, .24, -1.1), thickness: .29, color: "#899a96" });
             }
           }
           if (!broadcastCutaway) {
@@ -2085,33 +2236,57 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
             // roof's real steelwork below the cladding. Their positions follow
             // the chosen roof profile and saved stand geometry.
             const roofPoint = (along: number, radial: number) => {
-              const t = (along + halfSpan) / Math.max(1, span);
-              const bow = 1 - Math.pow(along / halfSpan, 2);
-              const wave = roofType === "Wave canopy" || design.profile === "asymmetric"
-                ? Math.sin(t * Math.PI * 2 + radial * 1.4) * (1.2 + structure.curve * 5)
-                : 0;
-              const arch = roofType === "Continuous bowl" || design.profile === "crescent" || design.profile === "bowl"
-                ? Math.sin(radial * Math.PI) * (1.8 + structure.curve * 5)
-                : 0;
-              const radius = roofInner + (roofOuter - roofInner) * radial;
-              const y = roofHeight + bow * 0.9 + arch + wave - radial * (roofType === "Cantilever" ? 4.2 : 3.1);
+              const radius = roofRadius(along, radial);
+              const y = roofY(along, radial);
               return new THREE.Vector3(longSide ? along : sign * radius, y - 0.12, longSide ? sign * radius : along);
             };
+            const railParts: { matrix: THREE.Matrix4; color: string }[] = [];
+            const railTransform = new THREE.Object3D();
             for (let rail = 0; rail <= 5; rail += 1) {
               const radial = rail / 5;
-              beam(roofPoint(deckBounds.min, radial), roofPoint(deckBounds.max, radial), rail === 0 || rail === 5 ? 0.18 : 0.12, rail % 2 ? "#83928a" : "#718078", group);
+              for (let segment = 0; segment < 12; segment++) {
+                const a = roofPoint(uStart + (uEnd - uStart) * segment / 12, radial);
+                const b = roofPoint(uStart + (uEnd - uStart) * (segment + 1) / 12, radial);
+                const direction = b.clone().sub(a);
+                const length = direction.length();
+                if (length < .001) continue;
+                railTransform.position.copy(a).add(b).multiplyScalar(.5);
+                railTransform.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+                const thickness = rail === 0 || rail === 5 ? .18 : .12;
+                railTransform.scale.set(thickness, length, thickness);
+                railTransform.updateMatrix();
+                railParts.push({ matrix: railTransform.matrix.clone(), color: rail % 2 ? "#83928a" : "#718078" });
+              }
             }
+            const rails = new THREE.InstancedMesh(new THREE.CylinderGeometry(.58, 1, 1, 7), new THREE.MeshStandardMaterial({ roughness: .43, metalness: .55 }), railParts.length);
+            railParts.forEach((part, i) => { rails.setMatrixAt(i, part.matrix); rails.setColorAt(i, new THREE.Color(part.color)); });
+            rails.castShadow = true;
+            group.add(rails);
           }
         }
+        const roofStructure = createStructuralBeamBatch(roofBeams);
+        if (roofStructure) group.add(roofStructure);
         if (!broadcastCutaway) {
-          const fasciaY = topY + 5.3;
           const fasciaColor = new THREE.Color("#354650").lerp(vividClubPrimary, 0.1).getStyle();
-          if (longSide) addBox(deckSpan, 0.72, 0.82, deckOffset, fasciaY, sign * (roofInner + 0.7), fasciaColor, group, 0.34);
-          else addBox(0.82, 0.72, deckSpan, sign * (roofInner + 0.7), fasciaY, deckOffset, fasciaColor, group, 0.34);
-          // A fine secondary-colour band makes the roof edge read as club
-          // architecture instead of one continuous gray slab.
-          if (longSide) addBox(deckSpan, 0.16, 0.88, deckOffset, fasciaY - 0.43, sign * (roofInner + 0.7), clubSeatAccent.getStyle(), group, 0.44);
-          else addBox(0.88, 0.16, deckSpan, sign * (roofInner + 0.7), fasciaY - 0.43, deckOffset, clubSeatAccent.getStyle(), group, 0.44);
+          // Follow the canopy edge instead of bridging its curves with a flat bar.
+          const fasciaStrip = (offset: number, depth: number, color: string) => {
+            const points: number[] = [], indices: number[] = [];
+            for (let i = 0; i <= 36; i++) {
+              const along = deckBounds.min + deckSpan * i / 36;
+              const y = roofY(along, 0) + offset;
+              const edge = roofRadius(along, 0) + 0.7;
+              const x = longSide ? along : sign * edge;
+              const z = longSide ? sign * edge : along;
+              points.push(x, y, z, x, y - depth, z);
+              if (i < 36) { const a = i * 2; indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+            }
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
+            geometry.setIndex(indices); geometry.computeVertexNormals();
+            group.add(new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color, roughness: .45, metalness: .2, side: THREE.DoubleSide })));
+          };
+          fasciaStrip(.12, .72, fasciaColor);
+          fasciaStrip(-.60, .16, clubSeatAccent.getStyle());
         }
         // Real roof-mounted floodlight banks give the saved ground a clear
         // stadium silhouette and make its stand-specific roof design visible
@@ -2123,14 +2298,15 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           for (let lamp = 0; lamp < lampCount; lamp += 1) {
             const along = -halfSpan + ((lamp + 0.5) * span) / lampCount;
             if (along < deckBounds.min || along > deckBounds.max) continue;
+            const lampRadius = roofRadius(along, 0) + 0.9;
             const housing = new THREE.Mesh(
               new THREE.BoxGeometry(longSide ? 2.2 : 0.72, 0.42, longSide ? 0.72 : 2.2),
               housingMaterial,
             );
             housing.position.set(
-              longSide ? along : sign * (roofInner + 0.9),
-              roofHeight - 0.28,
-              longSide ? sign * (roofInner + 0.9) : along,
+              longSide ? along : sign * lampRadius,
+              roofY(along, 0) - 0.28,
+              longSide ? sign * lampRadius : along,
             );
             housing.castShadow = true;
             group.add(housing);
@@ -2138,7 +2314,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
               new THREE.BoxGeometry(longSide ? 1.68 : 0.08, 0.06, longSide ? 0.08 : 1.68),
               lensMaterial,
             );
-            lens.position.set(housing.position.x, roofHeight - 0.51, housing.position.z);
+            lens.position.set(housing.position.x, roofY(along, 0) - 0.51, housing.position.z);
             group.add(lens);
           }
           const floodlight = new THREE.SpotLight(
@@ -2182,6 +2358,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       // Give each stand a forgiving invisible pick surface around its seating
       // bank. Small roof/facade details are difficult ray targets on laptop
       // screens, so users can now click anywhere over the stand to edit it.
+      addStadiumConstructionDetails({ parent: group, id: club.id, openedYear: club.stadium.openedYear, reputation: club.reputation, architecture: draft.architecture, side, profile: design.profile, span, outerRadius, topY, facadeHeight, roof: roofType, facade: facadeType, primary: club.colors[0], accent: club.colors[1], connected: deckBounds });
       const pickRadialDepth = outerRadius + Math.max(4.5, structure.overhang) - startRadius + 5;
       const pickMaterial = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0, colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
       const standPickSurface = new THREE.Mesh(
@@ -2199,6 +2376,56 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       scene.add(group);
     };
     (["north", "east", "south", "west"] as const).forEach(makeStand);
+
+    let advanceRoof = () => false;
+    if (retractableOwner && mode === "facilities") {
+      const sides = ["north", "east", "south", "west"] as const;
+      const height = Math.max(...sides.map(side => {
+        const profile = getStandDesign(draft.standDesigns[side]).profile;
+        const structure = STAND_STRUCTURES[profile];
+        const rise = standRows(side) * structure.riserHeight;
+        const tierRise = rise + (compactGround ? 3.1 : draft.capacity <= 16_000 ? 3.8 : draft.capacity >= 30_000 ? 4.8 : 4.2);
+        return 1.7 + (Math.max(1, Math.min(getStandMaxTiers(draft.standDesigns[side]), tiers[side])) - 1) * tierRise + rise;
+      })) + 7;
+      const roofGroup = new THREE.Group();
+      const alongX = retractableOwner === "north" || retractableOwner === "south";
+      // Paired guide rails carry the moving leaves across the pitch opening.
+      for (const edge of [-1, 1]) {
+        addBox(alongX ? .48 : 238, .48, alongX ? 166 : .48,
+          alongX ? edge * 59.5 : 0, height - .3, alongX ? 0 : edge * 41.5, "#66777d", roofGroup, .4);
+      }
+      const leaves = getRetractableRoofSlats(retractableOwner, 1).map(({ bounds: panel }) => {
+        const width = panel.maxX - panel.minX, depth = panel.maxZ - panel.minZ;
+        const leaf = new THREE.Group();
+        roofGroup.add(leaf);
+        addBox(width, .42, depth, 0, 0, 0, "#84949b", leaf, .35);
+        for (let rib = 1; rib < 16; rib++) {
+          const rx = alongX ? -width / 2 + width * rib / 16 : 0;
+          const rz = alongX ? 0 : -depth / 2 + depth * rib / 16;
+          addBox(alongX ? .22 : width, .2, alongX ? depth : .22, rx, .31, rz, "#b1bbbc", leaf, .4);
+        }
+        return { leaf };
+      });
+      let fraction = roofTargetRef.current;
+      let lastRoofFrame = performance.now();
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+      const positionLeaves = () => getRetractableRoofSlats(retractableOwner, fraction).forEach(({ bounds: panel, lift }, index) => {
+        const { leaf } = leaves[index];
+        leaf.position.set((panel.minX + panel.maxX) / 2, height + lift, (panel.minZ + panel.maxZ) / 2);
+      });
+      positionLeaves();
+      advanceRoof = () => {
+        const now = performance.now();
+        const step = reducedMotion.matches ? 1 : Math.min(.1, Math.max(0, (now - lastRoofFrame) / 1000)) / 1.8;
+        lastRoofFrame = now;
+        const target = roofTargetRef.current;
+        fraction = target > fraction ? Math.min(target, fraction + step) : Math.max(target, fraction - step);
+        positionLeaves();
+        return fraction !== target;
+      };
+      updateRoofRef.current = () => { lastRoofFrame = performance.now(); invalidateScene(); };
+      scene.add(roofGroup);
+    }
 
     for (const end of [-1, 1]) {
       const dugoutZ = end * 39.1;
@@ -2248,7 +2475,6 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const secondFacade = draft.standFacades[secondSide];
       const matchedFacadeBase = new THREE.Color(facadeColor[firstFacade]).lerp(new THREE.Color(facadeColor[secondFacade]), 0.5);
       const cornerBase = cornerIsMatched ? matchedFacadeBase : cornerIsBrick ? new THREE.Color("#a16b42") : cornerIsGlass ? new THREE.Color("#547880") : new THREE.Color("#78847a");
-      const cornerMaterial = material(cornerBase.clone().lerp(cornerClubPrimary, 0.54).getStyle(), 0.76, 0.07);
       const centerX = corner.includes("West") ? -48 : 48;
       const centerZ = corner.includes("north") ? -30 : 30;
       const cornerSeats: THREE.Matrix4[] = [];
@@ -2256,13 +2482,15 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const dummy = new THREE.Object3D();
       // The angular order can differ from the selection order.
       // Match the deck height at each physical end of the arc.
-      const firstStructure = STAND_STRUCTURES[getStandDesign(draft.standDesigns[firstSeatSide]).profile];
-      const secondStructure = STAND_STRUCTURES[getStandDesign(draft.standDesigns[secondSeatSide]).profile];
+      const firstProfile = getStandDesign(draft.standDesigns[firstSeatSide]).profile;
+      const secondProfile = getStandDesign(draft.standDesigns[secondSeatSide]).profile;
+      const firstStructure = STAND_STRUCTURES[firstProfile];
+      const secondStructure = STAND_STRUCTURES[secondProfile];
       // All corner styles use the neighbouring stand structure as their seat
       // datum. Applying this only to the dedicated matched-bowl design made
       // the other corners climb above shorter adjacent stands and packed their
       // seats together at the joins when the two sides had different tiers.
-      const cornerRows = Math.max(5, Math.round(defaultStandRows * (firstStructure.rowFactor + secondStructure.rowFactor) / 2));
+      const cornerRows = Math.round((standRows(firstSeatSide) + standRows(secondSeatSide)) / 2);
       const cornerRowRun = (firstStructure.treadDepth + secondStructure.treadDepth) / 2;
       const cornerRowRise = (firstStructure.riserHeight + secondStructure.riserHeight) / 2;
       const cornerTierRun = cornerRows * cornerRowRun + (compactGround ? 2.5 : draft.capacity >= 30_000 ? 4.5 : 3.8);
@@ -2272,7 +2500,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const cornerDeck = (side: StandSide) => {
         const profile = getStandDesign(draft.standDesigns[side]).profile;
         const structure = STAND_STRUCTURES[profile];
-        const rows = profile === "giant-end" ? giantRows : Math.max(5, Math.round(defaultStandRows * structure.rowFactor));
+        const rows = standRows(side);
         return {
           rows, run: rows * structure.treadDepth,
           rise: rows * structure.riserHeight,
@@ -2282,41 +2510,22 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       };
       const startDeck = cornerDeck(firstSeatSide);
       const endDeck = cornerDeck(secondSeatSide);
-      const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+      const lerp = interpolateCorner;
       const deckPoint = (progress: number, tier: number, row: number, edge = 0) => {
         const angle = start + (end - start) * progress;
-        const radius = 11.5 + tier * lerp(startDeck.tierRun, endDeck.tierRun, progress)
-          + row / cornerRows * lerp(startDeck.run, endDeck.run, progress) + edge;
-        const y = 1.5 + tier * lerp(startDeck.tierRise, endDeck.tierRise, progress)
-          + row / cornerRows * lerp(startDeck.rise, endDeck.rise, progress);
+        const { radius, height: y } = getCornerDeckSection(startDeck, endDeck, progress, tier, row, cornerRows, edge);
         return new THREE.Vector3(centerX + radius * Math.cos(angle), y, centerZ - radius * Math.sin(angle));
       };
-      const deckTread = (tier: number, row: number, from: number, to: number) => {
-        const vertices: number[] = [];
-        const indices: number[] = [];
-        const segments = Math.max(2, Math.ceil(32 * (to - from)));
-        for (let step = 0; step <= segments; step++) {
-          const progress = lerp(from, to, step / segments);
-          const a = deckPoint(progress, tier, row);
-          const b = deckPoint(progress, tier, row + 1);
-          vertices.push(a.x, a.y, a.z, b.x, a.y, b.z);
-          if (step < segments) { const i = step * 2; indices.push(i, i + 2, i + 1, i + 1, i + 2, i + 3); }
-        }
-        const geometry = new THREE.BufferGeometry();
-        geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
-        geometry.setIndex(indices);
-        geometry.computeVertexNormals();
-        return geometry;
-      };
-      for (const band of cornerTierBands) {
+      for (const [bandIndex, band] of cornerTierBands.entries()) {
         const bandStart = start + (end - start) * band.startProgress;
         const bandEnd = start + (end - start) * band.endProgress;
         for (let tier = 0; tier < band.tierCount; tier += 1) {
+          const shell = new THREE.Mesh(createCornerDeckShell(deckPoint, tier, cornerRows, band.startProgress, band.endProgress,
+            bandIndex === 0 || cornerTierBands[bandIndex - 1].tierCount <= tier,
+            bandIndex === cornerTierBands.length - 1 || cornerTierBands[bandIndex + 1].tierCount <= tier),
+            new THREE.MeshStandardMaterial({ color: "#79766b", roughness: .88, side: THREE.DoubleSide }));
+          shell.castShadow = true; shell.receiveShadow = true; group.add(shell);
           for (let row = 0; row < cornerRows; row += 1) {
-            const tread = new THREE.Mesh(deckTread(tier, row, band.startProgress, band.endProgress), row % 2 ? terrace : cornerMaterial);
-            tread.receiveShadow = true;
-            tread.castShadow = true;
-            group.add(tread);
             if (draft.seats) {
               const radius = 11.5 + tier * cornerTierRun + (row + 0.5) / cornerRows * (startDeck.run + endDeck.run) / 2;
               // Keep a fixed chair pitch as a corner narrows so both side
@@ -2363,24 +2572,30 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const outerRadius = 12 + (countTiers - 1) * cornerTierRun + cornerRows * cornerRowRun;
       const wallSteps = 36;
       const wallRadius = outerRadius + 2.6;
-      const arcPoint = (angle: number, y: number, radius = wallRadius) => {
+      const arcPoint = (angle: number, y: number, radius = wallRadius, tierCount?: number) => {
         const progress = THREE.MathUtils.clamp((angle - start) / (end - start), 0, 1);
-        const band = cornerTierBands.find(item => progress <= item.endProgress) ?? cornerTierBands[cornerTierBands.length - 1];
-        const edge = deckPoint(progress, band.tierCount - 1, cornerRows);
+        const edge = deckPoint(progress, (tierCount ?? cornerTierAt(cornerTierBands, progress)) - 1, cornerRows);
         const edgeRadius = Math.hypot(edge.x - centerX, edge.z - centerZ);
         const fittedRadius = edgeRadius + 2.6 + (radius - wallRadius);
         return new THREE.Vector3(centerX + fittedRadius * Math.cos(angle), y, centerZ - fittedRadius * Math.sin(angle));
       };
-      const bandGeometry = (bottom: number, top: number, sectorStart = start, sectorEnd = end) => {
+      const bandGeometry = (bottom: number, top: number, sectorStart = start, sectorEnd = end, offset = 0, tierCount?: number) => {
         const positions: number[] = [];
         const indices: number[] = [];
         for (let step = 0; step <= wallSteps; step += 1) {
           const angle = sectorStart + (sectorEnd - sectorStart) * step / wallSteps;
-          const point = arcPoint(angle, bottom);
-          positions.push(point.x, bottom, point.z, point.x, top, point.z);
+          const point = arcPoint(angle, bottom, wallRadius + offset, tierCount);
+          const back = arcPoint(angle, bottom, wallRadius + offset - .38, tierCount);
+          positions.push(point.x, bottom, point.z, point.x, top, point.z,
+            back.x, bottom, back.z, back.x, top, back.z);
           if (step < wallSteps) {
-            const base = step * 2;
-            indices.push(base, base + 2, base + 1, base + 2, base + 3, base + 1);
+            const i = step * 4, n = i + 4;
+            indices.push(i, n, i + 1, n, n + 1, i + 1, i + 2, i + 3, n + 2, n + 2, i + 3, n + 3,
+              i + 1, n + 1, i + 3, n + 1, n + 3, i + 3, i, i + 2, n, n, i + 2, n + 2);
+          }
+          if (step === 0 || step === wallSteps) {
+            const i = step * 4;
+            indices.push(i, i + 1, i + 2, i + 2, i + 1, i + 3);
           }
         }
         const geometry = new THREE.BufferGeometry();
@@ -2389,51 +2604,97 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         geometry.computeVertexNormals();
         return geometry;
       };
-      const stoneBase = new THREE.Mesh(bandGeometry(0.7, 4.7), material(cornerIsMatched ? cornerBase.getStyle() : cornerIsBrick ? "#98613f" : cornerIsGlass ? "#496d76" : "#527657", 0.84, cornerIsGlass ? 0.34 : 0.03));
-      stoneBase.castShadow = true;
-      stoneBase.receiveShadow = true;
-      group.add(stoneBase);
-
       const mullionMaterial = cornerIsBrick ? "#a88b6b" : cornerIsGlass ? "#bfd9d7" : cornerIsMatched ? cornerBase.clone().lerp(new THREE.Color("#d3ddd2"), 0.38).getStyle() : "#9ba99f";
+      // Close the radial return where the outer wall steps between deck heights.
+      for (let i = 1; i < cornerTierBands.length; i++) {
+        const previous = cornerTierBands[i - 1], next = cornerTierBands[i];
+        const progress = next.startProgress, angle = start + (end - start) * progress;
+        const a = arcPoint(angle, 0, wallRadius - .42, previous.tierCount);
+        const b = arcPoint(angle, 0, wallRadius - .42, next.tierCount);
+        const length = a.distanceTo(b);
+        if (length < .01) continue;
+        const height = Math.max(deckPoint(progress, previous.tierCount - 1, cornerRows).y,
+          deckPoint(progress, next.tierCount - 1, cornerRows).y) + .5;
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(length + .4, height - .45, .45),
+          new THREE.MeshStandardMaterial({ color: cornerBase, roughness: .85 }));
+        panel.position.set((a.x + b.x) / 2, (height + .45) / 2, (a.z + b.z) / 2);
+        panel.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x);
+        panel.castShadow = true; panel.receiveShadow = true; group.add(panel);
+      }
       for (const band of cornerTierBands) {
         const bandStart = start + (end - start) * band.startProgress;
         const bandEnd = start + (end - start) * band.endProgress;
         const bandTopY = Math.max(deckPoint(band.startProgress, band.tierCount - 1, cornerRows).y, deckPoint(band.endProgress, band.tierCount - 1, cornerRows).y) + 0.2;
         const glassTop = Math.max(5.8, bandTopY - 1.1);
-        const glazingPositions: number[] = [];
-        const glazingIndices: number[] = [];
+        // Continuous opaque backing closes the facade from ground to parapet.
+        const backing = new THREE.Mesh(bandGeometry(.45, bandTopY + .5, bandStart, bandEnd, -.42, band.tierCount),
+          new THREE.MeshStandardMaterial({ color: cornerBase, roughness: .85, side: THREE.DoubleSide }));
+        backing.castShadow = true; backing.receiveShadow = true; group.add(backing);
         const segmentCount = Math.max(2, Math.ceil(wallSteps * (band.endProgress - band.startProgress)));
-        for (let step = 0; step < segmentCount; step += 1) {
+        // A linked corner inherits each adjoining stand's actual facade. Older
+        // brick ends and exposed terraces should not become glass rotundas.
+        const panels: { matrix: THREE.Matrix4; color: string }[] = [];
+        const panelTransform = new THREE.Object3D();
+        for (let step = 0; step < segmentCount; step++) {
+          const progress = band.startProgress + (band.endProgress - band.startProgress) * (step + .5) / segmentCount;
+          const envelope = getCornerEnvelope({ matched: cornerIsMatched, profile: cornerDesign.profile,
+            first: draft.standFacades[firstSeatSide], second: draft.standFacades[secondSeatSide], progress });
           const a0 = bandStart + (bandEnd - bandStart) * step / segmentCount;
           const a1 = bandStart + (bandEnd - bandStart) * (step + 1) / segmentCount;
-          const p0 = arcPoint(a0, 5.2, wallRadius + 0.08);
-          const p1 = arcPoint(a1, 5.2, wallRadius + 0.08);
-          const p2 = arcPoint(a0, glassTop, wallRadius + 0.08);
-          const p3 = arcPoint(a1, glassTop, wallRadius + 0.08);
-          const base = glazingPositions.length / 3;
-          glazingPositions.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, p3.x, p3.y, p3.z);
-          glazingIndices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+          const a = arcPoint(a0, 0, wallRadius + .08, band.tierCount);
+          const b = arcPoint(a1, 0, wallRadius + .08, band.tierCount);
+          const midpoint = arcPoint((a0 + a1) / 2, 0, wallRadius + .08, band.tierCount);
+          const width = a.distanceTo(b);
+          const angle = Math.atan2(-(b.z - a.z), b.x - a.x);
+          const addPanel = (y: number, w: number, h: number, depth: number, outward: number, color: string) => {
+            const normal = new THREE.Vector3(midpoint.x - centerX, 0, midpoint.z - centerZ).normalize();
+            panelTransform.position.copy(midpoint).addScaledVector(normal, outward);
+            panelTransform.position.y = y;
+            panelTransform.rotation.set(0, angle, 0);
+            panelTransform.scale.set(w, h, depth);
+            panelTransform.updateMatrix();
+            panels.push({ matrix: panelTransform.matrix.clone(), color });
+          };
+          const height = Math.max(.6, glassTop - 5.2);
+          if (envelope.open) {
+            addPanel(5.35, width, .25, .5, 0, envelope.frame);
+            addPanel(glassTop, width, .22, .45, 0, envelope.frame);
+          } else {
+            addPanel(5.2 + height / 2, width * 1.02, height, .38, 0, envelope.wall);
+            const floors = Math.max(1, Math.floor(height / 3));
+            for (let floor = 0; floor < floors; floor++) {
+              const floorHeight = height / floors;
+              addPanel(5.2 + floorHeight * (floor + .5), width * envelope.windowWidth,
+                floorHeight * envelope.windowHeight, .12, .24, envelope.facade === "Brick & stone" ? "#394e50" : "#67848a");
+              if (envelope.facade !== "Curtain glass")
+                addPanel(5.2 + floorHeight * (floor + .5) - floorHeight * envelope.windowHeight / 2,
+                  width * (envelope.windowWidth + .08), .15, .5, .25, envelope.frame);
+            }
+          }
         }
-        const glazingGeometry = new THREE.BufferGeometry();
-        glazingGeometry.setAttribute("position", new THREE.Float32BufferAttribute(glazingPositions, 3));
-        glazingGeometry.setIndex(glazingIndices);
-        glazingGeometry.computeVertexNormals();
-        const glazing = new THREE.Mesh(glazingGeometry, glass);
-        glazing.castShadow = true;
-        group.add(glazing);
+        if (panels.length) {
+          const wall = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
+            new THREE.MeshStandardMaterial({ roughness: .68, metalness: .12 }), panels.length);
+          panels.forEach((panel, index) => { wall.setMatrixAt(index, panel.matrix); wall.setColorAt(index, new THREE.Color(panel.color)); });
+          wall.castShadow = true; wall.receiveShadow = true; group.add(wall);
+        }
 
         for (let step = 0; step <= segmentCount; step += 3) {
           const angle = bandStart + (bandEnd - bandStart) * step / segmentCount;
-          beam(arcPoint(angle, 4.8, wallRadius + 0.2), arcPoint(angle, glassTop + 0.3, wallRadius + 0.2), 0.34, mullionMaterial, group);
+          const progress = band.startProgress + (band.endProgress - band.startProgress) * step / segmentCount;
+          const envelope = getCornerEnvelope({ matched: cornerIsMatched, profile: cornerDesign.profile,
+            first: draft.standFacades[firstSeatSide], second: draft.standFacades[secondSeatSide], progress });
+          beam(arcPoint(angle, 4.8, wallRadius + 0.2, band.tierCount), arcPoint(angle, glassTop + 0.3, wallRadius + 0.2, band.tierCount),
+            envelope.open ? .18 : .28, envelope.frame, group);
         }
         for (const y of [4.9, glassTop + 0.35]) {
           for (let step = 0; step < segmentCount; step += 1) {
             const a0 = bandStart + (bandEnd - bandStart) * step / segmentCount;
             const a1 = bandStart + (bandEnd - bandStart) * (step + 1) / segmentCount;
-            beam(arcPoint(a0, y, wallRadius + 0.22), arcPoint(a1, y, wallRadius + 0.22), 0.3, mullionMaterial, group);
+            beam(arcPoint(a0, y, wallRadius + 0.22, band.tierCount), arcPoint(a1, y, wallRadius + 0.22, band.tierCount), 0.3, mullionMaterial, group);
           }
         }
-        const parapet = new THREE.Mesh(bandGeometry(glassTop + 0.65, bandTopY + 0.5, bandStart, bandEnd), material(cornerIsBrick ? "#9a7858" : cornerIsGlass ? "#769397" : cornerIsMatched ? cornerBase.clone().lerp(new THREE.Color("#b4beb5"), 0.3).getStyle() : "#7b8a80", 0.56, cornerIsGlass ? 0.28 : 0.12));
+        const parapet = new THREE.Mesh(bandGeometry(glassTop + 0.65, bandTopY + 0.5, bandStart, bandEnd, 0, band.tierCount), new THREE.MeshStandardMaterial({ color: cornerIsBrick ? "#9a7858" : cornerIsGlass ? "#769397" : cornerIsMatched ? cornerBase.clone().lerp(new THREE.Color("#b4beb5"), 0.3) : "#7b8a80", roughness: .56, side: THREE.DoubleSide }));
         parapet.castShadow = true;
         group.add(parapet);
       }
@@ -2444,35 +2705,75 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const cornerRoof = cornerIsMatched ? matchedCornerRoof : draft.standRoofs[roofSide];
       if (cornerRoof !== "Open sky") {
         const broadcastCornerCutaway = mode === "match" && (corner === "southEast" || corner === "southWest");
-        const glazedCornerRoof = cornerRoof === "Glazed shell" || cornerIsGlass;
-        const cornerRoofBase = cornerIsMatched ? cornerBase.clone().lerp(new THREE.Color("#9bb6b5"), 0.36) : glazedCornerRoof ? new THREE.Color("#86a9a4") : cornerIsBrick ? new THREE.Color("#725e4d") : new THREE.Color("#52666b");
+        const cornerFinish = stadiumRoofFinish(club.id, draft.architecture, roofSide, cornerRoof, club.stadium.openedYear, club.reputation);
+        const cornerRoofBase = cornerIsMatched ? new THREE.Color(cornerFinish.color).lerp(cornerBase, 0.16) : new THREE.Color(cornerFinish.color);
         const cornerRoofColor = cornerRoofBase.getStyle();
-        for (const band of cornerTierBands) {
-          const lowestRoofTier = Math.max(0, band.tierCount - 2);
-          const roofPoint = (progress: number, outer: boolean) => {
-            const point = outer ? deckPoint(progress, band.tierCount - 1, cornerRows, 6.5)
-              : deckPoint(progress, lowestRoofTier, 0, -1.5);
-            point.y = deckPoint(progress, band.tierCount - 1, cornerRows).y + (outer ? 3.5 : 5.5);
-            return point;
+        {
+          const roofEnd = (side: StandSide, deck: ReturnType<typeof cornerDeck>) => {
+            const profile = getStandDesign(draft.standDesigns[side]).profile;
+            const long = side === "north" || side === "south";
+            const baseSpan = long ? compactGround ? 108 : draft.capacity <= 16_000 ? 116 : draft.capacity >= 45_000 ? 140 : draft.capacity >= 30_000 ? 132 : 122
+              : compactGround ? 70 : draft.capacity <= 16_000 ? 75 : draft.capacity >= 45_000 ? 88 : draft.capacity >= 30_000 ? 83 : 78;
+            return { id: club.id, architecture: draft.architecture, side, profile, roof: draft.standRoofs[side], deck,
+              tiers: tiers[side], halfSpan: baseSpan * STAND_STRUCTURES[profile].spanFactor / 2,
+              along: long ? centerX : centerZ, overhang: STAND_STRUCTURES[profile].overhang };
           };
+          const firstEnd = roofEnd(firstSeatSide, startDeck);
+          const secondEnd = roofEnd(secondSeatSide, endDeck);
+          const roofSurface = (progress: number, radial: number) => {
+            const angle = start + (end - start) * progress;
+            const { radius, height } = getCornerRoofSection(firstEnd, secondEnd, countTiers, progress, radial);
+            return new THREE.Vector3(centerX + radius * Math.cos(angle), height, centerZ - radius * Math.sin(angle));
+          };
+          const band = { startProgress: 0, endProgress: 1 };
           const roofVertices: number[] = [];
+          const roofUvs: number[] = [];
           const roofIndices: number[] = [];
           const segments = Math.max(2, Math.ceil(32 * (band.endProgress - band.startProgress)));
+          const radialSegments = 6;
           for (let step = 0; step <= segments; step++) {
             const progress = lerp(band.startProgress, band.endProgress, step / segments);
-            const inner = roofPoint(progress, false);
-            const outer = roofPoint(progress, true);
-            roofVertices.push(inner.x, inner.y, inner.z, outer.x, outer.y, outer.z);
-            if (step < segments) { const i = step * 2; roofIndices.push(i, i + 2, i + 1, i + 1, i + 2, i + 3); }
+            for (let radial = 0; radial <= radialSegments; radial++) {
+              const point = roofSurface(progress, radial / radialSegments);
+              roofVertices.push(point.x, point.y, point.z);
+              roofUvs.push(progress + cornerFinish.panelOffset, radial / radialSegments);
+              if (step < segments && radial < radialSegments) {
+                const i = step * (radialSegments + 1) + radial;
+                roofIndices.push(i, i + radialSegments + 1, i + 1, i + 1, i + radialSegments + 1, i + radialSegments + 2);
+              }
+            }
           }
           const roofGeometry = new THREE.BufferGeometry();
           roofGeometry.setAttribute("position", new THREE.Float32BufferAttribute(roofVertices, 3));
+          roofGeometry.setAttribute("uv", new THREE.Float32BufferAttribute(roofUvs, 2));
           roofGeometry.setIndex(roofIndices);
           roofGeometry.computeVertexNormals();
-          const canopy = new THREE.Mesh(roofGeometry, new THREE.MeshStandardMaterial({ color: cornerRoofColor, roughness: 0.54, metalness: 0.2, side: THREE.DoubleSide, transparent: glazedCornerRoof, opacity: glazedCornerRoof ? 0.94 : 1 }));
+          const canopy = new THREE.Mesh(roofGeometry, new THREE.MeshStandardMaterial({ color: cornerRoofColor, map: getRoofPanelTexture(cornerRoof), roughness: cornerFinish.roughness, metalness: cornerFinish.metalness, side: THREE.DoubleSide, transparent: false, opacity: 1 }));
+          canopy.castShadow = true; canopy.receiveShadow = true;
           if (!broadcastCornerCutaway) group.add(canopy);
-          if (!broadcastCornerCutaway) for (const progress of [band.startProgress, (band.startProgress + band.endProgress) / 2, band.endProgress]) {
-            beam(roofPoint(progress, true), roofPoint(progress, false), 0.34, "#71827a", group);
+          if (!broadcastCornerCutaway) {
+            // Batch curved rafters into one draw call per corner band.
+            const rafters = new THREE.InstancedMesh(new THREE.CylinderGeometry(.19, .19, 1, 6),
+              material("#71827a", .48, .3), 5 * radialSegments);
+            const transform = new THREE.Object3D();
+            const up = new THREE.Vector3(0, 1, 0);
+            let instance = 0;
+            for (let rib = 0; rib <= 4; rib++) {
+              const progress = lerp(band.startProgress, band.endProgress, rib / 4);
+              for (let radial = 0; radial < radialSegments; radial++) {
+                const a = roofSurface(progress, radial / radialSegments);
+                const b = roofSurface(progress, (radial + 1) / radialSegments);
+                const direction = b.clone().sub(a);
+                transform.position.copy(a).add(b).multiplyScalar(.5);
+                transform.quaternion.setFromUnitVectors(up, direction.clone().normalize());
+                transform.scale.set(1, direction.length(), 1);
+                transform.updateMatrix();
+                rafters.setMatrixAt(instance++, transform.matrix);
+              }
+            }
+            rafters.castShadow = true;
+            rafters.receiveShadow = true;
+            group.add(rafters);
           }
         }
       }
@@ -2497,6 +2798,10 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       { title: `${club.stadium.name}`, detail: "Welcome to the ground" },
       { title: "Community Football", detail: "Together in our town" },
       { title: "Season Tickets", detail: "Your place in the stands" },
+      { title: `${club.city} Travel`, detail: "Matchday travel partner" },
+      { title: `${club.city} Electrical`, detail: "Local business partner" },
+      { title: `${club.city} Building Society`, detail: "Community partner" },
+      { title: `${club.city} Sports`, detail: "Supporting local football" },
     ];
     const clubAdSeed = [...club.id].reduce((hash, character) => Math.imul(hash ^ character.charCodeAt(0), 16777619), 2166136261) >>> 0;
     for (const [boardIndex, board] of boards.entries()) {
@@ -2638,38 +2943,11 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       group.add(sign);
       scene.add(group);
     };
-    const facilityIndex: Record<StadiumFacilityKey, number> = { carPark: 6, superstore: 0, restaurant: 1, hotel: 2, fanZone: 3, museum: 4, transportHub: 5, trainingGround: 7, trainingPitches: 8, academy: 9, youthStadium: 10 };
     const facilityPosition = (key: StadiumFacilityKey, width = 24, depth = 18) => {
-      const location = draft.facilityPlan[key].location;
-      const index = facilityIndex[key] - 3;
-      const edgeX = Math.min(siteInnerX + 36, campusWidth / 2 - width / 2 - 8);
-      const edgeZ = Math.min(siteInnerZ + 36, campusDepth / 2 - depth / 2 - 8);
-      const northSouthOffset = THREE.MathUtils.clamp(index * 26, -edgeX, edgeX);
-      const eastWestOffset = THREE.MathUtils.clamp(index * 22, -edgeZ, edgeZ);
-      const defaultPosition = location === "north" ? { x: northSouthOffset, z: -edgeZ } : location === "south" ? { x: northSouthOffset, z: edgeZ } : location === "east" ? { x: edgeX, z: eastWestOffset } : { x: -edgeX, z: eastWestOffset };
-      const saved = draft.facilityPlan[key].position;
-      let x = THREE.MathUtils.clamp(saved?.x ?? defaultPosition.x, -campusWidth / 2 + width / 2 + 5, campusWidth / 2 - width / 2 - 5);
-      let z = THREE.MathUtils.clamp(saved?.z ?? defaultPosition.z, -campusDepth / 2 + depth / 2 + 5, campusDepth / 2 - depth / 2 - 5);
-      if (Math.abs(x) < siteInnerX && Math.abs(z) < siteInnerZ) {
-        const toX = siteInnerX - Math.abs(x);
-        const toZ = siteInnerZ - Math.abs(z);
-        if (toX < toZ) x = Math.sign(x || 1) * Math.min(campusWidth / 2 - width / 2 - 5, siteInnerX + width / 2 + 8);
-        else z = Math.sign(z || 1) * Math.min(campusDepth / 2 - depth / 2 - 5, siteInnerZ + depth / 2 + 8);
-      }
-      return { x, z };
+      const layout = draft.facilityPlan[key];
+      return layout.position ?? defaultFacilityPosition(key, layout.location, width, depth, siteInnerX, siteInnerZ);
     };
-    const addAccessPath = (x: number, z: number, width = 5.5) => {
-      const fromX = THREE.MathUtils.clamp(x, -siteInnerX - 24, siteInnerX + 24);
-      const fromZ = THREE.MathUtils.clamp(z, -siteInnerZ - 24, siteInnerZ + 24);
-      const dx = x - fromX;
-      const dz = z - fromZ;
-      const length = Math.hypot(dx, dz);
-      if (length < 3) return;
-      const route = addBox(length, 0.12, width, (x + fromX) / 2, -0.035, (z + fromZ) / 2, roadLevel >= 2 ? "#454b47" : "#bab7a6", scene, 0.96);
-      route.rotation.y = -Math.atan2(dz, dx);
-      route.receiveShadow = true;
-      if (roadLevel >= 2) addBox(0.12, 0.035, 2.2, (x + fromX) / 2, 0.035, (z + fromZ) / 2, "#e2d7ad", scene, 0.84);
-    };
+    const accessPlan = mode !== "match" ? getCampusAccessPlan(draft) : null;
     const facilitySizeScale = (key: StadiumFacilityKey) => facilitySizeFactor(draft.facilityPlan[key].size);
     const facilityFloors = (key: StadiumFacilityKey, base: number, level: number) => Math.max(1, Math.min(7, base + Math.floor(level / 2) + (draft.facilityPlan[key].size === "Flagship" ? 1 : 0)));
     const amenityScale = THREE.MathUtils.clamp(contextScale, 0.78, 1);
@@ -2723,6 +3001,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       { key: "transportHub", level: draft.transportHubLevel, name: "RAIL · COACH · WALK", width: 23, depth: 14, floors: 1, color: "#8d9b88", photo: [1, 0] },
       { key: "trainingGround", level: draft.trainingCentreLevel, name: "PERFORMANCE CENTRE", width: 30, depth: 20, floors: 2, color: "#637f72", photo: [0, 0] },
       { key: "trainingPitches", level: draft.trainingPitchesLevel, name: "TRAINING PITCHES", width: 68, depth: 47, floors: 0, color: "#4f7d4c", photo: [2, 1] },
+      { key: "medicalCentre", level: draft.medicalCentreLevel, name: "SPORTS MEDICINE", width: 25, depth: 18, floors: 2, color: "#829c9b", photo: [0, 1] },
       { key: "academy", level: draft.academyCampusLevel, name: "ACADEMY CAMPUS", width: 26, depth: 18, floors: 2, color: "#a17b52", photo: [1, 1] },
       { key: "youthStadium", level: draft.youthStadiumLevel, name: "YOUTH STADIUM", width: 58, depth: 44, floors: 0, color: "#506b56", photo: [2, 1] },
     ];
@@ -2816,39 +3095,94 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const sign = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.52, 2.1), new THREE.MeshBasicMaterial({ map: labelTexture("ACADEMY MATCHDAY", club.colors[0]), side: THREE.DoubleSide }));
       sign.position.set(x, 1.9, z - depth / 2 - 1.9); scene.add(sign);
     };
+    const createTransportHub = (x: number, z: number, width: number, depth: number, style: string, level: number) => {
+      const group = new THREE.Group();
+      addBox(width, 0.18, depth, x, 0.03, z, "#737d78", group, 0.94);
+      const rail = /rail/i.test(style);
+      const platformZ = z - depth * 0.23;
+      const platformDepth = depth * 0.27;
+      addBox(width * 0.9, 0.65, platformDepth, x, 0.4, platformZ, "#b7b6a6", group, 0.9);
+      addBox(width * 0.87, 0.035, 0.28, x, 0.746, platformZ + platformDepth / 2 - 0.25, "#d1b465", group, 0.8);
+      const posts = level >= 2 ? 5 : 3;
+      for (let i = 0; i < posts; i++) {
+        const px = x - width * 0.39 + i * width * 0.78 / (posts - 1);
+        addBox(0.22, 3.2, 0.22, px, 2.25, platformZ, "#62756d", group, 0.55);
+      }
+      addBox(width * 0.94, 0.25, platformDepth + 1.2, x, 3.9, platformZ, "#6e827b", group, 0.38);
+      if (rail) {
+        const trackZ = z + depth * 0.19;
+        const trackDepth = depth * 0.31;
+        addBox(width * 0.93, 0.12, trackDepth, x, 0.15, trackZ, "#66645c", group, 0.98);
+        for (let i = 0; i < 16; i++) {
+          const px = x - width * 0.43 + i * width * 0.86 / 15;
+          addBox(0.22, 0.12, trackDepth * 0.85, px, 0.25, trackZ, "#514739", group, 0.95);
+        }
+        for (const side of [-1, 1]) addBox(width * 0.92, 0.13, 0.1, x, 0.37, trackZ + side * trackDepth * 0.28, "#a3aaa1", group, 0.3);
+      } else {
+        const bays = level >= 2 ? 4 : 3;
+        for (let i = 0; i <= bays; i++) {
+          const px = x - width * 0.43 + i * width * 0.86 / bays;
+          addBox(0.12, 0.025, depth * 0.45, px, 0.14, z + depth * 0.19, "#d8d6b9", group, 0.9);
+        }
+        const busX = x - width * 0.24;
+        addBox(width * 0.16, 1.7, depth * 0.31, busX, 1.25, z + depth * 0.19, "#d4d5c7", group, 0.45);
+        addBox(width * 0.165, 0.65, depth * 0.27, busX, 1.7, z + depth * 0.19, "#425d5b", group, 0.25);
+      }
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.46, 0.9), new THREE.MeshBasicMaterial({ map: labelTexture(rail ? "RAIL STATION" : "COACH & TRANSIT", club.colors[0]), side: THREE.DoubleSide }));
+      sign.position.set(x, 3.3, platformZ + platformDepth / 2 + 0.1);
+      group.add(sign);
+      scene.add(group);
+    };
     const occupiedFacilitySites: FacilitySiteFootprint[] = [];
     const footprintFor = (key: StadiumFacilityKey): Omit<FacilitySiteFootprint, "x" | "z" | "key"> => {
-      if (key === "carPark") {
-        const scale = amenityScale * facilitySizeScale("carPark");
-        const officialParking = draft.capacity >= 18_000;
-        return { width: (officialParking ? 48 : 32) * scale + draft.carParkLevel * 2.5, depth: (officialParking ? 34 : 24) * scale + draft.carParkLevel * 1.5 };
-      }
-      const spec = buildingSpecs.find((item) => item.key === key);
-      if (!spec) return { width: 24 * amenityScale, depth: 18 * amenityScale };
-      const scale = amenityScale * facilitySizeScale(key);
-      return { width: (spec.width + spec.level * 1.5) * scale, depth: spec.depth * scale };
+      const spec = buildingSpecs.find(item => item.key === key);
+      const level = key === "carPark" ? draft.carParkLevel : spec?.level ?? 1;
+      return getFacilityFootprint(key, Math.max(1, level), draft.facilityPlan[key].size, draft.capacity);
     };
     for (const asset of buildingSpecs) {
       if (asset.level <= 0) continue;
-      const scale = amenityScale * facilitySizeScale(asset.key);
-      const width = (asset.width + asset.level * 1.5) * scale;
-      const depth = asset.depth * scale;
-      const { x, z } = facilityPosition(asset.key, width, depth);
+      const { width, depth } = getFacilityFootprint(asset.key, asset.level, draft.facilityPlan[asset.key].size, draft.capacity);
+      const { x, z } = accessPlan?.sites.find(site => site.key === asset.key) ?? facilityPosition(asset.key, width, depth);
       occupiedFacilitySites.push({ key: asset.key, x, z, width, depth });
-      addAccessPath(x, z, roadLevel >= 1 ? 5.5 : 3.6);
-      if (asset.key === "trainingPitches") createTrainingPitches(x, z, width, depth, draft.facilityPlan[asset.key].style, asset.level);
+      const route = accessPlan?.sites.find(site => site.key === asset.key)?.path;
+      if (route) for (let i = 1; i < route.length; i++) {
+        const a = route[i - 1], b = route[i];
+        const length = Math.hypot(b.x - a.x, b.z - a.z);
+        if (length < 0.1) continue;
+        const walkway = addBox(length + 0.2, 0.12, roadLevel >= 1 ? 5 : 3.6, (a.x + b.x) / 2, -0.035, (a.z + b.z) / 2, "#bab7a6", scene, 0.96);
+        walkway.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x);
+        walkway.receiveShadow = true;
+      }
+      if (asset.key === "transportHub") createTransportHub(x, z, width, depth, draft.facilityPlan[asset.key].style, asset.level);
+      else if (asset.key === "trainingPitches") createTrainingPitches(x, z, width, depth, draft.facilityPlan[asset.key].style, asset.level);
       else if (asset.key === "youthStadium") createYouthStadium(x, z, width, depth, draft.facilityPlan[asset.key].style, asset.level);
-      else createBuilding(asset.name, x, z, width, depth, facilityFloors(asset.key, asset.floors, asset.level), asset.color, asset.photo, draft.facilityPlan[asset.key].style);
+      else {
+        createBuilding(asset.name, x, z, width, depth, facilityFloors(asset.key, asset.floors, asset.level), asset.color, asset.photo, draft.facilityPlan[asset.key].style);
+        if (asset.key === "medicalCentre") {
+          const front = z - depth / 2 - 0.8;
+          addBox(3.6, 3.6, 0.35, x + width * 0.31, 3.1, front, "#e4e9df", scene, 0.55);
+          addBox(0.8, 2.7, 0.4, x + width * 0.31, 3.1, front - 0.2, "#b84b43", scene, 0.52);
+          addBox(2.7, 0.8, 0.4, x + width * 0.31, 3.1, front - 0.21, "#b84b43", scene, 0.52);
+          addBox(width * 0.5, 0.15, 4, x, 0.04, front - 2, "#a4aaa0", scene, 0.9);
+        }
+      }
     }
     if (draft.carParkLevel > 0) {
       const layout = draft.facilityPlan.carPark;
       const scale = amenityScale * facilitySizeScale("carPark");
       const officialParking = draft.capacity >= 18_000;
-      const width = (officialParking ? 48 : 32) * scale + draft.carParkLevel * 2.5;
-      const depth = (officialParking ? 34 : 24) * scale + draft.carParkLevel * 1.5;
-      const { x, z } = facilityPosition("carPark", width, depth);
+      const { width, depth } = getFacilityFootprint("carPark", draft.carParkLevel, draft.facilityPlan.carPark.size, draft.capacity);
+      const { x, z } = accessPlan?.sites.find(site => site.key === "carPark") ?? facilityPosition("carPark", width, depth);
       occupiedFacilitySites.push({ key: "carPark", x, z, width, depth });
-      addAccessPath(x, z, roadLevel >= 1 ? 7 : 4.4);
+      const route = accessPlan?.sites.find(site => site.key === "carPark")?.path;
+      if (route) for (let i = 1; i < route.length; i++) {
+        const a = route[i - 1], b = route[i];
+        const length = Math.hypot(b.x - a.x, b.z - a.z);
+        if (length < 0.1) continue;
+        const walkway = addBox(length + 0.2, 0.12, 3.6, (a.x + b.x) / 2, -0.035, (a.z + b.z) / 2, "#bab7a6", scene, 0.96);
+        walkway.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x);
+        walkway.receiveShadow = true;
+      }
       const cars = Math.round((officialParking ? 18 : 8) * scale + draft.carParkLevel * 2);
       if (layout.style === "Open parking deck") {
         createParkingGarage(officialParking ? "OFFICIAL PARKING" : "VISITOR PARKING", x, z, width, depth, Math.max(1, Math.min(5, draft.carParkLevel + (layout.size === "Flagship" ? 1 : 0))));
@@ -2873,56 +3207,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       createParkingLot(-siteInnerX - 51, siteInnerZ * 0.5, 33 * amenityScale, 25 * amenityScale, "asphalt", 8);
     }
 
-    const addTree = (x: number, z: number, scale: number) => {
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2 * scale, 0.34 * scale, 3.7 * scale, 7), material("#544b38"));
-      trunk.position.set(x, 1.85 * scale, z);
-      trunk.castShadow = true;
-      trunk.receiveShadow = true;
-      scene.add(trunk);
-      const foliage = ["#3d7547", "#52894b", "#6b914c", "#376d55", "#81934d"];
-      const treeSeed = Math.abs(Math.round(x * 7) + Math.round(z * 11) + clubColorSeed);
-      const foliageIndex = treeSeed % foliage.length;
-      if (treeSeed % 5 === 0) {
-        // A few conifers break up the rounded canopy silhouettes and suit the
-        // planted edges around car parks and community grounds.
-        for (let tier = 0; tier < 4; tier += 1) {
-          const radius = (2.25 - tier * 0.32) * scale;
-          const height = (2.7 - tier * 0.16) * scale;
-          const crown = new THREE.Mesh(new THREE.ConeGeometry(radius, height, 8, 1), material(foliage[(foliageIndex + tier) % foliage.length], 0.96, 0));
-          crown.position.set(x, (3.5 + tier * 0.88) * scale, z);
-          crown.rotation.y = ((treeSeed + tier * 17) % 360) * Math.PI / 180;
-          crown.castShadow = true;
-          crown.receiveShadow = true;
-          scene.add(crown);
-        }
-      } else {
-        // Broadleaf trees use irregular low-poly crowns and visible limbs, so
-        // the townscape no longer reads as rows of identical green spheres.
-        const crownParts = [
-          { dx: 0, dy: 5.15, dz: 0, size: 2.18 },
-          { dx: -1.38, dy: 4.75, dz: 0.42, size: 1.68 },
-          { dx: 1.28, dy: 4.82, dz: -0.36, size: 1.74 },
-          { dx: 0.15, dy: 6.25, dz: 0.12, size: 1.55 },
-          { dx: -0.38, dy: 5.42, dz: -1.32, size: 1.42 },
-          { dx: 0.48, dy: 5.06, dz: 1.25, size: 1.48 },
-          { dx: 1.52, dy: 5.68, dz: 0.64, size: 1.26 },
-        ];
-        for (const branch of [-1, 1] as const) {
-          const from = new THREE.Vector3(x, 2.6 * scale, z);
-          const to = new THREE.Vector3(x + branch * 1.25 * scale, 4.3 * scale, z + (branch === -1 ? 0.34 : -0.28) * scale);
-          beam(from, to, 0.2 * scale, "#62513a");
-        }
-        crownParts.forEach((part, index) => {
-          const shade = foliage[(foliageIndex + index) % foliage.length];
-          const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(part.size * scale, 1), material(shade, 0.96, 0));
-          crown.position.set(x + part.dx * scale, part.dy * scale, z + part.dz * scale);
-          crown.rotation.set((treeSeed % 13) * 0.03, ((treeSeed + index * 29) % 360) * Math.PI / 180, (treeSeed % 9) * 0.025);
-          crown.castShadow = true;
-          crown.receiveShadow = true;
-          scene.add(crown);
-        });
-      }
-    };
+    const districtTrees = createStadiumDistrictTrees(clubColorSeed);
+    const addTree = districtTrees.add;
+    const contextTrees: { x: number; z: number; scale: number }[] = [];
     const siteSetting: StadiumSiteSetting = draft.siteSetting ?? "Suburban campus";
     const urbanSetting = ["Dense terraces", "Railway quarter", "Industrial fringe", "Market streets"].includes(siteSetting);
     for (let tree = 0; tree < (urbanSetting ? 10 : 24); tree += 1) {
@@ -2930,29 +3217,13 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       const x = Math.cos(angle) * (siteInnerX + 57);
       const z = Math.sin(angle) * (siteInnerZ + 43);
       if (Math.abs(x) > siteInnerX + 39 && Math.abs(z) > 24 && Math.abs(z) < siteInnerZ + 36) continue;
-      addTree(x, z, (0.78 + (tree % 3) * 0.08) * amenityScale);
+      contextTrees.push({ x, z, scale: (0.78 + (tree % 3) * 0.08) * amenityScale });
     }
     if (["Garden bowl", "Hilltop terraces", "Lakeside canopy"].includes(draft.architecture ?? "")) {
       for (let tree = 0; tree < 18; tree += 1) {
         const x = -siteInnerX * 0.82 + (tree % 9) * (siteInnerX * 0.205);
         const z = tree < 9 ? -(siteInnerZ + 30) : siteInnerZ + 30;
-        addTree(x, z, (0.84 + (tree % 3) * 0.1) * amenityScale);
-      }
-    }
-    if (draft.architecture === "Clocktower brick" || draft.architecture === "Beacon tower") {
-      const towerX = draft.architecture === "Beacon tower" ? -75 : 75;
-      const towerZ = draft.architecture === "Beacon tower" ? -80 : 1;
-      const towerHeight = draft.architecture === "Beacon tower" ? 39 : 29;
-      addBox(7.5, towerHeight, 7.5, towerX, towerHeight / 2, towerZ, draft.architecture === "Clocktower brick" ? "#704e3d" : "#65726a");
-      addBox(11, 2.2, 11, towerX, towerHeight - 1, towerZ, club.colors[0]);
-      if (draft.architecture === "Clocktower brick") {
-        for (const direction of [-1, 1]) {
-          const clock = new THREE.Mesh(new THREE.CircleGeometry(2.3, 32), new THREE.MeshStandardMaterial({ color: "#ded6ad", emissive: "#655c37", emissiveIntensity: 0.25 }));
-          clock.position.set(towerX + direction * 3.9, towerHeight - 7, towerZ);
-          clock.rotation.y = direction > 0 ? Math.PI / 2 : -Math.PI / 2;
-          scene.add(clock);
-          beam(new THREE.Vector3(towerX + direction * 4, towerHeight - 7, towerZ), new THREE.Vector3(towerX + direction * 4, towerHeight - 7, towerZ + 1.5), 0.14, "#5b4c31");
-        }
+        contextTrees.push({ x, z, scale: (0.84 + (tree % 3) * 0.1) * amenityScale });
       }
     }
     if (["Riverside glass", "Lakeside canopy"].includes(draft.architecture ?? "")) {
@@ -2974,10 +3245,20 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       }
     }
 
-    addStadiumContext(scene, club, siteSetting, siteInnerX, siteInnerZ, addTree);
+    // Keep the completed bowl and its pitch together at the selected plot position.
+    if (draft.groundLayout?.pitch) {
+      const { x, z } = draft.groundLayout.pitch;
+      for (const object of scene.children.slice(groundObjectsStart)) {
+        object.position.x += x;
+        object.position.z += z;
+      }
+    }
+    addStadiumContext(scene, club, siteSetting, siteInnerX, siteInnerZ, addTree, contextTrees, acquiredLand);
+    districtTrees.flush(scene);
     for (const side of acquiredLand) {
       const { width, depth, centerX, centerZ } = getStadiumLandParcel(siteInnerX, siteInnerZ, side);
       const urbanParcel = ["Dense terraces", "Railway quarter", "Industrial fringe", "Market streets"].includes(siteSetting);
+      addBox(width - 2, 0.9, depth - 2, centerX, -0.43, centerZ, urbanParcel ? "#7b7766" : "#687c62", scene, 0.96);
       addPlane(width - 8, depth - 8, centerX, 0.025, centerZ, urbanParcel ? "#7b7766" : "#687c62");
       addBox(width - 4, 0.38, 1.2, centerX, 0.05, centerZ - depth / 2 + 1.5, "#9e9d8d", scene, 0.96);
       addBox(width - 4, 0.38, 1.2, centerX, 0.05, centerZ + depth / 2 - 1.5, "#9e9d8d", scene, 0.96);
@@ -3048,6 +3329,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
           addBox(horizontal ? 4.5 : 0.18, 0.025, horizontal ? 0.18 : 4.5, road.x + (horizontal ? offset : 0), 0.05, road.z + (horizontal ? 0 : offset), "#d4cfbc", scene, 0.9);
         }
       }
+      const horizontal = side === "north" || side === "south";
+      addBox(horizontal ? 8 : width - 12, 0.14, horizontal ? depth - 12 : 8, centerX, 0.065, centerZ, "#555b55", scene, 0.95);
       const signX = side === "east" ? centerX - width / 2 - 0.6 : side === "west" ? centerX + width / 2 + 0.6 : centerX;
       const signZ = side === "north" ? centerZ + depth / 2 + 0.6 : side === "south" ? centerZ - depth / 2 - 0.6 : centerZ;
       const signRotation = side === "north" ? 0 : side === "south" ? Math.PI : side === "east" ? -Math.PI / 2 : Math.PI / 2;
@@ -3196,12 +3479,14 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableRotate = mode !== "match";
     controls.enableZoom = mode !== "match";
-    controls.target.set(0, mode === "match" ? matchCameraTargetY : 8, 0);
+    if (mode === "facilities" && preset === "Stand view") controls.target.set(0, 3, -12);
+    else if (mode === "facilities" && cameraPositionRef.current && cameraTargetRef.current) controls.target.set(...cameraTargetRef.current);
+    else controls.target.set(0, mode === "match" ? matchCameraTargetY : preset === "Pitch" ? 1.5 : 8, 0);
     controls.enableDamping = true;
     controls.dampingFactor = 0.055;
     controls.enablePan = mode !== "match";
-    controls.minDistance = mode === "match" ? matchCameraMinDistance : 145;
-    controls.maxDistance = mode === "match" ? matchCameraMaxDistance : 1450;
+    controls.minDistance = mode === "match" ? matchCameraMinDistance : preset === "Stand view" ? 12 : preset === "Pitch" ? 18 : 60;
+    controls.maxDistance = mode === "match" ? matchCameraMaxDistance : 2200;
     controls.maxPolarAngle = Math.PI * 0.47;
     controls.minPolarAngle = Math.PI * 0.12;
     controls.screenSpacePanning = true;
@@ -3311,6 +3596,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       // match mode the stage can resize from a one-pixel initial layout; using
       // updateStyle=false leaves the visible canvas stuck at that old height.
       renderer.setSize(width, height);
+      invalidateScene();
     };
     const resize = new ResizeObserver(syncRendererSize);
     resize.observe(host);
@@ -3318,6 +3604,9 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     let animation = 0;
     const onContextLost = (event: Event) => {
       event.preventDefault();
+      sceneDisposed = true;
+      window.cancelAnimationFrame(animation);
+      animation = 0;
       setWebglUnavailable(true);
       setSceneReady(false);
       onSceneReadyRef.current?.(false);
@@ -3337,7 +3626,10 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       };
     };
     const renderFrame = () => {
-      animation = window.requestAnimationFrame(renderFrame);
+      animation = 0;
+      if (document.hidden || sceneDisposed) return;
+      const roofMoving = advanceRoof();
+      if (mode === "match") animation = window.requestAnimationFrame(renderFrame);
       let namedPlayerIds = new Set<string>();
       refreshMatchTagElements();
       if (renderer.domElement.clientWidth !== host.clientWidth || renderer.domElement.clientHeight !== host.clientHeight) {
@@ -3608,6 +3900,7 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       }
       try {
         renderer.render(scene, camera);
+        if (roofMoving) invalidateScene();
         if (!renderedFrameRef.current) {
           renderedFrameRef.current = true;
           setSceneReady(true);
@@ -3615,16 +3908,35 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
         }
       } catch {
         window.cancelAnimationFrame(animation);
+        animation = 0;
+        sceneDisposed = true;
         setWebglUnavailable(true);
         setSceneReady(false);
         onSceneReadyRef.current?.(false);
       }
     };
-    renderFrame();
+    invalidateScene = () => {
+      if (!sceneDisposed && !document.hidden && !animation) animation = window.requestAnimationFrame(renderFrame);
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) { window.cancelAnimationFrame(animation); animation = 0; }
+      else { previousAnimationTime = performance.now(); invalidateScene(); }
+    };
+    invalidateSceneRef.current = invalidateScene;
+    controls.addEventListener("change", invalidateScene);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    invalidateScene();
 
     return () => {
       sceneDisposed = true;
+      stopCrestLoad?.();
+      if (!crestSurface.parent) { crestSurface.geometry.dispose(); (crestSurface.material as THREE.Material).dispose(); }
+      invalidateSceneRef.current = () => {};
+      updateRoofRef.current = () => {};
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      controls.removeEventListener("change", invalidateScene);
       onSceneReadyRef.current?.(false);
+      cameraTargetRef.current = cameraLayoutSignatureRef.current === sceneCameraSignature ? controls.target.toArray() as [number, number, number] : null;
       cameraPositionRef.current = cameraLayoutSignatureRef.current === sceneCameraSignature
         ? camera.position.toArray() as [number, number, number]
         : null;
@@ -3660,13 +3972,28 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       renderer.dispose();
       renderer.domElement.remove();
     };
-  }, [club, crowdFill, draft, matchPlayers, matchViewpoint, matchdayCrowd, mode, preset, viewLayoutSignature]);
+  }, [club, crowdFill, draft, matchPlayers, matchViewpoint, matchdayCrowd, mode, preset, retractableOwner, viewLayoutSignature]);
+
+  useEffect(() => { updateRoofRef.current(); }, [roofPosition]);
+
+  useEffect(() => {
+    const controls = controlsRef.current;
+    if (!landFocus || !controls || mode !== "facilities") return;
+    const { x, z } = getStadiumSiteDimensions(draft.capacity, draft.standTiers, draft.standDesigns, draft.standCapacities);
+    const plot = landFocus.side ? getStadiumLandParcel(x, z, landFocus.side) : null;
+    const target = new THREE.Vector3(plot?.centerX ?? 0, 4, plot?.centerZ ?? 0);
+    const offset = plot ? new THREE.Vector3(125, 155, 125) : new THREE.Vector3(148, 166, 148);
+    controls.target.copy(target);
+    controls.object.position.copy(target).add(offset);
+    controls.update();
+  }, [landFocus, mode, draft.capacity, draft.standTiers, draft.standDesigns]);
 
   useEffect(() => {
     for (const side of ["north", "east", "south", "west"] as const) {
       const indicator = selectionIndicatorsRef.current[side];
       if (indicator) indicator.visible = selectedStand === side;
     }
+    invalidateSceneRef.current();
   }, [selectedStand]);
 
   useEffect(() => {
@@ -3680,14 +4007,16 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     setZoomPercent(100);
     const groundScale = Math.sqrt(THREE.MathUtils.clamp(draft.capacity / 24_600, 0.42, 1.8));
     const cameraScale = 0.72 + groundScale * 0.28;
-    const campusExpansionScale = mode === "facilities" ? 1 + Math.min(0.75, (draft.acquiredLand?.length ?? 0) * 0.22) : 1;
-    const presetZoom = mode === "facilities" && next === "Aerial" ? 0.48 : 1;
-    const position = CAMERA[next].map((coordinate) => coordinate * cameraScale * campusExpansionScale * presetZoom) as [number, number, number];
+    const campusExpansionScale = mode === "facilities" ? (draft.acquiredLand?.length ?? 0) ? 1.5 : 1 : 1;
+    const presetZoom = mode === "facilities" && next === "Aerial" ? 1.08 : mode === "facilities" && next === "Broadcast" ? 0.85 : 1;
+    const position = next === "Stand view" ? CAMERA[next] : (next === "Aerial" && mode === "facilities" ? facilitiesAerialCamera(draft) : next === "Pitch" && mode === "facilities" ? stadiumFacilitiesCamera(getMainStadiumStand(draft.standTiers, draft.tiers), "Pitch") : CAMERA[next]).map((coordinate) => coordinate * cameraScale * campusExpansionScale * presetZoom) as [number, number, number];
     cameraPositionRef.current = position;
     const controls = controlsRef.current;
     if (controls) {
+      controls.minDistance = next === "Stand view" ? 12 : next === "Pitch" && mode === "facilities" ? 18 : 60;
       controls.object.position.set(...position);
-    controls.target.set(0, mode === "match" ? 6 : 8, 0);
+      if (next === "Stand view") controls.target.set(0, 3, -12);
+      else controls.target.set(0, mode === "match" ? 6 : next === "Pitch" ? 1.5 : 8, 0);
       controls.update();
     }
   };
@@ -3714,7 +4043,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
     }
   }, [zoomCommand, mode]);
 
-  return <div className={`stadium-scene-shell ${placementFacility ? "facility-placement-mode" : ""} ${mode === "match" ? "stadium-scene-match-mode" : ""}`}>
+  return <div className={`stadium-scene-shell ${externalFacilitiesFallback && !sceneReady ? "is-scene-loading" : ""} ${placementFacility ? "facility-placement-mode" : ""} ${mode === "match" ? "stadium-scene-match-mode" : ""}`}>
+    {mode === "facilities" && <span className="stadium-crest-texture-source" ref={crestSourceRef} aria-hidden="true"><ClubCrestArt club={club} /></span>}
     <div className="stadium-scene-stage" ref={stageRef}>
       {mode === "match" && <>
         <div className="stadium-match-ground-label" style={{ "--stadium-home-color": club.colors[0], "--stadium-accent-color": club.colors[1] } as CSSProperties}><strong>{club.stadium.name}</strong><span>{club.name} · {club.stadium.capacity.toLocaleString("en-GB")} seats</span></div>
@@ -3732,7 +4062,8 @@ export default function StadiumScene({ club, draft, selectedStand, onSelectStand
       <div className="match-stadium-live-tag"><span /> LIVE MATCH · {matchMinute >= 90 ? "90′" : `${matchMinute}′`}</div>
     </> : <>
       {placementFacility && <div className="stadium-placement-prompt" role="status"><strong>PLACING {placementFacility.replace(/([A-Z])/g, " $1").toUpperCase()}</strong><span>{placementNotice || "Click an open area around the stadium to set its position"}</span></div>}
-      <div className="stadium-scene-toolbar" role="group" aria-label="Stadium camera views">{(["Aerial", "Campus", "Broadcast", "Pitch"] as const).map((view) => <button type="button" key={view} aria-pressed={preset === view} className={preset === view ? "active" : ""} onClick={() => resetView(view)}>{view}</button>)}<button type="button" className={`stadium-crowd-preview-toggle ${matchdayCrowd ? "active" : ""}`} aria-pressed={matchdayCrowd} onClick={() => setMatchdayCrowd((value) => !value)}>{matchdayCrowd ? "Fans on" : "Fans off"}</button></div>
+      <div className="stadium-scene-toolbar" role="group" aria-label="Stadium camera views">{(["Aerial", "Pitch"] as const).map((view) => <button type="button" key={view} aria-pressed={preset === view} className={preset === view ? "active" : ""} onClick={() => resetView(view)}>{view}</button>)}<button type="button" className={`stadium-crowd-preview-toggle ${matchdayCrowd ? "active" : ""}`} aria-pressed={matchdayCrowd} onClick={() => setMatchdayCrowd((value) => !value)}>{matchdayCrowd ? "Fans on" : "Fans off"}</button></div>
+      {retractableOwner && <div className="stadium-roof-preview-control" role="group" aria-label="Retractable roof preview"><span>Roof preview</span>{(["Open", "Closed"] as const).map(position => <button type="button" key={position} aria-pressed={roofPosition === position} onClick={() => setRoofPosition(position)}>{position}</button>)}</div>}
       {sceneReady && !webglUnavailable && <div className="stadium-scene-tip"><span>DRAG TO SPIN 360°</span><i /><button type="button" aria-label="Zoom out" onClick={() => changeZoom(1.2)}>−</button><span aria-live="polite">{zoomPercent}%</span><button type="button" aria-label="Zoom in" onClick={() => changeZoom(1 / 1.2)}>+</button><button type="button" aria-label="Reset stadium view" onClick={() => resetView(preset)}>Reset</button></div>}
     </>}
   </div>;

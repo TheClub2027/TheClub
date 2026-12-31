@@ -1,8 +1,10 @@
 # Purchase integration
 
-The game remains free to test when billing is unconfigured. Set
-`CLUB_REQUIRE_PURCHASES=1` on the release deployment to fail closed if billing
-configuration is incomplete.
+Development remains free to test when billing is unconfigured. Production
+requires verified purchases by default and fails closed if configuration is
+incomplete. For a deliberately free, unconfigured preview only, set
+`CLUB_FREE_PREVIEW=1`. Configured billing and `CLUB_REQUIRE_PURCHASES=1` take
+precedence over preview mode.
 
 Configure the following server environment variables in the hosting dashboard.
 Never prefix secret keys with `NEXT_PUBLIC_`.
@@ -16,6 +18,15 @@ Never prefix secret keys with `NEXT_PUBLIC_`.
 Apply the billing migration to the intended Supabase project. Register
 `/api/billing/webhook` for checkout completion, asynchronous payment success,
 and charge refunds. Test using Stripe test keys and a test database first.
+Apply the account-session lease migration as well. Paid gameplay claims one
+Supabase Auth session per account, renews every 25 seconds and expires after
+90 seconds without renewal. A second session can explicitly take over. Tabs
+sharing the same Supabase session share the lease. The server validates the
+token and purchase before modifying the lease. No IP address or device
+fingerprint is stored by this feature. A copied session token cannot be
+distinguished from its original, and the local game client remains modifiable.
+Test takeover, expiry, refresh, sign-out and network interruption on two
+devices before launch. Apply the migration before enabling paid access.
 Test and live purchases are stored separately. Full refunds revoke the
 corresponding purchase. Partial refunds retain access. Repeated events are
 deduplicated in the database.

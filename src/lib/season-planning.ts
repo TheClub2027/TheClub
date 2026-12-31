@@ -1,10 +1,12 @@
-import type { Career, Player } from "./game";
+import type { Career, Player, PlayerLoan } from "./game";
 import { tacticalPhasePlanForStyle } from "./game";
 import { leagueDefinition } from "./league-pyramid";
 import { analyseFixture, getAnalyticsFixtures, rankBriefCandidates } from "./analytics-centre";
 import { buildMonthlyProfitAndLoss } from "./finance-report";
+import { registrationPeriods } from "./registration-calendar";
 
-export type RegistrationPlan = { season: number; clubId: string; playerIds: string[] };
+export type RegistrationPlan = { season: number; clubId: string; playerIds: string[];
+  italianChanges?: { outId: string; inId: string; keeper: boolean; effectiveDate?: string }[] };
 export type RecruitmentPriority = { position: "GK" | "DEF" | "MID" | "FWD"; maxAge: number; maxFee: number; note: string };
 
 /** Domestic senior list rules. Unmodelled competitions use the game defaults. */
@@ -32,23 +34,35 @@ export function getRegistrationPolicy(tier: number, country = "England") {
   return { seniorLimit, nonHomegrownLimit: tier === 1 ? 17 : null, clubTrainedTarget: 0, associationTrainedTarget: 0, exemptUnderAge: 21, country, keepersExempt: false, countYoungLoans: false };
 }
 
+/** FIGC 245/A treats a domestic loan as registration with the parent club.
+ * For international loans the association holding the transfer is used. */
+function italianTrainingClub(playerId: string, clubId: string, year: number, career: { playerLoans?: PlayerLoan[]; clubs?: Career["clubs"] }) {
+  const loan = career.playerLoans?.find(l => l.playerId === playerId && l.loanClubId === clubId
+    && l.startSeason <= year && (l.returnSeason ?? l.endSeason) >= year);
+  if (!loan) return clubId;
+  const parent = career.clubs?.find(c => c.id === loan.parentClubId);
+  const borrower = career.clubs?.find(c => c.id === loan.loanClubId);
+  return parent?.country === "Italy" && borrower?.country === "Italy" ? loan.parentClubId : clubId;
+}
+
 /** Training at the current club, distinct from training elsewhere in the association. */
-export function isTrainedAtClub(player: Player, career: Pick<Career, "season">) {
+export function isTrainedAtClub(player: Player, career: Pick<Career, "season"> & Partial<Pick<Career, "playerLoans" | "clubs">>) {
   const seasons = new Set<number>();
   for (const record of player.academyHistory ?? []) {
     if (record.clubId === player.clubId && record.age >= 15 && record.age <= 21) seasons.add(record.season);
   }
   for (const record of player.clubHistory ?? []) {
-    if (!player.clubId || record.clubId !== player.clubId) continue;
+    if (!player.clubId || !record.clubId) continue;
+    if (record.clubId !== player.clubId && !career.playerLoans?.some(l => l.playerId === player.id && l.loanClubId === record.clubId && l.parentClubId === player.clubId)) continue;
     for (let year = record.fromSeason; year <= Math.min(record.toSeason ?? career.season, record.fromSeason + 30); year++) {
       const age = player.age + year - career.season;
-      if (age >= 15 && age <= 21) seasons.add(year);
+      if (age >= 15 && age <= 21 && italianTrainingClub(player.id, record.clubId, year, career) === player.clubId) seasons.add(year);
     }
   }
   return seasons.size >= 3;
 }
 
-export function isClubTrained(player: Player, career: Pick<Career, "clubs" | "season">, country: string, clubCountries = new Map(career.clubs.map(c => [c.id, c.country]))) {
+export function isClubTrained(player: Player, career: Pick<Career, "clubs" | "season"> & Partial<Pick<Career, "playerLoans">>, country: string, clubCountries = new Map(career.clubs.map(c => [c.id, c.country]))) {
   const seasons = new Set<number>();
   const sameAssociation = (clubId: string) => {
     const other = clubCountries.get(clubId);
@@ -58,24 +72,25 @@ export function isClubTrained(player: Player, career: Pick<Career, "clubs" | "se
     if (record.clubId && sameAssociation(record.clubId) && record.age >= 15 && record.age <= 21) seasons.add(record.season);
   }
   for (const record of player.clubHistory ?? []) {
-    if (!record.clubId || !sameAssociation(record.clubId)) continue;
+    if (!record.clubId || (country !== "Italy" && !sameAssociation(record.clubId))) continue;
     const end = record.toSeason ?? career.season;
     for (let year = record.fromSeason; year <= Math.min(end, record.fromSeason + 30); year++) {
       const age = player.age + year - career.season;
-      if (age >= 15 && age <= 21) seasons.add(year);
+      const trainingClub = country === "Italy" ? italianTrainingClub(player.id, record.clubId, year, career) : record.clubId;
+      if (age >= 15 && age <= 21 && sameAssociation(trainingClub)) seasons.add(year);
     }
   }
   return seasons.size >= 3;
 }
 
-export function registrationContext(career: Career) {
+export function registrationContext(career: Career, clubPlayers?: Player[], clubCountries?: Map<string, string>) {
   const club = career.clubs.find(c => c.id === career.clubId);
   const policy = getRegistrationPolicy(leagueDefinition(club?.leagueId).tier, club?.country);
   // Reserve and academy players enter the senior list only after promotion.
-  const players = career.players.filter(p => p.clubId === career.clubId && !p.retired && p.age >= 16
+  const players = (clubPlayers ?? career.players).filter(p => p.clubId === career.clubId && !p.retired && p.age >= 16
     && (!p.squadLevel || p.squadLevel === "First team"));
-  const clubCountries = new Map(career.clubs.map(c => [c.id, c.country]));
-  const trained = new Set(players.filter(p => isClubTrained(p, career, club?.country ?? "", clubCountries)).map(p => p.id));
+  const countries = clubCountries ?? new Map(career.clubs.map(c => [c.id, c.country]));
+  const trained = new Set(players.filter(p => isClubTrained(p, career, club?.country ?? "", countries)).map(p => p.id));
   const plan = career.registrationPlansByClub?.[career.clubId] ?? career.registrationPlan;
   const saved = plan?.season === career.season && plan.clubId === career.clubId ? plan.playerIds : null;
   const youngLoans = new Set((career.playerLoans ?? []).filter(l => l.status === "Active" && l.loanClubId === career.clubId).map(l => l.playerId));
@@ -115,6 +130,18 @@ export function registrationContext(career: Career) {
     if (!trained.has(p.id) && !clubTrained.has(p.id)) nonHomegrown++;
   }
   const selected = new Set(saved ?? chosen);
+  // FIGC requires notice by the previous day for out-of-window changes,
+  // with goalkeeper-for-goalkeeper changes permitted before kick-off.
+  const today = career.calendarDate ?? `${2025 + career.season}-07-01`;
+  const effectiveSelected = new Set(selected);
+  if (saved && plan?.italianChanges) {
+    for (const change of [...plan.italianChanges].reverse()) {
+      if (change.effectiveDate && change.effectiveDate > today) {
+        effectiveSelected.delete(change.inId);
+        effectiveSelected.add(change.outId);
+      }
+    }
+  }
   const registered = senior.filter(p => selected.has(p.id));
   const foreignCount = registered.filter(p => !trained.has(p.id) && !clubTrained.has(p.id)).length;
   const clubTrainedCount = registered.filter(p => clubTrained.has(p.id)).length;
@@ -127,7 +154,7 @@ export function registrationContext(career: Career) {
   if (registered.length > policy.seniorLimit - reservedShortfall)
     errors.push("List exceeds the limit after reserving club and association-trained places.");
   const exempt = players.filter(exemptByAge);
-  return { policy, players, senior, trained, clubTrained, selected, suggested: chosen, registered, foreignCount, errors,
+  return { policy, players, senior, trained, clubTrained, selected, effectiveSelected, hasPendingItalianChanges: [...(plan?.italianChanges ?? [])].some(change => Boolean(change.effectiveDate && change.effectiveDate > today)), suggested: chosen, registered, foreignCount, errors,
     exempt, exemptIds: new Set(exempt.map(p => p.id)), confirmed: saved !== null };
 }
 
@@ -139,10 +166,16 @@ export function canRegisterPlayer(career: Career, player: Player) {
 /** Use the same list and exemptions for starting XIs, benches and substitutions. */
 export function isRegisteredForLeague(player: Player, context: ReturnType<typeof registrationContext>) {
   return (!player.squadLevel || player.squadLevel === "First team")
-    && (context.exemptIds.has(player.id) || (!context.errors.length && context.selected.has(player.id)));
+    && (context.exemptIds.has(player.id) || (!context.errors.length && (context.hasPendingItalianChanges ? context.effectiveSelected : context.selected).has(player.id)));
 }
 
 export function saveRegistration(career: Career, ids: string[]): Career {
+  const context = registrationContext(career);
+  if (italianRegistrationLocked(career)) return career;
+  return validateAndSaveRegistration(career, ids);
+}
+
+function validateAndSaveRegistration(career: Career, ids: string[]): Career {
   const context = registrationContext(career);
   const allowed = new Set(context.senior.map(p => p.id));
   const unique = [...new Set(ids)];
@@ -154,8 +187,57 @@ export function saveRegistration(career: Career, ids: string[]): Career {
   const reservedShortfall = Math.max(0, context.policy.clubTrainedTarget - clubTrainedCount)
     + Math.max(0, (context.policy.associationTrainedTarget ?? 0) - associationCount);
   if (unique.length > context.policy.seniorLimit - reservedShortfall) return career;
-  const plan = { season: career.season, clubId: career.clubId, playerIds: unique };
+  const previous = career.registrationPlansByClub?.[career.clubId] ?? career.registrationPlan;
+  const plan: RegistrationPlan = { season: career.season, clubId: career.clubId, playerIds: unique,
+    ...(previous?.season === career.season && previous.clubId === career.clubId && previous.italianChanges
+      ? { italianChanges: previous.italianChanges } : {}) };
   return { ...career, registrationPlan: plan, registrationPlansByClub: { ...career.registrationPlansByClub, [career.clubId]: plan } };
+}
+
+/** FIGC 245/A §§3–7. The ordinary list can change through the day after
+ * a transfer window closes. Outside it, individual replacements are limited. */
+export function italianRegistrationLocked(career: Career) {
+  const club = career.clubs.find(c => c.id === career.clubId);
+  if (club?.country.toLowerCase() !== "italy" || leagueDefinition(club.leagueId).tier !== 1) return false;
+  const today = career.calendarDate ?? `${2025 + career.season}-07-01`;
+  const plan = career.registrationPlansByClub?.[career.clubId] ?? career.registrationPlan;
+  if (!plan || plan.season !== career.season || plan.clubId !== career.clubId) return false;
+  const first = career.fixtures.filter(f => f.season === career.season && f.leagueId === club.leagueId && (!f.competition || f.competition === "league"))
+    .map(f => f.date).sort()[0];
+  if (!first || today < first) return false;
+  const year = Number(today.slice(0, 4));
+  const periods = [...registrationPeriods("Italy", year - 1), ...registrationPeriods("Italy", year)];
+  return !periods.some(p => {
+    const end = new Date(p.closes + "T12:00:00Z");
+    end.setUTCDate(end.getUTCDate() + 1);
+    return today >= p.opens && today <= end.toISOString().slice(0, 10);
+  });
+}
+
+export function replaceItalianRegisteredPlayer(career: Career, outId: string, inId: string): Career {
+  if (!italianRegistrationLocked(career)) return career;
+  const context = registrationContext(career);
+  const plan = career.registrationPlansByClub?.[career.clubId] ?? career.registrationPlan;
+  if (!plan || plan.season !== career.season || plan.clubId !== career.clubId || !plan.playerIds.includes(outId) || plan.playerIds.includes(inId)) return career;
+  const outgoing = career.players.find(p => p.id === outId);
+  const incoming = context.senior.find(p => p.id === inId);
+  if (!outgoing || !incoming) return career;
+  const keeper = outgoing.position === "GK" && incoming.position === "GK";
+  const changes = plan.italianChanges ?? [];
+  // Departed players may be removed under §6(d); ordinary outfield
+  // replacements consume one of the two discretionary changes under §6(e).
+  const departed = outgoing.clubId !== career.clubId || outgoing.retired;
+  if (!keeper && !departed && changes.some(change => change.outId === inId && change.inId === outId)) return career;
+  if (!keeper && !departed && (outgoing.position === "GK" || changes.filter(c => !c.keeper).length >= 2)) return career;
+  const next = validateAndSaveRegistration(career, plan.playerIds.map(id => id === outId ? inId : id));
+  if (next === career) return career;
+  const updated = next.registrationPlansByClub![career.clubId];
+  // Do not count a departed-player replacement as a discretionary change.
+  const today = career.calendarDate ?? `${2025 + career.season}-07-01`;
+  const effective = new Date(today + "T12:00:00Z");
+  if (!keeper) effective.setUTCDate(effective.getUTCDate() + 1);
+  updated.italianChanges = [...changes, { outId, inId, keeper: keeper || Boolean(departed), effectiveDate: effective.toISOString().slice(0, 10) }];
+  return next;
 }
 
 export function saveRecruitmentPriorities(career: Career, priorities: RecruitmentPriority[]): Career {

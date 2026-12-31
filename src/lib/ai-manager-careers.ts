@@ -5,6 +5,35 @@ export type AIManagerSpell = { clubId: string; clubName: string; startSeason: nu
 export type AIManagerCareer = { id: string; name: string; reputation: number; qualifications: string[];
   tacticalPreference: string; status: "Employed" | "Available" | "Retired"; spells: AIManagerSpell[] };
 
+export type ManagerShortlistEntry = {
+  id: string; name: string; score: number; styleFit: boolean; reputation: number;
+  interview: number; weeklyWage: number; previousDismissals: number; compensation: number;
+};
+
+/** Estimate the cost of releasing an employed manager from the remaining deal. */
+export function managerMoveTerms(input: { currentWage: number; proposedWage: number; remainingSeasons: number; employed: boolean }) {
+  const weeklyWage = Math.max(250, Math.round(Math.max(input.currentWage, input.proposedWage) / 250) * 250);
+  const compensation = input.employed ? Math.round(Math.max(0, input.currentWage) * Math.min(52, Math.max(4, input.remainingSeasons * 13))) : 0;
+  return { weeklyWage, compensation };
+}
+
+/** Rank the board's interviewees using football fit and a repeatable interview assessment. */
+export function rankManagerShortlist(candidates: {
+  id: string; name: string; ability: number; experience: number; reputation: number;
+  styleFit: boolean; previousDismissals: number; wage: number; interviewRoll: number; compensation?: number;
+}[], clubReputation: number): ManagerShortlistEntry[] {
+  return candidates.map(candidate => {
+    const interview = Math.max(1, Math.min(99, Math.round(candidate.ability * .55
+      + Math.min(30, candidate.experience) * .65 + (candidate.styleFit ? 8 : 0)
+      + (Math.max(0, Math.min(1, candidate.interviewRoll)) - .5) * 12)));
+    const score = aiManagerHiringScore(candidate.ability, candidate.experience, candidate.reputation,
+      clubReputation, candidate.styleFit, candidate.previousDismissals) * .75 + interview * .25;
+    return { id: candidate.id, name: candidate.name, score: Math.round(score * 10) / 10,
+      styleFit: candidate.styleFit, reputation: candidate.reputation, interview,
+      weeklyWage: candidate.wage, previousDismissals: candidate.previousDismissals, compensation: candidate.compensation ?? 0 };
+  }).sort((a, b) => b.score - a.score || a.id.localeCompare(b.id)).slice(0, 5);
+}
+
 export function appointAIManager(previous: AIManagerCareer | undefined, input: { id: string; name: string; ability: number;
   style: string; clubId: string; clubName: string; season: number; round: number; wage: number }): AIManagerCareer {
   const record: AIManagerCareer = previous ? structuredClone(previous) : { id: input.id, name: input.name,
@@ -90,4 +119,10 @@ export function renewAIManagerContract(record: AIManagerCareer, season: number, 
   spell.contractEndSeason = season + 3;
   spell.weeklyWage = wage;
   return next;
+}
+
+export function aiVacancySearchReady(clubId: string, season: number, matches: number) {
+  let hash = 2166136261;
+  for (const ch of clubId + ":manager-search:" + season) hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619);
+  return matches >= 2 + ((hash >>> 0) % 4);
 }

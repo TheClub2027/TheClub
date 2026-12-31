@@ -1,0 +1,33 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createOwnershipCareer, getOwnerClubPolicy, setOwnerClubPolicy, getOwnerReserve, fundOwnerCapitalProject, cancelOwnerCapitalProject, getOwnerSponsorOffers, approveOwnerSponsor, appointOwnerDirector } from "./game";
+
+test("ownership policies, capital projects and commercial approvals respect club boundaries", () => {
+  let career = createOwnershipCareer("Governance Test", "WPR");
+  const id = career.clubId;
+  const other = career.clubs.find(c => c.id !== id)!;
+  const original = career.clubs.find(c => c.id === id)!;
+  assert.equal(getOwnerClubPolicy(career, id).reserveMonths, 3);
+  assert.equal(setOwnerClubPolicy(career, other.id, { priority: "Balanced", reserveMonths: 4, dividendPercent: 5 }), career);
+  career = setOwnerClubPolicy(career, id, { priority: "Financial stability", reserveMonths: 4, dividendPercent: 10 });
+  assert.equal(getOwnerClubPolicy(career, id).dividendPercent, 10);
+  const club = career.clubs.find(c => c.id === id)!;
+  club.balance = getOwnerReserve(career, id, 4) + 100_000_000;
+  const balance = club.balance;
+  career = fundOwnerCapitalProject(career, id, "academyLevel");
+  const project = career.ownershipCareer!.capitalProjects![0];
+  assert.equal(project.status, "Funded");
+  assert.equal(career.clubs.find(c => c.id === id)!.balance, balance - project.cost);
+  assert.equal(fundOwnerCapitalProject(career, id, "academyLevel"), career);
+  career = cancelOwnerCapitalProject(career, project.id);
+  assert.equal(career.ownershipCareer!.capitalProjects![0].status, "Cancelled");
+  assert.equal(career.clubs.find(c => c.id === id)!.balance, balance - project.cost + Math.floor(project.cost * .8));
+  const offer = getOwnerSponsorOffers(career, id)[0];
+  assert.ok(offer);
+  career = approveOwnerSponsor(career, id, offer.id);
+  assert.equal(career.clubs.find(c => c.id === id)!.sponsorContracts?.find(c => c.slot === offer.slot)?.company, offer.company);
+  assert.equal(approveOwnerSponsor(career, id, offer.id), career);
+  assert.equal(appointOwnerDirector(career, other.id, "Finance Director", "missing"), career);
+  assert.equal(career.clubs.find(c => c.id === other.id)!.balance, other.balance);
+  assert.equal(original.academyLevel, club.academyLevel);
+});
