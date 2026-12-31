@@ -12,11 +12,9 @@ import { CORNER_STAND_DESIGN_OPTIONS, STAND_DESIGN_OPTIONS, STAND_FACADES, STAND
 import { FACILITY_DESIGNS, FACILITY_LOCATIONS, FACILITY_SIZES, defaultFacilityPlan, facilityBuildFactor, facilityLayoutChangeCost, facilitySizeFactor, findStadiumParcelPosition, getStadiumSiteDimensions, getFacilityFootprint, defaultFacilityPosition, validateStadiumFacilityPlots, normalizeFacilityPlan, siteParcelAcquisitionCost, STADIUM_LAND_SIDES } from "@/lib/stadium-facilities";
 import type { FacilityLayout, FacilitySize, StadiumFacilityKey, StadiumFacilityPlan, StadiumLandSide } from "@/lib/stadium-facilities";
 import type { Career, CornerSide, CornerStands, CornerStandDesigns, Roof, StandDesignId, StandDesigns, StandFacades, StandFrontages, StandNames, StandRoofs, StandSeatColors, ExecutiveBoxesBySide, StandSide, StandTiers, Stadium } from "@/lib/game";
-import StadiumScenePreview from "./stadium-scene-preview";
 import ClubGroundArtwork from "./club-ground-artwork";
-import NewGroundPlan from "./new-ground-plan";
 import StadiumWorkSchedule from "./stadium-work-schedule";
-import { StadiumSceneBoundary, useStadiumPlanView } from "./stadium-scene-boundary";
+import { StadiumSceneBoundary } from "./stadium-scene-boundary";
 import { emptyGroundLayout, groundIsBuildable, GROUND_SIDES } from "@/lib/new-stadium-layout";
 import { assessMatchdayConditions, constructionSeatClosures, matchdayCapacity } from "@/lib/stadium-operations";
 import { estimateMatchdayGate, getCalendarDate, getNextFixture } from "@/lib/game";
@@ -294,19 +292,15 @@ export default function StadiumArchitect({ career, setCareer, onBoardRequests }:
   const [familyChoice, setFamilyChoice] = useState("Silver arena");
   const [beforeFamily, setBeforeFamily] = useState<Draft | null>(null);
   const [stadiumSceneReady, setStadiumSceneReady] = useState(false);
-  const preferPlan = useStadiumPlanView();
-  const [mobile3d, setMobile3d] = useState(false);
-  const [forcePlan, setForcePlan] = useState(false);
-  const planOnly = forcePlan || (preferPlan && !mobile3d);
-  const sceneWasReady = useRef(false);
-  const handleSceneReady = useCallback((ready: boolean) => {
-    setStadiumSceneReady(ready);
-    if (!ready && sceneWasReady.current) {
-      sceneWasReady.current = false;
-      if (preferPlan) setMobile3d(false);
-    }
-    if (ready) sceneWasReady.current = true;
-  }, [preferPlan]);
+  const [sceneFailure, setSceneFailure] = useState(false);
+  const [sceneAttempt, setSceneAttempt] = useState(0);
+  const handleSceneReady = useCallback((ready: boolean) => setStadiumSceneReady(ready), []);
+  const retryScene = () => {
+    setSceneFailure(false);
+    setNewGroundFallback(false);
+    setStadiumSceneReady(false);
+    setSceneAttempt(value => value + 1);
+  };
   const [newStadiumMode, setNewStadiumMode] = useState(false);
   const [newGroundFallback, setNewGroundFallback] = useState(false);
   const [placingNewPitch, setPlacingNewPitch] = useState(false);
@@ -708,11 +702,10 @@ export default function StadiumArchitect({ career, setCareer, onBoardRequests }:
     {message && <p className="approval-message campus-status" role="status">{message}</p>}
     <div className={`stadium-layout stadium-layout-rich ${newStadiumMode ? "new-ground-layout" : ""} ${activeUpgradeTool === null ? "stadium-controls-collapsed" : ""}`}>
       <section className={`stadium-preview-panel ${newStadiumMode ? "is-new-stadium" : ""}`}><div className="stadium-preview-header"><div><p className="eyebrow">{newStadiumMode ? "NEW STADIUM · EMPTY SITE" : "LIVE ARCHITECTURAL PREVIEW"}</p><h2>{newStadiumMode ? draft.name : stadium.name}</h2><span>{newStadiumMode ? newStadiumSiteSide ? `${club.city} · ${newStadiumSiteSide} vacant development plot` : `${club.city} · choose an empty plot` : `${club.city} · ${club.country} · Opened ${stadium.openedYear ?? "—"}`}</span></div><div className="ground-signature"><small>GROUND CHARACTER</small><strong>{selectedFamily ?? getGroundSignature(club.id,draft.architecture,draft.siteSetting,club.city).name}</strong><span>{selectedFamily ? STADIUM_FAMILY_DESCRIPTIONS[selectedFamily] : getGroundSignature(club.id,draft.architecture,draft.siteSetting,club.city).feature}</span></div><div className="capacity-chip"><small>PROJECTED CAPACITY</small><strong>{capacity.toLocaleString("en-GB")}</strong></div></div>
-        {(preferPlan || forcePlan) && !newStadiumMode && <div className="stadium-mobile-view" role="group" aria-label="Stadium rendering"><button type="button" aria-pressed={planOnly} onClick={() => { setForcePlan(true); setMobile3d(false); setStadiumSceneReady(false); }}>Plan view</button><button type="button" aria-pressed={!planOnly} onClick={() => { setForcePlan(false); setMobile3d(true); }}>3D view</button></div>}
         <div className="stadium-canvas rich-stadium-canvas">{<div hidden={newStadiumMode} className="stadium-external-zoom" role="group" aria-label="Stadium zoom"><button type="button" aria-label="Zoom out" onClick={() => setZoomCommand(v => ({ direction: "out", sequence: (v?.sequence ?? 0) + 1 }))}>−</button><span>Zoom</span><button type="button" aria-label="Zoom in" onClick={() => setZoomCommand(v => ({ direction: "in", sequence: (v?.sequence ?? 0) + 1 }))}>+</button></div>}
-          {newStadiumMode ? planOnly || newGroundFallback ? <NewGroundPlan club={club} tiers={draft.standTiers} layout={draft.groundLayout ?? emptyGroundLayout()} placingPitch={placingNewPitch} selected={selectedStand} onPitch={(pitch) => { if (!newStadiumSiteSide) return; change("groundLayout", { ...(draft.groundLayout ?? emptyGroundLayout()), pitch }); setPlacingNewPitch(false); }} onStand={(side) => { selectStand(side); }} /> : <StadiumSceneBoundary onFailure={() => setNewGroundFallback(true)}><NewGroundScene club={club} stadiumName={draft.name} onUnavailable={() => setNewGroundFallback(true)} layout={draft.groundLayout ?? emptyGroundLayout()} designs={draft.standDesigns} tiers={draft.standTiers} seats={draft.standSeatColors} roofs={draft.standRoofs} placingPitch={placingNewPitch} selected={selectedStand}
+          {newStadiumMode ? newGroundFallback ? <div className="stadium-scene-unavailable" role="status"><strong>3D site view unavailable</strong><span>Enable WebGL or try another browser to view the ground.</span><button type="button" onClick={retryScene}>Retry 3D view</button></div> : <StadiumSceneBoundary key={sceneAttempt} onFailure={() => setNewGroundFallback(true)}><NewGroundScene club={club} stadiumName={draft.name} onUnavailable={() => setNewGroundFallback(true)} layout={draft.groundLayout ?? emptyGroundLayout()} designs={draft.standDesigns} tiers={draft.standTiers} seats={draft.standSeatColors} roofs={draft.standRoofs} placingPitch={placingNewPitch} selected={selectedStand}
             onPitch={(pitch) => { if (!newStadiumSiteSide) return; change("groundLayout", { ...(draft.groundLayout ?? emptyGroundLayout()), pitch }); setPlacingNewPitch(false); }}
-            onStand={(side) => { selectStand(side); }} /></StadiumSceneBoundary> : <>{planOnly ? <StadiumScenePreview zoomCommand={zoomCommand} club={club} draft={previewDraft} selectedStand={selectedStand} onSelectStand={selectStand} placementFacility={placementFacility} onPlaceFacility={placeFacility} /> : !stadiumSceneReady ? <div className="stadium-ground-loading" aria-label={stadium.name + " ground preview"}><ClubGroundArtwork club={{ ...club, stadium: draft }} /><div><span>Preparing interactive 3D view</span><button type="button" onClick={() => setForcePlan(true)}>Open Ground Plan</button></div></div> : null}{!planOnly && <StadiumSceneBoundary onFailure={() => { setForcePlan(true); setStadiumSceneReady(false); setMobile3d(false); }}><StadiumScene landFocus={landFocus} zoomCommand={zoomCommand} club={club} draft={previewDraft} selectedStand={selectedStand} onSelectStand={selectStand} placementFacility={placementFacility} onPlaceFacility={placeFacility} externalFacilitiesFallback onSceneReady={handleSceneReady} onSceneUnavailable={() => { setForcePlan(true); setStadiumSceneReady(false); }} /></StadiumSceneBoundary>}</>}
+            onStand={(side) => { selectStand(side); }} /></StadiumSceneBoundary> : sceneFailure ? <div className="stadium-scene-unavailable" role="status"><strong>3D stadium view unavailable</strong><span>Enable WebGL or try another browser to view the ground.</span><button type="button" onClick={retryScene}>Retry 3D view</button></div> : <>{!stadiumSceneReady && <div className="stadium-ground-loading" aria-label={stadium.name + " ground preview"}><ClubGroundArtwork club={{ ...club, stadium: draft }} /><div><span>Preparing interactive 3D view</span></div></div>}<StadiumSceneBoundary key={sceneAttempt} onFailure={() => setSceneFailure(true)}><StadiumScene landFocus={landFocus} zoomCommand={zoomCommand} club={club} draft={previewDraft} selectedStand={selectedStand} onSelectStand={selectStand} placementFacility={placementFacility} onPlaceFacility={placeFacility} externalFacilitiesFallback onSceneReady={handleSceneReady} onSceneUnavailable={() => setSceneFailure(true)} /></StadiumSceneBoundary></>}
         </div>
         <section className="stadium-capacity-planner" aria-label="Capacity planning">
           <div><small>CAPACITY PLANNING</small><strong>{stadium.capacity.toLocaleString("en-GB")} → {capacity.toLocaleString("en-GB")}</strong><span>{capacity >= stadium.capacity ? "+" : "−"}{Math.abs(capacity - stadium.capacity).toLocaleString("en-GB")} places · {MONEY(cost)} total project</span></div>
