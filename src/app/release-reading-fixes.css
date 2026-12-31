@@ -1,0 +1,38 @@
+/* Keep action text clear of article summaries in the compact newsroom. */
+html body .app-shell.compact-theme .content-area .newsroom-page .news-breaking-card .news-breaking-item {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 4px !important;
+  min-width: 0 !important;
+  height: auto !important;
+}
+html body .app-shell.compact-theme .content-area .newsroom-page .news-breaking-card .news-breaking-item :is(h3,p,button) {
+  margin: 0 !important;
+}
+html body .app-shell.compact-theme .content-area .newsroom-page .news-breaking-card .news-breaking-item button {
+  min-height: 26px !important;
+  align-self: flex-start !important;
+}
+html body .app-shell.compact-theme .content-area .newsroom-page .news-breaking-card .story-expanded p {
+  display: block !important;
+  overflow: visible !important;
+  -webkit-line-clamp: unset !important;
+}
+
+/* Narrow side panels need room for both the description and the action. */
+html body .app-shell.compact-theme .content-area.content-area .stadium-layout.stadium-layout-rich .stand-library-actions {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .stadium-layout.stadium-layout-rich .stand-library-actions > div {
+  flex: 1 1 160px !important;
+  min-width: 0 !important;
+  overflow-wrap: normal !important;
+}
+html body .app-shell.compact-theme .content-area.content-area .stadium-layout.stadium-layout-rich .stand-library-actions .button {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+}
