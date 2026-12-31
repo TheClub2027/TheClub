@@ -6,6 +6,9 @@ export type GameSettings = {
   units: "Metric" | "Imperial";
   difficulty: "Relaxed" | "Standard" | "Challenging";
   autosave: boolean;
+  density?: "Compact" | "Comfortable";
+  reducedMotion?: boolean;
+  highContrast?: boolean;
 };
 
 export const GAME_SETTINGS_KEY = "the-club-settings-v1";
@@ -16,6 +19,7 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
   units: "Metric",
   difficulty: "Standard",
   autosave: true,
+  density: "Compact", reducedMotion: false, highContrast: false,
 };
 
 export const CURRENCIES: { code: CurrencyCode; label: string; rate: number; locale: string }[] = [
@@ -46,7 +50,7 @@ export function readGameSettings(): GameSettings {
     const timeFormat = parsed.timeFormat === "12-hour" ? "12-hour" : "24-hour";
     const units = parsed.units === "Imperial" ? "Imperial" : "Metric";
     const difficulty = parsed.difficulty === "Relaxed" || parsed.difficulty === "Challenging" ? parsed.difficulty : "Standard";
-    return { currency, dateFormat, timeFormat, units, difficulty, autosave: parsed.autosave !== false };
+    return { currency, dateFormat, timeFormat, units, difficulty, autosave: parsed.autosave !== false, density: parsed.density === "Comfortable" ? "Comfortable" : "Compact", reducedMotion: parsed.reducedMotion === true, highContrast: parsed.highContrast === true };
   } catch {
     return DEFAULT_GAME_SETTINGS;
   }

@@ -1,0 +1,29 @@
+.td-overview { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.td-overview-hero { border-color:#537d62; background:linear-gradient(130deg,#1c3b2b,#10211e 75%); }
+.td-action { display:inline-flex; align-items:center; justify-content:center; gap:6px; width:fit-content; padding:7px 11px; border:1px solid #56876c; border-radius:6px; background:#244634; color:#d7f4e1; cursor:pointer; font-size:12px; font-weight:650; }
+.td-action:disabled { opacity:.65; cursor:default; }
+.td-brief-lines { display:grid; gap:5px; }
+.td-brief-lines>div { display:flex; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid #345042; }
+.td-brief-lines small { color:#9bbdac; font-size:10px; letter-spacing:.07em; min-width:72px; }
+.td-brief-lines b { font-size:13px; font-weight:600; flex:1; }
+.td-pitch { display:block; width:100%; max-height:230px; border:1px solid #497459; border-radius:8px; }
+.td-team-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.td-overview .td-metrics { grid-template-columns:repeat(3,minmax(0,1fr)); }
+@media(max-width:800px){.td-overview,.td-team-grid{grid-template-columns:1fr;}}
+
+.td-overview-week { grid-column:1/-1; }
+.td-table-wrap .td-advice-link { color:#a8e5bd; display:inline-flex; align-items:center; gap:3px; }
+.td-table-wrap .td-advice-link:hover { text-decoration:underline; }
+.td-overview .td-pitch { max-height:210px; }
+html body .app-shell.club-shell .content-area .training-desk .td-panel { align-content:start; }
+html body .app-shell.club-shell .content-area .training-desk .td-tabs button.active,
+html body .app-shell.club-shell .content-area .training-desk .td-day.selected,
+html body .app-shell.club-shell .content-area .training-desk .td-approaches button.selected { background:#9cdec0 !important; color:#163328 !important; border-color:#9cdec0 !important; }
+html body .app-shell.club-shell .content-area .training-desk :is(.td-day.selected,.td-approaches button.selected) :is(small,em,strong,span) { color:#163328 !important; }
+html body .app-shell.club-shell .content-area .training-desk .td-day.selected .td-session { background:#78c6a5; }
+.training-desk .td-approaches button,.training-desk .td-approaches article { min-height:0; }
+.training-desk .td-overview .td-panel { gap:9px; }
+
+.td-plan-controls { display:grid; gap:7px; border-top:1px solid #385346; padding-top:8px; }
+.td-plan-controls label { display:grid; gap:4px; color:#b4c8bc; font-size:12px; }
+.td-plan-controls p { font-size:11px; }

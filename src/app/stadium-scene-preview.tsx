@@ -1,4 +1,5 @@
 "use client";
+import { clearOfIllustratedStadiumRoads } from "@/lib/stadium-tree-clearance";
 
 import { useEffect, useState, type MouseEvent } from "react";
 import type { Club } from "@/lib/game";
@@ -43,11 +44,7 @@ export default function StadiumScenePreview({ club, draft, selectedStand, onSele
   const stand = (side: StandSide, points: string, x: number, y: number) => <g
     key={side}
     className={`stadium-fallback-stand ${selectedStand === side ? "selected" : ""}`}
-    role="button"
-    tabIndex={0}
-    aria-label={`Select ${side} stand`}
-    onClick={(event) => { event.stopPropagation(); onSelectStand(side); }}
-    onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelectStand(side); } }}
+    pointerEvents="none"
   >
     <polygon points={points} fill={draft.standSeatColors[side] ?? "url(#scene-poster-seats)"} stroke={facadeColours[draft.standFacades[side]] ?? "#78817d"} strokeWidth="7" />
     <polygon points={points} fill="none" stroke={selectedStand === side ? accent : "#e6ead8"} strokeWidth={selectedStand === side ? 5 : 2} />
@@ -82,6 +79,7 @@ export default function StadiumScenePreview({ club, draft, selectedStand, onSele
         const x = 24 + index * 66;
         const y = 440 + Math.sin(index * 2.1 + club.id.length) * 19;
         const scale = 0.78 + ((index * 7 + club.id.length) % 5) * 0.1;
+        if (!clearOfIllustratedStadiumRoads(x, y, 13 * scale)) return null;
         return <g key={`tree-${index}`}><ellipse cx={x + 2} cy={y + 5} rx={10 * scale} ry={4 * scale} fill="#263b2c" opacity=".35" /><rect x={x - 2 * scale} y={y - 3 * scale} width={4 * scale} height={15 * scale} fill="#614d36" /><circle cx={x} cy={y - 9 * scale} r={13 * scale} fill={index % 2 ? "#477843" : "#71924d"} /><circle cx={x - 4 * scale} cy={y - 14 * scale} r={8 * scale} fill={index % 3 ? "#80a85a" : "#9db968"} /></g>;
       })}
       <path d="M127 375 500 176 873 375 500 548Z" fill="#323a37" opacity=".52" />
@@ -104,6 +102,18 @@ export default function StadiumScenePreview({ club, draft, selectedStand, onSele
       <g transform="translate(70 428)"><rect width="132" height="70" rx="5" fill="#39443b" stroke="#d9d2b7" strokeWidth="3" /><path d="M10 20h112M10 35h112M10 50h112" stroke="#e4d8ad" strokeWidth="2" strokeDasharray="7 7" />{[20,52,84,112].map((x) => <rect key={x} x={x} y="5" width="12" height="8" rx="2" fill="#e7ebe0" />)}<text x="66" y="64" textAnchor="middle">CAR PARK</text></g>
       <g transform="translate(782 407)"><rect width="126" height="54" rx="3" fill="#946347" stroke="#eee0bd" strokeWidth="3" /><path d="M-5 5 63 -20 131 5Z" fill={primary} stroke="#eee0bd" strokeWidth="2" /><rect x="12" y="20" width="20" height="25" fill="#e0bd78" /><rect x="46" y="16" width="34" height="29" fill="#76a2a2" /><text x="63" y="50" textAnchor="middle">CLUB SHOP</text></g>
       <StadiumSignageOverlay club={club} draft={draft} primary={primary} accent={accent} />
+      {/* Place touch targets above the pitch and decorative layers so taps reach the stand. */}
+      {([
+        ["north", "255,295 500,185 745,295 690,315 500,228 310,315"],
+        ["south", "255,320 310,300 500,387 690,300 745,320 500,435"],
+        ["west", "255,295 310,315 310,370 255,345"],
+        ["east", "745,295 690,315 690,370 745,345"],
+      ] as const).map(([side, points]) => <g key={side} role="button" tabIndex={0}
+        aria-label={`Select ${side} stand`} aria-pressed={selectedStand === side}
+        onClick={event => { event.stopPropagation(); onSelectStand(side); }}
+        onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelectStand(side); } }}>
+        <polygon points={points} fill="transparent" pointerEvents="all" />
+      </g>)}
       <text x="500" y="579" textAnchor="middle" className="stadium-fallback-caption">{club.stadium.name} · {site} · {draft.capacity.toLocaleString("en-GB")} CAPACITY</text>
     </svg>
     <span className="stadium-fallback-status">Select a stand to see its name, seating and build options</span>

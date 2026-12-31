@@ -1,0 +1,113 @@
+/* Keep dense workspaces readable while leaving long lists in their own scrollers. */
+html body .app-shell.club-shell[data-density="Compact"] .content-area {
+  font-size: 12px !important;
+  line-height: 1.35 !important;
+}
+html body .app-shell.club-shell[data-density="Compact"] .content-area :is(.button,.field-select,.compact-select) {
+  min-height: 24px !important;
+}
+html body .app-shell.club-shell .content-area .squad-roster-table :is(td,th) {
+  white-space: nowrap !important;
+  vertical-align: middle !important;
+  line-height: 17px !important;
+  padding: 2px 6px !important;
+}
+html body .app-shell.club-shell .content-area .squad-row-actions[open] .squad-row-action-menu {
+  position: fixed !important;
+  inset: auto !important;
+  top: var(--menu-top, 20px) !important;
+  left: var(--menu-left, 20px) !important;
+  width: 260px !important;
+  min-width: 0 !important;
+  max-height: min(65dvh, 440px);
+  overflow: auto;
+  z-index: 100;
+  display: grid !important;
+  grid-template-columns: repeat(2,minmax(0,1fr)) !important;
+  gap: 6px !important;
+  padding: 9px !important;
+  background: #132333 !important;
+  white-space: normal !important;
+}
+.squad-market-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; }
+.squad-market-actions > span { flex: 0 0 100%; font-size: 11px; color: #b8cbd3; }
+.squad-market-actions button { border: 1px solid #405c68; background: #1c3440; color: #dce9e5; border-radius: 4px; padding: 4px 5px; font-size: 11px; cursor: pointer; }
+.squad-market-actions button[aria-pressed="true"] { border-color: #84d8b4; background: #284b3d; }
+.squad-row-action-menu label { font-size: 11px !important; }
+html body .app-shell.club-shell .tc-nav button[aria-current="page"] {
+  background: #a2e6be !important; color: #102b20 !important;
+  border-color: #a2e6be !important; box-shadow: inset 0 -2px #64bd96;
+}
+.phase-editor { align-items: start !important; }
+.phase-editor .phase-instructions {
+  display: grid !important; grid-template-columns: repeat(3,minmax(0,1fr)) !important;
+  flex: 1 1 360px !important; gap: 5px 9px !important;
+}
+.phase-editor .phase-instructions label {
+  display: flex !important; flex-direction: row !important; align-items: center !important;
+  gap: 5px !important; white-space: normal !important; font-size: 12px !important;
+}
+.phase-editor .phase-instructions input {
+  appearance: auto !important; width: 15px !important; height: 15px !important;
+  min-width: 15px !important; margin: 0 !important; accent-color: #75d8ae;
+}
+html body .player-profile-modal.performance-modal { width: min(1120px,calc(100vw - 24px)) !important; }
+.performance-desk .performance-hero { min-height: 0 !important; padding: 12px 40px 12px 14px !important; gap: 14px !important; }
+.performance-desk .performance-portrait .player-portrait { width: 86px !important; height: 100px !important; }
+.performance-desk .performance-identity h2 { font-size: 26px !important; margin: 3px 0 !important; }
+.performance-desk .performance-bio { margin-top: 6px !important; }
+.performance-desk .performance-bio > div { padding-inline: 9px !important; }
+.performance-desk .performance-overall { padding: 5px 9px !important; min-width: 62px !important; }
+.performance-desk .performance-overall strong { font-size: 32px !important; }
+.performance-desk :is(.performance-body,.performance-management) { padding: 10px !important; }
+.performance-desk .performance-roles { padding: 6px 8px !important; margin-bottom: 7px !important; }
+.performance-desk .performance-matrix-heading { margin: 5px 0 !important; }
+.performance-desk .performance-matrix-heading h3 { font-size: 17px !important; }
+.performance-desk .performance-column h4 { min-height: 28px !important; padding: 4px 5px !important; font-size: 11px !important; gap: 4px !important; }
+.performance-desk .performance-column h4 svg { width: 14px; height: 14px; }
+.performance-desk .performance-attribute { min-height: 23px !important; font-size: 12px !important; grid-template-columns: minmax(0,1fr) 26px !important; }
+.performance-desk .performance-attribute > span { padding: 3px 5px !important; }
+.performance-desk .performance-tabs { padding: 4px 10px 0 !important; }
+.performance-desk .performance-tabs button { padding: 5px 9px !important; }
+html body .app-shell.club-shell .content-area .world-club-stadium-preview {
+  height: clamp(180px,30dvh,340px) !important; margin: 4px 0 !important;
+}
+html body .app-shell.club-shell .content-area .world-club-detail-grid {
+  gap: 6px !important;
+}
+html body .app-shell.club-shell .content-area .world-club-profile-tabs button {
+  padding: 3px 7px !important; min-height: 24px !important; font-size: 12px !important;
+}
+html body .app-shell.club-shell .content-area .world-club-profile {
+  padding: 7px !important; min-width: 0 !important;
+}
+html body .app-shell.club-shell .content-area .world-market-panel .transfer-table-custom table.transfer-table {
+  min-width: 0 !important; max-width: none !important; table-layout: fixed !important;
+}
+html body .app-shell.club-shell .content-area .world-market-panel .transfer-table-custom td small {
+  display: none !important;
+}
+html body .app-shell.club-shell .content-area .world-market-panel .transfer-table-custom td .transfer-action-stack {
+  gap: 3px !important;
+}
+html body .app-shell.club-shell .content-area .squad-roster-table td:last-child {
+  text-align: center !important;
+}
+html body .app-shell.club-shell .content-area .squad-roster-table .squad-row-actions > summary {
+  min-width: 27px !important; min-height: 24px !important;
+}
+.stand-seat-palette label { display: flex; align-items: center; gap: 6px; }
+@media (max-width: 700px) {
+  html body .app-shell.club-shell .content-area .squad-roster-table td.squad-row-action-cell {
+    position: sticky !important; right: 0 !important; z-index: 4;
+    background: #172737 !important; box-shadow: -2px 0 5px #101c2b88;
+  }
+  html body .app-shell.club-shell .content-area .squad-roster-table th:last-child {
+    position: sticky !important; right: 0 !important; z-index: 5;
+    background: #172737 !important;
+  }
+  .phase-editor .phase-instructions { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+  .performance-desk .performance-hero { flex-wrap: wrap; }
+  .performance-desk .performance-portrait .player-portrait { width: 58px !important; height: 68px !important; }
+  .performance-desk .performance-identity h2 { font-size: 20px !important; }
+}

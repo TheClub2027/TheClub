@@ -1,9 +1,56 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { applyForManagerJob, createCareer, getManagerJobVacancies, reviewManagerApplications, startJobInterview, type Career, type Player } from "./game";
-import { applyReviewFocus, forecastCash, getRegistrationPolicy, getReviewActions, getSeasonPlan, getSquadNeeds, isRegisteredForLeague, registrationContext, saveRecruitmentPriorities, saveRegistration } from "./season-planning";
+import { applyReviewFocus, forecastCash, getRegistrationPolicy, getReviewActions, getSeasonPlan, getSquadNeeds, isRegisteredForLeague, isTrainedAtClub, isClubTrained, registrationContext, saveRecruitmentPriorities, saveRegistration, italianRegistrationLocked, replaceItalianRegisteredPlayer } from "./season-planning";
 
 const career = createCareer("Planning QA", "WPR");
+
+test("Italian domestic loans retain parent-club training credit", () => {
+  const [parent, borrower] = career.clubs;
+  const clubs = career.clubs.map(c => c.id === parent.id || c.id === borrower.id ? { ...c, country: "Italy" } : c);
+  const season = career.season + 5;
+  const player = { id: "loan-test", clubId: parent.id, age: 21, clubHistory: [
+    { clubId: borrower.id, fromSeason: season - 3, toSeason: season - 1 },
+  ] } as Player;
+  const loans = [{ playerId: player.id, parentClubId: parent.id, loanClubId: borrower.id,
+    startSeason: season - 3, endSeason: season - 1, status: "Completed" }] as NonNullable<Career["playerLoans"]>;
+  const c = { clubs, season, playerLoans: loans };
+  assert.equal(isTrainedAtClub(player, c), true);
+  assert.equal(isTrainedAtClub({ ...player, clubId: borrower.id }, c), false);
+  assert.equal(isClubTrained(player, c, "Italy"), true);
+  const foreign = { ...c, clubs: clubs.map(club => club.id === parent.id ? { ...club, country: "France" } : club) };
+  assert.equal(isTrainedAtClub(player, foreign), false);
+  assert.equal(isClubTrained(player, foreign, "Italy"), true);
+});
+
+test("Italian list changes outside windows are limited and survive saves", () => {
+  const club = { ...career.clubs.find(c => c.id === career.clubId)!, country: "Italy", leagueId: "world-italy-first" };
+  const players = Array.from({ length: 8 }, (_, i) => ({
+    id: `it-${i}`, clubId: club.id, age: 28, overall: 70, position: i === 6 || i === 7 ? "GK" : "DEF",
+    dateOfBirth: "1998-01-01", squadLevel: "First team",
+  } as Player));
+  const c = { ...career, calendarDate: "2026-10-10", clubs: career.clubs.map(x => x.id === club.id ? club : x), players,
+    fixtures: [{ ...career.fixtures[0], season: career.season, leagueId: club.leagueId, date: "2026-08-22" }] };
+  const saved = saveRegistration(c, ["it-0", "it-1", "it-2", "it-6"]);
+  assert.notEqual(saved, c);
+  assert.equal(italianRegistrationLocked(saved), true);
+  assert.equal(saveRegistration(saved, ["it-3"]), saved);
+  const first = replaceItalianRegisteredPlayer(saved, "it-0", "it-3");
+  assert.equal(isRegisteredForLeague(players[0], registrationContext(first)), true);
+  assert.equal(isRegisteredForLeague(players[3], registrationContext(first)), false);
+  const followingDay = { ...first, calendarDate: "2026-10-11" };
+  assert.equal(isRegisteredForLeague(players[0], registrationContext(followingDay)), false);
+  assert.equal(isRegisteredForLeague(players[3], registrationContext(followingDay)), true);
+  const second = replaceItalianRegisteredPlayer(first, "it-1", "it-4");
+  assert.notEqual(second, first);
+  const loaded = JSON.parse(JSON.stringify(second)) as Career;
+  assert.equal(replaceItalianRegisteredPlayer(loaded, "it-2", "it-5"), loaded);
+  assert.equal(replaceItalianRegisteredPlayer(loaded, "it-3", "it-0"), loaded);
+  const keeperChange = replaceItalianRegisteredPlayer(loaded, "it-6", "it-7");
+  assert.notEqual(keeperChange, loaded);
+  assert.equal(isRegisteredForLeague(players[7], registrationContext(keeperChange)), true);
+  assert.equal(italianRegistrationLocked({ ...loaded, calendarDate: "2027-01-15" }), false);
+});
 
 test("Spanish first-team licences count players of every age", () => {
   const club = { ...career.clubs.find(c => c.id === career.clubId)!, country: "Spain", leagueId: "world-spain-second" };

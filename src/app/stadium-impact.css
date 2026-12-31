@@ -1,0 +1,39 @@
+.stand-impact-panel {
+  display: grid; gap: 10px; padding: 13px 15px;
+  border: 1px solid #36584c; border-radius: 10px;
+  background: linear-gradient(120deg, #142b25, #14232a); color: #e4eee7;
+}
+.stand-impact-panel > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.stand-impact-panel > header > div, .stand-impact-metrics > div { display: grid; gap: 4px; }
+.stand-impact-panel > header small { color: #a3d9bd; font-size: 10px; font-weight: 700; letter-spacing: .12em; }
+.stand-impact-panel > header strong { font-size: 17px; }
+.stand-impact-panel > header > span { color: #aed0be; font-size: 12px; }
+.stand-impact-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 7px; }
+.stand-impact-metrics > div { padding: 8px 10px; background: #10241e; border: 1px solid #345044; border-radius: 6px; }
+.stand-impact-metrics small, .stand-impact-metrics span, .stand-impact-panel p { color: #b9cbc1; font-size: 12px; }
+.stand-impact-metrics b { font-size: 18px; color: #e5f1e7; font-variant-numeric: tabular-nums; }
+.stand-impact-panel p { margin: 0; }
+.stadium-capacity-planner {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px;
+  padding: 10px 12px; margin: 8px 0; border: 1px solid #36584c;
+  border-radius: 8px; background: #142b25; color: #e4eee7;
+}
+.stadium-capacity-planner > div, .stadium-capacity-planner label, .stand-capacity-input { display: grid; gap: 3px; }
+.stadium-capacity-planner > div { flex: 1 1 210px; }
+.stadium-capacity-planner small, .stadium-capacity-planner span, .stadium-capacity-planner p, .stadium-capacity-planner label { font-size: 11px; color: #b9cbc1; }
+.stadium-capacity-planner strong { font-size: 17px; font-variant-numeric: tabular-nums; }
+.stadium-capacity-planner p { flex: 1 0 100%; margin: 0; }
+.stadium-capacity-planner input { width: 110px; }
+@media (max-width: 750px) { .stand-impact-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.stadium-blueprint-picker {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  margin: 8px 0;
+  border: 1px solid #426451;
+  border-radius: 8px;
+  background: #172d25;
+}
+.stadium-blueprint-picker label { display: grid; gap: 4px; color: #d7e7dd; font-size: 12px; font-weight: 600; }
+.stadium-blueprint-picker small { color: #a8c3b1; font-size: 11px; line-height: 1.4; }
+.stadium-blueprint-picker > div { display: flex; flex-wrap: wrap; gap: 6px; }

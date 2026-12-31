@@ -1,0 +1,33 @@
+.press-interview-screen .press-interview-layout main { padding: 12px; }
+.press-room-scene { overflow: hidden; border: 1px solid #45614e; border-radius: 9px; background: #12271e; }
+.press-room-scene img { display: block; width: 100%; height: clamp(180px, 32vh, 360px); object-fit: cover; object-position: center 39%; }
+.press-room-question { padding: 12px 16px; border-top: 2px solid #91c667; }
+.press-room-question .eyebrow { margin: 0 0 5px; }
+.press-room-question > strong { font-size: 13px; color: #dcecd8; }
+.press-room-question > strong span { color: #a8bfaf; font-weight: 500; }
+.press-room-question h3 { margin: 5px 0 0; font-size: clamp(17px, 1.5vw, 23px); line-height: 1.3; }
+.press-response-label { margin: 12px 0 0; color: #b2cbb7; font-size: 12px; font-weight: 700; }
+.press-interview-screen .press-interview-answers { margin: 6px 0 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.press-interview-screen .press-interview-answers button { padding: 8px 10px; }
+.player-profile-modal.performance-modal .performance-hero { padding: 9px 42px 9px 12px; gap: 12px; }
+.player-profile-modal.performance-modal .performance-portrait .player-portrait { width: 66px !important; height: 78px !important; }
+.player-profile-modal.performance-modal .performance-identity h2 { font-size: 23px !important; margin: 2px 0; }
+.player-profile-modal.performance-modal .performance-position { font-size: 13px; }
+.player-profile-modal.performance-modal .performance-bio { margin-top: 5px !important; gap: 3px 0; }
+.player-profile-modal.performance-modal .performance-bio > div { padding-inline: 8px !important; gap: 1px; }
+.player-profile-modal.performance-modal .performance-bio > div:first-child { padding-left: 0 !important; }
+.player-profile-modal.performance-modal .performance-bio strong { font-size: 13px; }
+.player-profile-modal.performance-modal .performance-overall { padding: 4px 8px !important; }
+.player-profile-modal.performance-modal .performance-body { padding: 8px !important; }
+.player-profile-modal.performance-modal .performance-roles { margin-bottom: 4px !important; padding: 4px 7px !important; gap: 5px 12px; }
+.player-profile-modal.performance-modal .performance-role-list { gap: 4px; }
+.player-profile-modal.performance-modal .performance-role-list button { padding: 3px 6px; min-width: 58px; gap: 2px 5px; }
+.player-profile-modal.performance-modal .performance-attribute { min-height: 20px !important; font-size: 12px; }
+.player-profile-modal.performance-modal .performance-attribute > span { padding: 2px 4px !important; }
+.player-profile-modal.performance-modal .performance-season { padding: 6px 8px; gap: 6px 12px; }
+.player-profile-modal.performance-modal .performance-key-note { margin: 4px 0 6px; }
+@media (max-width: 700px) {
+  .press-interview-screen .press-interview-answers { grid-template-columns: 1fr; }
+  .press-room-scene img { height: 180px; }
+  .player-profile-modal.performance-modal .performance-hero { flex-wrap: wrap; }
+}

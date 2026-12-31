@@ -1,4 +1,5 @@
-import { getBackgroundRosterMarket, getBackgroundLeagueLineup, releaseBackgroundLeagueLineups } from "./background-roster-market";
+import { backgroundFixtureDay, getBackgroundRosterMarket, getBackgroundLeagueLineup, releaseBackgroundLeagueLineups } from "./background-roster-market";
+import { leaguePrizeSchedule, cupPrize } from "./competition-rewards";
 import { expectedGoalsPer90, sampleMatchPoisson, HOME_MATCH_ADVANTAGE } from "./match-scoring";
 import { WORLD_CLUB_SEEDS, WORLD_COUNTRIES, WORLD_LEAGUES, type WorldClubSeed } from "./world-leagues";
 
@@ -14,6 +15,7 @@ export type BackgroundLeagueTableRow = {
   points: number;
 };
 
+export type BackgroundCupTie = [round: number, home: string, away: string, homeGoals: number, awayGoals: number, winner: string, homePenalties?: number, awayPenalties?: number];
 export type BackgroundNationalCupFinal = {
   competition: string;
   championClubId: string;
@@ -44,7 +46,10 @@ export type WorldLeagueSeasonSummary = {
   /** Optional so careers created before table archiving continue to load. */
   tables?: [BackgroundLeagueTableArchive, BackgroundLeagueTableArchive];
   nationalCup?: BackgroundNationalCupFinal;
-  rosterMarketVersion?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+  nationalCupTies?: BackgroundCupTie[];
+  leagueCup?: BackgroundNationalCupFinal;
+  leagueCupTies?: BackgroundCupTie[];
+  rosterMarketVersion?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 };
 
 export type WorldCountrySeasonResult = {
@@ -130,34 +135,39 @@ function shootoutWinner(home: WorldClubSeed, away: WorldClubSeed, season: number
   return { winner: homePenalties > awayPenalties ? home : away, homePenalties, awayPenalties };
 }
 
-function simulateNationalCup(season: number, country: string, clubs: WorldClubSeed[], overrides: Record<string, string>, market: ReturnType<typeof getBackgroundRosterMarket>) {
+function simulateNationalCup(season: number, country: string, clubs: WorldClubSeed[], overrides: Record<string, string>, market: ReturnType<typeof getBackgroundRosterMarket>, leagueCup = false) {
   let entrants = [...clubs].sort((first, second) => {
     const firstTier = LEAGUES_BY_ID.get(assignmentFor(first, overrides))?.tier ?? 9;
     const secondTier = LEAGUES_BY_ID.get(assignmentFor(second, overrides))?.tier ?? 9;
     return firstTier - secondTier || second.reputation - first.reputation || first.name.localeCompare(second.name) || first.short.localeCompare(second.short);
   });
-  if (entrants.length < 2) return { matches: 0, final: undefined };
-  const competition = `${country} National Cup`;
+  if (entrants.length < 2) return { matches: 0, final: undefined, ties: [] as BackgroundCupTie[] };
+  const competition = leagueCup ? `The Club ${country} League Shield` : `${country} National Cup`;
+  const drawKey = leagueCup ? `${country}:league-cup` : country;
   let round = 1;
   let final: BackgroundNationalCupFinal | undefined;
   let matches = 0;
+  const ties: BackgroundCupTie[] = [];
   while (entrants.length > 1) {
     const bracketSize = 2 ** Math.floor(Math.log2(entrants.length));
     const byeCount = (entrants.length & (entrants.length - 1)) === 0 ? 0 : Math.max(0, 2 * bracketSize - entrants.length);
     const byes = entrants.slice(0, byeCount);
-    const draw = entrants.slice(byeCount).sort((first, second) => hash(`${season}:${country}:${round}:${first.short}`) - hash(`${season}:${country}:${round}:${second.short}`) || first.short.localeCompare(second.short));
+    const draw = entrants.slice(byeCount).sort((first, second) => hash(`${season}:${drawKey}:${round}:${first.short}`) - hash(`${season}:${drawKey}:${round}:${second.short}`) || first.short.localeCompare(second.short));
     const winners = [...byes];
     for (let index = 0; index + 1 < draw.length; index += 2) {
       let home = draw[index];
       let away = draw[index + 1];
-      if (hash(`${season}:${country}:national-cup:${round}:${home.short}:${away.short}:venue`) % 2) [home, away] = [away, home];
+      if (hash(`${season}:${drawKey}:national-cup:${round}:${home.short}:${away.short}:venue`) % 2) [home, away] = [away, home];
       const homeTier = LEAGUES_BY_ID.get(assignmentFor(home, overrides))?.tier ?? 1;
       const awayTier = LEAGUES_BY_ID.get(assignmentFor(away, overrides))?.tier ?? 1;
-      const cupStrengths = new Map([home, away].map(club => [club.short, getBackgroundLeagueLineup(market, club.short, "national-cup-" + country, round, true, true).strength]));
-      const [homeGoals, awayGoals] = matchGoals(home, away, `national-cup-${country}`, homeTier, awayTier, season, round, 1, cupStrengths);
-      const penalties = homeGoals === awayGoals ? shootoutWinner(home, away, season, country, round) : null;
+      const cupStrengths = new Map([home, away].map(club => [club.short, getBackgroundLeagueLineup(market, club.short, (leagueCup ? "league-cup-" : "national-cup-") + country, round, true, true).strength]));
+      const [homeGoals, awayGoals] = matchGoals(home, away, `${leagueCup ? "league" : "national"}-cup-${country}`, homeTier, awayTier, season, round, 1, cupStrengths);
+      const penalties = homeGoals === awayGoals ? shootoutWinner(home, away, season, drawKey, round) : null;
       const winner = penalties ? penalties.winner : homeGoals > awayGoals ? home : away;
       winners.push(winner);
+      const tie: BackgroundCupTie = [round, home.short, away.short, homeGoals, awayGoals, winner.short];
+      if (penalties) tie.push(penalties.homePenalties, penalties.awayPenalties);
+      ties.push(tie);
       matches += 1;
       if (entrants.length === 2) {
         final = {
@@ -175,7 +185,7 @@ function simulateNationalCup(season: number, country: string, clubs: WorldClubSe
     entrants = winners.sort((first, second) => first.short.localeCompare(second.short));
     round += 1;
   }
-  return { matches, final };
+  return { matches, final, ties };
 }
 
 function addResult(home: BackgroundLeagueTableRow, away: BackgroundLeagueTableRow, homeGoals: number, awayGoals: number) {
@@ -201,7 +211,7 @@ function addResult(home: BackgroundLeagueTableRow, away: BackgroundLeagueTableRo
   }
 }
 
-function makeTable(seeds: WorldClubSeed[], leagueId: string, tier: number, season: number, market: ReturnType<typeof getBackgroundRosterMarket>) {
+function makeTable(seeds: WorldClubSeed[], leagueId: string, tier: number, season: number, market: ReturnType<typeof getBackgroundRosterMarket>, throughRound = Infinity) {
   const clubs = [...seeds].sort((first, second) => first.short.localeCompare(second.short));
   const standings = new Map(clubs.map((club) => [club.short, {
     clubId: club.short,
@@ -222,8 +232,9 @@ function makeTable(seeds: WorldClubSeed[], leagueId: string, tier: number, seaso
   if (rotation.length % 2) rotation.push(null);
   const rounds = rotation.length - 1;
   for (let round = 1; round <= rounds; round += 1) {
+    if (round > throughRound) break;
     const homeStrengths = roundStrengths(round);
-    const awayStrengths = roundStrengths(round + rounds);
+    const awayStrengths = round + rounds <= throughRound ? roundStrengths(round + rounds) : null;
     for (let index = 0; index < rotation.length / 2; index += 1) {
       const first = rotation[index];
       const second = rotation[rotation.length - 1 - index];
@@ -235,6 +246,7 @@ function makeTable(seeds: WorldClubSeed[], leagueId: string, tier: number, seaso
       const [homeGoals, awayGoals] = matchGoals(home, away, leagueId, tier, tier, season, round, 1, homeStrengths);
       addResult(homeRow, awayRow, homeGoals, awayGoals);
       matches.push([round, home.short, away.short, homeGoals, awayGoals, backgroundMatchAttendance(home, away, leagueId, tier, season, round)]);
+      if (!awayStrengths) continue;
       const [returnHomeGoals, returnAwayGoals] = matchGoals(away, home, leagueId, tier, tier, season, round, 2, awayStrengths);
       addResult(awayRow, homeRow, returnHomeGoals, returnAwayGoals);
       matches.push([round + rounds, away.short, home.short, returnHomeGoals, returnAwayGoals, backgroundMatchAttendance(away, home, leagueId, tier, season, round + rounds)]);
@@ -275,6 +287,8 @@ export function simulateWorldCountrySeason(season: number, country: string, curr
   const topTable = topSeason.table;
   const secondTable = secondSeason.table;
   const nationalCup = simulateNationalCup(season, country, countryClubs, overrides, market);
+  const leagueEntrants = countryClubs.filter(club => (LEAGUES_BY_ID.get(assignmentFor(club, overrides))?.tier ?? 9) <= 2);
+  const leagueCup = simulateNationalCup(season, country, leagueEntrants, overrides, market, true);
   const movementCount = Math.min(topLeague.relegationPlaces, secondLeague.promotionPlaces);
   const relegatedClubIds = movementCount ? topTable.slice(-movementCount).map((row) => row.clubId) : [];
   const promotedClubIds = movementCount ? secondTable.slice(0, movementCount).map((row) => row.clubId) : [];
@@ -292,7 +306,7 @@ export function simulateWorldCountrySeason(season: number, country: string, curr
     summary: {
       season,
       countryIndex,
-      rosterMarketVersion: 9,
+      rosterMarketVersion: 10,
       champions: [topTable[0].clubId, secondTable[0].clubId],
       promotedClubIds,
       relegatedClubIds,
@@ -300,11 +314,12 @@ export function simulateWorldCountrySeason(season: number, country: string, curr
         { leagueId: topLeague.id, results: topSeason.results, rows: topTable.map((row) => [row.clubId, row.wins, row.draws, row.losses, row.goalsFor, row.goalsAgainst] as [string, number, number, number, number, number]) },
         { leagueId: secondLeague.id, results: secondSeason.results, rows: secondTable.map((row) => [row.clubId, row.wins, row.draws, row.losses, row.goalsFor, row.goalsAgainst] as [string, number, number, number, number, number]) },
       ],
-      ...(nationalCup.final ? { nationalCup: nationalCup.final } : {}),
+      ...(nationalCup.final ? { nationalCup: nationalCup.final, nationalCupTies: nationalCup.ties } : {}),
+      ...(leagueCup.final ? { leagueCup: leagueCup.final, leagueCupTies: leagueCup.ties } : {}),
     },
     overrides,
     tables: { top: topTable, second: secondTable },
-    matches: matches + nationalCup.matches,
+    matches: matches + nationalCup.matches + leagueCup.matches,
   };
 }
 
@@ -323,6 +338,52 @@ export function simulateBackgroundWorldSeason(season: number, activeCountries: R
     matches += result.matches;
   }
   return { overrides, summaries, matches };
+}
+
+/** A read-only snapshot of the same seeded fixtures used at season rollover. */
+export function backgroundCountryStandings(season: number, country: string, round: number, overrides: Record<string, string> = {}) {
+  const leagues = LEAGUES_BY_COUNTRY.get(country) ?? [];
+  const seeds = WORLD_CLUB_SEEDS.filter(club => club.country === country);
+  if (!leagues.length) return [];
+  const market = getBackgroundRosterMarket(country, season);
+  try {
+    return leagues.slice(0, 2).flatMap(league => {
+      const clubs = seeds.filter(club => assignmentFor(club, overrides) === league.id);
+      if (clubs.length !== league.clubs) return [];
+      const { table, results } = makeTable(clubs, league.id, league.tier, season, market, Math.max(0, round));
+      const totals = table.map(c => ({ clubId: c.clubId, club: c.clubName, played: 0, wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0, points: 0 }));
+      const playedResults = results.filter(([matchRound]) => matchRound <= round);
+      for (const [matchRound, h, a, hg, ag] of playedResults) {
+        if (matchRound > round) continue;
+        const home = totals[h], away = totals[a];
+        home.played++; away.played++; home.goalsFor += hg; home.goalsAgainst += ag; away.goalsFor += ag; away.goalsAgainst += hg;
+        home.wins += Number(hg > ag); home.draws += Number(hg === ag); home.losses += Number(hg < ag);
+        away.wins += Number(ag > hg); away.draws += Number(hg === ag); away.losses += Number(ag < hg);
+        home.points += hg > ag ? 3 : hg === ag ? 1 : 0; away.points += ag > hg ? 3 : hg === ag ? 1 : 0;
+      }
+      // Scoreline indices refer to the full-season table. Keep that order for player derivation.
+      const evidenceTable = totals.map((row, i) => ({ ...row, season, leagueId: league.id, leagueName: league.name, position: i + 1, promoted: false, relegated: false }));
+      totals.sort((a,b) => b.points-a.points || (b.goalsFor-b.goalsAgainst)-(a.goalsFor-a.goalsAgainst) || b.goalsFor-a.goalsFor || a.club.localeCompare(b.club));
+      return [{ leagueId: league.id, round: Math.min(round, league.rounds), rows: totals, evidenceTable, results: playedResults }];
+    });
+  } finally { releaseBackgroundLeagueLineups(market); }
+}
+
+/** Read-only domestic cup results, using the same draws and scores as rollover. */
+export function backgroundCountryCups(season: number, country: string, elapsedDays: number, overrides: Record<string, string> = {}) {
+  if (!LEAGUES_BY_COUNTRY.has(country)) return [];
+  const clubs = WORLD_CLUB_SEEDS.filter(club => club.country === country);
+  const leagueClubs = clubs.filter(club => (LEAGUES_BY_ID.get(assignmentFor(club, overrides))?.tier ?? 9) <= 2);
+  const market = getBackgroundRosterMarket(country, season);
+  try {
+    return [false, true].map(leagueCup => {
+      const result = simulateNationalCup(season, country, leagueCup ? leagueClubs : clubs, overrides, market, leagueCup);
+      const played = (round: number) => backgroundFixtureDay(`national-cup-${country}`, round) + (leagueCup ? 7 : 0) <= elapsedDays;
+      return { country, name: result.final?.competition ?? (leagueCup ? `The Club ${country} League Shield` : `${country} National Cup`),
+        ties: result.ties.filter(tie => played(tie[0])),
+        championClubId: result.ties.length && played(result.ties.at(-1)![0]) ? result.final?.championClubId : undefined };
+    });
+  } finally { releaseBackgroundLeagueLineups(market); }
 }
 
 export function worldLeagueIdForClub(clubId: string, overrides: Record<string, string> = {}) {

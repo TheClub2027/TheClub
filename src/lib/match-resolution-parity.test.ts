@@ -20,6 +20,9 @@ test("quick resolution and watched matches settle the same incidents and scores"
   assert.deepEqual([a.homeGoals, a.awayGoals, a.events, a.stats], [b.homeGoals, b.awayGoals, b.events, b.stats]);
   assert.deepEqual(a.events?.filter(e => e.type === "goal").map(e => e.playerId), timeline.events.filter(e => e.type === "goal").map(e => e.playerId));
   assert.equal(a.events?.filter(e => e.type === "goal").length, a.homeGoals! + a.awayGoals!);
+  const onTarget = b.events?.filter(e => e.type === "shot" && !e.isPenalty && ["goal", "saved", "rebound"].includes(e.shotOutcome ?? "")) ?? [];
+  assert.ok(onTarget.length > 0);
+  assert.ok(onTarget.every(e => e.y !== undefined && e.y >= 45 && e.y <= 55), "on-target attempts lie between the posts");
 });
 
 test("playback speed does not change the result or incident timeline", () => {

@@ -1,6 +1,7 @@
 "use client";
 import { memo } from "react";
 import { getStadiumDistrictArt } from "@/lib/stadium-district-art";
+import { clearOfIllustratedStadiumRoads } from "@/lib/stadium-tree-clearance";
 import type { StadiumSiteSetting } from "@/lib/game";
 
 function StadiumDistrictArt({ clubId, setting, capacity }: { clubId: string; setting: StadiumSiteSetting; capacity: number }) {
@@ -26,7 +27,7 @@ function StadiumDistrictArt({ clubId, setting, capacity }: { clubId: string; set
         {b.kind==="station" && <path d={"M"+(b.x-3)+" "+(b.base-9)+"h"+(b.width+6)} stroke="#404e56" strokeWidth="2"/>}
       </g>;
     })}
-    {district.trees.map((tree,i) => <g key={i}>
+    {district.trees.map((tree,i) => clearOfIllustratedStadiumRoads(tree.x, tree.base, tree.height * .38) && <g key={i}>
       <path d={"M"+tree.x+" "+tree.base+"v-"+(tree.height*.62)} stroke="#685441" strokeWidth="1.6"/>
       <ellipse cx={tree.x} cy={tree.base-tree.height*.72} rx={tree.height*.34} ry={tree.height*.38} fill={["#52774c","#718c54","#446940","#84995a"][i%4]}/>
       <ellipse cx={tree.x-tree.height*.12} cy={tree.base-tree.height*.84} rx={tree.height*.18} ry={tree.height*.19} fill="#9bab70" opacity=".55"/>

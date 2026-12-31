@@ -66,3 +66,34 @@ test("manager results and hiring decisions remain consistent across repeated spe
   assert.equal(assessAIManagerApproach({ ...approach, clubReputation: 95 }).willing, false);
   assert.equal(assessAIManagerApproach({ ...approach, offeredWage: 1500 }).willing, false);
 });
+
+import { aiVacancySearchReady } from "./ai-manager-careers";
+import { rankManagerShortlist, managerMoveTerms } from "./ai-manager-careers";
+
+test("manager release compensation reflects remaining contract and free status", () => {
+  const terms = { currentWage: 3000, proposedWage: 4000, remainingSeasons: 2, employed: true };
+  assert.deepEqual(managerMoveTerms(terms), { weeklyWage: 4000, compensation: 78000 });
+  assert.equal(managerMoveTerms({ ...terms, employed: false }).compensation, 0);
+  assert.equal(managerMoveTerms({ ...terms, remainingSeasons: 20 }).compensation, 156000);
+  assert.equal(managerMoveTerms({ ...terms, remainingSeasons: 0 }).compensation, 12000);
+});
+
+test("board interviews rank tactical fit and track record with stable tie breaking", () => {
+  const base = { ability: 72, experience: 12, reputation: 72, styleFit: false, previousDismissals: 0, wage: 2000, interviewRoll: .5 };
+  const ranked = rankManagerShortlist([
+    { ...base, id: "b", name: "B" }, { ...base, id: "a", name: "A" },
+    { ...base, id: "fit", name: "Fit", styleFit: true },
+    { ...base, id: "dismissed", name: "Dismissed", previousDismissals: 4 },
+  ], 72);
+  assert.deepEqual(ranked.map(candidate => candidate.id), ["fit", "a", "b", "dismissed"]);
+  assert.ok(ranked[0].interview > ranked[1].interview);
+  assert.equal(ranked[0].weeklyWage, 2000);
+  assert.equal(rankManagerShortlist(Array.from({ length: 12 }, (_, i) => ({ ...base, id: String(i), name: String(i) })), 72).length, 5);
+});
+test("vacancy searches take time and remain deterministic", () => {
+  for (const id of ["A", "B", "C"]) {
+    assert.equal(aiVacancySearchReady(id, 1, 1), false);
+    assert.equal(aiVacancySearchReady(id, 1, 5), true);
+    assert.equal(aiVacancySearchReady(id, 1, 3), aiVacancySearchReady(id, 1, 3));
+  }
+});

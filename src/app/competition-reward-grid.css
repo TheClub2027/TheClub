@@ -1,0 +1,5 @@
+.cup-prize-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(125px,1fr)); gap: 8px; margin: 12px 0; }
+.cup-prize-grid > div { display: flex; flex-direction: column; gap: 3px; padding: 10px; border: 1px solid #38534b; border-radius: 8px; background: #142722; }
+.cup-prize-grid > div:first-child { flex-direction: row; align-items: center; flex-wrap: wrap; }
+.cup-prize-grid small { color: #afc5b8; font-size: 12px; }
+.cup-prize-grid strong { color: #d3edb5; }

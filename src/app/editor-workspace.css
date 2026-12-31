@@ -1,0 +1,11 @@
+.pregame-workspace { display: grid; gap: 16px; min-width: 0; }
+.pregame-save-bar { display: grid; gap: 12px; padding: 18px; }
+.pregame-save-bar h2, .pregame-save-bar p { margin: 0; }
+.pregame-save-bar p { color: #b9cbd4; line-height: 1.5; }
+.editor-finance-fields { grid-column: 1 / -1; display: grid; gap: 12px; padding: 18px; border: 1px solid #385066; border-radius: 12px; background: #142333; }
+.editor-finance-fields h3, .editor-contract-fields h3 { margin: 0; }
+.editor-contract-fields { display: grid; gap: 10px; padding: 12px; border: 1px solid #385066; border-radius: 8px; min-width: 0; }
+.pregame-workspace .game-tools-page { min-width: 0; }
+details.database-pack-panel > summary { cursor: pointer; font-weight: 600; }
+details.database-pack-panel[open] > summary { margin-bottom: 14px; }
+.editor-attribute-details > .editor-form-grid { padding: 12px 0; }

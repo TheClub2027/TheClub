@@ -191,20 +191,61 @@ export function isPlayerNameCompatible(name: string, nationality: string) {
   const parts = name.trim().split(/\s+/);
   const first = parts[0];
   const surnameParts = parts.slice(1);
-  if (surnameParts.length > 1 && /^[A-Z]+\.$/.test(surnameParts[0])) surnameParts.shift();
+  while (surnameParts.length > 1 && /^[A-Z]+\.$/.test(surnameParts[0])) surnameParts.shift();
   const surname = surnameParts.join(" ").replace(/\.$/, "");
-  return pool.first.includes(first) && (pool.last.includes(surname) || pool.last.includes(surnameParts.at(-1) ?? ""));
+  const group = GROUP_BY_COUNTRY.get(nationality) ?? "international";
+  const allowed = [...pool.last, ...POOLS.international.last, ...(RELATED_NAME_GROUPS[group] ?? []).flatMap(key => POOLS[key]?.last ?? []), ...ALL_SURNAMES];
+  return (pool.first.includes(first) || ALL_FIRST_NAMES.includes(first)) && (allowed.includes(surname) || allowed.includes(surnameParts.at(-1) ?? "")
+    || surname.includes("-") && surname.split("-").every(part => allowed.includes(part) || ALL_SURNAMES.includes(part)));
 }
 
+const WORLD_SURNAME_POOLS = new Map<string, readonly string[]>();
+const ALL_SURNAMES = [...new Set(Object.values(POOLS).flatMap(entry => entry.last))];
+const ALL_FIRST_NAMES = [...new Set(Object.values(POOLS).flatMap(entry => entry.first))];
+const WORLD_FIRST_POOLS = new Map<string, readonly string[]>();
+const LOCAL_NAME_COUNTS = new Map<string, { first: number; last: number }>();
+const RELATED_NAME_GROUPS: Record<string, string[]> = {
+  latinAmerican: ["rioplatense"], rioplatense: ["latinAmerican"],
+  northAmerican: ["british"], oceanian: ["northAmerican", "british"],
+};
 export function getWorldPlayerName(index: number, nationality: string) {
   const pool = poolFor(nationality);
-  const firstIndex = index % pool.first.length;
-  const lastIndex = Math.floor(index / pool.first.length) % pool.last.length;
-  let initialNumber = Math.floor(index / (pool.first.length * pool.last.length));
-  let initials = "";
-  do {
-    initials = String.fromCharCode(65 + initialNumber % 26) + initials;
-    initialNumber = Math.floor(initialNumber / 26) - 1;
-  } while (initialNumber >= 0);
-  return `${pool.first[firstIndex]} ${initials}. ${pool.last[lastIndex]}`;
+  const group = GROUP_BY_COUNTRY.get(nationality) ?? "international";
+  let surnames = WORLD_SURNAME_POOLS.get(group);
+  if (!surnames) {
+    surnames = [...new Set([...pool.last, ...(RELATED_NAME_GROUPS[group] ?? []).flatMap(key => POOLS[key]?.last ?? []), ...POOLS.international.last, ...ALL_SURNAMES])];
+    WORLD_SURNAME_POOLS.set(group, surnames);
+  }
+  let firstNames = WORLD_FIRST_POOLS.get(group);
+  if (!firstNames) {
+    firstNames = [...new Set([...pool.first, ...ALL_FIRST_NAMES])];
+    WORLD_FIRST_POOLS.set(group, firstNames);
+  }
+  let counts = LOCAL_NAME_COUNTS.get(group);
+  if (!counts) {
+    counts = { first: new Set(pool.first).size, last: new Set(pool.last).size };
+    LOCAL_NAME_COUNTS.set(group, counts);
+  }
+  const localFirstCount = counts.first;
+  const localLastCount = counts.last;
+  const localCount = localFirstCount * localLastCount;
+  if (group !== "british" && group !== "international") {
+    if (index < localCount) return `${firstNames[index % localFirstCount]} ${surnames[Math.floor(index / localFirstCount)]}`;
+    const mixed = Math.imul(index + 1, 0x45d9f3b) >>> 0;
+    const first = firstNames[((mixed ^ (mixed >>> 16)) >>> 0) % localFirstCount];
+    const last = surnames[(Math.imul(mixed ^ (mixed >>> 13), 0x27d4eb2d) >>> 0) % localLastCount];
+    return `${first} ${last}`;
+  }
+  if (index < localCount) return `${firstNames[index % localFirstCount]} ${surnames[Math.floor(index / localFirstCount)]}`;
+  const extra = index - localCount;
+  const additionalFirstCount = firstNames.length - localFirstCount;
+  const additionalLocalPairs = additionalFirstCount * localLastCount;
+  if (extra < additionalLocalPairs) return `${firstNames[localFirstCount + extra % additionalFirstCount]} ${surnames[Math.floor(extra / additionalFirstCount)]}`;
+  const remaining = extra - additionalLocalPairs;
+  return `${firstNames[remaining % firstNames.length]} ${surnames[localLastCount + Math.floor(remaining / firstNames.length) % (surnames.length - localLastCount)]}`;
+}
+
+/** Older generated careers used middle initials to distinguish database entries. */
+export function removeGeneratedMiddleInitials(name: string) {
+  return name.replace(/^(\S+)\s+(?:[A-Z]{1,4}\.\s+)+/, "$1 ");
 }

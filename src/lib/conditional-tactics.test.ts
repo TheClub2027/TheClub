@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { normalizeConditionalTactics, selectConditionalTactic, nextConditionalTacticBoundary, type ConditionalTacticRule } from "./conditional-tactics";
-import { createCareer, startManagedMatch, advanceManagedMatch, applyLiveMatchTactics, normalizeCareer, saveTacticalSystem, loadTacticalSystem, tacticalPhasePlanForStyle } from "./game";
+import { createCareer, startManagedMatch, advanceManagedMatch, applyLiveMatchTactics, resumeConditionalMatchTactics, normalizeCareer, saveTacticalSystem, loadTacticalSystem, tacticalPhasePlanForStyle } from "./game";
 
 const rule: ConditionalTacticRule = { id: "protect", enabled: true, fromMinute: 60, score: "Winning", plan: tacticalPhasePlanForStyle("Counter attack") };
 
@@ -30,4 +30,11 @@ test("rules survive presets and manual changes override automatic instructions",
   live = advanceManagedMatch(live, 5);
   assert.equal(live.tacticalPhasePlan?.offBall, "High press");
   assert.equal(live.activeMatch?.conditionalTacticState?.manualOverride, true);
+  const manualPlan = live.tacticalPhasePlan;
+  live = resumeConditionalMatchTactics(live);
+  assert.equal(live.activeMatch?.conditionalTacticState?.manualOverride, undefined);
+  assert.deepEqual(live.activeMatch?.conditionalTacticState?.original, manualPlan);
+  live = advanceManagedMatch(live, 5);
+  assert.deepEqual(live.tacticalPhasePlan, rule.plan);
+  assert.deepEqual(live.activeMatch?.conditionalTacticState?.original, manualPlan);
 });

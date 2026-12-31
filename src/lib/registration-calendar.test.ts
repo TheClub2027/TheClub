@@ -3,6 +3,21 @@ import assert from "node:assert/strict";
 import { isRegistrationOpen, nextRegistrationOpening, registrationPeriods, registrationClosingMinute } from "./registration-calendar";
 import { createCareer, getNextTransferDeadline, getRegistrationDecision, advanceTransferDeadline, advanceCareerDays, getCalendarDate, getClub, getTransferDemand, negotiateTransferOffer } from "./game";
 
+test("Dutch deadlines and the Belgian split summer window use published dates", () => {
+  assert.equal(isRegistrationOpen("Netherlands", "2026-06-21"), false);
+  assert.equal(isRegistrationOpen("Netherlands", "2026-09-02", 1439), true);
+  assert.equal(isRegistrationOpen("Netherlands", "2026-09-02", 1440), false);
+  assert.equal(isRegistrationOpen("Netherlands", "2027-01-03"), false);
+  assert.equal(isRegistrationOpen("Netherlands", "2027-02-02", 1439), true);
+  assert.equal(isRegistrationOpen("Netherlands", "2027-02-03"), false);
+  assert.equal(isRegistrationOpen("Belgium", "2026-07-07"), true);
+  assert.equal(isRegistrationOpen("Belgium", "2026-09-04"), false);
+  assert.equal(nextRegistrationOpening("Belgium", "2026-09-04"), "2026-09-08");
+  assert.equal(isRegistrationOpen("Belgium", "2026-10-05", 1439), true);
+  assert.equal(isRegistrationOpen("Belgium", "2026-10-06"), false);
+  assert.ok(registrationPeriods("Belgium", 2027).every(period => !period.confirmed));
+});
+
 test("Italian winter registration crosses the calendar year and closes at 20:00", () => {
   assert.equal(isRegistrationOpen("Italy", "2026-12-27"), false);
   assert.equal(isRegistrationOpen("Italy", "2026-12-28"), true);

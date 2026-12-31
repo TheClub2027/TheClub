@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createCareer, getScoutingReport, negotiatePlayerLoan } from "./game";
+import { createCareer, getScoutingReport, negotiatePlayerLoan, endPlayerLoan } from "./game";
+import { systemKey } from "./training-planner";
 
 test("an unscouted player can agree a loan during the registration window", () => {
   const career = createCareer("Loan access QA", "WPR");
@@ -10,4 +11,13 @@ test("an unscouted player can agree a loan during the registration window", () =
   const result = negotiatePlayerLoan(career, target.id, { loanClubId: career.clubId, loanFee: fee, wageContributionPercent: 50, durationRounds: 1 });
   assert.equal(result.status, "accepted", result.message);
   assert.equal(result.career.players.find(player => player.id === target.id)?.clubId, career.clubId);
+  const parent = career.clubs.find(club => club.id === target.clubId)!;
+  const learned = result.career.players.find(player => player.id === target.id)?.systemFamiliarity;
+  if (parent.aiTactics) assert.ok(learned?.[systemKey(parent.aiTactics.formation, parent.aiTactics.style)] !== undefined);
+  const loan = result.career.playerLoans?.find(item => item.playerId === target.id && item.status === "Active");
+  assert.ok(loan);
+  assert.ok(result.career.transferHistory?.some(move => move.id === loan.id && move.movementKind === "Loan"));
+  const returned = endPlayerLoan(result.career, loan.id);
+  assert.deepEqual(returned.players.find(player => player.id === target.id)?.systemFamiliarity, learned);
+  assert.ok(returned.transferHistory?.some(move => move.id === loan.id + "-return" && move.movementKind === "Loan return"));
 });

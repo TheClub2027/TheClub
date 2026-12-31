@@ -1004,13 +1004,12 @@
     font-size: 10px !important;
   }
   .inbox-filter-row {
-    flex-wrap: nowrap !important;
-    overflow-x: auto !important;
-    overscroll-behavior-x: contain;
+    flex-wrap: wrap !important;
+    overflow: visible !important;
+    gap: 6px !important;
     padding-bottom: 3px;
-    scrollbar-width: thin;
   }
-  .inbox-filter-row button { flex: 0 0 auto; min-height: 38px !important; }
+  .inbox-filter-row button { flex: 0 0 auto; min-height: 38px !important; font-size: 12px !important; }
   .inbox-workspace { min-height: 0 !important; overflow: visible !important; }
   .inbox-message-list { max-height: min(36dvh, 300px) !important; }
   .inbox-reading-pane { min-height: 0 !important; padding: 14px !important; }

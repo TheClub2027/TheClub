@@ -1,0 +1,7 @@
+.playing-time-panel { display: grid; gap: 8px; min-width: 0; }
+.playing-time-panel > p, .playing-time-panel > small { margin: 0; color: var(--muted, #a6b8ad); font-size: 12px; }
+.playing-time-table { overflow: auto; max-height: 58dvh; }
+.playing-time-table table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; }
+.playing-time-table :is(th, td) { padding: 5px 8px; border-bottom: 1px solid #385048; white-space: nowrap; }
+.playing-time-table th { position: sticky; top: 0; background: #20352e; }
+.playing-time-warning { color: #f3bd68; }

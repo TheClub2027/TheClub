@@ -1,28 +1,43 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
+import { LEGAL_VERSION } from "@/lib/legal-policy";
+
+export function hasPurchasedAccess(products: string[], product: "editor" | "full") {
+  return products.includes(product);
+}
 
 export function usePurchaseAccess(session: Session | null) {
   const [access, setAccess] = useState<{ enabled: boolean; products: string[] } | null>(null);
   const [error, setError] = useState("");
   const [clientSecret, setClientSecret] = useState("");
+  const [checkoutProduct, setCheckoutProduct] = useState<"editor" | "full">("full");
   useEffect(() => {
     let cancelled = false;
     setAccess(null);
     const check = () => fetch("/api/billing/access", { headers: session ? { Authorization: "Bearer " + session.access_token } : {}, cache: "no-store" })
       .then(async response => {
-        if (!response.ok) throw new Error("Could not verify access. Please reload and try again.");
+        if (!response.ok) {
+          const body = await response.json().catch(() => null) as { error?: string } | null;
+          throw new Error(body?.error === "Purchase access is not configured."
+            ? "Game access is temporarily unavailable while purchase setup is completed. Please try again later."
+            : "Could not verify access. Please reload and try again.");
+        }
         const result = await response.json() as { enabled: boolean; products: string[] };
         if (!cancelled) { setAccess(result); setError(""); }
         return result;
-      }).catch(() => { if (!cancelled) setError("Could not verify access. Please reload and try again."); return null; });
+      }).catch((cause: unknown) => { if (!cancelled) setError(cause instanceof Error ? cause.message : "Could not verify access. Please reload and try again."); return null; });
     void check();
     // Checkout can return before the signed webhook has been delivered.
     let attempts = 0;
-    const timer = session && new URLSearchParams(window.location.search).get("purchase") === "success"
+    const params = new URLSearchParams(window.location.search);
+    const purchasedProduct = params.get("product");
+    const timer = session && params.get("purchase") === "success"
       ? window.setInterval(() => {
           if (++attempts > 15) { window.clearInterval(timer); return; }
-          void check().then(result => { if (result?.products.length) window.clearInterval(timer); });
+          void check().then(result => {
+            if (result && (purchasedProduct === "editor" || purchasedProduct === "full") && hasPurchasedAccess(result.products, purchasedProduct)) window.clearInterval(timer);
+          });
         }, 2000) : undefined;
     return () => { cancelled = true; if (timer !== undefined) window.clearInterval(timer); };
   }, [session]);
@@ -32,14 +47,15 @@ export function usePurchaseAccess(session: Session | null) {
     try {
       const response = await fetch("/api/billing/checkout", { method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
-        body: JSON.stringify({ product }) });
+        body: JSON.stringify({ product, consent: { immediateSupply: true, cancellationAcknowledged: true, version: LEGAL_VERSION } }) });
       const result = await response.json() as { client_secret?: string; error?: string };
       if (!response.ok || !result.client_secret) throw new Error(result.error ?? "Checkout unavailable.");
       setClientSecret(result.client_secret);
+      setCheckoutProduct(product);
       setError("");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Checkout unavailable."); }
   };
-  return { access, error, checkout, clientSecret, closeCheckout: () => setClientSecret("") };
+  return { access, error, checkout, clientSecret, checkoutProduct, closeCheckout: () => setClientSecret("") };
 }
 
 type CheckoutForm = {
@@ -53,7 +69,7 @@ type CheckoutSdk = {
 };
 type StripeFactory = (key: string) => { initCheckoutFormSdk: (options: { clientSecret: string; appearance: object }) => CheckoutSdk };
 
-export function EmbeddedCheckout({ clientSecret, onClose }: { clientSecret: string; onClose: () => void }) {
+export function EmbeddedCheckout({ clientSecret, product, onClose }: { clientSecret: string; product: "editor" | "full"; onClose: () => void }) {
   const container = useRef<HTMLDivElement>(null);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -81,7 +97,7 @@ export function EmbeddedCheckout({ clientSecret, onClose }: { clientSecret: stri
           try {
             const confirmation = await result.actions.confirm({ formConfirmEvent: event });
             if (confirmation.type === "error" && !cancelled) setError(confirmation.error?.message ?? "Payment could not be completed.");
-            else if (confirmation.type === "success" && !cancelled) window.location.assign("/?purchase=success");
+            else if (confirmation.type === "success" && !cancelled) window.location.assign("/?purchase=success&product=" + product);
           } catch { if (!cancelled) setError("Payment could not be completed. Please try again."); }
         });
       } catch (cause) { if (!cancelled) setError(cause instanceof Error ? cause.message : "Checkout could not load."); }
@@ -97,7 +113,7 @@ export function EmbeddedCheckout({ clientSecret, onClose }: { clientSecret: stri
       if (!existing) { script.src = "https://js.stripe.com/dahlia/stripe.js"; script.async = true; document.head.appendChild(script); }
     }
     return () => { cancelled = true; script.removeEventListener("load", onLoad); script.removeEventListener("error", onError); form?.destroy(); };
-  }, [clientSecret]);
+  }, [clientSecret, product]);
   return <section className="welcome-card"><h2>Secure Checkout</h2><div ref={container} />
     {error && <p role="alert">{error}</p>}<button className="button button-secondary" onClick={onClose}>Back</button></section>;
 }
@@ -107,9 +123,13 @@ export function PurchaseAccess({ product, session, error, checkout, onSignIn, on
   checkout: (product: "editor" | "full") => Promise<void>; onSignIn: () => void; onBack: () => void;
   owned: boolean; onContinue: () => void;
 }) {
-  return <section className="welcome-card"><h2>{product === "editor" ? "Editor access" : "Full game access"}</h2>
+  const [consent, setConsent] = useState(false);
+  return <section className="welcome-card"><h2>{product === "editor" ? "In-Game Editor Access" : "Full Game Access"}</h2>
     <p>{product === "editor" ? "£4.99" : "£9.99"} · One-time purchase</p>
-    <button className="button button-primary" onClick={() => owned ? onContinue() : session ? void checkout(product) : onSignIn()}>{owned ? "Continue" : session ? "Continue to checkout" : "Sign in to continue"}</button>
+    {!owned && session && <><p>Immediate digital access starts after payment. Read the <a href="/legal/terms" target="_blank" rel="noreferrer">Terms of Sale</a> and <a href="/legal/refunds" target="_blank" rel="noreferrer">Refunds Policy</a>.</p>
+      <label className="legal-consent"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} /> I expressly request immediate digital supply and acknowledge that I lose my 14-day change-of-mind cancellation right once supply begins. My rights for faulty content remain.</label></>}
+    <button className="button button-primary" disabled={!owned && Boolean(session) && !consent} onClick={() => owned ? onContinue() : session ? void checkout(product) : onSignIn()}>{owned ? "Continue" : session ? "Continue to checkout" : "Sign in to continue"}</button>
+    <p><a href="/legal/privacy" target="_blank" rel="noreferrer">Privacy Notice</a> · <a href="/legal/refunds" target="_blank" rel="noreferrer">Refunds and Cancellation</a></p>
     <button className="button button-secondary" onClick={onBack}>Back</button>
     {error && <p role="status">{error}</p>}
   </section>;

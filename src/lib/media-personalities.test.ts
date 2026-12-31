@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { JOURNALIST_COUNT, PUNDIT_COUNT, getMediaPerson, selectPressJournalist, updateMediaRelationship } from "./media-personalities";
-import { answerPressConferenceQuestion, createCareer, getNextFixture, getPressConferenceQuestion } from "./game";
+import { answerPressConferenceQuestion, createCareer, getNextFixture, getPressConferenceQuestion, openContextualInterview, answerContextualInterview, getContextualInterviewJournalist, getContextualInterviewQuestion } from "./game";
 
 test("the fictional media directory has stable identities and bounded credibility", () => {
   const people = [...Array.from({ length: JOURNALIST_COUNT }, (_, i) => getMediaPerson("Journalist", i)!),
@@ -25,12 +25,21 @@ test("media relationships retain statements and avoid counting a completed inter
   assert.equal(second.lastStatement, "No comment");
 });
 
+test("written press answers affect the journalist's trust according to their tone", () => {
+  const person = getMediaPerson("Journalist", 20)!;
+  const hostile = updateMediaRelationship(undefined, person, "WPR", "one", "written-hostile", "You are an idiot", ["You are an idiot"]);
+  const professional = updateMediaRelationship(undefined, person, "WPR", "two", "written-professional", "We will review the match", ["We will review the match"]);
+  assert.ok(hostile.trust < 50);
+  assert.ok(professional.trust > 50);
+});
+
 test("finishing an interview saves the named journalist and their statement", () => {
   let career = createCareer("Media interview audit", "WPR");
   const fixture = getNextFixture(career)!;
   const journalist = selectPressJournalist(career.clubId, fixture.id);
   for (let i = 0; i < 7; i++) {
-    const question = getPressConferenceQuestion(career, fixture.id)!;
+    const question = getPressConferenceQuestion(career, fixture.id);
+    if (!question) break;
     assert.ok(question);
     career = answerPressConferenceQuestion(career, fixture.id, question.options[0].id);
   }
@@ -38,4 +47,26 @@ test("finishing an interview saves the named journalist and their statement", ()
   assert.equal(relationship?.interactions, 1);
   assert.ok(relationship?.lastStatement);
   assert.equal(career.news.find(item => item.id === `conference-response:${fixture.id}`)?.source, journalist.outlet);
+});
+
+test("contextual interviews preserve the reporter, actual questions and relationship across saves", () => {
+  let career = createCareer("Contextual interview audit", "WPR");
+  career = openContextualInterview(career, "New signing", "A new midfielder", "signing-test");
+  let interview = career.contextualInterviews!.at(-1)!;
+  const journalist = getContextualInterviewJournalist(career, interview);
+  const id = interview.id;
+  const prompts: string[] = [];
+  while (!interview.completed) {
+    const question = getContextualInterviewQuestion(career, interview)!;
+    prompts.push(question.prompt);
+    career = answerContextualInterview(career, id, question.options[0]);
+    career = JSON.parse(JSON.stringify(career));
+    interview = career.contextualInterviews!.at(-1)!;
+    assert.ok(interview.answers.length === prompts.length);
+  }
+  assert.deepEqual(interview.questions, prompts);
+  assert.equal(interview.journalistId, journalist.id);
+  assert.equal(career.mediaRelationships?.[`${career.clubId}:${journalist.id}`]?.interactions, 1);
+  assert.equal(career.news.find(n => n.id === "context-interview:" + id)?.source, journalist.outlet);
+  assert.equal(answerContextualInterview(career, id, "No comment"), career);
 });

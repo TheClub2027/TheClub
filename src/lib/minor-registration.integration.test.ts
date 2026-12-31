@@ -1,0 +1,35 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createCareer, getRegistrationDecision, requestMinorClearance, advanceCareerDays } from "./game";
+import { simulatedMinorCircumstances } from "./minor-registration";
+
+test("youth clearance is requested, settled on the calendar and retained without mutating the old save", () => {
+  const career = createCareer("Youth Clearance QA", "WPR");
+  const destination = career.clubs.find(c => c.id === career.clubId)!;
+  destination.country = "Germany";
+  destination.academyLevel = 3;
+  const source = career.clubs.find(c => c.id !== destination.id)!;
+  source.country = "France";
+  const player = career.players.find(p => p.clubId === source.id)!;
+  player.age = 17;
+  career.calendarDate = "2026-07-01";
+  assert.equal(getRegistrationDecision(career, player).allowed, false);
+  const requested = requestMinorClearance(career, player.id);
+  assert.equal(requested.minorClearanceRequests?.[0].status, "Pending");
+  assert.equal(requestMinorClearance(requested, player.id), requested);
+  const advanced = advanceCareerDays(requested, 14);
+  assert.equal(advanced.minorClearanceRequests?.[0].status, "Approved");
+  const cleared = advanced.players.find(p => p.id === player.id)!;
+  assert.equal(getRegistrationDecision(advanced, cleared).allowed, true);
+  assert.equal(player.minorClearance, undefined);
+  assert.equal(requested.minorClearanceRequests?.[0].status, "Pending");
+  const familyPlayer = career.players.find(p => p.clubId && p.clubId !== destination.id && p.id !== player.id && simulatedMinorCircumstances(p.id, "Ghana").familyRelocation);
+  assert.ok(familyPlayer, "the source squad includes a simulated family relocation");
+  career.clubs.find(c => c.id === familyPlayer.clubId)!.country = "Ghana";
+  familyPlayer.age = 17;
+  destination.country = simulatedMinorCircumstances(familyPlayer.id, "Ghana").familyRelocation!.destinationCountry;
+  const familyRequest = requestMinorClearance(career, familyPlayer.id);
+  assert.equal(familyRequest.minorClearanceRequests?.[0].basis, "Family relocation");
+  const familyResult = advanceCareerDays(familyRequest, 14);
+  assert.equal(familyResult.players.find(p => p.id === familyPlayer.id)?.minorClearance?.basis, "Family relocation");
+});

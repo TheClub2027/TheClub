@@ -2419,3 +2419,44 @@ body {
   .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .news-story-list { grid-template-columns: minmax(0, 1fr) !important; }
   .app-shell.compact-theme .content-area:not(.content-area-stadium):has(.newsroom-page) .news-story-row:nth-child(5n + 3) { grid-column: auto; }
 }
+
+/* Stadium construction programme */
+.stadium-work-schedule { grid-column: 1 / -1; min-width: 0; padding: 12px; border: 1px solid #345447; border-radius: 8px; background: #142922; color: #dcebe2; }
+.stadium-work-schedule header, .work-schedule-rows article { display: flex; align-items: center; gap: 12px; }
+.stadium-work-schedule header { justify-content: space-between; }
+.stadium-work-schedule header div, .work-schedule-rows article > div:not(.work-schedule-track) { display: grid; gap: 3px; }
+.stadium-work-schedule small, .stadium-work-schedule p { color: #a9c3b4; font-size: 12px; }
+.stadium-work-schedule header small { letter-spacing: .09em; font-size: 10px; }
+.stadium-work-schedule header strong { font-size: 17px; }
+.stadium-work-schedule header > span { color: #a4e3bf; font-size: 12px; }
+.stadium-work-schedule p { margin: 8px 0; }
+.work-schedule-rows article { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(80px, 2fr) minmax(100px, 1fr); padding: 8px 0; border-top: 1px solid #30483e; }
+.work-schedule-rows strong { font-size: 13px; }
+.work-schedule-track { position: relative; height: 9px; border-radius: 8px; background: #273d34; }
+.work-schedule-track span { position: absolute; top: 0; height: 100%; border-radius: 8px; background: #61ba87; }
+.work-schedule-track i { position: absolute; top: -3px; height: 15px; width: 2px; background: #e6d48c; }
+@media (max-width: 600px) {
+  .work-schedule-rows article { grid-template-columns: 1fr 1fr; gap: 6px; }
+  .work-schedule-track { grid-column: 1 / -1; grid-row: 2; }
+}
+
+.facility-summary-panel .stadium-work-schedule small,
+.facility-summary-panel .stadium-work-schedule strong { display: block; overflow: visible; white-space: normal; text-overflow: clip; }
+.facility-summary-panel .stadium-work-schedule small { font-family: inherit; font-size: 12px; font-weight: 400; line-height: 1.35; letter-spacing: normal; }
+.facility-summary-panel .stadium-work-schedule header small { font-size: 10px; letter-spacing: .09em; }
+
+.campus-route-list { grid-column: 1 / -1; display: grid; gap: 5px; padding: 10px; border: 1px solid #35564a; background: #162b24; border-radius: 7px; }
+.campus-route-list > div { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid #30483e; padding: 5px 0; font-size: 12px; }
+.campus-route-list .route-clear { color: #9be2b6; }
+.campus-route-list .route-warning { color: #f1bd75; }
+.campus-route-list small { color: #a9c3b4; font-size: 11px; }
+
+.facility-summary-panel .campus-route-list small { font-family: inherit; font-size: 11px; font-weight: 400; line-height: 1.4; white-space: normal; overflow: visible; letter-spacing: normal; }
+.facility-summary-panel .campus-route-list b { white-space: normal; text-align: right; }
+
+.construction-payment-plan { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; margin-top: 10px; padding: 10px; border: 1px solid #36564a; border-radius: 6px; background: #192e25; }
+.construction-payment-plan > strong, .construction-payment-plan > small, .construction-payment-plan > p { grid-column: 1 / -1; }
+.construction-payment-plan > div { display: grid; gap: 3px; padding: 6px; background: #203a2d; border-radius: 4px; }
+.construction-payment-plan small { color: #a7c6b4; font-size: 11px; }
+.construction-payment-plan b { font-size: 13px; }
+.construction-payment-plan p { color: #f1bd75; }

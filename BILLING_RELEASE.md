@@ -1,8 +1,10 @@
 # Purchase integration
 
-The game remains free to test when billing is unconfigured. Set
-`CLUB_REQUIRE_PURCHASES=1` on the release deployment to fail closed if billing
-configuration is incomplete.
+Development remains free to test when billing is unconfigured. Production
+requires verified purchases by default and fails closed if configuration is
+incomplete. For a deliberately free, unconfigured preview only, set
+`CLUB_FREE_PREVIEW=1`. Configured billing and `CLUB_REQUIRE_PURCHASES=1` take
+precedence over preview mode.
 
 Configure the following server environment variables in the hosting dashboard.
 Never prefix secret keys with `NEXT_PUBLIC_`.
