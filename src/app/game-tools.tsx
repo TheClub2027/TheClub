@@ -32,8 +32,8 @@ export function EditorStartPanel({ onBack, onPreGame, onInGame }: { onBack: () =
   return <section className="game-tools-page editor-entry-page">
     <header className="game-tools-heading"><span className="game-tools-icon"><Database size={20} /></span><div><p className="eyebrow">EDITOR TOOLS</p><h1>Editors</h1><p>Choose when to make changes to the football world.</p></div><button type="button" className="button button-secondary" onClick={onBack}><ArrowLeft size={15} /> Back</button></header>
     <div className="editor-entry-card"><span className="editor-entry-mark"><Database size={22} /></span><div><p className="eyebrow">WORLD DATABASE · FREE</p><h2>Pre-Game Editor</h2><p>Customise the starting database for future careers on this device.</p><div className="editor-start-actions"><button type="button" className="button button-primary" onClick={onPreGame}>Open Pre-Game Editor</button></div></div></div>
-    <div className="editor-entry-card"><span className="editor-entry-mark"><Database size={22} /></span><div><p className="eyebrow">LIVE CAREER · £4.99</p><h2>In-Game Editor</h2><p>Edit clubs, players, staff and finances in an existing career. Requires full game access.</p><div className="editor-start-actions"><button type="button" className="button button-secondary" onClick={onInGame}>View In-Game Editor</button></div></div></div>
-    <footer className="editor-footer"><span>The In-Game Editor is a one-time purchase. Pre-Game editing is free from the main menu.</span></footer>
+    <div className="editor-entry-card"><span className="editor-entry-mark"><Database size={22} /></span><div><p className="eyebrow">LIVE CAREER</p><h2>In-Game Editor</h2><p>Edit clubs, players, staff and finances in an existing career.</p><div className="editor-start-actions"><button type="button" className="button button-secondary" onClick={onInGame}>View In-Game Editor</button></div></div></div>
+    <footer className="editor-footer"><span>Both editors are available during this preview.</span></footer>
   </section>;
 }
 

@@ -87,7 +87,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body>{children}<footer className="legal-footer" aria-label="Legal information"><a href="/help">Help</a><a href="/legal/terms">Terms of Sale</a><a href="/legal/privacy">Privacy</a><a href="/legal/refunds">Refunds</a><a href="/legal/cookies">Cookies and Storage</a></footer></body>
+      <body>{children}<footer className="legal-footer" aria-label="Legal information"><a href="/help">Help</a><a href="/legal/privacy">Privacy</a><a href="/legal/cookies">Cookies and Storage</a></footer></body>
     </html>
   );
 }

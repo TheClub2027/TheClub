@@ -1,8 +1,9 @@
 import { isProduct, PRODUCTS } from "@/lib/billing";
-import { billingConfigured, billingUser, getEntitlements, legalDeliveryReady } from "@/lib/billing-server";
+import { billingConfigured, billingUser, getEntitlements, legalDeliveryReady, purchasesRequired } from "@/lib/billing-server";
 import { legalSalesReady, validDigitalConsent, LEGAL_VERSION } from "@/lib/legal-policy";
 
 export async function POST(request: Request) {
+  if (!purchasesRequired()) return Response.json({ error: "The game is currently free to access." }, { status: 403 });
   if (!billingConfigured()) return Response.json({ error: "Purchases are not available yet." }, { status: 503 });
   if (!legalSalesReady() || !legalDeliveryReady()) return Response.json({ error: "Trader details and confirmation email must be configured before sales can begin." }, { status: 503 });
   const origin = process.env.CLUB_PUBLIC_ORIGIN!;

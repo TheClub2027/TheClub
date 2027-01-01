@@ -1,6 +1,7 @@
 import { billingConfigured, billingUser, getEntitlements, purchasesRequired } from "@/lib/billing-server";
 
 export async function GET(request: Request) {
+  if (!purchasesRequired()) return Response.json({ enabled: false, products: [] }, { headers: { "Cache-Control": "no-store" } });
   if (!billingConfigured()) return purchasesRequired()
     ? Response.json({ error: "Purchase access is not configured." }, { status: 503 })
     : Response.json({ enabled: false, products: [] }, { headers: { "Cache-Control": "no-store" } });
