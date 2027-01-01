@@ -34,3 +34,18 @@ test("competition points are validated and affect live standings", () => {
   assert.equal(table.find(row => row.clubId === "a")?.points, 2);
   assert.equal(table.find(row => row.clubId === "c")?.points, 1);
 });
+
+test("player statistics and disciplinary edits are reviewed and survive a new career", async () => {
+  const { getEditorChanges } = await import("./editor-review");
+  const before = world();
+  const after = { ...before, players: [{ ...before.players[0], internationalCaps: 12,
+    yellowCardsThisSeason: 3, seasonStats: { appearances: 8, goals: 2, assists: 1, cleanSheets: 0, minutes: 630 } }] };
+  const changes = getEditorChanges(before, after);
+  assert.ok(changes.some(change => change.field === "seasonStats"));
+  assert.ok(changes.some(change => change.field === "internationalCaps"));
+  const patch = createPreGamePatch(before, after);
+  const restored = applyPreGamePatch(world(), JSON.parse(JSON.stringify(patch)));
+  assert.deepEqual(restored.players[0].seasonStats, after.players[0].seasonStats);
+  assert.equal(restored.players[0].yellowCardsThisSeason, 3);
+  assert.equal(restored.players[0].internationalCaps, 12);
+});

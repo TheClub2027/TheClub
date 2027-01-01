@@ -77,6 +77,7 @@ import "./management-polish.css";
 import "./matchday-review.css";
 import "./laptop-density.css";
 import "./staff-directory-table.css";
+import "./workspace-density-review.css";
 
 export const metadata: Metadata = {
   title: "The Club · Football Management",

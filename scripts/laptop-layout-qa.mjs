@@ -46,6 +46,9 @@ async function navigate(label) {
 async function measure(label, width, height) {
   const metrics = await evaluate(`(()=>{const m=document.querySelector('main.content-area');const rect=e=>e?{w:Math.round(e.getBoundingClientRect().width),h:Math.round(e.getBoundingClientRect().height)}:null;return {viewport:[innerWidth,innerHeight],documentWidth:document.documentElement.scrollWidth,main:rect(m),scroll:m?[m.scrollWidth-m.clientWidth,m.scrollHeight-m.clientHeight]:null,children:m?[...m.children].slice(0,8).map(e=>[e.className?.toString().slice(0,65),rect(e)]):[]}})()`);
   console.log(label, width, height, JSON.stringify(metrics));
+  if (process.env.CLUB_QA_LAYOUT_DEBUG === "1" && ["Club Facilities","Newsroom"].includes(label)) {
+    console.log("Layout details", await evaluate(`(()=>{const s=['main.content-area','.club-facilities-screen','.stadium-layout','.stadium-preview-panel','.architect-controls','.newsroom-page','.news-feed-panel'];return s.map(x=>{const e=document.querySelector(x);if(!e)return null;const c=getComputedStyle(e),r=e.getBoundingClientRect();return [x,Math.round(r.height),e.clientHeight,e.scrollHeight,c.display,c.flex,c.overflow,c.minHeight,c.height,e.className.toString().slice(0,80)]})})()`));
+  }
   const shot = await send("Page.captureScreenshot", { format: "png" });
   await writeFile("reports/laptop-layout/" + width + "-" + label.toLowerCase().replaceAll(" ", "-") + ".png", Buffer.from(shot.data, "base64"));
 }
@@ -63,10 +66,50 @@ try {
   await send("Emulation.setDeviceMetricsOverride", { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
   await send("Page.navigate", { url: origin });
   await until(() => evaluate("document.body.innerText.includes('New manager career')"));
+  if (process.env.CLUB_QA_REVIEW_CSS === "1") {
+    const css = await readFile("src/app/workspace-density-review.css", "utf8");
+    await evaluate("(()=>{const s=document.createElement('style');s.textContent=" + JSON.stringify(css) + ";document.body.appendChild(s)})()");
+  }
+  if (process.env.CLUB_QA_EDITOR_ONLY === "1") {
+    await click("Editor");
+    await until(() => evaluate("document.body.innerText.includes('Open Pre-Game Editor')"));
+    if (await evaluate("!!document.querySelector('.start-copy')")) throw Error("Landing banner shown over editor");
+    await click("Open Pre-Game Editor");
+    await until(() => evaluate("!!document.querySelector('.editor-toolbar')"));
+    const metrics = await evaluate("(()=>{const p=document.querySelector('.landing-tool-panel'),t=document.querySelector('.editor-toolbar');return {viewport:[innerWidth,innerHeight],panel:p.getBoundingClientRect().toJSON(),toolbar:t.getBoundingClientRect().toJSON()}})()");
+    console.log("Pre-game editor", JSON.stringify(metrics));
+    if (metrics.toolbar.top >= metrics.viewport[1]) throw Error("Editor toolbar below viewport");
+    await click("Players");
+    await until(() => evaluate("!!document.querySelector('.editor-world-directory')"));
+    await evaluate("document.querySelector('.editor-world-player-list button').click()");
+    await until(() => evaluate("!!document.querySelector('.editor-player-form')"));
+    const form = await evaluate("(()=>{const e=document.querySelector('.editor-player-form');return {top:e.getBoundingClientRect().top, width:e.getBoundingClientRect().width}})()");
+    if (form.top >= 768) throw Error("Player editor below viewport: " + JSON.stringify(form));
+    await mkdir("reports/laptop-layout", { recursive: true });
+    const shot = await send("Page.captureScreenshot", { format: "png" });
+    await writeFile("reports/laptop-layout/1366-editor.png", Buffer.from(shot.data, "base64"));
+    console.log("Editor entry, directory and player form passed", JSON.stringify(form));
+  } else {
   await click("New manager career");
   await until(() => evaluate("document.body.innerText.includes('Choose your club')"));
   await click("Begin your career");
   await until(() => evaluate("!!document.querySelector('.club-navigation')"));
+  if (process.env.CLUB_QA_LAYOUT_TARGETS === "1") {
+    for (const [width,height] of [[1366,768],[1280,720]]) {
+      await send("Emulation.setDeviceMetricsOverride", {width,height,deviceScaleFactor:1,mobile:false});
+      for (const label of ["Newsroom","Tactics","Inbox"]) {
+        await navigate(label);
+        await measure(label,width,height);
+        console.log("Target details", label, await evaluate(`(()=>{const selectors=['.news-story-list','.news-story-row','.news-story-content','.news-story-row h3','.next-sheet-xi-grid','.next-sheet-row','.manager-inbox-page','.inbox-workspace','.inbox-message-row','.inbox-reading-pane'];return selectors.map(s=>{const e=document.querySelector(s);if(!e)return null;const r=e.getBoundingClientRect(),c=getComputedStyle(e);return [s,Math.round(r.width),Math.round(r.height),e.scrollHeight,e.clientHeight,c.gridTemplateAreas,c.display]})})()`));
+        if (label === "Inbox") {
+          const subject = await evaluate("(()=>{const r=document.querySelectorAll('.inbox-message-row')[1];if(!r)return '';const t=r.textContent.trim();r.click();return t})()");
+          if (!subject) throw Error("No second inbox message");
+          await until(() => evaluate("document.querySelector('.inbox-reading-pane h2')?.textContent.trim().toLowerCase() === " + JSON.stringify(subject.toLowerCase())));
+          if (await evaluate("!!document.querySelector('.inbox-message-row p')")) throw Error("Inbox list includes message body");
+        }
+      }
+    }
+  } else
   if (process.env.CLUB_QA_STAFF_ONLY === "1") {
     await send("Emulation.setDeviceMetricsOverride", { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
     await navigate("Club Staff");
@@ -86,12 +129,13 @@ try {
     const css = await readFile("src/app/laptop-density.css", "utf8");
     await evaluate("(()=>{const s=document.createElement('style');s.textContent=" + JSON.stringify(css) + ";document.head.appendChild(s)})()");
   }
-  for (const [width, height] of [[1366,768],[1280,720],[1440,900]]) {
+  for (const [width, height] of process.env.CLUB_QA_FINAL === "1" ? [[1366,768],[1280,720]] : process.env.CLUB_QA_REVIEW_CSS === "1" ? [[1366,768],[1280,720]] : [[1366,768],[1280,720],[1440,900]]) {
     await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
-    for (const label of ["Overview", "Tactics", "Squad", "Transfers", "Training", "Newsroom", "Club Facilities", "Club Staff", "Inbox"]) {
+    for (const label of process.env.CLUB_QA_LAYOUT_DEBUG === "1" ? ["Newsroom","Club Facilities"] : process.env.CLUB_QA_FINAL === "1" ? ["Overview", "Tactics", "Newsroom", "Club Facilities", "Club Staff", "Inbox"] : ["Overview", "Tactics", "Squad", "Transfers", "Training", "Newsroom", "Club Facilities", "Club Staff", "Inbox"]) {
       await navigate(label);
       await measure(label, width, height);
     }
+  }
   }
   }
 } finally { socket?.close(); chrome.kill(); server?.kill(); }
