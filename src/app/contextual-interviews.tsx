@@ -3,6 +3,7 @@ import { useState } from "react";
 import { answerContextualInterview, openContextualInterview, getContextualInterviewJournalist, getContextualInterviewQuestion, getClub, getCalendarDate, getNextTransferDeadline, type Career } from "@/lib/game";
 import { contextualMediaQuestions, type MediaEventContext } from "@/lib/contextual-media";
 import { MediaIdentity } from "./media-identity";
+import JournalistScene from "./journalist-scene";
 import WrittenConversation from "./written-conversation";
 import { conversationFacts } from "@/lib/conversation-grounding";
 
@@ -19,6 +20,7 @@ export default function ContextualInterviews({ career, setCareer }: { career: Ca
   if (next?.competition === "national-cup" && (next.competitionRound ?? 0) >= 5) available.push({ kind: "Cup final", subject: next.competitionName ?? "Cup final", id: next.id });
   if ((career.pressPressure ?? 0) >= 55) available.push({ kind: "Managerial crisis", subject: club.name, id: "pressure-" + career.season + "-" + career.round });
   if (next) {
+    available.push({ kind: "Pre-match", subject: "Stadium tunnel · " + next.id, id: "tunnel-" + next.id });
     available.push({ kind: "Television", subject: "Match preview", id: next.id });
     available.push({ kind: "Local radio", subject: "Club preparations", id: next.id });
   }
@@ -47,7 +49,9 @@ export default function ContextualInterviews({ career, setCareer }: { career: Ca
   const question = current ? getContextualInterviewQuestion(career, current) : null;
   const journalist = current ? getContextualInterviewJournalist(career, current) : null;
   return <section className="media-office-drivers"><h3>Interview Desk</h3>
-    {current && question ? <>{journalist && <MediaIdentity person={journalist} outlet={journalist.outlet}/>}<p>{current.kind} · Question {current.answers.length + 1} of {contextualMediaQuestions(current.kind, current.subject, current.answers).length}</p><h4>{question.prompt}</h4>
+    {current && question ? <>{journalist && (current.kind === "Post-match" || current.kind === "Pre-match" || (current.kind === "Television" && current.subject === "Match preview")
+      ? <JournalistScene person={journalist} question={question.prompt} tunnel caption={current.kind + " · Question " + (current.answers.length + 1)} />
+      : <><MediaIdentity person={journalist} outlet={journalist.outlet}/><p>{current.kind} · Question {current.answers.length + 1} of {contextualMediaQuestions(current.kind, current.subject, current.answers).length}</p><h4>{question.prompt}</h4></>)}
       {question.options.map(a => <button className="button button-secondary" key={a} onClick={() => setCareer(answerContextualInterview(career, current.id, a))}>{a}</button>)}
       <WrittenConversation key={current.id + current.answers.length} context="media" question={question.prompt} facts={conversationFacts(career, current.subject, undefined, journalist?.id)} history={current.answers.map((answer, i) => ({ question: current.questions?.[i] ?? "Question " + (i + 1), answer }))}
         onSubmit={(text, followUp) => setCareer(answerContextualInterview(career, current.id, text, followUp))} /></>

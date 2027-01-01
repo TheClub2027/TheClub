@@ -1,5 +1,5 @@
 import { analyseConversation, conversationFollowUp } from "./conversation-analysis";
-export type MediaEventContext = "Post-match" | "New appointment" | "New signing" | "Deadline day" | "Cup final" | "Promotion" | "Relegation" | "Managerial crisis" | "Exclusive interview" | "Television" | "Local radio" | "Financial review" | "Ownership" | "Disciplinary" | "Retirement" | "Emergency";
+export type MediaEventContext = "Pre-match" | "Post-match" | "New appointment" | "New signing" | "Deadline day" | "Cup final" | "Promotion" | "Relegation" | "Managerial crisis" | "Exclusive interview" | "Television" | "Local radio" | "Financial review" | "Ownership" | "Disciplinary" | "Retirement" | "Emergency";
 export type MediaQuestion = { prompt: string; options: string[] };
 export function interviewLength(kind: MediaEventContext, subject: string) {
   let hash = 0;
@@ -19,6 +19,7 @@ export function contextualAnswerEffects(kind: MediaEventContext, answerIndex: nu
 }
 export function contextualMediaQuestions(kind: MediaEventContext, subject: string, previous: string[] = []): MediaQuestion[] {
   const topics: Record<MediaEventContext, string[]> = {
+    "Pre-match": ["What is the key to today's game?", "How have you prepared the players?", "Where could the match be decided?"],
     "Post-match": ["What decided the match?", "Where did the tactical plan work?", "How will you manage the players before the next fixture?"],
     "New appointment": ["Why did you accept this job?", "What has the board asked you to achieve?", "How will you assess the squad?"],
     "New signing": ["Why did you pursue this player?", "What role will they play?", "How does the deal affect your squad plans?"],
@@ -37,6 +38,7 @@ export function contextualMediaQuestions(kind: MediaEventContext, subject: strin
     Emergency: ["What can you confirm about the situation?", "How are you supporting those affected?", "What happens before the next fixture?"],
   };
   const answers: Record<MediaEventContext, string[]> = {
+    "Pre-match": ["We have prepared for their strengths.", "The players understand the plan.", "We need to make good decisions in both boxes."],
     "Post-match": ["Our execution in key moments decided it.", "We need to review the chances we allowed.", "The players deserve credit for their effort."],
     "New appointment": ["The club's direction fits my ambitions.", "I want to build a sustainable first team.", "I will assess the squad before making changes."],
     "New signing": ["The player gives us an option we lacked.", "We have planned their role carefully.", "They must earn their place like everyone else."],
@@ -55,6 +57,7 @@ export function contextualMediaQuestions(kind: MediaEventContext, subject: strin
     Emergency: ["We will share verified information when appropriate.", "The welfare of those affected comes first.", "We are working with the relevant staff on a plan."],
   };
   const followUps: Record<MediaEventContext, string[]> = {
+    "Pre-match": ["What will you do if the game develops differently?"],
     "Post-match": ["What will you change in training?"], "New appointment": ["How will you communicate progress to supporters?"],
     "New signing": ["How will you help the player settle?"], "Deadline day": ["Which positions remain a priority?"],
     "Cup final": ["How will you manage the pressure?"], Promotion: ["What is your priority in the new division?"],
@@ -69,6 +72,7 @@ export function contextualMediaQuestions(kind: MediaEventContext, subject: strin
     "How will you explain the next decision to the players?", "What risks are you prepared to take?",
     "What should supporters look for in the next few weeks?"];
   const alternateOpenings: Record<MediaEventContext, string> = {
+    "Pre-match": "What are you looking for from your side today?",
     "Post-match": "Which moment had the biggest influence on the result?", "New appointment": "What drew you to this project?",
     "New signing": "What convinced you this was the right signing?", "Deadline day": "How close are you to completing your business?",
     "Cup final": "How important is this final to the club?", Promotion: "When did you believe promotion was possible?",

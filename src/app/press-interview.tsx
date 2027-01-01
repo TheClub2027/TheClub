@@ -2,6 +2,7 @@
 import { useState } from "react";
 import WrittenConversation from "./written-conversation";
 import { MediaIdentity } from "./media-identity";
+import JournalistScene from "./journalist-scene";
 import { conversationFacts } from "@/lib/conversation-grounding";
 import { activePressJournalist, endPressConference, answerPressConferenceQuestion, delegatePressConference, getPressConferenceQuestion, pressConferenceLength, type Career, type ManagerInboxMessage } from "@/lib/game";
 
@@ -26,12 +27,8 @@ export default function PressInterview({ career, setCareer, message, onClose }: 
   </div>;
   return <div className="press-interview-screen" role="dialog" aria-modal="true" aria-label="Press interview">
     <header><div><p className="eyebrow">Press Room</p><h2>{message.subject || journalist.name}</h2><MediaIdentity person={journalist} outlet={journalist.outlet}/><p>{message.body}</p></div><button className="button button-secondary" onClick={onClose}>Close</button></header>
-    <div className="press-interview-layout"><main>{question ? <><div className="press-room-scene">
-      {/* The room photograph sets the scene; the named correspondent and question come from the career. */}
-      <img src="/press-room-audience.webp" alt="Press room with journalists at desks and a correspondent standing with a microphone" />
-      <div className="press-room-question" aria-live="polite"><p className="eyebrow">Question {(session?.questionIndex ?? 0) + 1} of {pressConferenceLength(career, fixtureId)} · {question.topic}</p>
-      <MediaIdentity person={journalist} outlet={journalist.outlet}/><h3>{question.prompt}</h3></div>
-      </div><p className="press-response-label">Your response</p><div className="press-interview-answers">{question.options.filter(o => toneOpen || !o.id.startsWith("tone-")).map(o => <button key={o.id} className="button button-secondary" onClick={() => respond(o.id)}>{o.label}</button>)}</div>
+    <div className="press-interview-layout"><main>{question ? <><JournalistScene person={journalist} question={question.prompt} index={session?.questionIndex ?? 0} caption={"Question " + ((session?.questionIndex ?? 0) + 1) + " of " + pressConferenceLength(career, fixtureId) + " · " + question.topic} />
+      <p className="press-response-label">Your response</p><div className="press-interview-answers">{question.options.filter(o => toneOpen || !o.id.startsWith("tone-")).map(o => <button key={o.id} className="button button-secondary" onClick={() => respond(o.id)}>{o.label}</button>)}</div>
       <WrittenConversation key={question.id} context="media" question={question.prompt} facts={conversationFacts(career, journalist.name + " · " + journalist.outlet, undefined, journalist.id)} history={(session?.answers ?? []).map(a => ({ question: a.prompt ?? a.questionId, answer: a.label }))} onSubmit={(text, followUp) => {
         const next = answerPressConferenceQuestion(career, fixtureId, question.options[0].id, text, followUp);
         if (next !== career) { setCareer(next); setToneOpen(false); if (next.pressConferenceSessions?.[fixtureId]?.completed) setFinished(true); }

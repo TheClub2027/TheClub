@@ -114,7 +114,7 @@ export default function AnalyticsCentre({ career, setCareer, onPlayerProfile, on
         <button onClick={() => onNavigate("scouting")}>Open scouting</button></> : <p>No upcoming fixture.</p>}
       </article><article className="analytics-panel"><h2>Staff recommendation</h2>
         {advice ? <><p>{advice.formation} · {advice.style}</p><p>Press {advice.pressingIntensity} · Defensive line {advice.defensiveLine} · Tempo {advice.passingTempo} · Width {advice.attackingWidth}</p>
-          <p>Advice depends on the available report and may be wrong.</p><button onClick={() => { setCareer(applyOppositionTacticalAdvice(career)); onNavigate("tactics"); }}>Apply and review tactics</button></> : <p>Available after an opposition report is filed.</p>}
+          <p>Advice depends on the available report and may be wrong.</p><button onClick={() => { onNavigate("tactics"); }}>Review tactics</button></> : <p>Available after an opposition report is filed.</p>}
         <button onClick={() => onNavigate("tactics")}>Open tactics</button>
       </article></div>}
     {tab === "Match review" && <div className="analytics-grid"><article className="analytics-panel"><h2>Recorded fixtures</h2>

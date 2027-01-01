@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState, type PointerEvent } from "react";
-import { getFormationSlots, getPlayerDetailedPositions, normalizeTacticalPhasePlan, tacticalPhasePlanForStyle, type Career, type Player, type TacticalPhasePlan } from "@/lib/game";
+import { getManagedFormationSlots, getMatchFormationPoints, getFormationSlots, getPlayerDetailedPositions, normalizeTacticalPhasePlan, tacticalPhasePlanForStyle, type Career, type Player, type TacticalPhasePlan } from "@/lib/game";
 import { adjustTacticalPhase } from "@/lib/tactical-adjustment";
 import { PHASES, PHASE_ROLES, PHASE_INSTRUCTIONS, phaseRole, pitchRoleAt, defaultPhaseRole, rolePitchPoint, type PitchPhase, type PhaseRoleId, type PhaseInstruction } from "@/lib/phase-tactics";
 import "./phase-tactics-board.css";
@@ -18,16 +18,18 @@ export default function PhaseTacticsBoard({ career, setCareer, phase, combined, 
   const lineup = career.lineup.map(id => career.players.find(p => p.id === id)).filter((p): p is Player => Boolean(p));
   const slots = getFormationSlots(career.formation);
   const phases = combined ? PHASES : [phase ?? PHASES[0]];
+  const slotIndices = getManagedFormationSlots(career, lineup);
+  const slotFor = (index: number) => slots[slotIndices.get(lineup[index]?.id) ?? index];
   function defaultPoint(index: number, current: PitchPhase): Point {
-    const groups: number[][] = [];
-    slots.forEach((slot, i) => { if (!groups.length || slots[groups[groups.length - 1][0]] !== slot) groups.push([]); groups[groups.length - 1].push(i); });
-    const row = groups.findIndex(g => g.includes(index));
-    const group = groups[row] ?? [index];
-    const rows = groups.length === 5 ? [635, 530, 330, 220, 130] : groups.length === 3 ? [635, 350, 130] : [635, 530, 330, 130];
-    const y = rows[row] ?? 310;
-    const shift = current === "Out of possession" && row > 0 ? 18 : current === "In transition" && row > 1 ? -12 : 0;
-    const spread = current === "Out of possession" ? 250 : current === "In transition" ? 320 : 330;
-    return { x: 220 + (group.indexOf(index) - (group.length - 1) / 2) * spread / Math.max(1, group.length), y: y + shift };
+    const points = getMatchFormationPoints(career.formation, true, {
+      phase: current, style: career.style, tacticalPhasePlan: career.tacticalPhasePlan,
+      attackingWidth: career.attackingWidth, defensiveLine: career.defensiveLine,
+      defensiveCompactness: career.defensiveCompactness, pressingIntensity: career.pressingIntensity,
+      tacticalFamiliarity: career.tacticalFamiliarity
+    });
+    const point = points[slotIndices.get(lineup[index]?.id) ?? index];
+    if (point) return { x: 16 + (point.y - 2) / 60 * 408, y: 664 - (point.x - 8) / 68 * 648 };
+    return { x: 220, y: 340 };
   }
   function pointFor(p: Player, index: number, current: PitchPhase): Point {
     return career.playerPositions?.[current + "|" + p.id] ?? defaultPoint(index, current);
@@ -35,7 +37,7 @@ export default function PhaseTacticsBoard({ career, setCareer, phase, combined, 
   function planFor(p: Player, index: number, current: PitchPhase) {
     const point = pointFor(p, index, current);
     return career.phasePlayerPlans?.[current + "|" + p.id] ?? {
-      role: defaultPhaseRole(slots[index] ?? p.position, point.x, point.y),
+      role: defaultPhaseRole(slotFor(index) ?? p.position, point.x, point.y),
       instruction: "Balanced" as PhaseInstruction, familiarity: p.roleFamiliarity ?? 55
     };
   }
@@ -50,7 +52,6 @@ export default function PhaseTacticsBoard({ career, setCareer, phase, combined, 
     const key = current + "|" + id;
     const centreBackVariants = ["CB", "SCB", "CCB", "BCB"];
     if (!point && role !== old.role && !(centreBackVariants.includes(role) && centreBackVariants.includes(old.role))) point = rolePitchPoint(role, pointFor(lineup[index], index, current));
-    point ??= pointFor(lineup[index], index, current);
     setCareer({ ...career, activeTacticalSystemId: null,
       phasePlayerPlans: { ...career.phasePlayerPlans, [key]: { ...old, ...patch, role,
         familiarity: role === old.role ? old.familiarity : Math.max(15, old.familiarity - 8) } },
@@ -90,8 +91,8 @@ export default function PhaseTacticsBoard({ career, setCareer, phase, combined, 
       const index = lineup.findIndex(p => p.id === d.id);
       const point = pointerPoint(event) ?? d.point;
       const old = planFor(lineup[index], index, d.phase);
-      const zone = pitchRoleAt(point.x, point.y, slots[index] === "GK");
-      const oldZone = pitchRoleAt(pointFor(lineup[index], index, d.phase).x, pointFor(lineup[index], index, d.phase).y, slots[index] === "GK");
+      const zone = pitchRoleAt(point.x, point.y, slotFor(index) === "GK");
+      const oldZone = pitchRoleAt(pointFor(lineup[index], index, d.phase).x, pointFor(lineup[index], index, d.phase).y, slotFor(index) === "GK");
       savePlan(d.phase, d.id, { role: zone === oldZone ? old.role : zone }, point);
     }
     setSelection({ phase: d.phase, id: d.id });
@@ -149,7 +150,7 @@ export default function PhaseTacticsBoard({ career, setCareer, phase, combined, 
           {lineup.map((p, index) => {
             const point = preview?.phase === current && preview.id === p.id ? preview.point : pointFor(p, index, current);
             const plan = planFor(p, index, current);
-            const role = preview?.phase === current && preview.id === p.id ? pitchRoleAt(point.x, point.y, slots[index] === "GK") : plan.role;
+            const role = preview?.phase === current && preview.id === p.id ? pitchRoleAt(point.x, point.y, slotFor(index) === "GK") : plan.role;
             const active = selection?.phase === current && selection.id === p.id;
             return <g key={p.id} transform={`translate(${point.x} ${point.y})`} className={"phase-token" + (active ? " phase-token-active" : "")}
               role="button" tabIndex={0} aria-label={p.name + " " + role + ", edit role"}

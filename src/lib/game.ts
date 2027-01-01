@@ -82,7 +82,7 @@ import { measureMatchShape, type ShapeEvidence } from "./match-shape-evidence";
 import { earnsLiveCleanSheet } from "./clean-sheet";
 import { normalizeOppositionInstructions, getManMarkingPoint, getOppositionInstructionPressure, type OppositionInstructionsByClub } from "./opposition-instructions";
 import { summarizeOppositionEvidence, type OppositionEvidence } from "./opposition-evidence";
-import { selectPressJournalist, updateMediaRelationship, rememberMediaCommitments, reviewMediaCommitment, getMediaPerson, journalistById, mediaHash, JOURNALIST_COUNT, type MediaRelationship } from "./media-personalities";
+import { pressQuestionJournalist, updateMediaRelationship, rememberMediaCommitments, reviewMediaCommitment, getMediaPerson, journalistById, mediaHash, JOURNALIST_COUNT, type MediaRelationship } from "./media-personalities";
 import { delegatedMediaEvent, mediaCoverage, mediaSentiment, mediaForClub, updateClubMedia, selectAvailableJournalist, type MediaCareer, type MediaEvent } from "./media-career";
 import { isFutureCommitmentDeadline, overdueCommitments, recordConnection, resolveCommitment, type CareerCommitment, type CareerConnection } from "./career-accountability";
 import { assessChairmanFit, chairmanPriorities } from "./manager-recruitment";
@@ -465,6 +465,7 @@ export type TacticalSystem = {
   conditionalTactics?: ConditionalTacticRule[];
   tacticalFamiliarity: number;
   lineup: string[];
+  lineupSlotAssignments?: Record<string, number>;
   playerPositions: Record<string, { x: number; y: number }>;
   tacticalPositionAssignments: Record<string, DetailedPosition>;
   playerRoles: Record<string, string>;
@@ -2258,8 +2259,21 @@ export function getMatchFormationPoints(formation: string, attacksRight: boolean
         }
       }
       const lineResponsiveness = laneIndex === 0 ? 1 : laneIndex === lanes.length - 1 ? 0.3 : 0.65;
-      const axisX = 50 + (x - 50) * lineScale + (lineAdvance + ballLineShift) * lineResponsiveness;
-      const y = 32 + (8 + (index + 1) * (48 / (count + 1)) - 32) * widthScale + ballShift;
+      const phaseDepth = phase === "In possession"
+        ? phasePlan.onBall === "Direct play" ? 4 : phasePlan.onBall === "Patient build-up" ? -3
+          : phasePlan.onBall === "Play through the press" ? -2 : phasePlan.onBall === "Quick combinations" ? 2
+            : phasePlan.onBall === "Switch play early" ? 1 : 0
+        : phase === "In transition"
+          ? phasePlan.transition === "Counter-attack" || phasePlan.transition === "Release quickly" ? 5
+            : phasePlan.transition === "Regroup" || phasePlan.transition === "Hold shape" ? -4
+              : phasePlan.transition === "Secure possession" ? -2 : 0
+          : 0;
+      const phaseSpread = phase === "In possession"
+        ? phasePlan.onBall === "Overload the flanks" ? 1.18 : phasePlan.onBall === "Play through the press" ? .9 : 1
+        : defensivePhase && phasePlan.offBall === "Protect the centre" ? .86
+          : defensivePhase && phasePlan.offBall === "Force play wide" ? 1.12 : 1;
+      const axisX = 50 + (x - 50) * lineScale + (lineAdvance + ballLineShift + phaseDepth) * lineResponsiveness;
+      const y = 32 + (8 + (index + 1) * (48 / (count + 1)) - 32) * widthScale * phaseSpread + ballShift;
       points.push({ x: attacksRight ? axisX : 100 - axisX, y: Math.max(2, Math.min(62, y)), role, slotRole });
     }
   });
@@ -2272,7 +2286,7 @@ export function getMatchFormationPoints(formation: string, attacksRight: boolean
  * shape order. Mapping by array index put full-backs into midfield slots and
  * broke level defensive lines in the match view.
  */
-type MatchSlotPlayer = { id: string; position: string; tacticalPosition?: DetailedPosition } & Partial<Pick<Player, "overall" | "attributes" | "attributeGrowth" | "preferredFoot">>;
+type MatchSlotPlayer = { id: string; position: string; tacticalPosition?: DetailedPosition; matchSlot?: number } & Partial<Pick<Player, "overall" | "attributes" | "attributeGrowth" | "preferredFoot">>;
 
 export function assignMatchFormationSlots(formation: string, players: MatchSlotPlayer[], attacksRight = true) {
   const lanes = formation.split("-").map(Number).filter((count) => Number.isFinite(count) && count > 0);
@@ -2314,6 +2328,15 @@ export function assignMatchFormationSlots(formation: string, players: MatchSlotP
   const assigned = new Map<string, number>();
   const usedPlayers = new Set<string>();
   const unassignedSlots = new Set(slots.map((slot) => slot.index));
+  // A manager can explicitly nominate a shirt's place in the shape. Reserve
+  // those slots first; older saves continue to use positional assignment.
+  for (const player of players) {
+    const index = player.matchSlot;
+    if (index === undefined || !Number.isInteger(index) || !unassignedSlots.has(index) || usedPlayers.has(player.id)) continue;
+    assigned.set(player.id, index);
+    usedPlayers.add(player.id);
+    unassignedSlots.delete(index);
+  }
   const roleOrder = ["GK", "DEF", "MID", "FWD"];
   for (const role of roleOrder) {
     const roleSlots = slots.filter((slot) => slot.role === role).sort((first, second) => first.specificity - second.specificity);
@@ -2353,6 +2376,13 @@ export function assignMatchFormationSlots(formation: string, players: MatchSlotP
     assigned.set(remainingPlayers[index].id, remainingSlots[index].index);
   }
   return assigned;
+}
+
+export function getManagedFormationSlots(career: Career, players: MatchSlotPlayer[], attacksRight = true) {
+  return assignMatchFormationSlots(career.formation, players.map(player => ({
+    ...player, tacticalPosition: career.tacticalPositionAssignments?.[player.id],
+    matchSlot: career.lineupSlotAssignments?.[player.id]
+  })), attacksRight);
 }
 
 export type LivePassCandidate = {
@@ -3064,6 +3094,8 @@ export type Career = {
   competitionRules?: CompetitionRules;
   pendingCompetitionRules?: CompetitionRules;
   matchBench?: string[];
+  /** Explicit shirt-to-shape slots, when selected on the matchday sheet. */
+  lineupSlotAssignments?: Record<string, number>;
   squadNumbers?: Record<string, number>;
   confirmedSquadNumbersSeason?: number;
   schemaVersion?: number;
@@ -7609,6 +7641,7 @@ export function normalizeCareer(career: Career): Career {
       conditionalTactics: normalizeConditionalTactics(system.conditionalTactics),
       tacticalFamiliarity: bounded(system.tacticalFamiliarity, 55),
       lineup,
+      lineupSlotAssignments: Object.fromEntries(Object.entries(system.lineupSlotAssignments ?? {}).filter(([id, slot]) => lineup.includes(id) && Number.isInteger(slot) && slot >= 0 && slot < 11)),
       playerPositions,
       tacticalPositionAssignments,
       playerRoles,
@@ -7974,10 +8007,40 @@ function addDailyManagerMessages(career: Career, fromDate: string, toDate: strin
           (familiarity ? ". Team system understanding: " + familiarity.team + "%." : ". No prior system assessment recorded.") +
           (learners.length ? " Extra role rehearsal may help " + learners.map(p => p.name + " (" + p.score + "%)").join(", ") + "." : ""),
         type: "club", source: "First-team coaching staff", inboxCategory: "Training", inboxRoute: "training", inboxPriority: "Update", relatedClubIds: [club.id] };
-      career.managerDailyBriefings = [...(career.managerDailyBriefings ?? []), report].slice(-180);
+      career.managerDailyBriefings = [...(career.managerDailyBriefings ?? []), report].slice(-1200);
+      const planMessage: NewsItem = {
+        id: "training-office-" + career.id + "-" + date + ":plan", date: dateLabel(date),
+        headline: "Today's training plan · " + plan.focus,
+        body: "Morning: " + plan.focus + ". Afternoon: " + plan.afternoon + ". Workload: " + plan.load +
+          ". Tomorrow: " + getTrainingSessionForDate(career, upcoming).focus +
+          ". Review the training calendar to adjust the programme or delegate the session to your coaches.",
+        type: "club", source: "First-team coaching staff", inboxCategory: "Training", inboxRoute: "training",
+        inboxPriority: "Update", relatedClubIds: [club.id]
+      };
+      career.managerDailyBriefings = [...(career.managerDailyBriefings ?? []), planMessage].slice(-1200);
+      const individual = seniorSquad.filter(p => !(p.injuryWeeksRemaining ?? 0))
+        .sort((a, b) => a.id.localeCompare(b.id));
+      const assessments = (career.analyticsTrainingHistory ?? []).filter(row => row.clubId === club.id && row.date === previous);
+      // Rotate the players covered each day, keeping the inbox manageable.
+      for (let offset = 0; offset < Math.min(2, individual.length); offset++) {
+        const player = individual[((dayNumber * 2 + offset) % individual.length + individual.length) % individual.length];
+        const evidence = assessments.filter(row => row.playerId === player.id).at(-1);
+        const change = evidence ? evidence.endOverall - evidence.startOverall : null;
+        const message: NewsItem = {
+          id: "training-office-" + career.id + "-" + date + ":player:" + player.id, date: dateLabel(date),
+          headline: "Individual training · " + player.name,
+          body: "Current focus: " + (player.trainingFocus ?? "Balanced") + ". " +
+            (evidence ? "Last session: " + evidence.focus + ", overall " + evidence.startOverall + " → " + evidence.endOverall +
+              " (" + (change! >= 0 ? "+" : "") + change + ")." : "No development assessment was recorded yesterday.") +
+            " Condition: " + Math.round(player.condition ?? 100) + "%. Review the individual programme with the coaching staff.",
+          type: "club", source: "Player development coaches", inboxCategory: "Training", inboxRoute: "training",
+          inboxPriority: "Update", relatedPlayerIds: [player.id], relatedClubIds: [club.id]
+        };
+        career.managerDailyBriefings = [...(career.managerDailyBriefings ?? []), message].slice(-1200);
+      }
     }
     const briefing: NewsItem = { id, date: dateLabel(date), headline, body, type: category === "Press conference" ? "press" : "club", source: category === "Press conference" ? "Club press office" : "The Club · Internal", inboxCategory: category, inboxRoute: route, inboxPriority: "Update", relatedPlayerIds, relatedClubIds: opponent ? [opponent.id] : [club.id] };
-    career.managerDailyBriefings = [...(career.managerDailyBriefings ?? []), briefing].slice(-180);
+    career.managerDailyBriefings = [...(career.managerDailyBriefings ?? []), briefing].slice(-1200);
     career.news.unshift(briefing);
   }
 }
@@ -12288,7 +12351,7 @@ export function commissionOppositionScouting(career: Career, fixtureId?: string)
   return next;
 }
 
-function buildOppositionScoutingSnapshot(career: Career, fixture: Fixture, opponentClubId: string) {
+export function buildOppositionScoutingSnapshot(career: Career, fixture: Fixture, opponentClubId: string) {
   const opponent = getClub(career, opponentClubId);
   const allFixtures = [...career.fixtures, ...(career.domesticCupFixtures ?? []), ...(career.continentalFixtures ?? [])];
   const recentOpponentFixtures = allFixtures
@@ -12703,7 +12766,7 @@ export function getNewsroomArchive(career: Pick<Career, "news" | "managerDailyBr
 }
 
 export function activePressJournalist(career: Career, fixtureId: string) {
-  const person = selectPressJournalist(career.clubId, fixtureId, getClub(career).country);
+  const person = pressQuestionJournalist(career.clubId, fixtureId, getClub(career).country, career.pressConferenceSessions?.[fixtureId]?.questionIndex ?? 0);
   return selectAvailableJournalist(person, mediaForClub(career.mediaCareer, career.clubId).bannedIds, fixtureId,
     index => {
       const candidate = getMediaPerson("Journalist", index);
@@ -13188,7 +13251,7 @@ export function answerPressConferenceQuestion(career: Career, fixtureId: string,
     detail: `${question.topic}: ${selected.label}`, sentiment: tone === "angry" ? -1.5 : tone === "humorous" ? -.25 : selected.effect === "support" ? .5 : 0,
     board: 0, supporters: 0, squad: 0, scrutiny: 0 });
   if (tone) {
-    const journalist = activePressJournalist(next, fixtureId);
+    const journalist = activePressJournalist(career, fixtureId);
     const relation = next.mediaRelationships?.[next.clubId + ":" + journalist.id];
     const effect = evaluateMediaReply(tone, { poorForm: (next.winlessRun ?? 0) >= 3,
       sensitive: question.id === "transfers" || question.id === "job",
@@ -13233,7 +13296,7 @@ export function answerPressConferenceQuestion(career: Career, fixtureId: string,
       : session.answers.some((answer) => answer.answerId === "back-players" || answer.answerId === "back-player") ? "Back the players" : "Keep expectations measured";
     const opponent = getClub(next, fixture.homeClubId === next.clubId ? fixture.awayClubId : fixture.homeClubId);
     const summary = session.answers.map((answer, index) => `${index + 1}. ${answer.label}`).join(" · ");
-    const journalist = activePressJournalist(next, fixtureId);
+    const journalist = activePressJournalist(career, fixtureId);
     next.mediaCareer = updateClubMedia(next.mediaCareer, next.clubId, { id: `interview:${fixtureId}`, date: getCalendarDate(next), kind: "Interview",
       detail: `${journalist.name} interviewed the manager.`, sentiment: 0,
       board: 0, supporters: 0, squad: 0, scrutiny: 0 });
@@ -13270,6 +13333,19 @@ export function getManagerInbox(career: Career): ManagerInboxMessage[] {
     const onboarding = career.clubOnboarding?.clubId === career.clubId ? career.clubOnboarding : newClubOnboarding(career);
     if (onboarding.boardStatus !== "agreed") add({ id: `club-target:${career.clubId}:${onboarding.season}`, date: dateLabel(today), category: "Boardroom", subject: "Agree the club’s league objective", body: `The board proposes a top-${onboarding.originalTarget} finish. Review the objective and agree a realistic target, or propose a revision.`, priority: "Action needed", route: "overview" });
     if (!onboarding.discipline) add({ id: `club-discipline:${career.clubId}:${onboarding.season}`, date: dateLabel(today), category: "Boardroom", subject: "Set the club’s disciplinary policy", body: "Choose how the club responds to dismissals. The policy applies to future incidents and can affect player relationships.", priority: "Action needed", route: "overview" });
+    const nextFixture = getNextFixture(career);
+    const lastFixture = career.lastReport ? getCareerFixture(career, career.lastReport.fixtureId) : null;
+    const tunnelInvites = [
+      ...(nextFixture && nextFixture.date === today ? [{ kind: "Pre-match" as const, eventId: "tunnel-" + nextFixture.id, subject: "Pre-match tunnel interview" }] : []),
+      ...(lastFixture && [lastFixture.homeClubId, lastFixture.awayClubId].includes(career.clubId) ? [{ kind: "Post-match" as const, eventId: "tunnel-" + lastFixture.id, subject: "Post-match tunnel interview" }] : []),
+    ];
+    for (const invite of tunnelInvites) {
+      const interviewId = career.clubId + ":" + invite.kind + ":" + invite.eventId;
+      if (career.contextualInterviews?.some(i => i.id === interviewId && i.completed)) continue;
+      add({ id: "tunnel-invite:" + invite.kind + ":" + invite.eventId, date: dateLabel(today), category: "Press conference",
+        subject: invite.subject, body: "A touchline reporter is available for a short interview in the stadium tunnel.",
+        priority: "Update", route: "newsroom" });
+    }
   }
   const newsRoutes: Record<NewsItem["type"], ManagerInboxRoute> = {
     match: "fixtures", club: "overview", transfer: "transfers", stadium: "stadium", press: "newsroom", award: "newsroom",
@@ -13288,7 +13364,7 @@ export function getManagerInbox(career: Career): ManagerInboxMessage[] {
     // working inbox only carries the latest week of routine updates. Decisions,
     // urgent notices and higher-priority daily items are never aged out here.
     if ((news.id.startsWith(dailyOfficePrefix) || news.id.startsWith("training-office-" + career.id + "-")) && !news.urgent && (news.inboxPriority ?? "Update") === "Update") {
-      const briefingDate = news.id.startsWith(dailyOfficePrefix) ? news.id.slice(dailyOfficePrefix.length) : news.id.slice(("training-office-" + career.id + "-").length);
+      const briefingDate = (news.id.startsWith(dailyOfficePrefix) ? news.id.slice(dailyOfficePrefix.length) : news.id.slice(("training-office-" + career.id + "-").length)).split(":")[0];
       if (!showRoutineBriefing(briefingDate, career.inboxCadence ?? "Daily", news.inboxPriority ?? "Update", news.urgent)) continue;
       const briefingTime = new Date(`${briefingDate}T12:00:00.000Z`).getTime();
       const ageInDays = (todayTime - briefingTime) / 86_400_000;
@@ -13438,7 +13514,8 @@ export function getManagerInbox(career: Career): ManagerInboxMessage[] {
   const delegatedCategories = new Set(getEffectiveInboxDelegations(career));
   return messages
     .filter((message) => !(delegatedCategories.has(message.category) && message.priority === "Update" && !message.choices))
-    .sort((first, second) => priority[first.priority] - priority[second.priority] || Number(first.read) - Number(second.read) || second.id.localeCompare(first.id));
+    .sort((first, second) => priority[first.priority] - priority[second.priority] || Number(first.read) - Number(second.read)
+      || (Date.parse(second.date) || 0) - (Date.parse(first.date) || 0) || second.id.localeCompare(first.id));
 }
 
 export function getUnreadManagerInboxCount(career: Career) {
@@ -14266,6 +14343,31 @@ function fixtureXI(career: Career, clubId: string, playersByClub?: Map<string, P
     .filter((player): player is Player => Boolean(player));
 }
 
+export function getNextMatchAvailability(career: Career) {
+  const competition = nextFixtureCompetition(career, career.clubId);
+  const registration = (competition === "league" || competition === undefined) && !career.ownershipCareer ? registrationContext(career) : null;
+  const continental = competition === "continental-cup" && !career.ownershipCareer && requiresEuropeanRegistration(career, nextFixtureForClub(career, career.clubId)) ? continentalRegistration(career, career.clubId).eligibleIds : null;
+  return getUserPlayers(career).map(player => {
+    const reason = player.retired ? "Retired" : (player.injuryWeeksRemaining ?? 0) > 0 ? "Injured"
+      : isPlayerSuspendedForCompetition(player, competition) ? "Suspended"
+      : isPlayerOnCompassionateLeave(player, getCalendarDate(career)) ? "On leave"
+      : (registration && !isRegisteredForLeague(player, registration)) || (continental && !continental.has(player.id)) ? "Not registered" : null;
+    return { player, reason };
+  });
+}
+
+export function getNextMatchBench(career: Career) {
+  const sheet = getEnglishMatchTeamSheet(career);
+  const limit = sheet?.benchLimit ?? 7;
+  const eligible = getNextMatchAvailability(career).filter(p => !p.reason && !career.lineup.includes(p.player.id));
+  const automatic = sheet?.automatic.map(p => p.id) ?? [...eligible]
+    .sort((a,b) => Number(b.player.position === "GK") - Number(a.player.position === "GK") || b.player.overall - a.player.overall)
+    .slice(0, limit).map(p => p.player.id);
+  const allowed = new Set(eligible.map(p => p.player.id));
+  const ids = [...new Set(career.matchBench ?? automatic)].filter(id => allowed.has(id)).slice(0,limit);
+  return { ids, limit };
+}
+
 export function getMatchdaySubstitutionOptions(career: Career) {
   const competition = nextFixtureCompetition(career, career.clubId);
   const registration = (competition === "league" || competition === undefined) && !career.ownershipCareer ? registrationContext(career) : null;
@@ -14736,7 +14838,9 @@ function matchFormationSlotIndices(career: Career, clubId: string, players: Play
     ...player,
     tacticalPosition: clubId === career.clubId ? career.tacticalPositionAssignments?.[player.id] : undefined,
   }));
-  const slotByPlayerId = assignMatchFormationSlots(formation, slotPlayers, attacksRight);
+  const slotByPlayerId = clubId === career.clubId && formation === career.formation
+    ? getManagedFormationSlots(career, slotPlayers, attacksRight)
+    : assignMatchFormationSlots(formation, slotPlayers, attacksRight);
   const substitutions = clubId === career.clubId
     ? plan.substitutions
     : (career.activeMatch?.aiSubstitutions ?? []).filter((item) => item.clubId === clubId);
@@ -14814,7 +14918,7 @@ function chooseAIManagedMatchSubstitution(career: Career, clubId: string, minute
   const tiredness = (player: Player) => Math.max(0, (100 - (player.condition ?? 100)) / 28)
     + Math.max(0, 58 - (player.attributes?.stamina ?? 55)) / 35 + minute / 180;
   const rating = (player: Player) => live.playerRatings?.[player.id] ?? 6.2;
-  const urgency = goalDifference < 0 ? minute === 45 ? 0.8 : 0.42 : goalDifference > 0 ? -0.15 : 0;
+  const urgency = goalDifference < 0 ? minute === 45 ? -0.45 : -0.42 : goalDifference > 0 ? -0.15 : 0;
   const need = (player: Player) => tiredness(player) + Math.max(0, 6.35 - rating(player)) * 0.75
     + (goalDifference < 0 && player.position === "FWD" ? 0.22 : 0);
   const outgoing = [...onField].filter((player) => player.position !== "GK" && !outgoingIds.has(player.id) && !dismissed.has(player.id))
@@ -21746,13 +21850,23 @@ export function setPlayerInLineupSlot(career: Career, slotIndex: number, playerI
   const currentIndex = next.lineup.indexOf(playerId);
   if (currentIndex === slotIndex) return career;
   const displaced = next.lineup[slotIndex];
+  if (!displaced && currentIndex >= 0) return career;
   next.lineup[slotIndex] = playerId;
-  if (currentIndex >= 0) next.lineup[currentIndex] = displaced;
+  if (currentIndex >= 0 && displaced) next.lineup[currentIndex] = displaced;
+  if (career.lineupSlotAssignments) {
+    const assignments = { ...career.lineupSlotAssignments };
+    const target = (displaced ? assignments[displaced] : undefined) ?? slotIndex;
+    const previous = assignments[playerId];
+    if (displaced) delete assignments[displaced];
+    assignments[playerId] = target;
+    if (displaced && currentIndex >= 0 && previous !== undefined) assignments[displaced] = previous;
+    next.lineupSlotAssignments = assignments;
+  }
   // Preserve the tactical zones of the slots when players change places.
   const positions = { ...next.playerPositions };
   for (const phase of ["In possession", "In transition", "Out of possession"]) {
     const incomingKey = phase + "|" + playerId;
-    const displacedKey = phase + "|" + displaced;
+    const displacedKey = phase + "|" + (displaced ?? "");
     const incomingPoint = positions[incomingKey];
     const displacedPoint = positions[displacedKey];
     delete positions[incomingKey];
@@ -21763,7 +21877,7 @@ export function setPlayerInLineupSlot(career: Career, slotIndex: number, playerI
   next.playerPositions = positions;
   const plans = { ...next.phasePlayerPlans };
   for (const phase of ["In possession", "In transition", "Out of possession"]) {
-    const a = phase + "|" + playerId, b = phase + "|" + displaced;
+    const a = phase + "|" + playerId, b = phase + "|" + (displaced ?? "");
     const incomingPlan = plans[a], displacedPlan = plans[b];
     delete plans[a]; delete plans[b];
     if (displacedPlan) plans[a] = { ...displacedPlan, familiarity: incoming.roleFamiliarity ?? 55 };
@@ -21772,14 +21886,34 @@ export function setPlayerInLineupSlot(career: Career, slotIndex: number, playerI
   next.phasePlayerPlans = plans;
   const zones = { ...next.tacticalPositionAssignments };
   const incomingZone = zones[playerId];
-  const displacedZone = zones[displaced];
+  const displacedZone = displaced ? zones[displaced] : undefined;
   delete zones[playerId];
-  delete zones[displaced];
+  if (displaced) delete zones[displaced];
   if (displacedZone) zones[playerId] = displacedZone;
   if (currentIndex >= 0 && incomingZone) zones[displaced] = incomingZone;
   next.tacticalPositionAssignments = zones;
   next.activeTacticalSystemId = null;
   return next;
+}
+
+/** Select by visible pitch slot even when an older save stores the XI in
+ * selection order. Keep the explicit slots for the pitch and match engine. */
+export function setMatchSheetPlayer(career: Career, slot: number, playerId: string): Career {
+  if (!Number.isInteger(slot) || slot < 0 || slot >= 11) return career;
+  const byId = new Map(career.players.filter(p => p.clubId === career.clubId).map(p => [p.id, p]));
+  const players = career.lineup.flatMap(id => byId.has(id) ? [byId.get(id)!] : []);
+  const slots = getManagedFormationSlots(career, players);
+  const ordered = [...players].sort((a,b) => (slots.get(a.id) ?? 99) - (slots.get(b.id) ?? 99)).map(p => p.id);
+  const normalized = { ...career, lineup: ordered, lineupSlotAssignments: Object.fromEntries(slots) };
+  const occupant = ordered.findIndex(id => slots.get(id) === slot);
+  if (occupant < 0 && ordered.includes(playerId)) {
+    if (slot === 0 || slots.get(playerId) === 0) return career;
+    return { ...career, lineupSlotAssignments: { ...Object.fromEntries(slots), [playerId]: slot }, activeTacticalSystemId: null };
+  }
+  const index = occupant < 0 ? ordered.length : occupant;
+  const next = setPlayerInLineupSlot(normalized, index, playerId);
+  if (next === normalized) return career;
+  return { ...next, lineupSlotAssignments: { ...next.lineupSlotAssignments, [playerId]: slot } };
 }
 
 /** Swap pitch occupants while retaining each slot's coordinates in every phase. */
@@ -21789,12 +21923,14 @@ export function swapTacticalPitchPlayers(
   origin: { x: number; y: number }, target: { x: number; y: number },
   originZone: DetailedPosition, targetZone: DetailedPosition,
 ) {
-  const from = career.lineup.indexOf(playerId);
-  const to = career.lineup.indexOf(targetId);
-  const slots = getFormationSlots(career.formation);
-  if (from < 0 || to < 0 || from === to || slots[from] === "GK" || slots[to] === "GK") return career;
+  if (playerId === targetId || !career.lineup.includes(playerId) || !career.lineup.includes(targetId)) return career;
   if (![origin.x, origin.y, target.x, target.y].every(Number.isFinite)) return career;
-  const swapped = setPlayerInLineupSlot(career, to, playerId);
+  const byId = new Map(career.players.filter(p => p.clubId === career.clubId).map(p => [p.id,p]));
+  const players = career.lineup.flatMap(id => byId.has(id) ? [byId.get(id)!] : []);
+  const assignments = getManagedFormationSlots(career, players);
+  const targetSlot = assignments.get(targetId);
+  if (targetSlot === undefined || targetSlot === 0 || assignments.get(playerId) === 0) return career;
+  const swapped = setMatchSheetPlayer(career, targetSlot, playerId);
   if (swapped === career) return career;
   return {
     ...swapped,
@@ -24817,6 +24953,7 @@ export function saveTacticalSystem(career: Career, requestedName: string, replac
     conditionalTactics: normalizeConditionalTactics(career.conditionalTactics),
     tacticalFamiliarity: Math.max(0, Math.min(100, Math.round(career.tacticalFamiliarity ?? 55))),
     lineup,
+    lineupSlotAssignments: Object.fromEntries(Object.entries(career.lineupSlotAssignments ?? {}).filter(([id]) => lineup.includes(id))),
     playerPositions: Object.fromEntries(Object.entries(career.playerPositions ?? {}).filter(([key, point]) => {
       const [phase, playerId] = key.split("|");
       return ["In possession", "In transition", "Out of possession"].includes(phase) && managedPlayers.has(playerId) && Number.isFinite(point?.x) && Number.isFinite(point?.y);
@@ -24863,6 +25000,12 @@ export function loadTacticalSystem(career: Career, systemId: string) {
   next.conditionalTactics = normalizeConditionalTactics(system.conditionalTactics);
   next.tacticalFamiliarity = system.tacticalFamiliarity;
   next.lineup = lineup;
+  next.lineupSlotAssignments = system.lineupSlotAssignments
+    ? Object.fromEntries(lineup.flatMap((id, index) => {
+      const original = system.lineup[index];
+      const slot = system.lineupSlotAssignments?.[original];
+      return slot !== undefined && Number.isInteger(slot) && slot >= 0 && slot < 11 ? [[id, slot]] : [];
+    })) : undefined;
   next.playerPositions = Object.fromEntries(Object.entries(system.playerPositions).filter(([key]) => lineup.includes(key.split("|")[1])));
   next.tacticalPositionAssignments = Object.fromEntries(Object.entries(system.tacticalPositionAssignments ?? {}).filter(([playerId]) => lineup.includes(playerId)));
   const managedSeniorIds = new Set(next.players.filter((player) => player.clubId === next.clubId && player.age >= 16).map((player) => player.id));
@@ -26049,7 +26192,7 @@ export function prepareSystemChange(previous: Career, next: Career): Career {
     }));
     // Coordinates belong to the old shape. Retain compatible role choices and
     // their familiarity while rebuilding the spatial layout for the new one.
-    adjusted = { ...next, lineup, playerPositions: {}, tacticalPositionAssignments: assignments,
+    adjusted = { ...next, lineup, lineupSlotAssignments: undefined, playerPositions: {}, tacticalPositionAssignments: assignments,
       phasePlayerPlans: phasePlans, activeTacticalSystemId: null };
   }
   return { ...adjusted, systemFamiliarity: history, tacticalFamiliarity: history[key] ?? 30 };

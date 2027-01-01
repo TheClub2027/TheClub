@@ -2,6 +2,21 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { Career, TacticalPhasePlan } from "./game";
 import { adjustTacticalPhase, adjustTacticalSetting } from "./tactical-adjustment";
+import { getMatchFormationPoints } from "./game";
+
+test("low block, high press, width and transition instructions move the same match shape", () => {
+  const plan: TacticalPhasePlan = { onBall: "Patient build-up", transition: "Regroup", offBall: "Low block" };
+  const deep = getMatchFormationPoints("5-3-2", true, { phase: "Out of possession", tacticalPhasePlan: plan });
+  const high = getMatchFormationPoints("5-3-2", true, { phase: "Out of possession", tacticalPhasePlan: { ...plan, offBall: "High press" } });
+  assert.ok(deep[1].x < high[1].x);
+  assert.equal(deep.length, 11);
+  const narrow = getMatchFormationPoints("4-3-3", true, { phase: "In possession", tacticalPhasePlan: plan });
+  const wide = getMatchFormationPoints("4-3-3", true, { phase: "In possession", tacticalPhasePlan: { ...plan, onBall: "Overload the flanks" } });
+  assert.ok(Math.abs(wide[1].y - 32) > Math.abs(narrow[1].y - 32));
+  const regroup = getMatchFormationPoints("4-3-3", true, { phase: "In transition", tacticalPhasePlan: plan });
+  const release = getMatchFormationPoints("4-3-3", true, { phase: "In transition", tacticalPhasePlan: { ...plan, transition: "Release quickly" } });
+  assert.ok(release[3].x > regroup[3].x);
+});
 
 test("slider familiarity cost depends on distance, not event count", () => {
   const start = { pressingIntensity: 50, tacticalFamiliarity: 80 } as Career;

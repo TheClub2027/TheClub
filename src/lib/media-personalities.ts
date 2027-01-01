@@ -159,6 +159,16 @@ export function selectPressJournalist(clubId: string, fixtureId: string, country
   return getMediaPerson("Journalist", (localDesk + rotation) % JOURNALIST_COUNT)!;
 }
 
+/** A different correspondent takes each question from the same national desk. */
+export function pressQuestionJournalist(clubId: string, fixtureId: string, country: string | undefined, questionIndex: number) {
+  const first = selectPressJournalist(clubId, fixtureId, country);
+  const index = Number(first.id.split("-")[1]);
+  const deskStart = first.country ? Math.floor(index / JOURNALISTS_PER_COUNTRY) * JOURNALISTS_PER_COUNTRY : 0;
+  const offset = first.country ? (index - deskStart + Math.max(0, questionIndex)) % JOURNALISTS_PER_COUNTRY
+    : (index + Math.max(0, questionIndex)) % JOURNALIST_COUNT;
+  return getMediaPerson("Journalist", deskStart + offset) ?? first;
+}
+
 export function journalistById(id?: string) {
   const match = /^journalist-(\d+)$/.exec(id ?? "");
   return match ? getMediaPerson("Journalist", Number(match[1])) : null;

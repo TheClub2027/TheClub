@@ -391,10 +391,10 @@ export function CompetitionCentre({ career, mode, initialRegion = "World", onLea
       <h3>{country ? `${country} top-tier leagues` : query.trim() ? "Matching top-tier leagues" : `Top 10 ${region === "World" ? "world" : region} leagues`}</h3>
       <p><small>Ranked by average club reputation.</small></p>
       {current && career.round <= 1 && <p><small>Pre-season tables are shown alphabetically until results are recorded.</small></p>}
-      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:8}}>{topLeagues.map((l,i) => {
+      <div className="regional-league-grid">{topLeagues.map((l,i) => {
         const rows = tableFor(l.id);
         const highlights = leagueHighlights.get(l.id);
-        return <article className="panel" key={l.id} style={{padding:8}}><button className="text-button" onClick={() => openLeagueDetail(l.id)}>{i+1}. {competitionDisplayName(l.name)}</button><div><small>{l.country}</small></div>
+        return <article className="panel regional-league-card" key={l.id}><header><span className="regional-rank">{String(i+1).padStart(2,"0")}</span><div><button className="text-button" onClick={() => openLeagueDetail(l.id)}>{competitionDisplayName(l.name)}</button><small>{l.country}</small></div></header>
           {!rows?.length && <small>{current && career.round <= 1 ? "Season has not started" : "Standings pending"}</small>}{current && snapshots[l.id] && <div><small>Round {snapshots[l.id].round} · background simulation</small></div>}
           {!!rows?.length && <div className="data-table-wrap" style={{maxHeight: 220, overflow: "auto"}}>
             <table className="data-table"><thead><tr><th>Pos</th><th>Club</th><th>P</th><th>GD</th><th>Pts</th></tr></thead><tbody>
