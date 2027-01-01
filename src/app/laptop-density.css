@@ -1,0 +1,138 @@
+/* Laptop workspaces retain readable type while using the available height for content. */
+@media (min-width: 901px) and (max-width: 1600px),
+       (min-width: 901px) and (max-height: 850px) {
+  html body .app-shell.club-shell > .main-shell {
+    grid-template-columns: 174px minmax(0, 1fr) !important;
+  }
+  html body .app-shell.club-shell .main-shell > .club-navigation {
+    padding: 8px 7px !important;
+  }
+  .club-shell .club-rail-brand { margin-bottom: 7px !important; padding: 2px 2px 8px !important; }
+  .club-shell .club-rail-brand .club-wordmark strong { font-size: 16px !important; }
+  .club-shell .club-rail-search { padding: 5px 6px !important; font-size: 11px !important; }
+  .club-shell .club-rail-sections { margin-top: 7px !important; }
+  .club-shell .club-rail-section { padding: 2px 0 !important; }
+  .club-shell .club-rail-heading { padding: 5px 5px !important; font-size: 9px !important; }
+  .club-shell .club-rail-links, .club-shell .club-rail-search-results { gap: 1px !important; }
+  .club-shell .club-rail-links button, .club-shell .club-rail-search-results button {
+    min-height: 24px !important; padding: 3px 6px !important; gap: 6px !important; font-size: 11px !important;
+  }
+  .club-shell .club-rail-links button svg, .club-shell .club-rail-heading svg { width: 14px; height: 14px; }
+  html body .app-shell.club-shell .main-shell > .topbar {
+    min-height: 0 !important; padding: 3px 8px !important; gap: 5px !important;
+  }
+  html body .app-shell.club-shell .main-shell > .content-area {
+    padding: 4px 8px !important; gap: 5px !important; font-size: 12px !important; line-height: 1.3 !important;
+    min-width: 0 !important; min-height: 0 !important; overflow: auto !important;
+  }
+  html body .app-shell.club-shell .content-area :is(h1, .section-heading h1) {
+    font-size: 19px !important; line-height: 1.2 !important; margin-block: 0 2px !important;
+  }
+  html body .app-shell.club-shell .content-area :is(h2, .section-heading h2) {
+    font-size: 15px !important; line-height: 1.2 !important; margin-block: 0 2px !important;
+  }
+  html body .app-shell.club-shell .content-area :is(h3, h4) {
+    font-size: 13px !important; line-height: 1.2 !important; margin-block: 0 2px !important;
+  }
+  html body .app-shell.club-shell .content-area :is(.panel,.metric-card,.stat-card,.table-card) {
+    padding: 5px 7px !important; border-radius: 5px !important;
+  }
+  html body .app-shell.club-shell .content-area :is(.section-heading,.newsroom-heading,.facilities-heading) {
+    min-height: 0 !important; padding-block: 1px !important; margin-block: 0 3px !important;
+  }
+  html body .app-shell.club-shell .content-area :is(.button,.field-select,.compact-select,.text-input) {
+    min-height: 23px !important; padding: 2px 6px !important; font-size: 11px !important;
+  }
+  /* Keep table headers and filters on screen as the records scroll. */
+  html body .app-shell.club-shell .content-area :is(.squad-roster-table-wrap,.transfer-table-scroll,.staff-table-scroll) {
+    min-height: 100px !important; max-height: max(160px, calc(100dvh - 230px)) !important;
+    overflow: auto !important; overscroll-behavior: contain;
+  }
+  html body .app-shell.club-shell .content-area :is(.transfer-table,.staff-results-table,.squad-roster-table) :is(td,th) {
+    height: 22px !important; padding: 1px 4px !important; font-size: 11px !important; line-height: 15px !important;
+  }
+  /* The command page is a single desk, with compact settings and a split team sheet. */
+  html body .app-shell.club-shell .content-area .tc-shell { padding: 5px !important; gap: 4px !important; }
+  html body .app-shell.club-shell .content-area .tc-shell :is(.tc-overview,.tc-overview-system,.next-sheet-grid) { gap: 5px 8px !important; }
+  html body .app-shell.club-shell .content-area .tc-shell :is(.tc-overview-system,.next-sheet,.tc-execution-settings) { padding: 5px !important; }
+  html body .app-shell.club-shell .content-area .tc-shell :is(.tc-nav button,.tc-nav select,.tc-overview-phases button) {
+    min-height: 22px !important; padding: 2px 5px !important; font-size: 11px !important;
+  }
+  html body .app-shell.club-shell .content-area .tc-shell .tc-metrics > div { padding: 3px 5px !important; }
+  html body .app-shell.club-shell .content-area .tc-shell .tc-metrics strong { font-size: 14px !important; }
+  html body .app-shell.club-shell .content-area .tc-shell .tc-execution-settings > div:last-child {
+    grid-template-columns: repeat(5,minmax(0,1fr)) !important; gap: 6px !important;
+  }
+  html body .app-shell.club-shell .content-area .tc-shell .next-sheet-grid {
+    grid-template-columns: minmax(0, 2.2fr) minmax(180px, 1fr) !important;
+  }
+  html body .app-shell.club-shell .content-area .tc-shell .next-sheet-xi-grid {
+    display: grid !important; grid-template-columns: repeat(2,minmax(0,1fr)) !important;
+    grid-auto-flow: column; grid-template-rows: repeat(6,auto); gap: 1px 8px !important;
+  }
+  html body .app-shell.club-shell .content-area .tc-shell .next-sheet-head { display: none !important; }
+  html body .app-shell.club-shell .content-area .tc-shell .next-sheet-xi-grid .next-sheet-row {
+    grid-template-columns: 27px minmax(0,1fr) 59px !important; gap: 3px !important;
+    min-height: 20px !important; padding: 0 !important; font-size: 10px !important;
+  }
+  html body .app-shell.club-shell .content-area .tc-shell .next-sheet-row select {
+    min-height: 20px !important; height: 20px !important; padding: 1px 2px !important; font-size: 10px !important;
+  }
+  html body .app-shell.club-shell .content-area .tc-shell .next-sheet-row > span { font-size: 9px !important; }
+  html body .app-shell.club-shell .content-area .tc-shell .next-sheet-person {
+    flex-direction: row !important; align-items: center !important; padding: 1px 0 !important; font-size: 10px !important;
+  }
+  html body .app-shell.club-shell .content-area .tc-shell .next-sheet-person small { display: inline !important; margin-left: 3px; font-size: 9px !important; }
+  html body .app-shell.club-shell .content-area .tc-shell .next-sheet-person button { padding: 1px 3px !important; font-size: 9px !important; }
+  html body .app-shell.club-shell .content-area .phase-pitch { height: min(33dvh, 260px) !important; }
+  html body .app-shell.club-shell .content-area .hq-feature { min-height: 150px !important; }
+  html body .app-shell.club-shell .content-area .hq-feature .hq-feature-copy { padding: 10px 14px !important; gap: 4px !important; }
+  html body .app-shell.club-shell .content-area .hq-feature .hq-feature-copy h2 { font-size: 23px !important; }
+  /* Facilities and staff contain long editors. Keep their navigation visible
+     and scroll only the editor or directory below it. */
+  html body .app-shell.club-shell .main-shell > .content-area:has(.club-facilities-screen),
+  html body .app-shell.club-shell .main-shell > .content-area:has(.staff-roster-desk) {
+    display: flex !important; flex-direction: column !important; overflow: hidden !important;
+  }
+  html body .app-shell.club-shell .content-area .club-facilities-screen {
+    display: flex !important; flex-direction: column !important; flex: 1 1 0 !important;
+    height: auto !important; min-height: 0 !important; gap: 4px !important;
+  }
+  html body .app-shell.club-shell .content-area .club-facilities-screen > :is(.section-heading,.campus-status) {
+    flex: 0 0 auto !important;
+  }
+  html body .app-shell.club-shell .content-area .club-facilities-screen .stadium-layout {
+    flex: 1 1 0 !important; min-height: 0 !important; height: auto !important; gap: 6px !important;
+  }
+  html body .app-shell.club-shell .content-area .club-facilities-screen :is(.stadium-preview-panel,.architect-controls) {
+    min-height: 0 !important; height: 100% !important; overflow: auto !important; overscroll-behavior: contain;
+  }
+  html body .app-shell.club-shell .content-area .people-workspace-panel:has(.staff-roster-desk) {
+    flex: 1 1 0 !important; min-height: 0 !important; overflow: auto !important; overscroll-behavior: contain;
+  }
+  html body .app-shell.club-shell .content-area:has(.staff-roster-desk) > :is(.section-heading,.people-metrics,.compact-workspace-tabs) {
+    flex-shrink: 0 !important;
+  }
+  html body .app-shell.club-shell .content-area .staff-roster-role {
+    padding: 3px 6px !important; gap: 3px 8px !important;
+  }
+  html body .app-shell.club-shell .content-area .staff-roster-person {
+    padding: 1px 0 !important; gap: 4px !important;
+  }
+  html body .app-shell.club-shell .content-area .staff-roster-person .staff-portrait-art {
+    width: 23px !important; height: 26px !important;
+  }
+  html body .app-shell.club-shell .content-area .staff-duty-actions { margin: 1px 0 !important; gap: 4px !important; }
+  html body .app-shell.club-shell .content-area .staff-roster-group-head {
+    min-height: 0 !important; padding: 5px 7px !important;
+  }
+  @media (max-height: 740px) {
+    html body .app-shell.club-shell .content-area .training-desk .td-panel { padding: 6px !important; gap: 5px !important; }
+    html body .app-shell.club-shell .content-area .training-desk :is(.td-day,.td-action) { padding: 4px 6px !important; }
+    html body .app-shell.club-shell .content-area .training-desk .td-brief-lines > div { padding: 3px 0 !important; }
+  }
+}
+@media (min-width: 901px) and (max-height: 740px) {
+  html body .app-shell.club-shell .content-area .tc-shell .next-sheet-grid { gap: 4px !important; }
+  html body .app-shell.club-shell .content-area .tc-shell .tc-metrics > div { padding: 2px 4px !important; }
+}
