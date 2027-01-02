@@ -101,6 +101,7 @@ import ClubGroundArtwork from "./club-ground-artwork";
 
 import { projectLiveMatchPassage, projectLivePlayerRatings, type PlaybackStart } from "@/lib/live-match-playback";
 import { LIVE_MATCH_SEQUENCE_SECONDS, getLiveSimulationFrameDelta } from "@/lib/live-match-simulation";
+import VideoReview from "./video-review";
 import MatchRadar, { type RadarPlayer } from "./match-radar";
 import { getMatchKitColours } from "@/lib/match-kit-colours";
 import { MatchDeskCommentary, MatchDeskStats, MatchDeskRail, MatchDeskAnalystPreview, MatchDeskTouchlineReview, MatchDeskSnapshot, MatchDeskMiniHeat, MatchDeskBothRatings } from "./match-control-room";
@@ -232,6 +233,7 @@ import {
   getClubAcquisitionPrice,
   getClubFinancialForecast,
   getClubWeeklyPayroll,
+  tacticalDebrief,
   getFinancialComplianceReport,
   estimateMatchdayRevenue,
   getMatchdayProductPrice,
@@ -267,6 +269,7 @@ import {
   getMatchFormationPoints,
   getMatchKickoffFormationPoints,
   assignMatchFormationSlots,
+  getManagedFormationSlots,
   getMatchShapeReadiness,
   getTeamTacticalExecution,
   getMatchShapeMetrics,
@@ -2233,13 +2236,29 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
       if (slot >= 0) ids[slot] = sub.playerOnId;
     }
     const squad = ids.map(id => career.players.find(p => p.id === id)).filter((p): p is NonNullable<typeof p> => Boolean(p));
-    const slots = assignMatchFormationSlots(side.formation, squad, side.right);
+    const slots = side.club.id === career.clubId ? getManagedFormationSlots(career, squad, side.right)
+      : assignMatchFormationSlots(side.formation, squad, side.right);
+    const phasePoints = (phase: MatchShapeSettings["phase"]) => getMatchFormationPoints(side.formation, side.right, {
+      ...(side.side === "home" ? homeShapeReadiness : awayShapeReadiness), phase,
+      style: side.tactics?.style, attackingWidth: side.tactics?.attackingWidth, defensiveLine: side.tactics?.defensiveLine,
+      defensiveCompactness: side.tactics?.defensiveCompactness, pressingIntensity: side.tactics?.pressingIntensity,
+      tacticalPhasePlan: side.tactics?.tacticalPhasePlan ? normalizeTacticalPhasePlan(side.tactics.tacticalPhasePlan) : undefined,
+    });
+    const attack = phasePoints("In possession"), transition = phasePoints("In transition"), defence = phasePoints("Out of possession");
+    const managed = side.club.id === career.clubId;
+    const duties = Object.entries(managed ? career.oppositionInstructions?.[side.side === "home" ? away.id : home.id] ?? {} : {});
+    const pressTargetIds = duties.filter(([, task]) => task.press).map(([id]) => id);
     return squad.flatMap((p, i) => {
       if (displayed.events.some(e => e.type === "red-card" && e.playerId === p.id)) return [];
       const slot = slots.get(p.id) ?? i;
       const point = side.shape[slot];
       if (!point) return [];
-      return [{ id: p.id, name: p.name, number: matchSquadNumbers[p.id] ?? i + 1, clubId: side.club.id, team: side.side,
+      const base = (points: typeof attack) => ({ baseX: (points[slot].x - 50) * 1.05, baseZ: (points[slot].y - 32) * 1.0625 });
+      const marking = duties.find(([, task]) => task.markerId === p.id);
+      return [{ phaseBases: { attack: base(attack), transition: base(transition), defence: base(defence) },
+        formationRole: attack[slot].slotRole, role: p.role, instruction: managed ? career.individualInstructions?.[p.id]?.instruction : undefined,
+        markPlayerId: marking?.[0], forceFoot: marking?.[1].forceFoot, pressTargetIds,
+        id: p.id, name: p.name, number: matchSquadNumbers[p.id] ?? i + 1, clubId: side.club.id, team: side.side,
         position: point.role as "GK" | "DEF" | "MID" | "FWD", attacksRight: side.right,
         baseX: (point.x - 50) * 1.05, baseZ: (point.y - 32) * 1.0625, phase: slot * 1.73,
         color: point.role === "GK" ? matchKitColours[side.side].keeper : matchKitColours[side.side].outfield, pace: p.attributes?.pace, stamina: p.attributes?.stamina, condition: p.condition,
@@ -2457,6 +2476,7 @@ function LiveMatchCenter({ career, setCareer, onFinish }: { career: Career; setC
         {(deskTab === "ratings" || deskTab === "table") && <MatchDeskRail homeName={homeName} awayName={awayName} ratings={deskRatings} table={compactTable} clubName={(id) => getReadableClubLabel(career, id, getClub(career, id).name)} userClubId={career.clubId} isCup={isCupMatch} showTable={deskTab === "table"} showRatings={deskTab === "ratings"} />}
       </div>
       <section className="live-match-pitch-panel">
+      <VideoReview key={live.fixtureId} events={displayed.events} />
       <MatchRadar players={radarPlayers} actions={live.playSequence ?? []} progress={segmentPending ? playbackProgress : live.minute === 0 ? 0 : 1} homeName={homeName} awayName={awayName} />
       {kickoffRequired && !matchFinished && <div className="desk-kickoff-ready" role="status">
         <div><small>{live.minute === 45 ? "SECOND HALF" : "FIRST HALF"}</small><strong>{live.minute === 45 ? "Ready to restart" : "Ready for kick-off"}</strong><span>{live.minute === 45 ? "Your half-time instructions are set. Start the second half when ready." : "Start the clock to begin live commentary and match analysis."}</span></div>
@@ -2642,7 +2662,8 @@ function MatchReportDialog({ career, fixture, onClose }: { career: Career; fixtu
       {events.filter((event) => typeof event.x === "number" && typeof event.y === "number").map((event) => <circle key={event.id} cx={event.x} cy={(event.y ?? 50) * .64} r={event.id === selectedEvent?.id ? "1.8" : "1.05"} className={`match-pitch-event ${event.type === "goal" ? "match-pitch-event-goal" : event.type === "yellow-card" ? "match-pitch-event-card" : event.type === "red-card" ? "match-pitch-event-dismissal" : event.type === "injury" ? "match-pitch-event-injury" : "match-pitch-event-change"} ${event.id === selectedEvent?.id ? "is-selected" : ""}`} />)}
         {selectedEvent && <g className="match-pitch-active-event" filter="url(#match-event-glow)"><circle cx={selectedEvent.x ?? 50} cy={(selectedEvent.y ?? 50) * .64} r="3.1" /><text x={selectedEvent.x ?? 50} y={(selectedEvent.y ?? 50) * .64 + .8} textAnchor="middle">{selectedEvent.isPenalty ? "P" : selectedEvent.type === "goal" ? "G" : selectedEvent.type === "yellow-card" ? "Y" : selectedEvent.type === "red-card" ? "R" : selectedEvent.type === "offside" ? "OS" : selectedEvent.type === "advantage" ? "A" : selectedEvent.type === "corner" ? "CK" : selectedEvent.type === "throw-in" ? "TI" : selectedEvent.type === "free-kick" ? "FK" : selectedEvent.type === "goal-kick" ? "GK" : selectedEvent.type === "foul" ? "F" : selectedEvent.type === "substitution" ? "↔" : selectedEvent.type === "tactical-change" ? "T" : "•"}</text></g>}
     </svg><div className="match-pitch-legend"><span><i className="match-pitch-home-swatch" />{home.name}</span><span><i className="match-pitch-away-swatch" />{away.name}</span><span><i className="match-pitch-event-swatch" />Selected moment</span></div></section>
-    <div className="match-report-summary"><strong>Match summary</strong><p>{homeScore === awayScore ? home.name + " and " + away.name + " drew." : (homeScore > awayScore ? home.name : away.name) + " won the match."} {stats ? "Shots " + stats.home.shots + "–" + stats.away.shots + ", possession " + stats.home.possession + "%–" + stats.away.possession + "%." : ""}</p></div>
+    <div className="match-report-summary"><strong>Match summary</strong><p>{homeScore === awayScore ? home.name + " and " + away.name + " drew." : (homeScore > awayScore ? home.name : away.name) + " won the match."} {stats ? "Shots " + stats.home.shots + "–" + stats.away.shots + ", possession " + stats.home.possession + "%–" + stats.away.possession + "%." : ""}</p>
+      {stats && [home.id, away.id].includes(career.clubId) && <p><b>Assistant manager · </b>{tacticalDebrief(fixture, career.clubId)}</p>}</div>
     <div className="match-report-columns"><section className="match-report-timeline"><div className="match-report-section-head"><div><p className="eyebrow">THE STORY OF THE GAME</p><h3>Key moments</h3></div><span>{events.filter((event) => event.type === "goal").length} goals</span></div>{events.length ? <ol>{events.filter(event => ["goal", "red-card", "injury", "substitution", "tactical-change"].includes(event.type)).map((event) => { const team = eventClub(event); return <li key={event.id} className={`match-event event-${event.isPenalty ? "penalty" : event.type}`}><button type="button" className="match-event-button" aria-pressed={selectedEvent?.id === event.id} onClick={() => setSelectedEventId(event.id)}><time>{formatMatchMinute(event.minute)}</time><span className="match-event-marker">{event.isPenalty ? "PEN" : event.type === "goal" ? "●" : event.type === "yellow-card" ? "▰" : event.type === "red-card" ? "R" : event.type === "advantage" ? "A" : event.type === "corner" ? "CK" : event.type === "throw-in" ? "TI" : event.type === "free-kick" ? "FK" : event.type === "goal-kick" ? "GK" : event.type === "foul" ? "F" : event.type === "substitution" ? "↔" : event.type === "tactical-change" ? "T" : event.type === "injury" ? "!" : event.type === "half-time" ? "Ⅱ" : "FT"}</span><span className="match-event-detail"><strong>{event.description}</strong>{team && <small><ClubCrest club={team} size="small" />{team.name}{event.assistPlayerName ? ` · Assist: ${event.assistPlayerName}` : ""}</small>}</span></button></li>; })}</ol> : <div className="match-report-legacy"><Newspaper size={18} /><span>Detailed match events were not stored for this older result. New results include a full timeline and match statistics.</span></div>}</section>
       <section className="match-report-statistics"><div className="match-report-section-head"><div><p className="eyebrow">MATCH DATA</p><h3>By the numbers</h3></div><BarChart3 size={17} /></div>{statRows.length ? <><div className="match-stat-team-head"><span>{home.name}</span><span>HOME</span><span>AWAY</span><span>{away.name}</span></div>{statRows.map((row) => <div className="match-stat-row" key={row.label}><strong>{row.home}</strong><div><span>{row.label}</span><div className="match-stat-bars"><i style={{ width: `${row.homeWidth}%` }} /><i style={{ width: `${row.awayWidth}%` }} /></div></div><strong>{row.away}</strong></div>)}<div className="match-report-key"><span><i /> {home.name}</span><span><i /> {away.name}</span></div></> : <div className="match-report-legacy">This save predates detailed match statistics.</div>}</section></div>
     <ShootoutReport fixture={fixture} homeName={home.name} awayName={away.name} />
@@ -5053,7 +5074,7 @@ function Finance({ career, setCareer }: { career: Career; setCareer: (career: Ca
 }
 
 function FinanceArea({ career, setCareer, onPlayerProfile = () => {}, initialWorkspace = "accounts" }: { career: Career; setCareer: (career: Career) => void; onPlayerProfile?: (id: string) => void; initialWorkspace?: "accounts" | "supporters" | "commercial" }) {
-  const [workspace, setWorkspace] = useState<"accounts" | "forecast" | "breakdown" | "sustainability" | "profit-loss" | "player-trading" | "supporters" | "commercial" | "squad-plan">(initialWorkspace);
+  const [workspace, setWorkspace] = useState<"accounts" | "forecast" | "breakdown" | "sustainability" | "profit-loss" | "player-trading" | "supporters" | "commercial" | "squad-plan" | "club-years">(initialWorkspace);
   return <div className={`finance-workspace finance-workspace-${workspace}`}>
     <nav className="compact-workspace-tabs finance-workspace-tabs" aria-label="Finance workspaces">
       <button type="button" className={workspace === "accounts" ? "active" : ""} aria-pressed={workspace === "accounts"} onClick={() => setWorkspace("accounts")}>Club Accounts</button>
@@ -5063,14 +5084,39 @@ function FinanceArea({ career, setCareer, onPlayerProfile = () => {}, initialWor
       <button type="button" className={workspace === "supporters" ? "active" : ""} aria-pressed={workspace === "supporters"} onClick={() => setWorkspace("supporters")}>Supporters &amp; Matchday</button>
       <button type="button" className={workspace === "commercial" ? "active" : ""} aria-pressed={workspace === "commercial"} onClick={() => setWorkspace("commercial")}>Commercial</button>
       <button type="button" className={workspace === "squad-plan" ? "active" : ""} aria-pressed={workspace === "squad-plan"} onClick={() => setWorkspace("squad-plan")}>Squad Financial Plan</button>
+      <button type="button" className={workspace === "club-years" ? "active" : ""} aria-pressed={workspace === "club-years"} onClick={() => setWorkspace("club-years")}>Club accounts</button>
     </nav>
     <div className="finance-workspace-panel">
-      {workspace === "forecast" ? <><SectionHeading kicker="CASH MANAGEMENT" title="Cash Forecast" /><CashForecast career={career} /></> : workspace === "breakdown" ? <><SectionHeading kicker="SEASON ACCOUNTS" title="Income & Costs" /><FinanceBreakdown career={career} /></> : workspace === "sustainability" ? <FinanceSustainabilityPanel career={career} setCareer={setCareer} /> : workspace === "player-trading" ? <PlayerTradingDesk career={career} clubIds={[career.clubId]} onPlayerProfile={onPlayerProfile} /> : workspace === "squad-plan" ? <FinanceSquadForecast career={career} onPlayerProfile={onPlayerProfile} /> : workspace === "accounts" ? <Finance career={career} setCareer={setCareer} /> : workspace === "profit-loss" ? <FinanceProfitAndLoss career={career} /> : workspace === "supporters" ? <>
+      {workspace === "club-years" ? <ClubYears career={career} /> : workspace === "forecast" ? <><SectionHeading kicker="CASH MANAGEMENT" title="Cash Forecast" /><CashForecast career={career} /></> : workspace === "breakdown" ? <><SectionHeading kicker="SEASON ACCOUNTS" title="Income & Costs" /><FinanceBreakdown career={career} /></> : workspace === "sustainability" ? <FinanceSustainabilityPanel career={career} setCareer={setCareer} /> : workspace === "player-trading" ? <PlayerTradingDesk career={career} clubIds={[career.clubId]} onPlayerProfile={onPlayerProfile} /> : workspace === "squad-plan" ? <FinanceSquadForecast career={career} onPlayerProfile={onPlayerProfile} /> : workspace === "accounts" ? <Finance career={career} setCareer={setCareer} /> : workspace === "profit-loss" ? <FinanceProfitAndLoss career={career} /> : workspace === "supporters" ? <>
         <SectionHeading kicker="TICKET STRATEGY & SUPPORTER RELATIONS" title="Supporters & matchday" detail="Balance access, loyalty and gate income across every generation of supporter." />
         <SupporterFinancePanel career={career} setCareer={setCareer} />
       </> : <Commercial career={career} setCareer={setCareer} />}
     </div>
   </div>;
+}
+
+function ClubYears({ career }: { career: Career }) {
+  const [id, setId] = useState(career.clubId);
+  const club = career.clubs.find(c => c.id === id) ?? getClub(career);
+  const clubs = [...career.clubs].sort((a,b) => a.name.localeCompare(b.name));
+  return <section className="panel finance-pnl-panel">
+    <SectionHeading kicker="FINANCIAL YEARS" title="Club cash flow" detail="Each financial year runs from July to June. Transfers are shown when cash changes hands." />
+    <label>Club <select value={club.id} onChange={e => setId(e.target.value)}>{clubs.map(c => <option key={c.id} value={c.id}>{c.name} · {c.country}</option>)}</select></label>
+    {([false, true] as const).map(previous => {
+      const year = previous ? club.lastCashYear : club.cashYear;
+      const closing = previous ? club.lastCashYear?.closing ?? 0 : club.balance;
+      if (!year) return <p key={String(previous)}>{previous ? "No completed cash statement yet." : "Current balance " + MONEY(closing) + ". Tracking begins with the next match."}</p>;
+      const change = closing - year.opening;
+      const movements = Object.values(year.movements ?? {}).reduce((a,b) => a+b, 0);
+      const adjustment = change - year.receipts + year.payroll + year.expenses - movements;
+      const lines = { "Opening cash": year.opening, "Gate, sales and sponsors": year.receipts, "Payroll": -year.payroll,
+        "Match costs, insurance and debt payments": -year.expenses, ...year.movements,
+        ...(Math.abs(adjustment) >= .01 ? { "Unclassified balance changes": adjustment } : {}),
+        "Net change": change, "Closing cash": closing };
+      return <section key={year.season}><h3>{2025 + year.season}–{2026 + year.season} · {previous ? "Completed" : "To date"}{year.partial ? " · Partial records" : ""}</h3>
+        {Object.entries(lines).map(([label,value]) => <div className="finance-pnl-line" key={label}><span>{label}</span><b>{MONEY(value)}</b></div>)}</section>;
+    })}
+  </section>;
 }
 
 function FinanceProfitAndLoss({ career }: { career: Career }) {

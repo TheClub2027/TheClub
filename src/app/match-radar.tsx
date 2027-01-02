@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import { buildMatchRadarReplay, sampleMatchRadarReplay } from "@/lib/match-radar-playback";
-import { getLivePlaybackAction, type LiveSimulationPlayer, type LiveSimulationState } from "@/lib/live-match-simulation";
+import { LIVE_MATCH_ACTION_SECONDS, LIVE_MATCH_SEQUENCE_SECONDS, getLivePlaybackAction, type LiveSimulationPlayer, type LiveSimulationState } from "@/lib/live-match-simulation";
 import type { LiveMatchAction } from "@/lib/game";
 
 export type RadarPlayer = LiveSimulationPlayer & { name: string; number: number; color: string; team: "home" | "away" };
@@ -17,7 +17,7 @@ export default function MatchRadar({ players, actions, progress, homeName, awayN
   const frames = useMemo(() => buildMatchRadarReplay(players, actions, previous.current), [playerKey, actionKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { previous.current = frames[frames.length - 1]; }, [frames]);
   const view = sampleMatchRadarReplay(frames, progress);
-  const current = getLivePlaybackAction(actions, progress);
+  const current = getLivePlaybackAction(actions, Math.min(1, progress * LIVE_MATCH_SEQUENCE_SECONDS / LIVE_MATCH_ACTION_SECONDS));
   const px = (x: number) => x + 52.5;
   const pz = (z: number) => z + 34;
   return <section className="match-radar" aria-label="Live 2D match pitch">

@@ -62,6 +62,7 @@ const PLAYER_PITCH_LIMIT_X = 51.7;
 const PLAYER_PITCH_LIMIT_Z = 33.2;
 
 export type LiveSimulationPlayer = BroadcastPlayerMotion & {
+  phaseBases?: Record<"attack" | "transition" | "defence", { baseX: number; baseZ: number }>;
   pace?: number;
   stamina?: number;
   condition?: number;
@@ -296,11 +297,13 @@ export function stepLiveSimulation(
     : state.actionStart;
   const movementTargets = new Map<string, { x: number; z: number }>();
   for (const player of players) {
+    const phase = transitionActive ? "transition" : action?.clubId === player.clubId ? "attack" : "defence";
+    const base = action && !isRestart && !isKickoff ? player.phaseBases?.[phase] : undefined;
     const target = action
-      ? getBroadcastPlayerMotion({ ...player, ...(pressingRoles.has(player.id) ? { pressingRole: pressingRoles.get(player.id) } : {}) }, action, progress, settle, player.clubId === transitionAttackClubId && transitionActive ? "attacking" : player.clubId === transitionLosingClubId && transitionActive ? "defending" : null)
+      ? getBroadcastPlayerMotion({ ...player, ...base, ...(pressingRoles.has(player.id) ? { pressingRole: pressingRoles.get(player.id) } : {}) }, action, progress, settle, player.clubId === transitionAttackClubId && transitionActive ? "attacking" : player.clubId === transitionLosingClubId && transitionActive ? "defending" : null)
       : { x: player.baseX, z: player.baseZ };
     const marked = player.markPlayerId ? state.players[player.markPlayerId] : undefined;
-    const marking = marked && marked.clubId !== player.clubId && action && !isRestart && !isKickoff;
+    const marking = marked && marked.clubId !== player.clubId && action && action.clubId !== player.clubId && !isRestart && !isKickoff;
     const goalSide = player.attacksRight ? -1 : 1;
     movementTargets.set(player.id, marking ? {
       x: clamp(target.x * 0.28 + (marked.x + goalSide * 2) * 0.72, -PLAYER_PITCH_LIMIT_X, PLAYER_PITCH_LIMIT_X),
